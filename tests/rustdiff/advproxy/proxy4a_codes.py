@@ -1,4 +1,4 @@
-"""Seat proxy4a (owner Q3 (c), completion part 4, the engine families): a shipped capability's code class a test makes
+"""Seat proxy4a (maintainer Q3 (c), completion part 4, the engine families): a shipped capability's code class a test makes
 itself - `CapacityRetry(None)`, `EarlyReset(None)` - as car-adv's code (advserve `ops_proxy4a.rs`, one per instance, by
 its session), and the pure functions of those modules a test calls by name.
 

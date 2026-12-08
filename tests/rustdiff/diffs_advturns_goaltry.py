@@ -4,8 +4,8 @@ made on, the beta's Rust beside the v0.6.26 tag's own code.
 The reference never tries: where M2b has no record for the Codex in force (or a PASS on another Codex) its P5 `sender`
 answers DEFER, core sends the ordinary continuation, and there is no P23 (`verify` is not a point it knows) and no
 `goaltries.json`. So a scenario here is the same steps on both sides - the reference's answers are v0.6.26's, narrowed
-to the ordinary continuation - and the question is which differences the owner chose (DECISIONS.md "Goal continuation on
-unmeasured engines: try, verify, fall back", "Owner picks 2026-11-29": try every time, a 150 s window, no 10-minute hold
+to the ordinary continuation - and the question is which differences the maintainer chose (DECISIONS.md "Goal continuation on
+unmeasured engines: try, verify, fall back", "Maintainer picks 2026-11-29": try every time, a 150 s window, no 10-minute hold
 after a take-back). Every step, the calls the fakes were asked and the journal of each scenario is judged through
 `intended.held`: EQUAL where both sides answer the same, INTENDED where an entry of intended.json names the case and both
 sides still answer what it says, DIFFER otherwise. Every other table of advanced.sqlite must be equal.
@@ -42,9 +42,9 @@ CLIENT = "0a1b2c3d-0002-4000-8000-000000000001"
 QUEUED = "0a1b2c3d-0003-4000-8000-000000000001"
 ENGINE = "0.155.0"
 PLANTED = "goal-planted-4c1d9e"
-SOURCE = "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
-PICKS = "Owner picks 2026-11-29 (live acceptance of the alpha; #70 Goal try-verify-fallback)"
-NARROWED = "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+SOURCE = "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
+PICKS = "Maintainer picks 2026-11-29 (live acceptance of the alpha; #70 Goal try-verify-fallback)"
+NARROWED = "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
 PREFIX = "0a1b2c3d-0001-7000-8000-0000000000"
 SESSION = {"session": {"answers": {"thread/goal/set": [{}], "thread/queue/add": [{"id": QUEUED}]}}}
 
@@ -99,7 +99,7 @@ def plain_goal(number) -> dict:
 # ------------------------------------------------------------------------------------------------ the scenarios
 
 # Each scenario of a family may differ from the reference only through the entries of intended.json that name its steps;
-# WHY says, for the entries a collecting run writes, which owner's word each rests on and what a person notices.
+# WHY says, for the entries a collecting run writes, which maintainer's word each rests on and what a person notices.
 WHY: dict[str, tuple[str, str, str]] = {}
 
 
@@ -154,7 +154,7 @@ def route_corpus() -> list:
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
         scenario("route_no_capability", [], [sender(41), send(41), ["tries"]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
-        # Every interruption is asked, and tries, again: nothing a try recorded changes the answer (the owner's Q1).
+        # Every interruption is asked, and tries, again: nothing a try recorded changes the answer (the maintainer's Q1).
         scenario("route_two_interruptions_each_try", [GOAL],
                  [arm(GOAL), sender(41), sender(41, OTHER_KEY), ["tries"]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
@@ -191,7 +191,7 @@ def lifecycle_corpus() -> list:
                   moved(41, "turn_started"), ["tries"], sender(42, OTHER_KEY), ["tries"]],
                  seams={"try": tried(), "goals": dict(plain_goal(41), **{thread(42): [LIMITED]}), **SESSION}),
         # F2: never taken. DEFER at 60 s (the old window) and 149.9 s, NOT_CONFIRMED at 150 s; core takes it back and
-        # releases it; DID_NOT is recorded; the interruption is not tried again; P3 does not hold it (the owner's Q3).
+        # releases it; DID_NOT is recorded; the interruption is not tried again; P3 does not hold it (the maintainer's Q3).
         scenario("f2_never_taken_taken_back_at_150_s", [GOAL],
                  [arm(GOAL), sender(41), send(41), at(60), verify(41, 60), at(149.9), verify(41, 149.9), at(150),
                   verify(41, 150), ["tries"], moved(41, "withdrawn_unconfirmed", withdraw_reason="not_delivered_on_open"),
@@ -276,7 +276,7 @@ def lifecycle_corpus() -> list:
         "does not hold it for the goal's runtime. v0.6.26 has no verify and no hold-skip.")
     why("f2c_not_taken_every_time_is_tried_every_time", "GF4-f2c-tried-every-time", PICKS,
         "Three untaken tries in a row: each is tried, taken back and counted (did_not 3); nothing a try recorded stops the "
-        "next one (the owner's 'try again every time').")
+        "next one (the maintainer's 'try again every time').")
     why("f3_taken_with_no_turn_unknown", "GF4-f3-taken-no-turn", SOURCE,
         "Taken with no turn: counted unknown and never sent again; v0.6.26 has no try.")
     why("f4_goal_ended_while_queued", "GF4-f4-goal-ended-while-queued", SOURCE,

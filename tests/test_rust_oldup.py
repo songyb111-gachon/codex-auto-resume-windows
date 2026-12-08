@@ -1,4 +1,4 @@
-"""Updates to the Rust core from versions older than v0.6.26 (seat oldup, owner 2026-12-07).
+"""Updates to the Rust core from versions older than v0.6.26 (seat oldup, maintainer 2026-12-07).
 
 tests/test_rust_install.py proves v0.6.26 -> Rust and back; build/rust_legacy_bootstraps.py proves that every published
 bootstrap from v0.5.2 finds the Rust archive under the name it builds, accepts its layout, and reaches the core through

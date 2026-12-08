@@ -1,4 +1,4 @@
-"""The forwarders of S7.2a3 (owner Q3 (c)): `runtime.Runtime`, its `state` and `arming`, and `state.AdvancedState`, as
+"""The forwarders of S7.2a3 (maintainer Q3 (c)): `runtime.Runtime`, its `state` and `arming`, and `state.AdvancedState`, as
 car-adv's over the pipe (pipe.py). A test builds them with the reference's own constructors and reads them with the
 reference's own names; what they decide is car-adv's, and everything car-adv asks of the test's world - the clock,
 the policy, the view and the measurements handed in, a capability's `make` and its code's hooks, the objects those

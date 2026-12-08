@@ -1,8 +1,8 @@
 """v0.6.26's own test files on the Rust branch: each is the tag's, dev's own later version, or on the amendment list.
 
 Gate check 2 (plans/v0627-rust/DECISIONS.md "When the port may go to dev and main") runs the tag's tests unedited on the
-Rust core. Some cannot be: they pin a Python-era start or a C# file that an owner decision removed (D8, D18, P6 Q4, S6.2a),
-or the repository's shape. The owner accepted (2026-11-29, "Gate check 2 and the tag's edited tests") a named list of
+Rust core. Some cannot be: they pin a Python-era start or a C# file that a maintainer decision removed (D8, D18, P6 Q4, S6.2a),
+or the repository's shape. The maintainer accepted (2026-11-29, "Gate check 2 and the tag's edited tests") a named list of
 those files, as test_released_calls.AMENDED is for v0.6.10's scenarios: tests/tag_amendments.json. Every file the tag
 has under tests/ and advanced/tests/ (tests/rustdiff excluded) is
 
@@ -40,14 +40,14 @@ ON_CI = os.environ.get("GITHUB_ACTIONS") == "true"
 SCOPES = ("tests", "advanced/tests")
 EXCLUDED = "tests/rustdiff/"
 CLASSES = ("W-i", "W-d", "S", "H", "A")
-# What the owner's decision named, and what TEST-EDITS found: the files other seats restore to the tag's text.
+# What the maintainer's decision named, and what TEST-EDITS found: the files other seats restore to the tag's text.
 RESTORED_BY_SEATS = {
     "tests/test_split_runs.py", "tests/test_release_notes_bound.py", "tests/test_build_tooling_audit.py",
     "tests/test_installer_v0623_audit.py", "tests/test_setup.py", "tests/test_legacy_bootstraps.py",
     "advanced/tests/test_advanced_page_standard.py",
 }
-# A restored file that a LATER owner decision changed again, with that decision's key: it is amended under that decision
-# alone. test_split_runs pins release.yml's test job, which the first beta's release gate (owner 2026-12-04, DECISIONS.md
+# A restored file that a LATER maintainer decision changed again, with that decision's key: it is amended under that decision
+# alone. test_split_runs pins release.yml's test job, which the first beta's release gate (maintainer 2026-12-04, DECISIONS.md
 # "첫베타") turned into rust.yml's call plus the rest of the release lane (seat relrust).
 AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": "first-beta-release"}
 # The tag's advanced test files, and how many gate check 2's advanced half counts (DECISIONS Q2: the files left after D8).
@@ -136,7 +136,7 @@ def judge(listing: dict, tagged: dict, here: dict, digests: dict) -> list:
                 problems.append("%s changed (sha256 now %s): %s - set the digest on purpose, check what stays "
                                 "asserted, and drop 'recompute'" % (path, now, entry["recompute"]))
             elif now != entry["sha256"]:
-                problems.append("%s was edited after the list froze it (sha256 now %s): an amendment is the owner's, "
+                problems.append("%s was edited after the list froze it (sha256 now %s): an amendment is the maintainer's, "
                                 "made on purpose in tests/tag_amendments.json" % (path, now))
             continue
         if path in restored:
@@ -152,7 +152,7 @@ def judge(listing: dict, tagged: dict, here: dict, digests: dict) -> list:
         if path in dev and now == dev[path]["sha256"]:
             continue
         problems.append("%s differs from the tag (and from dev's own later version) and is on no list: v0.6.26's tests "
-                        "run unedited, or the edit goes on the amendment list by an owner decision" % path)
+                        "run unedited, or the edit goes on the amendment list by a maintainer decision" % path)
     return problems
 
 
@@ -200,7 +200,7 @@ class ShapeTests(unittest.TestCase):
 
     def test_the_files_other_seats_restored_are_the_tags_and_on_no_list(self):
         """gate2ci's workflow-shape files and test_advanced_page_standard returned to the tag's text (Integration 15
-        part 2 merged gate2ci and ui4): 'restored' is empty, and none of them is an amendment - but one a later owner
+        part 2 merged gate2ci and ui4): 'restored' is empty, and none of them is an amendment - but one a later maintainer
         decision changed again (AMENDED_AFTER_RESTORING), which is amended under that decision and no other."""
         self.assertEqual(self.listing["restored"], {})
         self.assertLessEqual(set(AMENDED_AFTER_RESTORING), RESTORED_BY_SEATS)

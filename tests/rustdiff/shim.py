@@ -17,7 +17,7 @@ S4.2: `codex_auto_resume.engine` passes the same finder, and as it loads its `En
 are the test's own Python objects, asked back over the pipe. The Store and LocalSource stay Python's: what the
 engine decides is Rust's, what it reads and writes is the test's.
 
-S7.2a3 (owner Q3 (c)): every `codex_auto_resume_advanced.*` module passes the same finder too, and as it loads the
+S7.2a3 (maintainer Q3 (c)): every `codex_auto_resume_advanced.*` module passes the same finder too, and as it loads the
 advanced proxy (tests/rustdiff/advproxy/, loaded by path as `rustdiff_advproxy`) replaces the names its table forwards
 to car-adv's `advserve`; a module the table does not forward is the reference's own.
 
@@ -179,7 +179,7 @@ def stub_environment(arguments, environ=None) -> dict:
         if not os.path.isabs(environment.get(name) or ""):
             environment[name] = str(folder / record)
     # Seat guardfix (after seat coreharness round 3): the process lookups of discovery, the pairing and the doctor answer
-    # from a stand-in list, never this PC's processes (the doctor read the owner's open ChatGPT app): the machine
+    # from a stand-in list, never this PC's processes (the doctor read the maintainer's open ChatGPT app): the machine
     # folder's processes.txt, which nothing writes - nothing runs - unless the test named a list of its own.
     if not os.path.isabs(environment.get(PROCESSES) or ""):
         environment[PROCESSES] = str(folder / "processes.txt")

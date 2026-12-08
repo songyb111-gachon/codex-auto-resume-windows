@@ -4,7 +4,7 @@ MK or MS has no verdict for, the beta's Rust beside the v0.6.26 tag's own code.
 The reference narrows both until the measurement passes on the engine in force: keep_going stops a conversation at three
 continuations whatever its plan reads (`engine/keepgoing.py` `allowed`), and subagent_parent's P8 answers DEFER, so 5b
 never looks (`engine/subagent.py` `tick`); there is no `localproof.json`. A scenario here is the same steps on both
-sides, and the question is which differences the owner chose (DECISIONS.md "The seven narrowed capabilities", Q-A: local
+sides, and the question is which differences the maintainer chose (DECISIONS.md "The seven narrowed capabilities", Q-A: local
 evidence may open a wider route, never close one; Q-B: a FAIL made on another Codex no longer narrows where the capability
 checks itself at runtime). Every step, the calls the fakes were asked, the journal and every other table of
 advanced.sqlite are judged through `intended.held`: EQUAL where both sides answer the same, INTENDED where an entry of
@@ -37,7 +37,7 @@ SUBAGENT = "subagent_parent"
 ENGINE = "0.155.0"
 OLDER = "0.154.0"
 PREFIX = "0a1b2c3d-0001-7000-8000-0000000000"
-SOURCE = "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+SOURCE = "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
 DONE = int(NOW) - 100
 PROGRESS = (("userMessage", 1), ("agentMessage", 1))
 

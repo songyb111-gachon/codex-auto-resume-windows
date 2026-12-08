@@ -4,7 +4,7 @@ through car-bin, on a standard and on an advanced installation.
 v0.6.26's `_note_edition_left` writes the edition that RUNS - `edition.name().value`, text mode, so `advanced\\r\\n` on
 Windows - to `config\\edition-left.txt`, and the installer reads it: an advanced uninstall that keeps the data, followed by an
 advanced reinstall, is the same edition coming back, and its capabilities stay as an update keeps them (K2, amended by
-the owner on 2026-10-18). car-bin wrote `standard\\r\\n` whatever it ran as, so every capability of an advanced
+the maintainer on 2026-10-18). car-bin wrote `standard\\r\\n` whatever it ran as, so every capability of an advanced
 installation would have started off after such a reinstall.
 
 Each case runs the tag's `cli.main` (cliworld.HOOK) and car-harness's `cli.run` over the same scratch installation and

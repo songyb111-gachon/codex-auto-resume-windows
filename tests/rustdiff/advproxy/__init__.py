@@ -1,4 +1,4 @@
-"""CODEX_AR_CORE=rust for the advanced edition (seat S7.2a3, owner Q3 (c)): the package `codex_auto_resume_advanced` as it
+"""CODEX_AR_CORE=rust for the advanced edition (seat S7.2a3, maintainer Q3 (c)): the package `codex_auto_resume_advanced` as it
 loads, with each name table.py forwards replaced by car-adv's over a pipe (`advserve`), so `advanced/tests` run
 unedited on Rust - S4.2's scenario proxy (tests/rustdiff/engineproxy.py) widened from core's `Engine` to the advanced
 edition, module by module.

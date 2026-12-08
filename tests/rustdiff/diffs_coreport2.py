@@ -575,7 +575,7 @@ class ActivateDiff(OutsideBase):
 
 
 
-# O4 (AUDIT-v0628.md, owner 2026-11-28): car-watcher watchloop.rs POWER_TURNED_OFF_LINE, logged once at a watcher's start
+# O4 (AUDIT-v0628.md, maintainer 2026-11-28): car-watcher watchloop.rs POWER_TURNED_OFF_LINE, logged once at a watcher's start
 # while CAR_NO_POWER_ACTION is set; v0.6.26 had no such switch and logs nothing of the kind.
 POWER_TURNED_OFF_LINE = ("power action turned off: CAR_NO_POWER_ACTION is set for this watcher, so it never puts this PC "
                          "to sleep, hibernates it or shuts it down")

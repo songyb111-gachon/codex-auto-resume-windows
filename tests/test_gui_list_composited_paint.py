@@ -1,6 +1,6 @@
 r"""A list shown by a page switch is painted with its rows and ground in the switch's one paint, never black (v0.6.27-beta.2).
 
-The owner, 2026-12-07, with a screen recording of the installed advanced v0.6.26 Dashboard: every switch between History
+The maintainer, 2026-12-07, with a screen recording of the installed advanced v0.6.26 Dashboard: every switch between History
 and Pending, both ways and every time, showed the page whole - header, tabs, column headings, the side card, the buttons -
 except the list's body, solid black for 1-2 frames (33-60 ms at the recording's 30 fps), then the page as it should be.
 

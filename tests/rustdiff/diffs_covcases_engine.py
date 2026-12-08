@@ -79,37 +79,37 @@ EXCLUDED = {
 ONLY = tuple(each for each in os.environ.get("CODEX_AR_COVCASES_ONLY", "").split(",") if each)
 
 
-# src files this checkout may have otherwise than the tag: each carries an owner's decision that car-store carries too,
+# src files this checkout may have otherwise than the tag: each carries a maintainer's decision that car-store carries too,
 # so the Rust side's driver (the checkout's src) holds it as the product does, and any difference it makes in a trace
 # is held to intended.json like every other.
 DECIDED = {
-    "src/codex_auto_resume/store/claims.py": "issue #73 (owner, 2026-12-05): the claim's price read with its parent",
-    "src/codex_auto_resume/store/validate.py": "issue #73 (owner, 2026-12-05): a usage limit after progress spends no "
+    "src/codex_auto_resume/store/claims.py": "issue #73 (maintainer, 2026-12-05): the claim's price read with its parent",
+    "src/codex_auto_resume/store/validate.py": "issue #73 (maintainer, 2026-12-05): a usage limit after progress spends no "
                                                "link of its chain (progress_link)",
-    # O4 (owner, 2026-11-28, audit O1-O5 as recommended): one key added to every catalog, power.unavailable.no_power_action,
+    # O4 (maintainer, 2026-11-28, audit O1-O5 as recommended): one key added to every catalog, power.unavailable.no_power_action,
     # which only the Dashboard's power card reads; no engine scenario reads a catalog word.
-    "src/codex_auto_resume/locales/ar.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/cs.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/de.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/en.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/es.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/fa.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/fr.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/he.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/hu.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/id.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/it.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/ja.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/ko.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/pl.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/pt-BR.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/ru.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/th.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/tr.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/uk.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/vi.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/zh-CN.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
-    "src/codex_auto_resume/locales/zh-TW.json": "O4 (owner, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/ar.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/cs.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/de.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/en.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/es.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/fa.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/fr.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/he.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/hu.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/id.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/it.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/ja.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/ko.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/pl.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/pt-BR.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/ru.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/th.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/tr.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/uk.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/vi.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/zh-CN.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
+    "src/codex_auto_resume/locales/zh-TW.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
 }
 
 

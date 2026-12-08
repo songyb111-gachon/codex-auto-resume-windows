@@ -1,7 +1,7 @@
 """The Rust installer's line after the copy names no Python, the setup window's bar moves on it as on the line an earlier
 version's own installer prints there, and the install motion's scripted run is what the Rust installer prints.
 
-Owner 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서" and "apng 설치 장면에
+Maintainer 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서" and "apng 설치 장면에
 파이썬 언급이 있길래". From v0.6.27 no Python is installed: build/rust_install/install.ps1 printed "[ok] Bundled Python is
 not needed any more: runtime\\ keeps only the two stand-ins earlier versions start" on every install and update, and the
 install motion (build/motion/install-scenes.json, update-preview-scenes.json) showed "[ok] Bundled Python 3.14 (no system

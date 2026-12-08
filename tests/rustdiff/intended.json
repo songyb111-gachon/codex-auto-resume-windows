@@ -697,7 +697,7 @@
   "id": "O5-cli-utf8-pipe",
   "source": {
    "file": "AUDIT-v0628.md",
-   "text": "The Rust CLI writes UTF-8 to a pipe where v0.6.26 (Python) wrote the console code page (CP949 on Korean Windows). Owner O5: accepted."
+   "text": "The Rust CLI writes UTF-8 to a pipe where v0.6.26 (Python) wrote the console code page (CP949 on Korean Windows). Maintainer O5: accepted."
   },
   "family": "diffs_audit0",
   "test": "O5Diff.test_the_cli_writes_utf8_into_a_pipe",
@@ -8086,7 +8086,7 @@
   "id": "GF1-plug-api-9",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_settings_plug",
   "test": "PlugDiff.test_plug_null_and_checks",
@@ -8102,7 +8102,7 @@
   "id": "GF3-statement-tried",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advsurface_goaltried",
   "test": "GoalTriedDiff.test_the_statement",
@@ -8260,7 +8260,7 @@
   "id": "GF3-listing-m2b",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advsurface_goaltried",
   "test": "GoalTriedDiff.test_the_listing",
@@ -8424,7 +8424,7 @@
   "id": "GF3-diagnostics-goal-tries",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advsurface_goaltried",
   "test": "GoalTriedDiff.test_diagnostics",
@@ -8464,7 +8464,7 @@
   "id": "goaldiag-status-goal-tries",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advsurface_goaltried",
   "test": "GoalTriedDiff.test_status",
@@ -8504,7 +8504,7 @@
   "id": "GF2-release-clears-client-id",
   "source": {
    "file": "DECISIONS.md",
-   "text": "GF2's F2 question answered by the owner (2026-12-03 ~09:30, question tool)"
+   "text": "GF2's F2 question answered by the maintainer (2026-12-03 ~09:30, question tool)"
   },
   "family": "diffs_engine_channel",
   "test": "ChannelTakeBack.test_not_confirmed_is_taken_back_and_v0626_settles_it_as_the_beta_does",
@@ -8534,7 +8534,7 @@
   "id": "GF5-m2b-try-listed",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advpolicy_words",
   "test": "VocabularyDiff.test_words_standards_measured",
@@ -9991,7 +9991,7 @@
   "id": "GF5-m2b-try-methods",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advcodex_inuse",
   "test": "InuseDiff.test_protocol",
@@ -10691,7 +10691,7 @@
   "id": "GFR1-returned-item-unknown",
   "source": {
    "file": "DECISIONS.md",
-   "text": "GFR-1's rule goes core-wide (owner, 2026-12-02 ~04:10)"
+   "text": "GFR-1's rule goes core-wide (maintainer, 2026-12-02 ~04:10)"
   },
   "family": "diffs_engine_returned",
   "test": "ReturnedItemDiff.test_a_withdrawn_item_that_comes_back_ends_unknown_never_sent_again",
@@ -10727,7 +10727,7 @@
   "id": "GF4-f10-the-tries-file",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_file",
@@ -10747,7 +10747,7 @@
   "id": "GF4-f1-taken-in-time",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -10893,7 +10893,7 @@
   "id": "GF4-f2-never-taken",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Owner picks 2026-11-29 (live acceptance of the alpha; #70 Goal try-verify-fallback)"
+   "text": "Maintainer picks 2026-11-29 (live acceptance of the alpha; #70 Goal try-verify-fallback)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -11043,7 +11043,7 @@
   "id": "GF4-f2c-tried-every-time",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Owner picks 2026-11-29 (live acceptance of the alpha; #70 Goal try-verify-fallback)"
+   "text": "Maintainer picks 2026-11-29 (live acceptance of the alpha; #70 Goal try-verify-fallback)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -11235,13 +11235,13 @@
     ]
    }
   },
-  "summary": "Three untaken tries in a row: each is tried, taken back and counted (did_not 3); nothing a try recorded stops the next one (the owner's 'try again every time')."
+  "summary": "Three untaken tries in a row: each is tried, taken back and counted (did_not 3); nothing a try recorded stops the next one (the maintainer's 'try again every time')."
  },
  {
   "id": "GF4-f3-taken-no-turn",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -11327,7 +11327,7 @@
   "id": "GF4-f4-goal-ended-while-queued",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -11618,7 +11618,7 @@
   "id": "GF4-f5-goal-replaced",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -11707,7 +11707,7 @@
   "id": "GF4-f6-f7-take-back-unconfirmed",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -11895,7 +11895,7 @@
   "id": "GF4-f11-core-reason-void",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -11994,7 +11994,7 @@
   "id": "GF4-f9-engine-changed",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -12083,7 +12083,7 @@
   "id": "GF4-f13-clock-moved-back",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -12172,7 +12172,7 @@
   "id": "GF4-send-not-started",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_lifecycle",
@@ -12314,7 +12314,7 @@
   "id": "GF4-f8-restart",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_restart",
@@ -12467,7 +12467,7 @@
   "id": "GF4-route-try-on-unmeasured-engine",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_route",
@@ -12671,7 +12671,7 @@
   "id": "GF4-route-reads-the-goal-first",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_route",
@@ -12692,7 +12692,7 @@
   "id": "GF4-route-watched-would-try",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_route",
@@ -12769,7 +12769,7 @@
   "id": "NU6-snapshot-spent",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+   "text": "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
   },
   "family": "diffs_engine_nu6",
   "test": "UnknownTagCorroborationDiff.test_an_unknown_tag_is_a_usage_limit_only_where_the_usage_shows_a_window_spent",
@@ -12809,7 +12809,7 @@
   "id": "NU6-reading-spent",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+   "text": "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
   },
   "family": "diffs_engine_nu6",
   "test": "UnknownTagCorroborationDiff.test_an_unknown_tag_is_a_usage_limit_only_where_the_usage_shows_a_window_spent",
@@ -12849,7 +12849,7 @@
   "id": "NU6-reading-not-spent",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+   "text": "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
   },
   "family": "diffs_engine_nu6",
   "test": "UnknownTagCorroborationDiff.test_an_unknown_tag_is_a_usage_limit_only_where_the_usage_shows_a_window_spent",
@@ -12879,7 +12879,7 @@
   "id": "NTC-m2b-fail-elsewhere-tried",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advturns_goaltry",
   "test": "GoalTryDiff.test_route",
@@ -12956,7 +12956,7 @@
   "id": "NTC-m2b-fail-elsewhere-listing",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advsurface_goaltried",
   "test": "GoalTriedDiff.test_the_listing",
@@ -12997,7 +12997,7 @@
   "id": "NTC-m2b-fail-elsewhere-statement",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advsurface_goaltried",
   "test": "GoalTriedDiff.test_the_statement",
@@ -13037,7 +13037,7 @@
   "id": "NTC-ua-fail-elsewhere-reads",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advtime_analytics_ntc",
   "test": "AnalyticsLocalDiff.test_the_pass",
@@ -13292,7 +13292,7 @@
   "id": "NTC-ua-check-kept",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advtime_analytics_ntc",
   "test": "AnalyticsLocalDiff.test_the_pass",
@@ -14694,7 +14694,7 @@
   "id": "NTC-pq-local-results",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advsurface_afterturn_ntc",
   "test": "AfterTurnDiff.test_the_card",
@@ -14738,7 +14738,7 @@
   "id": "NTC-pq-fail-elsewhere",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advsurface_afterturn_ntc",
   "test": "AfterTurnDiff.test_the_card",
@@ -14766,7 +14766,7 @@
   "id": "NU7-old-data-kept",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+   "text": "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
   },
   "family": "diffs_nub",
   "test": "OldDataDiff.test_an_expired_newer_download_is_kept_as_old",
@@ -14974,7 +14974,7 @@
   "id": "NU9-reacknowledge",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+   "text": "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
   },
   "family": "diffs_nub",
   "test": "ReacknowledgeDiff.test_a_new_version_checked_clean_keeps_it_on",
@@ -15490,7 +15490,7 @@
   "id": "NUR1-confirmed-warning-trips",
   "source": {
    "file": "DECISIONS.md",
-   "text": "REVIEW-nu's findings (main session, 2026-12-03 ~05:20; routine picks under the owner's Q7 and the port rule)"
+   "text": "REVIEW-nu's findings (main session, 2026-12-03 ~05:20; routine picks under the maintainer's Q7 and the port rule)"
   },
   "family": "diffs_nub",
   "test": "ReacknowledgeDiff.test_a_new_version_checked_clean_keeps_it_on",
@@ -16402,7 +16402,7 @@
   "id": "NU8-package-signer",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+   "text": "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
   },
   "family": "diffs_codex_nu8",
   "test": "PackageSignerDiff.test_official_engine",
@@ -16540,7 +16540,7 @@
   "id": "NU8-package-signer-engine-checks",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+   "text": "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
   },
   "family": "diffs_codex_nu8",
   "test": "PackageSignerDiff.test_engine_checks",
@@ -16681,7 +16681,7 @@
   "id": "NTB-rc-use-now-learns",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advnarrow_b",
   "test": "NarrowCreditDiff.test_reset_credit",
@@ -16776,7 +16776,7 @@
   "id": "NTB-rc-due-rule-spends",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The narrowed-capability questions asked again (owner, 2026-12-04 ~04:30, question tool)"
+   "text": "The narrowed-capability questions asked again (maintainer, 2026-12-04 ~04:30, question tool)"
   },
   "family": "diffs_advnarrow_b",
   "test": "NarrowCreditDiff.test_reset_credit",
@@ -31949,7 +31949,7 @@
   "id": "NTB-pd-workers-at-once",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advnarrow_b",
   "test": "NarrowParallelDiff.test_parallel",
@@ -32009,7 +32009,7 @@
   "id": "NTB-as-button-offered",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advnarrow_b",
   "test": "NarrowAccountDiff.test_account_card",
@@ -32057,7 +32057,7 @@
   "id": "NTA-kg-clean-plan-full-count",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advturns_narrowtry_a",
   "test": "NarrowTryDiff.test_keep_going",
@@ -32787,7 +32787,7 @@
   "id": "NTA-kg-fail-elsewhere-is-unsettled",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advturns_narrowtry_a",
   "test": "NarrowTryDiff.test_keep_going",
@@ -33045,7 +33045,7 @@
   "id": "NTA-kg-no-plan-after-k-readings",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advturns_narrowtry_a",
   "test": "NarrowTryDiff.test_keep_going",
@@ -33280,7 +33280,7 @@
   "id": "NTA-kg-readings-kept",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advturns_narrowtry_a",
   "test": "NarrowTryDiff.test_keep_going",
@@ -33315,7 +33315,7 @@
   "id": "NTA-sp-fail-elsewhere-is-unsettled",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advturns_narrowtry_a",
   "test": "NarrowTryDiff.test_subagent",
@@ -33633,7 +33633,7 @@
   "id": "NTA-sp-follow-up-after-two-looks",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advturns_narrowtry_a",
   "test": "NarrowTryDiff.test_subagent",
@@ -33989,7 +33989,7 @@
   "id": "NTA-sp-restart-starts-again",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advturns_narrowtry_a",
   "test": "NarrowTryDiff.test_restart",
@@ -34059,7 +34059,7 @@
   "id": "NTA-sp-self-checked-look-sends-nothing",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
   },
   "family": "diffs_advturns_narrowtry_a",
   "test": "NarrowTryDiff.test_subagent",
@@ -34243,7 +34243,7 @@
   "id": "NU5-unknown-label",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+   "text": "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
   },
   "family": "diffs_watcher_nu5",
   "test": "WatcherLabelDiff.test_unknown_labels_are_counted_written_and_told_once",
@@ -34311,7 +34311,7 @@
   "id": "NU73-chain-usage-progress",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions (owner, 2026-12-05)"
+   "text": "Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions (maintainer, 2026-12-05)"
   },
   "family": "diffs_engine_chainuse",
   "test": "ChainUsageProgressDiff.test_a_usage_limit_after_progress_spends_no_continuation",
@@ -34357,13 +34357,13 @@
     }
    }
   },
-  "summary": "A usage limit that ends a turn after the turn made progress no longer spends a continuation of its chain (issue #73, the owner's word of 2026-12-05 \"표준판도 바꾸자\", both editions; STANDARDS A21 amended): the claim of such a record charges chain_continuations nothing, where v0.6.26 charged one. A usage limit after a turn that made no progress, the first record of a chain and every other kind of failure still spend one; the no-progress budget, the pacing, A20's daily cap and a chain already at its cap are unchanged. The reporter's run: twelve usage limits in a row, each after a turn that worked; v0.6.26 stops it at the default cap of 6 (six sends, chain_cap), car-engine sends the first continuation, all twelve after it, and the thirteenth waits in Codex's queue, each record at one link."
+  "summary": "A usage limit that ends a turn after the turn made progress no longer spends a continuation of its chain (issue #73, the maintainer's word of 2026-12-05 \"표준판도 바꾸자\", both editions; STANDARDS A21 amended): the claim of such a record charges chain_continuations nothing, where v0.6.26 charged one. A usage limit after a turn that made no progress, the first record of a chain and every other kind of failure still spend one; the no-progress budget, the pacing, A20's daily cap and a chain already at its cap are unchanged. The reporter's run: twelve usage limits in a row, each after a turn that worked; v0.6.26 stops it at the default cap of 6 (six sends, chain_cap), car-engine sends the first continuation, all twelve after it, and the thirteenth waits in Codex's queue, each record at one link."
  },
  {
   "id": "NU73-chain-usage-progress-corpus",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions (owner, 2026-12-05)"
+   "text": "Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions (maintainer, 2026-12-05)"
   },
   "family": "diffs_engine",
   "test": "EngineTraceDiff.test_corpus",
@@ -34428,13 +34428,13 @@
     ]
    }
   },
-  "summary": "A usage limit that ends a turn after the turn made progress no longer spends a continuation of its chain (issue #73, the owner's word of 2026-12-05 \"표준판도 바꾸자\", both editions; STANDARDS A21 amended): the claim of such a record charges chain_continuations nothing, where v0.6.26 charged one. A usage limit after a turn that made no progress, the first record of a chain and every other kind of failure still spend one; the no-progress budget, the pacing, A20's daily cap and a chain already at its cap are unchanged. In the corpus's o_dispatch_then_usage_child the child's claim at step 13 leaves it at one link (v0.6.26: two); every other column, call and line of the trace is equal."
+  "summary": "A usage limit that ends a turn after the turn made progress no longer spends a continuation of its chain (issue #73, the maintainer's word of 2026-12-05 \"표준판도 바꾸자\", both editions; STANDARDS A21 amended): the claim of such a record charges chain_continuations nothing, where v0.6.26 charged one. A usage limit after a turn that made no progress, the first record of a chain and every other kind of failure still spend one; the no-progress budget, the pacing, A20's daily cap and a chain already at its cap are unchanged. In the corpus's o_dispatch_then_usage_child the child's claim at step 13 leaves it at one link (v0.6.26: two); every other column, call and line of the trace is equal."
  },
  {
   "id": "NU73-chain-usage-progress-plug",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions (owner, 2026-12-05)"
+   "text": "Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions (maintainer, 2026-12-05)"
   },
   "family": "diffs_engine_plug",
   "test": "EnginePlugDiff.test_corpus_with_a_deferring_plug",
@@ -34499,13 +34499,13 @@
     ]
    }
   },
-  "summary": "A usage limit that ends a turn after the turn made progress no longer spends a continuation of its chain (issue #73, the owner's word of 2026-12-05 \"표준판도 바꾸자\", both editions; STANDARDS A21 amended): the claim of such a record charges chain_continuations nothing, where v0.6.26 charged one. A usage limit after a turn that made no progress, the first record of a chain and every other kind of failure still spend one; the no-progress budget, the pacing, A20's daily cap and a chain already at its cap are unchanged. The same corpus scenario with a deferring plug: the child's claim at step 13 leaves it at one link (v0.6.26: two), in the table and in the record the plug is shown; everything else is equal."
+  "summary": "A usage limit that ends a turn after the turn made progress no longer spends a continuation of its chain (issue #73, the maintainer's word of 2026-12-05 \"표준판도 바꾸자\", both editions; STANDARDS A21 amended): the claim of such a record charges chain_continuations nothing, where v0.6.26 charged one. A usage limit after a turn that made no progress, the first record of a chain and every other kind of failure still spend one; the no-progress budget, the pacing, A20's daily cap and a chain already at its cap are unchanged. The same corpus scenario with a deferring plug: the child's claim at step 13 leaves it at one link (v0.6.26: two), in the table and in the record the plug is shown; everything else is equal."
  },
  {
   "id": "pyword-launcher-no-program",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The product's words say what is true of the Rust build (owner, 2026-12-05)"
+   "text": "The product's words say what is true of the Rust build (maintainer, 2026-12-05)"
   },
   "family": "diffs_watcher_launcher",
   "test": "LauncherDiff.test_launcher",
@@ -34545,7 +34545,7 @@
   "id": "pyword-no-python-choice",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The product's words say what is true of the Rust build (owner, 2026-12-05)"
+   "text": "The product's words say what is true of the Rust build (maintainer, 2026-12-05)"
   },
   "family": "test_rust_updown",
   "test": "UpAndDown.test_the_advanced_edition_goes_up_repairs_and_comes_back_keeping_everything",
@@ -34664,7 +34664,7 @@
   "id": "pyword-updown-goal-try",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (maintainer 2026-11-28, issue #70)"
   },
   "family": "test_rust_updown",
   "test": "UpAndDown.test_the_advanced_edition_goes_up_repairs_and_comes_back_keeping_everything",
@@ -34732,7 +34732,7 @@
   "id": "nopy-not-installed-hint",
   "source": {
    "file": "DECISIONS.md",
-   "text": "The product's words say what is true of the Rust build (owner, 2026-12-05)"
+   "text": "The product's words say what is true of the Rust build (maintainer, 2026-12-05)"
   },
   "family": "diffs_leaves_words",
   "test": "CatalogsDiff.test_not_installed_hint",
@@ -34826,7 +34826,7 @@
     "rust": "不需要事先準備其他東西：不需要系統管理員權限，也不需要手動下載。"
    }
   },
-  "summary": "The first-run hint of `setup` on a home with nothing installed, and the bridge's `strings`, say \"Nothing else is needed first: no administrator rights and no manual download.\" (and the same in the 21 other languages) where v0.6.26 said \"... no Python, no administrator rights ...\": the owner, 2026-12-06 (\"drop 'no Python' from the in-app not-installed hint in the 22 languages too, in beta.2?\" - \"응\"), because the product has no Python. Only this key's sentence differs; the other answers that carry it (the bridge's strings, setup's output, the catalogs and their formats) are read through this entry by tests/rustdiff/nopy.py."
+  "summary": "The first-run hint of `setup` on a home with nothing installed, and the bridge's `strings`, say \"Nothing else is needed first: no administrator rights and no manual download.\" (and the same in the 21 other languages) where v0.6.26 said \"... no Python, no administrator rights ...\": the maintainer, 2026-12-06 (\"drop 'no Python' from the in-app not-installed hint in the 22 languages too, in beta.2?\" - \"응\"), because the product has no Python. Only this key's sentence differs; the other answers that carry it (the bridge's strings, setup's output, the catalogs and their formats) are read through this entry by tests/rustdiff/nopy.py."
  },
  {
   "id": "F11-scheme-freed",

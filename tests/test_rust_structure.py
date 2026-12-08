@@ -148,7 +148,7 @@ ENGINE_FORBIDDEN_WORDS = {"rusqlite", "car_store", "car_platform", "unsafe", "ex
 ENGINE_CODEX_CRATES = {"car-codex"}
 ENGINE_CODEX_FILES: set[str] = set()
 # B17: car-machine "depends on no crate of ours, only on indexmap, serde_json and serde, which serde_json is built on"
-# (serde since seat R1's one-pass JSON reader; amended by the owner on 2026-12-07).
+# (serde since seat R1's one-pass JSON reader; amended by the maintainer on 2026-12-07).
 MACHINE_THIRD_PARTY = {"indexmap", "serde", "serde_json"}
 
 
@@ -627,7 +627,7 @@ def a3_findings(tree: Tree) -> list[str]:
 # ---------------------------------------------------------------------------------------------------------------------
 # F6: the processes the product starts.
 # ---------------------------------------------------------------------------------------------------------------------
-# PowerShell command lines. F6: "PowerShell by its full path with constant scripts", said once (seat f6one, the owner's
+# PowerShell command lines. F6: "PowerShell by its full path with constant scripts", said once (seat f6one, the maintainer's
 # word "fix the code", 2026-12-07): car-platform's pwsh.rs has ONE builder of every PowerShell command line, `argv` (the
 # `-Command <constant>` line, values in the environment, and the `-File <script this product ships>` lines of the Apps
 # entry's uninstall, the setup program's handover, the compatibility refresh and the advanced update check), and ONE
@@ -782,7 +782,7 @@ WORKSPACES_ROOT = rustscan.WORKSPACES
 # I15: one scanner, imports downward (decided edges), the archives' size budget.
 # ---------------------------------------------------------------------------------------------------------------------
 BUDGET_KEYS = ("standard_app_mib", "advanced_extra_mib", "standard_binaries_mib", "advanced_binaries_extra_mib")
-# I15 has no Rust module ceiling, and the owner's word on seat ruststruct (2026-12-07) keeps it so - but the list of
+# I15 has no Rust module ceiling, and the maintainer's word on seat ruststruct (2026-12-07) keeps it so - but the list of
 # shipped Rust files over the Python budget of 700 lines may only shrink: tests/data/rust_long_files.json pins each one
 # (its path from the root -> its lines, inline tests included, as they were). A file not on the list over 700 lines, or a
 # listed one past its pin, fails; a listed one that shrank passes, and the test says to lower its pin or take it off.

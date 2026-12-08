@@ -1,4 +1,4 @@
-"""The advanced tests of seat S7.2e1's modules and what each waits for (P7-DESIGN 3.1, the owner's Q3 (c)).
+"""The advanced tests of seat S7.2e1's modules and what each waits for (P7-DESIGN 3.1, the maintainer's Q3 (c)).
 
     python -X utf8 tests/rustdiff/advledger_s72e1.py [--tag v0.6.26]
 

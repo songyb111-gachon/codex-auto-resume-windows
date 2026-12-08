@@ -1,16 +1,16 @@
-"""Re-run seat amend (gate check 2's PATCH/LEDGER rows on the owner's amendment list) against a tag: the final's one command.
+"""Re-run seat amend (gate check 2's PATCH/LEDGER rows on the maintainer's amendment list) against a tag: the final's one command.
 
     python -X utf8 tests/rustdiff/rediff_amend.py --reference v0.6.26
     python -X utf8 tests/rustdiff/rediff_amend.py                        # v0.6.26
 
-The owner decided (DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the amendment list", 2026-12-01) that a tag test
+The maintainer decided (DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the amendment list", 2026-12-01) that a tag test
 which patched or read a reference internal the Rust core cannot see is amended so its injection goes through a seam the
 Rust core sees, every behavioural assertion kept, each file named in tests/tag_amendments.json (rust/GROUNDWORK.md "Seat
 amend"). This says which of the reference files the amended injections stand in for differ between v0.6.26 and the tag
 (`git diff --stat v0.6.26 TAG`), then runs test_tag_amendments and test_rust_stub_machine on the Python lane, every
 amended file on the Python lane (the reference), and every amended file on the Rust core (tests/rustdiff/rust_lanes.py
 --files, the rust workspace's release build needed), where the only failures allowed are LEFT: the rows of the same
-files that still wait for a harness forward or for the owner (the section names each). Exit 0 only when all pass.
+files that still wait for a harness forward or for the maintainer (the section names each). Exit 0 only when all pass.
 CODEX_AUTO_RESUME_CODEX_EXE is kept at a missing path, CAR_NO_REAL_ENGINE=1, CAR_NO_REAL_POWER=1, CAR_NO_REAL_LAUNCH=1,
 CAR_NO_REAL_SECRETS=1, CAR_NO_REAL_NETWORK=1 and CAR_NO_REAL_PROCESSES=1, as every Rust seat's run; test_cli's
 DiscoveryTests, whose second test reads that variable (ENV, not a port matter), runs once more without it on the Python
@@ -33,7 +33,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # The amended files (each one commit of seat amend, each in tests/tag_amendments.json).
 AMENDED = ["test_postpone_and_tiers", "test_schema_v4", "test_plug_records", "test_control", "test_plug_points_2",
            "test_plug_points", "test_engine_shape", "test_compat_surfaces",
-           # The owner's Rust-twins answer (2026-12-01): W-d files, their dropped checks skipped on the Rust core alone.
+           # The maintainer's Rust-twins answer (2026-12-01): W-d files, their dropped checks skipped on the Rust core alone.
            "test_json_writers", "test_usage_surfaces", "test_single_rules", "test_continuation", "test_start_with_codex",
            "test_edition",
            # seat amend2 (round 5): the last rows of the list
@@ -70,7 +70,7 @@ STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/
              "src/codex_auto_resume/win/homelock.py", "src/codex_auto_resume/pwsh.py"] + \
             ["tests/%s.py" % name for name in AMENDED]
 # The rows of the amended files that still fail on the Rust core: each waits for a harness forward ("For coreharness")
-# or for the owner ("Back to the owner") in rust/GROUNDWORK.md "Seat amend". Any other failure fails this run.
+# or for the maintainer ("Back to the maintainer") in rust/GROUNDWORK.md "Seat amend". Any other failure fails this run.
 LEFT = {
     # Port gaps seat amend2 found (round 5; rust/GROUNDWORK.md "Seat amend" -> "Round 5"), for the main session, never
     # amended: car-bin's `cancel` does not tell the edition's plug the conversation is off (v0.6.26 records.py

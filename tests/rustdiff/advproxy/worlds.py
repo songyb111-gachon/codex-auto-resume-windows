@@ -1,4 +1,4 @@
-"""The worlds of the shipped codes (owner Q3 (c), completion part 1): what car-adv's own code of a shipped capability
+"""The worlds of the shipped codes (maintainer Q3 (c), completion part 1): what car-adv's own code of a shipped capability
 asks of the outside world, answered with the reference's own function for it at the time of the ask (advserve
 `worlds.rs` asks `{"ask": "world", "capability", "seam", "args"}`).
 

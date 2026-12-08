@@ -1,4 +1,4 @@
-"""Seat GF2 (v0.6.27 beta; DECISIONS.md "GFR-1's rule goes core-wide (owner, 2026-12-02 ~04:10)"; REVIEW-gf GFR-1): a withdrawn
+"""Seat GF2 (v0.6.27 beta; DECISIONS.md "GFR-1's rule goes core-wide (maintainer, 2026-12-02 ~04:10)"; REVIEW-gf GFR-1): a withdrawn
 continuation whose item is back in Codex's queue ends unknown, never released, never sent again.
 
 v0.6.26's settle (reconcile.py:262-270) deletes a returned item again and keeps the delivery window counted from the

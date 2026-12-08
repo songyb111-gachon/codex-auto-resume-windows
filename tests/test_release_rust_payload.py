@@ -10,7 +10,7 @@ The commands stay v0.6.26's (gate check 2, DECISIONS.md "Gate check 2 and the ta
 edition_audit.py and legacy_bootstraps.py, each with --rust, which hands the rest of its line to the rust_*.py module beside
 it; without --rust each is what it was (EntryPointTests).
 
-The owner's decision of 2026-11-28 (plans/v0627-rust/DECISIONS.md, "Audit draft answers and the private release run"): in
+The maintainer's decision of 2026-11-28 (plans/v0627-rust/DECISIONS.md, "Audit draft answers and the private release run"): in
 the private repository that builds the v0.6.27 pre-releases, the release run does not repeat the suite - the public
 repository's CI runs it on the same commit - and builds and checks only; in the public repository (the final) the suite's
 six parts run first, as before. Both are held here, the conditions evaluated as the runner reads them.
@@ -260,7 +260,7 @@ class GuiExecutablesTests(unittest.TestCase):
                 self.assertIn("--gui-executables lists", output)
 
 class ThePrivateRunBuildsAndChecksOnlyTests(unittest.TestCase):
-    """Owner, 2026-11-28: no suite in the private repository's release run; the suite first in the public one's."""
+    """Maintainer, 2026-11-28: no suite in the private repository's release run; the suite first in the public one's."""
 
     def setUp(self):
         self.jobs = _jobs()
@@ -317,7 +317,7 @@ class ThePrivateRunBuildsAndChecksOnlyTests(unittest.TestCase):
                                            cancelled=cancelled), publishes)
 
     def test_the_private_run_still_makes_every_check_of_the_build(self):
-        # What the owner kept for the private run: the Rust build, both archives and setup programs, the edition audit,
+        # What the maintainer kept for the private run: the Rust build, both archives and setup programs, the edition audit,
         # the size budget and the digests. None of those steps is gated on the repository.
         build = self.jobs["build"]
         for name in ("Install the pinned Rust toolchain", "Build the standard Rust workspace",

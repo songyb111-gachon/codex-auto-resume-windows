@@ -1,4 +1,4 @@
-"""nopy: the reference's first-run hint, read as the owner has amended it (owner, 2026-12-06, "응").
+"""nopy: the reference's first-run hint, read as the maintainer has amended it (maintainer, 2026-12-06, "응").
 
 v0.6.26's catalogs say "Nothing else is needed first: no Python, no administrator rights and no manual download." (in
 22 languages); the Rust build says the same without the Python clause (rust/PYWORD-AUDIT.md C12), because the product
@@ -13,7 +13,7 @@ through intended.held (a drift on either side, or a language whose two sentences
 exact old sentence of the entry (as the text, or as JSON escapes it) replaced by the entry's new one - nothing else of
 the answer, no other sentence, no other key. It is applied to the reference's side alone, in the three places the
 reference's answers come out (leaves.Leaves.family, bridgeworld.ask_reference, cliworld.run_reference), so the Rust side
-is still compared byte for byte with what the owner wants: a Python put back into any language, a clause lost, or the
+is still compared byte for byte with what the maintainer wants: a Python put back into any language, a clause lost, or the
 key dropped makes the comparison fail.
 """
 from __future__ import annotations

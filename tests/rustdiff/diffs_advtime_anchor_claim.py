@@ -16,7 +16,7 @@ the unknown record). No case reads a real home or starts a real Codex.
 * before any claim - both sides start the window: every answer, call, row and file EQUAL;
 * after a claim, then a Pause that commits first - both refuse it at the guard: EQUAL;
 * after a claim - the reference refuses the start "state" (#72); car-adv starts it, as before a claim: the INTENDED
-  difference fix72-anchor-after-claim (AUDIT-v0628.md, "Intended differences the owner accepted").
+  difference fix72-anchor-after-claim (AUDIT-v0628.md, "Intended differences the maintainer accepted").
 
 Alone: `python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 --reference-python bundled -k AnchorClaim`.
 """
