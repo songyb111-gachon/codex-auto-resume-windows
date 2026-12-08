@@ -107,6 +107,16 @@ def explain(reference, rust):
     want, got = text_of(reference), text_of(rust)
     if want == got:
         return None
+    got, made = take_out(got, want)
+    if got != want or not any(made.values()):
+        return None
+    return made
+
+
+def take_out(got: str, want=None) -> tuple[str, dict]:
+    """`got` with NU13's pieces and the moved words taken out, and the summary `explain` gives of them. With `want` (the
+    reference's text) the extended value is put back only where the reference has the tag's; without it (a stream whose
+    reference answers otherwise, judged whole by an entry), wherever it stands."""
     states = []
     for level in LEVELS:
         pattern = local_pattern(level)
@@ -151,15 +161,38 @@ def explain(reference, rust):
                                             entries += count
         if CHANGED in ours and CHANGED in old and ours[CHANGED] != old[CHANGED]:
             for level in LEVELS:
+                if want is None:
+                    # no reference text to read the tag's spelling from: each spelling of ours gives way to the tag's
+                    # value written the same way
+                    for modes in itertools.product((False, True), repeat=level + 1):
+                        ours_text = spelled(ours[CHANGED], level, modes)
+                        if ours_text in got:
+                            changed += got.count(ours_text)
+                            got = got.replace(ours_text, spelled(old[CHANGED], level, modes))
+                    continue
                 for new in spellings(ours[CHANGED], level):
                     for was in spellings(old[CHANGED], level):
                         if new in got and was in want:
                             count = got.count(new)
                             got = got.replace(new, was)
                             changed += count
-    if got != want or not (states or entries or changed or moved):
-        return None
-    return {"local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved}
+    return got, {"local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved}
+
+
+def settle_stream(test, label: str, rust: bytes) -> bytes:
+    """Seat b3int: Rust's side of a stream an intended entry judges whole (`<label>: stream`) with NU13's pieces and the
+    moved words taken out, so the entry's digest holds what the entry is about; what was taken out is judged as
+    `settle` judges it, under `<label> [nu13]` and `<label> [catjson]`, each where it is not nothing."""
+    got, made = take_out(text_of(rust))
+    if not any(made.values()):
+        return rust
+    from rustdiff import intended
+    moved = {"moved_words": made.pop("moved_words")}
+    if made != NOTHING:
+        intended.held(test, "%s [nu13]" % label, NOTHING, made)
+    if moved != UNMOVED:
+        intended.held(test, "%s [catjson]" % label, UNMOVED, moved)
+    return got.encode("utf-8", "surrogateescape")
 
 
 NOTHING = {"local": [], "catalog_entries": 0, "compatible_sentence": 0}

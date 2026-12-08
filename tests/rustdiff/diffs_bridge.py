@@ -104,10 +104,14 @@ class BridgeBase(Base):
         # code, its output and the files written, the workspace's path read as <ws> - not byte for byte; an authoring run
         # (CAR_INTENDED_COLLECT) collects a stream no entry names. Any other stream is compared as it always was.
         name = "%s: stream" % label
-        if intended.entry_for(*intended.test_name(self), name) is not None or (
-                actual != expected and os.environ.get(intended.COLLECT)):
+        named = intended.entry_for(*intended.test_name(self), name) is not None
+        if named or (actual != expected and os.environ.get(intended.COLLECT)):
+            # Seat b3int: NU13's pieces and the moved words come out of a named stream first and are judged as every
+            # other stream's are (`<label> [nu13]`, `<label> [catjson]`), so a whole stream's digest holds only its own
+            # difference.
+            judged = nu13.settle_stream(self, label, actual) if named else actual
             if intended.held(self, name, self._stream(code, expected, theirs),
-                             self._stream(actual_code, actual, mine)) in ("INTENDED", "DIFFER"):
+                             self._stream(actual_code, judged, mine)) in ("INTENDED", "DIFFER"):
                 return expected
         if actual != expected and not nu13.settle(self, label, expected, actual):
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),

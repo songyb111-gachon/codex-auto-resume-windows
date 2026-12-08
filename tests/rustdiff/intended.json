@@ -51129,7 +51129,7 @@
      "$sha256": "1031288b4af4f9f18d11c86308ab00c2c9990e45ab518a24100c374498c28055"
     },
     "rust": {
-     "$sha256": "cd8be98e4ccf8a0200355fa7a3623682f8bd69cbcaa143d83ec6061242af5cae"
+     "$sha256": "63a8d44fcda8f4eae2f60c213543fa677e186705e3c9b1a0fbe3807e165ef8fd"
     }
    }
   },
@@ -83187,6 +83187,18 @@
     }
    },
    "a byte order mark [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "nested 100000 [nu13]": {
     "reference": {
      "catalog_entries": 0,
      "compatible_sentence": 0,
@@ -863718,6 +863730,14 @@
     }
    },
    "wrong types [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "nested 100000 [catjson]": {
     "reference": {
      "moved_words": 0
     },
