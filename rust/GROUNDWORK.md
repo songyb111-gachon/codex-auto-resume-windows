@@ -22106,3 +22106,55 @@ quiet); then take 2b. The Rust verdict passes only with every event answered AND
 * So that failure is the PC's load (this seat's soak and other seats' work), not this change. The change is compiled out
   without SOAK_PROBE, and HostMain.cs is not in gui/window.sources, which is what that test builds and times. It needs a
   rerun on a quiet PC.
+
+## Seat advheadless: audit row 174 (F12), the launch guard around a headless resume - KEEP (branch `car-v0627-advheadless`, from `50816756e`, 2026-12-05)
+
+The audit (AUDIT-v0628 line 174, classified F12) says the headless route's launch guard covers only the permission check,
+and the session open and the `turn/start` run after the guard is let go. Both are true, in v0.6.26 and in the Rust build alike,
+and v0.6.26 did it on purpose: the row is **KEEP**, nothing in the code changes, and there is no intended entry.
+
+### What v0.6.26 did (the tag, read with `git show v0.6.26:<path>`)
+
+* `src/codex_auto_resume/domain/plughands.py:170-172` (class `Route`'s docstring): "Consent is read under the store's write lock,
+  and the route is called only if it held, with a guard already decided and the lock let go - the route is the plug's code, and
+  a transport core cannot see into, and a Pause or a disarm must never wait behind it." `Route.resume` (`:192-200`) enters the
+  guard, leaves it, and calls the route with `launch_guard=nullcontext(True)`.
+* `src/codex_auto_resume/store/claims.py:64-79`: `submission_guard` is a SQLite write transaction; holding it over a session
+  that spawns `codex app-server`, resumes the thread and lists models (seconds) would make a Pause, a Cancel or an
+  observe-only switch wait behind the route - the thing the docstring forbids.
+* `advanced/src/codex_auto_resume_advanced/codex/headless.py:344-347`: the guard's `with` covers the permission check; the
+  session opens after it (line 347).
+* What stands in for the guard at the send: `src/codex_auto_resume/engine/routes.py:156-169`, `still_unloaded`, asks consent
+  again through a fresh `submission_guard(key)` (Cancel, Pause, hold, observe-only, conversation switched off) together with the
+  app's look, and `headless.py:372` asks it as the last thing before the owed-model write and `_start` (line 380, the
+  `turn/start`). A no there is "not started", settled as `queue_consent_refused` (routes.py, `refused`).
+* K5 (standards-2026-09-23.md line 200) asks that "a pause that commits after the pre-send look stops a route or channel at the
+  launch guard": `tests/test_plug_points.py:804` holds that (the route is never called), and
+  `tests/test_route_unheld.py:242` holds the later window (a Cancel, Pause or observe-only set while the route starts stops it
+  at the last look).
+
+### What the Rust build does (this branch)
+
+* `rust/crates/car-engine/src/routes.rs:271-280`: core enters `submission_guard(&key, &mut Value::Bool)` and leaves it, and calls
+  `route.resume` only where it permitted - `plughands.Route.resume`'s shape.
+* `rust/crates/car-engine/src/routes.rs:235-258`: `still_unloaded` enters a fresh `submission_guard` (consent read again, a no
+  marks `refused`), then the app's look - `routes.py:156-169`.
+* `rust/crates/car-store/src/claims.rs:337-363`: `submission_guard` is the same write transaction with the same conditions.
+* `advanced/rust/crates/car-adv/src/engine/headless.rs:184-204`: the route is handed no guard (`None`), as the tag's
+  `nullcontext(True)`.
+* `advanced/rust/crates/car-adv/src/codex/headless.rs:653-668`: a guard handed in is answered (enter and exit together) before
+  the session opens (line 665); `:747-751` asks `still_unloaded` after `thread/resume`, the settings check and `model/list`, and
+  `:765` starts the turn - the tag's lines 344-380 step for step.
+
+### Why not hold the guard over the open and the `turn/start` (the audit's option)
+
+It would make Rust differ from v0.6.26 in the direction the tag rules out: a Pause would wait seconds behind Codex's own process
+start, and an app-server that hangs would hold the store's write lock (every other write to the store, a Pause included)
+until its own timeouts. The race the audit names is already closed down to the gap between the last look
+and the `turn/start` write on an open pipe (no process start, no Codex wait), exactly as v0.6.26 leaves it.
+
+### Checks
+
+No code changed. `python -X utf8 rust/tools/check_groundwork.py` OK (17 standard crates, 3 advanced crates); privacy_scan clean; the
+cargo gates were not run (nothing under
+`rust/` or `advanced/rust/` but this file changed).
