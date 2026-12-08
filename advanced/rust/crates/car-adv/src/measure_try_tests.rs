@@ -26,6 +26,9 @@ struct Codex {
     calls: Vec<(String, f64)>,
     /// What was asked of Codex beside the reads: each call that writes, with its parameters.
     written: Vec<String>,
+    /// The conversation's latest turn in the home's history (seat goalback): "turn-0" before the try's add, then each
+    /// (seconds after the add, the latest turn then; None: the history cannot be read) once its moment came.
+    history: Vec<(f64, Option<&'static str>)>,
 }
 
 type Shared = Arc<Mutex<Codex>>;
@@ -195,7 +198,7 @@ impl SessionFactory for Factory {
     }
 }
 
-struct Clock(Arc<Mutex<f64>>);
+struct Clock(Arc<Mutex<f64>>, Option<Shared>);
 
 impl World for Clock {
     fn time(&mut self) -> f64 {
@@ -209,6 +212,20 @@ impl World for Clock {
     }
     fn uuid4(&mut self) -> String {
         "00000000-0000-4000-8000-0000000000ee".to_owned()
+    }
+    /// The history's latest turn as the fake has it (`Turns.latest`, read by m2b-try's release since seat goalback).
+    fn patched(&self, helper: &str, _: &[Value]) -> Option<Res<Value>> {
+        let codex = lock(self.1.as_ref().filter(|_| helper == "Turns.latest")?);
+        let since = codex.added_at.map(|added| codex.now() - added);
+        let latest = codex
+            .history
+            .iter()
+            .rfind(|(after, _)| since.is_some_and(|since| since >= *after))
+            .map_or(Some("turn-0"), |(_, latest)| *latest);
+        Some(match latest {
+            Some(turn) => Ok(object(vec![("turn_id", text(turn))])),
+            None => Err(Raised::Other("OSError".into())),
+        })
     }
 }
 
@@ -241,6 +258,7 @@ fn case(name: &str, goal: Option<(&str, &str)>) -> Case {
         added_at: None,
         calls: Vec::new(),
         written: Vec::new(),
+        history: Vec::new(),
     };
     codex.write_goal();
     Case {
@@ -302,7 +320,7 @@ impl Case {
             Measurement::M2bTry,
             &mut seams,
             request,
-            &mut Clock(Arc::clone(&self.clock)),
+            &mut Clock(Arc::clone(&self.clock), Some(Arc::clone(&self.codex))),
         )
         .unwrap();
         assert_eq!(answer.get(&key("verdict")), Some(&text("blocked")));
@@ -361,7 +379,7 @@ impl Case {
                 directory: Some(&evidence),
                 timing: Timing::default(),
             },
-            &mut Clock(Arc::clone(&self.clock)),
+            &mut Clock(Arc::clone(&self.clock), None),
         )
     }
 }
@@ -606,8 +624,13 @@ fn every_case_is_pinned_call_by_call() {
 }
 
 /// The runs as they were on origin/dev 192e56166, before the move: what each call asked of Codex and when, what
-/// was observed, and a digest of the record written.
+/// was observed, and a digest of the record written. Seat goalback changed them once, on purpose: every confirmed
+/// take-back observes `turn_after_try`, and the completion's note names a turn after the try; no call moved.
 const PINNED_RUNS: &str = include_str!("../tests/data/m2b_try_pinned.txt");
+
+// Seat goalback's cases (beta.2's L2, finding A), in a test-only file of their own: I15 holds this one under 700 lines.
+#[path = "measure_try_goalback_tests.rs"]
+mod goalback;
 
 #[test]
 fn m2b_try_is_a_measurement_of_its_own_beside_the_tags() {

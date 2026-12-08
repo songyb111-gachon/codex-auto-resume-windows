@@ -1324,33 +1324,6 @@ fn watch_try(
     }
 }
 
-/// The ordinary continuation core sends once its take-back is released: one queued turn, no goal set; whether Codex
-/// took it within M2b's window.
-fn ordinary_continuation(ctx: &mut Context<'_>, session: &mut dyn MeasureSession) -> Res<bool> {
-    let added = session.call(
-        "thread/queue/add",
-        Some(object(vec![
-            ("threadId", ctx.thread_value()),
-            ("clientUserMessageId", text(SAMPLE_ORDINARY_CLIENT_ID)),
-            (
-                "input",
-                Value::Array(vec![object(vec![
-                    ("type", text("text")),
-                    ("text", text(M2B_PROMPT)),
-                ])]),
-            ),
-        ])),
-    );
-    match added {
-        Ok(_) => {
-            let seconds = ctx.timing.m2b_queue;
-            await_taken(ctx, session, SAMPLE_ORDINARY_CLIENT_ID, seconds)
-        }
-        Err(raised) if raised.is_adapter() => Ok(false),
-        Err(raised) => Err(raised),
-    }
-}
-
 /// The plug m2b-try hands car-engine's dispatch (A1: the try's send is handed on by `Engine::dispatch_measurement`, as
 /// every send is by a dispatch entry): the Goal capability alone, asked at P5 as the advanced runtime asks an armed one -
 /// the channel it names, DEFER for anything else it answers, and a failure for a hook that raised (core's guard then
@@ -1424,6 +1397,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
         let waiting = try_record(ctx, &interruption, "waiting", vec![]);
         let probe = ctx.probe_thread.clone();
         let mut sent_at = None;
+        let first = looks::latest_turn(ctx);
         let told = car_engine::Engine::dispatch_measurement(
             &plug,
             &waiting,
@@ -1475,7 +1449,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
             deletes: 0,
             confirmed: false,
         };
-        let mut ordinary = None;
+        let (mut ordinary, mut turn_after) = (None, None);
         let queued = try_record(ctx, &interruption, "queued", vec![]);
         match watched {
             Watched::Taken(_) => {
@@ -1484,7 +1458,12 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
             Watched::TakenBack(_) => {
                 withdrawal = take_back(ctx, session, &queue_id)?;
                 held.set_clock(ctx.world.time());
+                // Seat goalback (beta.2's L2, finding A): core releases only where no turn ran since - the goal's own
+                // turns too (settle's later_turn, the dispatch's valid_interruption); a history it cannot tell is none.
                 if withdrawal.confirmed {
+                    turn_after = Some(!looks::same_turn(&first, &looks::latest_turn(ctx)));
+                }
+                if turn_after == Some(false) {
                     // Core releases the take-back to waiting (E6), then sends its own continuation.
                     let released = try_record(
                         ctx,
@@ -1496,7 +1475,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
                         )],
                     );
                     let _ = code().moved(&released, "waiting");
-                    ordinary = Some(ordinary_continuation(ctx, session)?);
+                    ordinary = Some(looks::ordinary_continuation(ctx, session)?);
                 } else {
                     let _ = code().moved(&queued, "submission_unknown");
                 }
@@ -1545,11 +1524,14 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
         if let Some(seconds) = taken {
             seen.insert(key("taken_seconds"), Value::from(seconds));
         }
+        if let Some(found) = turn_after {
+            seen.insert(key("turn_after_try"), Value::Bool(found));
+        }
         if let Some(found) = ordinary {
             seen.insert(key("ordinary_taken"), Value::Bool(found));
         }
         blocked(
-            "watch the conversation: confirm the try's queued turn ran within the window and the goal stayed active and carried on after it (where it was taken back: that no turn of the try ran and the ordinary continuation ran once), then set the verdict",
+            "watch the conversation: confirm the try's queued turn ran within the window and the goal stayed active and carried on after it (where it was taken back: that no turn of the try ran and the ordinary continuation ran once, or not at all where a turn - the goal's own - ran after the try), then set the verdict",
             seen,
         )
     })
