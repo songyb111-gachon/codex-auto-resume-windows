@@ -26,10 +26,8 @@ EXCEPTIONS = {
     # tag's sentence (gen_catalogs.NOPY, intended.json nopy-not-installed-hint).
     "msg.not_installed_hint": "the Rust copy drops the Python clause (nopy)",
 }
-# key -> why the key is in the Python catalog alone (a word car-words' beta.rs laid into the Dashboard's strings).
-PYTHON_ONLY = {
-    "power.unavailable.no_power_action": "car-words' beta.rs TRANSLATED carries it and lays it in (O4)",
-}
+# key -> why the key is in the Python catalog alone. None since seat catjson moved car-words' beta.rs words into both.
+PYTHON_ONLY: dict = {}
 
 
 def read(path: Path) -> dict:
