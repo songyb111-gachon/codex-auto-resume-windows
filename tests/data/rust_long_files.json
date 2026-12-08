@@ -74,7 +74,7 @@
   "rust/crates/car-surface/src/notify.rs": 1144,
   "rust/crates/car-surface/src/popup/model.rs": 1233,
   "rust/crates/car-watcher/src/afterwork.rs": 741,
-  "rust/crates/car-watcher/src/api.rs": 993,
+  "rust/crates/car-watcher/src/api.rs": 857,
   "rust/crates/car-watcher/src/app.rs": 1062,
   "rust/crates/car-watcher/src/checkup.rs": 1143,
   "rust/crates/car-watcher/src/cliengine.rs": 731,
