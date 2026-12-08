@@ -1,8 +1,12 @@
 //! Seat S7.4: `measure.py`'s read-only probes of v0.6.16-beta.3 - MIPC (a look at the Desktop's pipe, never written
 //! to), MAWS and MCLOUD (the engine's own CLI help, read for words and never recorded) - a child of
-//! [`crate::measure`].
+//! [`crate::measure`]. Since seat goalback (v0.6.27 beta.3) also m2b-try's release: the look at the throwaway's
+//! history core's release takes, and the ordinary continuation that follows it.
 
-use super::{Context, Found, Res, blocked, get, observed};
+use super::{
+    Context, Found, M2B_PROMPT, MeasureSession, Res, SAMPLE_ORDINARY_CLIENT_ID, await_taken,
+    blocked, get, object, observed, text,
+};
 use car_machine::json::Value;
 use car_machine::pytext::strip;
 use car_machine::pyval::truthy;
@@ -125,4 +129,55 @@ pub(super) fn mcloud(ctx: &mut Context<'_>) -> Res<Found> {
             ),
         ]),
     )
+}
+
+// ------------------------------------------------------------------------------------------------ m2b-try's release
+// Seat goalback (v0.6.27-beta.2's live check L2, finding A): the try's take-back leaves the goal it set active, and Codex
+// ran that goal by itself once the conversation was free; the probe then sent the ordinary continuation on top of the
+// goal's turns. Core never does: its settle refuses the release where a later turn exists (`watch.rs`, `later_turn`), and
+// its dispatch supersedes a record that is no longer the conversation's latest failure (`valid_interruption`). The probe
+// has no interruption of its own, so the latest turn when the try was sent stands in for it.
+
+/// The throwaway conversation's latest turn in the Codex home's history (read only): Some(its id, or None where it has
+/// none), None where the history cannot be read.
+pub(super) fn latest_turn(ctx: &Context<'_>) -> Option<Option<String>> {
+    let home = ctx.home_text()?;
+    let found = ctx.latest_of(&home, &ctx.thread_value()).ok()?;
+    Some(found.map(|turn| turn.turn_id))
+}
+
+/// Whether no turn ran between the two looks: the same turn both times. A history that could not be read, or a
+/// conversation with no turn in it (the throwaway always has the goal's first turns), cannot tell: not the same.
+pub(super) fn same_turn(before: &Option<Option<String>>, after: &Option<Option<String>>) -> bool {
+    matches!((before, after), (Some(Some(before)), Some(Some(after))) if before == after)
+}
+
+/// The ordinary continuation core sends once its take-back is released: one queued turn, no goal set; whether Codex
+/// took it within M2b's window.
+pub(super) fn ordinary_continuation(
+    ctx: &mut Context<'_>,
+    session: &mut dyn MeasureSession,
+) -> Res<bool> {
+    let added = session.call(
+        "thread/queue/add",
+        Some(object(vec![
+            ("threadId", ctx.thread_value()),
+            ("clientUserMessageId", text(SAMPLE_ORDINARY_CLIENT_ID)),
+            (
+                "input",
+                Value::Array(vec![object(vec![
+                    ("type", text("text")),
+                    ("text", text(M2B_PROMPT)),
+                ])]),
+            ),
+        ])),
+    );
+    match added {
+        Ok(_) => {
+            let seconds = ctx.timing.m2b_queue;
+            await_taken(ctx, session, SAMPLE_ORDINARY_CLIENT_ID, seconds)
+        }
+        Err(raised) if raised.is_adapter() => Ok(false),
+        Err(raised) => Err(raised),
+    }
 }

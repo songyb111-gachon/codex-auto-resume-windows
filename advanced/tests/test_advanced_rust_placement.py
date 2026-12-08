@@ -64,6 +64,9 @@ PLACED = {
     # seat a1b17: measure.rs's m2b-try tests, moved unchanged to a test-only file of its own (`#[cfg(test)] #[path] mod`) -
     # beside measure, on the item the Python placement gives measure.py
     "measure_try_tests": TOOLING,
+    # seat goalback: m2b-try's release tests (beta.2's L2, finding A), a test-only child of measure_try_tests
+    # (`#[cfg(test)]`, `#[path] mod goalback`) that keeps that file under I15's 700 lines - beside it, on its item
+    "measure_try_goalback_tests": TOOLING,
     # seat nu-b: arming.rs's NU9 tests and compatdata.rs's NU7 tests, test-only files of their own (`#[cfg(test)]
     # #[path] mod`): the NU9 tests beside arming, on the item the Python placement gives arming.py; the NU7 tests read
     # back engine::localproof's store, which compatdata itself never reaches, so they sit on the tooling item (as
