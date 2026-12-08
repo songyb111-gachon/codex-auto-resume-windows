@@ -20,7 +20,8 @@
     "pill": "owner 2026-12-05, verbatim \"앱 내 버전 표기에는 알파랑 베타 쓰는거 빼자\" and \"알약에서만 빼줘\" (seat pill): the version's pill at the tabs' end shows the number without its pre-release part (0.6.27 for 0.6.27-beta), and only the pill - Diagnostics' Version row, the tray, setup, the picker and the logs keep the full version; a tag test that pins the pill's source or reads the pill's text reads the number cut at its pre-release part, every other assertion kept",
     "rtl-wrap": "the first beta ships the finished beta features (owner 2026-12-01 and 2026-12-04, DECISIONS.md '#72 and the first beta's scope'); their Advanced-page words wrapped one line taller read right to left than left to right (test_advanced_page_mirrored, a tag test, red on dev CI 47399780528: Windows' right-to-left wrapping counts the space a line ends at), so the window breaks text read right to left, or in a language written right to left, into its lines itself, as it breaks Korean (seat mirrorfix, gui/SoftTheme.cs Soft.BreaksItself); a tag test that pins the old wrapping source reads the new one, and the remembered-measure test compares with Label every case the cache still serves and holds that the right-to-left cases, and only those, break their own lines and never ask Label - main session 2026-12-05 while the owner was away, listed for the owner's look before the beta is tagged",
     "nopy": "owner 2026-12-06, 'drop \"no Python\" from the in-app not-installed hint in the 22 languages too, in beta.2?' - \"응\" (seat nopy, tests/rustdiff/intended.json entry nopy-not-installed-hint): the Rust build's first-run hint (msg.not_installed_hint, car-words' copies of the 22 catalogs) says it without its Python clause; src/ keeps the tag's sentence as the reference, so a tag test that compares what the Rust core serves with the reference's catalog expects that one key as the entry has it and every other key as the reference has it",
-    "cispeed": "the CI speed plan's step 2 (seat cifast, plans/v0627-rust/CI-SPEED-PLAN.md #17, main session 2026-12-08 while the owner was away): a tag test file that alone bounds a CI part is split into share modules beside it - the tag file keeps every helper and its share of the tests, each moved test is defined once in a share, unchanged, and a holds-all test proves the shares are every test and every case exactly once; listed for the owner's look"
+    "cispeed": "the CI speed plan's step 2 (seat cifast, plans/v0627-rust/CI-SPEED-PLAN.md #17, main session 2026-12-08 while the owner was away): a tag test file that alone bounds a CI part is split into share modules beside it - the tag file keeps every helper and its share of the tests, each moved test is defined once in a share, unchanged, and a holds-all test proves the shares are every test and every case exactly once; listed for the owner's look",
+    "onewindowpython": "owner 2026-12-08 in chat, \"하나로 줄이자\" (seat winlane, plans/v0627-rust/CI-SPEED-PLAN.md sections 5-7): the window test modules - every test of which needs the settings window compiled (tests/data/window_modules.json, held exact by tests/test_window_modules.py through tests/windowscan.py) - run on one Python per edition, 3.13 (the quick run's), and 3.14 and 3.15 deal each lane without them (scripts/test_parts.py --window-modules without); every other module still runs on all three, and every test id still runs at least once per edition; a tag test that reads test.yml's matrix, PARTS or durations.yml's --parts reads both shapes, every check kept"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -620,21 +621,23 @@
     },
     "tests/test_split_runs.py": {
       "class": "S",
-      "decision": "first-beta-release",
+      "decision": "onewindowpython",
       "commits": [
-        "2cf52fda9"
+        "2cf52fda9",
+        "42c6e4982"
       ],
-      "sha256": "419709f093954ec9d6f356c8917eeb959026d377bad28992d958692450de5c0d",
-      "keeps": "every tag check of the runner and test.yml; release.yml's test job is the rest in 2 parts (was the release lane in 6), its build needs [rust, test] and runs neither test_parts nor rust_lanes; main-tree stays the release lane in 6 parts on the release's Python, and the release's rest is a subset of that lane"
+      "sha256": "fbc2f72d085ecef2c58c213eb94308850386de99e8e45a0a8608817224ef24bc",
+      "keeps": "every tag check of the runner and test.yml; release.yml's test job is the rest in 2 parts (was the release lane in 6), its build needs [rust, test] and runs neither test_parts nor rust_lanes; main-tree stays the release lane in 6 parts on the release's Python, and the release's rest is a subset of that lane (first-beta-release); and (onewindowpython) the matrix is read as GitHub expands it - its exclude per Python, PARTS and WINDOW_MODULES evaluated per job - so each edition's parts are 1..PARTS on every Python (3.13: standard 4, advanced 6; 3.14 and 3.15 without the window modules: 4 and 5), the counts --check proves include both shapes', the parts without them are held even too, the run is 34 jobs (at most 37), and every seconds artifact name is still unique"
     },
     "tests/test_durations_refresh.py": {
       "class": "S",
-      "decision": "first-beta-release",
+      "decision": "onewindowpython",
       "commits": [
-        "2cf52fda9"
+        "2cf52fda9",
+        "42c6e4982"
       ],
-      "sha256": "11009b61fc09b82c6ca662eb09906b3dead34ac5bed2eb1d0628684fffe35ac8",
-      "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own"
+      "sha256": "7c639681217fc9da608dda15f27fa72898715fbdf71aafc50ad077af8d30832f",
+      "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own (first-beta-release); and (onewindowpython) the refresh also passes --parts-without-window, held to test.yml's 3.14 and 3.15 part counts"
     },
     "tests/test_plugin.py": {
       "class": "S",
