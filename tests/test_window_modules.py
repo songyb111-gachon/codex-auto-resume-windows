@@ -1,4 +1,4 @@
-"""The window modules run on one Python per edition (owner, 2026-12-08: "하나로 줄이자").
+"""The window modules run on one Python per edition (the maintainer, 2026-12-08: "하나로 줄이자").
 
 tests/data/window_modules.json lists the test files every test of which needs the settings window compiled; test.yml runs
 them on Python 3.13 alone - the quick run's Python - in each edition's lane, and 3.14 and 3.15 deal only the rest of the

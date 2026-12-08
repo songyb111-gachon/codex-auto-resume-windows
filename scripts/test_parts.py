@@ -53,7 +53,7 @@ names a temporary folder for its job (CAR_GUI_CACHE; "off" turns it off), and ea
 its test modules start from it, a copy each, printing how many it compiled and served at its end. Nothing outlives the
 run, and a module run alone compiles as it always did.
 
-A lane runs in one of two shapes (owner, 2026-12-08): whole, as above, or without its window modules - the files of
+A lane runs in one of two shapes (the maintainer, 2026-12-08): whole, as above, or without its window modules - the files of
 tests/data/window_modules.json, every test of which needs the settings window compiled (tests/windowscan.py says which;
 tests/test_window_modules.py holds the list to it). The window is C#, the same bytes whichever Python compiles it, so
 test.yml runs each edition's window modules on Python 3.13 alone (`--window-modules with`, the default: the whole lane)
@@ -113,7 +113,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # power action whenever "unittest" is in sys.modules; a Rust child has none, and refuses by this variable.
 os.environ.setdefault("CAR_NO_POWER_ACTION", "1")
 DURATIONS = ROOT / "tests" / "data" / "durations.json"
-# The window modules (owner, 2026-12-08): left out of a lane run `--window-modules without`.
+# The window modules (the maintainer, 2026-12-08): left out of a lane run `--window-modules without`.
 WINDOW_MODULES = ROOT / "tests" / "data" / "window_modules.json"
 SHAPES = ("with", "without")
 # `unittest discover`'s own defaults: the pattern it matches file names against, and the rule a file

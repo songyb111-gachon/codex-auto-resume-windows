@@ -89,7 +89,7 @@ jobs:
     # advisory lane are the 10 of the third blocking Python. No 3.16 lane for now: it would add 10 jobs and break
     # the 37 a run may take.
     #
-    # The window modules on Python 3.13 alone (2026-12-08, the owner: "하나로 줄이자" - one Python per edition for them).
+    # The window modules on Python 3.13 alone (2026-12-08, the maintainer: "하나로 줄이자" - one Python per edition for them).
     # A window module is a test file every test of which needs the settings window compiled (tests/data/window_modules.json,
     # held exact by tests/test_window_modules.py through tests/windowscan.py): the window is C#, compiled by the in-box csc
     # into the same bytes whichever Python runs the test, and the product has no Python since the Rust core. So 3.13, the

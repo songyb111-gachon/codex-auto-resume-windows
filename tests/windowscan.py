@@ -1,6 +1,6 @@
-"""Which test modules are window modules: every test in them needs the settings window compiled (owner, 2026-12-08).
+"""Which test modules are window modules: every test in them needs the settings window compiled (the maintainer, 2026-12-08).
 
-The owner's decision of 2026-12-08 ("하나로 줄이자"): the test modules that compile or start the settings window run on ONE
+The maintainer's decision of 2026-12-08 ("하나로 줄이자"): the test modules that compile or start the settings window run on ONE
 Python per edition - 3.13, the quick run's - instead of on 3.13, 3.14 and 3.15; every other module still runs on all
 three. The window is C#, compiled by the in-box csc into the same bytes whichever Python runs the test, and the product
 has no Python since the Rust core. tests/data/window_modules.json is the list (scripts/test_parts.py reads it: its
@@ -437,7 +437,7 @@ def mixed_modules(answers: dict) -> list[str]:
     return sorted(found)
 
 
-ABOUT = ("The window modules (owner, 2026-12-08): every test in each needs the settings window compiled, so they run on "
+ABOUT = ("The window modules (the maintainer, 2026-12-08): every test in each needs the settings window compiled, so they run on "
          "Python 3.13 alone in each edition's lane and scripts/test_parts.py --window-modules without leaves them out "
          "of the 3.14 and 3.15 parts. Written by `python tests/windowscan.py --write`; tests/test_window_modules.py "
          "holds it to what tests/windowscan.py finds.")

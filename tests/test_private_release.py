@@ -284,6 +284,133 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
     # make_gui.ps1 places, restored from the cache or built before the suite, in each of its two jobs.
     ADDED = ("Restore the MCP launcher make_gui places", "Build the MCP launcher make_gui places where the cache has none")
 
+    # What test.yml changes in the tag's text by a later decision: onewindowpython (2026-12-08, the maintainer: "하나로
+    # 줄이자"; tests/tag_amendments.json's decision of that name) runs the window modules on Python 3.13 alone - the matrix's
+    # comments and exclude, PARTS, WINDOW_MODULES, the run line's --window-modules and the comment above that step. Each
+    # entry is (the tag's text, test.yml's text) with a line of context on each side; the comparison puts each back, found
+    # exactly once, so any other edit to test.yml still fails it.
+    AMENDED = (
+        ('    # the 37 a run may take.\n'
+         '    strategy:\n',
+         '    # the 37 a run may take.\n'
+         '    #\n'
+         '    # The window modules on Python 3.13 alone (2026-12-08, the maintainer: "하나로 줄이자" - one Pytho'
+         'n per edition for them).\n'
+         '    # A window module is a test file every test of which needs the settings window compiled (tes'
+         'ts/data/window_modules.json,\n'
+         '    # held exact by tests/test_window_modules.py through tests/windowscan.py): the window is C#,'
+         ' compiled by the in-box csc\n'
+         '    # into the same bytes whichever Python runs the test, and the product has no Python since th'
+         'e Rust core. So 3.13, the\n'
+         "    # quick run's Python, runs each edition's whole lane (`--window-modules with`), and 3.14 and"
+         ' 3.15 deal only the rest\n'
+         '    # (`--window-modules without`); every test id still runs at least once in each edition, and '
+         'every module with a test\n'
+         '    # that does not need the window still runs on all three (scripts/test_parts.py --check prove'
+         's both shapes). By\n'
+         '    # tests/data/durations.json as run 47821199258 left it, the window modules are 1833 s of the'
+         " standard lane's 10172 s and\n"
+         "    # 2715 s of the advanced lane's 13053 s. The longest part of a run stays the standard lane's"
+         ' on 3.13 (4 parts, 2544 s):\n'
+         '    # without its window modules the standard lane in 4 parts is 2086 s (in 3, 2781 s - longer t'
+         'han that, so it keeps 4),\n'
+         '    # and the advanced lane in 5 parts is 2068 s (in 4, 2586 s), so 3.14 and 3.15 run the advanc'
+         'ed lane in 5 parts, not 6.\n'
+         '    # A dev run is 10 + 9 + 9 + 6 = 34 jobs, and about 9100 suite-seconds (152 job-minutes) fewe'
+         'r.\n'
+         '    strategy:\n'),
+        ('        edition: [standard, advanced]\n'
+         "        # The longest lane's parts; PARTS below is this list for the advanced lane and two fewer"
+         ' for the\n'
+         "        # standard, whose parts 5 and 6 are excluded. tests/test_split_runs.py holds each lane's"
+         ' list (this one\n'
+         '        # without what is excluded) to 1..its PARTS, so no part of a lane can be dropped by chan'
+         'ging one of them.\n'
+         '        part: [1, 2, 3, 4, 5, 6]\n',
+         '        edition: [standard, advanced]\n'
+         "        # The longest lane's parts; PARTS below is this list for the advanced lane on 3.13 and f"
+         'ewer for the others,\n'
+         "        # whose parts above their PARTS are excluded. tests/test_split_runs.py holds each lane's"
+         ' list on each Python (this\n'
+         '        # one without what is excluded) to 1..its PARTS, so no part of a lane can be dropped by '
+         'changing one of them.\n'
+         '        part: [1, 2, 3, 4, 5, 6]\n'),
+        ('        part: [1, 2, 3, 4, 5, 6]\n'
+         '        # The standard lane has no parts 5 and 6 (see its four parts above). A quick run (workfl'
+         'ow_dispatch input\n'
+         '        # `quick`) keeps 3.13 alone: 3.14 and 3.15 are excluded as well. Without the input only '
+         'the standard\n'
+         '        # parts 5 and 6 are.\n'
+         '        exclude: \'${{ fromJSON(inputs.quick && \'\'[{"python-version":"3.14"},{"python-version":"3'
+         '.15"},{"edition":"standard","part":5},{"edition":"standard","part":6}]\'\' || \'\'[{"edition":"stand'
+         'ard","part":5},{"edition":"standard","part":6}]\'\') }}\'\n'
+         '        # There is no `include` block and no experimental lane: the newest Python released is a '
+         'blocking lane\n',
+         '        part: [1, 2, 3, 4, 5, 6]\n'
+         '        # The standard lane has no parts 5 and 6 (see its four parts above), and the advanced la'
+         'ne on 3.14 and 3.15 no\n'
+         '        # part 6 (its five parts without the window modules, above). A quick run (workflow_dispa'
+         'tch input `quick`) keeps\n'
+         '        # 3.13 alone: 3.14 and 3.15 are excluded as well. Without the input only those parts are'
+         '.\n'
+         '        exclude: \'${{ fromJSON(inputs.quick && \'\'[{"python-version":"3.14"},{"python-version":"3'
+         '.15"},{"edition":"standard","part":5},{"edition":"standard","part":6}]\'\' || \'\'[{"edition":"stand'
+         'ard","part":5},{"edition":"standard","part":6},{"python-version":"3.14","edition":"advanced","pa'
+         'rt":6},{"python-version":"3.15","edition":"advanced","part":6}]\'\') }}\'\n'
+         '        # There is no `include` block and no experimental lane: the newest Python released is a '
+         'blocking lane\n'),
+        ('        # next step to keep.\n'
+         '        shell: pwsh\n',
+         '        # next step to keep.\n'
+         '        #\n'
+         '        # --window-modules: 3.13 runs the whole lane (with), 3.14 and 3.15 the lane less its win'
+         'dow modules (without) -\n'
+         "        # the matrix's comment says why. So a window module's seconds come from the 3.13 jobs al"
+         'one; --merge-seconds takes\n'
+         "        # each file's median over the jobs that timed it, and keeps the figure of a file no job "
+         'timed.\n'
+         '        shell: pwsh\n'),
+        ('          PART: ${{ matrix.part }}\n'
+         "          # The standard lane's four parts and the advanced lane's six (the matrix's `exclude`)."
+         '\n'
+         "          PARTS: ${{ matrix.edition == 'standard' && '4' || '6' }}\n"
+         '        run: python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PA'
+         'RTS" -v --annotate --seconds "$env:RUNNER_TEMP\\seconds.json"\n'
+         '\n',
+         '          PART: ${{ matrix.part }}\n'
+         "          # On 3.13 the standard lane's four parts and the advanced lane's six; on 3.14 and 3.15"
+         ', without the window\n'
+         "          # modules, four and five (the matrix's `exclude`).\n"
+         "          PARTS: ${{ matrix.python-version == '3.13' && (matrix.edition == 'standard' && '4' || "
+         "'6') || (matrix.edition == 'standard' && '4' || '5') }}\n"
+         "          # The window modules on the quick run's Python alone (the matrix's comment).\n"
+         "          WINDOW_MODULES: ${{ matrix.python-version == '3.13' && 'with' || 'without' }}\n"
+         '        run: python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PA'
+         'RTS" --window-modules $env:WINDOW_MODULES -v --annotate --seconds "$env:RUNNER_TEMP\\seconds.json'
+         '"\n'
+         '\n'),
+    )
+
+    @staticmethod
+    def _without_amended(text: str, blocks) -> str:
+        """`text` with each block's text put back to the tag's: refused unless each is found exactly once."""
+        for old, new in blocks:
+            count = text.count(new)
+            if count != 1:
+                raise AssertionError("an amended block of test.yml is there %d times, not once: %r" % (count, new[:160]))
+            text = text.replace(new, old)
+        return text
+
+    def _tag_text(self, name: str) -> str:
+        tag = subprocess.run(["git", "show", "%s:.github/workflows/%s" % (self.TAG, name)], cwd=str(ROOT),
+                             capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if tag.returncode != 0:
+            self.fail("%s is not here (CI fetches the tags, fetch-depth: 0)" % self.TAG)
+        return tag.stdout.decode("utf-8").replace("\r\n", "\n")
+
+    def _as_the_tag(self, text: str):
+        return self._without_added(self._without_amended(text, self.AMENDED), self.ADDED).splitlines()
+
     @staticmethod
     def _without_added(text: str, names) -> str:
         """`text` with each named step taken out: from its comment lines above it to the blank line after it."""
@@ -302,17 +429,38 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
                          "a new workflow is decided here: guarded, disabled in the private repository, or the release")
 
     def test_the_workflow_the_private_repository_disables_is_the_tags_but_the_launchers_steps(self):
+        """The tag's text but the launcher's two steps (ADDED) and onewindowpython's blocks (AMENDED)."""
         for name in self.DISABLED:
             with self.subTest(workflow=name):
-                tag = subprocess.run(["git", "show", "%s:.github/workflows/%s" % (self.TAG, name)], cwd=str(ROOT),
-                                     capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                if tag.returncode != 0:
-                    self.fail("%s is not here (CI fetches the tags, fetch-depth: 0)" % self.TAG)
-                text = _text(name)
-                self.assertEqual(self._without_added(text, self.ADDED).splitlines(),
-                                 tag.stdout.decode("utf-8").replace("\r\n", "\n").splitlines())
+                self.assertEqual(self._as_the_tag(_text(name)), self._tag_text(name).splitlines())
                 for job, block in _jobs(name).items():
                     self.assertNotIn("github.repository", _condition(block) or "", "%s's %s" % (name, job))
+
+    def test_a_stray_edit_to_a_scratch_copy_of_test_yml_is_still_caught(self):
+        """The blocks put back only what onewindowpython changed: one more edit anywhere fails the comparison."""
+        tag = self._tag_text("test.yml").splitlines()
+        text = _text("test.yml")
+        self.assertEqual(self._as_the_tag(text), tag)
+        strays = {
+            "a setting outside the blocks": text.replace("      fail-fast: false\n", "      fail-fast: true\n", 1),
+            "a comment line outside the blocks": "# one more line\n" + text,
+            "a line after the last block": text + "# one more line\n",
+        }
+        for what, scratch in strays.items():
+            with self.subTest(stray=what):
+                self.assertNotEqual(scratch, text)
+                self.assertNotEqual(self._as_the_tag(scratch), tag)
+
+    def test_an_amended_block_edited_doubled_or_gone_is_refused(self):
+        text = _text("test.yml")
+        window = "WINDOW_MODULES: ${{ matrix.python-version == '3.13' && 'with' || 'without' }}"
+        self.assertEqual(text.count(window), 1)
+        for what, scratch in (("edited", text.replace(window, window.replace("'3.13'", "'3.14'"))),
+                              ("doubled", text + self.AMENDED[-1][1]),
+                              ("gone", text.replace(self.AMENDED[0][1], self.AMENDED[0][0]))):
+            with self.subTest(block=what):
+                with self.assertRaisesRegex(AssertionError, "an amended block of test.yml is there"):
+                    self._without_amended(scratch, self.AMENDED)
 
     def test_the_launcher_is_made_before_the_suite_in_both_jobs_and_only_where_the_cache_has_none(self):
         for job in ("test", "main-tree"):
