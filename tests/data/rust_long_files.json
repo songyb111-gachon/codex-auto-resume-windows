@@ -54,7 +54,7 @@
   "rust/crates/car-codex/src/appserver.rs": 964,
   "rust/crates/car-codex/src/pairing.rs": 1070,
   "rust/crates/car-codex/src/rollout.rs": 845,
-  "rust/crates/car-codex/src/transport.rs": 1089,
+  "rust/crates/car-codex/src/transport/mod.rs": 1036,
   "rust/crates/car-config/src/paths.rs": 737,
   "rust/crates/car-control/src/actions.rs": 1058,
   "rust/crates/car-control/src/diagnostics.rs": 717,

@@ -32,6 +32,11 @@ use crate::refold::{self, points};
 use crate::system::{System, object};
 use crate::usage::parse_usage;
 
+mod output;
+mod route;
+pub(crate) use output::*;
+pub use route::*;
+
 /// The flags `codex queue` must still take.
 pub const REQUIRED_QUEUE_FLAGS: [&str; 2] = ["--thread", "--message"];
 /// Why a record waits where a process of the app runs and no server of its was matched.
@@ -45,83 +50,6 @@ pub const VERSION_SECONDS: f64 = 10.0;
 pub const HELP_SECONDS: f64 = 20.0;
 pub const SEND_SECONDS: f64 = 45.0;
 pub const KILLED_SECONDS: f64 = 5.0;
-
-/// NU11 (NU11-13-DESIGN 1.2): whether the second send route is built in - an engine whose `codex queue --help` runs and
-/// no longer offers the flags is accepted where its own generated schema offers `thread/queue/add` (and the delete), its
-/// continuations then one `thread/queue/add` through core's own helper. OFF in beta.3 (DECISIONS "NU11-NU13's design
-/// questions", 2026-12-04: on only after MQR passes and the maintainer's yes); while off the schema is never asked and every
-/// answer is v0.6.26's. Tests and the harness turn it on through [`set_second_route`] or a Backend's `second_route`.
-pub const SECOND_ROUTE: bool = false;
-/// How long a schema that could not be read or produced is believed before it is asked again (autocheck's
-/// `RETRY_AFTER`); a new engine file stamp asks at once.
-pub const SCHEMA_RETRY_AFTER: f64 = 6.0 * 3600.0;
-
-static SECOND_ROUTE_ON: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(SECOND_ROUTE);
-
-/// What a new Backend's `second_route` starts as: [`SECOND_ROUTE`] unless a test or the harness set it.
-pub fn second_route() -> bool {
-    SECOND_ROUTE_ON.load(std::sync::atomic::Ordering::SeqCst)
-}
-
-/// For tests and the harness alone: every Backend made from now on starts with the second route on or off.
-pub fn set_second_route(on: bool) {
-    SECOND_ROUTE_ON.store(on, std::sync::atomic::Ordering::SeqCst);
-}
-
-/// How continuations reach Codex on the engine in force (NU11-13-DESIGN 1.2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Route {
-    /// `codex queue --thread <id> --message=<text>`, exactly v0.6.26.
-    Cli,
-    /// One `thread/queue/add` through core's own App Server helper (A2's second way).
-    AppServer,
-}
-
-impl Route {
-    /// The route's word, for the report, the log and the surfaces.
-    pub fn word(self) -> &'static str {
-        match self {
-            Route::Cli => "queue",
-            Route::AppServer => "app_server",
-        }
-    }
-}
-
-/// One schema verdict kept for an engine file: (path, its stamp, the verdict, when it was asked).
-type SchemaKept = (String, (u64, u64), &'static str, std::time::Instant);
-
-/// The schema verdicts of this process, per engine path and file stamp: a PASS or FAIL is kept for the stamp, an
-/// UNAVAILABLE for [`SCHEMA_RETRY_AFTER`] (discovery's probes, the watcher's backend and the advanced check share it, so
-/// one engine file is asked once).
-static SCHEMAS: Mutex<Vec<SchemaKept>> = Mutex::new(Vec::new());
-
-fn schemas() -> std::sync::MutexGuard<'static, Vec<SchemaKept>> {
-    SCHEMAS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-fn kept_schema(exe: &str, stamp: (u64, u64)) -> Option<&'static str> {
-    schemas()
-        .iter()
-        .find(|(path, at, _, _)| path == exe && *at == stamp)
-        .and_then(|(_, _, verdict, asked)| {
-            (*verdict != UNAVAILABLE || asked.elapsed().as_secs_f64() < SCHEMA_RETRY_AFTER)
-                .then_some(*verdict)
-        })
-}
-
-fn keep_schema(exe: &str, stamp: (u64, u64), verdict: &'static str) {
-    let mut held = schemas();
-    held.retain(|(path, at, _, _)| !(path == exe && *at == stamp));
-    held.push((exe.to_owned(), stamp, verdict, std::time::Instant::now()));
-}
-
-/// Forget every kept schema verdict (a fresh process's; tests and the harness).
-pub fn forget_schemas() {
-    schemas().clear();
-}
 
 /// `offers(help_text, flag)`: whether a `--help` text lists `flag` as an option of its own.
 pub fn offers(help_text: &str, flag: &str) -> bool {
@@ -169,179 +97,6 @@ pub fn reset() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
     forget_schemas();
-}
-
-/// What a process run to its end left: its exit code (as Windows gives it, unsigned) and its output, decoded.
-struct Ran {
-    code: i64,
-    stdout: String,
-}
-
-/// Why a run gave nothing.
-pub(crate) enum RunError {
-    /// `OSError`: it could not be started or read.
-    Os,
-    /// `subprocess.TimeoutExpired`: it was killed when its time ran out.
-    Timeout,
-}
-
-/// Bytes as a text-mode pipe decodes them: UTF-8 with replacement, universal newlines.
-pub(crate) fn decode(bytes: &[u8]) -> String {
-    let mut text = String::new();
-    let mut whole = crate::appserver::TextReader::new(bytes);
-    while let Ok(line) = whole.readline(1 << 20) {
-        if line.is_empty() {
-            break;
-        }
-        text.extend(line);
-    }
-    text
-}
-
-pub(crate) fn exit_code(status: std::process::ExitStatus) -> i64 {
-    status.code().map_or(-1, |code| i64::from(code as u32))
-}
-
-/// A child's output, read to its end on a thread of its own: `Popen.communicate`'s reader thread on Windows.
-///
-/// Its end comes when every handle on the pipe is closed, so a process the child started that inherited the pipe
-/// holds it open after the child exits. `finish` waits for that end however long it takes, as the reference's
-/// `stdout.close()` waits for its reader thread, and dropping the reader finishes it: no reader thread is left
-/// behind.
-pub(crate) struct Output {
-    ended: Receiver<Vec<u8>>,
-    thread: Option<JoinHandle<()>>,
-    bytes: Option<Vec<u8>>,
-}
-
-impl Output {
-    pub(crate) fn start(mut stdout: impl Read + Send + 'static) -> Output {
-        let (send, ended) = channel();
-        // D15: a panic in the read ends the thread quietly; the output is then read as empty, as a reader that ended
-        // with nothing.
-        let thread = std::thread::spawn(move || {
-            let _ = car_machine::caught::catch(|| {
-                let mut bytes = Vec::new();
-                let _ = stdout.read_to_end(&mut bytes);
-                let _ = send.send(bytes);
-            });
-        });
-        Output {
-            ended,
-            thread: Some(thread),
-            bytes: None,
-        }
-    }
-
-    /// `stdout_thread.join(remaining)` and `is_alive()`: whether the output's end was read by `until`.
-    fn ended_by(&mut self, until: Instant) -> bool {
-        if self.bytes.is_some() {
-            return true;
-        }
-        match self
-            .ended
-            .recv_timeout(until.saturating_duration_since(Instant::now()))
-        {
-            Ok(bytes) => self.bytes = Some(bytes),
-            Err(RecvTimeoutError::Timeout) => return false,
-            Err(RecvTimeoutError::Disconnected) => self.bytes = Some(Vec::new()),
-        }
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-        true
-    }
-
-    /// The output whole, once the pipe's every handle is closed (however long that takes).
-    pub(crate) fn finish(&mut self) -> Vec<u8> {
-        if self.bytes.is_none() {
-            self.bytes = Some(self.ended.recv().unwrap_or_default());
-        }
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-        self.bytes.take().unwrap_or_default()
-    }
-}
-
-impl Drop for Output {
-    fn drop(&mut self) {
-        if self.thread.is_some() {
-            self.finish();
-        }
-    }
-}
-
-/// How `communicate(timeout=)` ended.
-pub(crate) enum Communicated {
-    /// The output's end read and the exit seen, both within the time.
-    Done(std::process::ExitStatus, Vec<u8>),
-    /// `subprocess.TimeoutExpired`: the output's end or the exit did not come in time.
-    Timeout,
-    /// `OSError`: the process could not be waited for.
-    Os,
-}
-
-/// `process.communicate(timeout=seconds)` on Windows: the reader thread joined with the time, then the process
-/// waited for with what is left of it - one bound for the output's end AND the exit.
-pub(crate) fn communicate(child: &mut Child, output: &mut Output, until: Instant) -> Communicated {
-    if !output.ended_by(until) {
-        return Communicated::Timeout;
-    }
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return Communicated::Done(status, output.finish()),
-            Ok(None) => {}
-            Err(_) => return Communicated::Os,
-        }
-        if Instant::now() >= until {
-            return Communicated::Timeout;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
-
-pub(crate) fn deadline(seconds: f64) -> Instant {
-    Instant::now() + Duration::from_secs_f64(seconds)
-}
-
-/// `subprocess.run(argv, stdout=PIPE, ..., timeout=...)` of a spawn whose streams are set: its exit code and its
-/// output bytes. On the time's end it is killed and then read to its end (Windows' `run` calls `communicate()`
-/// after `kill()`, with no time), and the answer is `TimeoutExpired`; on any other error killed, read and waited
-/// for (`run`'s bare `except: kill(); raise`, then `Popen.__exit__`).
-pub(crate) fn run_to_end(
-    spawn: &Spawn,
-    seconds: f64,
-) -> std::result::Result<(i64, Vec<u8>), RunError> {
-    let mut child = SystemStarter
-        .start_listed_guarded(spawn, cfg!(test))
-        .map_err(|_| RunError::Os)?;
-    let Some(stdout) = child.stdout.take() else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(RunError::Os);
-    };
-    let mut output = Output::start(stdout);
-    let ended = communicate(&mut child, &mut output, deadline(seconds));
-    let error = match ended {
-        Communicated::Done(status, bytes) => return Ok((exit_code(status), bytes)),
-        Communicated::Timeout => RunError::Timeout,
-        Communicated::Os => RunError::Os,
-    };
-    let _ = child.kill();
-    output.finish();
-    let _ = child.wait();
-    Err(error)
-}
-
-/// `subprocess.run(argv, stdout=PIPE, stderr=DEVNULL, text=True, timeout=...)`.
-fn run(spawn: Spawn, seconds: f64) -> std::result::Result<Ran, RunError> {
-    let spawn = spawn.with_streams(Stream::Inherit, Stream::Piped, Stream::Null);
-    let (code, bytes) = run_to_end(&spawn, seconds)?;
-    Ok(Ran {
-        code,
-        stdout: decode(&bytes),
-    })
 }
 
 /// A launch guard (`with launch_guard as permitted`): `enter` answers what the `with` binds, `exit` may fail.
@@ -649,28 +404,6 @@ impl Backend {
         self.route = Some(Route::Cli);
         self.last_route = Some(Route::Cli);
         self.keep(&checks)
-    }
-
-    /// The `protocol_queue_add_method` verdict for this engine file: kept for its stamp, else asked
-    /// ([`crate::schema::ask_schema`], on an empty scratch home under the temporary folder).
-    fn schema_verdict(&self, signature: (u64, u64)) -> &'static str {
-        if let Some(kept) = kept_schema(&self.codex_exe, signature) {
-            return kept;
-        }
-        let verdict = crate::schema::ask_schema(self).verdict;
-        keep_schema(&self.codex_exe, signature, verdict);
-        verdict
-    }
-
-    /// NU11: the route the last `engine_checks()` accepted (None where it accepted none).
-    pub fn last_route(&self) -> Option<Route> {
-        self.last_route
-    }
-
-    /// NU11: the `protocol_queue_add_method` check the last `engine_checks()` made, where it made one (only on an
-    /// engine whose `codex queue --help` ran and no longer offers the flags, with the second route on).
-    pub fn queue_add_check(&self) -> Option<&'static str> {
-        self.queue_add_check
     }
 
     /// `last_checks()`: the result of the most recent `engine_checks()`, or None before the first.
@@ -1059,35 +792,6 @@ impl Backend {
         }
     }
 
-    /// Inside the guard: start `codex queue`, or write the one add (the backend is not borrowed past this).
-    fn start_prepared(&self, thread_id: &str, prepared: Prepared) -> Started {
-        self.ready_start(thread_id, prepared)()
-    }
-
-    /// The start inside the guard made ready: `codex queue`'s command line, environment and folder, or the helper
-    /// already opened and the add's words. Calling the answer starts the process or writes the one add and needs no
-    /// backend, so `send_shared` lets the shared backend go before the guard (REVRACE F2).
-    fn ready_start(&self, thread_id: &str, prepared: Prepared) -> ReadyStart {
-        match prepared {
-            Prepared::Cli { text, remote } => {
-                let start = self.send_start(thread_id, &text, remote);
-                Box::new(move || match start() {
-                    Ok(process) => Started::Process(process),
-                    Err(_) => Started::SpawnFailed,
-                })
-            }
-            Prepared::AppServer { text, helper } => {
-                let thread_id = thread_id.to_owned();
-                Box::new(move || {
-                    match helper.queue_add(&thread_id, &text, &car_platform::ipc_pipe::uuid4()) {
-                        Ok(pending) => Started::Added(pending),
-                        Err(crate::appserver::Unwritten) => Started::AddUnconfirmed,
-                    }
-                })
-            }
-        }
-    }
-
     /// The one place that starts a send: `codex queue --thread <id> --message=<text>` (`--remote unix://` for the
     /// managed daemon), console-less, its output piped. Its command line, environment and folder are made ready here;
     /// the process starts when the answer is called, which needs no backend - so `send_shared` lets the shared backend
@@ -1138,9 +842,6 @@ impl Backend {
 /// A send [`Backend::send_start`] made ready: calling it starts the process, with no backend held.
 type SendStart = Box<dyn FnOnce() -> std::result::Result<Child, car_platform::spawn::SpawnError>>;
 
-/// A send [`Backend::ready_start`] made ready: calling it starts `codex queue` or writes the add, with no backend held.
-type ReadyStart = Box<dyn FnOnce() -> Started>;
-
 /// The answer of a send no process was started for.
 fn not_started(code: &str) -> Map {
     answer(vec![
@@ -1154,24 +855,6 @@ fn answer(pairs: Vec<(&str, Value)>) -> Map {
         Value::Object(map) => map,
         _ => Map::new(),
     }
-}
-
-/// A send checked and ready to start: the words, and how they go.
-enum Prepared {
-    Cli { text: String, remote: bool },
-    AppServer { text: String, helper: Helper },
-}
-
-/// What the start inside the guard left.
-enum Started {
-    /// `codex queue` runs: its receipt is read.
-    Process(Child),
-    /// The process could not be started: nothing was sent.
-    SpawnFailed,
-    /// The add was written to the helper: its answer is read.
-    Added(PendingAdd),
-    /// Writing the add failed part-way or the helper went away while it was written: it may have been taken.
-    AddUnconfirmed,
 }
 
 /// What a started send answers: its receipt, read within `SEND_SECONDS`, or why it is unknown.
@@ -1196,66 +879,6 @@ fn unknown(code: &str) -> Map {
         ("outcome", Value::from("unknown")),
         ("error_code", Value::from(code)),
     ])
-}
-
-/// The JSON-RPC errors that refuse a request before it is acted on (NU11-13-DESIGN 1.3; M3's -32600 measured).
-pub const ADD_REFUSALS: [i64; 3] = [-32600, -32601, -32602];
-
-/// `markerfree._queue_id(result)`: the queued item's id in what thread/queue/add answered, in a shape this knows.
-pub fn added_queue_id(result: &Value) -> Option<String> {
-    let Value::Object(map) = result else {
-        return None;
-    };
-    let mut found: Vec<Value> = vec![
-        map.get("queuedSubmissionId")
-            .cloned()
-            .unwrap_or(Value::Null),
-        map.get("id").cloned().unwrap_or(Value::Null),
-    ];
-    for name in ["queuedSubmission", "item"] {
-        if let Some(Value::Object(nested)) = map.get(name) {
-            found.push(nested.get("id").cloned().unwrap_or(Value::Null));
-        }
-    }
-    found.into_iter().find(is_uuid).and_then(|id| match id {
-        Value::Str(text) => text.as_str().map(str::to_owned),
-        _ => None,
-    })
-}
-
-/// The add's receipt (NU11-13-DESIGN 1.3): a canonical queued id is `accepted`; a refusal before acting is
-/// `not_started`; everything else is `unknown` (A6: never sent again).
-pub fn add_receipt(answered: AddAnswer) -> Map {
-    match answered {
-        AddAnswer::Result(result) => {
-            let oversize = matches!(&result, Value::Object(map)
-                if map.contains_key(crate::appserver::OVERSIZE));
-            match added_queue_id(&result).filter(|_| !oversize) {
-                Some(queue_id) => answer(vec![
-                    ("outcome", Value::from("accepted")),
-                    ("queue_id", Value::from(queue_id.as_str())),
-                ]),
-                None => answer(vec![
-                    ("outcome", Value::from("unknown")),
-                    ("error_code", Value::from("queue_response_unconfirmed")),
-                    ("receipt_detail", Value::from("unrecognized_result")),
-                ]),
-            }
-        }
-        AddAnswer::Error(error) => {
-            let refused = matches!(&error, Value::Object(map)
-                if !map.contains_key(crate::appserver::OVERSIZE)
-                    && matches!(map.get("code"), Some(Value::Int(code))
-                        if code.as_i64().is_some_and(|code| ADD_REFUSALS.contains(&code))));
-            if refused {
-                not_started(car_machine::vocab_beta::QUEUE_ADD_REFUSED)
-            } else {
-                unknown("queue_result_unknown")
-            }
-        }
-        AddAnswer::Timeout => unknown("queue_timeout"),
-        AddAnswer::Ended => unknown("queue_result_unknown"),
-    }
 }
 
 fn receipt(thread_id: &str, mut process: Child) -> Map {

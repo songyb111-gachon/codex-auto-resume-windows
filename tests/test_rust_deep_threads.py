@@ -27,7 +27,7 @@ ORDINARY = {
     "rust/crates/car-machine/src/stack.rs": (4, "the deep stack's own fallbacks: where 64 MiB cannot be had"),
     "rust/crates/car-bin/src/launcher.rs": (1, "the MCP launcher's relay: bytes from one stream to another"),
     "rust/crates/car-bin/src/lib.rs": (1, "the setup's output readers: lines kept as text"),
-    "rust/crates/car-codex/src/transport.rs": (1, "a child's standard output read to its end as bytes"),
+    "rust/crates/car-codex/src/transport/output.rs": (1, "a child's standard output read to its end as bytes"),
     "rust/crates/car-platform/src/spawn.rs": (1, "the listed start's `wait_with_output`: the child's standard error "
                                                "read to its end as bytes while its output is read (seat spawnfix2)"),
     "rust/crates/car-engine/src/launches.rs": (1, "the empty stand-in thread of a launch whose own thread could not start"),

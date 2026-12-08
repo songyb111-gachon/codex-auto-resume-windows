@@ -283,7 +283,7 @@ DISPATCH_ENTRIES = {
 # in join/codex.rs, where the engine is wired) and its refusing stand-in for a home with no backend, and the advanced
 # edition's channels.
 SEND_DEFINERS = {
-    "car-codex transport.rs Backend::send", "car-engine caught.rs Caught::send", "car-engine seam.rs Arc::send",
+    "car-codex transport/mod.rs Backend::send", "car-engine caught.rs Caught::send", "car-engine seam.rs Arc::send",
     "car-watcher join/codex.rs Transport::send", "car-watcher reading.rs NoBackend::send",
     "car-adv engine/chat.rs ChatChannel::send", "car-adv engine/goal.rs GoalChannel::send",
     "car-adv engine/goal.rs GoalHands::send", "car-adv engine/markerfree.rs (item)",
@@ -468,16 +468,16 @@ def a1_findings(tree: Tree) -> list[str]:
 
 
 # A2: one send channel.
-QUEUE_ARGV_FUNCTIONS = {"car-codex transport.rs Backend::send_argv", "car-codex transport.rs Backend::queue_interface_ok"}
+QUEUE_ARGV_FUNCTIONS = {"car-codex transport/mod.rs Backend::send_argv", "car-codex transport/mod.rs Backend::queue_interface_ok"}
 MESSAGE_ARGUMENT = re.compile(r"^\s*--message(?:=.*)?\s*$|\bqueue\s+(?:\S+\s+)*?--message\b")
 # Where the word `--message` is spelled as an argument: the flags `codex queue --help` must still offer, the one argv, and
 # the length check that measures what the argv will be (no process).
-MESSAGE_SITES = {"car-codex transport.rs (item)", "car-codex transport.rs Backend::send_argv",
+MESSAGE_SITES = {"car-codex transport/mod.rs (item)", "car-codex transport/mod.rs Backend::send_argv",
                  "car-policy classify/continuation.rs fits_command_line"}
 # The App Server's allowlist, and where `thread/queue/delete` is spelled in core: the allowlist, the one call that deletes our
 # queued message, and the compatibility check's list of methods it must still find.
 PROTOCOL_METHODS = ["initialize", "account/rateLimits/read", "thread/queue/delete"]
-DELETE_SITES = {"car-codex appserver.rs (item)", "car-codex transport.rs Backend::delete_queue",
+DELETE_SITES = {"car-codex appserver.rs (item)", "car-codex transport/mod.rs Backend::delete_queue",
                 "car-codex compat/probes.rs api_checks"}
 SEND_ENTRIES = {"send", "send_within", "send_shared"}
 
@@ -521,7 +521,7 @@ def a2_findings(tree: Tree) -> list[str]:
     if message != MESSAGE_SITES:
         found.append("`--message` is spelled as an argument in %s, expected %s" % (sorted(message), sorted(MESSAGE_SITES)))
     # The one function that starts the send, and the ways into it.
-    transport = tree.source("rust/crates/car-codex/src/transport.rs")
+    transport = tree.source("rust/crates/car-codex/src/transport/mod.rs")
     starters = _starter_names(tree)
     if not {"start_listed_guarded", "start_listed", "start_detached", "run"} <= starters:
         found.append("car-platform's spawn.rs no longer has the starters this test knows: %s" % sorted(starters))
@@ -532,16 +532,16 @@ def a2_findings(tree: Tree) -> list[str]:
                 names = {n for _i, n, _c, q in src.calls() if src.holder[_i] == number}
                 if "send_argv" in names and names & starters:
                     makers.add(where(crate, rel, "%s::%s" % (fn.owner, fn.name)))
-    if makers != {"car-codex transport.rs Backend::send_start"}:
+    if makers != {"car-codex transport/mod.rs Backend::send_start"}:
         found.append("a function builds the send's argv and starts a process: %s, expected only Backend::send_start" % sorted(makers))
     callers = {"send_argv": set(), "send_start": set()}
     for workspace in (STD, ADV):
         for crate, rel, src in tree.product(workspace, containing=re.compile(r"send_argv|send_start")):
             for i, name, _c, q in src.calls({"send_argv", "send_start"}):
                 callers[name].add(where(crate, rel, q))
-    if callers["send_argv"] != {"car-codex transport.rs Backend::send_preflight", "car-codex transport.rs Backend::send_start"}:
+    if callers["send_argv"] != {"car-codex transport/mod.rs Backend::send_preflight", "car-codex transport/mod.rs Backend::send_start"}:
         found.append("send_argv is called from %s" % sorted(callers["send_argv"]))
-    wanted_entries = {"car-codex transport.rs Backend::%s" % name for name in sorted(SEND_ENTRIES)}
+    wanted_entries = {"car-codex transport/mod.rs Backend::%s" % name for name in sorted(SEND_ENTRIES)}
     if callers["send_start"] != wanted_entries:
         found.append("send_start is called from %s, expected the three entries %s" % (sorted(callers["send_start"]), sorted(wanted_entries)))
     # No shell: the transport names none, and builds no command line string of its own.
@@ -588,7 +588,7 @@ def a3_findings(tree: Tree) -> list[str]:
             lasts |= {where(crate, rel, q) for _i, t, q in src.strings() if "--last" in t}
     if lasts != {"car-bin cli.rs canonical_thread_id"}:
         found.append("`--last` is spelled in %s, expected only the refusal in car-bin's canonical_thread_id" % sorted(lasts))
-    transport = tree.source("rust/crates/car-codex/src/transport.rs")
+    transport = tree.source("rust/crates/car-codex/src/transport/mod.rs")
     by_name = {fn.name: fn for fn in transport.fns if fn.owner == "Backend"}
     missing = [name for name in ("send_preflight", "delete_queue", "send_start", "send", "send_within", "send_shared")
                if name not in by_name]
@@ -895,7 +895,7 @@ class OneSenderTests(unittest.TestCase):
         self.assertIn("car-engine dispatch.rs Engine::dispatch", send_sites(TREE, STD))
         self.assertIn("car-watcher join/codex.rs shared_send", send_sites(TREE, STD))
         self.assertIn("car-adv engine/goal.rs GoalChannel::send", send_sites(TREE, ADV))
-        self.assertIn("car-codex transport.rs Backend::send", definers(TREE, STD))
+        self.assertIn("car-codex transport/mod.rs Backend::send", definers(TREE, STD))
         self.assertEqual(dispatch_entries(TREE), DISPATCH_ENTRIES)
         # The measurement's send is the engine's now: its probe calls the entry and hands nothing on itself.
         self.assertIn("car-adv measure.rs m2b_try", callers_of(TREE, "dispatch_measurement"))
@@ -908,7 +908,7 @@ class OneSendChannelTests(unittest.TestCase):
         self.assertEqual(a2_findings(TREE), [])
 
     def test_the_scan_found_the_functions_it_is_about(self):
-        transport = TREE.source("rust/crates/car-codex/src/transport.rs")
+        transport = TREE.source("rust/crates/car-codex/src/transport/mod.rs")
         self.assertEqual({fn.name for fn in transport.fns if fn.owner == "Backend"} & {
             "send", "send_within", "send_shared", "send_start", "send_argv", "queue_interface_ok", "delete_queue"},
             {"send", "send_within", "send_shared", "send_start", "send_argv", "queue_interface_ok", "delete_queue"})
@@ -1086,7 +1086,7 @@ class ShownToFail(unittest.TestCase):
 
     def test_a2_a_second_function_that_starts_the_send(self):
         extra = ('fn second(&self) { let s = Spawn::new(self.send_argv("x", "y", false)); SystemStarter.start_listed(&s); }')
-        tree = changed("rust/crates/car-codex/src/transport.rs", "impl Backend {", "impl Backend {\n    " + extra)
+        tree = changed("rust/crates/car-codex/src/transport/mod.rs", "impl Backend {", "impl Backend {\n    " + extra)
         self.assertFinding(a2_findings(tree), "builds the send's argv and starts a process")
 
     def test_a2_the_app_server_allowed_to_write_a_turn(self):
@@ -1094,7 +1094,7 @@ class ShownToFail(unittest.TestCase):
         self.assertFinding(a2_findings(tree), "the App Server allowlist")
 
     def test_a3_the_id_check_removed_from_the_send(self):
-        tree = changed("rust/crates/car-codex/src/transport.rs", "canonical_uuid(thread_id)?;\n            let text = match prompt",
+        tree = changed("rust/crates/car-codex/src/transport/mod.rs", "canonical_uuid(thread_id)?;\n            let text = match prompt",
                        "let text = match prompt")
         self.assertFinding(a3_findings(tree), "send_preflight")
 
@@ -1103,7 +1103,7 @@ class ShownToFail(unittest.TestCase):
         self.assertFinding(a3_findings(tree), "`--last` is spelled")
 
     def test_a3_a_recency_option_in_the_argv(self):
-        tree = changed("rust/crates/car-codex/src/transport.rs", '"--thread".to_owned(),', '"--thread".to_owned(), "--last".to_owned(),')
+        tree = changed("rust/crates/car-codex/src/transport/mod.rs", '"--thread".to_owned(),', '"--thread".to_owned(), "--last".to_owned(),')
         self.assertFinding(a3_findings(tree), "the send's argv spells")
 
     def test_b17_an_upward_edge(self):
