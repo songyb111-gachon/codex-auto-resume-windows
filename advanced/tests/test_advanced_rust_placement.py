@@ -61,6 +61,9 @@ PLACED = {
     # seat O3: evidence.rs's prerequisite rows, a test-only file of its own (`#[cfg(test)] #[path] mod o3_rows`) -
     # beside evidence, on the item the Python placement gives evidence.py
     "evidence_o3": TOOLING,
+    # seat b3int (I15 split): evidence_o3's rows of measure_accounts, a test-only child of it (`#[path] mod accounts`)
+    # that brings evidence_o3.rs under its pin - beside it, on its item
+    "evidence_o3_accounts": TOOLING,
     # seat a1b17: measure.rs's m2b-try tests, moved unchanged to a test-only file of its own (`#[cfg(test)] #[path] mod`) -
     # beside measure, on the item the Python placement gives measure.py
     "measure_try_tests": TOOLING,
