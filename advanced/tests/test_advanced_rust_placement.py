@@ -90,6 +90,8 @@ PLACED = {
     # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
     "product": ENGINE, "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,
+    # seat b3int (I15 split): product::measuring's MSWAP hand, a child of it
+    "product::measuring::mswap": TOOLING,
     # seat page: the test seam control::steer and control::sendnow ask first (a test's patch of steer.latest_status or
     # sendnow.wake, while car-adv answers the page's bridge; the product installs none) - beside its only two callers
     "asked": CONTROL,
