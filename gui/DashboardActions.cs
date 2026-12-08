@@ -1299,7 +1299,7 @@ namespace CodexAutoResume
                     finally
                     {
                         // v0.6.27-beta.2 (seat skel): the first numbers written, or the read's failure - the wait is over.
-                        // v0.6.27-beta.3 (b2fix): and where writing them threw, too - the bars and their timer stop.
+                        // v0.6.27-beta.2 (b2fix): and where writing them threw, too - the bars and their timer stop.
                         statsSkeleton.End();
                         LayOutHeld(held);
                     }
