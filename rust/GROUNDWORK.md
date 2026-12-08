@@ -18119,3 +18119,44 @@ CHANGELOG (advanced edition, for the main session to place):
   before (reported by [@umeyir061](https://github.com/umeyir061), [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
 * New switch in Saved accounts: Show full email addresses (off by default) shows each saved account's whole address in this PC's
   Dashboard; reports, diagnostics and logs keep them masked (reported by [@umeyir061](https://github.com/umeyir061), [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+
+## Seat d15e: a panic in the account jobs settles the card (branch `car-v0627-d15e`, from `87a1c88f8`, 2026-12-08)
+
+D15-PANIC-PLAN 3.2, the `surfaces.rs:289` "account-switch" row, for beta.3. Seat d15b wraps the job thread's top so a panic
+ends only that thread; without more, the job's outcome is never written and the card keeps `waiting` (switch), `restarting`,
+`reading` (Read usage), Add an account's `waiting` or `switching` (Switch to this account) until the watcher restarts, and a
+second switch is refused as running. v0.6.26 caught `Exception` inside each job and wrote the failed word. Each catch is
+`car_machine::caught::catch` over exactly the span Python's `try` covered, the panic taken as the existing `Err` arm's answer;
+no log line (plan 7.1). surfaces.rs, courier/, codex/, engine/ and #74's mask code are untouched.
+
+Every except/finally of v0.6.26's `control/account.py` and `control/autoswitch.py`, read against the Rust:
+
+* Changed (the job threads): account.py:153-156 the sign-in (`account.FAILED`); 159-163 its read (`_shown(account.parse(None))`:
+  signed in, restart asked, the account unknown); 211-214 the restart (`restarts.FAILED, None`). Seat nt-b's read-back after a
+  restart (no v0.6.26 twin) takes a panic as a read that failed: the restart stays `restarted` (NTR-4). autoswitch.py:207-211
+  Read usage (`UNKNOWN`); 238-241 read_all's `identity(read_real())` (`None` -> `UNKNOWN`; the outer catch gives the same
+  word, the span is kept as Python's); 288-292 Add an account (`added = False` -> `not_added`); 416-419 a person's put-in
+  (`"failed"`); 423-428 its stamp (`pass`); 359-363 `_journal`, each capability's line (`pass`). Each Rust `Err` arm already
+  answered as these; only the panic was new.
+* Already matched, unchanged: account.py:170-175 and 221-226, autoswitch.py:214-219, 295-300, 436-440 (`start` failing:
+  the World's `spawn` returning false writes FAILED / UNKNOWN / NOT_ADDED / drops the switching entry); autoswitch.py:200-203
+  (`OSError` only -> STATE_UNAVAILABLE), 247-250 (`ProfileError` -> skip), 259-266, 325-334, 408-412 (`Locked`), 320-323
+  (`codex_home` -> None, `.ok()`); save's `read_real` (autoswitch.rs `save`) is outside any try in v0.6.26 too
+  (`swap.save_current`, swap.py:149), so it gets none; account.py's view read (l.116) has no try, so none.
+* Matched by the `Err` arm only, not changed (request thread; a panic ends at the bridge's guard, plan 2.1): account.py:78-82
+  `offered`, 88-91 `failed`, 127-130 `_count` (in the jobs it runs after the outcome is written, so a panic there no longer
+  keeps a card busy); autoswitch.py:92-96 `_sweep`, 109-112 and 392-395 `usable`, 114-117 `stamped`, 126-129 and 376-379
+  `registry.get` (cannot fail in Rust), 141-145 `_watcher_usage`. No seam reaches a panic in them; a later seat may wrap them.
+
+Tests: `advanced/rust/crates/car-adv/tests/d15_account.rs` (nt-b's harness; one World installed per process whose slots
+`account_switch`, `account_read`, `restart_run`, `accounts_add`, `accounts_read_one`, `accounts_put_in` and the runtime's clock
+on the job thread panic on demand; seals a stand-in, the Codex home a scratch one through `supervise::install_codex_home`).
+Nine tests, all red before (reverse-applied fix: "still waiting/restarting/reading/switching: the job ended without settling
+the card"), green after. Mutations, one at a time (`nocatch` in place of the catch on that line): each of the ten catches
+turns its test red, except read_all's inner identity catch, whose removal the outer catch answers with the same `unknown`.
+`cargo test -p car-adv --no-fail-fast` 326 passed, 0 failed (27 binaries); `cargo clippy -p car-adv --all-targets -- -D
+warnings` clean; `cargo fmt --check` clean.
+
+CHANGELOG (advanced edition, for the main session to place): A fault while switching or restarting Codex's account, reading the
+saved accounts' usage, adding a saved account or switching to one no longer leaves that card busy until the watcher restarts; it
+shows how the step ended, as before.
