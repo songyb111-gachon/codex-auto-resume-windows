@@ -6,6 +6,14 @@
 //! error, idle IDLE_FOR since, not continued already - gets one continuation of the edition's own words; or its row is
 //! stopped, said why (`state/continuations.py` keep_going). Until MK passes, no more than UNMEASURED_COUNT. P2 is
 //! empty_response's. Its seams are [`super::emptyreply::LookWorld`]'s.
+//!
+//! v0.6.27 beta.2 (seat nt-a; NARROW-TRY-DESIGN 2.5 KG, DECISIONS.md "The seven narrowed capabilities" Q-A, Q-B): made
+//! with a [`Narrowing`] (the product's world only), a Codex MK has no verdict for (or only a FAIL made on another Codex)
+//! checks the plan reading itself instead of keeping to three: a conversation whose plan reads with every step's status a
+//! word the reader knows gets the person's count, and the engine's record gains a verified reading; a plan with a status
+//! the reader does not know keeps to three and the record a contradicted one (which closes the route); a conversation
+//! with no plan gets the person's count only where the engine's record holds K verified readings in a row
+//! (`localproof::Route::KeepGoingFullCount`). A PASS or a FAIL on the engine in force answers exactly v0.6.26's.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -18,6 +26,8 @@ use super::emptyreply::{
     Continuations, LookWorld, count, due, enabled, int, key_of, kinds_of, part, rebind,
     waiting_records, word,
 };
+use super::localproof::{Outcome, Route};
+use super::narrowlook::{Narrowing, Unsettled};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::engine::continued::words_pass;
 use crate::state::scoped::Scoped;
@@ -40,6 +50,35 @@ pub fn allowed(count: i64, measured: bool) -> i64 {
     }
 }
 
+/// A plan's step statuses read cleanly: at least one step, and every status a word the reader knows (`turns.rs` maps any
+/// other to `unknown`) - what MK observes.
+pub fn plan_reads_cleanly(statuses: &[String]) -> bool {
+    !statuses.is_empty()
+        && statuses
+            .iter()
+            .all(|status| crate::codex::turns::STEP_STATUSES.contains(&status.as_str()))
+}
+
+/// What one plan reading tells the engine's record of the KG route (seat nt-a): verified where it reads cleanly,
+/// contradicted where a status is a word the reader does not know, nothing where there is no plan or no step.
+pub fn plan_outcome(statuses: Option<&[String]>) -> Outcome {
+    match statuses {
+        Some(statuses) if plan_reads_cleanly(statuses) => Outcome::Verified,
+        Some(statuses) if !statuses.is_empty() => Outcome::Contradicted,
+        _ => Outcome::Void,
+    }
+}
+
+/// `allowed` on a Codex where MK is unsettled (seat nt-a, KG): the person's count where this conversation's plan reads
+/// cleanly, or - with no plan - where the engine's record opened the route; else no more than UNMEASURED_COUNT.
+pub fn allowed_unsettled(count: i64, statuses: Option<&[String]>, unsettled: &Unsettled) -> i64 {
+    let full = match statuses {
+        Some(statuses) => plan_reads_cleanly(statuses),
+        None => unsettled.decision.wide,
+    };
+    allowed(count, full)
+}
+
 fn is_on_row(row: &Row) -> bool {
     sql::py_eq(sql::get(row, "state"), &word(KeepState::On.as_str()))
 }
@@ -58,17 +97,32 @@ pub struct KeepGoing {
     binding: Option<Binding>,
     world: LookWorld,
     looked: Arc<Mutex<Option<f64>>>,
+    narrowing: Option<Narrowing>,
 }
 
 struct Look {
     binding: Binding,
     world: LookWorld,
     looked: Arc<Mutex<Option<f64>>>,
+    narrowing: Option<Narrowing>,
 }
 
 impl Errand for Look {
     fn run(&self, view: &dyn View, _guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
-        match self.binding.with(|scoped| self.look(scoped, view)) {
+        // Seat nt-a: the route's standing and the store's answer are read before the look takes its state, and what its
+        // plan readings came to is kept after it lets go (outside the capability's own state, GFR-N1).
+        let unsettled = self
+            .narrowing
+            .as_ref()
+            .and_then(|narrowing| narrowing.unsettled(Route::KeepGoingFullCount, view.now()));
+        let mut seen = Vec::new();
+        let looked = self
+            .binding
+            .with(|scoped| self.look(scoped, view, unsettled.as_ref(), &mut seen));
+        if let (Some(narrowing), Some(unsettled)) = (&self.narrowing, &unsettled) {
+            narrowing.keep(unsettled, &seen, view.now());
+        }
+        match looked {
             Some(Err(())) => Err(HookFailed),
             _ => Ok(Value::Null),
         }
@@ -78,7 +132,15 @@ impl Errand for Look {
 impl Look {
     /// `look(view)`: every conversation kept going, looked at; one that cannot be read is looked at again in a minute.
     /// Err is a raise out of the errand (the rows that cannot be read).
-    fn look(&self, scoped: &Scoped<'_>, view: &dyn View) -> Result<(), ()> {
+    /// `unsettled`: MK's route on an unsettled Codex (seat nt-a; None: v0.6.26's look); `seen` gathers what each plan
+    /// reading on it came to.
+    fn look(
+        &self,
+        scoped: &Scoped<'_>,
+        view: &dyn View,
+        unsettled: Option<&Unsettled>,
+        seen: &mut Vec<Outcome>,
+    ) -> Result<(), ()> {
         let handle = Continuations { scoped };
         if !handle.on() {
             return Ok(());
@@ -86,16 +148,19 @@ impl Look {
         let now = scoped.now();
         *self.looked.lock().unwrap_or_else(PoisonError::into_inner) = Some(now);
         let measured = scoped.passed(&word(Measurement::Mk.as_str()));
+        // A PASS here is v0.6.26's whatever the store says; only a code made with a Narrowing ever has `unsettled`.
+        let unsettled = unsettled.filter(|_| !measured);
         for row in handle.kept().map_err(|_| ())? {
             if !is_on_row(&row) {
                 continue;
             }
-            let _ = self.one(scoped, &handle, view, &row, now, measured);
+            let _ = self.one(scoped, &handle, view, &row, now, measured, unsettled, seen);
         }
         Ok(())
     }
 
     /// `_one`: Err is the reference's raise, caught by `look` (nothing this look).
+    #[allow(clippy::too_many_arguments)]
     fn one(
         &self,
         scoped: &Scoped<'_>,
@@ -104,6 +169,8 @@ impl Look {
         row: &Row,
         now: f64,
         measured: bool,
+        unsettled: Option<&Unsettled>,
+        seen: &mut Vec<Outcome>,
     ) -> Result<(), ()> {
         let thread = sql::get(row, "thread_id").clone();
         match enabled(view, &thread) {
@@ -147,10 +214,21 @@ impl Look {
             Ok(statuses) => statuses,
             Err(_) => return stop(scoped, handle, &thread, KeepReason::PlanUnreadable),
         };
-        if statuses.is_some_and(|statuses| statuses.iter().all(|status| status == "completed")) {
+        if unsettled.is_some() {
+            seen.push(plan_outcome(statuses.as_deref()));
+        }
+        if statuses
+            .as_ref()
+            .is_some_and(|statuses| statuses.iter().all(|status| status == "completed"))
+        {
             return stop(scoped, handle, &thread, KeepReason::PlanDone);
         }
-        if column(row, "used")? >= allowed(column(row, "count")?, measured) {
+        let count_chosen = column(row, "count")?;
+        let limit = match unsettled {
+            Some(unsettled) => allowed_unsettled(count_chosen, statuses.as_deref(), unsettled),
+            None => allowed(count_chosen, measured),
+        };
+        if column(row, "used")? >= limit {
             return stop(scoped, handle, &thread, KeepReason::CountSpent);
         }
         let words = self.world.text(WORDS_KEY);
@@ -192,6 +270,15 @@ impl KeepGoing {
             binding: None,
             world,
             looked: Arc::new(Mutex::new(None)),
+            narrowing: None,
+        }
+    }
+
+    /// The product's (seat nt-a): MK's route checked by the plan reading itself on an unsettled Codex.
+    pub fn narrowed(paths: Paths, world: LookWorld, narrowing: Narrowing) -> KeepGoing {
+        KeepGoing {
+            narrowing: Some(narrowing),
+            ..KeepGoing::new(paths, world)
         }
     }
 }
@@ -222,6 +309,7 @@ impl Code for KeepGoing {
             binding: rebind(binding),
             world: self.world.clone(),
             looked: self.looked.clone(),
+            narrowing: self.narrowing.clone(),
         })))
     }
 
@@ -239,4 +327,17 @@ pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
 /// `KeepGoing(paths, home=...)` with an entry point's or a test's own world.
 pub fn make_with(paths: &Paths, world: LookWorld) -> Option<Box<dyn Code>> {
     Some(Box::new(KeepGoing::new(paths.clone(), world)))
+}
+
+/// The product's (v0.6.27 beta.2, seat nt-a): [`make_with`] and the narrowed route's seams.
+pub fn make_narrowed(
+    paths: &Paths,
+    world: LookWorld,
+    narrowing: Narrowing,
+) -> Option<Box<dyn Code>> {
+    Some(Box::new(KeepGoing::narrowed(
+        paths.clone(),
+        world,
+        narrowing,
+    )))
 }

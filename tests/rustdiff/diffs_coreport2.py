@@ -30,7 +30,7 @@ import shutil
 import subprocess
 import unittest
 
-from rustdiff import core, reference
+from rustdiff import core, diffs, intended, reference
 from rustdiff.diffs_coreport import CliEngineBase, fake_binary
 
 PUBLISHER = "2p2nqsd0c76g0"
@@ -182,6 +182,13 @@ class OutsideBase(CliEngineBase):
 
     app = None
 
+    @staticmethod
+    def homed(line: str, home: Path) -> str:
+        """`line` with the side's home as `<home>`, in both its spellings (diffs.spellings)."""
+        for path in diffs.spellings(home):
+            line = line.replace(path, "<home>")
+        return line
+
     def setUp(self):
         super().setUp()
         self.addCleanup(self.close_app)
@@ -288,7 +295,7 @@ class OutsideBase(CliEngineBase):
                           if line.startswith("start\t")] if record.exists() else []
             err = [line for line in self.lines(done.stderr, home)
                    if not line.startswith(("TOASTS ", "STARTED "))]
-            starts = None if starts is None else [line.replace(str(home), "<home>") for line in starts]
+            starts = None if starts is None else [self.homed(line, home) for line in starts]
             out.append({"code": done.returncode, "out": self.lines(done.stdout, home), "toasts": toasts,
                         "starts": starts, "log": [PID.sub("pid N", line) for line in self.log(home)], "stderr": [PID.sub("pid N", STAMP.sub("", line)) for line in err if STAMP.match(line)],
                         "err": done.stderr[-3000:]})
@@ -568,6 +575,16 @@ class ActivateDiff(OutsideBase):
 
 
 
+# O4 (AUDIT-v0628.md, owner 2026-11-28): car-watcher watchloop.rs POWER_TURNED_OFF_LINE, logged once at a watcher's start
+# while CAR_NO_POWER_ACTION is set; v0.6.26 had no such switch and logs nothing of the kind.
+POWER_TURNED_OFF_LINE = ("power action turned off: CAR_NO_POWER_ACTION is set for this watcher, so it never puts this PC "
+                         "to sleep, hibernates it or shuts it down")
+
+
+def without_power_line(lines):
+    return [line for line in lines if not line.endswith(POWER_TURNED_OFF_LINE)]
+
+
 class RunConsoleDiff(OutsideBase):
     """(g) `run` without `--quiet`: the watcher's log lines mirrored on stderr (`setup_logging(console=True)`), as the
     log has them; with `--quiet`, none."""
@@ -579,8 +596,14 @@ class RunConsoleDiff(OutsideBase):
                     shutil.rmtree(home, ignore_errors=True)
                 theirs, mine = self.both("run", "--once", named=False, quiet=quiet)
                 self.assertEqual(mine["code"], theirs["code"], mine["err"])
-                self.assertEqual(mine["log"], theirs["log"])
-                self.assertEqual(mine["stderr"], theirs["stderr"])
+                # Through the intended rails (beta.2 integration): O4's one start line while CAR_NO_POWER_ACTION is
+                # set (this family sets it on both sides) is the Rust watcher's alone; every other line is held equal.
+                intended.held(self, "the power line in run --once's log (quiet=%s)" % quiet,
+                              without_power_line(theirs["log"]) != theirs["log"],
+                              without_power_line(mine["log"]) != mine["log"],
+                              "O4's start line")
+                self.assertEqual(without_power_line(mine["log"]), without_power_line(theirs["log"]))
+                self.assertEqual(without_power_line(mine["stderr"]), without_power_line(theirs["stderr"]))
                 self.assertEqual(theirs["stderr"], [] if quiet else theirs["log"], theirs["err"])
                 self.assertTrue(theirs["log"], theirs["err"])
 

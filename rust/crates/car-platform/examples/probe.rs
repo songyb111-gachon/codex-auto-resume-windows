@@ -529,6 +529,26 @@ fn handle(request: &Json) -> Result<Json, String> {
             Path::new(text(request, "home")),
             request["silent"].as_bool().unwrap_or(false)
         )),
+        // Seat covinst: the kept uninstaller's removal, and PowerShell's path by this process's SystemRoot / windir.
+        "remove_kept" => json!(addremove::remove_kept(Path::new(text(request, "home")))),
+        "kept_present" => json!(addremove::kept_uninstaller_present(Path::new(text(
+            request, "home"
+        )))),
+        "powershell_path" => json!(addremove::powershell().to_string_lossy()),
+        // Seat covinst: one window asked to come forward (`ask`), and the whole hand-over (`hand_over`), which the
+        // launch guard refuses where CAR_NO_REAL_LAUNCH is set.
+        "handover_ask" => json!(handover::ask(
+            request["window"].as_i64().unwrap_or(0) as isize,
+            request["pid"].as_u64().unwrap_or(0) as u32,
+            text(request, "text")
+        )),
+        "hand_over" => json!(handover::hand_over(
+            text(request, "exe"),
+            optional(request, "page"),
+            optional(request, "row")
+        )),
+        // Seat covinst: (name, domain, kind) Windows gives for an identifier, or null.
+        "acl_account" => json!(acl::account(text(request, "sid"))),
         "display_name" => json!(display_name_line(request)?),
         "registry" => registry_scenario(request),
         "hive_policy" => hive_policy(request)?,
@@ -774,6 +794,45 @@ fn handle(request: &Json) -> Result<Json, String> {
             images.dedup();
             images
         })),
+        "kept_mutex_squatted" => {
+            // Seat R2 (tests/rustdiff/diffs_r2.py): a mutex this probe makes first with a Low label (what a squatter
+            // leaves), then taken through `sync::KeptMutex`. The squatter stays open.
+            let name = text(request, "name");
+            let sddl: Vec<u16> = "S:(ML;;NW;;;LW)".encode_utf16().chain([0]).collect();
+            let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+            let mut descriptor = windows::Win32::Security::PSECURITY_DESCRIPTOR::default();
+            // SAFETY: NUL-terminated strings of this frame; the descriptor lives until after the create that reads
+            // it.
+            unsafe {
+                windows::Win32::Security::Authorization::ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                    windows::core::PCWSTR(sddl.as_ptr()),
+                    windows::Win32::Security::Authorization::SDDL_REVISION_1,
+                    &mut descriptor,
+                    None,
+                )
+                .map_err(|error| error.to_string())?;
+                let _descriptor = car_platform::win::Local::new(descriptor.0);
+                let attributes = windows::Win32::Security::SECURITY_ATTRIBUTES {
+                    nLength: std::mem::size_of::<windows::Win32::Security::SECURITY_ATTRIBUTES>()
+                        as u32,
+                    lpSecurityDescriptor: descriptor.0,
+                    bInheritHandle: false.into(),
+                };
+                let squatter = windows::Win32::System::Threading::CreateMutexW(
+                    Some(&attributes),
+                    false,
+                    windows::core::PCWSTR(wide.as_ptr()),
+                )
+                .map_err(|error| error.to_string())?;
+                let _ =
+                    car_platform::win::Handle::new(squatter).map(car_platform::win::Handle::leak);
+            }
+            json!(match sync::KeptMutex::new(name).take() {
+                Ok(true) => "abandoned",
+                Ok(false) => "taken",
+                Err(_) => "busy",
+            })
+        }
         "host_app" => json!(verdict_json(&kernel::host_app(
             request["pid"].as_u64().map(|p| p as u32),
             request["started_by"].as_f64()

@@ -100,6 +100,31 @@ pub fn run(context: &Context, op: &str, args: &[Value]) -> Out {
         };
         let word = text(arg(parts, 0))?;
         let method = || text(arg(parts, 1));
+        if word == "timed" {
+            // seat fixb, the audit's F6: a submit and its receive, and whether the receive waited its time out
+            let seconds = float(arg(parts, 3))?;
+            let name = method()?;
+            let given = params(arg(parts, 2));
+            let found = session.submit(&name, given.clone()).map(|sequence| {
+                let started = std::time::Instant::now();
+                let answer = session.receive_within(&name, sequence, given.as_ref(), seconds);
+                (answer, started.elapsed().as_secs_f64())
+            });
+            let mut shown = match &found {
+                Ok((Ok(value), _)) => object([("ok", value.clone())]),
+                Ok((Err(error), _)) | Err(error) => error_value(error),
+            };
+            if let (Value::Object(map), Ok((_, waited))) = (&mut shown, &found) {
+                let word = if *waited >= seconds / 2.0 {
+                    "its time"
+                } else {
+                    "no time"
+                };
+                map.insert("waited".into(), word.into());
+            }
+            out.push(shown);
+            continue;
+        }
         let done: Result<Value, SessionError> = match word.as_str() {
             "call" => session.call(&method()?, params(arg(parts, 2))),
             "submit" => session

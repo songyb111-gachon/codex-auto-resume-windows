@@ -60,23 +60,23 @@
     "CI does not translate anything. A person decides what the Korean should say."
   ],
   "reviewed": {
-    "docs/CHANGELOG.md": "306bd0c18b01354a422e698fceb350f35cc13c49ee35973515c1e4e42f6e5793",
+    "docs/CHANGELOG.md": "afeea76d427feac6f53c3b6044833581d7067ab16859336d8bf8ca5888bb8258",
     "docs/CONTRIBUTING.md": "ab35193ec6c88f0fc10ec700c211ff88b3c2a6815c8609dd8f80bb61e61bd756",
     "docs/CONTRIBUTORS.md": "cabccc015d50ee23c217aeebba5cfdc0a33dc9046c351db9d8cb4f2aaf1c8c03",
     "docs/PRIVACY.md": "1409ac8f7699982087162aa0eb6a647aa861e6c4bb2a56d30697d0a69f92fc20",
     "README.md": "557c7a390a695dd52ffb9f84c98f6eec95359b64ef5d821964e134c6a64391ca",
     "docs/SECURITY.md": "659537d5bcb8f930f7d980fdbf01717e84183a6522ff19edb61e05a5516463e2",
-    "docs/SUPPORT.md": "fd0118dceb598451896b08a49109400c7bb1067265f1110d072e6bd2d8d4f24e",
+    "docs/SUPPORT.md": "e901117a1b9d284c9b7e9588116bfb2961c34c7ec533d8ed3eddcbae473ae8da",
     "docs/BRAND.md": "47b46cf7e35dcb90d8d86f63bfd31f2b9c01a4d6574f4f819d25bf364457dc22",
     "docs/COMPARISON.md": "65b9cddebf601eacde8be2c5dd87208d7c0c7a41c2e700cf0f886a0a2a01fb5f",
     "docs/DEVELOPMENT.md": "0fb695627606e545c1d63fe035ec28c4ea7c3705ae9ed87e87ce6cb041b46655",
     "docs/PLUGIN.md": "5c5c4b4ccff6a12e9b770fbf69edfacf5b26d145a550a61c7f69104dbf6035b6",
     "docs/VERIFY.md": "f33edfac68bdc343154429c29f826159c93d5dc9480f201516f3f883db19b0e9",
-    "docs/FEATURE_MATRIX.md": "ef0e11411b20e2bec35115027970558678b44fbe06466e359242ba518d4a533a",
+    "docs/FEATURE_MATRIX.md": "f6eb0b554d1bb73dd749074783f9333ef281eb9fedfcfd1e770aa7fdb0671544",
     "docs/LIVE_ACCEPTANCE.md": "b646dcc7699263cf2877428a4702087087d484a6088817a1b3ef950398b03d70",
-    "docs/ROADMAP.md": "dd21b3d1fc32509677f74c66a5386c7ef97a385d8cff767e7d725ba0ca43f79c",
-    "docs/GUIDE.md": "abaa1d23ae7ccf18357f38aa1e42705a61b72d232633a054b1d93fabaf98c6fb",
-    "docs/STANDARDS.md": "d2fd3febe61d0ab50f437fef66bbc98215e4bf4a4ac848b281054eac7424bc2a",
-    "docs/EDITIONS.md": "d54319ae2d0d52c95ecff0423c36fb9204248449c5ac2cf24e6b02649659616e"
+    "docs/ROADMAP.md": "fe208e90b01b5ddc83fe9673de146babc012aad0e9110fa93227918398c1640b",
+    "docs/GUIDE.md": "a42ea911cf905ac770d6997e590223045709fe78bf366e485dbfb1712284e6c6",
+    "docs/STANDARDS.md": "39ff763e9a3517cb40b974ff8484c3e43b4089a3cbc3fa44be19e94b60438e66",
+    "docs/EDITIONS.md": "67de44fd2768c05a032b9e5c0a0664d63a69bb238574153e22d2db0547164444"
   }
 }

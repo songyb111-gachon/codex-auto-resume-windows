@@ -81,17 +81,29 @@ pub fn maker(
             paths,
             worlds::look_world(paths, Arc::clone(&world.catalogs)),
         ),
-        "keep_going" => engine::keepgoing::make_with(
+        // v0.6.27 beta.2 (seat nt-a): both take their narrowed route's seams (NARROW-TRY-DESIGN 2.4, 2.5).
+        "keep_going" => engine::keepgoing::make_narrowed(
             paths,
             worlds::look_world(paths, Arc::clone(&world.catalogs)),
+            worlds::narrowing(paths, Arc::clone(&world.edges)),
         ),
-        "subagent_parent" => engine::subagent::make_with(
+        "subagent_parent" => engine::subagent::make_narrowed(
             paths,
             worlds::look_world(paths, Arc::clone(&world.catalogs)),
+            worlds::narrowing(paths, Arc::clone(&world.edges)),
         ),
         "goal_continuation" => {
             engine::goal::make_with(paths, worlds::goal_world(paths, Arc::clone(&world.edges)))
         }
+        // v0.6.27 beta.2 (seat nt-b): reset_credit and parallel_dispatch read the narrowing (NARROW-TRY-DESIGN 2.1, 2.2).
+        "reset_credit" => engine::credits::make_with(
+            paths,
+            engine::narrowed::Narrowing::product(paths, Arc::clone(&world.edges)),
+        ),
+        "parallel_dispatch" => engine::parallel::make_with(
+            paths,
+            engine::narrowed::Narrowing::product(paths, Arc::clone(&world.edges)),
+        ),
         "open_to_send" => engine::opentarget::make_with(paths, worlds::open_world(paths)),
         "steer_send" => engine::steer::make_with(paths, worlds::steer_world(paths)),
         "codex_chat" => engine::chat::make_with(paths, worlds::capability_open(paths)),
@@ -134,6 +146,10 @@ pub fn maker(
         "marker_free_continuation" => {
             engine::markerfree::make_with(paths, worlds::capability_open(paths))
         }
+        "usage_analytics" => engine::analytics::make_with(
+            paths,
+            worlds::analytics_proof(paths, Arc::clone(&world.edges)),
+        ),
         "prompt_queue" => engine::promptqueue::make_with(
             paths,
             worlds::capability_open(paths),

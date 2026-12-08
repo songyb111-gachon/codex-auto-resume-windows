@@ -29,6 +29,8 @@ struct Scratch {
     inner: SystemHost,
     codex: String,
     panic_once: AtomicBool,
+    /// F10: the race in which the record a cancel cancelled is gone before the read after it.
+    gone_after_cancel: bool,
 }
 
 impl Windows for Scratch {
@@ -48,6 +50,17 @@ impl Windows for Scratch {
 impl Host for Scratch {
     fn now(&self) -> f64 {
         1_790_000_000.0
+    }
+    fn after_cancel(&self, state_dir: &Path, key: &str) {
+        if self.gone_after_cancel {
+            let connection = rusqlite::Connection::open(state_dir.join("state.sqlite")).unwrap();
+            connection
+                .execute(
+                    "DELETE FROM interruptions WHERE interruption_id = ?1",
+                    [key],
+                )
+                .unwrap();
+        }
     }
     fn os(&self) -> Arc<dyn Os + Send + Sync> {
         self.inner.os()
@@ -142,6 +155,10 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn control(folder: &Path, panic_once: bool) -> Control {
+    control_with(folder, panic_once, false)
+}
+
+fn control_with(folder: &Path, panic_once: bool, gone_after_cancel: bool) -> Control {
     let home = folder.join("home").to_string_lossy().into_owned();
     let no_env = |_: &str| None;
     let os = car_config::Os::here(false, Arc::new(Probe));
@@ -150,6 +167,7 @@ fn control(folder: &Path, panic_once: bool) -> Control {
         inner: SystemHost::new(&home),
         codex: folder.join("codex").to_string_lossy().into_owned(),
         panic_once: AtomicBool::new(panic_once),
+        gone_after_cancel,
     };
     Control::new(paths, Arc::new(host), Arc::new(Guarded::null()))
 }
@@ -290,4 +308,124 @@ fn a_lone_surrogate_outside_a_string_is_not_json() {
     all.push(u32::from('}'));
     let error = car_control::bridge::payload(&Value::Str(text_of(&all))).unwrap_err();
     assert_eq!(error.message.as_str(), Some("argument must be JSON"));
+}
+
+/// A std-only reading of a link: these folders hold none.
+struct NoLinks;
+
+impl car_store::session::Links for NoLinks {
+    fn is_symlink(&self, path: &Path) -> bool {
+        std::fs::symlink_metadata(path).is_ok_and(|found| found.file_type().is_symlink())
+    }
+}
+
+/// F10 (AUDIT-v0628): a record that is gone between the cancel and the read after it is answered as an interruption
+/// that does not exist, where v0.6.26 (and the port until now) answered the generic refusal for a cancel that had
+/// worked. The race is the test host's: it deletes the row the cancel cancelled before the read after it.
+#[test]
+fn a_record_gone_after_the_cancel_is_answered_as_no_such_interruption() {
+    let folder = scratch("cancel-gone");
+    let control = control_with(&folder, false, true);
+    let state = folder.join("home").join("config");
+    let key = "01".repeat(32);
+    {
+        let store = car_store::Store::open_with(
+            &state,
+            car_store::Options {
+                migrate: false,
+                check: true,
+                clock: Box::new(|| 1_700_000_100.0),
+                links: Arc::new(NoLinks),
+            },
+        )
+        .expect("opens");
+        store.set_enabled(true, 1_700_000_100.0).unwrap();
+        let mut record = Map::new();
+        for (name, value) in [
+            (
+                "thread_id",
+                Value::from("0a1b2c3d-0001-7000-8000-000000000001"),
+            ),
+            (
+                "turn_id",
+                Value::from("0a1b2c3d-0002-7000-8000-000000000000"),
+            ),
+            ("completed_at", Value::Float(110.0)),
+            ("started_at", Value::Float(105.0)),
+            ("ordinal", Value::from(0i64)),
+            ("interruption_id", Value::from(key.as_str())),
+            ("reset_at", Value::Null),
+            ("limit_type", Value::from("x")),
+            ("uncertain", Value::Bool(false)),
+        ] {
+            record.insert(car_machine::json::Str::new(name), value);
+        }
+        assert!(
+            store
+                .register(
+                    &record,
+                    1_700_000_100.0,
+                    &car_store::records::Register::default()
+                )
+                .unwrap()
+        );
+    }
+    let answer = control.cancel_interruption(&Value::from(key.as_str()), "gui");
+    let _ = std::fs::remove_dir_all(&folder);
+    match answer {
+        Err(car_control::error::Failure::Control(refused)) => {
+            assert_eq!(refused.code, "no_such_interruption", "{refused:?}");
+        }
+        other => panic!("not the refusal for an interruption that is gone: {other:?}"),
+    }
+}
+
+fn junction(link: &Path, target: &Path) -> bool {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("cmd")
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .args(["/c", "mklink", "/J"])
+        .arg(link)
+        .arg(target)
+        .output()
+        .is_ok_and(|made| made.status.success())
+}
+
+/// F1 (AUDIT-v0628), with the real probe: a `config` that is a junction to a folder inside the home is refused by
+/// `ensure()` and by the store, and nothing is made or marked in the folder it names.
+#[test]
+fn a_junction_at_config_is_refused_by_ensure_and_by_the_store() {
+    let folder = scratch("junction");
+    let home = folder.join("home");
+    std::fs::remove_dir_all(home.join("config")).unwrap();
+    std::fs::create_dir_all(home.join("sub")).unwrap();
+    assert!(
+        junction(&home.join("config"), &home.join("sub")),
+        "mklink /J failed"
+    );
+    let control = control(&folder, false);
+    assert!(
+        control.paths.ensure().is_err(),
+        "ensure() let a junction through"
+    );
+    let opened = car_store::Store::open_with(
+        &home.join("config"),
+        car_store::Options {
+            migrate: false,
+            check: true,
+            clock: Box::new(|| 1_700_000_100.0),
+            links: Arc::new(car_control::host::Probe),
+        },
+    );
+    assert!(
+        opened.is_err(),
+        "the store opened a state folder that is a junction"
+    );
+    let made: Vec<_> = std::fs::read_dir(home.join("sub")).unwrap().collect();
+    std::fs::remove_dir(home.join("config")).unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
+    assert!(
+        made.is_empty(),
+        "something was made through the junction: {made:?}"
+    );
 }

@@ -442,7 +442,7 @@ for _ in range(1500):
     cases.append(["quiet.zone", [rng.randrange(1960, 3010), rng.randrange(-2, 15), rng.randrange(-40, 70),
                                  rng.randrange(-30, 50), rng.randrange(-100, 200), rng.randrange(-5000, 5000)], "local"])
 for until in [None, True, 5, 100, 100.0, 101, 100 + 7 * 86400, 101 + 7 * 86400, 100.5 + 7 * 86400, 1e300, float("inf"), float("-inf"), float("nan"),
-              2 ** 70, "200", [1]]:
+              2 ** 70, "200", [1], 10 ** 400, -10 ** 400]:
     for now in [100, 100.5, True]:
         for not_before in [None, 50, 150, 100.0, "x"]:
             cases.append(["quiet.postponement_problem", until, now, not_before])

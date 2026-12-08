@@ -16,8 +16,53 @@ namespace CodexAutoResume
     /// never inside one - a help line, a note, a value. Text without Korean, read left to right, is measured and
     /// drawn by Label itself, exactly as before; with Korean, or (v0.6.27) read right to left or in a language
     /// written right to left (Soft.BreaksItself), as Label would draw it, only broken where a line may end.
-    internal class WrapLabel : Label
+    internal class WrapLabel : Label, ISkeletonFace
     {
+        // ---------------------------------------------------------------- the skeleton (v0.6.27-beta.2, seat skel)
+        private SkeletonWait skeleton;
+
+        /// The wait whose skeleton this value shows while its words are not there yet: for the wait's first moments its
+        /// ground alone, then a bar SkeletonWidth wide where the words go, fading as they come (SkeletonWait). Its Text -
+        /// what a screen reader says - is what it always was.
+        internal SkeletonWait Skeleton
+        {
+            get { return skeleton; }
+            set
+            {
+                skeleton = value;
+                if (value != null) value.Add(this);
+            }
+        }
+
+        /// How wide its bar is, in pixels, its padding aside: while the wait is on, it is laid out at least this wide.
+        internal int SkeletonWidth = Soft.Px(96);
+
+        Rectangle ISkeletonFace.SkeletonArea { get { return ClientRectangle; } }
+
+        void ISkeletonFace.SkeletonChanged()
+        {
+            // Laid out again with its words' width or its bar's, with whatever else is laid out now (a page held from
+            // laying itself out while it is written lays this out with it).
+            if (Parent != null && AutoSize) Parent.PerformLayout(this, "PreferredSize");
+        }
+
+        /// Where its bar is, in its own coordinates: on the first line of its words, at its reading start.
+        internal Rectangle SkeletonBar()
+        {
+            int room = Math.Max(0, ClientSize.Width - Padding.Horizontal);
+            int wide = Math.Min(SkeletonWidth, room);
+            int line = Math.Min(Math.Max(1, ClientSize.Height - Padding.Vertical), Font.Height);
+            int high = Math.Min(CodexAutoResume.Skeleton.BarHeight(Font), line);
+            int x = Mirror.Of(this) ? ClientSize.Width - Padding.Right - wide : Padding.Left;
+            return new Rectangle(x, Padding.Top + (line - high) / 2, wide, high);
+        }
+
+        private Color SkeletonGround()
+        {
+            for (Control at = this; at != null; at = at.Parent)
+                if (at.BackColor.A == 255) return at.BackColor;
+            return Palette.Card;
+        }
         /// How Label draws its text (ControlPaint.CreateTextFormatFlags): wrapped as a text box, in its
         /// alignment, with an ellipsis if it ends in one and its mnemonic as it is set.
         internal TextFormatFlags Format
@@ -59,6 +104,13 @@ namespace CodexAutoResume
         }
 
         public override Size GetPreferredSize(Size proposedSize)
+        {
+            Size words = WordsSize(proposedSize);
+            if (skeleton != null && skeleton.Waiting) words.Width = Math.Max(words.Width, SkeletonWidth + Padding.Horizontal);
+            return words;
+        }
+
+        private Size WordsSize(Size proposedSize)
         {
             // v0.6.27: a mirrored label too (Soft.BreaksItself) - read right to left, Windows counts the space a line ends at,
             // so Label's answers disagreed with themselves: Arabic help.theme 590 px wide and two lines high unbounded, and
@@ -190,6 +242,22 @@ namespace CodexAutoResume
         }
 
         protected override void OnPaint(PaintEventArgs e)
+        {
+            if (skeleton == null)
+            {
+                PaintWords(e);
+                return;
+            }
+            // A wait's first moments: its ground alone (Label painted it). Then the bar in place of the words; as they come,
+            // the words with the bar fading over them.
+            bool waiting = skeleton.Waiting;
+            double strength = skeleton.Strength;
+            if (waiting && strength <= 0.0) return;
+            if (!waiting) PaintWords(e);
+            if (strength > 0.0) CodexAutoResume.Skeleton.PaintBar(e.Graphics, this, SkeletonBar(), SkeletonGround(), strength);
+        }
+
+        private void PaintWords(PaintEventArgs e)
         {
             if (LabelsOwn || !Soft.BreaksItself(Text, Format))
             {
@@ -981,7 +1049,7 @@ namespace CodexAutoResume
         }
     }
 
-    internal sealed class SoftList : ListView
+    internal sealed class SoftList : ListView, ISkeletonFace
     {
         private const int WM_SIZE = 0x0005;
         private const int WM_PAINT = 0x000F;
@@ -1292,10 +1360,248 @@ namespace CodexAutoResume
             finally { droppingBar = false; }
         }
 
+        // ---------------------------------------------------------------- a paint the list answers itself
+        // v0.6.27-beta.2 (seat skel, the owner 2026-12-07, a screen recording of the installed v0.6.26): every switch between
+        // History and Pending, both ways and every time, showed the page whole but the list's body, solid black under its
+        // column header for 1-2 frames, then the page as it should be. A page shown is painted offscreen and put on the
+        // window's surface in one go (SettingsForm.PaintAtOnce: WS_EX_COMPOSITED on the page host for that paint), and the
+        // ListView's own paint inside that pass put nothing of its body into the pass's buffer - black where nothing is
+        // painted - and asked to be painted again (measured: the list waited to be painted again after its own WM_PAINT in
+        // the pass, with its native buffer on and off alike), so its rows came a frame or two later in an ordinary paint.
+        // The header, a window of its own, came whole in the pass. Now a paint that comes while a window around the list is
+        // composited is the list's own: its ground and its rows drawn into a buffer of its own by the ListView itself
+        // (WM_PRINTCLIENT - how a picture of the window draws a list too), and that buffer put into the pass. The same rows
+        // as ever, in the pass's frame; nothing is left for a later one.
+        private const int WM_ERASEBKGND = 0x0014, WM_PRINTCLIENT = 0x0318, PRF_CLIENT = 0x0004, LVM_GETHEADER = 0x101F;
+        private const long WS_EX_COMPOSITED = 0x02000000;
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+        private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr BeginPaint(IntPtr window, IntPtr paint);
+
+        [DllImport("user32.dll")]
+        private static extern bool EndPaint(IntPtr window, IntPtr paint);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr window, out HeaderRect box);
+
+        [DllImport("user32.dll")]
+        private static extern int MapWindowPoints(IntPtr from, IntPtr to, ref HeaderRect box, int points);
+
+        [DllImport("gdi32.dll")]
+        private static extern int ExcludeClipRect(IntPtr dc, int left, int top, int right, int bottom);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HeaderRect
+        {
+            public int Left, Top, Right, Bottom;
+        }
+
+        /// How many paints the list has answered itself (PaintsItself): read by tests/test_gui_list_composited_paint.py.
+        internal int OwnPaints;
+
+        /// Whether a window around the list is composited now (WS_EX_COMPOSITED): a paint of the list is part of that
+        /// window's one offscreen pass.
+        internal bool ComposedAround
+        {
+            get
+            {
+                for (Control up = Parent; up != null; up = up.Parent)
+                    if (up.IsHandleCreated && (GetWindowLongPtr(up.Handle, -20).ToInt64() & WS_EX_COMPOSITED) != 0) return true;
+                return false;
+            }
+        }
+
+        /// Whether the list answers its paints itself now rather than leaving them to the ListView: while a window around
+        /// it is composited.
+        private bool PaintsItself
+        {
+            get { return IsHandleCreated && !IsDisposed && !RecreatingHandle && (ComposedAround || SkeletonOnScreen); }
+        }
+
+        // ---------------------------------------------------------------- the skeleton (v0.6.27-beta.2, seat skel)
+        // While the list waits for its first rows, a skeleton of them: rows as tall as its own, as many as fill what shows
+        // under its header, a bar in each column inset as DrawCell insets a cell's words, the hairline under each row as
+        // every row has - painted in its own paint (PaintOwn) over its ground, and over its rows as they fade in.
+        private SkeletonWait skeleton;
+        private const int HDM_GETITEMRECT = 0x1207;
+
+        [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+        private static extern IntPtr SendRect(IntPtr window, int message, IntPtr wParam, ref HeaderRect rect);
+
+        /// The wait whose skeleton the list shows (SkeletonWait); null for none.
+        internal SkeletonWait Skeleton
+        {
+            get { return skeleton; }
+            set
+            {
+                skeleton = value;
+                if (value != null) value.Add(this);
+            }
+        }
+
+        private bool SkeletonOnScreen
+        {
+            get { return skeleton != null && skeleton.OnScreen; }
+        }
+
+        Rectangle ISkeletonFace.SkeletonArea
+        {
+            get
+            {
+                Rectangle header = HeaderBounds;
+                int top = header.IsEmpty ? 0 : Math.Max(0, header.Bottom);
+                return new Rectangle(0, top, ClientSize.Width, Math.Max(0, ClientSize.Height - top));
+            }
+        }
+
+        void ISkeletonFace.SkeletonChanged() { }
+
+        /// The height the ListView gives a row of details when it has none to ask: its small image's height or its words'
+        /// line, whichever is taller, and a pixel (what GetItemRect answers once it has rows).
+        internal int EmptyRowHeight
+        {
+            get
+            {
+                int image = SmallImageList != null ? SmallImageList.ImageSize.Height : 0;
+                return Math.Max(image, Font.Height) + 1;
+            }
+        }
+
+        /// A row's height: a row's own, or EmptyRowHeight before there is one.
+        internal int RowHeight
+        {
+            get
+            {
+                if (Items.Count > 0 && IsHandleCreated)
+                {
+                    int high = GetItemRect(0).Height;
+                    if (high > 0) return high;
+                }
+                return EmptyRowHeight;
+            }
+        }
+
+        /// Each column's place across the list, in its own coordinates, in the order the columns were declared: the header's
+        /// own answer, so the columns' order (mirrored, MirrorColumns) and a sideways scroll are where they are.
+        internal Rectangle[] ColumnPlaces()
+        {
+            var places = new Rectangle[Columns.Count];
+            IntPtr header = IsHandleCreated ? SendHeaderMessage(Handle, LVM_GETHEADER, IntPtr.Zero, IntPtr.Zero) : IntPtr.Zero;
+            Rectangle bounds = HeaderBounds;
+            for (int i = 0; i < places.Length; i++)
+            {
+                var box = new HeaderRect();
+                if (header != IntPtr.Zero && SendRect(header, HDM_GETITEMRECT, (IntPtr)i, ref box) != IntPtr.Zero)
+                    places[i] = new Rectangle(bounds.Left + box.Left, 0, box.Right - box.Left, 0);
+            }
+            return places;
+        }
+
+        /// Where the skeleton's bars are, in the list's coordinates: `rows` rows from under the header, one bar a column.
+        internal List<Rectangle> SkeletonBars(out List<int> rowBottoms)
+        {
+            var bars = new List<Rectangle>();
+            rowBottoms = new List<int>();
+            Rectangle area = ((ISkeletonFace)this).SkeletonArea;
+            int row = RowHeight;
+            if (row <= 0 || area.Height <= 0) return bars;
+            bool mirrored = Parent != null && Mirror.Of(Parent);
+            Rectangle[] places = ColumnPlaces();
+            int high = CodexAutoResume.Skeleton.BarHeight(Font);
+            int count = (area.Height + row - 1) / row;
+            for (int r = 0; r < count; r++)
+            {
+                int top = area.Top + r * row;
+                rowBottoms.Add(top + row);
+                for (int c = 0; c < places.Length; c++)
+                {
+                    Rectangle place = places[c];
+                    if (place.Width <= 0) continue;
+                    // DrawCell's inset: 10 before the words and 4 after, the other way round mirrored.
+                    int start = place.Left + (mirrored ? Soft.Px(4) : Soft.Px(10));
+                    int room = Math.Max(0, place.Width - Soft.Px(14));
+                    int wide = Math.Max(Math.Min(room, Soft.Px(24)), (int)Math.Round(room * CodexAutoResume.Skeleton.Share(r, c)));
+                    if (wide <= 0) continue;
+                    int x = mirrored ? start + room - wide : start;
+                    bars.Add(new Rectangle(x, top + (row - high) / 2, wide, high));
+                }
+            }
+            return bars;
+        }
+
+        // The skeleton over what the paint holds so far, at its strength.
+        private void PaintSkeleton(Graphics g)
+        {
+            double strength = skeleton == null ? 0.0 : skeleton.Strength;
+            if (strength <= 0.0) return;
+            List<int> bottoms;
+            List<Rectangle> bars = SkeletonBars(out bottoms);
+            Color line = Soft.Mix(BackColor, Palette.Line, strength);
+            foreach (int bottom in bottoms)
+                g.FillRectangle(Soft.Fill(line), 0, bottom - Soft.Hairline, ClientSize.Width, Soft.Hairline);
+            foreach (Rectangle bar in bars) CodexAutoResume.Skeleton.PaintBar(g, this, bar, BackColor, strength);
+        }
+
+        /// The column header's place in the list, in the list's own coordinates; empty without one.
+        internal Rectangle HeaderBounds
+        {
+            get
+            {
+                IntPtr header = IsHandleCreated ? SendHeaderMessage(Handle, LVM_GETHEADER, IntPtr.Zero, IntPtr.Zero) : IntPtr.Zero;
+                HeaderRect box;
+                if (header == IntPtr.Zero || !GetWindowRect(header, out box)) return Rectangle.Empty;
+                MapWindowPoints(IntPtr.Zero, Handle, ref box, 2);
+                return Rectangle.FromLTRB(box.Left, box.Top, box.Right, box.Bottom);
+            }
+        }
+
+        // The paint, answered: the list's ground, its rows as the ListView draws them (owner-drawn as ever, DrawCell) into a
+        // buffer of the list's own, then that buffer into what the paint was given - beside the header, which is a window of
+        // its own and paints itself.
+        private void PaintOwn(ref Message m)
+        {
+            IntPtr paint = Marshal.AllocHGlobal(128);   // a PAINTSTRUCT is 72 bytes on x64
+            try
+            {
+                IntPtr dc = BeginPaint(Handle, paint);
+                try
+                {
+                    Size size = ClientSize;
+                    Rectangle header = HeaderBounds;
+                    if (!header.IsEmpty) ExcludeClipRect(dc, header.Left, header.Top, header.Right, header.Bottom);
+                    if (size.Width > 0 && size.Height > 0)
+                        using (Graphics screen = Graphics.FromHdc(dc))
+                        using (BufferedGraphics buffer = BufferedGraphicsManager.Current.Allocate(screen, new Rectangle(Point.Empty, size)))
+                        {
+                            Graphics g = buffer.Graphics;
+                            g.FillRectangle(Soft.Fill(BackColor), 0, 0, size.Width, size.Height);
+                            IntPtr into = g.GetHdc();
+                            try { SendHeaderMessage(Handle, WM_PRINTCLIENT, into, (IntPtr)PRF_CLIENT); }
+                            finally { g.ReleaseHdc(into); }
+                            PaintSkeleton(g);
+                            buffer.Render(screen);
+                        }
+                    OwnPaints++;
+                }
+                finally { EndPaint(Handle, paint); }
+            }
+            finally { Marshal.FreeHGlobal(paint); }
+            m.Result = IntPtr.Zero;
+        }
+
         protected override void WndProc(ref Message m)
         {
             messageDepth++;
-            try { base.WndProc(ref m); }
+            try
+            {
+                if (m.Msg == WM_PAINT && m.WParam == IntPtr.Zero && PaintsItself) PaintOwn(ref m);
+                // Its ground is the paint's own (PaintOwn): erased here first, it would be put into the pass on its own.
+                else if (m.Msg == WM_ERASEBKGND && PaintsItself) m.Result = (IntPtr)1;
+                else base.WndProc(ref m);
+            }
             finally { messageDepth--; }
             if (m.Msg == WM_SIZE) resizedWithin = true;
             if (messageDepth == 0 && resizedWithin)

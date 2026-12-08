@@ -8,8 +8,9 @@ Three roles, one file:
   CODEX_AUTO_RESUME_TEST_CORE_EXE, which is how this role is told. It answers the commands install.ps1, the bootstrap
   and car-legacy hand on with plugin_setup.py's codes and lines (the contract the real core keeps, P5/P6): `claim-home`,
   `verify-home`, `setup [--keep-state] [--no-startup] [--watcher-was-stopped] [--edition-from E]` (0, 2 unconfirmed,
-  4 left stopped, 5 started again), `stop`, `watcher-running` (0 running, else 2), `doctor`, `uninstall [--purge]`,
-  `remove-entry`, `downgrade-state --to N --stop-watcher`, `desktop-shortcut make|remove`, `engine-trusted` (1).
+  4 left stopped, 5 started again), `stop`, `watcher-running` (0 running, 1 none can - O2, as car-bin answers - where
+  the engine keeps v0.6.26's 2), `doctor`, `uninstall [--purge]`, `remove-entry`, `downgrade-state --to N
+  --stop-watcher`, `desktop-shortcut make|remove`, `engine-trusted` (1).
   Its registrations are the Rust ones PLAN 6.4 names: the Run value `"<home>\\app\\bin\\CodexAutoResume.exe" --home
   "<home>" run` - with --home, which is how v0.6.26's startup.belongs_to knows it as this installation's - and the
   link handler `"<home>\\app\\bin\\codex-auto-resume.exe" --home "<home>" activate "%1"`.
@@ -40,6 +41,11 @@ CAR_DOUBLE_FAIL lists `role:command` pairs that end with 1 (a setup that does no
 makes the core register its Run value without --home: the shape the downgrade proof shows v0.6.26 would not know.
 CAR_DOUBLE_WATCHER_SCHEMA=N makes the Python watcher an older version's: it ends with 4, holding nothing, over a state
 whose schema is above N (v0.6.10's EXIT_SCHEMA_NEWER; tests/test_rust_install_undo_state.py).
+CAR_DOUBLE_ENGINE_SETUP_WORDS lists, comma-separated, the only options the engine's `setup` takes - an older version's
+parser: any other is refused with argparse's 2 and nothing done (v0.5.x has no --keep-state; tests/test_rust_oldup.py).
+CAR_DOUBLE_DOWNGRADE_CORE names a built Rust core: the core's `downgrade-state` then stops the double's watcher as before
+and hands the words to that core, run on the same home behind every CAR_NO_REAL_* guard, so the state is really converted
+(tests/test_rust_oldproof.py); unset, it converts nothing.
 Each call is one JSON line in CAR_DOUBLE_LOG.
 
 Not a test module (no `test_` prefix), so discovery does not collect it.
@@ -429,6 +435,13 @@ def command(role: str, words: list) -> int:
         print(str(paths.home))
         return 0
     if name == "setup":
+        known = os.environ.get("CAR_DOUBLE_ENGINE_SETUP_WORDS")
+        if role == "engine" and known is not None:
+            unknown = [word for word in rest if word not in known.split(",")]
+            if unknown:
+                print("usage: plugin_setup.py setup [-h] [--no-startup] [--replace-existing]", file=sys.stderr)
+                print("plugin_setup.py: error: unrecognized arguments: %s" % " ".join(unknown), file=sys.stderr)
+                return 2
         return setup(role, home, rest, paths, startup)
     if name == "stop":
         stopped = stop_watcher(role, home, 60)
@@ -437,7 +450,9 @@ def command(role: str, words: list) -> int:
     if name == "watcher-running":
         running = held(names(home, role)[0])
         print("watcher: running" if running else "watcher: stopped")
-        return 0 if running else 2
+        # The Rust core answers O2's 1 when the mutex was free (car-bin `watcher_running_code`); v0.6.26's engine
+        # answered 2 for that too. The bootstrap's Stop-WatcherBeforeOlder reads only 1 as stopped.
+        return 0 if running else (1 if role == "core" else 2)
     if name == "doctor":
         print("health check     : ok")
         return 0
@@ -448,12 +463,25 @@ def command(role: str, words: list) -> int:
         entry = ENTRY_NAMES[edition_of(home)]
         removed = registry["entries"].pop(entry, None) is not None
         save_registry(registry)
+        # And the uninstaller kept for it, as the core's remove-entry takes it (car-platform addremove::remove_kept):
+        # its script, then its folder where that is empty.
+        kept = home / "uninstall" / "install.ps1"
+        if kept.is_file():
+            kept.unlink()
+            try:
+                kept.parent.rmdir()
+            except OSError:
+                pass
+            removed = True
         print("entry: removed" if removed else "entry: none")
         return 0
     if name == "downgrade-state":
         if "--stop-watcher" in rest and not stop_watcher(role, home, 60):
             print("downgrade: watcher-running")
             return 3
+        real = os.environ.get("CAR_DOUBLE_DOWNGRADE_CORE")
+        if role == "core" and real:
+            return real_downgrade(Path(real), home, rest)
         print("downgrade: nothing")
         return 0
     if name == "desktop-shortcut" and rest[:1] in (["make"], ["remove"]):
@@ -465,6 +493,24 @@ def command(role: str, words: list) -> int:
         return 0
     print("error: unrecognized command %r" % name, file=sys.stderr)
     return 2
+
+
+def real_downgrade(core: Path, home: Path, words: list) -> int:
+    """The built core's `downgrade-state` with `words` on `home` (CAR_DOUBLE_DOWNGRADE_CORE): its lines and its code. It
+    runs with the scratch's folders and no test forward, behind every CAR_NO_REAL_* guard and a Codex path where nothing
+    is; its own watcher check finds nothing, as the double's watcher, named by the test-only rule, was stopped above."""
+    environment = {name: value for name, value in os.environ.items()
+                   if not name.upper().startswith(("CODEX_AUTO_RESUME_TEST_CORE", "CAR_DOUBLE", "PYTHON"))}
+    environment.update({"CODEX_AUTO_RESUME_PLUGIN_HOME": str(home), "CODEX_AUTO_RESUME_CODEX_EXE": str(
+        Path(environment["TEMP"]) / "no-codex" / "codex.exe")})
+    for guard in ("ENGINE", "POWER", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK", "REGISTRY", "TOAST", "IPC"):
+        environment["CAR_NO_REAL_" + guard] = "1"
+    done = subprocess.run([str(core), "--home", str(home), "downgrade-state", *words], env=environment,
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          creationflags=NO_WINDOW, cwd=str(home), timeout=300)
+    sys.stdout.write(done.stdout)
+    sys.stderr.write(done.stderr)
+    return done.returncode
 
 
 def setup(role: str, home: Path, words: list, paths, startup) -> int:

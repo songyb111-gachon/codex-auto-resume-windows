@@ -425,12 +425,21 @@ pub fn run(op: &str, args: &[Value]) -> Out {
     Ok(put_in_reverse(&Value::Object(shown), &root))
 }
 
-/// The folder this side's homes are in, written `<root>`.
+/// The folder this side's homes are in, written `<root>`: in the spelling it was handed and in the one Windows resolves
+/// it to (an 8.3 TEMP's long name, as a GitHub runner's RUNNER~1 is; seat ci83).
 fn put_in_reverse(value: &Value, root: &str) -> Value {
     match value {
         Value::Str(text) => text.as_str().map_or_else(
             || value.clone(),
-            |text| Value::from(text.replace(root, "<root>")),
+            |text| {
+                let long = car_platform::paths::realpath(root);
+                let (first, second) = if long.len() >= root.len() {
+                    (long.as_str(), root)
+                } else {
+                    (root, long.as_str())
+                };
+                Value::from(text.replace(first, "<root>").replace(second, "<root>"))
+            },
         ),
         Value::Array(items) => Value::Array(
             items

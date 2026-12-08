@@ -104,7 +104,7 @@ namespace CodexAutoResume
                         "Because its measurement failed on this Codex, no more than {n} are sent.", "n",
                         Whole(Get(Map(advancedKeepGoing, "limits"), "unmeasured")))
                     : Word("page.keep.capped",
-                        "Until this has been measured on this Codex, no more than {n} are sent.", "n",
+                        "Until this has been measured on this Codex, no more than {n} are sent unless the conversation's plan is read with every step's status understood.", "n",
                         Whole(Get(Map(advancedKeepGoing, "limits"), "unmeasured")))));
             }
             keepAdd = CardButton(card, Word("page.keep.button", "Keep it going..."), delegate { AddKeepGoing(); });

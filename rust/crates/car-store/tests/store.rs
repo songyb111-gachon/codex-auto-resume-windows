@@ -204,3 +204,39 @@ fn a_column_added_after_the_store_opened_is_a_record_schema_error() {
     drop(store);
     std::fs::remove_dir_all(home).unwrap();
 }
+
+/// A probe that holds every path to be a junction: a name surrogate that `is_symlink` (CPython's, symbolic links only)
+/// is not.
+struct JunctionEverywhere;
+
+impl Links for JunctionEverywhere {
+    fn is_symlink(&self, _path: &Path) -> bool {
+        false
+    }
+    fn is_name_surrogate(&self, _path: &Path) -> bool {
+        true
+    }
+}
+
+/// F1 (AUDIT-v0628): a state folder that is a junction is refused as a symbolic link is - v0.6.26 opened it and wrote
+/// the state through it - and nothing is made there.
+#[test]
+fn a_state_folder_that_is_a_junction_is_refused() {
+    let home = scratch("junction");
+    std::fs::create_dir_all(&home).unwrap();
+    let options = Options {
+        migrate: false,
+        check: true,
+        clock: Box::new(|| NOW),
+        links: Arc::new(JunctionEverywhere),
+    };
+    let refused = Store::open_with(&home, options).err().expect("refused");
+    assert!(
+        refused
+            .to_string()
+            .contains("State paths must not be symbolic links"),
+        "{refused}"
+    );
+    assert!(!home.join("state.sqlite").exists(), "nothing was written");
+    std::fs::remove_dir_all(home).unwrap();
+}

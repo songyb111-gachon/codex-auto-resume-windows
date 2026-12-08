@@ -1939,8 +1939,11 @@ function Update-AdvancedCompatibilityData {
         $CompatibilityMaxBytes, under the same deadline. Only for an installation Get-Edition finds the advanced
         edition - the one reading of the edition, as edition.py makes it - so a standard installation asks nothing
         more and prints nothing more. The body is never parsed here: it lands in a temporary folder and is moved, unread, to
-        config\compat-advanced.download.json, which the advanced edition judges whole at its next read and adopts
-        only when it is valid, unexpired and newer than what it has (compatdata.py); anything else is removed there.
+        config\compat-advanced.download.json, which the advanced edition judges whole at its next read: it adopts
+        one that is valid, unexpired and newer than what it has (compatdata.py), and - since the no-upkeep plan's NU7
+        (the Rust core's compatdata module) - keeps one that is valid and newer but expired as an 'old' label while what
+        it has is not fresh: its FAILs still narrow on the Codex in force and its PASSes lapse. Anything else is
+        removed there.
 
         Returns 'fetched', 'unavailable' or $null (not the advanced edition: nothing was asked), and never throws.
         Its answer changes neither the `compatibility:` line nor any exit code.
@@ -2382,17 +2385,20 @@ function Stop-WatcherBeforeOlder {
         return 'not-needed'
     }
     $ErrorActionPreference = 'Continue'
-    # Whether one runs at all: an answer of 0 is the only "running" (2 is "not running" in plugin_setup.py's contract).
+    # Whether one runs at all, by the core's own answer (O2): 0 one runs, 1 none can (its mutex was free), 2 it cannot
+    # tell. Only 1 is "not running": a 2, or a core that fails some other way, is asked to stop and watched like a
+    # running one, so the older version's installer never runs beside a Rust watcher this could not see (review of the
+    # beta.2 line's installer, 2026-12-08).
     $global:LASTEXITCODE = 0
     $null = @(& $core 'watcher-running' 2>$null)
-    if ($LASTEXITCODE -ne 0) { return 'not-running' }
+    if ($LASTEXITCODE -eq 1) { return 'not-running' }
     $null = @(& $core 'stop' 2>$null)
     $deadline = (Get-Date).AddSeconds(60)
     while ($true) {
-        # Running until the core says otherwise: one that cannot be started leaves the last native call's code here.
+        # Running until the core answers 1: one that cannot be started leaves the last native call's code here.
         $global:LASTEXITCODE = 0
         $null = @(& $core 'watcher-running' 2>$null)
-        if ($LASTEXITCODE -ne 0) { return 'stopped' }
+        if ($LASTEXITCODE -eq 1) { return 'stopped' }
         if ((Get-Date) -ge $deadline) { return 'watcher-running' }
         Start-Sleep -Milliseconds 500
     }
@@ -3139,7 +3145,12 @@ try {
         if ($Pick) { exit $ExitPickRefused }
         exit 1
     }
-    if ($older -ceq 'stopped') { Ok 'The watcher was stopped, so the older version''s installer can replace it' }
+    if ($older -ceq 'stopped') {
+        Ok 'The watcher was stopped, so the older version''s installer can replace it'
+        # That installer looks only for a Python watcher, so it then says the watcher was not running and leaves it stopped;
+        # the region after it starts this one again (first beta's live acceptance, finding 4).
+        Write-Host '       That installer will say no watcher was running; this one starts it again when that installer has finished.'
+    }
 
     if ($Pick) {
         $entry = Remove-EntryBeforeOlder -Home_ $installHome -Installed ([string]$installed) -Target $target
@@ -3200,7 +3211,14 @@ try {
     # the older one after its installer ended 0, or the one left after it failed - except where a failed pick's
     # put-back above already started the version that was installed. `$older` is set above on every route that reaches
     # here; it is read only where it exists, so this region runs on its own as v0.6.26's tests run it (StrictMode 2.0).
-    if ((Test-Path variable:older) -and $older -ceq 'stopped' -and -not ($restored -ceq 'restored')) {
+    # A pick that converted the state had the watcher stopped already (Convert-StateForOlder asks downgrade-state to), so
+    # Stop-WatcherBeforeOlder found none and `$older` is 'not-running': one that ran when the pick began
+    # (`$pickWatcherStopped` is $false) runs again too (review of the beta.2 line's installer, 2026-12-08: going down to
+    # a version on state schema 3 or 4 left recovery off until the next sign-in).
+    $startAgain = (Test-Path variable:older) -and $older -ceq 'stopped'
+    $convertedForOlder = (Test-Path variable:converted) -and $converted -clike 'converted *'
+    if ($convertedForOlder -and (Test-Path variable:pickWatcherStopped) -and $pickWatcherStopped -eq $false) { $startAgain = $true }
+    if ($startAgain -and -not ($restored -ceq 'restored')) {
         $after = Start-WatcherAfterOlder -Home_ $installHome -NoStartup:$NoStartup
         if ($after -ceq 'started') { Ok 'The watcher that was stopped for the older version''s installer was started again' }
         elseif ($after -ceq 'not-started') {

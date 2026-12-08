@@ -112,11 +112,17 @@ impl car_store::session::Links for Probe {
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
     }
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        car_platform::links::is_name_surrogate(path)
+    }
 }
 
 impl car_config::Links for Probe {
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
+    }
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        car_platform::links::is_name_surrogate(path)
     }
     fn find_first_file(&self, path: &str) -> Result<String, i32> {
         car_platform::paths::find_first_file(path)
@@ -373,6 +379,14 @@ impl App {
         }
     }
 
+    /// `_show_watcher_notice(event, detail, final)` - what the watcher's own notices' queue runs for each one - for the
+    /// differential harness (car-harness `app.watcher_notice`, seat covstd); the product reaches it through
+    /// `World::watcher_notice` and its queue only.
+    #[doc(hidden)]
+    pub fn harness_show_watcher_notice(&self, event: &str, detail: &Map, last: bool) -> Res<bool> {
+        self.route().watcher_notice(event, detail, last)
+    }
+
     pub(crate) fn control(&self) -> car_control::Control {
         car_control::Control::new(
             self.paths.clone(),
@@ -495,6 +509,11 @@ impl World for App {
         let mut stop =
             car_platform::sync::StopEvent::new(&self.paths.state_dir).map_err(adapter)?;
         stop.enter().map_err(adapter)?;
+        // REVRACE F1: a stop the host asked before this event was made, or between its making and the reset in
+        // `enter`, is signalled now - checked after the reset, so the host's own signal reaches any it did not see.
+        if self.events.stop_asked() {
+            let _ = stop.signal();
+        }
         self.stop = Some(stop);
         Ok(())
     }
@@ -817,17 +836,18 @@ impl World for App {
             crate::surface::icon_answers(&control, &mut snapshot);
             let now = crate::clock::wall();
             let source = crate::surface::names(&*self.host, &self.paths.split_chains_file);
-            let mut popup = crate::surface::held(&self.popup);
-            popup.read(
+            // REVRACE F3: not behind a click's store writes - that click sends the snapshot this tick skips.
+            let Some(field) = crate::surface::tray_view(
+                &self.popup,
                 &crate::surface::ControlPopup {
                     control: &control,
                     source,
                 },
+                &snapshot,
                 now,
-            );
-            let field = popup.field(now);
-            popup.snapshot = Some(snapshot.clone());
-            drop(popup);
+            ) else {
+                return Ok(());
+            };
             self.events.queue_snapshot(Value::Object(snapshot), field);
             Ok(())
         });

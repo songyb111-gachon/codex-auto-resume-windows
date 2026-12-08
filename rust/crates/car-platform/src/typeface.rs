@@ -147,13 +147,12 @@ fn realized(dc: HDC, face: &str) -> String {
     if font.is_invalid() {
         return String::new();
     }
-    // SAFETY: a font and a device context of our own.
-    let previous = unsafe { SelectObject(dc, HGDIOBJ(font.0)) };
     let mut buffer = vec![0u16; 64];
-    // SAFETY: a buffer of our own.
-    unsafe { GetTextFaceW(dc, Some(&mut buffer)) };
-    // SAFETY: restores what was selected, then frees the font.
+    // SAFETY: a font and a device context of our own; the buffer is this frame's; what was selected is restored, then
+    // the font freed.
     unsafe {
+        let previous = SelectObject(dc, HGDIOBJ(font.0));
+        GetTextFaceW(dc, Some(&mut buffer));
         SelectObject(dc, previous);
         let _ = DeleteObject(HGDIOBJ(font.0));
     }
@@ -183,16 +182,15 @@ pub fn installed(face: &str) -> bool {
     if let Some(known) = cache.get(face) {
         return *known;
     }
-    // SAFETY: a device context of our own, deleted below.
-    let dc = unsafe { CreateCompatibleDC(None) };
     let mut found = false;
-    if !dc.is_invalid() {
-        let stand_in = realized(dc, NO_SUCH_FACE);
-        let real = realized(dc, face);
-        found =
-            !real.is_empty() && (real.to_lowercase() == face.to_lowercase() || real != stand_in);
-        // SAFETY: the context created above.
-        unsafe {
+    // SAFETY: a device context of our own, deleted once at the end.
+    unsafe {
+        let dc = CreateCompatibleDC(None);
+        if !dc.is_invalid() {
+            let stand_in = realized(dc, NO_SUCH_FACE);
+            let real = realized(dc, face);
+            found = !real.is_empty()
+                && (real.to_lowercase() == face.to_lowercase() || real != stand_in);
             let _ = DeleteDC(dc);
         }
     }
@@ -214,43 +212,36 @@ pub fn lacks(face: &str, text: &str) -> String {
         return known.clone();
     }
     let mut missing = String::new();
-    // SAFETY: a device context of our own, deleted below.
-    let dc = unsafe { CreateCompatibleDC(None) };
-    if !dc.is_invalid() {
-        let font = create_font(face);
-        if !font.is_invalid() {
-            // GetGlyphIndicesW counts UTF-16 units, as the reference's `len(text)` does for the BMP text it is given.
-            let units: Vec<u16> = text.encode_utf16().collect();
-            let count = text.chars().count().min(units.len());
-            let mut glyphs = vec![0u16; count];
-            // SAFETY: a font and a device context of our own.
-            let previous = unsafe { SelectObject(dc, HGDIOBJ(font.0)) };
-            // SAFETY: buffers of our own, as long as the count passed.
-            let answer = unsafe {
-                GetGlyphIndicesW(
+    // GetGlyphIndicesW counts UTF-16 units, as the reference's `len(text)` does for the BMP text it is given.
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let count = text.chars().count().min(units.len());
+    let mut glyphs = vec![0u16; count];
+    // SAFETY: a device context and a font of our own; the buffers are this frame's, as long as the count passed; what
+    // was selected is restored, the font freed, then the context deleted, once each.
+    unsafe {
+        let dc = CreateCompatibleDC(None);
+        if !dc.is_invalid() {
+            let font = create_font(face);
+            if !font.is_invalid() {
+                let previous = SelectObject(dc, HGDIOBJ(font.0));
+                let answer = GetGlyphIndicesW(
                     dc,
                     PCWSTR(units.as_ptr()),
                     count as i32,
                     glyphs.as_mut_ptr(),
                     GGI_MARK_NONEXISTING_GLYPHS,
-                )
-            };
-            if answer != 0xFFFF_FFFF {
-                missing = text
-                    .chars()
-                    .zip(glyphs.iter())
-                    .filter(|(_, glyph)| **glyph == NO_GLYPH)
-                    .map(|(c, _)| c)
-                    .collect();
-            }
-            // SAFETY: restores what was selected, then frees the font.
-            unsafe {
+                );
+                if answer != 0xFFFF_FFFF {
+                    missing = text
+                        .chars()
+                        .zip(glyphs.iter())
+                        .filter(|(_, glyph)| **glyph == NO_GLYPH)
+                        .map(|(c, _)| c)
+                        .collect();
+                }
                 SelectObject(dc, previous);
                 let _ = DeleteObject(HGDIOBJ(font.0));
             }
-        }
-        // SAFETY: the context created above.
-        unsafe {
             let _ = DeleteDC(dc);
         }
     }

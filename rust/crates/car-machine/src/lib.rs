@@ -9,6 +9,7 @@ pub mod compat;
 pub mod domain;
 pub mod hash;
 pub mod json;
+pub mod lax;
 pub mod localclock;
 pub mod pybytes;
 pub mod pyfile;

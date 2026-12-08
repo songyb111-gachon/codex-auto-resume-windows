@@ -27,7 +27,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-from rustdiff import core, diffs, reference
+from rustdiff import core, diffs, intended, reference
 
 MIB = 1024 * 1024
 T0 = 1_700_000_000.0 + 86_400.0 * 400
@@ -67,7 +67,8 @@ for number, sc in enumerate(scenarios):
         policy.save(paths.settings_file, values)
     calls, lines = [], []
     lists = {key: list(sc.get(key, [])) for key in ("mutex", "stop", "wake", "home_lock", "waits", "opens", "builds",
-                                                     "ticks", "watches", "watch_needed", "usage", "memory", "sweeps")}
+                                                     "ticks", "watches", "watch_needed", "usage", "memory", "sweeps",
+                                                     "notices")}
 
     def nxt(key, otherwise):
         found = lists[key]
@@ -225,7 +226,8 @@ for number, sc in enumerate(scenarios):
     def no_backend():
         raise OSError("no Codex here")
     app.backend = no_backend
-    app._watcher_notice = lambda event, detail, final=False: calls.append(["notice", event, detail, final])
+    app._watcher_notice = lambda event, detail, final=False: (calls.append(["notice", event, detail, final]),
+                                                              raised(nxt("notices", None)))[0]
 
     class Memory:
         @staticmethod
@@ -293,6 +295,11 @@ SCENARIOS = [
      "memory": [[300 * MIB, 310 * MIB]]},
     {"name": "memory guard warns", "settings": {"memory_guard": "warn", "memory_guard_limit": "mb256"},
      "memory": [[100 * MIB, 120 * MIB], [300 * MIB, 305 * MIB], [301 * MIB, 302 * MIB]], "waits": [TIMEOUT, TIMEOUT, STOP]},
+    # F15 (fixa): the first notice of the warning raises; v0.6.26 never says it again, Rust says it at the next look.
+    {"name": "memory guard warns, its notice fails once",
+     "settings": {"memory_guard": "warn", "memory_guard_limit": "mb256"},
+     "memory": [[300 * MIB, 305 * MIB], [301 * MIB, 302 * MIB], [302 * MIB, 303 * MIB]],
+     "notices": [{"raise": "OSError"}], "waits": [TIMEOUT, TIMEOUT, STOP]},
     {"name": "status file", "settings": {"status_file": True}, "memory": [[50 * MIB, 60 * MIB]],
      "waits": [TIMEOUT, STOP]},
     {"name": "usage kept once", "usage": [[T0 - 10, WINDOWS], [T0 - 10, WINDOWS], [T0 + 50, WINDOWS]],
@@ -355,9 +362,10 @@ class WatchLoopDiff(diffs.Base):
                 got = reply["reply"]["value"]
                 label = scenario["name"]
                 self.assertEqual(want["code"], got["code"], label)
-                self.assertEqual(want["lines"], got["lines"], label)
-                self.assertEqual(diffs.encode(want["calls"]), diffs.encode(got["calls"]), label)
                 py_files, rs_files = files(Path(want["home"])), files(home)
                 self.assertEqual(py_files, rs_files, label)
+                # The log lines and every call the loop made: equal, or an intended entry's (intended.json).
+                intended.held(self, label, {"lines": want["lines"], "calls": json.loads(diffs.encode(want["calls"]))},
+                              {"lines": got["lines"], "calls": json.loads(diffs.encode(got["calls"]))})
         if os.environ.get("CAR_WATCHER_SAY"):
             print("watch loop: %d scenarios equal" % len(scenarios))

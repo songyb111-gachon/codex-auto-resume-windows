@@ -67,6 +67,9 @@ SUBHOME = '{"id": {id}, "result": {"codexHome": "{home}' + r'\\sub\\..' + '"}}' 
 
 CASES = [
     # (measurement, capability, config, script, steps)
+    # seat fixb, the audit's F6: the helper exits instead of answering - the reference's receive waits its 3 s out
+    ("m1", None, [], server(thread__loaded__list=[[{"exit": 0}]]),
+     [["timed", "thread/loaded/list", None, 3], ["timed", "thread/loaded/list", None, 3]]),
     ("m1", None, [], server(thread__loaded__list=[[{"result": {"data": [THREAD]}}]]),
      [["call", "thread/loaded/list", None], ["call", "turn/start", {}], ["declined"], ["events"]]),
     (None, "headless_run", [["windows.sandbox", '"mxc"'], ["features.prefer_mxc", "true"]],

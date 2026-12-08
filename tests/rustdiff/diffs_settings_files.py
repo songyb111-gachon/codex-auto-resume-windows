@@ -101,7 +101,8 @@ class SettingsFileDiff(Family):
                 {"config_version": 2, "home_suggestions_dismissed": ["C:\\a\ud800", "C:\\b"]}]
         bodies = [json.dumps(each) for each in flat] + [json.dumps(each, ensure_ascii=False) for each in flat[:7]]
         bodies += ["{ this is not json", "{not json", '{"observe_only": true,', "", "   ", "null", "[]", "5", '"x"',
-                   "[" * 100 + "]" * 100, "[" * 10000 + "]" * 10000, '{"max_recovery_attempts": NaN}',
+                   "[" * 100 + "]" * 100, "[" * 10000 + "]" * 10000,
+                   "[" * 20000 + "]" * 20000, '{"a": ' * 12000 + "1" + "}" * 12000, '{"max_recovery_attempts": NaN}',
                    '{"detection_lookback_hours": Infinity, "config_version": 2}', '{"a": 1, "a": 2, "theme": "dark"}',
                    '{"max_recovery_attempts": ' + "7" * 4301 + "}", '{"max_recovery_attempts": ' + "7" * 4300 + "}",
                    '{"theme": "dark"} trailing', '{"theme": "dark"}\n', '{"theme": "da\\u0000rk"}', '{"x": "\x01"}',

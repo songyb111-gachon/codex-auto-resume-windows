@@ -8,8 +8,10 @@
 //! default)` for the attributes a later version added. car-codex's `Backend` has every one, so each answer is its own:
 //! a value where Python reads a value, `None` where its attribute is still unset. Its calls take `&mut self` (they keep
 //! what they last saw: the rows, the app's look, the session holder), the engine's `&self`; the backend is held behind a
-//! lock - held for one call, and for a send only while it is checked and started (car-codex `send_shared`): never while
-//! its receipt is waited for.
+//! lock - held for one call, and for a send only while it is checked and its start made ready, before the launch guard
+//! (car-codex `send_shared`): never inside the guard, which is the state database's write lock, and never while its
+//! receipt is waited for (REVRACE F2: a worker that waited there for the tick's App Server call held a Pause past
+//! SQLite's busy time).
 //!
 //! P12 (AUDIT-v0628 :224): the reference's pool sends through core's own backend from a worker (`_pooled`: `sender is
 //! self.backend`), so this backend hands a send that leaves the tick thread ([`Backend::worker_send`]): the same send, on
@@ -95,8 +97,22 @@ impl Source for CodexSource {
             None,
         ))
     }
+    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
+        codex(LocalSource::passed_over_remembered(
+            &self.0,
+            &Value::Float(since),
+            &Value::Float(before),
+            known,
+        ))
+    }
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
         codex(LocalSource::reset_hint(&self.0, thread_id, turn_id))
+    }
+    fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
+        codex(LocalSource::failure_snapshot(&self.0, thread_id, turn_id))
+    }
+    fn corroborates(&self) -> bool {
+        true
     }
     fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>> {
         codex(LocalSource::turn_markers(
@@ -175,6 +191,9 @@ impl Source for CodexSource {
     }
     fn admissible(&self, row: &Value) -> Py<Option<Map>> {
         car_codex::payload::admissible(row)
+    }
+    fn needing(&self, row: &Value, kinds: &[&str]) -> Py<Option<Map>> {
+        car_codex::payload::needing(row, kinds)
     }
 }
 
@@ -297,7 +316,7 @@ impl Backend for Transport {
 }
 
 /// `backend.send(thread_id, prompt, launch_guard=...)`: the process started inside the guard's body, the backend held
-/// for the checks and the start only.
+/// for the checks and the start's making ready only, before the guard.
 fn shared_send(
     backend: &Mutex<Codex>,
     thread_id: &str,

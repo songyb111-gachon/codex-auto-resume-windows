@@ -122,6 +122,10 @@ namespace CodexAutoResume
             if (Equals(Get(advancedAccount, "button"), true) && BuildAccountRestart(card)) return;
             if (Equals(Get(advancedAccount, "button"), true))
             {
+                // v0.6.27 beta.2 (seat nt-b): offered on a Codex its measurement did not pass on, it says so first.
+                if (Equals(Get(advancedAccount, "unmeasured"), true))
+                    card.Controls.Add(HelpText(Word("page.account.unmeasured",
+                        "This button has not been measured on your version of Codex. After you sign in, it reads which account Codex uses, and after Restart it reads it again.")));
                 card.Controls.Add(HelpText(Word("page.account.button_help",
                     "Codex signs out on this PC, then your browser opens Codex's own sign-in page, where you sign in with the account you want. This product never sees your password. When the sign-in has finished, you are asked whether to restart Codex so it uses the new account.")));
                 accountSwitch = CardButton(card, Word("page.account.button", "Sign out and sign in with another account..."),
@@ -230,6 +234,8 @@ namespace CodexAutoResume
                 return Word("page.account.restart.result.not_ended", "Codex could not be closed. Close it completely and open it again so it uses the new account.");
             if (restart == "not_started")
                 return Word("page.account.restart.result.not_started", "Codex was closed but did not start again. Open Codex yourself.");
+            if (restart == "not_followed")
+                return Word("page.account.restart.result.not_followed", "Codex was restarted, but it still uses the account it had. Restart Codex yourself so it uses the new account.");
             if (restart == "restart_failed")
                 return Word("page.account.restart.result.failed", "Codex could not be restarted. Close it completely and open it again so it uses the new account.");
             return null;

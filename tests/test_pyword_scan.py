@@ -193,8 +193,14 @@ class CatalogScanTests(unittest.TestCase):
 
     def test_the_rust_words_are_the_pythons_copies_but_for_the_hint_without_python(self):
         """car-words' catalogs are copies of the standard ones (tests/rustdiff/diffs_leaves_words.py) in everything but
-        `msg.not_installed_hint`, which says the same without its Python clause (nopy: tests/rustdiff/gen_catalogs.py
-        NOPY, the intended entry nopy-not-installed-hint)."""
+        two kinds of key. `msg.not_installed_hint` says the same without its Python clause (nopy:
+        tests/rustdiff/gen_catalogs.py NOPY, the intended entry nopy-not-installed-hint). A beta's TRANSLATED word
+        (car-words src/beta.rs): the Python's catalogs carry it and car-words' stay the tag's, so it is left out here once
+        and must be in every Python catalog (test_gui_power_turned_off holds its words to beta.rs's)."""
+        beta = (ROOT / "rust" / "crates" / "car-words" / "src" / "beta.rs").read_text(encoding="utf-8")
+        block = beta[beta.index("pub const TRANSLATED"):]
+        translated = set(re.findall(r'^\s*key: "([^"]+)",', block[:block.index("\n];")], re.M))
+        self.assertTrue(translated, "beta.rs names no TRANSLATED key")
         found = catalogs()
         for locale, catalog in found["src/codex_auto_resume/locales"].items():
             with self.subTest(locale):
@@ -202,8 +208,10 @@ class CatalogScanTests(unittest.TestCase):
                 for key in REFERENCE_ONLY_KEYS:
                     self.assertNotEqual(copy.pop(key), catalog[key], "the copy still says what the tag says")
                     self.assertTrue(catalog[key])
-                    catalog = {name: value for name, value in catalog.items() if name != key}
-                self.assertEqual(catalog, copy)
+                self.assertLessEqual(translated, set(catalog))
+                rest = {key: value for key, value in catalog.items()
+                        if key not in translated and key not in REFERENCE_ONLY_KEYS}
+                self.assertEqual(rest, copy)
 
     def test_the_rust_hint_names_no_python_in_any_language_and_is_the_generators(self):
         """The shipped hint is held by the scan above (it is in no allow-list for car-words); here it is also the

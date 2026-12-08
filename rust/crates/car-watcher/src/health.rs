@@ -114,7 +114,6 @@ impl Health {
         let mut detail = Map::new();
         detail.insert("used".into(), used.clone());
         detail.insert("limit".into(), Value::from(limit));
-        self.warned = true;
         let used = match &used {
             Value::Int(number) => number.to_string(),
             _ => return Err(failed("TypeError")),
@@ -124,12 +123,16 @@ impl Health {
                 "the watcher uses {used} MiB of memory, more than the {limit} MiB the memory guard allows; it goes on"
             ));
             notice("memory_warning", detail, false)?;
+            // F15 (AUDIT-v0628, owner's audit, fixa): said once means said - a notice that raised leaves it unsaid, so
+            // the next look over the limit says it again. v0.6.26 set this before the notice and never said it again.
+            self.warned = true;
             return Ok(false);
         }
         log(&format!(
             "the watcher uses {used} MiB of memory, more than the {limit} MiB the memory guard allows; stopping before the next tick"
         ));
         notice("memory_stopped", detail, true)?;
+        self.warned = true;
         Ok(true)
     }
 
@@ -189,5 +192,63 @@ impl Health {
         .map_err(failed)?;
         statusfile::write(os, target, &content).map_err(failed)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::{Cell, RefCell};
+
+    use super::*;
+
+    /// Windows' answer, as a test hands it: 2 GiB committed, so the 256 MB limit is over.
+    struct Heavy;
+
+    impl OwnProcess for Heavy {
+        fn memory(&self) -> Option<(u64, u64)> {
+            Some((2 << 30, 2 << 30))
+        }
+        fn sign_in(&self) -> Option<String> {
+            None
+        }
+        fn booted_at(&self) -> Option<f64> {
+            None
+        }
+    }
+
+    fn guard(mode: &str) -> Value {
+        let mut values = Map::new();
+        values.insert("memory_guard".into(), Value::from(mode));
+        values.insert("memory_guard_limit".into(), Value::from("mb256"));
+        Value::Object(values)
+    }
+
+    /// F15 (AUDIT-v0628): a notice of the memory guard that raised left `warned` True, so the warning was never said
+    /// again in that watcher's life. Now it is said at the next look, until one notice has gone out; then once.
+    #[test]
+    fn a_warning_whose_notice_failed_is_said_again_until_it_went_out() {
+        let mut health = Health::new("status.json", "0", Box::new(Heavy), Box::new(|| 0.0));
+        health.look();
+        let values = guard("warn");
+        let lines = RefCell::new(Vec::new());
+        let log = |line: &str| lines.borrow_mut().push(line.to_owned());
+        let sent = Cell::new(0);
+        let failing = Cell::new(true);
+        let notice = |_event: &str, _detail: Map, _final: bool| -> Res<()> {
+            if failing.get() {
+                return Err(Failed::new("OSError", "the notifier failed once"));
+            }
+            sent.set(sent.get() + 1);
+            Ok(())
+        };
+        assert!(health.over(&values, &log, &notice).is_err());
+        assert!(!health.warned, "a notice that failed has not been said");
+        failing.set(false);
+        assert_eq!(health.over(&values, &log, &notice), Ok(false));
+        assert_eq!(sent.get(), 1, "the second look says it");
+        assert!(health.warned);
+        assert_eq!(health.over(&values, &log, &notice), Ok(false));
+        assert_eq!(sent.get(), 1, "said once, not every look");
+        assert_eq!(lines.borrow().len(), 2);
     }
 }

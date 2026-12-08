@@ -1,5 +1,6 @@
 //! `compatdata`'s ops: `cd.validate`, `cd.read`, `cd.adopt`, `cd.in_force`, `cd.overlay`, `cd.table_for`, `cd.summary`,
-//! `cd.dumps`, `cd.slug`, `cd.evidence_path`, `cd.product`.
+//! `cd.dumps`, `cd.slug`, `cd.evidence_path`, `cd.product`. A world with `"keep_old": true` adopts as the v0.6.27 beta.2
+//! product does (seat nu-b, NU7: `adopt_beta`); every other world - and the reference, which ignores the key - as v0.6.26.
 
 use std::path::{Path, PathBuf};
 
@@ -122,22 +123,24 @@ pub fn run(context: &Context, op: &str, args: &[Value]) -> Out {
         "cd.adopt" => {
             let folder = path(arg(args, 0))?.ok_or_else(bad)?;
             let bundled = path(arg(args, 1))?;
-            compatdata::adopt(
+            compatdata::adopt_beta(
                 &folder,
                 bundled.as_deref(),
                 float(arg(args, 2))?,
                 product(context, arg(args, 3))?,
+                context.world.keep_old(),
             );
             Ok(Value::Null)
         }
         "cd.in_force" => {
             let folder = path(arg(args, 0))?;
             let bundled = path(arg(args, 1))?;
-            let found = compatdata::in_force(
+            let found = compatdata::in_force_beta(
                 folder.as_deref(),
                 bundled.as_deref(),
                 float(arg(args, 2))?,
                 product(context, arg(args, 3))?,
+                context.world.keep_old(),
             );
             Ok(document(found.as_ref()))
         }
@@ -168,12 +171,13 @@ pub fn run(context: &Context, op: &str, args: &[Value]) -> Out {
                 other => table_in(other)?,
             };
             let product = compatdata::this_product(&context.product_version);
-            Ok(table_out(&compatdata::table_for(
+            Ok(table_out(&compatdata::table_for_beta(
                 folder.as_deref(),
                 engine,
                 &table,
                 float(arg(args, 3))?,
                 product,
+                context.world.keep_old(),
             )))
         }
         "cd.summary" => {

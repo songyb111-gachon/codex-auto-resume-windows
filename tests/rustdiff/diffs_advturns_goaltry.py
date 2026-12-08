@@ -44,6 +44,7 @@ ENGINE = "0.155.0"
 PLANTED = "goal-planted-4c1d9e"
 SOURCE = "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
 PICKS = "Owner picks 2026-11-29 (live acceptance of the alpha; #70 Goal try-verify-fallback)"
+NARROWED = "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
 PREFIX = "0a1b2c3d-0001-7000-8000-0000000000"
 SESSION = {"session": {"answers": {"thread/goal/set": [{}], "thread/queue/add": [{"id": QUEUED}]}}}
 
@@ -108,7 +109,8 @@ def why(name, ident, source, summary) -> None:
 
 def route_corpus() -> list:
     """P5 on every M2b word (GOAL-FALLBACK-DESIGN 2.1) and the conditions of 2.2: a try only where M2b has no PASS on this
-    Codex and no FAIL, the goal reads usage_limited and the app holds the conversation."""
+    Codex and no FAIL made on it (beta.2, Q-B: a FAIL made elsewhere is tried), the goal reads usage_limited and the app
+    holds the conversation."""
     out = [
         # The ordinary continuation on an unmeasured engine is the reference's answer; the beta tries the Goal channel.
         scenario("route_no_verdict", [GOAL], [arm(GOAL), sender(41), send(41), ["tries"]],
@@ -129,7 +131,9 @@ def route_corpus() -> list:
                  seams={"try": tried(), "goals": {thread(41): [LIMITED, LIMITED, ACTIVE]}, **SESSION}),
         scenario("route_fail_here_defers", [GOAL], [arm(GOAL), sender(41), send(41), ["tries"]],
                  measured={"m2b": ["fail", ENGINE]}, seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
-        scenario("route_fail_on_another_codex_defers", [GOAL], [arm(GOAL), sender(41), send(41), ["tries"]],
+        # v0.6.27 beta.2 (seat nt-c, Q-B "and M2b"): a FAIL made only on another Codex no longer narrows - tried, where
+        # v0.6.26 (and the first beta) answered DEFER.
+        scenario("route_fail_on_another_codex_tries", [GOAL], [arm(GOAL), sender(41), send(41), ["tries"]],
                  measured={"m2b": ["fail", "0.154.0"]}, seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
         scenario("route_automatic_check_gone_defers", [GOAL], [arm(GOAL), sender(41), send(41), ["tries"]],
                  seams={"try": tried(auto={"m2b": "fail"}), "goals": plain_goal(41), **SESSION}),
@@ -167,6 +171,10 @@ def route_corpus() -> list:
         "On a Codex M2b was not made on, the beta reads the conversation's goal before deciding there is nothing to try; "
         "v0.6.26 does not look (the answer is the same: the ordinary continuation).")
     why("route_two_interruptions_each_try", "GF4-route-try-on-unmeasured-engine", PICKS, "")
+    why("route_fail_on_another_codex_tries", "NTC-m2b-fail-elsewhere-tried", NARROWED,
+        "Where M2b failed only on another version of Codex and the app holds the conversation, the goal channel is tried "
+        "on the version in force (the goal set active, the continuation queued, an entry kept); v0.6.26 and the first "
+        "beta sent the ordinary continuation. A FAIL made on the version in force still defers.")
     return out
 
 

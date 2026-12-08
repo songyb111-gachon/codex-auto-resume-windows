@@ -364,3 +364,30 @@ fn f8_the_registry_checks_wordings_requires_and_sends() {
         "three problems, one each"
     );
 }
+
+// ------------------------------------------------------------------------------------------------------------- F7
+#[test]
+fn f7_a_catalog_or_config_that_is_not_utf8_is_one_that_cannot_be_read() {
+    let folder = scratch("f7");
+    std::fs::write(folder.join("en.json"), br#"{"greeting": "hello"}"#).expect("en");
+    std::fs::write(folder.join("ko.json"), b"{\"greeting\": \"\xff\xfe\"}").expect("ko");
+    let catalogs = Catalogs::new(folder.clone(), Box::new(|| "ko".to_owned()));
+    let table = catalogs
+        .catalog("ko")
+        .expect("English stands in, never UnicodeDecodeError");
+    assert_eq!(
+        table.get("greeting").map(String::as_str),
+        Some("hello"),
+        "{table:?}"
+    );
+    std::fs::write(
+        folder.join("config.toml"),
+        b"cli_auth_credentials_store = \"\xff\"\n",
+    )
+    .expect("config");
+    assert_eq!(
+        car_adv::codex::authfile::usable(&folder).map_err(|fault| fault.class),
+        Ok(car_adv::codex::authfile::UNREADABLE)
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}

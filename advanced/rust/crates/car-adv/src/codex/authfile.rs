@@ -156,7 +156,13 @@ pub fn store_mode_at(codex_home: &Path, frames: usize) -> Result<Option<&'static
 /// `usable(codex_home)`: USABLE where the sign-in at `codex_home` is a file this capability may copy and replace;
 /// otherwise why not.
 pub fn usable(codex_home: &Path) -> Result<&'static str, Fault> {
-    Ok(match store_mode_at(codex_home, FRAMES + 2)? {
+    // The audit's F7 (seat fixb): a config that is not UTF-8 is one that cannot be read - UNREADABLE, so a switch is
+    // refused with its code; the tag let UnicodeDecodeError out of `usable`.
+    let mode = match store_mode_at(codex_home, FRAMES + 2) {
+        Err(fault) if fault.class == "UnicodeDecodeError" => return Ok(UNREADABLE),
+        found => found?,
+    };
+    Ok(match mode {
         None => UNREADABLE,
         Some("file") => {
             if codex_home.join(NAME).is_file() {

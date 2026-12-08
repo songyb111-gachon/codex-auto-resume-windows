@@ -92,19 +92,62 @@ impl Edges for SystemEdges {
         self.views()?.default_view()
     }
 
+    fn local_proofs(&self) -> Option<Option<crate::engine::localproof::Proofs>> {
+        // Read only: the watcher's `LocalProof` is the one writer; a reader never ends an attempt nor rewrites the file.
+        Some(crate::engine::localproof::peek(
+            &crate::engine::localproof::RealFile {
+                paths: self.paths.clone(),
+            },
+        ))
+    }
+
     fn default_live_view(&self) -> Result<Value, Unavailable> {
         self.views()?.default_live_view()
     }
 
     fn table_for(&self, engine: Option<&str>) -> Result<Table, Unavailable> {
         let version = self.version();
-        Ok(crate::compatdata::table_for(
+        // v0.6.27 beta.2 (seat nu-b, NU7): the product keeps an expired, newer download as an old document
+        // (`compatdata::adopt_beta`); every reference world adopts as v0.6.26.
+        Ok(crate::compatdata::table_for_beta(
             Some(Path::new(&self.paths.state_dir)),
             engine,
             &crate::measured::table(),
             super::now(),
             crate::compatdata::this_product(&version),
+            true,
         ))
+    }
+
+    fn engine_checked(&self, engine: Option<&str>) -> crate::arming::Reacknowledge {
+        // Read only: the watcher's `autocheck::tend` is the one writer. A record that cannot be read is none (Pending:
+        // the check rewrites it at its next look).
+        let record = crate::autocheck::read_record(Path::new(&self.paths.advanced_dir))
+            .ok()
+            .flatten();
+        crate::arming::reacknowledgement(record.as_ref(), engine, super::now())
+    }
+
+    fn compat_data_old(&self) -> Option<Value> {
+        crate::compatdata::old_label(
+            Some(Path::new(&self.paths.state_dir)),
+            super::now(),
+            crate::compatdata::this_product(&self.version()),
+        )
+    }
+
+    fn lapsed_fails(&self, engine: Option<&str>) -> Vec<Measurement> {
+        // The product's own adoption (keep_old), as table_for above: the fails the arming table it reads keeps.
+        let version = self.version();
+        crate::compatdata::table_and_lapsed_beta(
+            Some(Path::new(&self.paths.state_dir)),
+            engine,
+            &crate::measured::table(),
+            super::now(),
+            crate::compatdata::this_product(&version),
+            true,
+        )
+        .1
     }
 
     fn checked_for(

@@ -159,6 +159,9 @@ pub struct Engine {
     pub(crate) off_told: bool,
     pub(crate) passed_since: Option<f64>,
     pub(crate) unadmitted: HashMap<String, f64>,
+    /// v0.6.27 beta (seat nu-a, NU6): the failures with an unknown error tag already looked at and not corroborated
+    /// as a usage limit - each looked at once, so neither its rollout nor the live usage is read again for it.
+    pub(crate) uncorroborated: HashSet<String>,
     pub(crate) early_look: Option<String>,
     pub(crate) early_at: Option<f64>,
     pub(crate) schedule_said: Option<Answer<Alternative>>,
@@ -271,6 +274,7 @@ impl Engine {
             off_told: false,
             passed_since: None,
             unadmitted: HashMap::new(),
+            uncorroborated: HashSet::new(),
             early_look: None,
             early_at: None,
             schedule_said: None,

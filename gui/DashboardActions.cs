@@ -1296,7 +1296,13 @@ namespace CodexAutoResume
                         if (Ok(reply)) ApplyStatistics(Map(reply, "result"));
                         else MarkStatisticsUnavailable();
                     }
-                    finally { LayOutHeld(held); }
+                    finally
+                    {
+                        // v0.6.27-beta.2 (seat skel): the first numbers written, or the read's failure - the wait is over.
+                        // v0.6.27-beta.2 (b2fix): and where writing them threw, too - the bars and their timer stop.
+                        statsSkeleton.End();
+                        LayOutHeld(held);
+                    }
                 };
                 try { if (IsHandleCreated && !IsDisposed) BeginInvoke(apply); }
                 catch (Exception) { loadingStats = false; statsAgain = false; }
@@ -1428,6 +1434,7 @@ namespace CodexAutoResume
                         // and a translated label for each would say no more than the state does.
                         string to = Str(item, "to_code");
                         line.SubItems.Add(to == null ? "" : S("code." + to, to.Replace('_', ' ')));
+                        TimelineLineWritten(item, line);
                         lines.Add(line);
                         times.Add(Number(item, "at"));
                     }

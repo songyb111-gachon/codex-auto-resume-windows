@@ -525,6 +525,7 @@ pub fn run_through_host(
         if let Some(code) = ended {
             return Some(code);
         }
+        car_platform::console::interrupt_again();
         std::thread::sleep(std::time::Duration::from_millis(200));
     }
 }

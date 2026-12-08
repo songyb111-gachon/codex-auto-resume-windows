@@ -11,6 +11,7 @@
 //! | [`steer_world`] | `ipc.steer_turn`, `latest_status`, `latest_started`, `holders`, `held_by_app`, `inuse.home` |
 //! | [`capability_open`] | `Session(inuse.backend(paths), capability=CAPABILITY)` (codex_chat, marker_free_continuation, prompt_queue, goal_continuation) |
 //! | [`turn_running`] | `promptqueue.turn_in_progress(paths, thread)` |
+//! | [`narrowing`] | (no reference; v0.6.27 beta.2, seat nt-a) keep_going's and subagent_parent's narrowed routes: the view's engine, `compatdata.table_for`, [`local_proof`] |
 //!
 //! Every hand here reaches this PC; none is exercised by a test (the diffs hand each code its scripted world). The
 //! tests prove only what each world makes of an answer it cannot get ([`tests`]: no home, no engine).
@@ -246,6 +247,31 @@ pub fn words(catalogs: Arc<crate::statement::Catalogs>) -> Words {
     )
 }
 
+/// The installation's local evidence (`config/advanced/localproof.json`, seat nu2's `engine::localproof`), ONE per
+/// process and advanced folder (v0.6.27 beta.2, seat nt-a): a `LocalProof` reads its file once and writes it whole, so
+/// two of them over one file would each overwrite what the other kept. Every capability that keeps local evidence takes
+/// it from here.
+pub fn local_proof(paths: &Paths) -> Arc<crate::engine::localproof::LocalProof> {
+    // REVIEW-nt NTR-1: the one static is `LocalProof::shared`'s (through `narrowed::shared`; beta.2 integration), so
+    // reset_credit and parallel_dispatch hold the very same store as keep_going and subagent_parent.
+    crate::engine::narrowed::shared(paths)
+}
+
+/// keep_going's and subagent_parent's narrowed routes (v0.6.27 beta.2, seat nt-a; NARROW-TRY-DESIGN 2.4, 2.5): the Codex
+/// the view names, this build's table with the advanced data in force laid over it (as `_m2b()` reads them; either
+/// failing: nothing is widened), and the installation's [`local_proof`].
+pub fn narrowing(
+    paths: &Paths,
+    edges: Arc<dyn Edges + Send + Sync>,
+) -> crate::engine::narrowlook::Narrowing {
+    let viewing = Arc::clone(&edges);
+    crate::engine::narrowlook::Narrowing {
+        proof: local_proof(paths),
+        engine: Arc::new(move || viewing.default_view().ok().as_ref().and_then(engine_of)),
+        table: Arc::new(move |engine: Option<&str>| edges.table_for(engine).ok()),
+    }
+}
+
 /// empty_response's, keep_going's and subagent_parent's world.
 pub fn look_world(paths: &Paths, catalogs: Arc<crate::statement::Catalogs>) -> LookWorld {
     LookWorld {
@@ -348,6 +374,35 @@ pub fn m2b_word_from(
     };
     let checked = checked_for(Some(&version)).unwrap_or_default();
     m2b_word(Some(&version), &table, &checked)
+}
+
+/// v0.6.27 beta.2 (seat nt-c): how `measurement` stands for the Codex the view names, over this build's table with the
+/// advanced data laid over it (`localproof::standing`, Q-B's one helper), and that Codex. A view that cannot be read
+/// names no Codex (a FAIL is then FailHere: narrow, as v0.6.26); a table that cannot be read is Unsettled (as
+/// v0.6.26's `failed`, which reads an unavailable verdict as not failed).
+pub fn standing_of(
+    edges: &dyn Edges,
+    measurement: crate::vocabulary::Measurement,
+) -> (Option<String>, crate::engine::localproof::Standing) {
+    let engine = edges.default_view().ok().as_ref().and_then(engine_of);
+    let standing = match edges.table_for(engine.as_deref()) {
+        Ok(table) => crate::engine::localproof::standing(measurement, engine.as_deref(), &table),
+        Err(_) => crate::engine::localproof::Standing::Unsettled,
+    };
+    (engine, standing)
+}
+
+/// usage_analytics' local evidence (beta.2, seat nt-c): the process's one store, and MTOK's standing asked each pass.
+pub fn analytics_proof(
+    paths: &Paths,
+    edges: Arc<dyn Edges + Send + Sync>,
+) -> crate::engine::analytics::ProofSeam {
+    crate::engine::analytics::ProofSeam {
+        proof: crate::engine::localproof::LocalProof::shared(paths),
+        standing: Arc::new(move || {
+            standing_of(edges.as_ref(), crate::vocabulary::Measurement::Mtok)
+        }),
+    }
 }
 
 /// goal_continuation's world: v0.6.26's, and the Goal try's three seams (seat GF2) - whether the app holds the

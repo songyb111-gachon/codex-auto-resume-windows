@@ -315,6 +315,8 @@ impl Outside for WorldOutside {
 
 /// car-bin's Machine over a world: the WorldHost (bridge.rs) and this module's WorldOutside, sharing one record.
 pub fn machine_for(world: &Map, project_root: &str) -> (Machine, Arc<Acts>) {
+    // The root as the product spells its own (car-bin `project_root_of`): the reference's PROJECT_ROOT is resolved.
+    let project_root = &car_bin::setup::resolved_root(project_root);
     car_words::l10n::set_preference(None, &|_: &str| None, &Vec::new);
     let world_host = Arc::new(WorldHost::from_world(world, project_root));
     let acts = Arc::clone(&world_host.acts);

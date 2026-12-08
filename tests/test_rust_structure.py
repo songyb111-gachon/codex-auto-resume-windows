@@ -112,9 +112,11 @@ STANDARD_GRAPH = {
                 "car-watcher", "car-words"},
     "car-host": {"car-control", "car-machine", "car-policy", "car-watcher"},
     # Dev only (publish = false, "Dev-only differential harness"): it drives every crate for tests/rustdiff, and no crate
-    # depends on it - held below.
-    "car-harness": {"car-bin", "car-brand", "car-codex", "car-config", "car-control", "car-engine", "car-machine",
-                    "car-platform", "car-policy", "car-scheduler", "car-store", "car-surface", "car-watcher", "car-words"},
+    # depends on it - held below. car-host since seat R0's `bench host` (4781debcf, RUSTIFY-DESIGN 3.3), as
+    # check_groundwork.py has it.
+    "car-harness": {"car-bin", "car-brand", "car-codex", "car-config", "car-control", "car-engine", "car-host",
+                    "car-machine", "car-platform", "car-policy", "car-scheduler", "car-store", "car-surface",
+                    "car-watcher", "car-words"},
 }
 ADVANCED_GRAPH = {
     "car-adv": set(LIBS),
@@ -145,8 +147,9 @@ ENGINE_FORBIDDEN_WORDS = {"rusqlite", "car_store", "car_platform", "unsafe", "ex
 # wired; detect.rs asks its Source for car-codex's pure payload readers), so the set is empty and any file is a finding.
 ENGINE_CODEX_CRATES = {"car-codex"}
 ENGINE_CODEX_FILES: set[str] = set()
-# B17: car-machine "depends on no crate of ours, only on indexmap and serde_json".
-MACHINE_THIRD_PARTY = {"indexmap", "serde_json"}
+# B17: car-machine "depends on no crate of ours, only on indexmap, serde_json and serde, which serde_json is built on"
+# (serde since seat R1's one-pass JSON reader; amended by the owner on 2026-12-07).
+MACHINE_THIRD_PARTY = {"indexmap", "serde", "serde_json"}
 
 
 def b17_findings(tree: Tree) -> list[str]:
@@ -206,7 +209,7 @@ def b17_findings(tree: Tree) -> list[str]:
         for _crate, rel, src in tree.product(STD, only={crate}):
             if "car_codex" in src.words():
                 found.append("%s/%s names car_codex" % (crate, short(rel)))
-    # The domain layer is pure: car-machine depends on indexmap and serde_json and on no crate of ours, in its source too.
+    # The domain layer is pure: car-machine depends on indexmap, serde_json and serde and on no crate of ours, in its source too.
     machine = dependencies(tree.manifest(tree.crates(STD)["car-machine"]))
     if machine["normal"] != MACHINE_THIRD_PARTY or machine["build"]:
         found.append("car-machine depends on %s (build %s), expected %s" % (sorted(machine["normal"]),

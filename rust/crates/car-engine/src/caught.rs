@@ -247,8 +247,17 @@ impl Source for Caught<dyn Source> {
     fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
         car_scheduler::caught(|| self.0.passed_over(since, before, known))
     }
+    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
+        car_scheduler::caught(|| self.0.passed_over_remembered(since, before, known))
+    }
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
         car_scheduler::caught(|| self.0.reset_hint(thread_id, turn_id))
+    }
+    fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
+        car_scheduler::caught(|| self.0.failure_snapshot(thread_id, turn_id))
+    }
+    fn corroborates(&self) -> bool {
+        self.0.corroborates()
     }
     fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>> {
         car_scheduler::caught(|| self.0.turn_markers(thread_id, turn_id, markers))
@@ -304,6 +313,9 @@ impl Source for Caught<dyn Source> {
     }
     fn admissible(&self, row: &Value) -> Py<Option<Map>> {
         self.0.admissible(row)
+    }
+    fn needing(&self, row: &Value, kinds: &[&str]) -> Py<Option<Map>> {
+        self.0.needing(row, kinds)
     }
 }
 

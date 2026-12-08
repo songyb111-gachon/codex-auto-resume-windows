@@ -22,7 +22,7 @@ import shutil
 import subprocess
 import sys
 
-from rustdiff import core, diffs, reference
+from rustdiff import core, diffs, intended, reference
 from rustdiff.leaves import Leaves, PRELUDE
 
 RECORD: list[str] = []
@@ -244,7 +244,10 @@ class ConfigBase(Leaves):
                              stdin=json.dumps(reference_cases, ensure_ascii=False).encode("utf-8"))
         self.assertEqual(made.returncode, 0, made.stderr[-3000:].decode("utf-8", "replace"))
         expected = json.loads(made.stdout.decode("utf-8"))["results"]
-        with core.Harness(reference.scratch_environment(theirs)) as harness:
+        # Rust starts in its own folder as the reference does in its (reference.run's cwd): `d:relative` is made absolute
+        # in the process's working folder of D:, which a run whose own folder is on D: (a runner's checkout) would give
+        # to one side only.
+        with core.Harness(reference.scratch_environment(theirs), cwd=theirs) as harness:
             _number, line = harness.call("leaves.batch", cases=rust_cases)
         actual = json.loads(line.decode("utf-8"))["reply"]["value"]
         self.assertEqual(len(actual), len(expected))
@@ -253,11 +256,15 @@ class ConfigBase(Leaves):
             want = replaced(want, str(ours / "tree"), "@")
             got = replaced(got, str(real[theirs] / "tree"), "@")
             got = replaced(got, str(theirs / "tree"), "@")
-            # a path that climbs above the tree names the side's own folder: one name for both
+            # a path that climbs above the tree names the side's own folder: one name for both, in either spelling (an
+            # 8.3 TEMP's root as handed, and its long name as resolved)
             want, got = replaced(want, str(real[ours]), "@@"), replaced(got, str(real[theirs]), "@@")
+            want, got = replaced(want, str(ours), "@@"), replaced(got, str(theirs), "@@")
             if json.dumps(want, ensure_ascii=False, sort_keys=False) != json.dumps(got, ensure_ascii=False, sort_keys=False):
-                self.fail("%s: case %d differs at %s - case %s" % (
-                    label, index, where(want, got), json.dumps(template[index], ensure_ascii=False)[:500]))
+                # A difference fails unless an entry of intended.json names this case and both answers (F1, fixa).
+                self.assertFalse(intended.reordered(want, got), "%s: case %d: the keys are in another order" % (label, index))
+                intended.held(self, intended.case_name(label, template[index]), want, got,
+                              message="differs at %s" % where(want, got))
         return expected
 
 
@@ -403,7 +410,8 @@ class OwnedDiff(ConfigBase):
             _number, line = harness.call("leaves.batch", cases=[["paths.mutate", str(theirs / "junction in"), str(theirs / "root"),
                                                                  dict(ENV, USERPROFILE=str(theirs)), str(theirs), False, []]])
         answer = json.loads(line.decode("utf-8"))["reply"]["value"][0]["ok"]
-        self.assertIsNone(answer["ensure"], "a junction inside the home passes ensure() as the tag lets it")
+        # F1 (fixa): the tag lets it pass (None); Rust refuses it as a link (the entry of intended.json holds both answers).
+        self.assertIsNotNone(answer["ensure"], "a junction inside the home is refused by ensure()")
         self.assertTrue(answer["claim_home"])
         RECORD.append("Paths ownership: owns, owns_home (marker, config's marker, runtime.json of seven kinds), the owned state, advanced, "
                       "account and log files, the account folders by depth, confined (a junction out of the home, one inside it), and "

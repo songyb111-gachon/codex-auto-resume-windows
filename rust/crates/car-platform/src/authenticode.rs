@@ -64,7 +64,12 @@ pub fn reason(status: i64) -> Option<&'static str> {
     }
 }
 
-fn common_name(state: HANDLE) -> Result<String, AdapterError> {
+/// Seat nufix (REVIEW-nu NUR-N2): who signed, as a whole - the signing certificate's entire subject (its encoded
+/// distinguished name, every attribute: organisation, place, country and common name alike) followed by the subject of
+/// every certificate its chain runs through, up to the root this PC trusts, each in hex and joined by `/`. Two files
+/// have the same identity only where the same subject signed them through the same chain; a certificate that merely
+/// carries the same common name does not.
+fn identity(state: HANDLE) -> Result<String, AdapterError> {
     let unreadable = AdapterError("signature_unreadable");
     // SAFETY: the state WinVerifyTrust just produced, not yet closed.
     let provider = unsafe { WTHelperProvDataFromStateData(state) };
@@ -76,15 +81,49 @@ fn common_name(state: HANDLE) -> Result<String, AdapterError> {
     if signer.is_null() {
         return Err(unreadable);
     }
-    // SAFETY: a signer pointer from the call above.
-    let cert = unsafe { WTHelperGetProvCertFromChain(signer, 0) };
-    // SAFETY: a CRYPT_PROVIDER_CERT or null.
-    if cert.is_null() || unsafe { (*cert).pCert.is_null() } {
+    // SAFETY: a signer pointer from the call above; its chain lives until the state is closed.
+    let count = unsafe { (*signer).csCertChain };
+    if count == 0 || count > 16 {
         return Err(unreadable);
     }
+    let mut parts: Vec<String> = Vec::new();
+    for index in 0..count {
+        // SAFETY: an index below the signer's own count.
+        let cert = unsafe { WTHelperGetProvCertFromChain(signer, index) };
+        // SAFETY: a CRYPT_PROVIDER_CERT or null; its context and info alive until the state is closed.
+        let subject = unsafe {
+            if cert.is_null() || (*cert).pCert.is_null() || (*(*cert).pCert).pCertInfo.is_null() {
+                return Err(unreadable);
+            }
+            let blob = &(*(*(*cert).pCert).pCertInfo).Subject;
+            if blob.pbData.is_null() || blob.cbData == 0 || blob.cbData > 4096 {
+                return Err(unreadable);
+            }
+            std::slice::from_raw_parts(blob.pbData, blob.cbData as usize)
+        };
+        parts.push(subject.iter().map(|byte| format!("{byte:02x}")).collect());
+    }
+    Ok(parts.join("/"))
+}
+
+fn common_name(state: HANDLE) -> Result<String, AdapterError> {
+    let unreadable = AdapterError("signature_unreadable");
     let mut name = vec![0u16; 256];
-    // SAFETY: the certificate context is alive until the state is closed; the buffer is ours.
+    // SAFETY: the state WinVerifyTrust just produced, not yet closed; each pointer is the call before's answer, read
+    // only where it is not null; the certificate context is alive until the state is closed; the buffer is ours.
     let length = unsafe {
+        let provider = WTHelperProvDataFromStateData(state);
+        if provider.is_null() {
+            return Err(unreadable);
+        }
+        let signer = WTHelperGetProvSignerFromChain(provider, 0, 0, 0);
+        if signer.is_null() {
+            return Err(unreadable);
+        }
+        let cert = WTHelperGetProvCertFromChain(signer, 0);
+        if cert.is_null() || (*cert).pCert.is_null() {
+            return Err(unreadable);
+        }
         CertGetNameStringW(
             (*cert).pCert,
             CERT_NAME_ATTR_TYPE,
@@ -106,6 +145,21 @@ fn common_name(state: HANDLE) -> Result<String, AdapterError> {
 /// signature), `signature_untrusted` (expired, distrusted or untrusted) or `signature_unreadable` (the file, the API
 /// or the certificate could not be read).
 pub fn signer(path: &std::path::Path) -> Result<String, AdapterError> {
+    verified(path, common_name)
+}
+
+/// Seat nufix (REVIEW-nu NUR-N2): [`signer`]'s verification, answering the signer's whole identity (its full subject
+/// and the subjects of its chain to a trusted root, `identity`) in place of the common name. The same refusals.
+pub fn signer_identity(path: &std::path::Path) -> Result<String, AdapterError> {
+    verified(path, identity)
+}
+
+/// WinVerifyTrust's verification of the file at `path` (offline, no dialog), `read` asked of its state where the
+/// signature is valid and trusted; the state is closed whatever happens.
+fn verified(
+    path: &std::path::Path,
+    read: fn(HANDLE) -> Result<String, AdapterError>,
+) -> Result<String, AdapterError> {
     let file = wide_os(path.as_os_str());
     let mut info = WINTRUST_FILE_INFO {
         cbStruct: std::mem::size_of::<WINTRUST_FILE_INFO>() as u32,
@@ -123,17 +177,15 @@ pub fn signer(path: &std::path::Path) -> Result<String, AdapterError> {
         ..Default::default()
     };
     let mut action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-    // SAFETY: structures of our own; the state is closed below whatever happens.
-    let status =
-        unsafe { WinVerifyTrust(HWND::default(), &mut action, &mut data as *mut _ as *mut _) };
-    let outcome = match reason(i64::from(status)) {
-        Some(refused) => Err(AdapterError(refused)),
-        None => common_name(data.hWVTStateData),
-    };
-    data.dwStateAction = WTD_STATEACTION_CLOSE;
-    // SAFETY: closes the state the verify call made.
+    // SAFETY: structures of our own; the state the verify call makes is closed by the second call whatever happens.
     unsafe {
+        let status = WinVerifyTrust(HWND::default(), &mut action, &mut data as *mut _ as *mut _);
+        let outcome = match reason(i64::from(status)) {
+            Some(refused) => Err(AdapterError(refused)),
+            None => read(data.hWVTStateData),
+        };
+        data.dwStateAction = WTD_STATEACTION_CLOSE;
         WinVerifyTrust(HWND::default(), &mut action, &mut data as *mut _ as *mut _);
+        outcome
     }
-    outcome
 }

@@ -178,7 +178,26 @@ pub trait Source: car_scheduler::Source {
         shapes: bool,
     ) -> Py<Vec<Map>>;
     fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map>;
+    /// b2fix (beta.2 review): `passed_over` for a look that comes back every minute (NU5's unknown labels): Codex's
+    /// reader remembers each failed turn's owner for the watcher's run (`LocalSource::passed_over_remembered`); a
+    /// source that keeps nothing answers `passed_over`'s.
+    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
+        self.passed_over(since, before, known)
+    }
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
+    /// v0.6.27 beta (seat nu-a, NU6): `LocalSource::failure_snapshot` - the rate-limit snapshot before a failed turn
+    /// whose error tag this version does not know. A source that keeps no rollouts (the proxy's, the reference's
+    /// stand-ins) answers the unknown hint (car-codex's `payload::unknown_reset()`), so nothing is ever corroborated
+    /// there and its traces stay v0.6.26's. No default: the hint is car-codex's value, which the engine does not name
+    /// (B17), so each source answers it (seat intodev).
+    fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
+    /// Seat b2red: whether this source can say what the usage was at a failure's time (`failure_snapshot`), and so
+    /// whether NU6 may corroborate a failure it brings. Only the product's reader can (`Codex`); a source that answers
+    /// the unknown hint is never asked for `unknown` failures or their shapes, so at the defaults it is asked v0.6.26's
+    /// read exactly (`latest_failures(since)`, the tag's test_needs_you, test_plug_points and test_engine test_06).
+    fn corroborates(&self) -> bool {
+        false
+    }
     fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>>;
     fn turn_progress(&self, thread_id: &str, turn_id: &str) -> Py<Option<bool>>;
     fn turn_observation(&self, thread_id: &str, turn_id: &str, marker: &str) -> Py<Map>;
@@ -207,6 +226,9 @@ pub trait Source: car_scheduler::Source {
     fn detect(&self, row: &Value) -> Py<Option<Map>>;
     /// `codex.payload.admissible(row)`: the failure of a row that P17's admission may take up, or None. Pure.
     fn admissible(&self, row: &Value) -> Py<Option<Map>>;
+    /// `codex.payload.needing(row, kinds)`: the failure of a row whose category is one of `kinds`, or None (NU6 reads
+    /// a corroborated failure's turn, which Codex's history still calls unknown, with it). Pure.
+    fn needing(&self, row: &Value, kinds: &[&str]) -> Py<Option<Map>>;
 }
 
 /// The launch guard a send is handed (`store.submission_guard(key)`): entered once, `body` run with whether the

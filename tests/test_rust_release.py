@@ -670,6 +670,10 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(rust_release.imports(b"not a program"), [])
         self.assertEqual(rust_release.foreign_imports(pe_importing(3, ["kernel32.dll", "api-ms-win-core-synch-l1-2-0.dll",
                                                                        "api-ms-win-crt-runtime-l1-1-0.dll"])), [])
+        # The package manager's API set car-platform's kernel imports for NU8's Store-package signer.
+        self.assertEqual(rust_release.foreign_imports(pe_importing(3, ["api-ms-win-appmodel-runtime-l1-1-1.dll"])), [])
+        self.assertEqual(rust_release.foreign_imports(pe_importing(3, ["api-ms-win-appmodel-other-l1-1-0.dll"])),
+                         ["api-ms-win-appmodel-other-l1-1-0.dll (not one of Windows' own DLLs)"])
 
     def test_windows_own_dlls_pass_in_every_program(self):
         for edition, name, kind, dll in self.PROGRAMS:

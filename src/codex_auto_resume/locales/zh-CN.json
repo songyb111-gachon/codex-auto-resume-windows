@@ -1132,6 +1132,7 @@
   "power.state.tasks.shut_down": "开：你选择的任务结束后此电脑将关机。",
   "power.title": "用量上限恢复完成后",
   "power.unavailable.hibernate": "无法选择休眠：它在 Windows 中已关闭，本产品不会将其开启。",
+  "power.unavailable.no_power_action": "没有可选的操作：已为此程序设置 CAR_NO_POWER_ACTION，因此它绝不会让此电脑睡眠或关机。",
   "power.unavailable.privilege": "没有可选的操作：Windows 不允许此账户让此电脑睡眠或关机。",
   "power.unavailable.sleep": "无法选择睡眠：Windows 不允许程序让此电脑睡眠。",
   "power.upgrade": "监视程序升级其状态后即可使用。",

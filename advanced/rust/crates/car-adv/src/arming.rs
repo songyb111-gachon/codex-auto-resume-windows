@@ -29,7 +29,7 @@ use crate::seam::{
     Move, PAUSE, POWER_TASKS_CAPABILITY, PROMPT_QUEUE, RECENT_DAYS, RULES_LIMIT, STEER_SEND,
     StateFault, StatePort, StateResult, Unavailable, WRAP_UP,
 };
-use crate::statement::{Catalogs, Undecodable};
+use crate::statement::{Catalogs, EXPIRED_FAIL_KEY, Undecodable};
 use crate::vocabulary::{
     Actor, ArmingState, ArmingWarning, AutoResult, CapabilityKind, ContinuationReason,
     KEPT_NOTICES, KeepOn, Measurement, OffReason, OptionKey, OverrideKind, PromptReason,
@@ -58,6 +58,26 @@ pub const TRIPPING: [(ArmingWarning, OffReason); 5] = [
     ),
     (ArmingWarning::AutoCheckFailed, OffReason::AutoCheckFailed),
 ];
+
+/// What [`Arming::local_standing`] answers (v0.6.27 beta.2, seat nt-c).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LocalStanding {
+    pub engine: Option<String>,
+    pub standing: crate::engine::localproof::Standing,
+    /// The local evidence read; None where the file is there but cannot be read (a missing file is the empty one).
+    pub seen: Option<crate::engine::localproof::Proofs>,
+}
+
+impl LocalStanding {
+    /// The record of `route` on the Codex in force, if the evidence holds one.
+    pub fn record(
+        &self,
+        route: crate::engine::localproof::Route,
+    ) -> Option<&crate::engine::localproof::Record> {
+        let engine = self.engine.as_deref()?;
+        self.seen.as_ref()?.record(route, engine)
+    }
+}
 
 // ------------------------------------------------------------------------------------------------ the view's words
 /// `engine_version(view)`: the version of the Codex the view names, or `None`.
@@ -207,6 +227,79 @@ fn standing_of(state: ArmingState) -> Standing {
     }
 }
 
+/// v0.6.27 beta.2 (seat nu-b, NO-UPKEEP-PLAN NU9; DECISIONS.md "The no-upkeep plan's questions" Q7, an intended difference
+/// from v0.6.26): what a capability on and NOT kept on does when the Codex version changes from the one the person
+/// acknowledged - as the automatic check (`autocheck`) has come to on the version in force ([`reacknowledgement`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reacknowledge {
+    /// v0.6.26's: it turns off with ENGINE_CHANGED (every world but the product's; and in the product where the check
+    /// cannot tell: it ran on this version and graded nothing, or its last attempt failed and is not running now).
+    Off,
+    /// The check has not run on this version yet, or is running: it reads off, held as `compat_unknown`, and nothing is
+    /// written - the next read after the check decides.
+    Pending,
+    /// The check ran on this version and recorded what it found: unless a warning that trips holds (the order before
+    /// this point: a changed statement, a failed measurement, a FAIL here, incompatible data, a failed local or automatic
+    /// check), it stays on and notes ENGINE_CHANGED as a kept-on capability does (`page.kept.engine_changed`).
+    Checked,
+    /// v0.6.27 beta.2 (seat nufix, REVIEW-nu NUR-N3; DECISIONS.md "REVIEW-nu's findings"): the check ran on this version
+    /// and its record holds no word the product reads (graded nothing, or only names and words it does not know): it
+    /// could not tell. As a check that could not tell for what a capability rests on, it stays on with the ENGINE_CHANGED
+    /// notice unless a warning that trips holds - with every measurement counted unchecked (UNMEASURED where the data
+    /// does not settle it), never as a check that passed.
+    CouldNotTell,
+}
+
+/// v0.6.27 beta.2 (NU9): how the automatic check's `record` (`autocheck.json`, as `autocheck::read_record` reads it -
+/// shaped, or none) stands for the Codex `engine` in force at `now`. Pure.
+///
+/// * none, another revision, or a record of another version: the check for this one is still to come -> Pending;
+/// * a record of exactly this version with a result the product reads (a known measurement, a known word) -> Checked;
+///   with none (the schema graded nothing, or nothing readable) -> CouldNotTell (seat nufix, NUR-N3: it was Off);
+/// * an attempt not finished (no version written): Pending while it is younger than `autocheck::AT_MOST_EVERY` (a run
+///   takes at most two children of `CHILD_SECONDS`), else Off - the failed attempt may be an earlier version's, so a
+///   capability is never held on an attempt nobody is making.
+pub fn reacknowledgement(record: Option<&Value>, engine: Option<&str>, now: f64) -> Reacknowledge {
+    let Some(engine) = engine else {
+        return Reacknowledge::Off;
+    };
+    let Some(Value::Object(record)) = record else {
+        return Reacknowledge::Pending;
+    };
+    if record.get("revision") != Some(&Value::from(crate::autocheck::REVISION)) {
+        return Reacknowledge::Pending;
+    }
+    match record.get("engine") {
+        Some(Value::Str(version)) if version.as_bytes() == engine.as_bytes() => {
+            let readable = |(name, word): (&car_machine::json::Str, &Value)| {
+                name.as_str().and_then(parse::<Measurement>).is_some()
+                    && matches!(word, Value::Str(word)
+                        if word.as_str().and_then(parse::<AutoResult>).is_some())
+            };
+            if matches!(record.get("results"), Some(Value::Object(results)) if results.iter().any(readable))
+            {
+                Reacknowledge::Checked
+            } else {
+                Reacknowledge::CouldNotTell
+            }
+        }
+        Some(Value::Str(_)) => Reacknowledge::Pending,
+        _ => {
+            let tried = match record.get("tried_at") {
+                Some(Value::Float(at)) => Some(*at),
+                Some(Value::Int(at)) => at.as_i64().map(|at| at as f64),
+                _ => None,
+            };
+            match tried {
+                Some(at) if (0.0..crate::autocheck::AT_MOST_EVERY).contains(&(now - at)) => {
+                    Reacknowledge::Pending
+                }
+                _ => Reacknowledge::Off,
+            }
+        }
+    }
+}
+
 /// `standing(definition, row, policy, view, measured, checked)`. Pure. The order is the order of what overrides what: a
 /// changed statement, and a warning the person did not confirm that says what it stands on went wrong, turn it off whatever
 /// else holds; a policy reads it down; and "on" is on only for the Codex version the person acknowledged.
@@ -217,6 +310,28 @@ pub fn standing(
     view: &Value,
     measured: &Table,
     checked: &Results,
+) -> Standing {
+    standing_beta(
+        definition,
+        row,
+        policy,
+        view,
+        measured,
+        checked,
+        Reacknowledge::Off,
+    )
+}
+
+/// [`standing`], where a capability on and not kept on meets a new Codex version as `reack` says (v0.6.27 beta.2 NU9):
+/// [`Reacknowledge::Off`] is v0.6.26's `standing` exactly.
+pub fn standing_beta(
+    definition: &CapabilityDef,
+    row: Option<&ArmRow>,
+    policy: &Policy,
+    view: &Value,
+    measured: &Table,
+    checked: &Results,
+    reack: Reacknowledge,
 ) -> Standing {
     let stored = row.map_or(ArmingState::Off, |row| row.state);
     let Some(row) = row else {
@@ -272,12 +387,51 @@ pub fn standing(
                 };
             }
             if !kept {
-                return Standing {
-                    state: ArmingState::Off,
-                    change: Some(OffReason::EngineChanged),
-                    held: None,
-                    notice: None,
-                };
+                // v0.6.27 beta.2 (seat nufix, REVIEW-nu NUR-1; DECISIONS.md "REVIEW-nu's findings"): a warning the person
+                // confirmed was confirmed for the version they acknowledged, never for this one. Where the new version
+                // trips what it rests on (a FAIL here, incompatible data, a failed measurement or local or automatic
+                // check), it turns off exactly as it would with nothing confirmed; only v0.6.26's own answer (`Off`)
+                // keeps turning it off as the tag does.
+                if reack != Reacknowledge::Off {
+                    let unchecked = Results::new();
+                    let graded = if reack == Reacknowledge::CouldNotTell {
+                        &unchecked
+                    } else {
+                        checked
+                    };
+                    let found = warnings_for(definition, view, measured, false, graded);
+                    if let Some((_, reason)) =
+                        TRIPPING.iter().find(|(warning, _)| found.contains(warning))
+                    {
+                        return Standing {
+                            state: ArmingState::Off,
+                            change: Some(*reason),
+                            held: None,
+                            notice: None,
+                        };
+                    }
+                }
+                match reack {
+                    Reacknowledge::Off => {
+                        return Standing {
+                            state: ArmingState::Off,
+                            change: Some(OffReason::EngineChanged),
+                            held: None,
+                            notice: None,
+                        };
+                    }
+                    Reacknowledge::Pending => {
+                        return Standing {
+                            state: ArmingState::Off,
+                            change: None,
+                            held: Some(ArmingWarning::CompatUnknown),
+                            notice: None,
+                        };
+                    }
+                    // Nothing tripping holds on the new version: on, with the notice (a check that could not tell
+                    // shows its UNMEASURED warning beside it).
+                    Reacknowledge::Checked | Reacknowledge::CouldNotTell => {}
+                }
             }
             notice = notice.or(Some(OffReason::EngineChanged));
         }
@@ -498,6 +652,48 @@ fn refusal_value(refusal: Refusal) -> Value {
     text(refusal.as_str())
 }
 
+/// O1's words (v0.6.27 betas, the owner's audit answer of 2026-11-28; seat auditleft): where every FAIL behind a
+/// statement's "measurement failed" warning stands only because expired compatibility data keeps it (`lapsed`: no newer
+/// data has replaced it, `compatdata::table_and_lapsed`), the warning's text is `said` ([`EXPIRED_FAIL_KEY`]'s words);
+/// its id stays `measurement_failed`, so what a person confirmed and what trips it are unchanged. Pure; whether it spoke.
+pub fn say_expired_fails(
+    statement: &mut car_machine::json::Map,
+    definition: &CapabilityDef,
+    table: &Table,
+    lapsed: &[Measurement],
+    said: &str,
+) -> bool {
+    let failed: Vec<Measurement> = rests_on(definition, true)
+        .into_iter()
+        .filter(|measurement| {
+            table.get(measurement).map(|(verdict, _)| *verdict) == Some(Verdict::Fail)
+        })
+        .collect();
+    if failed.is_empty()
+        || !failed
+            .iter()
+            .all(|measurement| lapsed.contains(measurement))
+    {
+        return false;
+    }
+    let Some(Value::Object(warnings)) = statement.get_mut("warnings") else {
+        return false;
+    };
+    let Some(Value::Array(items)) = warnings.get_mut("items") else {
+        return false;
+    };
+    let mut spoke = false;
+    for item in items {
+        if let Value::Object(item) = item
+            && item.get("warning") == Some(&text(ArmingWarning::MeasurementFailed.as_str()))
+        {
+            item.insert("text".into(), text(said));
+            spoke = true;
+        }
+    }
+    spoke
+}
+
 fn warning_texts(warnings: &[ArmingWarning]) -> Value {
     texts(
         &warnings
@@ -674,6 +870,13 @@ impl<'a> Arming<'a> {
 
     /// `measured(view)`: what the measurements found - this build's table with the advanced compatibility data in force laid
     /// over it for the Codex the view names. A table that cannot be read is no measurement at all.
+    /// v0.6.27 beta.2 (seat nt-b): whether this world keeps local evidence (`Edges::local_proofs` answers) - the switch
+    /// of the narrowed routes a surface decides (account_switch's button). v0.6.26's world, and every reference diff's
+    /// stand-in, never does, so nothing else is read there.
+    pub fn keeps_local_proof(&self) -> bool {
+        self.edges.local_proofs().is_some()
+    }
+
     pub fn measured(&self, view: Option<&Value>) -> Table {
         let found = match &self.measured_fn {
             None => {
@@ -729,6 +932,22 @@ impl<'a> Arming<'a> {
             (*found == Verdict::Pass && version.as_deref() == Some(measured_on.as_str()))
                 .then_some("pass"),
         )
+    }
+
+    /// v0.6.27 beta.2 (seat nt-c; DECISIONS.md "The seven narrowed capabilities" Q-B): how `measurement` stands for the
+    /// Codex in force (`localproof::standing` over the view and the table [`Arming::verdict`] reads), that Codex, and what
+    /// this PC has seen (`Edges::local_proofs`: None inside where the file is there but cannot be read). None in a world
+    /// that keeps no local evidence - every v0.6.26 world - where a caller answers `verdict`'s words, as v0.6.26.
+    pub fn local_standing(&self, measurement: Measurement) -> Option<LocalStanding> {
+        let seen = self.edges.local_proofs()?;
+        let view = self.view();
+        let table = self.table(&view);
+        let engine = engine_version(&view);
+        Some(LocalStanding {
+            standing: crate::engine::localproof::standing(measurement, engine.as_deref(), &table),
+            engine,
+            seen,
+        })
     }
 
     /// `warnings(definition, view)`: the warnings `definition`'s statement shows now.
@@ -866,11 +1085,22 @@ impl<'a> Arming<'a> {
         };
         let measured = self.table(view);
         let checked = self.checked(Some(view));
+        // v0.6.27 beta.2 (NU9): the automatic check's word on a new Codex version, asked only where a capability on and
+        // not kept on was acknowledged for another version (nothing more is read otherwise).
+        let version = engine_version(view);
+        let reack = if version.is_some()
+            && rows.iter().any(|(_, row)| {
+                row.state == ArmingState::Armed && !row.keep_on && row.engine_version != version
+            }) {
+            self.edges.engine_checked(version.as_deref())
+        } else {
+            Reacknowledge::Off
+        };
         let mut states = States::default();
         let mut why: Vec<(String, String)> = Vec::new();
         for definition in self.registry.iter() {
             let row = row_of(&rows, &definition.id);
-            let found = standing(definition, row, policy, view, &measured, &checked);
+            let found = standing_beta(definition, row, policy, view, &measured, &checked, reack);
             if let Some(change) = found.change {
                 self.off(&definition.id, change);
             } else if let Some(notice) = found.notice
@@ -2196,6 +2426,21 @@ impl<'a> Arming<'a> {
         else {
             return Ok(Value::Null);
         };
+        // O1's words (v0.6.27 betas): a fail only expired compatibility data keeps is said to be so.
+        if warnings.contains(&ArmingWarning::MeasurementFailed) {
+            let lapsed = self.edges.lapsed_fails(engine_version(&view).as_deref());
+            if !lapsed.is_empty()
+                && let Some(said) = self.catalogs.text(EXPIRED_FAIL_KEY, locale, &[])?
+            {
+                say_expired_fails(
+                    &mut statement,
+                    definition,
+                    &self.table(&view),
+                    &lapsed,
+                    &said,
+                );
+            }
+        }
         statement.insert(
             "engine_version".into(),
             maybe_text(engine_version(&view).as_deref()),
@@ -2208,6 +2453,23 @@ impl<'a> Arming<'a> {
             let (table, checked) = (self.table(&view), self.checked(Some(&view)));
             if let Some(tried) = self.tried(definition, &view, &table, &checked) {
                 statement.insert("tried".into(), tried);
+            }
+        }
+        // v0.6.27 beta (seat nu2): what this PC has seen of the capability's narrowed routes on the Codex in force,
+        // beside the check line - only in a world that keeps local evidence, and only where it holds a record of one of
+        // them (or cannot be read), so every other statement is the tag's key for key and nothing more is read.
+        if let Some(seen) = self.edges.local_proofs() {
+            let engine = engine_version(&view);
+            if crate::engine::localproof::shows(&definition.id, engine.as_deref(), seen.as_ref()) {
+                let table = self.table(&view);
+                if let Some(local) = crate::engine::localproof::statement_field(
+                    &definition.id,
+                    engine.as_deref(),
+                    &table,
+                    seen.as_ref(),
+                ) {
+                    statement.insert("local".into(), local);
+                }
             }
         }
         Ok(Value::Object(statement))
@@ -2254,6 +2516,13 @@ impl<'a> Arming<'a> {
             shown.push(("unreadable", Value::Bool(true)));
         }
         Some(record(shown))
+    }
+
+    /// Diagnostics' `compat_data` (v0.6.27 beta.2, seat nu-b, NU7): the old advanced compatibility document this
+    /// installation keeps, labelled `old` ([`Edges::compat_data_old`]); `None` where none is kept and in every world but the
+    /// product's, so the export says nothing it did not before.
+    pub fn compat_data_view(&self) -> Option<Value> {
+        self.edges.compat_data_old()
     }
 
     /// Whether `definition` has a part a v0.6.27 beta made rest on M2b (goal_continuation's Goal channel try) and this
@@ -2534,4 +2803,108 @@ pub struct KeepRequest {
     pub generation: Value,
     pub confirmed: Value,
     pub actor: Value,
+}
+
+#[cfg(test)]
+#[path = "arming_nu9_tests.rs"]
+mod nu9_tests;
+
+#[cfg(test)]
+#[path = "arming_nur_tests.rs"]
+mod nur_tests;
+
+#[cfg(test)]
+mod o1_words_tests {
+    //! O1's words (seat auditleft): a statement's "measurement failed" warning says when only expired data keeps the fail.
+    use super::*;
+
+    fn locales() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../src/codex_auto_resume_advanced/locales")
+    }
+
+    fn statement_of(definition: &CapabilityDef, catalogs: &Catalogs) -> car_machine::json::Map {
+        match catalogs
+            .statement(definition, Some("ko"), &[ArmingWarning::MeasurementFailed])
+            .unwrap()
+        {
+            Value::Object(map) => map,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn item_text(statement: &car_machine::json::Map) -> Value {
+        let Some(Value::Object(warnings)) = statement.get("warnings") else {
+            panic!("no warnings");
+        };
+        let Some(Value::Array(items)) = warnings.get("items") else {
+            panic!("no items");
+        };
+        match &items[0] {
+            Value::Object(item) => item.get("text").cloned().unwrap_or(Value::Null),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_fail_only_expired_data_keeps_is_said_in_its_own_words_and_any_other_fail_as_before() {
+        let catalogs = Catalogs::new(locales(), Box::new(|| "ko".to_owned()));
+        let definition = crate::registry::definitions()
+            .into_iter()
+            .find(|definition| rests_on(definition, true).len() >= 2)
+            .expect("a capability resting on two measurements");
+        let rests = rests_on(&definition, true);
+        let said = catalogs
+            .text(EXPIRED_FAIL_KEY, Some("ko"), &[])
+            .unwrap()
+            .expect("the Korean words");
+        let plain = catalogs
+            .text("warning.measurement_failed", Some("ko"), &[])
+            .unwrap()
+            .unwrap();
+        assert_ne!(said, plain);
+        assert!(said.contains("기한이 지났"), "{said}");
+        let mut failing = Table::new();
+        for measurement in &rests {
+            failing.insert(*measurement, (Verdict::Fail, "codex-cli 0.1.0".to_owned()));
+        }
+        // Every fail only the expired data keeps: its words.
+        let mut statement = statement_of(&definition, &catalogs);
+        assert_eq!(item_text(&statement), text(&plain));
+        assert!(say_expired_fails(
+            &mut statement,
+            &definition,
+            &failing,
+            &rests,
+            &said
+        ));
+        assert_eq!(item_text(&statement), text(&said));
+        // One fail the data in force (or this build) says: as before.
+        let mut statement = statement_of(&definition, &catalogs);
+        assert!(!say_expired_fails(
+            &mut statement,
+            &definition,
+            &failing,
+            &rests[1..],
+            &said
+        ));
+        assert_eq!(item_text(&statement), text(&plain));
+        // Nothing lapsed, or nothing failing: as before.
+        let mut statement = statement_of(&definition, &catalogs);
+        assert!(!say_expired_fails(
+            &mut statement,
+            &definition,
+            &failing,
+            &[],
+            &said
+        ));
+        assert!(!say_expired_fails(
+            &mut statement,
+            &definition,
+            &Table::new(),
+            &rests,
+            &said
+        ));
+        assert_eq!(item_text(&statement), text(&plain));
+    }
 }

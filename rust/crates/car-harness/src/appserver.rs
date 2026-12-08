@@ -216,6 +216,62 @@ impl System for World {
             _ => Ok(Vec::new()),
         }
     }
+
+    /// Seat nufix (REVIEW-nu NUR-N1): the world's `package_records` (`[{"root", "name", "from_store"}]`) where it
+    /// names them; else each of its `packages` folders as the package manager would list it - the identity name its
+    /// folder's name starts with, and installed from the Store where it is a package folder of the app's own family
+    /// in the world's WindowsApps (`pairing::package_app` of its main): a folder elsewhere or of another publisher is
+    /// what Windows would never list as the family's Store package. `{"raise": spec}` raises as `package_roots`.
+    fn package_records(
+        &self,
+        family: &str,
+    ) -> car_codex::Result<Vec<car_codex::system::PackageRecord>> {
+        if let Value::Array(items) = field(&self.read(), "package_records") {
+            return Ok(items
+                .iter()
+                .map(|each| car_codex::system::PackageRecord {
+                    name: text_of(field(each, "name")),
+                    root: text_of(field(each, "root")),
+                    from_store: matches!(field(each, "from_store"), Value::Bool(true)),
+                })
+                .collect());
+        }
+        let roots = self.package_roots(family)?;
+        Ok(roots
+            .into_iter()
+            .map(|root| {
+                let main = car_config::winpath::path_str(&car_config::winpath::join(
+                    &root,
+                    "app\\ChatGPT.exe",
+                ));
+                let folder = car_codex::paths::name_of(&root);
+                car_codex::system::PackageRecord {
+                    name: folder.split('_').next().unwrap_or("").to_owned(),
+                    from_store: pairing::package_app(self, &main),
+                    root,
+                }
+            })
+            .collect())
+    }
+
+    /// Seat nufix (REVIEW-nu NUR-N2): the world's `identities` (a file's whole signer: its subject and chain) where it
+    /// names the file; else the signer the world's `signers` gives, as the identity of that name alone - so worlds that
+    /// say nothing of chains answer as before.
+    fn signer_identity(&self, path: &str) -> Result<String, Option<&'static str>> {
+        let key = path.to_lowercase();
+        let named = match field(&self.read(), "identities") {
+            Value::Object(map) => map
+                .iter()
+                .find(|(name, _)| name.as_str().is_some_and(|name| name.to_lowercase() == key))
+                .map(|(_, value)| value.clone()),
+            _ => None,
+        };
+        match named {
+            Some(Value::Str(identity)) => Ok(identity.as_str().unwrap_or_default().to_owned()),
+            Some(_) => Err(None),
+            None => self.signer(path).map(|name| format!("subject:{name}")),
+        }
+    }
 }
 
 /// What one operation answered.

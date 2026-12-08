@@ -9,14 +9,12 @@
 use std::os::windows::io::AsRawHandle;
 use std::sync::Mutex;
 
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-    SetInformationJobObject,
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JobObjectExtendedLimitInformation,
 };
-use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
-use windows::core::{PCWSTR, s, w};
+
+use crate::win::{self, Handle};
 
 /// `CREATE_SUSPENDED`.
 pub const CREATE_SUSPENDED: u32 = 0x0000_0004;
@@ -36,50 +34,40 @@ fn job() -> std::io::Result<HANDLE> {
     if let Some(handle) = *held {
         return Ok(HANDLE(handle as *mut core::ffi::c_void));
     }
-    // SAFETY: a job object made, given its limits, and kept for the life of the process.
-    unsafe {
-        let handle = CreateJobObjectW(None, PCWSTR::null()).map_err(|_| error("no job object"))?;
-        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        let set = SetInformationJobObject(
-            handle,
-            JobObjectExtendedLimitInformation,
-            (&info as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
-            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-        );
-        if set.is_err() {
-            let _ = CloseHandle(handle);
-            return Err(error("the job object refused its limits"));
-        }
-        *held = Some(handle.0 as isize);
-        Ok(handle)
+    // A job object made and given its limits (closed where it refuses them), then kept for the life of the process.
+    let handle = win::create_job()
+        .ok()
+        .and_then(Handle::new)
+        .ok_or_else(|| error("no job object"))?;
+    if win::set_job_limits(
+        handle.raw(),
+        JobObjectExtendedLimitInformation.0,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE.0,
+    )
+    .is_err()
+    {
+        return Err(error("the job object refused its limits"));
     }
+    let handle = handle.leak();
+    *held = Some(handle.0 as isize);
+    Ok(handle)
 }
-
-type Resume = unsafe extern "system" fn(HANDLE) -> i32;
 
 /// `ntdll!NtResumeProcess`: every thread of a suspended process resumed.
 fn resume(process: HANDLE) -> std::io::Result<()> {
-    // SAFETY: ntdll is loaded in every process; the function's signature is NTSTATUS(HANDLE).
-    unsafe {
-        let ntdll = GetModuleHandleW(w!("ntdll.dll")).map_err(|_| error("no ntdll"))?;
-        let Some(found) = GetProcAddress(ntdll, s!("NtResumeProcess")) else {
-            return Err(error("no NtResumeProcess"));
-        };
-        let resume: Resume = std::mem::transmute::<_, Resume>(found);
-        if resume(process) != 0 {
-            return Err(error("the process could not be resumed"));
-        }
+    match win::resume_process(process) {
+        Err(missing) => Err(error(missing)),
+        Ok(0) => Ok(()),
+        Ok(_) => Err(error("the process could not be resumed")),
     }
-    Ok(())
 }
 
 /// `adopt(process)`: `child`, started suspended, put in the job and resumed - or ended, and the error.
 pub fn adopt(child: &mut crate::spawn::Child) -> std::io::Result<()> {
     let process = HANDLE(child.as_raw_handle());
     let done = job().and_then(|job| {
-        // SAFETY: the child's own handle (PROCESS_ALL_ACCESS, std's) and this process's job.
-        unsafe { AssignProcessToJobObject(job, process) }
+        // The child's own handle (PROCESS_ALL_ACCESS, std's) and this process's job.
+        win::assign_to_job(job, process)
             .map_err(|_| error("the process could not be put in the job"))?;
         resume(process)
     });
@@ -92,18 +80,12 @@ pub fn adopt(child: &mut crate::spawn::Child) -> std::io::Result<()> {
 /// Whether a named mutex exists now (`OpenMutexW(SYNCHRONIZE)`), opened and never taken: the resident courier's
 /// probe (`courier/resident.running`), which must not turn away a resident starting at that moment.
 pub fn mutex_exists(name: &str) -> bool {
-    use windows::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
+    use windows::Win32::System::Threading::SYNCHRONIZATION_SYNCHRONIZE;
     let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
-    // SAFETY: a NUL-terminated name; the handle, where there is one, is closed at once.
-    unsafe {
-        match OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(wide.as_ptr())) {
-            Ok(handle) => {
-                let _ = CloseHandle(handle);
-                true
-            }
-            Err(_) => false,
-        }
-    }
+    // The handle, where there is one, is closed at once.
+    win::open_mutex(SYNCHRONIZATION_SYNCHRONIZE.0, &wide)
+        .map(Handle::new)
+        .is_ok()
 }
 
 /// Whether this process has made its job object yet (a test's question).

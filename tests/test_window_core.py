@@ -171,12 +171,16 @@ class SourceTests(unittest.TestCase):
         # From 0622dbeb3 (S6.3): the consumer-field scan leaves the host's surfaces out, which read the core's events
         # (car-host's tables, test_host_contract), not a bridge answer; nothing of the wire changed with it. From 2017a395d
         # (Integration 12): the host shell's two receivers (car_start's reply, a pump event) placed in LOCAL, for the same
-        # reason; tests/golden/bridge is still 0622dbeb3's.
-        done = subprocess.run(["git", "diff", "--quiet", "2017a395d", "--", "tests/test_consumer_fields.py",
-                               "tests/golden/bridge"], cwd=ROOT, capture_output=True, timeout=60, creationflags=NO_WINDOW)
-        if done.returncode not in (0, 1):
-            self.skipTest("git could not compare with the seat's base: " + done.stderr.decode(errors="replace")[-200:])
-        self.assertEqual(done.returncode, 0, "tests/test_consumer_fields.py or tests/golden/bridge changed")
+        # reason; tests/golden/bridge is still 0622dbeb3's. From 5b583edb0 (beta.2, NU5): one KNOWN_DRIFT field, the
+        # unknown-label sentence the status reply carries only while the self-check names one. From 33434e951 (O4, the
+        # owner's audit answers): strings.json carries the power card's no_power_action line, an intended difference
+        # (tests/tag_amendments.json, decision audit-O); every other bridge golden is still 0622dbeb3's.
+        for base, paths in (("5b583edb0", ["tests/test_consumer_fields.py"]), ("33434e951", ["tests/golden/bridge"])):
+            done = subprocess.run(["git", "diff", "--quiet", base, "--", *paths], cwd=ROOT, capture_output=True,
+                                  timeout=60, creationflags=NO_WINDOW)
+            if done.returncode not in (0, 1):
+                self.skipTest("git could not compare with the seat's base: " + done.stderr.decode(errors="replace")[-200:])
+            self.assertEqual(done.returncode, 0, "%s changed since %s" % (" ".join(paths), base))
 
 
 PROBE = r"""

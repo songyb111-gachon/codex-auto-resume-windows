@@ -1132,6 +1132,7 @@
   "power.state.tasks.shut_down": "Activé : ce PC s'arrête quand les tâches que vous avez choisies sont terminées.",
   "power.title": "Quand les récupérations de limite d'utilisation sont terminées",
   "power.unavailable.hibernate": "La veille prolongée n'est pas proposée : elle est désactivée dans Windows, et ce produit ne l'active pas.",
+  "power.unavailable.no_power_action": "Rien n'est proposé : CAR_NO_POWER_ACTION est défini pour ce programme, il ne met donc jamais ce PC en veille et ne l'arrête jamais.",
   "power.unavailable.privilege": "Rien n'est proposé : Windows ne laisse pas ce compte mettre ce PC en veille ni l'arrêter.",
   "power.unavailable.sleep": "La mise en veille n'est pas proposée : Windows ne laisse pas un programme mettre ce PC en veille.",
   "power.upgrade": "Disponible une fois que le surveillant a mis à niveau son état.",

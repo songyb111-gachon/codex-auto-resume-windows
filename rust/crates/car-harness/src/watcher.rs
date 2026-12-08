@@ -112,6 +112,9 @@ struct ScriptEngine {
     calls: Calls,
     detection_failed: Option<bool>,
     failures: Vec<Value>,
+    /// v0.6.27 beta.2 (NU5): the failed turns the history passed over, where the scenario has `passed` - the tag knows
+    /// nothing of them, so the call is recorded only then.
+    passed: Option<Vec<Value>>,
 }
 
 impl car_watcher::waking::Sleeper for ScriptEngine {
@@ -187,6 +190,13 @@ impl TickEngine for ScriptEngine {
             vec!["latest_failures".into(), Value::Float(since)],
         );
         Ok(self.failures.clone())
+    }
+    fn passed_over(&mut self, since: f64) -> Res<Vec<Value>> {
+        let Some(rows) = &self.passed else {
+            return Ok(Vec::new());
+        };
+        call(&self.calls, vec!["passed_over".into(), Value::Float(since)]);
+        Ok(rows.clone())
     }
 }
 
@@ -451,6 +461,8 @@ impl World for ScriptWorld {
                 _ => None,
             },
             failures: list(&self.whole, "failures"),
+            passed: matches!(field(&self.whole, "passed"), Value::Array(_))
+                .then(|| list(&self.whole, "passed")),
         }))
     }
     fn compatibility_tick(&mut self) {
@@ -510,7 +522,11 @@ impl World for ScriptWorld {
                 Value::Bool(last),
             ],
         );
-        Ok(())
+        // F15: a scripted notice that raises (the reference's notifier failing once), after the call is recorded.
+        match raised(&self.script.next("notices", Value::Null)) {
+            Some(failed) => Err(failed),
+            None => Ok(()),
+        }
     }
     fn start_tray(&mut self) -> bool {
         false
@@ -593,6 +609,7 @@ pub fn run_loop(request: &Map) -> Value {
         "usage",
         "memory",
         "sweeps",
+        "notices",
     ];
     let calls: Calls = Rc::default();
     let lines: Rc<RefCell<Vec<Value>>> = Rc::default();

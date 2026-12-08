@@ -22,6 +22,9 @@ use crate::lifecycle::{LAUNCHER, OS_ERRORS};
 
 /// `CODEX_START_LOG_LINES`.
 pub const CODEX_START_LOG_LINES: usize = 50;
+/// The record a Rust installation's `setup` writes in its home (car-bin setup.rs `RUNTIME_CONFIG`) and its uninstall
+/// from Codex removes, with watcher-launcher.py.
+pub const RUNTIME_RECORD: &str = "runtime.json";
 /// `CONFIRM_SECONDS`, `CONFIRM_POLL_SECONDS`, `HANDOVER_LOOKS`.
 pub const CONFIRM_SECONDS: f64 = 8.0;
 pub const CONFIRM_POLL_SECONDS: f64 = 0.5;
@@ -325,7 +328,11 @@ impl Control {
         if self.host.install_in_progress() != Some(false) {
             return Ok("not started: an installation is in progress".to_owned());
         }
-        if !self.home_dir().join(LAUNCHER).is_file() {
+        // Uninstalling from Codex removes the launcher and leaves the program files; a start through anything but the
+        // launcher would bring back a watcher that was just removed. A Rust installation has no launcher of its own
+        // (seat cxstart): its host and the runtime.json its setup writes say it is installed, and its uninstall from
+        // Codex removes runtime.json with the launcher, so the reference's rule holds there too.
+        if !self.rust_installed() && !self.home_dir().join(LAUNCHER).is_file() {
             return Ok("not started: not installed".to_owned());
         }
         if job_ends {
@@ -365,6 +372,12 @@ impl Control {
         Ok(format!("started pid {}{tail}", process.pid()))
     }
 
+    /// Whether the home holds a Rust installation: its host and the runtime.json its setup writes.
+    fn rust_installed(&self) -> bool {
+        let home = self.home_dir();
+        car_platform::startup::host_program(&home).is_file() && home.join(RUNTIME_RECORD).is_file()
+    }
+
     /// `_paused()`: the global switch turned off in a state that already exists. Never raises a refusal.
     fn paused_for_codex(&self) -> Result<bool, Failure> {
         if !PathBuf::from(&self.paths.state_dir)
@@ -390,13 +403,22 @@ impl Control {
         if self.host.install_in_progress() != Some(false) {
             return Ok("not started: an installation is in progress".to_owned());
         }
-        let python = self.host.python_launcher().map_err(|raised| raised.class)?;
-        let command = car_platform::startup::command_line(
-            &self.home_dir().join(LAUNCHER),
-            None,
-            &python.to_string_lossy(),
-            &car_platform::startup::NO_REMOTE_DEBUG,
-        );
+        // The route starts the installation's watcher as every other starter does (seat cxstart): in a Rust one its host,
+        // the sign-in value's exact line (`launch_watcher`'s start, PLAN 6.4) - there is no pythonw.exe there, and
+        // asking for one refused every start (`failed: StartupError`, the first beta's live acceptance). A Python
+        // installation keeps v0.6.26's line: the windowless interpreter and the stable launcher.
+        let home = self.home_dir();
+        let command = if car_platform::startup::host_program(&home).is_file() {
+            car_platform::startup::host_command(&self.paths.home)
+        } else {
+            let python = self.host.python_launcher().map_err(|raised| raised.class)?;
+            car_platform::startup::command_line(
+                &home.join(LAUNCHER),
+                None,
+                &python.to_string_lossy(),
+                &car_platform::startup::NO_REMOTE_DEBUG,
+            )
+        };
         let outcome = route.start(&[command]);
         let outcome = match outcome {
             Value::Object(map) => map,

@@ -60,6 +60,21 @@ def program_of(value: str) -> Path:
     return Path(shlex.split(value, posix=False)[0].strip('"'))
 
 
+class OlderInstallerLines(unittest.TestCase):
+    """The first beta's live acceptance (finding 4, plans/v0627-rust/ACC-BETA-FINDINGS.md): going down to v0.6.26, the
+    bootstrap stops the Rust watcher first (v0.6.26's installer sees only a Python one), so that installer then says the
+    watcher "was not running ... left stopped" before this bootstrap starts it again. The stop line says beforehand that
+    the older installer will say so and that the watcher is started again after it - nothing reads as a contradiction."""
+
+    def test_the_stop_before_the_older_installer_says_what_its_installer_will_print_and_what_follows(self):
+        text = (Path(__file__).resolve().parents[1] / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
+        start = text.index("if ($older -ceq 'stopped') {")
+        said = text[start:text.index("\n    }\n", start)]
+        self.assertIn("Ok 'The watcher was stopped, so the older version''s installer can replace it", said)
+        self.assertIn("will say no watcher was running", said)
+        self.assertIn("starts it again when that installer has finished", said)
+
+
 @unittest.skipIf(proofs.SKIP, proofs.SKIP or "")
 class Review9Proofs(unittest.TestCase):
     v0626_installed = proofs.InstallerProofs.v0626_installed

@@ -785,6 +785,14 @@ impl car_engine::Source for AskSource {
     fn admissible(&self, row: &Value) -> Py<Option<Map>> {
         car_codex::payload::admissible(row)
     }
+    fn needing(&self, row: &Value, kinds: &[&str]) -> Py<Option<Map>> {
+        car_codex::payload::needing(row, kinds)
+    }
+    // The reference's stand-in keeps no rollouts: the unknown hint, which the engine's default gave before seat
+    // intodev put car-codex's value behind the seam - nothing is asked back.
+    fn failure_snapshot(&self, _thread_id: &str, _turn_id: &str) -> Py<Map> {
+        Ok(car_codex::payload::unknown_reset())
+    }
 }
 
 // ------------------------------------------------------------------ the backend

@@ -88,7 +88,9 @@ a reply nor a completed turn, and a usage-limit recovery ends as `failed` after 
 launches of `codex queue` (a temporary failure reaches its attempt limit first, unless that
 setting is above four). Whatever the individual failures were, one task also receives at most six
 continuations in total, by default, across its whole chain; reaching that cap stops the record as out
-of attempts, with the reason `chain_cap`. The attempt count, the no-progress count and the
+of attempts, with the reason `chain_cap`. A usage limit that ends a turn after the turn made visible
+progress spends none of those continuations, so a task that keeps working until each next limit is not
+stopped by that cap. The attempt count, the no-progress count and the
 continuations-per-task cap are settings; the send cap, the 15 minutes and the five launches are not.
 An interruption stopped by any of those three counts can be given its attempts back with **Give
 attempts back** on the window's History page, or by asking Codex to run the plugin's

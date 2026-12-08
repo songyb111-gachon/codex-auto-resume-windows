@@ -183,7 +183,9 @@ class SliceTests(unittest.TestCase):
         # 123 with StartMarks (the v0.6.24 final, L3): the start's steps to the first frame, written only when CODEX_AR_START_MARKS
         # names a file (gui/SettingsApp.cs). Still 123 in v0.6.27: CoreExe, the core every start runs (gui/CoreExe.cs), in
         # RuntimeChoice's place, which went with the Python core.
-        self.assertEqual(len(set(declared)), 123, "the window's types")
+        # 126 with the skeleton (v0.6.27-beta.2, seat skel): SkeletonWait, one wait's placeholder and its fade, ISkeletonFace,
+        # a control that draws it, and Skeleton, the shared sweep and its bars (gui/SoftSkeleton.cs).
+        self.assertEqual(len(set(declared)), 126, "the window's types")
         # v0.6.11: DashboardTools.cs, the Dashboard's own tools, an eleventh part in a twelfth source; and
         # SettingsOwn.cs, Custom... beside a drop-down's choices, a twelfth part in a thirteenth. v0.6.12:
         # DashboardVersions.cs, Install another version..., a thirteenth part in a fourteenth; and SettingsPower.cs,

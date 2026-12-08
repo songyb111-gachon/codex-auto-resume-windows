@@ -367,7 +367,7 @@ fn the_counts_are_the_engine_in_force_s_alone() {
 
 #[test]
 fn a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell() {
-    let cases: [(&str, Option<&str>, Table, Vec<&str>); 4] = [
+    let cases: [(&str, Option<&str>, Table, Vec<&str>); 5] = [
         // A PASS made on this very Codex: v0.6.26's channel, no try, nothing to warn of.
         (
             "pass",
@@ -378,9 +378,20 @@ fn a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell() {
             ]),
             vec![],
         ),
-        // A FAIL on any Codex narrows, as v0.6.26: warned of as the part's failure.
+        // A FAIL made on this very Codex narrows, as v0.6.26: warned of as the part's failure.
         (
             "fail",
+            Some(ENGINE),
+            table(&[
+                (Measurement::M2, Verdict::Pass, ENGINE),
+                (Measurement::M2b, Verdict::Fail, ENGINE),
+            ]),
+            vec!["measurement_failed"],
+        ),
+        // v0.6.27 beta.2 (seat nt-c, Q-B "and M2b"): a FAIL made only on another Codex no longer narrows - that one is
+        // tried, and the part's failure is still warned of (the warning and its confirmation unchanged).
+        (
+            "fail_elsewhere",
             Some(ENGINE),
             table(&[
                 (Measurement::M2, Verdict::Pass, ENGINE),
@@ -410,7 +421,7 @@ fn a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell() {
         let base = home(name);
         let shared = runtime(&base, &world(engine, true), measured);
         let said = statement(&shared, GOAL);
-        let want = if name == "elsewhere" {
+        let want = if name == "elsewhere" || name == "fail_elsewhere" {
             tried(ENGINE, [0, 0, 0], None)
         } else {
             Value::Null
@@ -692,6 +703,38 @@ fn every_language_says_the_tried_line_and_the_window_in_its_own_words() {
             assert!(said.contains(&seconds), "{locale} {key}: {said}");
             assert!(!said.contains("{seconds}"), "{locale} {key}");
             assert!(said.contains("M2b"), "{locale} {key}");
+        }
+    }
+}
+
+/// Seat tl (v0.6.27-beta.2): the Timeline dialog's Detail cell for a Goal try taken back is core's own sentence for the
+/// reason (car-words `beta.rs`, `reason.channel_not_taken`), carried to the advanced window as a page word - the same
+/// sentence in every one of the 22 languages, English included, never a second wording of it.
+#[test]
+fn the_timeline_says_core_s_words_for_a_take_back_in_every_language() {
+    const PAGE: &str = "page.timeline.channel_not_taken";
+    let catalogs = Catalogs::new(locales(), Box::new(|| "en".to_owned()));
+    let english = catalogs.own("en").expect("utf-8").expect("en");
+    for locale in car_words::l10n::LOCALES {
+        let own = catalogs.own(locale).expect("utf-8").expect("a catalog");
+        let core = car_words::beta::text("reason.channel_not_taken", locale, &[])
+            .expect("core has the reason's words");
+        assert_eq!(
+            own.get(PAGE),
+            Some(&core),
+            "{locale}: the page's word is core's sentence"
+        );
+        assert_eq!(
+            catalogs.words(Some(locale)).expect("utf-8").get(PAGE),
+            Some(&core),
+            "{locale}: advanced-words hands it to the window"
+        );
+        assert!(
+            car_words::l10n::placeholders(&core).is_empty(),
+            "{locale}: no field to fill"
+        );
+        if *locale != "en" {
+            assert_ne!(&core, &english[PAGE], "{locale} is English");
         }
     }
 }

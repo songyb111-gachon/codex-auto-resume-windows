@@ -99,7 +99,9 @@ class AdvDiff(unittest.TestCase):
         cls.addClassCleanup(__import__("shutil").rmtree, cls.reference_scratch, True)
 
     def family(self, script: str, *arguments, label: str, expect_ops: int = 1, chunk: int = 6000,
-               show=None) -> dict:
+               show=None, name=None) -> dict:
+        """`name`, where given, maps a case to what the intended rails name it by (`intended.case_digest`), for a family
+        whose cases differ only in a scratch folder that the digest reads as `<path>` (StatementDiff's catalog copies)."""
         from pathlib import Path
         profile = Path(tempfile.mkdtemp(prefix="advdiff-%s-" % label, dir=self.reference_scratch))
         made = advref.run(PRELUDE + script, *arguments, profile=profile)
@@ -116,7 +118,8 @@ class AdvDiff(unittest.TestCase):
         for index, (want, got) in enumerate(zip(expected, actual)):
             # Seat fixb: through the intended differences' rails, each case named by its label and content.
             intended.held_where_named(
-                self, label, cases[index], want, got, diffs.encode(want) == diffs.encode(got),
+                self, label, cases[index] if name is None else name(cases[index]), want, got,
+                diffs.encode(want) == diffs.encode(got),
                 "%s: case %d differs at %s; case %s" % (label, index, first_difference(want, got),
                                                          json.dumps(cases[index], ensure_ascii=False)[:300]))
         return {"cases": cases, "results": expected}

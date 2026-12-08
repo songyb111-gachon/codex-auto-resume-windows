@@ -44,6 +44,10 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
         (Some("store.legacy"), Some(home)) => ok("value", store::legacy(home, &whole())),
         (Some("store.downgrade"), Some(home)) => ok("value", store::downgrade(home, &whole())),
         (Some("store.open_state"), Some(home)) => ok("value", store::open(home, &whole())),
+        // Seat nu-c: car-store's claim ledger and errand guard asked by a scripted ledger (src/storeledger.rs).
+        (Some("store.ledger"), Some(home)) => {
+            ok("value", car_harness::storeledger::run(home, &whole()))
+        }
         (Some(call), None) if call.starts_with("store.") => {
             rejected("home is required", "request_failed")
         }
@@ -174,6 +178,11 @@ fn serve() -> i32 {
     0
 }
 
+/// Seat R0: allocations are counted for `bench tick` (src/bench/alloc.rs). The counting allocator exists in this binary
+/// alone, never in a shipped crate; while it is not counting it costs one relaxed load per allocation.
+#[global_allocator]
+static COUNTING: car_harness::bench::alloc::Counting = car_harness::bench::alloc::Counting;
+
 fn main() {
     // The real-engine guard (car-platform `realengine`): the harness is test-only, so no engine or app of this PC is
     // ever found, listed or started from it, whatever environment a diff gives it.
@@ -187,8 +196,14 @@ fn run() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match arguments.first().map(String::as_str) {
         Some("serve") => std::process::exit(serve()),
+        // Seat R0: the baseline's Rust side (src/bench/mod.rs).
+        Some("bench") => std::process::exit(car_harness::bench::run(&arguments[1..])),
+        // The emulation ratchet (src/ratchet.rs): the counts against the baseline file, or the file rewritten.
+        Some("ratchet") => std::process::exit(car_harness::ratchet::run(&arguments[1..])),
         _ => {
-            eprintln!("usage: car-harness serve");
+            eprintln!(
+                "usage: car-harness serve | bench tick|host|stats ... | ratchet [--write-baseline --base COMMIT]"
+            );
             std::process::exit(2);
         }
     }
