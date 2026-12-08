@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKSPACES = {"standard": "rust", "advanced": "advanced/rust"}
 
 Token = namedtuple("Token", "kind text line")      # kind: id, str, num, life, punct
-Fn = namedtuple("Fn", "name maintainer start body_start body_end")   # token indices; maintainer: the impl's type or ""
+Fn = namedtuple("Fn", "name owner start body_start body_end")   # token indices; owner: the impl's type or ""
 
 
 class ScanError(RuntimeError):
@@ -260,7 +260,7 @@ class Source:
         return found
 
     def qualified(self, index: int) -> str:
-        """`Maintainer::name` of the function that holds token `index`, or `` where none does (a constant, a type)."""
+        """`Owner::name` of the function that holds token `index`, or `` where none does (a constant, a type)."""
         number = self.holder[index]
         if number < 0:
             return ""
