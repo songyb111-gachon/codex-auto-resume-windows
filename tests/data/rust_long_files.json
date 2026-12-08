@@ -11,7 +11,7 @@
   "advanced/rust/crates/car-adv/src/courier/api.rs": 701,
   "advanced/rust/crates/car-adv/src/courier/channels/smtp.rs": 889,
   "advanced/rust/crates/car-adv/src/courier/telegram.rs": 717,
-  "advanced/rust/crates/car-adv/src/engine/anchor.rs": 2685,
+  "advanced/rust/crates/car-adv/src/engine/anchor.rs": 2644,
   "advanced/rust/crates/car-adv/src/engine/autoswitch.rs": 1099,
   "advanced/rust/crates/car-adv/src/engine/credits.rs": 1091,
   "advanced/rust/crates/car-adv/src/engine/fleet.rs": 1605,
