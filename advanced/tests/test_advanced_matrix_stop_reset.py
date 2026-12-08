@@ -43,6 +43,14 @@ the paused queue (6 cases); M3 (b) a message counting for the stop's reset expir
 holds it (written_six_days_ago, 2 cases).
 
     CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -B -m unittest test_advanced_matrix_stop_reset
+
+v0.6.27 (seat cifast, CI-SPEED-PLAN #17): the matrix runs in four shares, so that no one file bounds a CI part (it took
+2,794 s alone in rust.yml's proxy part and 968 s in the Python release lane): this file is share 1 (NoStop,
+AroundTheReset, TimeWhileHeld's resume before the reset, Pruned) and holds every case, World, Expectation and check;
+test_advanced_matrix_stop_reset_2 (FiveHourStop, CodexQueue, the app closed and old messages), _3 (WeeklyStop, pause,
+observe and quiet hours) and _4 (BothStop, the person changes the message, Continue after the reset off) sweep the rest
+through the same MatrixCase. test_advanced_matrix_stop_reset_4's ShareTests hold that the four together sweep every case
+of the matrix exactly once and define every test this file had exactly once.
 """
 from __future__ import annotations
 
@@ -820,48 +828,6 @@ class NoStop(MatrixCase):
         self.sweep(base_cases("none", "sleep"))
 
 
-class FiveHourStop(MatrixCase):
-    def test_five_first(self):
-        self.sweep(base_cases("five", "five_first"))
-
-    def test_weekly_first(self):
-        self.sweep(base_cases("five", "weekly_first"))
-
-    def test_same(self):
-        self.sweep(base_cases("five", "same"))
-
-    def test_sleep(self):
-        self.sweep(base_cases("five", "sleep"))
-
-
-class WeeklyStop(MatrixCase):
-    def test_five_first(self):
-        self.sweep(base_cases("weekly", "five_first"))
-
-    def test_weekly_first(self):
-        self.sweep(base_cases("weekly", "weekly_first"))
-
-    def test_same(self):
-        self.sweep(base_cases("weekly", "same"))
-
-    def test_sleep(self):
-        self.sweep(base_cases("weekly", "sleep"))
-
-
-class BothStop(MatrixCase):
-    def test_five_first(self):
-        self.sweep(base_cases("both", "five_first"))
-
-    def test_weekly_first(self):
-        self.sweep(base_cases("both", "weekly_first"))
-
-    def test_same(self):
-        self.sweep(base_cases("both", "same"))
-
-    def test_sleep(self):
-        self.sweep(base_cases("both", "sleep"))
-
-
 def variant_cases(variants, orders=("five_first",)):
     return [Case(stop, messages, order, "available", variant) for variant in variants
             for stop in ("five", "weekly", "both") for messages in ("none", "own", "other") for order in orders]
@@ -873,25 +839,8 @@ class AroundTheReset(MatrixCase):
 
 
 class TimeWhileHeld(MatrixCase):
-    def test_the_app_closed_and_old_messages(self):
-        self.sweep(variant_cases(("app_closed_two_days", "written_six_days_ago")))
-
-    def test_the_person_changes_the_message(self):
-        self.sweep(variant_cases(("turned_off", "deleted", "replaced", "held_then_deleted")))
-
     def test_resume_before_the_reset(self):
         self.sweep(variant_cases(("resume_before",)))
-
-    def test_pause_observe_and_quiet_hours(self):
-        self.sweep(variant_cases(("pause", "observe_only", "quiet_hours")))
-
-    def test_continue_after_the_reset_off(self):
-        self.sweep(variant_cases(("continue_off",)))
-
-
-class CodexQueue(MatrixCase):
-    def test_the_persons_item_and_an_older_versions_item(self):
-        self.sweep(variant_cases(("queue_person", "queue_core")))
 
 
 class Pruned(MatrixCase):

@@ -46,10 +46,12 @@ RESTORED_BY_SEATS = {
     "tests/test_installer_v0623_audit.py", "tests/test_setup.py", "tests/test_legacy_bootstraps.py",
     "advanced/tests/test_advanced_page_standard.py",
 }
-# A restored file that a LATER owner decision changed again, with that decision's key: it is amended under that decision
-# alone. test_split_runs pins release.yml's test job, which the first beta's release gate (owner 2026-12-04, DECISIONS.md
-# "첫베타") turned into rust.yml's call plus the rest of the release lane (seat relrust).
-AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": "first-beta-release"}
+# A restored file that LATER owner decisions changed again, with those decisions' keys in the order they came: it is amended
+# under the last of them alone. test_split_runs pins release.yml's test job, which the first beta's release gate (owner
+# 2026-12-04, DECISIONS.md "첫베타") turned into rust.yml's call plus the rest of the release lane (seat relrust); and
+# test.yml's matrix, whose 3.14 and 3.15 jobs run without the window modules since the owner's 2026-12-08 decision
+# (seat winlane, "onewindowpython").
+AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": ("first-beta-release", "onewindowpython")}
 # The tag's advanced test files, and how many gate check 2's advanced half counts (DECISIONS Q2: the files left after D8).
 ADVANCED_TAG_FILES = 281
 ADVANCED_COUNTED = 274
@@ -209,9 +211,13 @@ class ShapeTests(unittest.TestCase):
                 if path in AMENDED_AFTER_RESTORING:
                     self.assertIn(path, self.listing["amended"])
                     entry = self.listing["amended"][path]
-                    self.assertEqual(entry["decision"], AMENDED_AFTER_RESTORING[path])
-                    self.assertIn(entry["decision"], self.listing["decisions"])
-                    self.assertIn("2026-12-04", self.listing["decisions"][entry["decision"]])
+                    later = AMENDED_AFTER_RESTORING[path]
+                    self.assertEqual(entry["decision"], later[-1])
+                    for decision in later:
+                        self.assertIn(decision, self.listing["decisions"])
+                    self.assertIn("2026-12-04", self.listing["decisions"][later[0]])
+                    for decision in later[1:]:
+                        self.assertRegex(self.listing["decisions"][decision], r"\bowner 2026-1[12]-\d\d\b")
                 else:
                     self.assertNotIn(path, self.listing["amended"])
 

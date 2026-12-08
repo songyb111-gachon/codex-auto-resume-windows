@@ -25,7 +25,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
-from test_split_runs import declared_parts, edition_parts  # noqa: E402
+from test_split_runs import declared_parts, edition_parts, without_window_parts  # noqa: E402
 from test_workflow_privilege import job, steps  # noqa: E402
 
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -304,7 +304,7 @@ class WorkflowShapeTests(unittest.TestCase):
         weigh = self.measure_steps["Weigh a new deal"]
         call = re.findall(r"python scripts/test_parts\.py (.*)", weigh)
         self.assertEqual(call, ['--refresh-seconds "$RUNNER_TEMP/seconds" --parts standard=4,advanced=6,release=6 '
-                                '> "$out/report.txt"'])
+                                '--parts-without-window standard=4,advanced=5 > "$out/report.txt"'])
         # Each lane's own count: test.yml's test job gives each edition one, and its main-tree job and
         # release.yml deal the release lane into theirs.
         tests = (WORKFLOWS / "test.yml").read_text(encoding="utf-8")
@@ -319,6 +319,9 @@ class WorkflowShapeTests(unittest.TestCase):
         source = (ROOT / "tests" / "rustdiff" / "rust_lanes.py").read_text(encoding="utf-8")
         self.assertIn('parts.deal(names, part[1], dict(parts.python_load_durations("release")))', source)
         self.assertEqual(parts.parse_parts(call[0].split("--parts ")[1].split(" ")[0]), counts)
+        # And 3.14's and 3.15's, which deal each edition's lane without its window modules (owner, 2026-12-08).
+        self.assertEqual(parts.parse_parts_without_window(call[0].split("--parts-without-window ")[1].split(" ")[0]),
+                         without_window_parts(job(tests, "test")))
 
     def test_what_it_greps_for_is_what_the_script_prints(self):
         pattern = re.search(r"grep -E '([^']+)'", self.commit).group(1)

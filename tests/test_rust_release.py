@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
@@ -122,6 +123,33 @@ def build(folder: Path, edition: str, version: str = VERSION, extra: dict | None
     return make_release.write_archive(stage, folder / "dist" / rust_release.archive_name(edition, version))
 
 
+# The two clean archives, built once for the module (CI-SPEED-PLAN #21: four classes each built the same pair, eight
+# clean builds where two do): every class that only reads them shares them; a test that changes a stage builds its own.
+# They are read-only files in a folder nothing else writes into, removed by tearDownModule.
+CLEAN = {}
+
+
+def clean_archives() -> tuple:
+    """(standard, advanced): the clean archives of this module, built on first use."""
+    if not CLEAN:
+        work = tempfile.TemporaryDirectory(prefix="car-rust-release-clean-")
+        folder = Path(work.name)
+        built = (build(folder, "standard"), build(folder, "advanced"))
+        for archive in built:
+            os.chmod(archive, stat.S_IREAD)
+        CLEAN.update(work=work, archives=built)
+    return CLEAN["archives"]
+
+
+def tearDownModule():
+    work = CLEAN.pop("work", None)
+    CLEAN.clear()
+    if work is not None:
+        for archive in Path(work.name).rglob("*.zip"):
+            os.chmod(archive, stat.S_IREAD | stat.S_IWRITE)
+        work.cleanup()
+
+
 def names(archive: Path) -> list:
     with zipfile.ZipFile(archive) as bundle:
         return bundle.namelist()
@@ -153,14 +181,7 @@ def tags_present() -> bool:
 class LayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.work = tempfile.TemporaryDirectory(prefix="car-rust-release-")
-        folder = Path(cls.work.name)
-        cls.standard = build(folder, "standard")
-        cls.advanced = build(folder, "advanced")
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.work.cleanup()
+        cls.standard, cls.advanced = clean_archives()
 
     def test_the_marker_is_the_one_bridge_md_describes_at_the_archive_root(self):
         for archive, edition in ((self.standard, "standard"), (self.advanced, "advanced")):
@@ -307,15 +328,8 @@ class PublishedUpdaterTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.work = tempfile.TemporaryDirectory(prefix="car-rust-legacy-")
-        folder = Path(cls.work.name)
-        cls.standard = build(folder, "standard")
-        cls.advanced = build(folder, "advanced")
+        cls.standard, cls.advanced = clean_archives()
         cls.dist = cls.standard.parent
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.work.cleanup()
 
     def bridge(self):
         """A bootstrap that knows the handover: a tag's from v0.6.26, else this checkout's dev branch, else none."""
@@ -402,8 +416,7 @@ class AuditTests(unittest.TestCase):
     def setUpClass(cls):
         cls.work = tempfile.TemporaryDirectory(prefix="car-rust-audit-")
         cls.folder = Path(cls.work.name)
-        cls.standard = build(cls.folder / "clean", "standard")
-        cls.advanced = build(cls.folder / "clean", "advanced")
+        cls.standard, cls.advanced = clean_archives()
         cls.tree = rust_edition_audit.audit.inventory(ROOT)
         cls.core = rust_edition_audit.core(ROOT)
         # The advanced window's literals the standard product does not declare (with a space, so no plain word): what
@@ -577,8 +590,7 @@ class AdvancedOnlyTests(unittest.TestCase):
     def setUpClass(cls):
         cls.work = tempfile.TemporaryDirectory(prefix="car-rust-advonly-")
         cls.folder = Path(cls.work.name)
-        cls.standard = build(cls.folder / "clean", "standard")
-        cls.advanced = build(cls.folder / "clean", "advanced")
+        cls.standard, cls.advanced = clean_archives()
         cls.tree = rust_edition_audit.audit.inventory(ROOT)
 
     @classmethod
