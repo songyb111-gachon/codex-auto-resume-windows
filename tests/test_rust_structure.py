@@ -477,7 +477,7 @@ MESSAGE_SITES = {"car-codex transport/mod.rs (item)", "car-codex transport/mod.r
 # The App Server's allowlist, and where `thread/queue/delete` is spelled in core: the allowlist, the one call that deletes our
 # queued message, and the compatibility check's list of methods it must still find.
 PROTOCOL_METHODS = ["initialize", "account/rateLimits/read", "thread/queue/delete"]
-DELETE_SITES = {"car-codex appserver.rs (item)", "car-codex transport/mod.rs Backend::delete_queue",
+DELETE_SITES = {"car-codex appserver/mod.rs (item)", "car-codex transport/mod.rs Backend::delete_queue",
                 "car-codex compat/probes.rs api_checks"}
 SEND_ENTRIES = {"send", "send_within", "send_shared"}
 
@@ -552,7 +552,7 @@ def a2_findings(tree: Tree) -> list[str]:
                 if token.kind == "str" and token.text.lower() in ("cmd", "cmd.exe", "/c", "/k", "sh", "bash", "powershell", "pwsh"):
                     found.append("%s spells the shell word %r" % (fn.name, token.text))
     # The App Server's allowlist, and the delete.
-    appserver = tree.source("rust/crates/car-codex/src/appserver.rs")
+    appserver = tree.source("rust/crates/car-codex/src/appserver/mod.rs")
     methods = []
     for number, token in enumerate(appserver.tokens):
         if token.kind == "id" and token.text == "PROTOCOL_METHODS" and appserver.tokens[number - 1].text == "const":
@@ -1090,7 +1090,7 @@ class ShownToFail(unittest.TestCase):
         self.assertFinding(a2_findings(tree), "builds the send's argv and starts a process")
 
     def test_a2_the_app_server_allowed_to_write_a_turn(self):
-        tree = changed("rust/crates/car-codex/src/appserver.rs", '"thread/queue/delete",', '"thread/queue/delete", "turn/start",')
+        tree = changed("rust/crates/car-codex/src/appserver/mod.rs", '"thread/queue/delete",', '"thread/queue/delete", "turn/start",')
         self.assertFinding(a2_findings(tree), "the App Server allowlist")
 
     def test_a3_the_id_check_removed_from_the_send(self):
