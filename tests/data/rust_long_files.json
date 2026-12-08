@@ -70,7 +70,7 @@
   "rust/crates/car-policy/src/plug/mod.rs": 827,
   "rust/crates/car-policy/src/settings/mod.rs": 1002,
   "rust/crates/car-scheduler/src/watch.rs": 765,
-  "rust/crates/car-store/src/claims.rs": 860,
+  "rust/crates/car-store/src/claims/mod.rs": 735,
   "rust/crates/car-surface/src/notice_card.rs": 1236,
   "rust/crates/car-surface/src/notifier.rs": 1063,
   "rust/crates/car-surface/src/notify.rs": 1144,
