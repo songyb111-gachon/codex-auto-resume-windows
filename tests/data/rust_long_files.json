@@ -68,7 +68,6 @@
   "rust/crates/car-platform/src/spawn.rs": 1524,
   "rust/crates/car-policy/src/classify/continuation.rs": 714,
   "rust/crates/car-policy/src/plug/mod.rs": 827,
-  "rust/crates/car-policy/src/settings/mod.rs": 1002,
   "rust/crates/car-scheduler/src/watch.rs": 765,
   "rust/crates/car-store/src/claims/mod.rs": 735,
   "rust/crates/car-surface/src/notice_card.rs": 1236,
