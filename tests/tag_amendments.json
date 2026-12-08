@@ -809,9 +809,13 @@
       "decision": "onewindowpython",
       "commits": [
         "2cf52fda9",
-        "42c6e4982"
+        "42c6e4982",
+        "fc87bd17f"
       ],
-      "sha256": "7c639681217fc9da608dda15f27fa72898715fbdf71aafc50ad077af8d30832f",
+      "sha256": "ba5d707038f8c1d6bd3508191467ab81a29b5d62639cf656675cda411c7f762d",
+      "also": [
+        "maintainerword"
+      ],
       "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own (first-beta-release); and (onewindowpython) the refresh also passes --parts-without-window, held to test.yml's 3.14 and 3.15 part counts"
     },
     "tests/test_plugin.py": {
