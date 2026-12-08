@@ -485,8 +485,14 @@ pub fn read(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
                 let run = |store: &Profiles, profile_id: &str, now: i64| {
                     (world.accounts_read_one)(&paths, store, profile_id, now)
                 };
-                Some(
+                // D15: `try: ended = read_all(...) except Exception: ended = UNKNOWN` - a panic is that raise.
+                let ended = car_machine::caught::catch(|| {
                     read_all(&store, &reading_home, &run, &read_real, &wall)
+                });
+                Some(
+                    ended
+                        .ok()
+                        .and_then(std::result::Result::ok)
                         .unwrap_or(UNKNOWN)
                         .to_owned(),
                 )
@@ -531,8 +537,10 @@ pub fn read_all(
     read_real: &dyn Fn() -> Value,
     clock: &dyn Fn() -> f64,
 ) -> std::result::Result<&'static str, Fault> {
-    let current = match crate::codex::account::identity(&read_real()) {
-        Ok(Some(current)) => current,
+    // D15: `try: current = identity(read_real()) except Exception: current = None`.
+    let current = match car_machine::caught::catch(|| crate::codex::account::identity(&read_real()))
+    {
+        Ok(Ok(Some(current))) => current,
         _ => return Ok(UNKNOWN),
     };
     let profile = |error: profiles::ProfileError| Fault::new(error.class, &error.message);
@@ -613,7 +621,11 @@ pub fn add(runtime: &Runtime) -> Result<Value> {
     let world = crate::surfaces::world();
     let adding = home.clone();
     let job = Box::new(move || {
-        let added = matches!((world.accounts_add)(&paths, &saved(&paths)), Ok(Some(_)));
+        // D15: `try: added = run(...) is not None except Exception: added = False`.
+        let added = matches!(
+            car_machine::caught::catch(|| (world.accounts_add)(&paths, &saved(&paths))),
+            Ok(Ok(Some(_)))
+        );
         hold()
             .adding
             .insert(adding, (if added { ADDED } else { NOT_ADDED }).to_owned());
@@ -689,12 +701,16 @@ fn journal(runtime: &Runtime, word: &str) {
         if runtime.registry.get(capability).is_none() {
             continue;
         }
-        if let Ok(state) = state(runtime, "counted")
-            && matches!(
-                state.counted(&text(capability), &text(word), &Value::Null),
-                Ok(true)
-            )
-        {
+        // D15: each capability's `try: ... except Exception: pass`.
+        let counted = car_machine::caught::catch(|| {
+            state(runtime, "counted").is_ok_and(|state| {
+                matches!(
+                    state.counted(&text(capability), &text(word), &Value::Null),
+                    Ok(true)
+                )
+            })
+        });
+        if matches!(counted, Ok(true)) {
             return;
         }
     }
@@ -767,8 +783,13 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
     let kept_mask = mask.clone();
     let job = Box::new(move || {
         let at = wall().trunc() as i64;
-        let outcome = (world.accounts_put_in)(&paths, &codex, &profile_text, at)
-            .unwrap_or(crate::codex::swap::FAILED);
+        // D15: `try: outcome, _closed = code.put_in(...) except Exception: outcome = "failed"`.
+        let outcome = car_machine::caught::catch(|| {
+            (world.accounts_put_in)(&paths, &codex, &profile_text, at)
+        })
+        .ok()
+        .and_then(std::result::Result::ok)
+        .unwrap_or(crate::codex::swap::FAILED);
         let word = if outcome == crate::codex::swap::SWITCHED {
             engine::MANUAL_SWITCHED
         } else if engine::MANUAL_NOTHING.contains(&outcome) {
@@ -778,16 +799,19 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
         };
         if let Some(shared) = shared.upgrade() {
             shared.enter(|runtime| {
-                if outcome == crate::codex::swap::SWITCHED
-                    && runtime.states(true, &[]).state_of(CAPABILITY) == ArmingState::Armed
-                    && let Ok(state) = state(runtime, "stamp")
-                {
-                    let _ = state.stamp(
-                        &text(CAPABILITY),
-                        &text(OptionKey::AutoSwitchedAt.as_str()),
-                        &int(at.max(1)),
-                    );
-                }
+                // D15: the stamp's `try: ... except Exception: pass`.
+                let _ = car_machine::caught::catch(|| {
+                    if outcome == crate::codex::swap::SWITCHED
+                        && runtime.states(true, &[]).state_of(CAPABILITY) == ArmingState::Armed
+                        && let Ok(state) = state(runtime, "stamp")
+                    {
+                        let _ = state.stamp(
+                            &text(CAPABILITY),
+                            &text(OptionKey::AutoSwitchedAt.as_str()),
+                            &int(at.max(1)),
+                        );
+                    }
+                });
                 journal(runtime, word);
             });
         }

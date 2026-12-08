@@ -280,13 +280,19 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
     let job_home = home.clone();
     let job_world = world.clone();
     let job = Box::new(move || {
-        let outcome = (job_world.account_switch)(&paths);
+        // D15: `try: outcome = work(paths) except Exception: outcome = account.FAILED` - a panic is that raise.
+        let outcome =
+            car_machine::caught::catch(|| (job_world.account_switch)(&paths)).unwrap_or(FAILED);
         let outcome = if OUTCOMES.contains(&outcome) {
             outcome
         } else {
             FAILED
         };
-        let read = (outcome == SIGNED_IN).then(|| (job_world.account_read)(&paths));
+        // D15: the sign-in's read, `except Exception: shown = _shown(account.parse(None))`.
+        let read = (outcome == SIGNED_IN).then(|| {
+            car_machine::caught::catch(|| (job_world.account_read)(&paths))
+                .unwrap_or_else(|_| codex_account::parse(&Value::Null))
+        });
         let shown = read.as_ref().map(shown_of);
         {
             let mut held = held();
@@ -365,7 +371,9 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
     let job_world = world.clone();
     let tried = verdict(runtime, Measurement::Malr) != Some("pass") && unmeasured(runtime);
     let job = Box::new(move || {
-        let (outcome, how) = (job_world.restart_run)(&paths);
+        // D15: `try: outcome, how = work(paths) except Exception: outcome, how = restarts.FAILED, None`.
+        let (outcome, how) = car_machine::caught::catch(|| (job_world.restart_run)(&paths))
+            .unwrap_or((restarts::FAILED, None));
         let outcome = if restarts::OUTCOMES.contains(&outcome) {
             outcome
         } else {
@@ -375,7 +383,11 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
         // the account the sign-in read, is NOT_FOLLOWED (the card says to restart Codex yourself).
         let shown = if tried && outcome == restarts::RESTARTED {
             let before = held().shown.get(&job_home).cloned();
-            let after = shown_of(&(job_world.account_read)(&paths));
+            // D15: a read-back that panicked is one that failed (as the sign-in's read above): no account found.
+            let after = shown_of(
+                &car_machine::caught::catch(|| (job_world.account_read)(&paths))
+                    .unwrap_or_else(|_| codex_account::parse(&Value::Null)),
+            );
             // REVIEW-nt NTR-4: only a read that found an account is judged; one that failed or read none is unknown and
             // the restart stays `restarted` (nothing showed the old account).
             let found = car_machine::pyval::truthy(&field(&after, "present"));
