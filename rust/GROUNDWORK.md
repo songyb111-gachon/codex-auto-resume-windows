@@ -22343,6 +22343,14 @@ test_advanced_rust_placement's PLACED (each new car-adv flat file, beside its pa
 * `07ac4c411` check_groundwork: diff85's car-control `tests/twin_kept_kinds.rs` named car-adv in a comment (standard never
   names advanced); it says the advanced edition's plug.
 
+### After the report (main session's decisions, 2026-12-09)
+
+* `116999633` nameprep_gen.rs pinned at 1845 as a generated table (gen_nameprep.py `--check` holds it; shrink-only).
+* MQR's add stays as UNDISPATCHED_BY_DESIGN's one entry; Engine::dispatch_measurement for it is beta.4's.
+* Reds the proof found: car-codex `tests/nu11_route.rs` T10 named the pre-split files (fixed); car-adv
+  `tests/nu11p_mqr.rs` did not know measure_try_tests.rs (fixed); car-control `tests/launch_detached.rs` skipped under
+  CAR_NO_REAL_LAUNCH (CI sets none).
+
 ### Left (for the main session)
 
 * car-adv `courier/nameprep_gen.rs` (1845 lines, auditfix's generated nameprep tables; PREP alone is ~1370) is not on the
