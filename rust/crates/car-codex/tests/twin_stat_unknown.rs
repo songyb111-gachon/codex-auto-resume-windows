@@ -9,7 +9,7 @@
 //! 668-675) - never history True, never a skip.
 
 fn source() -> String {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/source.rs");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/source/turns.rs");
     std::fs::read_to_string(&path).expect("car-codex's source.rs")
 }
 
