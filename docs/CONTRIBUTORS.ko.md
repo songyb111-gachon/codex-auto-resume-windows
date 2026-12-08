@@ -68,7 +68,8 @@
   상한에 닿은 뒤 사용량 한도가 풀려도 목표가 멈춘 채 남는 문제도 알려 주셨고, 워처가 확인한 초기화는 그 상한에 세지 않는 수정을 제안해
   주셨습니다([#59](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/59)). 이어서 bin 폴더가 없을 때 설치 프로그램이 Microsoft Store판 Codex 엔진을 찾게 하는
   수정([#69](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/69))을 보내 주셨고, Codex 엔진이 업데이트되어도 기본 목표 이어서 하기가 계속 되게 하자는 제안과 함께
-  측정·호환성 코드를 검토해 주셔서, 새 엔진에서 M2b를 다시 측정하게 되었습니다([#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)).
+  측정·호환성 코드를 검토해 주셔서, 새 엔진에서 M2b를 다시 측정하게 되었습니다([#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)). 진행 중인 기본 목표가
+  사용량 한도 초기화를 여러 번 거치면 연쇄 상한에서 멈춘다는 것도 알려 주셨습니다([#73](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/73)).
 - [@weng-wen-jun](https://github.com/weng-wen-jun) 님은 오래된 대기 중 복구를 정리하는 수동 '다시 살펴보고 정리'를
   요청했고([#39](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/39)), 이어서 대기열 메시지를 위한 대기 중과 편집 창, 그리고 지금 다시 확인과 다시 살펴보기의
   사용량 확인, 그리고 대화 찾기가 된 검색할 수 있는 대화 선택을 제안했고, 이어서 대기열 메시지의 말 옆에 그림, 직접 조종(steer) 보내기 방식,
@@ -91,6 +92,8 @@
   함께 알려 주셨습니다([#68](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/68)).
 - [@godadom](https://github.com/godadom) 님은 워처가 대화를 복구한 뒤에는 5시간 창 일찍 시작이 멈춘다는 것을, 데이터베이스가 자기 잠금을 기다리는
   원인까지 짚어 알려 주셨습니다([#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)).
+- [@umeyir061](https://github.com/umeyir061) 님은 저장한 Codex 계정 두 개가 저장한 계정 목록에서 같은 줄인 이메일 주소로 보여
+  어느 줄이 어느 계정인지 알 수 없다는 것을 화면과 함께 알려 주셨습니다([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
 
 ## AI 기여자에 대한 참고
 
