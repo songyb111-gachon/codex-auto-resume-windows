@@ -7,7 +7,6 @@
   "advanced/rust/crates/car-adv/src/codex/wmi_escape.rs": 841,
   "advanced/rust/crates/car-adv/src/compatdata.rs": 867,
   "advanced/rust/crates/car-adv/src/control/analytics.rs": 776,
-  "advanced/rust/crates/car-adv/src/control/autoswitch.rs": 782,
   "advanced/rust/crates/car-adv/src/control/resets.rs": 866,
   "advanced/rust/crates/car-adv/src/courier/api.rs": 993,
   "advanced/rust/crates/car-adv/src/courier/channels/smtp.rs": 889,
