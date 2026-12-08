@@ -80,7 +80,18 @@ impl Toasts {
             queue.alive = true;
             let shared = Arc::clone(&self.shared);
             // A notice's detail is a document the engine made: the thread holds it on a deep stack (car-machine `stack`).
-            let started = car_machine::stack::try_spawn_deep("toasts", move || run(&shared));
+            let started = car_machine::stack::try_spawn_deep("toasts", move || {
+                // D15: a panic in the loop itself (outside one notice's span) ends this worker as an escaped exception
+                // ended Python's thread; the queue is marked not alive, so the next notice starts another worker, as
+                // `is_alive()` saw a dead thread. Only a panic: a worker that ended idle marked it under the lock.
+                if car_machine::caught::catch(|| run(&shared)).is_err() {
+                    shared
+                        .queue
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .alive = false;
+                }
+            });
             if started.is_err() {
                 // No thread could be had: the next notice tries again (Python's start() raising propagates to the
                 // engine's notify call, which counts a failed notifier).
@@ -126,6 +137,8 @@ fn run(shared: &Shared) {
         let Some((event, detail)) = next else {
             return;
         };
+        // The panic test's place in the loop, outside the notice's own span (D15).
+        crate::trip::wire("toasts-loop");
         if guarded(|| {
             crate::trip::wire("worker");
             (shared.show)(&event, &detail)
@@ -172,6 +185,41 @@ mod tests {
         assert_eq!(*lines.lock().unwrap(), ["notification failed (first)"]);
         // SAFETY: as above.
         unsafe { std::env::remove_var("CAR_CORE_PANIC") };
+    }
+
+    /// D15: a panic in the worker's loop outside a notice's span (the panic test's wire, `CAR_CORE_PANIC=toasts-loop`)
+    /// ends that worker as an escaped exception ended Python's thread, costing the notice it held; the queue is no
+    /// longer taken for alive, so the next notice starts a worker again and is shown.
+    #[cfg(feature = "panic-test")]
+    #[test]
+    fn a_panic_in_the_worker_loop_lets_the_next_notice_start_a_worker() {
+        let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+        // SAFETY: this test alone reads the variable in this binary.
+        unsafe { std::env::set_var("CAR_CORE_PANIC", "toasts-loop") };
+        let shown: Arc<Mutex<Vec<String>>> = Arc::default();
+        let seen = Arc::clone(&shown);
+        let show: Show = Arc::new(move |event, _| {
+            seen.lock().unwrap().push(event.to_owned());
+            Ok(true)
+        });
+        let lines: Arc<Mutex<Vec<String>>> = Arc::default();
+        let log_lines = Arc::clone(&lines);
+        let log: Log = Arc::new(move |line| log_lines.lock().unwrap().push(line.to_owned()));
+        let toasts = Toasts::with_idle(show, log, 30.0);
+        assert!(toasts.call("first", &Map::new()));
+        let until = Instant::now() + Duration::from_secs(10);
+        while toasts.shared.queue.lock().unwrap().alive && Instant::now() < until {
+            std::thread::yield_now();
+        }
+        // SAFETY: as above.
+        unsafe { std::env::remove_var("CAR_CORE_PANIC") };
+        assert!(toasts.call("second", &Map::new()));
+        let until = Instant::now() + Duration::from_secs(10);
+        while shown.lock().unwrap().is_empty() && Instant::now() < until {
+            std::thread::yield_now();
+        }
+        assert_eq!(*shown.lock().unwrap(), ["second"]);
+        assert!(lines.lock().unwrap().is_empty(), "no new line (D15 7.1)");
     }
 
     #[test]

@@ -8,5 +8,7 @@
 //! `CREATE_NO_WINDOW` through car-platform's one starter.
 
 fn main() {
-    std::process::exit(car_bin::launcher::run());
+    // A panic ends the launcher with 1 (D15), with no Rust "panicked at" text on the stream Codex reads.
+    std::panic::set_hook(Box::new(|_| {}));
+    std::process::exit(car_bin::launcher::guarded(car_bin::launcher::run));
 }

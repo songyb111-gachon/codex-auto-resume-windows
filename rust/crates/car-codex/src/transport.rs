@@ -217,10 +217,14 @@ pub(crate) struct Output {
 impl Output {
     pub(crate) fn start(mut stdout: impl Read + Send + 'static) -> Output {
         let (send, ended) = channel();
+        // D15: a panic in the read ends the thread quietly; the output is then read as empty, as a reader that ended
+        // with nothing.
         let thread = std::thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let _ = stdout.read_to_end(&mut bytes);
-            let _ = send.send(bytes);
+            let _ = car_machine::caught::catch(|| {
+                let mut bytes = Vec::new();
+                let _ = stdout.read_to_end(&mut bytes);
+                let _ = send.send(bytes);
+            });
         });
         Output {
             ended,
@@ -1350,6 +1354,21 @@ mod tests {
             false,
             "0.6.27-alpha",
         )
+    }
+
+    /// D15: an output whose read panics is read as empty, and its reader thread ends clean.
+    #[test]
+    fn an_output_whose_read_panics_is_empty_and_its_reader_ends_clean() {
+        struct Panicking;
+        impl Read for Panicking {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                panic!("OSError: a read that fails")
+            }
+        }
+        let mut output = Output::start(Panicking);
+        let thread = output.thread.take().expect("the reader");
+        assert!(thread.join().is_ok(), "the reader's panic was not caught");
+        assert_eq!(output.finish(), Vec::<u8>::new());
     }
 
     /// `id(backend)`: the evaluator's engine key holds while the Backend is moved, and two Backends differ.

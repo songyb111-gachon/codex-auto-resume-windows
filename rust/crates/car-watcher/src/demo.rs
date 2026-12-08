@@ -145,15 +145,28 @@ fn demo(events: &Arc<Events>, settings: &Arc<std::sync::Mutex<Map>>, log: &Log, 
     let log = Arc::clone(log);
     let probe = Arc::clone(probe);
     let _ = car_machine::stack::try_spawn_deep("demo", move || {
-        let values = Value::Object(
-            settings
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clone(),
-        );
-        if let Err(failed) =
-            crate::fail::guarded(|| show(&events, &values, crate::clock::wall(), &*probe))
-        {
+        demo_worker(&events, &settings, &*log, &*probe)
+    });
+}
+
+/// The demo worker's whole body: `show()`'s `try` - the settings read and the card - with its `except` line; anything
+/// that escapes it (the log line itself) ends the worker quietly, as it ended the reference's thread (D15).
+fn demo_worker(
+    events: &Events,
+    settings: &std::sync::Mutex<Map>,
+    log: &dyn Fn(&str),
+    probe: &dyn Fn() -> Result<Value, Failed>,
+) {
+    crate::fail::quietly(|| {
+        if let Err(failed) = crate::fail::guarded(|| {
+            let values = Value::Object(
+                settings
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .clone(),
+            );
+            show(events, &values, crate::clock::wall(), probe)
+        }) {
             log(&format!("demo card not shown ({})", failed.class));
         }
     });
@@ -225,6 +238,26 @@ mod tests {
         assert!(events.inbox().take().is_empty());
         // Settings unset: the card setting's default, True.
         assert!(show(&events, &Value::Object(Map::new()), 1.8e9, &card_answers).unwrap());
+    }
+
+    /// D15: a demo whose presence probe panics is the reference's one line; a log line that panics as well ends the
+    /// worker quietly.
+    #[test]
+    fn a_panicking_demo_worker_says_its_line_or_ends_quietly() {
+        let events = Arc::new(Events::new());
+        events.attach_cards();
+        let settings = std::sync::Mutex::new(Map::new());
+        let lines = std::sync::Mutex::new(Vec::new());
+        let probe = || -> Result<Value, Failed> { panic!("KeyError: 'notification_state'") };
+        demo_worker(
+            &events,
+            &settings,
+            &|line| lines.lock().unwrap().push(line.to_owned()),
+            &probe,
+        );
+        assert_eq!(*lines.lock().unwrap(), ["demo card not shown (KeyError)"]);
+        demo_worker(&events, &settings, &|_| panic!("OSError: the log"), &probe);
+        assert!(events.next(Duration::ZERO).is_none());
     }
 
     #[test]

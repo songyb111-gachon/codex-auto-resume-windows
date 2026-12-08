@@ -62,9 +62,17 @@ fn signal_interrupt() {
 }
 
 extern "system" fn interrupted(_kind: u32) -> windows::core::BOOL {
-    INTERRUPT_KEPT.store(true, std::sync::atomic::Ordering::SeqCst);
-    signal_interrupt();
-    // Handled: this process goes on, and ends once the watcher it waits for has ended.
+    handled(|| {
+        INTERRUPT_KEPT.store(true, std::sync::atomic::Ordering::SeqCst);
+        signal_interrupt();
+    })
+}
+
+/// A console control handler's answer around its `body` (D15): a panic in it is caught, as v0.6.26's callbacks did
+/// `except Exception: pass`, rather than reaching the `extern "system"` frame (an abort with no line). Always
+/// handled: this process goes on, and ends once the watcher it waits for has ended.
+fn handled(body: impl FnOnce()) -> windows::core::BOOL {
+    let _ = car_machine::caught::catch(body);
     true.into()
 }
 
@@ -105,5 +113,14 @@ mod tests {
         assert!(!stop.wait(0.0), "enter resets it");
         super::interrupt_again();
         assert!(stop.wait(0.0), "the interrupt was lost");
+    }
+
+    /// D15: a panic in the console control handler's body is caught and the interrupt is still told handled, rather
+    /// than aborting the waiting console at the `extern "system"` frame.
+    #[test]
+    fn a_panic_in_the_interrupt_handler_is_caught_and_told_handled() {
+        let answer = super::handled(|| panic!("IndexError: in the handler"));
+        assert!(answer.as_bool(), "a caught panic is still handled");
+        assert!(super::handled(|| ()).as_bool());
     }
 }
