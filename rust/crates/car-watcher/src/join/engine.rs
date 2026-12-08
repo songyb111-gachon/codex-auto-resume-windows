@@ -23,6 +23,21 @@ fn py<T>(found: Py<T>) -> Res<T> {
 /// The engine of one Codex home, driven by the loop.
 pub struct Driven(pub Engine);
 
+impl Driven {
+    /// Whether this engine holds a usage-limit record corroborated from `entry`'s unknown tag (NU6).
+    fn corroborated(&self, entry: &Map) -> bool {
+        let Ok(Some(keyed)) = self.0.keyed(Some(entry.clone())) else {
+            return false;
+        };
+        let Some(Value::Str(key)) = keyed.get("interruption_id") else {
+            return false;
+        };
+        key.as_str().is_some_and(|key| {
+            matches!(self.0.store.get(key), Ok(Some(row)) if car_policy::classify::failures::is_corroborated(&row))
+        })
+    }
+}
+
 impl crate::waking::Sleeper for Driven {
     fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()> {
         py(self.0.after_sleep(since, slept)).map(|_| ())
@@ -68,9 +83,28 @@ impl TickEngine for Driven {
     fn set_retiring(&mut self, retiring: bool) {
         self.0.retiring = retiring;
     }
+    fn passed_over(&mut self, since: f64) -> Res<Vec<Value>> {
+        // NU5 (v0.6.27 beta.2): the failed turns since `since` the history did not bring and why, the engine's own look
+        // (`say_passed_over`'s), for the labels of Codex's this version does not know. b2fix: it comes back every minute
+        // over the same day, so each failed turn's owner is looked up once in the watcher's run, not at every look.
+        let read = py(self.0.source.passed_over_remembered(
+            since,
+            since,
+            &std::collections::BTreeSet::new(),
+        ))?;
+        Ok(match read.get("passed") {
+            Some(Value::Array(rows)) => rows.clone(),
+            _ => Vec::new(),
+        })
+    }
     fn latest_failures(&mut self, since: f64) -> Res<Vec<Value>> {
-        Ok(py(self.0.source.latest_failures(since, &[], true, true))?
+        let read = py(self.0.source.latest_failures(since, &[], true, true))?;
+        // v0.6.27 beta (seat nu-a, NU6): a failure with an unknown tag the usage corroborated is recovered as a usage
+        // limit, so the self-check's "Codex reported an error this version does not know ... It is not recovered"
+        // leaves it out; every other failure is counted as v0.6.26 counted it.
+        Ok(read
             .into_iter()
+            .filter(|entry| !self.corroborated(entry))
             .map(Value::Object)
             .collect())
     }

@@ -255,6 +255,13 @@ pub fn decision_tag(code: &Value) -> bool {
         .any(|fragment| text::contains(&lowered, fragment))
 }
 
+/// Whether `_tag_and_status` took the variant name from the KEY of a one-key object (serde's externally tagged form)
+/// and not from a tag word's text value.
+fn named_by_its_key(info: &Value) -> bool {
+    matches!(info, Value::Object(map) if map.len() == 1
+        && !TAG_KEYS.iter().any(|key| matches!(map.get(*key), Some(Value::Str(value)) if !value.is_empty())))
+}
+
 /// `shape(error_info, message)`: `{code, status, form, has_message}`.
 pub fn shape(info: &Value, message: &Value) -> Value {
     let has_message = matches!(message, Value::Str(text) if text::has_non_space(text));
@@ -263,6 +270,16 @@ pub fn shape(info: &Value, message: &Value) -> Value {
     if tag
         .as_ref()
         .is_some_and(|tag| tag.as_str().is_some_and(|tag| STATUS_KEYS.contains(&tag)))
+    {
+        tag = None;
+    }
+    // F2 (AUDIT-v0628): a one-key object whose key is a tag word ("type": 5) has no variant name - the tag word is its
+    // field, and the value is no text - so it names no code of Codex's. v0.6.26 read the key as the variant and
+    // `unknown_code` would have reported `type` as a code this version does not know (a false B9 report).
+    if named_by_its_key(info)
+        && tag
+            .as_ref()
+            .is_some_and(|tag| tag.as_str().is_some_and(|tag| TAG_KEYS.contains(&tag)))
     {
         tag = None;
     }
@@ -438,4 +455,149 @@ pub fn reset_carried(relaxed: &Value, channel: &Value) -> Value {
     } else {
         relaxed.clone()
     }
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// v0.6.27 beta (seat nu-a; NO-UPKEEP-PLAN NU6, DECISIONS.md "The no-upkeep plan's questions" Q6): an error tag Codex
+// gives that this version does not know counts as a usage limit when the usage at the failure's time shows a window
+// spent - a second structured source, never a message. Everything else of "unknown is never retried" stands: an
+// unknown tag with no such evidence is unknown, as in v0.6.26, and every tag CODES names is classified exactly as
+// before. The recovery is the usage limit's: it waits for the reset, and reads usage again before it sends.
+// ------------------------------------------------------------------------------------------------------------------
+
+/// The prefix of a corroborated record's `limit_type`: what tells it from a usage limit Codex named, so a later look
+/// at its turn - which still reads unknown in Codex's history - keeps it as the one to recover.
+pub const CORROBORATED: &str = "corroborated:";
+/// How soon after a failure a live usage reading still speaks for the failure's time. The rollout's snapshot,
+/// written by Codex before the failure, speaks for it whenever it is read.
+pub const CORROBORATION_SECONDS: f64 = 900.0;
+/// The reset hint's limit_type for a codex window high enough to plausibly be the block (`payload::choose_reset`):
+/// evidence enough to ask the live usage, never enough alone.
+pub const PRIMARY_HINT: &str = "codex:primary_hint";
+
+/// `corroborable(entry)`: the unknown error tag of a failure `latest_failures` brought with its `shape` (Codex's tag
+/// outside CODES, `unknown_code`), the one kind of failure usage may corroborate - or None.
+pub fn corroborable(entry: &Value) -> Option<Str> {
+    match unknown_code(entry) {
+        Ok(Value::Str(code)) => Some(code),
+        _ => None,
+    }
+}
+
+/// `snapshot_spent(hint)`: whether the rollout's rate-limit snapshot before the failure (the reset hint
+/// `payload::choose_reset` makes of it) shows a window spent: one at 100 % or more whose reset is not before the
+/// failure. The 90 % hint and an unknown hint are no window spent. Seat nufix (REVIEW-nu NUR-N4): only a window of the
+/// codex bucket (`codex:primary`, `codex:secondary`) - never another model's.
+pub fn snapshot_spent(hint: &Map) -> bool {
+    let limit = get(hint, "limit_type");
+    matches!(get(hint, "reset_at"), Value::Int(_) | Value::Float(_))
+        && matches!(limit, Value::Str(word)
+            if word.as_str().is_some_and(|word| word.starts_with(CODEX_WINDOW)))
+        && !pyval::is(limit, UNKNOWN)
+        && !pyval::is(limit, PRIMARY_HINT)
+}
+
+/// The limit type of a codex-bucket window `payload::choose_reset` names (`codex:<window>`): the one bucket NU6 reads.
+pub const CODEX_WINDOW: &str = "codex:";
+
+/// `snapshot_high(hint)`: whether the snapshot shows the codex window high enough (90 % or more, its reset not before
+/// the failure) to ask the live usage whether it is spent.
+pub fn snapshot_high(hint: &Map) -> bool {
+    pyval::is(get(hint, "limit_type"), PRIMARY_HINT)
+}
+
+/// `reading_spent(reading, completed_at)`: whether a live usage reading (`usage::parse_usage`'s, its `windows`) shows
+/// a window spent - 100 % or more - whose reset is unknown or not before the failure; with the reset then: the latest
+/// of theirs where every one is known, else None (the conservative poll). The outer None: no window spent. Seat nufix
+/// (REVIEW-nu NUR-N4): only a window of the codex bucket (`"bucket": "codex"`) counts - never another model's.
+pub fn reading_spent(reading: &Value, completed_at: f64) -> Option<Value> {
+    let Value::Object(reading) = reading else {
+        return None;
+    };
+    let Value::Array(windows) = get(reading, "windows") else {
+        return None;
+    };
+    let mut resets: Vec<Value> = Vec::new();
+    let mut any = false;
+    let mut all_known = true;
+    for window in windows {
+        let Value::Object(window) = window else {
+            continue;
+        };
+        if !pyval::is(get(window, "bucket"), "codex") {
+            continue;
+        }
+        let used = get(window, "used_percent");
+        let spent = matches!(used, Value::Int(_) | Value::Float(_))
+            && pyval::is_finite(used).unwrap_or(false)
+            && !pyval::less(used, &Value::from(100)).unwrap_or(true);
+        if !spent {
+            continue;
+        }
+        let reset = get(window, "reset_at");
+        match reset {
+            Value::Null => {
+                any = true;
+                all_known = false;
+            }
+            Value::Int(_) | Value::Float(_)
+                if super::value::arithmetic(reset).is_some_and(|at| at >= completed_at) =>
+            {
+                any = true;
+                resets.push(reset.clone());
+            }
+            _ => {}
+        }
+    }
+    if !any {
+        return None;
+    }
+    if !all_known || resets.is_empty() {
+        return Some(Value::Null);
+    }
+    let mut latest = resets[0].clone();
+    for reset in &resets[1..] {
+        if pyval::less(&latest, reset).unwrap_or(false) {
+            latest = reset.clone();
+        }
+    }
+    Some(latest)
+}
+
+/// The store's bound on a record's `limit_type` (car-store `validate.rs`: 160 code points, none below 32 nor 127).
+pub const LIMIT_TYPE_POINTS: usize = 160;
+
+/// `corroborated_hint(reset_at, limit_type)`: the reset hint a corroborated failure is registered with - its reset
+/// (None: the conservative poll), `limit_type` marked CORROBORATED, and uncertain always (the live usage is read
+/// again before anything is sent). Seat nufix (REVIEW-nu NUR-3): the marked limit type always fits the store's field -
+/// a control character becomes "?", and it is cut to LIMIT_TYPE_POINTS whole characters - so a long reading (many
+/// windows' minutes joined) never makes a record the store refuses.
+pub fn corroborated_hint(reset_at: &Value, limit_type: &str) -> Map {
+    let mut hint = Map::new();
+    let reset = match reset_at {
+        Value::Int(_) | Value::Float(_) => reset_at.clone(),
+        _ => Value::Null,
+    };
+    hint.insert(Str::from("reset_at"), reset);
+    let marked: String = format!("{CORROBORATED}{limit_type}")
+        .chars()
+        .map(|each| {
+            if (each as u32) < 32 || each as u32 == 127 {
+                '?'
+            } else {
+                each
+            }
+        })
+        .take(LIMIT_TYPE_POINTS)
+        .collect();
+    hint.insert(Str::from("limit_type"), Value::from(marked.as_str()));
+    hint.insert(Str::from("uncertain"), Value::Bool(true));
+    hint
+}
+
+/// `is_corroborated(row)`: a usage-limit record registered by corroboration (its `limit_type` CORROBORATED).
+pub fn is_corroborated(row: &Map) -> bool {
+    pyval::is(get(row, "category"), USAGE_LIMIT)
+        && matches!(get(row, "limit_type"), Value::Str(limit)
+            if limit.as_str().is_some_and(|word| word.starts_with(CORROBORATED)))
 }

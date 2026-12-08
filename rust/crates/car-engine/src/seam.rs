@@ -173,7 +173,26 @@ pub trait Source: car_scheduler::Source {
         shapes: bool,
     ) -> Py<Vec<Map>>;
     fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map>;
+    /// b2fix (beta.2 review): `passed_over` for a look that comes back every minute (NU5's unknown labels): Codex's
+    /// reader remembers each failed turn's owner for the watcher's run (`LocalSource::passed_over_remembered`); a
+    /// source that keeps nothing answers `passed_over`'s.
+    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
+        self.passed_over(since, before, known)
+    }
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
+    /// v0.6.27 beta (seat nu-a, NU6): `LocalSource::failure_snapshot` - the rate-limit snapshot before a failed turn
+    /// whose error tag this version does not know. A source that keeps no rollouts (the proxy's, the reference's
+    /// stand-ins) answers the unknown hint, so nothing is ever corroborated there and its traces stay v0.6.26's.
+    fn failure_snapshot(&self, _thread_id: &str, _turn_id: &str) -> Py<Map> {
+        Ok(car_codex::payload::unknown_reset())
+    }
+    /// Seat b2red: whether this source can say what the usage was at a failure's time (`failure_snapshot`), and so
+    /// whether NU6 may corroborate a failure it brings. Only the product's reader can (`Codex`); a source that answers
+    /// the unknown hint is never asked for `unknown` failures or their shapes, so at the defaults it is asked v0.6.26's
+    /// read exactly (`latest_failures(since)`, the tag's test_needs_you, test_plug_points and test_engine test_06).
+    fn corroborates(&self) -> bool {
+        false
+    }
     fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>>;
     fn turn_progress(&self, thread_id: &str, turn_id: &str) -> Py<Option<bool>>;
     fn turn_observation(&self, thread_id: &str, turn_id: &str, marker: &str) -> Py<Map>;
@@ -382,8 +401,22 @@ impl Source for Codex {
             None,
         ))
     }
+    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
+        codex(LocalSource::passed_over_remembered(
+            &self.0,
+            &Value::Float(since),
+            &Value::Float(before),
+            known,
+        ))
+    }
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
         codex(LocalSource::reset_hint(&self.0, thread_id, turn_id))
+    }
+    fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
+        codex(LocalSource::failure_snapshot(&self.0, thread_id, turn_id))
+    }
+    fn corroborates(&self) -> bool {
+        true
     }
     fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>> {
         codex(LocalSource::turn_markers(

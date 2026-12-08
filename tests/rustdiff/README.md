@@ -17,6 +17,7 @@ Python 3.14.10 (`refpython.py`, below).
 | scenario proxy | `engineproxy.py` | `CODEX_AR_CORE=rust`: the `Engine` the frozen modules build, as car-engine (S4.2) |
 | entry point | `run.py` | the one command CI and a person run |
 | soak | `soak.py`, `SoakWorld.cs`, `rediff_soak.py` | gate check 6 (`DECISIONS.md`): a watcher (`--engine rust` or `python`) on a scratch home beside a stand-in Codex for `--hours`, a scripted day of events, its private commit sampled every minute, a verdict; not a diff, so `run.py` never runs it (`rust/GROUNDWORK.md`, "Soak") |
+| baseline | `bench_reference.py`, `baseline_host.py`, `baseline_cli.py`, `baseline_memory.py`, `baseline_sizes.py`, `baseline_common.py`; Rust side `car-harness bench` and `ratchet` | seat R0 (RUSTIFY-DESIGN 3.3 and 5): the numbers stage 4 compares - `Engine.tick` at 10/100/1,000 waiting records (the reference's and car-engine's, the same fixtures and row), host start, the command line's start, private memory, file sizes (v0.6.26's built offline from the tag); each prints a table and, with `--json`, writes it; not diffs, so `run.py` never runs them (`rust/GROUNDWORK.md`, "Seat R0" holds the commands for a quiet PC) |
 
 ## The entry point
 
@@ -636,3 +637,43 @@ under "Intended differences the owner accepted" (`2026-12-01, <seat> <sha>: <wha
 add a case to a diff (route it through `held`), run it once without an entry to read both answers from the DIFFER
 message, then write the entry with those answers and the quoted line. Never widen an entry to make a red diff green: a
 drift is a DIFFER on purpose.
+
+## No-upkeep NU7 and NU9 (seat nu-b, v0.6.27 beta.2)
+
+`diffs_nub.py`: `OldDataDiff` runs ten homes (a download, an adopted and a bundled advanced document in the orders around
+the one difference) through `cd.table_for`, `cd.in_force`, `cd.read` and the files left, the tag against car-adv's
+`advcodex` in a world with `"keep_old": true` (the product's adoption, `compatdata::adopt_beta`; the reference ignores
+the key); `ReacknowledgeDiff` runs `arming.standing` against `arming.pure.standing_beta` (advprobe) for five capabilities,
+ten scenarios around a Codex update and the automatic check's three words. Every case goes through `intended.held` by
+name; the differences are the entries `NU7-*` and `NU9-*` (DECISIONS.md "The no-upkeep plan's questions"), everything
+else equal. `CAR_NUB_DUMP=<file>` writes both answers of every case. The re-diff:
+`python -X utf8 tests/rustdiff/rediff_nub.py --reference v0.6.26`.
+
+## The package signer and the store's claim ledger (seat nu-c, v0.6.27 beta)
+
+* `diffs_codex_nu8.py` (NO-UPKEEP-PLAN NU8; DECISIONS.md "The no-upkeep plan's questions" Q8): `official_engine` over 31
+  worlds and the backend's E1 over three `car-fake-codex` copies outside the official folder, every world the case's own
+  (a scratch WindowsApps through the world's ProgramW6432, the world's `packages` and `signers`). Where the engine's
+  signer is not "OpenAI OpCo, LLC" but is exactly the signer of the app package's `app\ChatGPT.exe`, car-codex answers
+  `package_signer` (and E1 passes, so the version and the queue flags are asked): the intended entries
+  `NU8-package-signer` and `NU8-package-signer-engine-checks`. Everything else is held EQUAL, op by op, through `held`.
+* `diffs_store_ledger.py` (COVERAGE.md T2 #1 and #4): car-harness's `store.ledger` hands car-store's `reserve_record`,
+  `record_guard` and `errand_guard` a scripted ledger that runs statements on the claim's handle (every authorizer
+  action, ATTACH under every spelling of the state file, what the handle itself refuses); the reference runner does the
+  same with the tag's `Store`. The claim's answer, what the ledger was told, each statement's rows or exception class,
+  the errand guard's permission and its `held` asked, and both state files and the ledger's own file are held EQUAL.
+* The re-diff: `python -X utf8 tests/rustdiff/rediff_nu_c.py --reference v0.6.26`.
+Authoring aids (seat fixa): `CAR_INTENDED_COLLECT=<file>` makes a DIFFER case that no entry names (and a difference the
+leaves, settings, codex, app-server, config and store families report) be written to the file as one JSON line - family, test,
+case, both answers - instead of failing, so every case of an entry can be copied from one run; never set it on CI. A long
+case is named by `intended.case_name(label, case)` (its first 200 characters and a digest), and `intended.reordered(a, b)`
+says two answers hold the same values with their keys in another order, which the byte-for-byte families still fail on.
+The seat's own diffs are `diffs_fixa.py` (F9) and `diffs_fixa_cli.py` (F13); `rediff_fixa.py --reference v0.6.26` runs them
+with every family a fix touched and the Rust tests that hold each group.
+A word a beta lays into the bridge's `strings` (car-words `beta::TRANSLATED`, seat auditleft) is an entry whose cases are
+named `word <locale> <key>`, reference null, Rust the sentence; its own diff (diffs_auditleft `O4WordsDiff`) asks `strings`
+in all 22 languages and judges each through `held`, and every other stream of `BridgeBase.same` takes out exactly
+`, "<key>": <that sentence>` (`intended.without_added_words`) before comparing, so a sentence that drifts from its entry,
+or any other difference, still fails. A beta word in a catalog the reference also reads (core's or the advanced
+edition's, as GF3's) needs the same: an entry, a diff that judges it, and the families that compare that catalog taking out
+exactly the entry's bytes.

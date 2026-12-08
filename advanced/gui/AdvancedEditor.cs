@@ -416,11 +416,21 @@ namespace CodexAutoResume
             editorSteerWarning.Visible = false;
             card.Controls.Add(editorSteerWarning);
             if (Equals(Get(advancedPrompts, "after_turn_unproven"), true))
+            {
+                // v0.6.27 beta.2: what this PC has seen of After this turn on a Codex it was not measured on, in place
+                // of the mark, once any such message has ended either way (the edition's after_turn_local).
+                var seen = Get(advancedPrompts, "after_turn_local") as Dictionary<string, object>;
                 card.Controls.Add(HelpText(Equals(Get(advancedPrompts, "after_turn_failed"), true)
                     ? Word("page.queue.unproven_failed",
                         "\"After this turn\" may not work on this Codex: its measurement failed.")
-                    : Word("page.queue.unproven",
-                        "After this turn is unproven on this Codex until it has been measured.")));
+                    : seen != null
+                        ? Word("page.queue.local",
+                            "After this turn is not measured on this Codex. Here: worked {worked}, unknown {unknown}.",
+                            "worked", Whole(Get(seen, "worked")))
+                            .Replace("{unknown}", Mirror.Embed(Whole(Get(seen, "unknown")).ToString(CultureInfo.CurrentCulture)))
+                        : Word("page.queue.unproven",
+                            "After this turn is unproven on this Codex until it has been measured.")));
+            }
 
             // Where a refusal is said, above the buttons.
             editorSaid = HelpText("");

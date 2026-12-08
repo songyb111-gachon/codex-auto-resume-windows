@@ -266,7 +266,8 @@ pub fn ours(os: &dyn Os, target: &Path) -> Py<bool> {
             .get("format")
             .is_some_and(|format| pyval::is(format, FORMAT))),
         Ok(_) => Ok(false),
-        Err(car_machine::compat::LoadsError::Recursion) => Err("RecursionError"),
+        // F4 (AUDIT-v0628): a file nested past the JSON depth is not this product's status file, as any other that
+        // cannot be read as one - v0.6.26 let a RecursionError out, so `write` and `remove` raised it.
         Err(_) => Ok(false),
     }
 }

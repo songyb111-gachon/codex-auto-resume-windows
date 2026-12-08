@@ -490,45 +490,43 @@ impl Registry for WinRegistry {
         let name = wide(name);
         let mut kind = REG_VALUE_TYPE(0);
         let mut size = 0u32;
-        // SAFETY: the first call only asks the size.
-        let code = unsafe {
-            RegQueryValueExW(
+        // SAFETY: `name` is NUL-terminated and outlives the block; the first call only asks the size, each later one is
+        // given `data`, `got` bytes long.
+        let (mut data, got) = unsafe {
+            let code = RegQueryValueExW(
                 handle,
                 PCWSTR(name.as_ptr()),
                 None,
                 Some(&mut kind),
                 None,
                 Some(&mut size),
-            )
-        };
-        if code != ERROR_SUCCESS {
-            return Err(failure(code));
-        }
-        // winreg's QueryValueEx: a value that grew since the size was asked (ERROR_MORE_DATA) is asked again with
-        // more room, until it fits (review 4, note 2).
-        let mut room = size as usize + 2;
-        let (mut data, got) = loop {
-            let mut data = vec![0u8; room];
-            let mut got = u32::try_from(room).unwrap_or(u32::MAX);
-            // SAFETY: `data` is `got` bytes long.
-            let code = unsafe {
-                RegQueryValueExW(
+            );
+            if code != ERROR_SUCCESS {
+                return Err(failure(code));
+            }
+            // winreg's QueryValueEx: a value that grew since the size was asked (ERROR_MORE_DATA) is asked again with
+            // more room, until it fits (review 4, note 2).
+            let mut room = size as usize + 2;
+            loop {
+                let mut data = vec![0u8; room];
+                let mut got = u32::try_from(room).unwrap_or(u32::MAX);
+                let code = RegQueryValueExW(
                     handle,
                     PCWSTR(name.as_ptr()),
                     None,
                     Some(&mut kind),
                     Some(data.as_mut_ptr()),
                     Some(&mut got),
-                )
-            };
-            if code == ERROR_MORE_DATA {
-                room = (got as usize).max(room.saturating_mul(2)) + 2;
-                continue;
+                );
+                if code == ERROR_MORE_DATA {
+                    room = (got as usize).max(room.saturating_mul(2)) + 2;
+                    continue;
+                }
+                if code != ERROR_SUCCESS {
+                    return Err(failure(code));
+                }
+                break (data, got);
             }
-            if code != ERROR_SUCCESS {
-                return Err(failure(code));
-            }
-            break (data, got);
         };
         data.truncate(got as usize);
         let value = match kind {

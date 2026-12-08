@@ -25,7 +25,9 @@ use crate::eligibility::{self, ThreadRow};
 use crate::errors::{Error, Result};
 use crate::labels::label;
 use crate::paths::{DB_KINDS, Kind, child, name_of, newest_generation, parent_of, safe_path};
-use crate::payload::{detect, judge, later_turn, marker_row, queue_has_marker, unknown_reset};
+use crate::payload::{
+    self, detect, judge, later_turn, marker_row, queue_has_marker, unknown_reset,
+};
 use crate::rollout::{self, SPAN};
 use crate::sql::{self, Cell, Param, Row};
 use crate::values::{
@@ -119,12 +121,69 @@ fn number_param(value: &Value) -> Param<'static> {
     }
 }
 
+/// b2fix (beta.2 review): how many failed turns' owners [`LocalSource::passed_over_remembered`] keeps, and for how long
+/// (seconds) one stands before it is looked up again.
+pub const OWNERS_HELD: usize = 1024;
+pub const OWNER_HELD_FOR: f64 = 600.0;
+
+/// What `owner` answered: the conversation, why not, the index in its chain.
+type Owned = (Option<String>, Option<Why>, usize);
+
+/// b2fix (beta.2 review): the owners [`LocalSource::passed_over_remembered`] already looked up - one threads scan
+/// (`instr(rollout_path, ?)`) and a chain each - keyed by the turn's conversation id and turn id, for this reader's life
+/// (the watcher's run): at most [`OWNERS_HELD`], each for at most [`OWNER_HELD_FOR`] seconds, and only under the plug
+/// sets (`widened`, `session_kinds`) they were looked up with.
+#[derive(Default)]
+pub struct Owners {
+    scope: (BTreeSet<String>, BTreeSet<String>),
+    held: std::collections::HashMap<(String, String), (f64, Owned)>,
+    looked_up: usize,
+}
+
+impl Owners {
+    fn scoped(&mut self, widened: &BTreeSet<String>, session_kinds: &BTreeSet<String>) {
+        if self.scope.0 != *widened || self.scope.1 != *session_kinds {
+            self.scope = (widened.clone(), session_kinds.clone());
+            self.held.clear();
+        }
+    }
+
+    fn get(&self, key: &(String, String), now: f64) -> Option<Owned> {
+        self.held
+            .get(key)
+            .filter(|(at, _)| (0.0..OWNER_HELD_FOR).contains(&(now - at)))
+            .map(|(_, owned)| owned.clone())
+    }
+
+    fn put(&mut self, key: (String, String), now: f64, owned: Owned) {
+        self.looked_up += 1;
+        self.held.insert(key, (now, owned));
+        if self.held.len() > OWNERS_HELD {
+            self.held
+                .retain(|_, (at, _)| (0.0..OWNER_HELD_FOR).contains(&(now - *at)));
+        }
+        while self.held.len() > OWNERS_HELD {
+            let oldest = self
+                .held
+                .iter()
+                .min_by(|a, b| a.1.0.total_cmp(&b.1.0))
+                .map(|(key, _)| key.clone());
+            match oldest {
+                Some(key) => self.held.remove(&key),
+                None => break,
+            };
+        }
+    }
+}
+
 /// Codex's own files, read read-only.
 pub struct LocalSource {
     /// `_safe_path(Path(codex_home))`: the Codex home, resolved.
     pub home: String,
     os: Arc<dyn Os + Send + Sync>,
     chains: Arc<Mutex<ChainMemory>>,
+    /// b2fix: what `passed_over_remembered` already looked up, this reader's own.
+    owners: Arc<Mutex<Owners>>,
     /// P19 (v0.6.16-beta.3): which conversations besides a person's own `eligibility` takes up - the engine sets it
     /// from its plug each tick; empty, the standard edition's always, it is A15 as ever.
     pub widened: BTreeSet<String>,
@@ -145,6 +204,7 @@ impl LocalSource {
             home,
             os,
             chains: chains.unwrap_or_else(|| memory(None, true)),
+            owners: Arc::default(),
             widened: BTreeSet::new(),
             session_kinds: BTreeSet::new(),
         })
@@ -502,7 +562,10 @@ impl LocalSource {
             // Transient (AV scanner, sharing violation) vs a genuinely ineligible thread.
             Err(Error::Os) if strict => Err(Error::unavailable()),
             Err(Error::Os) => Ok(not(skips_other_kind(), Some("file".to_owned()))),
-            Err(Error::Python("ValueError" | "UnicodeError")) => {
+            // F5 (AUDIT-v0628): a first line whose `originator` is a list or a dict (the `TypeError` of looking it up in a
+            // set) skips that one rollout as an unreadable file is skipped - v0.6.26 let it out of the call, so one
+            // damaged line stopped the read of every conversation in that tick.
+            Err(Error::Python("ValueError" | "UnicodeError" | "TypeError")) => {
                 Ok(not(skips_other_kind(), Some("file".to_owned())))
             }
             other => other,
@@ -863,6 +926,69 @@ impl LocalSource {
         newest: Option<usize>,
         deadline: Option<f64>,
     ) -> Result<Map> {
+        self.passed_over_with(since, before, every_status, known, newest, deadline, false)
+    }
+
+    /// b2fix (beta.2 review): `passed_over(since, before, known=known)` for a look that comes back every minute (NU5's
+    /// unknown labels): each failed turn's owner is looked up once and remembered ([`Owners`]), so a second look over
+    /// the same day reads the turns again but scans the threads table only for the turns it has not seen.
+    pub fn passed_over_remembered(
+        &self,
+        since: &Value,
+        before: &Value,
+        known: &BTreeSet<String>,
+    ) -> Result<Map> {
+        self.passed_over_with(since, before, false, known, None, None, true)
+    }
+
+    /// How many owners `passed_over_remembered` has looked up (not found remembered) in this reader's life.
+    pub fn owners_looked_up(&self) -> usize {
+        self.owners
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .looked_up
+    }
+
+    /// `owner(turns_id, turn_id)`, remembered where `remember` is set and both ids are text.
+    fn owner_for(
+        &self,
+        turns_id: Option<&str>,
+        turn_id: Option<&str>,
+        remember: bool,
+    ) -> Result<Owned> {
+        let (true, Some(thread), Some(turn)) = (remember, turns_id, turn_id) else {
+            return self.owner(turns_id, turn_id);
+        };
+        let owners = || {
+            self.owners
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        };
+        let key = (thread.to_owned(), turn.to_owned());
+        let now = rollout::monotonic();
+        {
+            let mut held = owners();
+            held.scoped(&self.widened, &self.session_kinds);
+            if let Some(found) = held.get(&key, now) {
+                return Ok(found);
+            }
+        }
+        let found = self.owner(turns_id, turn_id)?;
+        owners().put(key, now, found.clone());
+        Ok(found)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn passed_over_with(
+        &self,
+        since: &Value,
+        before: &Value,
+        every_status: bool,
+        known: &BTreeSet<String>,
+        newest: Option<usize>,
+        deadline: Option<f64>,
+        remember: bool,
+    ) -> Result<Map> {
         if !epoch(since)? || !epoch(before)? {
             return Err(Error::source("Invalid detection start timestamp"));
         }
@@ -932,7 +1058,8 @@ impl LocalSource {
                     0,
                 )
             } else {
-                let (owner, why, index) = self.owner(row.get("thread_id").text(), turn.text())?;
+                let (owner, why, index) =
+                    self.owner_for(row.get("thread_id").text(), turn.text(), remember)?;
                 (
                     owner.map_or(Value::Null, |each| Value::from(each.as_str())),
                     why,
@@ -1333,6 +1460,21 @@ impl LocalSource {
     /// `reset_hint(thread_id, turn_id)`: when the usage limit a turn failed on says it resets, from the file its turn
     /// was written to.
     pub fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Result<Map> {
+        self.hint(thread_id, turn_id, false)
+    }
+
+    /// v0.6.27 beta (seat nu-a, NU6): `failure_snapshot(thread_id, turn_id)`: the rate-limit snapshot Codex wrote
+    /// before a failed turn whose error tag this version does not know, as the reset hint reads one
+    /// (`rollout::failure_scan`, `payload::choose_reset`) - what may corroborate it as a usage limit
+    /// (`failures::snapshot_spent`, `snapshot_high`). The unknown hint for anything else: a turn not failed, one
+    /// classified (a usage limit's own hint is `reset_hint`), a file not readable.
+    pub fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Result<Map> {
+        self.hint(thread_id, turn_id, true)
+    }
+
+    /// The reset hint of a usage limit (`unknown_tag` false, v0.6.26's `reset_hint`) or of an unknown failure
+    /// (`unknown_tag` true, NU6), read the same way from the file its turn was written to.
+    fn hint(&self, thread_id: &str, turn_id: &str, unknown_tag: bool) -> Result<Map> {
         if !is_uuid(thread_id) || !is_uuid(turn_id) {
             return Ok(unknown_reset());
         }
@@ -1358,7 +1500,11 @@ impl LocalSource {
             Some(row) => {
                 let mut dict = row.dict();
                 dict.insert(Str::from("thread_id"), Value::from(thread_id));
-                detect(&Value::Object(dict))?
+                if unknown_tag {
+                    payload::needing(&Value::Object(dict), &[failures::UNKNOWN])?
+                } else {
+                    detect(&Value::Object(dict))?
+                }
             }
             None => None,
         };
@@ -1378,21 +1524,31 @@ impl LocalSource {
                 .map(|(_, file)| file.clone()),
             None => None,
         };
-        let usage = eligible.as_ref().is_some_and(|found| {
-            pyval::is(
-                found.get("category").unwrap_or(&Value::Null),
-                failures::USAGE_LIMIT,
-            )
-        });
+        let wanted = if unknown_tag {
+            failures::UNKNOWN
+        } else {
+            failures::USAGE_LIMIT
+        };
+        let usage = eligible
+            .as_ref()
+            .is_some_and(|found| pyval::is(found.get("category").unwrap_or(&Value::Null), wanted));
         let (Some(row), Some(held), true) = (&row, held, usage) else {
             return Ok(unknown_reset());
         };
-        Ok(rollout::reset_scan(
+        // F5 (AUDIT-v0628): a rate-limit snapshot no reset time can be read from (a 400-digit `resets_at`) is no hint
+        // - v0.6.26 let its OverflowError out of the call, so the one conversation's hint ended the tick's read.
+        let scan = if unknown_tag {
+            rollout::failure_scan
+        } else {
+            rollout::reset_scan
+        };
+        Ok(scan(
             &held,
             &row.value("rollout_end_byte_offset"),
             turn_id,
             &row.value("completed_at"),
-        )?)
+        )
+        .unwrap_or_else(|_| unknown_reset()))
     }
 
     // ------------------------------------------------------------------------------------------------------
@@ -1574,25 +1730,7 @@ impl LocalSource {
                 .ok_or(Error::Python("ValueError"))?;
             placed.push(rollout::placed(&row.dict(), &Value::from(thread_id), index));
         }
-        // `sorted(placed, key=rollout_ordinal)`: numbers sort, a list holding any other pair of values does not.
-        let mut failure: Option<&'static str> = None;
-        placed.sort_by(|a, b| {
-            let (x, y) = (
-                a.get("rollout_ordinal").unwrap_or(&Value::Null),
-                b.get("rollout_ordinal").unwrap_or(&Value::Null),
-            );
-            match pyval::order(x, y) {
-                Ok(Some(order)) => order,
-                Ok(None) => std::cmp::Ordering::Equal,
-                Err(class) => {
-                    failure = Some(class);
-                    std::cmp::Ordering::Equal
-                }
-            }
-        });
-        if let Some(class) = failure {
-            return Err(Error::Python(class));
-        }
+        sort_by_ordinal(&mut placed)?;
         placed.iter().map(|row| Ok(later_turn(row)?)).collect()
     }
 
@@ -2138,6 +2276,37 @@ impl LocalSource {
     }
 }
 
+/// `sorted(placed, key=lambda row: row["rollout_ordinal"])`: numbers sort, a list holding any other pair of values does
+/// not (the class Python raises). F5 (AUDIT-v0628): a turn with no ordinal (a NULL) comes last, in the order it was read -
+/// v0.6.26's `sorted` raised a TypeError over one among two or more, out of `later_turns`.
+fn sort_by_ordinal(placed: &mut [Map]) -> Result<()> {
+    let mut failure: Option<&'static str> = None;
+    placed.sort_by(|a, b| {
+        let (x, y) = (
+            a.get("rollout_ordinal").unwrap_or(&Value::Null),
+            b.get("rollout_ordinal").unwrap_or(&Value::Null),
+        );
+        match (x, y) {
+            (Value::Null, Value::Null) => return std::cmp::Ordering::Equal,
+            (Value::Null, _) => return std::cmp::Ordering::Greater,
+            (_, Value::Null) => return std::cmp::Ordering::Less,
+            _ => {}
+        }
+        match pyval::order(x, y) {
+            Ok(Some(order)) => order,
+            Ok(None) => std::cmp::Ordering::Equal,
+            Err(class) => {
+                failure = Some(class);
+                std::cmp::Ordering::Equal
+            }
+        }
+    });
+    match failure {
+        Some(class) => Err(Error::Python(class)),
+        None => Ok(()),
+    }
+}
+
 fn skips_unknown() -> &'static str {
     car_machine::vocab_gen::domain_skips::UNKNOWN_CONVERSATION
 }
@@ -2165,4 +2334,48 @@ fn skips_not_recovered() -> &'static str {
 /// Whether a kind of Codex's database exists in `DB_KINDS` (the three).
 pub fn kinds() -> impl Iterator<Item = &'static str> {
     DB_KINDS.iter().map(|each| each.name)
+}
+
+#[cfg(test)]
+mod fixa_tests {
+    use super::*;
+
+    fn turn(name: &str, ordinal: Value) -> Map {
+        let mut row = Map::new();
+        row.insert(Str::from("turn_id"), Value::from(name));
+        row.insert(Str::from("rollout_ordinal"), ordinal);
+        row
+    }
+
+    fn names(rows: &[Map]) -> Vec<String> {
+        rows.iter()
+            .map(|row| match row.get("turn_id") {
+                Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
+                other => panic!("no id: {other:?}"),
+            })
+            .collect()
+    }
+
+    /// F5 (AUDIT-v0628): a turn with no ordinal among two or more comes last, in the order read.
+    #[test]
+    fn a_turn_with_no_ordinal_comes_last() {
+        let mut rows = vec![
+            turn("none-1", Value::Null),
+            turn("nine", Value::from(9i64)),
+            turn("seven", Value::from(7i64)),
+            turn("none-2", Value::Null),
+        ];
+        sort_by_ordinal(&mut rows).expect("a sorted list, not an exception");
+        assert_eq!(names(&rows), ["seven", "nine", "none-1", "none-2"]);
+    }
+
+    /// A list holding any other pair that cannot be compared still raises the class Python raises.
+    #[test]
+    fn values_that_cannot_be_compared_still_raise() {
+        let mut rows = vec![
+            turn("text", Value::from("5")),
+            turn("number", Value::from(7i64)),
+        ];
+        assert_eq!(sort_by_ordinal(&mut rows), Err(Error::Python("TypeError")));
+    }
 }

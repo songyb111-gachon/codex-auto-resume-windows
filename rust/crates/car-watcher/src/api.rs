@@ -162,13 +162,15 @@ impl LauncherWorld for SystemLauncher {
         std::env::var(name).ok()
     }
     fn take_env(&mut self, name: &str) -> Option<String> {
-        let found = std::env::var(name).ok();
-        // SAFETY of the call: the launcher's own thread reads and writes the environment before any watcher runs.
-        unsafe { std::env::remove_var(name) };
-        found
+        // `os.environ.pop(name)`: car-platform's start module removes it, so no child of this process sees it.
+        car_platform::spawn::take_from_environment(name)
     }
+    /// Ended early by the host's stop (REVRACE F1): the launcher then starts no watcher.
     fn sleep(&mut self, seconds: f64) {
-        std::thread::sleep(Duration::from_secs_f64(seconds.max(0.0)));
+        self.events.sleep_unless_stopped(seconds);
+    }
+    fn stop_asked(&mut self) -> bool {
+        self.events.stop_asked()
     }
     fn monotonic(&mut self) -> f64 {
         crate::clock::monotonic()
@@ -403,8 +405,13 @@ impl Watcher {
         })
     }
 
-    /// `car_stop`: the stop event signalled, as the icon's Stop item does; 0 when nothing ran to be stopped.
+    /// `car_stop`: the stop event signalled, as the icon's Stop item does; 0 when nothing ran to be stopped. The stop
+    /// is kept whatever the answer (REVRACE F1): one asked while the launcher waits ends its wait and starts no
+    /// watcher, and one asked before the watcher's stop event exists, or before its reset, is signalled by the watcher
+    /// itself right after (`App::enter_stop`). Kept first, then signalled: a watcher that did not see it kept has made
+    /// its event by then, so the signal here reaches it.
     pub fn stop(&self) -> i32 {
+        self.events.ask_stop();
         let state = self
             .state
             .lock()

@@ -25,6 +25,16 @@ pub const INVENTORY_NAMES: [&str; 2] = ["ChatGPT.exe", "codex.exe"];
 pub const INVENTORY_SECONDS: f64 = 3.0;
 /// The one signer whose signature makes a codex.exe outside the official folder official.
 pub const OPENAI_SIGNER: &str = "OpenAI OpCo, LLC";
+/// v0.6.27 beta (seat nu-c, NO-UPKEEP-PLAN NU8; DECISIONS.md "The no-upkeep plan's questions" Q8): the reason a codex.exe
+/// whose signer is not [`OPENAI_SIGNER`] is official all the same - its signer is the signer of the installed Codex app
+/// package's main (`app\ChatGPT.exe` of a package of the app's family), which Windows checked when it installed the
+/// package. The exact name stays the first answer; this one is asked only where it did not match. The reference (v0.6.26)
+/// has no such answer: there such a file is `wrong_signer`.
+pub const PACKAGE_SIGNER: &str = "package_signer";
+/// The app's main in a package folder of the Codex app (`_package_app`'s `\app\ChatGPT.exe`).
+const PACKAGE_MAIN: &str = "app\\ChatGPT.exe";
+/// How many package mains' signers are kept at once (one per package folder; an update leaves two for a while).
+const MAINS_KEPT: usize = 8;
 /// A signature answer that can change while the file does not, kept a minute only.
 pub const PASSING: [&str; 2] = ["signature_unreadable", "signature_untrusted"];
 pub const PASSING_SECONDS: f64 = 60.0;
@@ -38,13 +48,27 @@ type Answer = (bool, String);
 /// A file by its case-folded path, size and modification time.
 type FileKey = (String, u64, u64);
 
-/// The module's state: the list one read made, how often it was forgotten, the signers by file and the servers of
-/// our own.
+/// A package main's signer as it is kept (seat nu-c): the signer (None: no trusted one), and until when.
+type MainKept = (Option<String>, Option<f64>);
+
+/// One engine's answer as it is kept: the answer, until when (None: as long as the file), and - where the file is
+/// signed by someone other than [`OPENAI_SIGNER`] (seat nu-c) - that signer, so the answer is judged again against the
+/// app package installed now on every look, without the file being read again.
+#[derive(Clone)]
+struct Kept {
+    answer: Answer,
+    until: Option<f64>,
+    signer: Option<String>,
+}
+
+/// The module's state: the list one read made, how often it was forgotten, the signers by file, the package mains'
+/// signers by file (seat nu-c) and the servers of our own.
 #[derive(Default)]
 struct State {
     listed: Option<(f64, Vec<Value>)>,
     forgotten: u64,
-    official: Vec<(FileKey, (Answer, Option<f64>))>,
+    official: Vec<(FileKey, Kept)>,
+    mains: Vec<(FileKey, MainKept)>,
     own: Vec<(Value, Value)>,
 }
 
@@ -52,6 +76,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     listed: None,
     forgotten: 0,
     official: Vec::new(),
+    mains: Vec::new(),
     own: Vec::new(),
 });
 
@@ -138,7 +163,22 @@ fn stat(text: &str) -> Option<(bool, u64, u64)> {
     Some((!found.is_dir(), found.len(), found.last_write_time()))
 }
 
+/// Whether a kept answer with this end still answers now (None: kept with the file).
+fn fresh(system: &dyn System, until: Option<f64>) -> bool {
+    match until {
+        None => true,
+        Some(until) => (0.0..=PASSING_SECONDS).contains(&(until - system.monotonic())),
+    }
+}
+
 /// `official_engine(path)`: whether the codex.exe at `path` is an official Codex engine, and why.
+///
+/// The reference's rule - in the official folder (`official_location`), or a valid Authenticode signature chained to a
+/// root this PC trusts whose signer is exactly [`OPENAI_SIGNER`] (`openai_signature`) - and, v0.6.27 beta (seat nu-c,
+/// NU8), one more answer where the signer is someone else: official all the same when that signer is the signer of the
+/// installed Codex app package's main ([`PACKAGE_SIGNER`], [`app_signed_by`]); `wrong_signer` otherwise, as the
+/// reference says. The engine's file is read once per (path, size, time), as before; the package side is looked at
+/// again on every ask, so an app installed, updated or removed since is followed at once. Never raises.
 pub fn official_engine(system: &dyn System, path: &str) -> Answer {
     if at_official_location(system, path) {
         return (true, "official_location".into());
@@ -150,37 +190,136 @@ pub fn official_engine(system: &dyn System, path: &str) -> Answer {
         return (false, "engine_unreadable".into());
     }
     let key = (car_platform::paths::normcase(path), size, written);
-    {
-        let held = state();
-        if let Some((_, (answer, until))) = held.official.iter().find(|(each, _)| *each == key) {
-            let fresh = match until {
-                None => true,
-                Some(until) => (0.0..=PASSING_SECONDS).contains(&(until - system.monotonic())),
-            };
-            if fresh {
-                return answer.clone();
-            }
-        }
+    let known = state()
+        .official
+        .iter()
+        .find(|(each, _)| *each == key)
+        .map(|(_, kept)| kept.clone());
+    if let Some(kept) = known.filter(|kept| fresh(system, kept.until)) {
+        return match kept.signer {
+            Some(identity) => judged(system, &identity),
+            None => kept.answer,
+        };
     }
-    let answer: Answer = match system.signer(path) {
-        Ok(name) if name == OPENAI_SIGNER => (true, "openai_signature".into()),
-        Ok(_) => (false, "wrong_signer".into()),
-        Err(Some(code)) => (false, code.into()),
-        Err(None) => (false, "signature_unreadable".into()),
+    let (answer, signer): (Answer, Option<String>) = match system.signer(path) {
+        Ok(name) if name == OPENAI_SIGNER => ((true, "openai_signature".into()), None),
+        // An empty signer is no signer, whatever its chain reads.
+        Ok(name) if name.is_empty() => ((false, "wrong_signer".into()), None),
+        // Seat nufix (REVIEW-nu NUR-N2): compared on the signer's whole identity, never its common name alone.
+        Ok(_) => match system.signer_identity(path) {
+            Ok(identity) => (judged(system, &identity), Some(identity)),
+            Err(_) => ((false, "wrong_signer".into()), None),
+        },
+        Err(Some(code)) => ((false, code.into()), None),
+        Err(None) => ((false, "signature_unreadable".into()), None),
     };
     let until = PASSING
         .contains(&answer.1.as_str())
         .then(|| system.monotonic() + PASSING_SECONDS);
+    let kept = Kept {
+        answer: answer.clone(),
+        until,
+        signer,
+    };
     let mut held = state();
     if held.official.len() >= 32 {
         held.official.clear();
     }
     if let Some(slot) = held.official.iter_mut().find(|(each, _)| *each == key) {
-        slot.1 = (answer.clone(), until);
+        slot.1 = kept;
     } else {
-        held.official.push((key, (answer.clone(), until)));
+        held.official.push((key, kept));
     }
     answer
+}
+
+/// An engine whose signer is not [`OPENAI_SIGNER`], signed as `identity` says (`System::signer_identity`):
+/// [`PACKAGE_SIGNER`] where the installed Codex app package's main is signed by the same, `wrong_signer` (the
+/// reference's answer) otherwise.
+fn judged(system: &dyn System, identity: &str) -> Answer {
+    if app_signed_by(system, identity) {
+        (true, PACKAGE_SIGNER.into())
+    } else {
+        (false, "wrong_signer".into())
+    }
+}
+
+/// Seat nu-c (NU8), narrowed by seat nufix (REVIEW-nu NUR-N1, NUR-N2; DECISIONS.md "REVIEW-nu's findings"): whether
+/// the Codex app's own package - a package of the app's family whose identity name is the app's ([`CODEX_APP_NAME`])
+/// and that the Store installed (not a developer-mode registration, not sideloaded: `System::package_records`, the
+/// installer's own filter) - has its main, `<package folder>\app\ChatGPT.exe` (the folder as the package manager names
+/// it, never an environment variable; the main as resolved still inside it, a file), carrying a valid, trusted
+/// Authenticode signature whose signer is exactly `identity` - the whole subject and chain (`System::signer_identity`),
+/// never an empty one. Only signatures are read (car-platform's WinVerifyTrust: offline, no dialog); nothing is
+/// started or opened for writing. Anything that cannot be read is no.
+pub fn app_signed_by(system: &dyn System, identity: &str) -> bool {
+    if identity.is_empty() {
+        return false;
+    }
+    let Ok(records) = system.package_records(&codex_app_family()) else {
+        return false;
+    };
+    records
+        .iter()
+        .filter(|each| each.from_store && each.name == CODEX_APP_NAME && !each.root.is_empty())
+        .any(|each| {
+            let main = winpath::path_str(&winpath::join(&each.root, PACKAGE_MAIN));
+            let (Some(resolved), Some(root)) = (system.resolve(&main), system.resolve(&each.root))
+            else {
+                return false;
+            };
+            inside(&resolved, &root)
+                && main_signer(system, &resolved).is_some_and(|signer| signer == identity)
+        })
+}
+
+/// The package identity name of the Codex app (its family is `<name>_<publisher id>`).
+pub const CODEX_APP_NAME: &str = "OpenAI.Codex";
+
+/// Whether the resolved path `path` lies inside the resolved folder `folder` (case as Windows ignores it).
+fn inside(path: &str, folder: &str) -> bool {
+    let path = car_platform::paths::normcase(path);
+    let folder = car_platform::paths::normcase(folder);
+    let folder = folder.trim_end_matches('\\');
+    !folder.is_empty()
+        && path
+            .strip_prefix(folder)
+            .is_some_and(|rest| rest.starts_with('\\') && rest.len() > 1)
+}
+
+/// The signer of a package main, kept by its (path, size, time) as an engine's is: an answer that can change while
+/// the file does not (`signature_unreadable`, `signature_untrusted`) a minute only. None where it is no file or carries
+/// no signature this PC trusts.
+fn main_signer(system: &dyn System, path: &str) -> Option<String> {
+    let (regular, size, written) = stat(path)?;
+    if !regular {
+        return None;
+    }
+    let key = (car_platform::paths::normcase(path), size, written);
+    let known = state()
+        .mains
+        .iter()
+        .find(|(each, _)| *each == key)
+        .map(|(_, kept)| kept.clone());
+    if let Some((signer, _)) = known.filter(|(_, until)| fresh(system, *until)) {
+        return signer;
+    }
+    let (signer, passing) = match system.signer_identity(path) {
+        Ok(name) => (Some(name), false),
+        Err(Some(code)) => (None, PASSING.contains(&code)),
+        Err(None) => (None, true),
+    };
+    let until = passing.then(|| system.monotonic() + PASSING_SECONDS);
+    let mut held = state();
+    if held.mains.len() >= MAINS_KEPT {
+        held.mains.clear();
+    }
+    if let Some(slot) = held.mains.iter_mut().find(|(each, _)| *each == key) {
+        slot.1 = (signer.clone(), until);
+    } else {
+        held.mains.push((key, (signer.clone(), until)));
+    }
+    signer
 }
 
 // ------------------------------------------------------------------------------------------------ who holds what

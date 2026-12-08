@@ -15,10 +15,14 @@
     "beta-features": "owner 2026-12-01: the first v0.6.27 beta ships the finished beta features (DECISIONS.md '#72 and the first beta's scope'); a tag test that pins v0.6.26's catalog keys counts the keys such a feature adds, every assertion kept (the 2026-11-29 Q1 amendment list)",
     "PATCH/LEDGER": "gate check 2's PATCH/LEDGER rows go on the amendment list (DECISIONS.md, owner 2026-12-01): a tag test that patched or read a reference internal the Rust core cannot see injects through a seam the Rust core sees - its settings, its clock, the test's store, source, backend, a file - every behavioural assertion kept",
     "rust twins": "the checks that cannot cross to the Rust core are dropped there alone (skipped under CODEX_AR_CORE=rust, kept on the Python lane), each with a Rust twin that checks the same behaviour (DECISIONS.md \"Two owner answers\", owner 2026-12-01)",
+    "no-upkeep Q3": "the no-upkeep plan's Q3 (DECISIONS.md 'The no-upkeep plan's questions', owner 2026-12-02; NO-UPKEEP-PLAN.md row 3): a test judged by the date it runs on is fixed, so no release is stopped by a calendar day",
+    "#73": "owner 2026-12-05, issue #73 (DECISIONS.md 'Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions'; \"표준판도 바꾸자\"): a usage limit that ends a turn after it made progress spends no continuation of its chain, in both editions; STANDARDS A21 amended",
     "first-beta-release": "owner 2026-12-04 (DECISIONS.md '첫베타'): from the v0.6.27 first beta the release run's tests are rust.yml's jobs, called by release.yml, and the release lane's files no Rust job runs (rust_lanes.py --release-rest); a tag test that pins release.yml's Python test job reads the new shape, every assertion on what gates the build kept or made stricter",
     "pyword": "owner 2026-12-05, verbatim \"설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서\" and \"apng 설치 장면에 파이썬 언급이 있길래\" (seat pyword, rust/PYWORD-AUDIT.md): what the Rust build shows or prints for a person names no Python it does not have - the Rust installer's line after the copy is '[ok] The program files are in place', the setup window's bar reads it beside the '[ok] Bundled Python' line an earlier version's own installer prints, and the install motion's scripted run is the Rust installer's; a tag test that reads the Python installer's lines reads the Rust installer's too, every assertion kept",
     "pill": "owner 2026-12-05, verbatim \"앱 내 버전 표기에는 알파랑 베타 쓰는거 빼자\" and \"알약에서만 빼줘\" (seat pill): the version's pill at the tabs' end shows the number without its pre-release part (0.6.27 for 0.6.27-beta), and only the pill - Diagnostics' Version row, the tray, setup, the picker and the logs keep the full version; a tag test that pins the pill's source or reads the pill's text reads the number cut at its pre-release part, every other assertion kept",
-    "rtl-wrap": "the first beta ships the finished beta features (owner 2026-12-01 and 2026-12-04, DECISIONS.md '#72 and the first beta's scope'); their Advanced-page words wrapped one line taller read right to left than left to right (test_advanced_page_mirrored, a tag test, red on dev CI 47399780528: Windows' right-to-left wrapping counts the space a line ends at), so the window breaks text read right to left, or in a language written right to left, into its lines itself, as it breaks Korean (seat mirrorfix, gui/SoftTheme.cs Soft.BreaksItself); a tag test that pins the old wrapping source reads the new one, and the remembered-measure test compares with Label every case the cache still serves and holds that the right-to-left cases, and only those, break their own lines and never ask Label - main session 2026-12-05 while the owner was away, listed for the owner's look before the beta is tagged"
+    "rtl-wrap": "the first beta ships the finished beta features (owner 2026-12-01 and 2026-12-04, DECISIONS.md '#72 and the first beta's scope'); their Advanced-page words wrapped one line taller read right to left than left to right (test_advanced_page_mirrored, a tag test, red on dev CI 47399780528: Windows' right-to-left wrapping counts the space a line ends at), so the window breaks text read right to left, or in a language written right to left, into its lines itself, as it breaks Korean (seat mirrorfix, gui/SoftTheme.cs Soft.BreaksItself); a tag test that pins the old wrapping source reads the new one, and the remembered-measure test compares with Label every case the cache still serves and holds that the right-to-left cases, and only those, break their own lines and never ask Label - main session 2026-12-05 while the owner was away, listed for the owner's look before the beta is tagged",
+    "nopy": "owner 2026-12-06, 'drop \"no Python\" from the in-app not-installed hint in the 22 languages too, in beta.2?' - \"응\" (seat nopy, tests/rustdiff/intended.json entry nopy-not-installed-hint): the Rust build's first-run hint (msg.not_installed_hint, car-words' copies of the 22 catalogs) says it without its Python clause; src/ keeps the tag's sentence as the reference, so a tag test that compares what the Rust core serves with the reference's catalog expects that one key as the entry has it and every other key as the reference has it",
+    "audit-O": "owner 2026-11-28: the audit's owner questions O1-O5 answered as recommended (DECISIONS.md, the audit classification; O1 the words for a fail only expired data keeps, O4 the power card's one line while CAR_NO_POWER_ACTION is set); a tag golden or key-set test counts the words such an answer adds, every assertion kept"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -43,10 +47,15 @@
       "decision": "beta-features",
       "commits": [
         "6bf1ebe28",
-        "2a7894819"
+        "0b1f98172",
+        "6c15a9141",
+        "ca9e97687",
+        "ced1d3cad",
+        "2a7894819",
+        "d0500fd24"
       ],
-      "sha256": "5586b387c4e4c1b4a64dc245d82beffcf134a8ab739aa251ff32df03285782fe",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys and (beta.2, seat goaldiag) its six page.diagnostics.goal_tries keys (BETA_PAGE_KEYS), every other assertion unchanged"
+      "sha256": "3ec0755eb3a796bf7249a605fde6162cd44dac047318ad06c1651c527624bb55",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the owner's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the owner's \"다시 확인받기\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged"
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",
@@ -176,20 +185,22 @@
       "class": "W-i",
       "decision": "PATCH/LEDGER",
       "commits": [
-        "57d56ab20"
+        "57d56ab20",
+        "623ef607c"
       ],
-      "sha256": "857fe20baf786a2ea4f5a85ac47e0a2af440d3c47f06b19981b7c67d83c6292e",
-      "keeps": "every assertion is the tag's and the Python lane is unchanged; on the Rust lane (CODEX_AR_CORE=rust) the fixture's engine is also a program answering its FakeCodex's script (the harness's car-fake-codex at the fixture's codex.exe with that script), and what it was asked is held to --version and queue --help as FakeCodex holds it, where only the patched subprocess.run answered; the two rows that patch reported.BUNDLED are unchanged (for coreharness)"
+      "sha256": "b83d8a0ea3d18930c02094463a677ee002b9a88c480004e9d7f75e4feb7e76a1",
+      "keeps": "every assertion is the tag's and the Python lane is unchanged; on the Rust lane (CODEX_AR_CORE=rust) the fixture's engine is also a program answering its FakeCodex's script (the harness's car-fake-codex at the fixture's codex.exe with that script), and what it was asked is held to --version and queue --help as FakeCodex holds it, where only the patched subprocess.run answered; the two rows that patch reported.BUNDLED are unchanged (for coreharness); and, under decision 'no-upkeep Q3' (623ef607c): every assertion is the tag's; the fixture document expires in 2099 instead of 2027-06-01"
     },
     "tests/test_consumer_fields.py": {
       "class": "S",
       "decision": "repository-shape",
       "commits": [
         "0622dbeb3",
-        "2017a395d"
+        "2017a395d",
+        "5b583edb0"
       ],
-      "sha256": "2aff9623bd862abaddee896c861ffbc4eeba0de50edc91f2b8b6287283e91991",
-      "keeps": "every member a window source reads is a bridge/MCP field or a listed local; the host's surfaces (gui/host.sources [surface]) read the core's events and are skipped by name"
+      "sha256": "e6f46231bb0347e95d35cc44ece5e81a37a5b70c50bd42b225b9cb22c308e520",
+      "keeps": "every member a window source reads is a bridge/MCP field or a listed local; the host's surfaces (gui/host.sources [surface]) read the core's events and are skipped by name; one listed field more (beta.2, NO-UPKEEP-PLAN NU5, seat nu-a2): the Dashboard's read of the self-check's unknown_label.text, carried only while the watcher names an unknown Codex label, pinned by car-control's tests/nu5_status_text.rs"
     },
     "tests/test_continuation.py": {
       "class": "W-d",
@@ -284,10 +295,12 @@
       "commits": [
         "604c87c20",
         "cec10a859",
-        "91ae9dd0d"
+        "91ae9dd0d",
+        "cf5972eec",
+        "b90739265"
       ],
-      "sha256": "a931d117ee90cf78c38aa5cf70504539dcdc629bda4cc8c8c68123f36bbaa4d1",
-      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in",
+      "sha256": "5451f1072488452c5998c4b3a47454cba8015cd84d7907087921e6e65195994b",
+      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in; the two tables of the window's partial points also list the beta's TimelineLineWritten (one declaration, one call) and the cut-out count is 23 + 25, every other assertion unchanged",
       "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)"
     },
     "tests/test_engine_shape.py": {
@@ -376,10 +389,11 @@
       "class": "W-i",
       "decision": "D18",
       "commits": [
-        "01107f390"
+        "01107f390",
+        "0aa2fea3e"
       ],
-      "sha256": "082ddb5fa02323d69fd0e6191ce416b30513299a7d94b12d0ccd0c934575c041",
-      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8)"
+      "sha256": "896a98e1dd5de42bdd8400785b23c28475d91a7336653e09545b2eafc8488b71",
+      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 126, not the tag's 123, with the skeleton's three new types (seat skel, beta.2)"
     },
     "tests/test_hook_launcher.py": {
       "class": "W-d",
@@ -391,15 +405,6 @@
       "sha256": "cb3a151457c4fabb09aa4acbaa1bef7a0dc8b30da9f2981a3fcf5129b2beae68",
       "keeps": "the relay's behaviour tests are the tag's, run on cargo's codex-auto-resume-hook.exe (skipped where it is not built); the C# source anchors are the Rust launcher's (ROLE, piped streams, BOUND; the relays read `SystemStarter.start_listed(` since seat spawnfix)",
       "twin": "two-builds reproducibility: advanced/rust/tools/check_rebuild.sh builds the advanced workspace a second time from nothing and compares codex-auto-resume-hook.exe (and every advanced .exe/.dll) byte for byte - in one folder and, with CAR_REBUILD_ADVANCED_ELSEWHERE=1 (as the tag's test was), in two other folders too, the same bytes since seat reprofix (rust.yml runs it so; GROUNDWORK 'Seat reprofix'); the C# anchors (RuntimeChoice.Python, the -c import) are gone by P6 Q4 and D8; the relay tests on every lane wait for the cargo lanes gate check 2 needs (DECISIONS: no lane runs CODEX_AR_CORE=rust yet)"
-    },
-    "tests/test_install_motion.py": {
-      "class": "W-i",
-      "decision": "pyword",
-      "commits": [
-        "0f3bc1a35"
-      ],
-      "sha256": "c19ac8d2ffee7fa7e722658bef933f16611dd97898a9a5dd92e63d1abcbbfe83",
-      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none)"
     },
     "tests/test_installer_window.py": {
       "class": "W-i",
@@ -598,6 +603,42 @@
       "sha256": "42ee8be7c919653cc08a80516e4321e98e1fb6b48faad50cea1cf4434ad68e24",
       "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release)"
     },
+    "advanced/tests/test_advanced_compat_data.py": {
+      "class": "W-i",
+      "decision": "no-upkeep Q3",
+      "commits": [
+        "1ce242af6"
+      ],
+      "sha256": "ad9f5144a7ecf57d83ec302e14435a3c455b2d4b80d2c445cc1bdce46ff18b78",
+      "keeps": "every assertion but one is the tag's; the published file is still validated by the product's validator, expires_at is still asserted after published_at, and every cited record is still checked; the test no longer asks expires_at against today's clock and reports the days left instead"
+    },
+    "tests/test_compat.py": {
+      "class": "W-i",
+      "decision": "no-upkeep Q3",
+      "commits": [
+        "623ef607c"
+      ],
+      "sha256": "030788ac6fc40aa3073610feda71c9e203d443147f575e4b7b05a4ee55e13107",
+      "keeps": "every assertion is the tag's; the every-release probe asks document_standing on the day after the data on main was published instead of at the real clock, so the bundled data's expiry (2027-02-12) cannot turn it red"
+    },
+    "tests/test_compat_bootstrap.py": {
+      "class": "W-i",
+      "decision": "no-upkeep Q3",
+      "commits": [
+        "623ef607c"
+      ],
+      "sha256": "2389261ae56a8c7e682e5fadf3b8bf7eca982b4fcb383bd1f8ac8ae42d285fed",
+      "keeps": "every assertion is the tag's; the fixture document expires in 2099 instead of 2027-06-01"
+    },
+    "tests/test_compat_io.py": {
+      "class": "W-i",
+      "decision": "no-upkeep Q3",
+      "commits": [
+        "623ef607c"
+      ],
+      "sha256": "36baa63811989895698e4391f3131ba9fc33c203393db9197956fbf531de8105",
+      "keeps": "every assertion is the tag's; the fixture documents expire in 2099 (and the from-the-future one is published in 2098) instead of 2027-06-01 and 2031, so no real clock moves them"
+    },
     "tests/test_notice_card.py": {
       "class": "A",
       "decision": "additive",
@@ -615,6 +656,34 @@
       ],
       "sha256": "2430d487bec36ddbfd0b904573012a1c1d4c8b95acffe11068c92c4270f19e7d",
       "keeps": "every tag check; before the tray cards' surface recorder swaps ui/card/win32.py's DLL loader the card's signatures are declared on the real handles (card_win32._declare()), so a later test in the same process meets a declared CreateWindowExW"
+    },
+    "tests/test_outcomes.py": {
+      "class": "W-i",
+      "decision": "#73",
+      "commits": [
+        "6afc06e97"
+      ],
+      "sha256": "b7ed942adba00b1b67b9f1c63dbf85e0b7aa622bb6e4f8fa2132285cfa22c504",
+      "keeps": "every assertion is the tag's; T18ChainTests.test_T18_a_usage_chain_stops_at_the_chain_cap_whatever_the_attempt_budget runs its usage chain with turns that make no progress and max_no_progress 10, so it still holds three sends and chain_cap (a usage limit after progress no longer spends a continuation)"
+    },
+    "tests/test_released_calls.py": {
+      "class": "W-i",
+      "decision": "#73",
+      "commits": [
+        "6afc06e97",
+        "501250d7f"
+      ],
+      "sha256": "86cd3e6dd2cc23a9f97c753e3319147afcd16617f30aebf21b433203f53d8c3f",
+      "keeps": "every check is the tag's; AMENDED gains the one T18 usage-chain scenario test_outcomes.py amends for #73, dated, so v0.6.10's calls must begin this checkout's for it; AMENDED_MODULES (no-upkeep Q3) admits test_compat_io as nu1 623ef607c left it, pinned by its sha256, both runs taking that module"
+    },
+    "tests/test_install_motion.py": {
+      "class": "W-i",
+      "decision": "pyword",
+      "commits": [
+        "0f3bc1a35"
+      ],
+      "sha256": "c19ac8d2ffee7fa7e722658bef933f16611dd97898a9a5dd92e63d1abcbbfe83",
+      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none)"
     },
     "tests/test_split_runs.py": {
       "class": "S",
@@ -687,6 +756,24 @@
       ],
       "sha256": "c32601076595b9d4ab4c7dc0eeff90961d2785b37d744ea1a4c18584e19aab80",
       "keeps": "every tag check: each remembered answer equals a fresh Label's for every case the cache serves, a label asked twice answers alike, the asked-once and bounded tests; the right-to-left 'reading' cases are counted apart and a new test holds they are exactly that variant and never reach Label (stricter)"
+    },
+    "tests/test_locale.py": {
+      "class": "W-i",
+      "decision": "nopy",
+      "commits": [
+        "24b16e7a6"
+      ],
+      "sha256": "d0a0795ec053903689e4a59984cc7bd493dcde2ad13450d78657e80d969be1b9",
+      "keeps": "every tag check of test_locale; only ReachTests.test_one_language_reaches_all_four's window_strings comparison reads the reference's catalog through served_by_the_core, which on the Rust core swaps msg.not_installed_hint for the entry's sentence where the reference still holds the tag's and leaves every other key as the reference has it (the Python core: the catalog as it is)"
+    },
+    "tests/golden/bridge/strings.json": {
+      "class": "W-i",
+      "decision": "audit-O",
+      "commits": [
+        "33434e951"
+      ],
+      "sha256": "a6fc7784210ff323f390825f34804d87457048fda76016a90b9a7c9217b6075f",
+      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's"
     }
   },
   "restored": {},

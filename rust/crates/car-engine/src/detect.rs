@@ -6,14 +6,14 @@
 
 use std::collections::BTreeSet;
 
-use car_codex::payload::{admissible as admissible_failure, detect};
+use car_codex::payload::{admissible as admissible_failure, detect, needing};
 use car_machine::domain::{ids, skips, states};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pytext::py_str;
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::domain_skips::{CATEGORY_OFF, CONVERSATION_OFF, NOT_RECOVERED};
 use car_machine::vocab_gen::domain_states::TERMINAL;
-use car_policy::classify::failures::{ADMISSIBLE, USAGE_LIMIT};
+use car_policy::classify::failures::{self, ADMISSIBLE, UNKNOWN, USAGE_LIMIT};
 use car_policy::classify::{guards, ladder, needsyou};
 use car_policy::plug::{Alternative, Answer, Point, paced_as};
 
@@ -80,6 +80,12 @@ impl Engine {
         let whole = Value::Object(latest);
         let found = if text_of(row, "category").is_some_and(|c| ADMISSIBLE.contains(&c)) {
             admissible_failure(&whole)?
+        } else if failures::is_corroborated(row) {
+            // NU6: a usage limit corroborated from an unknown tag, whose turn Codex's history still calls unknown.
+            match detect(&whole)? {
+                Some(found) => Some(found),
+                None => needing(&whole, &[UNKNOWN])?,
+            }
         } else {
             detect(&whole)?
         };
@@ -288,11 +294,24 @@ impl Engine {
         let values = self.values();
         // v0.6.11: the same read also brings the failures a needs-you notice is raised for, only while one is on.
         let kinds = needsyou::kinds(&values);
+        // v0.6.27 beta (NU6): and every failure classified unknown with its error's shape, for the ones whose tag this
+        // version does not know and the usage at the time may corroborate as a usage limit (`corroborated`) - only
+        // from a source that can say that usage (seat b2red: `Source::corroborates`), so every other is asked v0.6.26's
+        // read.
+        let corroborates = self.source.corroborates();
+        let wanted = wanted_kinds(&kinds, corroborates);
         // v0.6.14: and, while the edition's plug wants P17, the failures it may take up and every error's shape.
         let asking = self.plug.wants(Point::Admission)
             && !self.observing(&settings)
             && !self.managed.disable_auto_resume;
-        let mut found = match self.source.latest_failures(since, &kinds, asking, asking) {
+        // Seat nufix (REVIEW-nu NUR-2): no live usage reading - in the product an app-server start - where v0.6.26 reads
+        // none: Observe only, the usage-limit category switched off, the administrator's disable.
+        let quiet = self.observing(&settings)
+            || !self.recovers(USAGE_LIMIT)
+            || self.managed.disable_auto_resume;
+        // Shapes as v0.6.26 asks them (while the plug wants P17), and for NU6's corroboration where it can be made.
+        let shapes = asking || corroborates;
+        let mut found = match self.source.latest_failures(since, &wanted, asking, shapes) {
             Ok(found) => found,
             // v0.6.26 final: a fresh home - its state holds no conversation, and Codex makes its history with the first
             // one it saves - has nothing to detect yet: a detection that read nothing, not one that could not read.
@@ -304,12 +323,36 @@ impl Engine {
             let admissible = raw.shift_remove("admissible").unwrap_or(Value::Bool(false));
             let whole = Value::Object(raw.clone());
             let mut record = self.keyed(detect(&whole)?)?;
+            let mut hint = None;
+            if record.is_none()
+                && let Some((found, corroborated)) = self.corroborated(raw, &shape, quiet)?
+            {
+                // Seat nufix (REVIEW-nu NUR-6): a failure registered here is never also told as passed over - the
+                // history still calls its turn unknown (`say_passed_over`), as a usage limit Codex named is not.
+                self.passed_known
+                    .keep(turn_key(get(&found, "turn_id")), SKIPS_KEPT);
+                (record, hint) = (Some(found), Some(corroborated));
+            }
             let admissible = record.is_none() && truthy(&admissible);
             if admissible {
                 record = self.keyed(admissible_failure(&whole)?)?;
             }
             let Some(record) = record else { continue };
-            self.collect_one(&record, &shape, admissible, asking)?;
+            // Seat nufix (REVIEW-nu NUR-3): a corroborated failure the store will not register is left as v0.6.26
+            // leaves it (looked at, not recovered) and never stops the read for the other conversations.
+            if let Some(hint) = hint {
+                if self
+                    .collect_one(&record, &shape, admissible, asking, Some(hint))
+                    .is_err()
+                {
+                    if self.uncorroborated.len() > 512 {
+                        self.uncorroborated.clear();
+                    }
+                    self.uncorroborated.insert(s(&record, "interruption_id"));
+                }
+                continue;
+            }
+            self.collect_one(&record, &shape, admissible, asking, None)?;
         }
         // v0.6.16-beta.3: and why every other failed turn of the read was passed over (issue #27).
         self.say_passed_over(since, asking);
@@ -318,12 +361,84 @@ impl Engine {
         Ok(())
     }
 
+    /// v0.6.27 beta (seat nu-a; NO-UPKEEP-PLAN NU6, DECISIONS.md "The no-upkeep plan's questions" Q6): a failure with
+    /// an error tag this version does not know (`failures::corroborable`), as the usage-limit record it is registered
+    /// as and its reset hint - where the usage at the failure's time shows a window spent: the rate-limit snapshot
+    /// Codex wrote before it (`snapshot_spent`), or - where that snapshot shows the codex window at 90 % or more and the
+    /// failure is under CORROBORATION_SECONDS old - the live usage reading (`reading_spent`, the 30 s reading
+    /// `usage()` keeps). None for everything else, which goes on exactly as in v0.6.26: a classified failure, an
+    /// untagged one, a conversation switched off, one already recorded, and one looked at before and not corroborated
+    /// (`uncorroborated`: each is looked at once). No message is read; the tag itself is never logged. Where `quiet`
+    /// (nothing would be sent: Observe only, the usage-limit category off, the administrator's disable - seat nufix,
+    /// REVIEW-nu NUR-2) the live usage is never read: the snapshot alone may still speak, as it starts nothing.
+    fn corroborated(&mut self, raw: &Map, shape: &Value, quiet: bool) -> Py<Option<(Map, Map)>> {
+        let mut entry = raw.clone();
+        entry.insert(Str::from("shape"), shape.clone());
+        let entry = Value::Object(entry);
+        if failures::corroborable(&entry).is_none() {
+            return Ok(None);
+        }
+        let mut record = raw.clone();
+        record.insert(Str::from("category"), Value::from(USAGE_LIMIT));
+        let Some(record) = self.keyed(Some(record))? else {
+            return Ok(None);
+        };
+        let key = s(&record, "interruption_id");
+        let thread = s(&record, "thread_id");
+        if self.uncorroborated.contains(&key)
+            || !self.store.thread_enabled(&thread)?
+            || self.store.get(&key)?.is_some()
+        {
+            return Ok(None);
+        }
+        let completed = py::num(get(&record, "completed_at"))?;
+        let snapshot = self
+            .source
+            .failure_snapshot(&thread, &s(&record, "turn_id"))?;
+        if failures::snapshot_spent(&snapshot) {
+            let limit = text_of(&snapshot, "limit_type")
+                .unwrap_or_default()
+                .to_owned();
+            let hint = failures::corroborated_hint(get(&snapshot, "reset_at"), &limit);
+            return Ok(Some((record, hint)));
+        }
+        let now = self.now();
+        if !quiet
+            && failures::snapshot_high(&snapshot)
+            && now - completed <= failures::CORROBORATION_SECONDS
+        {
+            // An unreadable reading is no evidence either way: looked at again at the next check, while still fresh.
+            let Ok(reading) = self.usage() else {
+                return Ok(None);
+            };
+            if let Some(reset) = failures::reading_spent(&reading, completed) {
+                let reset = if matches!(reset, Value::Null) {
+                    get(&snapshot, "reset_at").clone()
+                } else {
+                    reset
+                };
+                let limit = match &reading {
+                    Value::Object(read) => text_of(read, "limit_type").unwrap_or(UNKNOWN),
+                    _ => UNKNOWN,
+                }
+                .to_owned();
+                return Ok(Some((record, failures::corroborated_hint(&reset, &limit))));
+            }
+        }
+        if self.uncorroborated.len() > 512 {
+            self.uncorroborated.clear();
+        }
+        self.uncorroborated.insert(key);
+        Ok(None)
+    }
+
     fn collect_one(
         &mut self,
         record: &Map,
         shape: &Value,
         admissible: bool,
         asking: bool,
+        corroborated: Option<Map>,
     ) -> Py<()> {
         let thread = s(record, "thread_id");
         let key = s(record, "interruption_id");
@@ -366,7 +481,9 @@ impl Engine {
         }
         let usage = category == USAGE_LIMIT;
         let turn = s(record, "turn_id");
-        let hint = if usage {
+        let hint = if let Some(corroborated) = corroborated {
+            corroborated
+        } else if usage {
             self.source.reset_hint(&thread, &turn)?
         } else {
             row(vec![
@@ -531,5 +648,40 @@ impl Engine {
         };
         self.announce("interruption", &registered, held);
         Ok(())
+    }
+}
+
+/// Seat b2red: the kinds `collect` asks `latest_failures` for - the needs-you kinds that are on (v0.6.11), and `unknown`
+/// (NU6) only where the source can corroborate one; v0.6.26's `kinds` alone otherwise.
+fn wanted_kinds(kinds: &[&'static str], corroborates: bool) -> Vec<&'static str> {
+    let mut wanted = kinds.to_vec();
+    if corroborates && !wanted.contains(&UNKNOWN) {
+        wanted.push(UNKNOWN);
+    }
+    wanted
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{UNKNOWN, wanted_kinds};
+
+    #[test]
+    fn a_source_that_cannot_corroborate_is_asked_v0_6_26s_kinds() {
+        // At the defaults no needs-you kind is on: the read is `latest_failures(since)`, as v0.6.26's.
+        assert!(wanted_kinds(&[], false).is_empty());
+        assert_eq!(
+            wanted_kinds(&["terminal_auth", "terminal_failure"], false),
+            ["terminal_auth", "terminal_failure"]
+        );
+    }
+
+    #[test]
+    fn the_products_reader_is_asked_for_unknown_failures_once() {
+        assert_eq!(wanted_kinds(&[], true), [UNKNOWN]);
+        assert_eq!(
+            wanted_kinds(&["terminal_auth"], true),
+            ["terminal_auth", UNKNOWN]
+        );
+        assert_eq!(wanted_kinds(&[UNKNOWN], true), [UNKNOWN]);
     }
 }

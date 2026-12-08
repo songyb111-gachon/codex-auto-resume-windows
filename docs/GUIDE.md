@@ -49,7 +49,7 @@ them, re-surveyed on 2026-09-12, saying what each does better than this one.
 
 ## Install
 
-**Windows 10/11. No Python needed. No administrator rights.**
+**Windows 10/11. Nothing to install first. No administrator rights.**
 
 ### With the setup program (recommended)
 
@@ -902,7 +902,11 @@ Recovery is bounded three times over: at most 4 attempts per interruption, it st
 consecutive recoveries that produced no visible progress, and one task receives at most 6
 continuations in total across every failure of it — a failure of our own recovery turn continues that
 same chain instead of starting a fresh budget. The per-task limit accepts 1 to 10 and nothing outside
-it. If you carry on in that conversation yourself, the old interruption is dropped rather than
+it. From v0.6.27 a usage limit that ends a turn after the turn made visible progress spends none of
+those continuations: a task that keeps working until each next limit is continued after every reset,
+still at most five times in any 24 hours and 15 minutes apart, while a usage limit after a turn with no
+progress, every other kind of failure and the no-progress count go on as before, and a chain already
+at its limit stays stopped. If you carry on in that conversation yourself, the old interruption is dropped rather than
 replayed on top of your work.
 
 ## Managing it from Codex

@@ -46,7 +46,7 @@ TRUE_OF_A_PYTHON_VERSION = {
     "for it.",
     "The Python version that was installed could not be put back:",
     "The Python version that was installed here was put back as it was",
-    "Part of the Python version is still in use; it is removed by the next update or repair",
+    "Part of the Python version is still open in a running program, usually the window that started this update; it is removed after that program has closed, at the latest when the watcher next starts",
     "The Python runtime of the version this replaced was removed",
     "Setup did not complete, so the Python version that was installed is put back; read the message above.",
     "The update stopped before its setup ran, so the Python version that was installed is put back.",
@@ -91,6 +91,15 @@ class RustInstallerLineTests(unittest.TestCase):
 
     def test_the_allow_list_names_only_lines_it_still_prints(self):
         self.assertEqual(sorted(TRUE_OF_A_PYTHON_VERSION - set(printed())), [])
+
+    def test_a_migrations_held_leftover_is_said_to_go_once_its_holder_has_closed(self):
+        """The first beta's live acceptance (finding 3, plans/v0627-rust/ACC-BETA-FINDINGS.md): every in-app migration
+        printed that part of the Python version "is removed by the next update or repair", but what holds it is the
+        waiting earlier Dashboard, and the new Dashboard's sweep (car-watcher setaside.rs) or the watcher's next start
+        removes it within minutes of that window closing - the line says so, and promises no later update."""
+        body = re.search(r"^function Complete-Migration \{.*?^\}\r?$", RUST_PS1, re.M | re.S).group(0)
+        self.assertNotIn("next update or repair", body)
+        self.assertIn("removed after that program has closed", body)
 
 
 class MilestoneTests(unittest.TestCase):

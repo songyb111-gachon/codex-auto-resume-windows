@@ -32,6 +32,12 @@ impl World {
         })
     }
 
+    /// v0.6.27 beta.2 (seat nu-b, NU7): a world that keeps old advanced compatibility data as the product does
+    /// (`"keep_old": true`, `compatdata::adopt_beta`). The reference's world ignores the key, so it answers v0.6.26's.
+    pub fn keep_old(&self) -> bool {
+        matches!(self.field("keep_old"), Value::Bool(true))
+    }
+
     fn field(&self, name: &str) -> Value {
         match &*self.spec.lock().unwrap_or_else(PoisonError::into_inner) {
             Value::Object(map) => map.get(name).cloned().unwrap_or(Value::Null),

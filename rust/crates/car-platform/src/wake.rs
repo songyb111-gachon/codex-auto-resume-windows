@@ -10,18 +10,15 @@
 //! is the real watcher's (P7-DESIGN section 4). Nothing here suspends, shuts down or writes a power setting: the
 //! values are read (`PowerRead*ValueIndex`), never written.
 
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
+use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Power::{
-    GetSystemPowerStatus, PowerGetActiveScheme, PowerReadACValueIndex, PowerReadDCValueIndex,
-    SYSTEM_POWER_STATUS,
+    PowerGetActiveScheme, PowerReadACValueIndex, PowerReadDCValueIndex,
 };
-use windows::Win32::System::Threading::{
-    CancelWaitableTimer, CreateEventW, CreateWaitableTimerExW, OpenEventW,
-    SYNCHRONIZATION_ACCESS_RIGHTS, SetWaitableTimer, WaitForSingleObject,
-};
+use windows::Win32::System::Threading::CreateWaitableTimerExW;
 use windows::core::{GUID, PCWSTR};
 
 use crate::paths::wide;
+use crate::win;
 
 /// What a call raised: a ctypes error, or a test's fake raising. The callers treat it as the reference's
 /// `except Exception`.
@@ -103,8 +100,8 @@ fn raw_of(handle: HANDLE) -> Handle {
 }
 
 fn close(handle: Handle) -> Call<bool> {
-    // SAFETY: the caller hands back a handle this process opened through these types.
-    Ok(unsafe { CloseHandle(handle_of(handle)) }.is_ok())
+    // The caller hands back a handle this process opened through these types.
+    Ok(win::close_raw(handle_of(handle)))
 }
 
 /// The real kernel32 of [`TimerKernel`]. Built only by the product's own entry points.
@@ -124,16 +121,11 @@ impl TimerKernel for SystemTimer {
         period: i32,
         resume: bool,
     ) -> Call<bool> {
-        // SAFETY: `due` outlives the call; no completion routine.
-        Ok(
-            unsafe { SetWaitableTimer(handle_of(handle), &due, period, None, None, resume) }
-                .is_ok(),
-        )
+        Ok(win::set_timer(handle_of(handle), due, period, resume).is_ok())
     }
 
     fn cancel_waitable_timer(&mut self, handle: Handle) -> Call<bool> {
-        // SAFETY: a timer handle this process made.
-        Ok(unsafe { CancelWaitableTimer(handle_of(handle)) }.is_ok())
+        Ok(win::cancel_timer(handle_of(handle)).is_ok())
     }
 
     fn close_handle(&mut self, handle: Handle) -> Call<bool> {
@@ -141,18 +133,12 @@ impl TimerKernel for SystemTimer {
     }
 
     fn system_power_status(&mut self) -> Call<Option<u8>> {
-        let mut status = SYSTEM_POWER_STATUS::default();
-        // SAFETY: `status` is a valid out parameter.
-        Ok(unsafe { GetSystemPowerStatus(&mut status) }
-            .ok()
-            .map(|()| status.ACLineStatus))
+        Ok(win::power_status().map(|status| status.ACLineStatus))
     }
 
     fn local_free(&mut self, scheme: &Scheme) -> Call<()> {
-        // SAFETY: the pointer PowerGetActiveScheme allocated, freed once.
-        unsafe {
-            let _ = LocalFree(Some(HLOCAL(scheme.pointer as *mut core::ffi::c_void)));
-        }
+        // SAFETY: the pointer PowerGetActiveScheme allocated for the caller to LocalFree, freed here once.
+        drop(unsafe { win::Local::new(scheme.pointer as *mut core::ffi::c_void) });
         Ok(())
     }
 }
@@ -164,13 +150,14 @@ pub struct SystemPower;
 impl PowerSettings for SystemPower {
     fn active_scheme(&mut self) -> Call<(u32, Option<Scheme>)> {
         let mut pointer: *mut GUID = core::ptr::null_mut();
-        // SAFETY: an out pointer; the GUID it receives is freed by `local_free`.
-        let code = unsafe { PowerGetActiveScheme(None, &mut pointer) }.0;
-        if pointer.is_null() {
+        // SAFETY: an out pointer; the GUID it receives is read only where it is not NULL, and freed by `local_free`.
+        let (code, guid) = unsafe {
+            let code = PowerGetActiveScheme(None, &mut pointer).0;
+            (code, (!pointer.is_null()).then(|| (*pointer).to_u128()))
+        };
+        let Some(guid) = guid else {
             return Ok((code, None));
-        }
-        // SAFETY: a non-NULL pointer PowerGetActiveScheme wrote.
-        let guid = unsafe { *pointer }.to_u128();
+        };
         Ok((
             code,
             Some(Scheme {
@@ -223,29 +210,18 @@ pub struct SystemEvents;
 impl EventKernel for SystemEvents {
     fn create_event(&mut self, manual_reset: bool, initial: bool, name: &str) -> Call<Handle> {
         let name = wide(name);
-        // SAFETY: `name` is NUL-terminated and outlives the call.
-        Ok(
-            unsafe { CreateEventW(None, manual_reset, initial, PCWSTR(name.as_ptr())) }
-                .map_or(0, raw_of),
-        )
+        Ok(win::create_event(manual_reset, initial, Some(&name))
+            .0
+            .map_or(0, raw_of))
     }
 
     fn open_event(&mut self, access: u32, inherit: bool, name: &str) -> Call<Handle> {
         let name = wide(name);
-        // SAFETY: `name` is NUL-terminated and outlives the call.
-        Ok(unsafe {
-            OpenEventW(
-                SYNCHRONIZATION_ACCESS_RIGHTS(access),
-                inherit,
-                PCWSTR(name.as_ptr()),
-            )
-        }
-        .map_or(0, raw_of))
+        Ok(win::open_event(access, inherit, &name).map_or(0, raw_of))
     }
 
     fn wait_for_single_object(&mut self, handle: Handle, millis: u32) -> Call<u32> {
-        // SAFETY: a handle this process holds.
-        Ok(unsafe { WaitForSingleObject(handle_of(handle), millis) }.0)
+        Ok(win::wait(handle_of(handle), millis).0)
     }
 
     fn close_handle(&mut self, handle: Handle) -> Call<bool> {

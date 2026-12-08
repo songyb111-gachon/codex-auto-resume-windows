@@ -329,6 +329,8 @@ class EnginePlugDiff(unittest.TestCase):
         problems = []
         for name in found:
             difference = diffs_engine.first_difference(expected.get(name), actual.get(name))
+            if difference and diffs_engine.links_only(self, name, expected.get(name), actual.get(name)):
+                difference = None  # issue #73: the chain's links alone, held to intended.json
             if difference:
                 where, want, got = difference
                 problems.append("%s at %s:\n  reference %s\n  rust      %s"

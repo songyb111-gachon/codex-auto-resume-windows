@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 
-from rustdiff import core, diffs, reference
+from rustdiff import core, diffs, intended, nopy, reference
 
 PRELUDE = r'''
 import json, random, sys
@@ -68,11 +68,15 @@ def finish(cases, ops):
 class Leaves(diffs.Base):
     """A diff of the leaf crates: `family(script)` runs the script in the reference and the same cases in Rust."""
 
-    def family(self, script: str, *arguments, label: str, expect_ops: int = 1, chunk: int = 4000) -> dict:
+    def answers(self, script: str, *arguments, label: str, expect_ops: int = 1, chunk: int = 4000,
+                approved: bool = True) -> tuple:
+        """(cases, the reference's answers, Rust's) for the family, not yet compared. `approved`: the reference's bytes are
+        read through nopy's entry (its old first-run hint as the new one); False for the one test that holds that entry."""
         profile = self.profile("reference-%s" % label)
         made = reference.run(PRELUDE + script, *arguments, profile=profile)
         self.assertEqual(made.returncode, 0, made.stderr[-3000:].decode("utf-8", "replace"))
-        done = json.loads(made.stdout.decode("utf-8"))
+        stdout = nopy.approve(made.stdout, "leaves") if approved else made.stdout
+        done = json.loads(stdout.decode("utf-8"))
         cases, expected = done["cases"], done["results"]
         self.assertGreaterEqual(len(cases), expect_ops, label)
         actual = []
@@ -84,11 +88,16 @@ class Leaves(diffs.Base):
                 self.assertTrue(reply["reply"].get("ok"), line[:600])
                 actual += reply["reply"]["value"]
         self.assertEqual(len(actual), len(expected))
+        return cases, expected, actual
+
+    def family(self, script: str, *arguments, label: str, expect_ops: int = 1, chunk: int = 4000) -> dict:
+        cases, expected, actual = self.answers(script, *arguments, label=label, expect_ops=expect_ops, chunk=chunk)
         for index, (want, got) in enumerate(zip(expected, actual)):
             if diffs.encode(want) != diffs.encode(got):
-                self.fail("%s: case %d differs\n  case      %s\n  reference %s\n  rust      %s" % (
-                    label, index, json.dumps(cases[index], ensure_ascii=False)[:600],
-                    json.dumps(want, ensure_ascii=False)[:600], json.dumps(got, ensure_ascii=False)[:600]))
+                # A difference fails unless an entry of intended.json names this case (its name is "<label>: <the case
+                # as JSON>") and both answers; the failure says both answers (intended.held).
+                self.assertFalse(intended.reordered(want, got), "%s: case %d: the keys are in another order" % (label, index))
+                intended.held(self, intended.case_name(label, cases[index], False), want, got)
         return {"cases": cases, "results": expected}
 
     def rust(self, call: str, **fields):

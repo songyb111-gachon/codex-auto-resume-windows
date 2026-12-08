@@ -22,7 +22,6 @@
 use std::ffi::c_void;
 
 use windows::Win32::Foundation::HANDLE;
-use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::StationsAndDesktops::{
     CloseDesktop, DESKTOP_ACCESS_FLAGS, DESKTOP_CONTROL_FLAGS, GetUserObjectInformationW,
     OpenInputDesktop, UOI_NAME,
@@ -79,13 +78,14 @@ unsafe fn method<F: Copy>(object: &IInspectable, slot: usize) -> F {
 /// `QueryInterface(iid)` on `object`: the interface asked for, owned (released when dropped).
 fn query(object: &IInspectable, iid: &GUID) -> Option<IInspectable> {
     let mut found: *mut c_void = std::ptr::null_mut();
-    // SAFETY: a live interface; `found` is written by the call before it is read.
-    let answer = unsafe { object.query(iid, &mut found) };
-    if answer.is_err() || found.is_null() {
-        return None;
+    // SAFETY: a live interface; `found` is written by the call before it is read, and holds the one reference
+    // QueryInterface handed out, then this value's.
+    unsafe {
+        if object.query(iid, &mut found).is_err() || found.is_null() {
+            return None;
+        }
+        Some(IInspectable::from_raw(found))
     }
-    // SAFETY: QueryInterface handed out one reference, now this value's.
-    Some(unsafe { IInspectable::from_raw(found) })
 }
 
 /// The activation factory of the toast manager, as the interface `iid` (`RoGetActivationFactory`).
@@ -109,19 +109,20 @@ pub fn notification_state() -> Option<i32> {
 
 /// One WinRT read on this thread (`_WinRT`): COM up for it where this brought it up, down again after.
 fn with_winrt<T>(read: impl FnOnce() -> Option<T>) -> Option<T> {
-    // SAFETY: RoInitialize on the calling thread, balanced below only where it succeeded.
-    let started = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
-    let ours = match started {
-        Ok(()) => true,
-        Err(error) if error.code() == RPC_E_CHANGED_MODE => false,
-        Err(_) => return None,
-    };
-    let answer = read();
-    if ours {
-        // SAFETY: balances the RoInitialize above, after every interface of the read was released.
-        unsafe { RoUninitialize() };
+    // SAFETY: RoInitialize on the calling thread, balanced at the end only where it succeeded, after every interface
+    // of the read was released (the read owns them all and returns none).
+    unsafe {
+        let ours = match RoInitialize(RO_INIT_MULTITHREADED) {
+            Ok(()) => true,
+            Err(error) if error.code() == RPC_E_CHANGED_MODE => false,
+            Err(_) => return None,
+        };
+        let answer = read();
+        if ours {
+            RoUninitialize();
+        }
+        answer
     }
-    answer
 }
 
 /// `notification_mode()`: one of [`NOTIFICATION_MODES`] (Do not disturb and Focus are not Unrestricted), or None.
@@ -129,23 +130,21 @@ pub fn notification_mode() -> Option<i32> {
     with_winrt(|| {
         let statics = factory(&IID_MANAGER_STATICS5)?;
         let mut manager: *mut c_void = std::ptr::null_mut();
-        // SAFETY: slot 6 of IToastNotificationManagerStatics5 is GetDefault(out manager).
-        let get_default: OutPointer = unsafe { method(&statics, INSPECTABLE_SLOTS) };
-        // SAFETY: `manager` is written before it is read.
-        unsafe { get_default(statics.as_raw(), &mut manager) }
-            .ok()
-            .ok()?;
-        if manager.is_null() {
-            return None;
-        }
-        // SAFETY: GetDefault handed out one reference, now this value's.
-        let manager = unsafe { IInspectable::from_raw(manager) };
-        let modes = query(&manager, &IID_MANAGER_FOR_USER3)?;
         let mut mode = -1i32;
-        // SAFETY: slot 6 of IToastNotificationManagerForUser3 is get_NotificationMode(out int).
-        let get_mode: OutInt = unsafe { method(&modes, INSPECTABLE_SLOTS) };
-        // SAFETY: `mode` is ours.
-        unsafe { get_mode(modes.as_raw(), &mut mode) }.ok().ok()?;
+        // SAFETY: slot 6 of IToastNotificationManagerStatics5 is GetDefault(out manager), which writes `manager` before
+        // it is read and hands out one reference, then this value's; slot 6 of IToastNotificationManagerForUser3 is
+        // get_NotificationMode(out int), `mode` this frame's.
+        unsafe {
+            let get_default: OutPointer = method(&statics, INSPECTABLE_SLOTS);
+            get_default(statics.as_raw(), &mut manager).ok().ok()?;
+            if manager.is_null() {
+                return None;
+            }
+            let manager = IInspectable::from_raw(manager);
+            let modes = query(&manager, &IID_MANAGER_FOR_USER3)?;
+            let get_mode: OutInt = method(&modes, INSPECTABLE_SLOTS);
+            get_mode(modes.as_raw(), &mut mode).ok().ok()?;
+        }
         NOTIFICATION_MODES.contains(&mode).then_some(mode)
     })
 }
@@ -159,30 +158,27 @@ pub fn app_notifications(aumid: Option<&str>) -> Option<i32> {
         let statics = factory(&IID_MANAGER_STATICS)?;
         let id = HSTRING::from(aumid);
         let mut notifier: *mut c_void = std::ptr::null_mut();
-        // SAFETY: slot 7 of IToastNotificationManagerStatics is CreateToastNotifierWithId(HSTRING, out notifier).
-        let create: WithIdOut = unsafe { method(&statics, SLOT_CREATE_NOTIFIER_WITH_ID) };
-        // SAFETY: the identity's HSTRING outlives the call (passed as its ABI handle); `notifier` is written first.
+        let mut setting = -1i32;
+        // SAFETY: slot 7 of IToastNotificationManagerStatics is CreateToastNotifierWithId(HSTRING, out notifier): the
+        // identity's HSTRING outlives the call (passed as its ABI handle), `notifier` is written first and holds the one
+        // reference handed out, then this value's; slot 8 of IToastNotifier is get_Setting(out int), `setting` this
+        // frame's.
         unsafe {
+            let create: WithIdOut = method(&statics, SLOT_CREATE_NOTIFIER_WITH_ID);
             create(
                 statics.as_raw(),
                 std::mem::transmute_copy(&id),
                 &mut notifier,
             )
-        }
-        .ok()
-        .ok()?;
-        if notifier.is_null() {
-            return None;
-        }
-        // SAFETY: the call handed out one reference, now this value's.
-        let notifier = unsafe { IInspectable::from_raw(notifier) };
-        let mut setting = -1i32;
-        // SAFETY: slot 8 of IToastNotifier is get_Setting(out int).
-        let get_setting: OutInt = unsafe { method(&notifier, SLOT_NOTIFIER_SETTING) };
-        // SAFETY: `setting` is ours.
-        unsafe { get_setting(notifier.as_raw(), &mut setting) }
             .ok()
             .ok()?;
+            if notifier.is_null() {
+                return None;
+            }
+            let notifier = IInspectable::from_raw(notifier);
+            let get_setting: OutInt = method(&notifier, SLOT_NOTIFIER_SETTING);
+            get_setting(notifier.as_raw(), &mut setting).ok().ok()?;
+        }
         APP_SETTINGS.contains(&setting).then_some(setting)
     })
 }
@@ -249,9 +245,7 @@ pub fn session_locked() -> Option<bool> {
 
 /// `battery_saver()`: True while Windows' battery saver is on; False where it cannot say.
 pub fn battery_saver() -> bool {
-    let mut status = SYSTEM_POWER_STATUS::default();
-    // SAFETY: the structure is ours.
-    unsafe { GetSystemPowerStatus(&mut status) }.is_ok() && status.SystemStatusFlag & 1 != 0
+    crate::win::power_status().is_some_and(|status| status.SystemStatusFlag & 1 != 0)
 }
 
 /// `message_duration_ms()`: Windows' "Dismiss notifications after this amount of time", in ms, or None.

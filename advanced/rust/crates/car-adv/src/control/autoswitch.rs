@@ -225,10 +225,11 @@ fn windows_of(windows: &Value) -> Result<Map> {
     crate::codex::swap::meters(&listed).map_err(fault)
 }
 
-/// `int(value)` of a number.
+/// `int(value)` of a number (a bool among them: `int(True)` is 1).
 fn whole(value: &Value) -> Result<Value> {
     match value {
         Value::Int(_) => Ok(value.clone()),
+        Value::Bool(flag) => Ok(int(i64::from(*flag))),
         Value::Float(number) if number.is_finite() => {
             let truncated = number.trunc();
             if truncated.abs() < 9.0e15 {
@@ -306,7 +307,10 @@ pub fn meters(
         if mine {
             entry.insert(Str::new("unread"), Value::Bool(false));
             let at = field(&live, "read_at");
-            if matches!(live, Value::Object(_)) && matches!(at, Value::Int(_) | Value::Float(_)) {
+            // `isinstance(read_at, (int, float))` holds for a bool too
+            if matches!(live, Value::Object(_))
+                && matches!(at, Value::Int(_) | Value::Float(_) | Value::Bool(_))
+            {
                 for (key, value) in windows_of(&field(&live, "windows"))? {
                     entry.insert(key, value);
                 }

@@ -20,23 +20,31 @@ An entry (one object of the list in intended.json):
      "source": {"file": "AUDIT-v0628.md", "text": "..."},    # the owner's word, quoted as the file has it
      "family": "diffs_cli",                                   # the diff module (tests/rustdiff/<family>.py)
      "test": "SetupDiff.test_every_command",                  # Class.method in that module
-     "cases": {"<case name>": {"reference": <value>, "rust": <value>}, ...},
+     "cases": {"<case name>": {"reference": <value>, "rust": <value>}, ...},   # a large value as {"$sha256": ...}
      "summary": "one sentence: what differs, as a person notices it"}
 
 Values are compared as JSON (a tuple is a list); a case name is what the diff hands `held` (README.md, "Intended
 differences").
+
+A word a beta lays into the bridge's `strings` (car-words `beta::TRANSLATED`, seat auditleft) is a case named
+`word <locale> <key>` whose reference is null (v0.6.26's catalog has no such key) and whose Rust answer is the sentence.
+Its own diff (diffs_auditleft `O4WordsDiff`) judges it in every language through `held`; every other stream of the bridge
+families takes exactly that `, "<key>": <sentence>` out of Rust's bytes before comparing (`without_added_words`), so any
+other difference there - and a sentence that drifted from its entry - still fails.
 """
 from __future__ import annotations
 
 from collections import Counter
 import hashlib
 import json
+import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FILE = HERE / "intended.json"
 SOURCES = ("AUDIT-v0628.md", "DECISIONS.md")
 KEYS = {"id", "source", "family", "test", "cases", "summary"}
+COLLECT = "CAR_INTENDED_COLLECT"
 
 # What this process saw: entry id -> the case names reached; the per-verdict count of cases.
 REACHED: dict[str, set] = {}
@@ -60,6 +68,44 @@ def _bytes(value):
     raise TypeError("not a JSON value: %r" % type(value).__name__)
 
 
+def case_name(label: str, case, ascii_only: bool = False) -> str:
+    """`<label>: <the case as JSON>` - a long case (a deep or huge input) as its first 200 characters and a digest of the
+    whole, so an entry names it without carrying it."""
+    import hashlib
+    text = json.dumps(case, ensure_ascii=ascii_only, sort_keys=True)
+    if len(text) > 300:
+        text = "%s...#%s" % (text[:200], hashlib.sha256(text.encode("utf-8")).hexdigest()[:12])
+    return "%s: %s" % (label, text)
+
+
+def reordered(reference, rust) -> bool:
+    """Whether two answers hold the same values with their keys in another order: `held` compares as sorted JSON, and a
+    family whose diff is byte for byte (keys in order) must not read such a case as EQUAL."""
+    return _json(reference) == _json(rust) and json.dumps(reference, default=_bytes) != json.dumps(rust, default=_bytes)
+WORD = "word "
+
+
+def added_words(entries=None) -> list[tuple[str, str, str]]:
+    """(locale, key, sentence) of every `word <locale> <key>` case whose reference is null."""
+    found = []
+    for entry in entries if entries is not None else load():
+        for case, sides in (entry.get("cases") or {}).items():
+            if case.startswith(WORD) and isinstance(sides, dict) and sides.get("reference") is None:
+                locale, _, key = case[len(WORD):].partition(" ")
+                if key and isinstance(sides.get("rust"), str):
+                    found.append((locale, key, sides["rust"]))
+    return found
+
+
+def without_added_words(data: bytes, entries=None) -> bytes:
+    """`data` (a stream of the bridge's JSON lines) with each added word taken out where it stands exactly as its entry
+    allows: `, "<key>": <the sentence as the wire writes it>`. Nothing else is touched."""
+    for _locale, key, sentence in added_words(entries):
+        data = data.replace((", %s: %s" % (json.dumps(key), json.dumps(sentence, ensure_ascii=False))).encode("utf-8"),
+                            b"")
+    return data
+
+
 def test_name(test) -> tuple[str, str]:
     """(family, "Class.method") of a running unittest case (its id is `rustdiff.<family>.<Class>.<method>`)."""
     parts = test.id().split(".")
@@ -76,6 +122,19 @@ def entry_for(family: str, test: str, case: str, entries=None):
     return None
 
 
+def digest(value) -> dict:
+    """A large answer as an entry may hold it (seat fixb): `{"$sha256": <hex>}` of its JSON, keys sorted, ASCII."""
+    text = json.dumps(_json(value), sort_keys=True, ensure_ascii=True)
+    return {"$sha256": hashlib.sha256(text.encode("ascii")).hexdigest()}
+
+
+def _matches(found, allowed) -> bool:
+    """Whether an answer is what an entry allows: equal, or, where the entry holds a digest, of that digest."""
+    if isinstance(allowed, dict) and set(allowed) == {"$sha256"}:
+        return digest(found) == allowed
+    return found == _json(allowed)
+
+
 def verdict(entry, case: str, reference, rust) -> tuple[str, str]:
     """(EQUAL | INTENDED | DIFFER | STALE, why) for one case."""
     reference, rust = _json(reference), _json(rust)
@@ -87,10 +146,10 @@ def verdict(entry, case: str, reference, rust) -> tuple[str, str]:
     if reference == rust:
         return "STALE", "entry %s names this case, but both sides answer the same (%s)" % (
             entry["id"], json.dumps(rust)[:300])
-    if reference != _json(allowed.get("reference")):
+    if not _matches(reference, allowed.get("reference")):
         return "DIFFER", "entry %s: the reference no longer answers what the entry says (it said %s)" % (
             entry["id"], json.dumps(reference)[:300])
-    if rust != _json(allowed.get("rust")):
+    if not _matches(rust, allowed.get("rust")):
         return "DIFFER", "entry %s: Rust drifted from the entry's allowed answer (it said %s)" % (
             entry["id"], json.dumps(rust)[:300])
     return "INTENDED", entry["id"]
@@ -106,6 +165,13 @@ def held(test, case: str, reference, rust, message: str = "", entries=None) -> s
         REACHED.setdefault(entry["id"], set()).add(case)
     if found == "INTENDED":
         INTENDED_SEEN.append((test.id(), entry["id"], case))
+        return found
+    if found == "DIFFER" and entry is None and os.environ.get(COLLECT):
+        # Authoring only (README "Intended differences"): the case and both answers go to a file as JSON lines instead
+        # of failing, to be copied into an entry. Never set on CI.
+        with open(os.environ[COLLECT], "a", encoding="utf-8") as stream:
+            stream.write(json.dumps({"family": family, "test": name, "case": case, "reference": _json(reference),
+                                     "rust": _json(rust)}, ensure_ascii=False) + "\n")
         return found
     if found in ("DIFFER", "STALE"):
         test.fail("%s %s - case %r: %s%s\nreference: %s\nrust:      %s" % (
@@ -184,4 +250,6 @@ def report(results: dict) -> tuple[list[str], bool]:
         cases = sorted({case for _, entry, case in INTENDED_SEEN if entry == entry_id})
         lines.append("  INTENDED %s (%d case%s)" % (entry_id, len(cases), "" if len(cases) == 1 else "s"))
     lines.extend("  " + line for line in stale_lines)
+    from rustdiff import nopy  # the entry nopy-not-installed-hint is also read where the sentence turns up in an answer
+    lines[1:1] = nopy.report()
     return lines, not stale_lines and not counts["DIFFER"] and not TALLY["STALE"]

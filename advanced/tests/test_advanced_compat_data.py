@@ -224,9 +224,16 @@ class SeamTests(ac.AdvancedCase):
 class PublishedFileTests(unittest.TestCase):
     PUBLISHED = ac.ROOT / compatdata.REPOSITORY_PATH
 
-    def test_the_published_file_is_valid_unexpired_and_cites_only_what_exists(self):
+    def test_the_published_file_is_valid_and_cites_only_what_exists(self):
+        """What the file is, on any day: valid by the product's own validator, expiring after it was published, citing
+        only evidence that exists. Whether it has expired is not asked here (the no-upkeep plan, Q3/Q4: the data is
+        renewed only by a new measurement, and an expired file is an old label, so a dated assertion would turn every
+        run red on 2027-02-05). The days left are reported, and never fail."""
         found = compatdata.validate(self.PUBLISHED.read_bytes())
-        self.assertGreater(found["expires_at"], time.time())
+        self.assertGreater(found["expires_at"], found["published_at"])
+        left = (found["expires_at"] - time.time()) / 86400
+        days = "%.0f days left" % left if left >= 0 else "expired %.0f days ago (an old label, not a failure)" % -left
+        sys.stderr.write("\nthe published advanced compatibility data: %s\n" % days)
         document_ = json.loads(self.PUBLISHED.read_text(encoding="utf-8"))
         for engine in document_["engines"]:
             for name, said in engine["measurements"].items():

@@ -1,5 +1,127 @@
 # Changelog
 
+## v0.6.27-beta.2 — Long tasks past six usage limits, and the advanced edition's unmeasured routes tried with checks
+
+> **Recoveries that go on, routes that check themselves.** This beta lets a long task go on through every usage limit, recovers more of what Codex reports, and lets the advanced edition try what was not measured.
+
+**Kind:** Feature changes · Bug fixes · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.27-beta...v0.6.27-beta.2)
+
+**A pre-release: the third of v0.6.27.** It is a GitHub pre-release, so `releases/latest` stays v0.6.26. An installation is offered it
+by *Check for updates* where pre-releases are offered - the check asks first and says it is tested less - and *Install another
+version...* lists it, in the edition you pick. It is a beta because it carries things you can notice: a long task is no longer stopped
+after six usage limits, an error Codex reports that this version does not know is recovered after the reset when the usage shows a
+window spent, Diagnostics names a label Codex uses that this version does not know, and, in the advanced edition, several features try
+on their own, with a check, what was not measured on your version of Codex. It runs on the alpha's Rust core, and like the alpha it is
+not signed. Both editions change in the first group; the second is the advanced edition's alone.
+
+**From v0.6.26, the alpha and the first beta.** All of them install it as they install the first beta, keeping your settings, history,
+armed choices and waiting recoveries.
+
+**Going back.** Nothing that v0.6.26, the alpha or the first beta reads changes shape. The advanced edition keeps what its checks on an
+unmeasured Codex saw in files of its own beside its other files; an earlier version does not read them, and *Install another
+version...* takes you back with everything else kept.
+
+### Both editions
+
+- **A long task is no longer stopped after six usage limits.** A usage limit that ends a turn after the turn made progress no longer
+  counts toward the cap on continuations of one task, so a task that keeps working until each limit goes on; a limit after a turn that
+  did nothing, and every other kind of failure, still count, and a task that makes no progress is still stopped by the no-progress
+  budget (reported by [@Kdevaulo](https://github.com/Kdevaulo),
+  [#73](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/73)).
+- **Start with Codex starts the watcher again when Codex starts the plugin.** Since the first pre-release on the Rust core it
+  started nothing: every start through Windows' WMI route (the advanced edition's way out of the job Codex runs its plugins in)
+  failed with `StartupError`, because it still looked for the Python runtime the Rust build does not have, and an installation
+  without a file the Python version left behind was called not installed. It now starts the installed watcher program with the
+  command Windows sign-in uses; a watcher just uninstalled from Codex is still never brought back.
+- **Going back with *Install another version...* to a version older than v0.6.16 starts the watcher again,** as going back to
+  v0.6.26 does: the state is converted for that version with the watcher stopped first, and the watcher then stayed off until the
+  next sign-in. An older version's installer also runs only once the installed core answers that no watcher can run; one that
+  cannot tell is asked to stop first, so two watchers never run side by side.
+- **A watcher replaced while it was still starting no longer keeps running from the moved-aside copy.** The request to stop it
+  could come before the watcher was ready to hear it and was then lost, so the old watcher ran on and the new installation's
+  watcher could not start; the stop is now kept until the watcher can act on it. Ctrl+C on a console `run` is no longer lost
+  that way either.
+- **The watcher no longer pauses its round while a popup action waits on the state database,** and a notice posted just as the
+  watcher ends shows as a card or a toast instead of being lost.
+- **A Pause, Cancel or Postpone made while a continuation is being sent no longer fails with "State transaction failed".** A send
+  waited for the shared Codex connection while it held the state database, so when the watcher was in a slow Codex App Server call
+  the choice could not be saved for more than ten seconds. The send now readies itself before it takes the database, and a Pause
+  saved first still stops the send.
+- **An error Codex reports that this version does not know is recovered as a usage limit when the usage shows a window spent.** The
+  conversation is continued after the reset instead of being left stopped; every error this version knows is handled exactly as
+  before.
+- **A Codex engine signed by the same publisher as your installed Codex app is trusted** even when the name on OpenAI's certificate
+  changes, so recovery no longer stops at "unsupported Codex location"; the exact OpenAI name is still checked first.
+- **Diagnostics names a label Codex gives your conversations that this version does not know** - a kind of conversation or a program
+  name - once, with the word and how many conversations carried it in the last day, and one notice says it once per version of Codex.
+  Those conversations are still not recovered.
+- **One damaged file no longer stops the rest.** A conversation file with a damaged first line, a number too large to read or a
+  turn without its number no longer stops every other conversation from being read in that check; a settings file nested
+  absurdly deep is read as unreadable, so the defaults stand and the watcher still starts; and a Codex home that cannot be read
+  no longer ends the check of the others, as *Rescan* already did.
+- **A Codex helper that exits at once no longer makes every usage read wait 25 seconds.** The read is answered at once that the
+  helper is not available, on that call and every later one; a helper that is only slow is still waited for.
+- **A Codex error whose tag has no text is no longer reported as an unknown code called "type".**
+- **A state or log folder that is a junction is refused, as a symbolic link is,** so nothing is written through it into another
+  folder.
+- **A postponement whose time is absurdly large is refused with its own reason** in place of failing the check.
+- **The memory warning is no longer lost to one failed notification;** it is given again at the next look until one has gone out.
+- **While `CAR_NO_POWER_ACTION` is set, the Dashboard's power card says so in one line, in your language:** nothing is offered,
+  because the variable is set for this program.
+- **What the product says before it is installed names no Python.** The hint shown before setup has run says, in every
+  language, that nothing else is needed first - no administrator rights and no manual download - where it also said no Python;
+  the README and the guide say "Nothing to install first".
+- **Switching between Pending and History no longer shows the list black for a moment,** and a page still waiting for what
+  it shows - the Dashboard's first moments on a slow start, Statistics and the compatibility card the first time - shows quiet
+  placeholder bars where its facts and rows will be, a soft light passing over them, which fade as they come. A wait shorter than
+  150 ms shows nothing, and with *Reduce motion* the bars stand still.
+- **Under the hood.** A record removed while it is being cancelled is answered as no such interruption; the command line over a
+  Codex home whose config is a file ends with an error line; and the Rust installer script carries no stray control byte. The
+  core's Windows code now owns every handle it opens, reaches the system through checked wrappers and waits for a process without
+  polling; its JSON values and the states and ids it reads are typed; and new tools measure start-up time, sizes and allocations
+  and count the places that still copy Python's shape, a count that may only fall. None of this changes what the program does.
+  The core's JSON is read in one pass with serde, the library serde_json is built on, and standard B17 is amended by the owner on
+  2026-12-07 to allow it.
+
+### Advanced edition
+
+- **On a version of Codex the advanced compatibility data has not measured, several features try what they need, with a check:**
+  - *Use a reset credit at the limit you pick* spends the first credit itself and checks that the window reset and that exactly one
+    credit was taken; if so, later ones go on their own, and if not, each waits for your click again. As the card says something new,
+    anyone who had it on is asked to turn it on again.
+  - *Several conversations at once* uses the number you chose straight away, and the Codex account card offers *Sign out and sign in
+    with another account...* with a note that it is not measured there; after *Restart Codex* it says so if Codex did not take up the new
+    account.
+  - *Keep a conversation going* keeps the count you chose while the conversation's plan reads with every step understood, and *Tell
+    a parent which of its subagents stopped* sends its follow-up once the same stopped subagent has been seen twice half a minute
+    apart.
+  - *Usage and token analytics* checks what each pass reads and, after two passes in a row whose counts do not hold up, shows lifetime
+    totals until a pass reads them cleanly again.
+  - *Queue messages for later* shows, for *After this turn*, how many such messages were delivered on this PC and how many could not
+    be confirmed, in place of saying it is unproven.
+  - A measurement that failed on another version of Codex no longer holds these back, nor stops goal continuation trying the Goal
+    channel on yours; a failure measured on your version still does.
+- **Compatibility data is no longer renewed on a schedule.** A download that has expired is kept as old data in place of being
+  refused: its "does not work" verdicts still count for the version of Codex they name, its "works" verdicts lapse so that what this
+  PC has seen decides, and Diagnostics labels it old.
+- **A feature you turned on stays on when Codex is updated,** as long as the automatic check of the new version finds nothing wrong
+  with what it relies on; the Advanced page says it stayed on, and turning it on again confirms the new version. One turned on over a
+  warning you confirmed for the old version still turns off when the new one trips a warning, and now names that warning instead of
+  "Codex changed".
+- **The timeline of a recovery says, in your language, why a Goal try's continuation was taken back** - Codex did not take it in
+  time, so the ordinary continuation is sent once nothing ran; it showed only the line's code and state.
+- **An advanced feature's "a measurement failed" warning says when that verdict comes only from expired compatibility data** that
+  no newer data has replaced yet.
+- **The advanced edition's own session with Codex's helper also answers at once when the helper has ended,** in place of waiting
+  its whole time on that call and every later one.
+- **A translation file of the advanced features, or a Codex sign-in file, that is not UTF-8 is read as one that cannot be read:**
+  English stands in for the translation and arming goes on, and an account switch is refused with its reason, where the read
+  failed.
+- **Under the hood.** The check of Windows' *Allow wake timers* value frees what Windows handed back when its read of the power plan
+  fails.
+
 ## v0.6.27-beta — The advanced edition's Goal channel tried where it was not measured, the 5-hour window started again after a recovery, and the audit's fixes
 
 > **What is finished, on the Rust core.** This beta adds to the alpha only what is finished: the advanced edition's Goal try where M2b was not measured, the 5-hour window after a recovery, and the audit's fixes.

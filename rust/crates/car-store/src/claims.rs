@@ -59,6 +59,16 @@ pub struct Claim {
 /// (claimed, refusing gate, reason).
 pub type Claimed = (bool, Option<String>, Option<String>);
 
+/// `_priced(store, connection, row, refund)`: `claim_cost` of `row`, with the parent a usage limit's link is weighed
+/// against (`progress_link`, issue #73) read in the same transaction, so a claim and its refund see the same two rows.
+fn priced(store: &Store, connection: &Connection, row: &Row, refund: bool) -> Result<String> {
+    let parent = match text_of(row, "parent_interruption_id") {
+        Some(parent_id) if is_usage(row) => store.row(connection, parent_id)?,
+        _ => None,
+    };
+    Ok(claim_cost(row, refund, parent.as_ref()))
+}
+
 fn refused(name: &str, reason: &str) -> Claimed {
     (false, Some(name.to_string()), Some(reason.to_string()))
 }
@@ -456,7 +466,7 @@ impl Store {
                 connection,
                 &format!(
                     "UPDATE interruptions SET state='submitting', attempt_count=attempt_count+1, {}, submitted_at=?, last_claim_at=?, last_error=NULL, gate_eval=coalesce(?, gate_eval), gate_eval_at=coalesce(?, gate_eval_at), chain_first_detected_at=? WHERE interruption_id=?",
-                    claim_cost(&row, false)
+                    priced(self, connection, &row, false)?
                 ),
                 &[
                     Value::Float(now),
@@ -670,7 +680,7 @@ impl Store {
                 connection,
                 &format!(
                     "UPDATE interruptions SET state=?, submitted_at=NULL, last_error=?, next_retry_at=?, {}, cancel_requested=CASE WHEN ?='cancelled' THEN 1 ELSE cancel_requested END, outcome_at=coalesce(?, outcome_at) WHERE interruption_id=?",
-                    claim_cost(&row, true)
+                    priced(self, connection, &row, true)?
                 ),
                 &[
                     string(target),
@@ -818,7 +828,7 @@ impl Store {
                 &format!(
                     "UPDATE interruptions SET state=?, submitted_at=NULL, queue_id=NULL, withdraw_reason=NULL, withdrawn_at=NULL, withdraw_deleted=0, withdraw_failures=0, last_error='released_after_withdrawal', next_retry_at=?, {}{} WHERE interruption_id=?",
                     if release_clears_client_id(&row) { "recovery_client_id=NULL, " } else { "" },
-                    claim_cost(&row, true)
+                    priced(self, connection, &row, true)?
                 ),
                 &[string(&proofs.target), Value::Float(proofs.next_retry_at.unwrap_or(now)), string(interruption_id)],
             )?;

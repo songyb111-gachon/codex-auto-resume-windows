@@ -23,7 +23,7 @@ import sys
 import tempfile
 
 import released
-from rustdiff import core, reference
+from rustdiff import core, nopy, reference
 
 ROOT = core.ROOT
 NOW = 1_790_000_000.0
@@ -143,7 +143,7 @@ def ask_reference(home: Path, world: dict, *, mode="serve", stdin: bytes = b"", 
         done = reference.run(SCRIPT, spec, profile=home.parent / "profile", stdin=stdin)
     finally:
         shutil.rmtree(spec.parent, ignore_errors=True)
-    return done.returncode, done.stdout, done.stderr
+    return done.returncode, nopy.approve(done.stdout, "bridge"), done.stderr
 
 
 def ask_rust(harness: core.Harness, home: Path, world: dict, *, mode="serve", stdin: bytes = b"", argv=()):

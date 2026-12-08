@@ -881,8 +881,13 @@ pub fn read(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
                 transient: false,
             });
         }
+        // F4 (AUDIT-v0628): a file nested past the JSON depth is an unreadable file, as any other damaged one - where
+        // v0.6.26 let a RecursionError out of `read`, so `load` raised and the watcher could not start on it.
         Err(car_machine::compat::LoadsError::Recursion) => {
-            return Err(SettingsError::Raised("RecursionError"));
+            return Err(SettingsError::Unreadable {
+                reason: "RecursionError".into(),
+                transient: false,
+            });
         }
     };
     Ok(coerce(os, &Value::Object(migrate(&raw))))

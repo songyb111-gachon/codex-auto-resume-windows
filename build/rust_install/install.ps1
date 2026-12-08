@@ -1004,9 +1004,11 @@ function Get-CodexCli {
         }
         if (-not $RuntimeCore -or -not (Test-Path -LiteralPath $RuntimeCore -PathType Leaf)) { return $null }
 
-        # The watcher's offline WinVerifyTrust check (C2), with the exact OpenAI signer: the core's `engine-trusted`
-        # answers 0 only where codex/pairing.official_engine says (True, 'openai_signature'). Do not launch a
-        # candidate unless that check succeeds. The caller still probes plugin support.
+        # The watcher's offline WinVerifyTrust check (C2): the core's `engine-trusted` answers 0 only where
+        # codex/pairing.official_engine trusts the engine by its signature - (True, 'openai_signature'), the exact
+        # OpenAI signer, or (True, 'package_signer'), the exact signer of the Store-installed Codex app package's
+        # main (NU8, the same function the watcher asks). Do not launch a candidate unless that check succeeds.
+        # The caller still probes plugin support.
         $ErrorActionPreference = 'Continue'
         $global:LASTEXITCODE = 1
         $null = & $RuntimeCore 'engine-trusted' $engine 2>$null
@@ -1726,10 +1728,17 @@ function Save-MigratedFile {
         Before a migration replaces a file at the root that the Python version had - the window, its icon, the kept
         uninstaller - a copy of it beside it (`<name>.migrating`), for Undo-Migration to put back. Where the file is
         not there (a Python version before v0.6.17 kept no uninstaller), the path is written down instead: what this
-        run adds there, Undo-Migration takes away again, and nothing is left naming it (review 9, B1).
+        run adds there, Undo-Migration takes away again, and nothing is left naming it (review 9, B1) - with the
+        folder it is in where that was not there either (uninstall\ before v0.6.17), after the file: a put-back leaves
+        the home as that version had it (seat oldup).
     #>
     param([string]$Path)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { $script:MigrationAdded += $Path; return }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        $script:MigrationAdded += $Path
+        $folder = Split-Path -Parent $Path
+        if (-not (Test-Path -LiteralPath $folder)) { $script:MigrationAdded += $folder }
+        return
+    }
     $copy = $Path + '.migrating'
     try {
         Copy-Item -LiteralPath $Path -Destination $copy -Force -ErrorAction Stop
@@ -1849,7 +1858,8 @@ function Undo-Migration {
     $script:MigrationAdded = @()
     if (Test-Path -LiteralPath $Journal) { $null = Remove-OwnedItem $Journal }
     Ok 'The Python version that was installed here was put back as it was'
-    $restartArgs = @('setup', '--keep-state')
+    # The put-back version's own words (Get-KeepStateSetup): v0.5.x takes no --keep-state.
+    $restartArgs = @(Get-KeepStateSetup (Get-AppVersion -Root $AppDir))
     if ($SkipStartup) { $restartArgs += '--no-startup' }
     if (-not $WasRunning -and (Test-KnowsWatcherWasStopped (Get-AppVersion -Root $AppDir))) { $restartArgs += '--watcher-was-stopped' }
     $code = Invoke-InstalledEngine $restartArgs
@@ -1922,6 +1932,21 @@ function Test-KnowsWatcherWasStopped {
     return ($number -eq [version]'0.6.16' -and -not $Matches[4])
 }
 
+function Get-KeepStateSetup {
+    <#
+        The words that run a version's own `setup` without changing a decision a person made: `setup --keep-state` - from
+        v0.6.0 on, and for this version's core - and for v0.5.0 to v0.5.7, which have no such word (their argparse refuses
+        it with 2, the same code as plugin_setup.py's EXIT_UNCONFIRMED, so a put-back read its refusal as done and left
+        the start at sign-in and the link handler on the programs it had just removed: seat oldup), plain `setup`, the
+        line their own bootstraps' repair branch ran. A version that cannot be read takes --keep-state.
+    #>
+    param([string]$Version)
+    if ([string]$Version -match '^(\d+)\.(\d+)\.(\d+)(-.+)?$' -and
+        [version]('{0}.{1}.{2}' -f $Matches[1], $Matches[2], $Matches[3]) -lt [version]'0.6.0') { return 'setup' }
+    # Two words written out, so @(Get-KeepStateSetup ...) is the two of them, never one array inside another.
+    return @('setup', '--keep-state')
+}
+
 function Wait-WatcherEnded {
     <#
         Whether this installation's watcher has ended, waiting up to the hand-over's minute: no process of it is left
@@ -1964,7 +1989,7 @@ function Complete-Migration {
     $script:MigrationAdded = @()
     if ($null -ne $script:AdvancedCopy -and $script:AdvancedCopy.Copy) { $null = Remove-OwnedItem $script:AdvancedCopy.Copy }
     $script:AdvancedCopy = $null
-    if ($left -gt 0) { Step 'Part of the Python version is still in use; it is removed by the next update or repair' }
+    if ($left -gt 0) { Step 'Part of the Python version is still open in a running program, usually the window that started this update; it is removed after that program has closed, at the latest when the watcher next starts' }
     else { Ok 'The Python runtime of the version this replaced was removed' }
 }
 
@@ -2415,7 +2440,7 @@ function Start-StoppedWatcher {
     if ((Test-Path -LiteralPath $Core) -or
         ((Test-Path -LiteralPath $Python) -and (Test-Path -LiteralPath (Join-Path $AppDir 'scripts\plugin_setup.py')))) {
         Step 'Starting the watcher that was stopped for this update again'
-        $restartArgs = @('setup', '--keep-state')
+        $restartArgs = @(Get-KeepStateSetup (Get-AppVersion -Root $AppDir))
         if ($SkipStartup) { $restartArgs += '--no-startup' }
         if ((Invoke-InstalledEngine $restartArgs) -eq 0) {
             Ok 'The watcher was started again'
@@ -2654,7 +2679,7 @@ try {
         foreach ($undo in $moved) {
             if (Test-Path -LiteralPath $undo.to) { $null = Remove-OwnedItem $undo.to }
             # Moved back only where the half-copied tree is gone: moved onto a folder that is still there, it went INTO
-            # it (apppp.old-<stamp>), and a later run swept it with the rest (v0.6.18 installer audit, M5). Left
+            # it (app\app.old-<stamp>), and a later run swept it with the rest (v0.6.18 installer audit, M5). Left
             # aside under its own name, the journal below keeps it from every sweep.
             if (Test-Path -LiteralPath $undo.to) { $notBack += $undo; continue }
             Move-Item -LiteralPath $undo.from -Destination $undo.to -Force -ErrorAction SilentlyContinue

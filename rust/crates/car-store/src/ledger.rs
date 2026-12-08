@@ -170,6 +170,125 @@ fn normcase(path: &str) -> String {
 /// once the ledger has answered (`ProgrammingError`, "the claim this connection was handed for is over").
 struct Handle<'a> {
     live: Option<&'a Connection>,
+    /// The authorizer's list of attached files (`ledger_holds`' `judge.attached`), reached only between SQLite calls:
+    /// the files a probe's ATTACH let on are taken off again (seat nu-c, [`one_statement`]).
+    attached: *mut Vec<String>,
+}
+
+/// CPython's `lstrip_sql` (`Modules/_sqlite/statement.c`): what is left of `rest` past white space, `--` line comments
+/// and `/* */` comments; None where nothing is.
+fn lstrip_sql(rest: &[u8]) -> Option<usize> {
+    let mut at = 0;
+    while at < rest.len() {
+        match rest[at] {
+            b' ' | b'\t' | 0x0c | b'\n' | b'\r' => at += 1,
+            b'-' if rest.get(at + 1) == Some(&b'-') => {
+                at += 2;
+                while at < rest.len() && rest[at] != b'\n' {
+                    at += 1;
+                }
+                if at == rest.len() {
+                    return None;
+                }
+            }
+            b'/' if rest.get(at + 1) == Some(&b'*') => {
+                at += 2;
+                while at < rest.len() && !(rest[at] == b'*' && rest.get(at + 1) == Some(&b'/')) {
+                    at += 1;
+                }
+                if at == rest.len() {
+                    return None;
+                }
+                at += 2;
+            }
+            _ => return Some(at),
+        }
+    }
+    None
+}
+
+/// Seat nu-c (COVERAGE T2 #1, found by diffs_store_ledger): the one statement `sqlite3.Connection.execute` runs, as
+/// CPython's `pysqlite_statement_create` judges it - a NUL in it is `ProgrammingError`; the text is prepared ONCE
+/// (under the authorizer), a failure being the class of SQLite's code; no statement at all (empty, a comment) is no rows;
+/// and anything but white space and comments after the first statement is `ProgrammingError` ("You can only execute one
+/// statement at a time"), the rest never prepared. rusqlite's `prepare` prepared the rest too - its authorizer refusal
+/// or syntax error answered instead - took `;;` for one statement and an empty text for an error. `Ok(None)`: no
+/// statement; `Ok(Some(first))`: the first statement's text, which `tuples` then runs.
+fn one_statement<'s>(
+    handle: &Handle<'_>,
+    connection: &Connection,
+    sql: &'s str,
+) -> std::result::Result<Option<&'s str>, ReadFailed> {
+    if sql.contains('\0') {
+        return Err(ReadFailed("ProgrammingError"));
+    }
+    let Ok(size) = c_int::try_from(sql.len()) else {
+        return Err(ReadFailed("DataError"));
+    };
+    // SAFETY: the judge outlives the handle (`ledger_holds`), and no SQLite call is running on this thread.
+    let mark = unsafe { (*handle.attached).len() };
+    let mut statement: *mut ffi::sqlite3_stmt = std::ptr::null_mut();
+    let mut tail: *const c_char = std::ptr::null();
+    // SAFETY: the claim's own open connection; `sql` is `size` bytes that live for the call; `tail` points into them.
+    let code = unsafe {
+        ffi::sqlite3_prepare_v2(
+            connection.handle(),
+            sql.as_ptr().cast::<c_char>(),
+            size,
+            &raw mut statement,
+            &raw mut tail,
+        )
+    };
+    let empty = statement.is_null();
+    // SAFETY: a statement this call prepared (or NULL, which is a no-op); the probe's ATTACH is let on again when the
+    // statement is run, so what it added to the judge is taken off.
+    unsafe {
+        ffi::sqlite3_finalize(statement);
+        (*handle.attached).truncate(mark);
+    }
+    if code != ffi::SQLITE_OK {
+        return Err(ReadFailed(class_of(code)));
+    }
+    if empty {
+        return Ok(None);
+    }
+    let offset = if tail.is_null() {
+        sql.len()
+    } else {
+        (tail as usize)
+            .saturating_sub(sql.as_ptr() as usize)
+            .min(sql.len())
+    };
+    if lstrip_sql(&sql.as_bytes()[offset..]).is_some() {
+        return Err(ReadFailed("ProgrammingError"));
+    }
+    Ok(Some(sql.get(..offset).unwrap_or(sql)))
+}
+
+/// The `sqlite3` exception class of SQLite's result code `code` (CPython's `get_exception_class`, its primary code).
+fn class_of(code: c_int) -> &'static str {
+    match code & 0xff {
+        ffi::SQLITE_INTERNAL | ffi::SQLITE_NOTFOUND => "InternalError",
+        ffi::SQLITE_NOMEM => "MemoryError",
+        ffi::SQLITE_ERROR
+        | ffi::SQLITE_PERM
+        | ffi::SQLITE_ABORT
+        | ffi::SQLITE_BUSY
+        | ffi::SQLITE_LOCKED
+        | ffi::SQLITE_READONLY
+        | ffi::SQLITE_INTERRUPT
+        | ffi::SQLITE_IOERR
+        | ffi::SQLITE_FULL
+        | ffi::SQLITE_CANTOPEN
+        | ffi::SQLITE_PROTOCOL
+        | ffi::SQLITE_EMPTY
+        | ffi::SQLITE_SCHEMA => "OperationalError",
+        ffi::SQLITE_TOOBIG => "DataError",
+        ffi::SQLITE_CONSTRAINT | ffi::SQLITE_MISMATCH => "IntegrityError",
+        ffi::SQLITE_MISUSE | ffi::SQLITE_RANGE => "InterfaceError",
+        // SQLITE_CORRUPT, SQLITE_AUTH (a statement the authorizer refused) and every other code.
+        _ => "DatabaseError",
+    }
 }
 
 impl Ledger for Handle<'_> {
@@ -181,6 +300,9 @@ impl Ledger for Handle<'_> {
         let Some(connection) = self.live else {
             return Err(ReadFailed("ProgrammingError"));
         };
+        let Some(statement) = one_statement(self, connection, statement)? else {
+            return Ok(Vec::new());
+        };
         tuples(connection, statement, parameters).map_err(|error| ReadFailed(sqlite_class(&error)))
     }
 
@@ -191,19 +313,13 @@ impl Ledger for Handle<'_> {
     }
 }
 
-/// The class of the `sqlite3` exception a failed statement raises.
+/// The class of the `sqlite3` exception a failed statement raises: SQLite's own failures by their code as CPython maps
+/// them ([`class_of`]; seat nu-c: an authorizer's refusal, SQLITE_AUTH, is `DatabaseError`, which this answered
+/// `OperationalError`), the wrong number of parameters `ProgrammingError`, and a value that cannot be read (text that
+/// is not UTF-8) `OperationalError`.
 fn sqlite_class(error: &rusqlite::Error) -> &'static str {
     match error {
-        rusqlite::Error::SqliteFailure(failure, _)
-            if failure.code == rusqlite::ErrorCode::ConstraintViolation =>
-        {
-            "IntegrityError"
-        }
-        rusqlite::Error::SqliteFailure(failure, _)
-            if failure.code == rusqlite::ErrorCode::TooBig =>
-        {
-            "DataError"
-        }
+        rusqlite::Error::SqliteFailure(failure, _) => class_of(failure.extended_code),
         rusqlite::Error::InvalidParameterCount(..) | rusqlite::Error::MultipleStatement => {
             "ProgrammingError"
         }
@@ -231,17 +347,21 @@ pub(crate) fn ledger_holds(
         })
         .collect();
     let mut judge = Judge { attached, links };
+    // One pointer to the judge, which the authorizer and the handle (its `attached`) both reach it through.
+    let judged: *mut Judge<'_> = &raw mut judge;
     // SAFETY: the connection is open; `judge` outlives the authorizer, which is taken off below before it is dropped.
     unsafe {
         ffi::sqlite3_set_authorizer(
             connection.handle(),
             Some(authorizer),
-            (&raw mut judge).cast::<c_void>(),
+            judged.cast::<c_void>(),
         );
     }
     let (answer, broke) = {
         let mut handle = Handle {
             live: Some(connection),
+            // SAFETY: `judged` points at the live `judge` above.
+            attached: unsafe { &raw mut (*judged).attached },
         };
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             ledger.claim_ledger_checked(&mut handle, row, now, carried)

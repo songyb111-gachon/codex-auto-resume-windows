@@ -132,6 +132,10 @@ pub fn std_random(count: usize) -> Vec<u8> {
 pub trait Host: Windows + Send + Sync {
     /// `time.time()`.
     fn now(&self) -> f64;
+    /// Between a cancel and the read of the record after it (`cancel_interruption`): the product does nothing here; a
+    /// test host acts, to make the race in which the record is gone (F10, AUDIT-v0628). `state_dir` is the folder of
+    /// the state the cancel ran on.
+    fn after_cancel(&self, _state_dir: &Path, _key: &str) {}
     /// A clock the stores this layer opens run at, where a caller pins it (the differential harness); None is
     /// the wall clock, as `Store(...)` has it.
     fn store_clock(&self) -> Option<f64> {
@@ -414,6 +418,9 @@ pub struct Probe;
 impl car_store::session::Links for Probe {
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
+    }
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        car_platform::links::is_name_surrogate(path)
     }
     fn file_identity(&self, path: &Path) -> Option<(u32, u64)> {
         car_platform::files::file_identity(path)
@@ -966,6 +973,9 @@ pub fn path_of(text: &str) -> PathBuf {
 impl car_config::Links for Probe {
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
+    }
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        car_platform::links::is_name_surrogate(path)
     }
     fn engine_refused(&self, path: &str) -> bool {
         car_platform::realengine::refused(cfg!(test), path)

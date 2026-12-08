@@ -679,12 +679,27 @@ pub fn run(machine: &Machine, args: &Namespace, io: &mut Io) -> i32 {
     }
 }
 
-/// Where this program's own installation is: `<home>\app\bin\<exe>` gives `<home>\app`.
+/// Where this program's own installation is: `<home>\app\bin\<exe>` gives `<home>\app`, spelled as [`resolved_root`]
+/// spells it. v0.6.26's `config.PROJECT_ROOT` is found from `Path(__file__).resolve()`, and `GetModuleFileNameW` (std's
+/// `current_exe`) gives the program's path as it was started - an 8.3 spelling where it was started through one.
 pub fn project_root_of(exe: &Path) -> PathBuf {
+    let exe = PathBuf::from(resolved_root(&exe.to_string_lossy()));
     exe.parent()
         .and_then(Path::parent)
         .map(Path::to_path_buf)
         .unwrap_or_default()
+}
+
+/// A project root (or the program's path it is found from) as v0.6.26's `config.PROJECT_ROOT` spells it: resolved
+/// (`os.path.realpath`, non-strict: long names for 8.3 ones, links followed, the real letter case), as `Path.resolve()`
+/// resolved the module's own path. Seat ci83: on a GitHub runner, whose TEMP is C:\Users\RUNNER~1\..., the reference said
+/// runtime.json's `plugin_root`, setup's lines and the Dashboard's path in the long spelling and car-bin in the short
+/// one. An empty text is left as it is (no root was given).
+pub fn resolved_root(root: &str) -> String {
+    if root.is_empty() {
+        return String::new();
+    }
+    car_platform::paths::realpath(root)
 }
 
 /// What the store's settings say of one switch, for tests.

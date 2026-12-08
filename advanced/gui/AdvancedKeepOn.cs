@@ -67,11 +67,14 @@ namespace CodexAutoResume
             return shown;
         }
 
-        /// What a kept-on capability noted in place of turning itself off, in words, or null where it noted nothing.
+        /// What a kept-on capability noted in place of turning itself off, in words, or null where it noted nothing. From
+        /// v0.6.27 beta.2 (NU9) one that is on but not kept on notes a new version of Codex too, where the automatic check
+        /// found nothing that trips on it: it stayed on, and turning it on again confirms that version.
         private string KeptText(Dictionary<string, object> item)
         {
-            if ((Str(item, "stored") ?? StateOff) == StateOff || !Equals(Get(item, "keep_on"), true)) return null;
             string notice = Str(item, "notice");
+            if ((Str(item, "stored") ?? StateOff) == StateOff) return null;
+            if (!Equals(Get(item, "keep_on"), true) && notice != "engine_changed") return null;
             if (notice == "duplicate_seen")
                 return Word("page.kept.duplicate_seen", "A continuation it sent again was found twice, so sending again is off. It stays on.");
             if (notice == "statement_changed")

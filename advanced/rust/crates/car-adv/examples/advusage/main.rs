@@ -507,6 +507,10 @@ fn main() {
                             world.keys.clone(),
                         );
                         code.bind_to(bound);
+                        // v0.6.27 beta.2 (seat nt-b): the narrowing where the op names one (the reference has none).
+                        if let Value::Object(local) = get(&op, "local") {
+                            code.narrow_with(local_narrowing(&paths, local));
+                        }
                         Made::Credit(code)
                     }
                     "reset_message" => {
@@ -691,6 +695,38 @@ fn kept(code: &mut Made, now: f64) -> Value {
             ])
         }),
         _ => Value::Null,
+    }
+}
+
+/// Seat nt-b: the v0.6.27 beta.2 narrowing a `make` op names with `local` - `engine` the Codex in force (null or left
+/// out: cannot be told), `measured` the table (`{"mr": ["fail", "0.160.0"]}`), and the home's own `localproof.json`.
+fn local_narrowing(paths: &car_config::Paths, local: &Map) -> car_adv::engine::narrowed::Narrowing {
+    let engine = match local.get("engine") {
+        Some(Value::Str(found)) => found.as_str().map(str::to_owned),
+        _ => None,
+    };
+    let mut table = car_adv::measured::Table::new();
+    if let Some(Value::Object(measured)) = local.get("measured") {
+        for (name, entry) in measured.iter() {
+            let Some(measurement) =
+                car_adv::vocabulary::Measurement::parse(name.as_str().unwrap_or_default())
+            else {
+                continue;
+            };
+            let Value::Array(pair) = entry else { continue };
+            let word = |at: usize| match pair.get(at) {
+                Some(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
+                _ => String::new(),
+            };
+            if let Some(verdict) = car_adv::vocabulary::Verdict::parse(&word(0)) {
+                table.insert(measurement, (verdict, word(1)));
+            }
+        }
+    }
+    car_adv::engine::narrowed::Narrowing {
+        engine: Arc::new(move || engine.clone()),
+        table: Arc::new(move |_| Some(table.clone())),
+        proof: Arc::new(car_adv::engine::localproof::LocalProof::real(paths)),
     }
 }
 

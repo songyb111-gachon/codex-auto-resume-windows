@@ -8,27 +8,24 @@
 
 use std::time::Duration;
 
-use windows::Win32::Foundation::{
-    CloseHandle, GetLastError, HANDLE, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT,
-};
-use windows::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, OpenEventW, ReleaseMutex, ResetEvent, SYNCHRONIZATION_SYNCHRONIZE,
-    SetEvent, WaitForMultipleObjects, WaitForSingleObject,
-};
-use windows::core::PCWSTR;
+use windows::Win32::Foundation::{HANDLE, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT};
+use windows::Win32::System::Threading::{SYNCHRONIZATION_SYNCHRONIZE, WaitForMultipleObjects};
 
-use crate::kernel::{ERROR_ALREADY_EXISTS, refuse_if_squatted};
+use crate::kernel::{Squatted, refuse_if_squatted};
 use crate::names;
 use crate::paths::{path_home_identity, wide};
+use crate::win::{self, Handle};
 use car_machine::domain::errors::AdapterError;
 
 const EVENT_MODIFY_STATE: u32 = 0x0002;
 
-fn close(handle: HANDLE) {
-    // SAFETY: a handle this module opened.
-    unsafe {
-        let _ = CloseHandle(handle);
+/// A named object refused: closed where it was squatted; where its label could not be read the reference raises
+/// before its `CloseHandle` and forgets the handle, so the object stays open for the rest of the process here too.
+fn refused(squatted: Squatted) -> AdapterError {
+    if let Some(open) = squatted.open {
+        open.leak();
     }
+    squatted.error
 }
 
 fn millis(seconds: f64) -> u32 {
@@ -42,18 +39,12 @@ fn home() -> Result<String, AdapterError> {
     Ok(path_home_identity())
 }
 
-/// Create (or open) a named object and say whether it existed already: the handle and `ERROR_ALREADY_EXISTS`.
-fn existed_after() -> bool {
-    // SAFETY: reads the calling thread's last error, which the create call just set.
-    unsafe { GetLastError() }.0 == ERROR_ALREADY_EXISTS
-}
-
 /// Current-session named mutex, default user DACL, unique per user + state path. Abandonment grants the lock; the
 /// engine must reconcile its durable dispatch journal before sending. No PID-file inference or force-unlocking.
 pub struct Mutex {
     pub name: String,
     timeout: f64,
-    handle: Option<HANDLE>,
+    handle: Option<Handle>,
     pub abandoned: bool,
 }
 
@@ -79,15 +70,15 @@ impl Mutex {
     /// `__enter__`: create the mutex, refuse it if squatted, and wait for it up to the timeout.
     pub fn enter(&mut self) -> Result<(), AdapterError> {
         let name = wide(&self.name);
-        // SAFETY: `name` is NUL-terminated and outlives the call.
-        let created = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) };
-        let existed = existed_after();
-        let handle = created.map_err(|_| AdapterError("mutex_creation_failed"))?;
-        refuse_if_squatted(handle, existed)?;
-        // SAFETY: the handle is ours.
-        let result = unsafe { WaitForSingleObject(handle, (self.timeout * 1000.0) as u32) };
+        let (created, existed) = win::create_mutex(&name);
+        let handle = created
+            .ok()
+            .and_then(Handle::new)
+            .ok_or(AdapterError("mutex_creation_failed"))?;
+        let handle = refuse_if_squatted(handle, existed).map_err(refused)?;
+        let result = win::wait(handle.raw(), (self.timeout * 1000.0) as u32);
         if result != WAIT_OBJECT_0 && result != WAIT_ABANDONED {
-            close(handle);
+            drop(handle);
             return Err(AdapterError(if result == WAIT_TIMEOUT {
                 "mutex_busy"
             } else {
@@ -102,11 +93,7 @@ impl Mutex {
     /// `__exit__`.
     pub fn exit(&mut self) {
         if let Some(handle) = self.handle.take() {
-            // SAFETY: the handle is ours and this thread holds the mutex.
-            unsafe {
-                let _ = ReleaseMutex(handle);
-            }
-            close(handle);
+            let _ = win::release_mutex(handle.raw());
         }
     }
 }
@@ -148,40 +135,33 @@ pub fn held_elsewhere(name: &str) -> Option<bool> {
 /// `SetEvent` on an event opened for modify only: false when no watcher currently holds it.
 fn signal_named(name: &str) -> bool {
     let wide_name = wide(name);
-    // SAFETY: `wide_name` is NUL-terminated and outlives the call.
-    let Ok(handle) = (unsafe {
-        OpenEventW(
-            windows::Win32::System::Threading::SYNCHRONIZATION_ACCESS_RIGHTS(EVENT_MODIFY_STATE),
-            false,
-            PCWSTR(wide_name.as_ptr()),
-        )
-    }) else {
+    let Some(handle) = win::open_event(EVENT_MODIFY_STATE, false, &wide_name)
+        .ok()
+        .and_then(Handle::new)
+    else {
         return false;
     };
-    // SAFETY: the handle is ours.
-    let done = unsafe { SetEvent(handle) }.is_ok();
-    close(handle);
-    done
+    win::set_event(handle.raw()).is_ok()
 }
 
 fn create_event(
     name: &str,
     manual_reset: bool,
     failure: &'static str,
-) -> Result<HANDLE, AdapterError> {
+) -> Result<Handle, AdapterError> {
     let wide_name = wide(name);
-    // SAFETY: `wide_name` is NUL-terminated and outlives the call.
-    let created = unsafe { CreateEventW(None, manual_reset, false, PCWSTR(wide_name.as_ptr())) };
-    let existed = existed_after();
-    let handle = created.map_err(|_| AdapterError(failure))?;
-    refuse_if_squatted(handle, existed)?;
-    Ok(handle)
+    let (created, existed) = win::create_event(manual_reset, false, Some(&wide_name));
+    let handle = created
+        .ok()
+        .and_then(Handle::new)
+        .ok_or(AdapterError(failure))?;
+    refuse_if_squatted(handle, existed).map_err(refused)
 }
 
 /// Manual-reset named event so `stop` can wake the watcher without killing it.
 pub struct StopEvent {
     pub name: String,
-    handle: Option<HANDLE>,
+    handle: Option<Handle>,
 }
 
 impl StopEvent {
@@ -197,34 +177,26 @@ impl StopEvent {
     }
 
     pub fn raw(&self) -> Option<HANDLE> {
-        self.handle
+        self.handle.as_ref().map(Handle::raw)
     }
 
     pub fn enter(&mut self) -> Result<(), AdapterError> {
         let handle = create_event(&self.name, true, "stop_event_creation_failed")?;
-        // SAFETY: the handle is ours. A stale signal must not stop a fresh watcher.
-        unsafe {
-            let _ = ResetEvent(handle);
-        }
+        // A stale signal must not stop a fresh watcher.
+        let _ = win::reset_event(handle.raw());
         self.handle = Some(handle);
         Ok(())
     }
 
     /// True when a stop was requested; false after the timeout elapsed.
     pub fn wait(&self, seconds: f64) -> bool {
-        match self.handle {
-            // SAFETY: the handle is ours.
-            Some(handle) => {
-                (unsafe { WaitForSingleObject(handle, millis(seconds)) }) == WAIT_OBJECT_0
-            }
-            None => false,
-        }
+        self.handle
+            .as_ref()
+            .is_some_and(|handle| win::wait(handle.raw(), millis(seconds)) == WAIT_OBJECT_0)
     }
 
     pub fn exit(&mut self) {
-        if let Some(handle) = self.handle.take() {
-            close(handle);
-        }
+        self.handle = None;
     }
 
     /// Signal a running watcher. False when no watcher currently holds the event.
@@ -243,7 +215,7 @@ impl Drop for StopEvent {
 /// and set it. It is never an instruction to send: a wake runs the ordinary tick, every gate included.
 pub struct WakeEvent {
     pub name: String,
-    handle: Option<HANDLE>,
+    handle: Option<Handle>,
 }
 
 impl WakeEvent {
@@ -259,7 +231,7 @@ impl WakeEvent {
     }
 
     pub fn raw(&self) -> Option<HANDLE> {
-        self.handle
+        self.handle.as_ref().map(Handle::raw)
     }
 
     pub fn enter(&mut self) -> Result<(), AdapterError> {
@@ -272,9 +244,7 @@ impl WakeEvent {
     }
 
     pub fn exit(&mut self) {
-        if let Some(handle) = self.handle.take() {
-            close(handle);
-        }
+        self.handle = None;
     }
 
     /// Ask a running watcher to look now. False when none holds the event.
@@ -293,7 +263,7 @@ impl Drop for WakeEvent {
 /// signal can ever do is draw one card of made-up words.
 pub struct DemoEvent {
     pub name: String,
-    handle: Option<HANDLE>,
+    handle: Option<Handle>,
 }
 
 impl DemoEvent {
@@ -318,9 +288,7 @@ impl DemoEvent {
     }
 
     pub fn exit(&mut self) {
-        if let Some(handle) = self.handle.take() {
-            close(handle);
-        }
+        self.handle = None;
     }
 
     pub fn signal(&self) -> bool {
@@ -329,9 +297,9 @@ impl DemoEvent {
 
     /// Whether it was signalled since the last look, which resets it. Never waits.
     pub fn taken(&self) -> bool {
-        // SAFETY: the handle is ours.
         self.handle
-            .is_some_and(|handle| unsafe { WaitForSingleObject(handle, 0) } == WAIT_OBJECT_0)
+            .as_ref()
+            .is_some_and(|handle| win::wait(handle.raw(), 0) == WAIT_OBJECT_0)
     }
 }
 
@@ -349,7 +317,7 @@ pub fn wait_any(handles: &[Option<HANDLE>], seconds: f64) -> Option<usize> {
         std::thread::sleep(Duration::from_millis(u64::from(millis(seconds))));
         return None;
     }
-    // SAFETY: handles the caller owns.
+    // SAFETY: handles the caller owns, in a slice that outlives the call.
     let result = unsafe { WaitForMultipleObjects(&live, false, millis(seconds)) };
     let index = result.0.wrapping_sub(WAIT_OBJECT_0.0) as usize;
     if index < live.len() {
@@ -369,7 +337,7 @@ const _SYNCHRONIZE: u32 = SYNCHRONIZATION_SYNCHRONIZE.0;
 #[derive(Debug)]
 pub struct KeptMutex {
     name: String,
-    handle: std::sync::Mutex<Option<isize>>,
+    handle: std::sync::Mutex<Option<Handle>>,
 }
 
 /// Another holds it now, or it could not be had.
@@ -385,35 +353,30 @@ impl KeptMutex {
         }
     }
 
+    /// The kept handle, opened on first use. A squatted object is closed (the reference then closes its value a
+    /// second time, which can only fail or close an unrelated handle: seat R2 closes it once); one whose label could
+    /// not be read is closed, as the reference closes it.
     fn handle(&self) -> Result<HANDLE, Busy> {
         let mut held = self
             .handle
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(handle) = *held {
-            return Ok(HANDLE(handle as *mut core::ffi::c_void));
+        if let Some(handle) = held.as_ref() {
+            return Ok(handle.raw());
         }
         let name = wide(&self.name);
-        // SAFETY: `name` is NUL-terminated and outlives the call.
-        let created = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) };
-        let existed = existed_after();
-        let handle = created.map_err(|_| Busy)?;
-        if handle.is_invalid() {
-            return Err(Busy);
-        }
-        if refuse_if_squatted(handle, existed).is_err() {
-            close(handle);
-            return Err(Busy);
-        }
-        *held = Some(handle.0 as isize);
-        Ok(handle)
+        let (created, existed) = win::create_mutex(&name);
+        let handle = created.ok().and_then(Handle::new).ok_or(Busy)?;
+        let handle = refuse_if_squatted(handle, existed).map_err(|_| Busy)?;
+        let raw = handle.raw();
+        *held = Some(handle);
+        Ok(raw)
     }
 
     /// `take()`: taken on the calling thread without waiting; whether the holder before let it go by dying.
     pub fn take(&self) -> Result<bool, Busy> {
         let handle = self.handle()?;
-        // SAFETY: the kept handle.
-        let result = unsafe { WaitForSingleObject(handle, 0) };
+        let result = win::wait(handle, 0);
         if result != WAIT_OBJECT_0 && result != WAIT_ABANDONED {
             return Err(Busy);
         }
@@ -422,15 +385,13 @@ impl KeptMutex {
 
     /// `give()`: let go, on the thread that took it; the handle stays open.
     pub fn give(&self) {
-        let held = *self
+        let held = self
             .handle
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(handle) = held {
-            // SAFETY: the kept handle; a release by a thread that does not hold it only fails.
-            unsafe {
-                let _ = ReleaseMutex(HANDLE(handle as *mut core::ffi::c_void));
-            }
+        if let Some(handle) = held.as_ref() {
+            // A release by a thread that does not hold it only fails.
+            let _ = win::release_mutex(handle.raw());
         }
     }
 }

@@ -326,8 +326,91 @@ class SetupDiff(CliBase):
             for argv in (["claim-home"], ["verify-home"], ["pending"], ["watcher-running"]):
                 with self.subTest(kind=kind, argv=argv):
                     self.run_cli(argv, kind=kind, world={"watcher_running": False})
+        for name, tune in (("installed", installed), ("not installed", None)):
+            with self.subTest(failed_pick=name):
+                self.failed_pick(name, tune)
         RECORD.append("plugin_setup commands: %d runs equal so far, %d Host/Outside calls" % (COUNTS["runs"],
                                                                                              COUNTS["calls"]))
+
+    def failed_pick(self, name, tune):
+        """O2 (the owner's answer of 2026-11-28; seat auditleft): a stopped watcher plus a failed pick. v0.6.26's own
+        bootstrap (scripts/bootstrap.ps1, from the tag) asks the installed version `watcher-running`
+        (Test-CurrentWatcherStopped), and Restore-AfterFailedPick runs `setup --keep-state`, with `--watcher-was-stopped`
+        only where that said 1. Each side's own exit code goes in, and each side's own setup runs the words the
+        bootstrap chose: whether it starts a watcher is the case (intended.json O2-watcher-running-not-running)."""
+        sides = []
+        for side in ("reference", "rust"):
+            code = self.side_code(side, ["watcher-running"], {"watcher_running": False}, tune)[0]
+            stopped, words = bootstrap_after_failed_pick(code)
+            _, calls = self.side_code(side, words, {"watcher_running": False, "launch": {"pid": 9, "polls": [None]}},
+                                      tune)
+            started = any(each and each[0] == "launch" for each in (calls or []))
+            sides.append({"stopped": stopped, "setup": words, "watcher_started": started})
+        intended.held(self, "a stopped watcher plus a failed pick (%s)" % name, sides[0], sides[1])
+
+    def side_code(self, side, argv, world, tune):
+        """One side's `plugin_setup <argv>` in a fresh workspace: (exit code, the Host and Outside calls)."""
+        workspace = self.workspace("acts", tune)
+        made = dict(world)
+        made.setdefault("now", now())
+        environ = {"CODEX_AUTO_RESUME_PLUGIN_HOME": str(workspace / "home"), "USERPROFILE": str(workspace / "profile")}
+        asked_world = aw.world_for(workspace, environ=environ, **made)
+        if side == "reference":
+            code, _out, _err, calls = cw.run_reference(workspace / "home", asked_world, list(argv))
+        else:
+            code, _out, _err, calls = cw.run_rust(self.harness, workspace / "home", asked_world, list(argv))
+        return code, cw.normal_calls(calls)
+
+
+BOOTSTRAP_RUN = r"""
+$ErrorActionPreference = 'Stop'
+$script:asked = @()
+function Invoke-InstalledSetup {
+  param([string]$Home_, [string[]]$Arguments, [switch]$Outside)
+  $script:asked += ,@($Arguments)
+  if ($Arguments[0] -ceq 'watcher-running') { return @{ Code = [int]$env:CAR_WATCHER_RUNNING } }
+  return @{ Code = 0 }
+}
+%(functions)s
+$stopped = Test-CurrentWatcherStopped -Home_ 'home'
+# Restore-AfterFailedPick's last step, as the tag's run calls it: -WasStopped:($pickWatcherStopped -eq $true).
+$WasStopped = ($stopped -eq $true)
+if ($WasStopped) { Start-CurrentWatcher -Home_ 'home' -WasStopped } else { Start-CurrentWatcher -Home_ 'home' }
+$said = if ($null -eq $stopped) { 'null' } elseif ($stopped) { 'true' } else { 'false' }
+[Console]::Out.Write($said + "`n" + ($script:asked[-1] -join ' '))
+"""
+
+
+def tag_function(text: str, name: str) -> str:
+    """One `function <name> { ... }` of a PowerShell script, as written: to the first line that is a lone `}`."""
+    start = text.index("function %s {" % name)
+    end = text.index("\n}\n", start) + 3
+    return text[start:end]
+
+
+def bootstrap_after_failed_pick(code: int):
+    """v0.6.26's bootstrap over `watcher-running`'s exit `code`: (Test-CurrentWatcherStopped, the setup words
+    Restore-AfterFailedPick runs)."""
+    import subprocess
+
+    shown = subprocess.run(["git", "-C", str(core.ROOT), "show", "%s:scripts/bootstrap.ps1" % reference.TAG],
+                           capture_output=True, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    text = shown.stdout.decode("utf-8").replace("\r\n", "\n")
+    functions = "\n".join(tag_function(text, name) for name in ("Test-CurrentWatcherStopped", "Start-CurrentWatcher"))
+    folder = Path(tempfile.mkdtemp(prefix="car-v0627-auditleft-pick-"))
+    try:
+        script = folder / "pick.ps1"
+        script.write_text(BOOTSTRAP_RUN % {"functions": functions}, encoding="utf-8-sig")
+        done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                               str(script)], capture_output=True, timeout=120,
+                              env=dict(reference.scratch_environment(folder), CAR_WATCHER_RUNNING=str(code)),
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    if done.returncode != 0:
+        raise AssertionError("the bootstrap's functions failed: %r" % done.stderr[-1500:])
+    said, words = done.stdout.decode("utf-8").splitlines()[:2]
+    return {"null": None, "true": True, "false": False}[said], words.split()
 
 
 shutil, tempfile, core, reference  # noqa: B018 - shared helpers of the other diffs

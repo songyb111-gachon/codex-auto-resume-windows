@@ -277,7 +277,7 @@ class ShippedTests(unittest.TestCase):
         from codex_auto_resume_advanced.codex import protocol
         credit = registry.REGISTRY.get("reset_credit")
         self.assertEqual(credit.departs_from, ("A12", "B3", "B4", "B10", "C4", "C9"))
-        self.assertEqual((credit.compat, credit.revision, credit.kind), ("usage_probe", 1, CapabilityKind.ROUTE))
+        self.assertEqual((credit.compat, credit.revision, credit.kind), ("usage_probe", 2, CapabilityKind.ROUTE))
         # v0.6.20: MR only decides asking first, so it narrows and never trips (test_advanced_narrowing_parts).
         self.assertEqual((credit.measurements, credit.narrowed_by), ((Measurement.MU, Measurement.MN), (Measurement.MR,)))
         self.assertEqual(credit.points, frozenset({Point.TICK, Point.SCHEDULE}))
@@ -936,13 +936,23 @@ class StatementTests(unittest.TestCase):
 
 # The page keys an owner-decided v0.6.27 beta feature added to every catalog: #70's tried line under the Goal try's card
 # (DECISIONS.md "Goal continuation on unmeasured engines", seat GF3), and (beta.2, seat goaldiag) the same tries on the
-# Dashboard's Diagnostics page (GOAL-FALLBACK-DESIGN 4). They join the sets the two tests below compare
+# Dashboard's Diagnostics page (GOAL-FALLBACK-DESIGN 4), and beta.2's After this turn line of this PC's own results
+# (DECISIONS.md "The seven narrowed capabilities", seat nt-c) and the account card's note and read-back where
+# account_switch's button is offered on an unmeasured Codex (the same decision, seat nt-b), and (beta.2, seat tl) the
+# Timeline's Detail cell for a Goal try taken back. They join the sets the two tests below compare
 # (tests/tag_amendments.json, decision "beta-features"); every other assertion is the tag's.
 BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worked", "page.tried.last.did_not",
                   "page.tried.last.unknown",
                   "page.diagnostics.goal_tries.title", "page.diagnostics.goal_tries.row",
                   "page.diagnostics.goal_tries.last.worked", "page.diagnostics.goal_tries.last.did_not",
-                  "page.diagnostics.goal_tries.last.unknown", "page.diagnostics.goal_tries.unreadable"}
+                  "page.diagnostics.goal_tries.last.unknown", "page.diagnostics.goal_tries.unreadable",
+                  "page.queue.local", "page.account.unmeasured", "page.account.restart.result.not_followed",
+                  "page.timeline.channel_not_taken"}
+
+# The warning key an owner-decided beta.2 change added to every catalog: O1's words for a measurement_failed warning that
+# only expired compatibility data keeps (the owner's answer of 2026-11-28 to the audit's O1, seat auditleft). It joins the
+# set the first test below compares, not the page's words (a warning is not one of them).
+BETA_WARNING_KEYS = {"warning.measurement_failed.expired"}
 
 
 class ShippedCatalogTests(unittest.TestCase):
@@ -962,7 +972,7 @@ class ShippedCatalogTests(unittest.TestCase):
                          | set(statement.EDITION_KEYS)
                          | {statement.title_key(field) for field in statement.FIELDS}
                          | {"state.off", "state.shadow", "state.armed"}
-                         | set(statement.WARNING_KEYS)
+                         | set(statement.WARNING_KEYS) | BETA_WARNING_KEYS
                          | set(statement.PAGE_KEYS) | BETA_PAGE_KEYS
                          | set(statement.CONTINUATION_KEYS)
                          | {statement.name_key(definition.id) for definition in registry.DEFINITIONS + STATED_WAITING}

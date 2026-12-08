@@ -929,12 +929,13 @@ class AdvAccountDiff(unittest.TestCase):
 
     def compare(self, label, cases, want, got):
         self.assertEqual(len(want), len(got), label)
+        from rustdiff import intended
         for index, (one, other) in enumerate(zip(want, got)):
-            if diffs.encode(one) != diffs.encode(other):
-                self.fail("%s: case %d differs at %s\n  case      %s\n  reference %s\n  rust      %s" % (
-                    label, index, advdiff.first_difference(one, other),
-                    json.dumps(cases[index], ensure_ascii=False)[:700], json.dumps(one, ensure_ascii=False)[:900],
-                    json.dumps(other, ensure_ascii=False)[:900]))
+            # Seat fixb: through the intended differences' rails, each case named by its label and content.
+            intended.held_where_named(
+                self, label, cases[index], one, other, diffs.encode(one) == diffs.encode(other),
+                "%s: case %d differs at %s; case %s" % (label, index, advdiff.first_difference(one, other),
+                                                         json.dumps(cases[index], ensure_ascii=False)[:700]))
 
     def same(self, label: str, cases: list, *, setup=None, world: dict | None = None, one_by_one: bool = False) -> list:
         """Both sides on the same cases. `one_by_one`: each case on its own fresh copy of `setup`'s folders (a case

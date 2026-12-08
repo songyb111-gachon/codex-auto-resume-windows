@@ -4,11 +4,8 @@
 //! shuts down, restarts or registers a restart.
 
 use windows::Win32::Foundation::{ERROR_MORE_DATA, WIN32_ERROR};
-use windows::Win32::System::RestartManager::{
-    CCH_RM_SESSION_KEY, RM_PROCESS_INFO, RmEndSession, RmGetList, RmRegisterResources,
-    RmStartSession,
-};
-use windows::core::{PCWSTR, PWSTR};
+use windows::Win32::System::RestartManager::{RM_PROCESS_INFO, RmGetList, RmRegisterResources};
+use windows::core::PCWSTR;
 
 use crate::paths::wide;
 use car_machine::domain::errors::AdapterError;
@@ -24,22 +21,19 @@ pub struct Holder {
 /// metadata; `RmEndSession` always releases it. With several paths, all are registered in the one session, and the
 /// answer is every process holding any of them, each once.
 pub fn resource_users(paths: &[&str]) -> Result<Vec<Holder>, AdapterError> {
-    let mut session = 0u32;
-    let mut key = vec![0u16; CCH_RM_SESSION_KEY as usize + 1];
-    // SAFETY: out values of our own.
-    if unsafe { RmStartSession(&mut session, None, PWSTR(key.as_mut_ptr())) } != WIN32_ERROR(0) {
+    let Ok(session) = crate::restart::start_session() else {
         return Err(AdapterError("resource_session_failed"));
-    }
-    let result = (|| {
-        let names: Vec<Vec<u16>> = paths.iter().map(|path| wide(path)).collect();
-        let files: Vec<PCWSTR> = names.iter().map(|name| PCWSTR(name.as_ptr())).collect();
-        // SAFETY: NUL-terminated names that outlive the call.
-        if unsafe { RmRegisterResources(session, Some(&files), None, None) } != WIN32_ERROR(0) {
+    };
+    let names: Vec<Vec<u16>> = paths.iter().map(|path| wide(path)).collect();
+    let files: Vec<PCWSTR> = names.iter().map(|name| PCWSTR(name.as_ptr())).collect();
+    // SAFETY: NUL-terminated names that outlive the block; the first RmGetList only asks how many, each later one is
+    // given an array as long as `count` says.
+    let result = (|| unsafe {
+        if RmRegisterResources(session, Some(&files), None, None) != WIN32_ERROR(0) {
             return Err(AdapterError("resource_registration_failed"));
         }
         let (mut needed, mut count, mut reason) = (0u32, 0u32, 0u32);
-        // SAFETY: the first call only asks how many.
-        let mut answer = unsafe { RmGetList(session, &mut needed, &mut count, None, &mut reason) };
+        let mut answer = RmGetList(session, &mut needed, &mut count, None, &mut reason);
         if answer == WIN32_ERROR(0) {
             return Ok(Vec::new());
         }
@@ -49,16 +43,13 @@ pub fn resource_users(paths: &[&str]) -> Result<Vec<Holder>, AdapterError> {
             }
             let mut array = vec![RM_PROCESS_INFO::default(); needed as usize];
             count = needed;
-            // SAFETY: an array as long as `count` says.
-            answer = unsafe {
-                RmGetList(
-                    session,
-                    &mut needed,
-                    &mut count,
-                    Some(array.as_mut_ptr()),
-                    &mut reason,
-                )
-            };
+            answer = RmGetList(
+                session,
+                &mut needed,
+                &mut count,
+                Some(array.as_mut_ptr()),
+                &mut reason,
+            );
             if answer == WIN32_ERROR(0) {
                 return Ok(array[..count as usize]
                     .iter()
@@ -72,10 +63,8 @@ pub fn resource_users(paths: &[&str]) -> Result<Vec<Holder>, AdapterError> {
         }
         Err(AdapterError("resource_inventory_unstable"))
     })();
-    // SAFETY: the session started above, always ended.
-    unsafe {
-        let _ = RmEndSession(session);
-    }
+    // The session started above, always ended.
+    let _ = crate::restart::end_session(session);
     result
 }
 
@@ -87,19 +76,20 @@ pub fn restart_manager_available() -> bool {
         GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
     };
     use windows::core::{PCSTR, w};
-    // SAFETY: loads a system DLL by name, from System32 only.
-    let Ok(library) =
-        (unsafe { LoadLibraryExW(w!("rstrtmgr.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) })
-    else {
-        return false;
-    };
-    [
-        "RmStartSession\0",
-        "RmRegisterResources\0",
-        "RmGetList\0",
-        "RmEndSession\0",
-    ]
-    // SAFETY: a name constant, NUL-terminated.
-    .iter()
-    .all(|name| unsafe { GetProcAddress(library, PCSTR(name.as_ptr())) }.is_some())
+    // SAFETY: loads a system DLL by name, from System32 only (kept loaded, as before), and asks it for each name
+    // constant, NUL-terminated.
+    unsafe {
+        let Ok(library) = LoadLibraryExW(w!("rstrtmgr.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32)
+        else {
+            return false;
+        };
+        [
+            "RmStartSession\0",
+            "RmRegisterResources\0",
+            "RmGetList\0",
+            "RmEndSession\0",
+        ]
+        .iter()
+        .all(|name| GetProcAddress(library, PCSTR(name.as_ptr())).is_some())
+    }
 }

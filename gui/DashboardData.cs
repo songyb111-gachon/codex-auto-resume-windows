@@ -278,6 +278,12 @@ namespace CodexAutoResume
                             "code", code)
                           .Replace("{n}", Mirror.Embed(((int)Number(Map(check, "unknown_error"), "count"))
                                                        .ToString(CultureInfo.CurrentCulture))));
+            // v0.6.27 beta.2 (NU5): a label of Codex's (a thread_source or an originator) this version does not know, seen on
+            // conversations it passed over in the last day. The bridge says it in the interface language (`text`), so this
+            // line holds no word of its own; the advanced edition's names the capability that takes such conversations up.
+            string label = Str(Map(check, "unknown_label"), "text");
+            if (!string.IsNullOrEmpty(label))
+                lines.Add(label);
             // #6: Codex runs in a layout this version has not been tested on, found when its version changed.
             string version = Str(check, "layout_untested");
             if (version != null)
@@ -601,6 +607,8 @@ namespace CodexAutoResume
             snapshot = reply;
             // v0.6.23: written with every page's layout held, and each page laid out once after (HoldPages).
             List<Control> held = HoldPages();
+            // v0.6.27-beta.2 (seat skel): the first snapshot is here - its skeleton goes as what it says is written.
+            snapshotSkeleton.End();
             try
             {
                 var status = Map(reply, "status");
@@ -779,6 +787,8 @@ namespace CodexAutoResume
             // list whose rows an action could be taken on. Keeping the last good snapshot on
             // screen said "watching, recovery on" for as long as the reads kept failing.
             snapshot = null;
+            // v0.6.27-beta.2 (seat skel): the first read failed - its skeleton goes, and the page says so.
+            snapshotSkeleton.End();
             shownEnabled = null;
             stateDot.State = "idle";
             lightBefore = "idle";

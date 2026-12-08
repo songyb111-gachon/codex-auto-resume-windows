@@ -16,7 +16,7 @@
 
 use std::ffi::OsString;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::cmdline::list2cmdline;
 
@@ -227,7 +227,6 @@ impl SystemStarter {
     /// request's flags (with `CREATE_NO_WINDOW`) and working folder. Nothing is waited for: both handles are closed and
     /// the child's pid answered. The real-engine guard is [`SystemStarter::start_listed_guarded`]'s.
     pub fn start_inheriting_nothing(&self, spawn: &Spawn, test: bool) -> Result<u32, SpawnError> {
-        use windows::Win32::Foundation::CloseHandle;
         use windows::Win32::System::Threading::{
             CreateProcessW, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, STARTUPINFOW,
         };
@@ -287,11 +286,9 @@ impl SystemStarter {
         if let Err(error) = made {
             return Err(SpawnError::Os(os_refusal(&error)));
         }
-        // SAFETY: the two handles CreateProcessW gave, closed once each; nothing waits on the child.
-        unsafe {
-            let _ = CloseHandle(started.hThread);
-            let _ = CloseHandle(started.hProcess);
-        }
+        // The two handles CreateProcessW gave, closed once each (thread, then process); nothing waits on the child.
+        drop(crate::win::Handle::new(started.hThread));
+        drop(crate::win::Handle::new(started.hProcess));
         Ok(started.dwProcessId)
     }
 
@@ -442,6 +439,39 @@ fn launch_guard(argv: &[String]) -> Result<(), SpawnError> {
     Ok(())
 }
 
+/// Waits for `child` to end, up to `timeout`, on its process handle - no polling, no wake-up before it ends or the
+/// time is up (seat R2, RUSTIFY-DESIGN 1.6): whether it ended. The time is rounded up to whole milliseconds; one
+/// past what a wait can take waits without end.
+pub fn wait_child(child: &Child, timeout: Duration) -> std::io::Result<bool> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT};
+    let millis = u32::try_from(timeout.as_nanos().div_ceil(1_000_000))
+        .ok()
+        .filter(|millis| *millis < u32::MAX)
+        .unwrap_or(u32::MAX);
+    match crate::win::wait(
+        windows::Win32::Foundation::HANDLE(child.as_raw_handle()),
+        millis,
+    ) {
+        WAIT_OBJECT_0 => Ok(true),
+        WAIT_TIMEOUT => Ok(false),
+        _ => Err(std::io::Error::last_os_error()),
+    }
+}
+
+/// `os.environ.pop(name)`: the variable's value, and the variable gone from this process's environment, so no child
+/// this process starts from now on - through std's `Command` or either `CreateProcessW` start, which hand on this
+/// process's environment where a request gives none, or a request whose environment was read from it - sees it, as
+/// none of the reference's did (the launcher's AFTER_STOP mark; seat R2 moved it here from car-watcher, the one place
+/// the core removes a variable).
+pub fn take_from_environment(name: &str) -> Option<String> {
+    let found = std::env::var(name).ok();
+    // SAFETY: on Windows the environment is the process's own block, which SetEnvironmentVariableW (std's remove)
+    // changes under the system's lock and std's own; the launcher calls this on its thread before any watcher runs.
+    unsafe { std::env::remove_var(name) };
+    found
+}
+
 /// What Windows refused, as an `OSError` carries it: a Win32 error's own code, else the text.
 fn os_refusal(error: &windows::core::Error) -> std::io::Error {
     let code = error.code().0 as u32;
@@ -535,10 +565,7 @@ impl Detached {
     /// `Popen.poll()`: the exit code once it has ended, None while it runs.
     pub fn try_wait(&mut self) -> std::io::Result<Option<i32>> {
         use windows::Win32::Foundation::WAIT_OBJECT_0;
-        // SAFETY: the process handle this value owns.
-        let answer =
-            unsafe { windows::Win32::System::Threading::WaitForSingleObject(self.raw(), 0) };
-        if answer == WAIT_OBJECT_0 {
+        if crate::win::wait(self.raw(), 0) == WAIT_OBJECT_0 {
             return self.code().map(Some);
         }
         Ok(None)
@@ -547,10 +574,7 @@ impl Detached {
     /// `Popen.wait()`: its exit code, once it has ended.
     pub fn wait(&mut self) -> std::io::Result<i32> {
         use windows::Win32::Foundation::WAIT_OBJECT_0;
-        // SAFETY: the process handle this value owns.
-        let answer =
-            unsafe { windows::Win32::System::Threading::WaitForSingleObject(self.raw(), u32::MAX) };
-        if answer != WAIT_OBJECT_0 {
+        if crate::win::wait(self.raw(), u32::MAX) != WAIT_OBJECT_0 {
             return Err(std::io::Error::last_os_error());
         }
         self.code()
@@ -558,9 +582,7 @@ impl Detached {
 
     /// `Popen.kill()`.
     pub fn kill(&mut self) -> std::io::Result<()> {
-        // SAFETY: the process handle this value owns.
-        unsafe { windows::Win32::System::Threading::TerminateProcess(self.raw(), 1) }
-            .map_err(|error| os_refusal(&error))
+        crate::win::terminate(self.raw(), 1).map_err(|error| os_refusal(&error))
     }
 }
 
@@ -573,19 +595,33 @@ impl std::os::windows::io::AsRawHandle for Detached {
 impl Starter for SystemStarter {
     fn run(&self, spawn: &Spawn, timeout: Duration) -> Result<i32, SpawnError> {
         let mut child = self.start_listed(spawn)?;
-        let started = Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(status)) => return Ok(status.code().unwrap_or(-1)),
-                Ok(None) => {}
-                Err(error) => return Err(SpawnError::Os(error)),
+        // Seat R2: the child's own handle is waited on until it ends or the time is up - no 10 ms polling - and the
+        // answers are the loop's: its code once it ended (a code that cannot be read is -1, as `status.code()`'s
+        // None was), an error where the handle cannot be waited on, and past the timeout a kill, a wait for the end
+        // and a timeout.
+        // A Windows wait may end up to one timer tick early; the loop's timeout came only once `Instant` said the time
+        // was up, so whatever is left is waited for again.
+        let started = std::time::Instant::now();
+        let ended = loop {
+            let left = timeout.saturating_sub(started.elapsed());
+            if wait_child(&child, left).map_err(SpawnError::Os)? {
+                break true;
             }
             if started.elapsed() >= timeout {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(SpawnError::Timeout);
+                break false;
             }
-            std::thread::sleep(Duration::from_millis(10));
+        };
+        if !ended {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(SpawnError::Timeout);
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => Ok(status.code().unwrap_or(-1)),
+            Ok(None) => Err(SpawnError::Os(std::io::Error::other(
+                "the child had not ended",
+            ))),
+            Err(error) => Err(SpawnError::Os(error)),
         }
     }
 }
@@ -1469,5 +1505,20 @@ pub mod marker {
             let _ = unsafe { SetEvent(handle) };
         }
         valid
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_variable_taken_from_the_environment_is_answered_once_and_gone() {
+        let name = format!("CAR_PLATFORM_TAKE_TEST_{}", std::process::id());
+        // SAFETY: a variable of this test's own name, which no other test reads.
+        unsafe { std::env::set_var(&name, "1") };
+        assert_eq!(take_from_environment(&name).as_deref(), Some("1"));
+        assert!(std::env::var_os(&name).is_none());
+        assert_eq!(take_from_environment(&name), None);
     }
 }

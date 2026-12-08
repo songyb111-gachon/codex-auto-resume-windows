@@ -225,6 +225,11 @@ pub trait Edges {
     fn default_live_view(&self) -> Result<Value, Unavailable>;
     /// The advanced compatibility data laid over this build's table for `engine` (`compatdata.table_for`).
     fn table_for(&self, engine: Option<&str>) -> Result<Table, Unavailable>;
+    /// O1's words (v0.6.27 betas, seat auditleft): the measurements whose FAIL for `engine` only an expired document
+    /// keeps (`compatdata::table_and_lapsed`); none where nothing says so.
+    fn lapsed_fails(&self, _engine: Option<&str>) -> Vec<Measurement> {
+        Vec::new()
+    }
     /// What the automatic check found of exactly this engine (`autocheck.results_for`).
     fn checked_for(
         &self,
@@ -273,6 +278,27 @@ pub trait Edges {
     /// with no file of its own answers false.
     fn goal_tries_refused(&self) -> bool {
         false
+    }
+    /// v0.6.27 beta (seat nu2): what this PC has seen of the narrowed routes on each Codex engine
+    /// (`engine::localproof`), read and never written: `None` in a world that keeps no local evidence (v0.6.26's: every
+    /// world but the product's, so nothing is read and no statement changes), `Some(None)` where the file is there but
+    /// cannot be read or is damaged, `Some(Some(proofs))` otherwise (a missing file is the empty one).
+    fn local_proofs(&self) -> Option<Option<crate::engine::localproof::Proofs>> {
+        None
+    }
+    /// v0.6.27 beta.2 (seat nu-b, NU7): the old advanced compatibility document this installation keeps
+    /// (`compatdata::old_label`: expired, its FAILs kept for the engine in force, its PASSes lapsed), as Diagnostics'
+    /// `compat_data` shows it. `None` in every world but the product's (v0.6.26's export, which says nothing of it) and
+    /// where none is kept. Reads only.
+    fn compat_data_old(&self) -> Option<Value> {
+        None
+    }
+    /// v0.6.27 beta.2 (seat nu-b, NU9): what the automatic check has come to on the Codex `engine` in force, for a
+    /// capability on and not kept on that the person acknowledged for another version (`arming::reacknowledgement` over
+    /// `autocheck.json`). `Off` - v0.6.26's turn-off - in every world but the product's.
+    fn engine_checked(&self, engine: Option<&str>) -> crate::arming::Reacknowledge {
+        let _ = engine;
+        crate::arming::Reacknowledge::Off
     }
 }
 

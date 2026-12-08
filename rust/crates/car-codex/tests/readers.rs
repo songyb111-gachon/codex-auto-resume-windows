@@ -458,3 +458,76 @@ fn what_a_rollout_says_after_a_failed_turn_is_one_of_six_words() {
     );
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+fn a_thread(folder: &Path, first_line: &str) {
+    let rollout_path = folder.join("sessions").join(format!("rollout-{A}.jsonl"));
+    std::fs::write(&rollout_path, first_line).expect("a rollout");
+    put(
+        folder,
+        "state_5.sqlite",
+        &[&format!(
+            "INSERT INTO threads VALUES ('{A}', '{}', 'vscode', 'user', 0, 'paginated')",
+            rollout_path.to_string_lossy().replace('\'', "''")
+        )],
+    );
+}
+
+/// F5 (AUDIT-v0628): a first line whose `originator` is a list or a dict is that one rollout skipped as a file that
+/// cannot be read is - strict or not - where v0.6.26's TypeError left the call and stopped the tick's whole read.
+#[test]
+fn a_rollout_whose_originator_is_a_list_is_skipped_not_raised() {
+    for originator in ["[\"Codex Desktop\"]", "{\"a\": 1}"] {
+        let (folder, source) = home("originator");
+        a_thread(
+            &folder,
+            &format!(
+                "{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{A}\",\"originator\":{originator},\"source\":\"vscode\",\"thread_source\":\"user\"}}}}\n"
+            ),
+        );
+        for strict in [false, true] {
+            let (path, why) = source
+                .eligibility(A, strict, None, None, None)
+                .expect("a verdict, not an exception");
+            assert_eq!(path, None);
+            assert_eq!(
+                why,
+                Some(Why {
+                    reason: "other_kind",
+                    kind: Some("file".to_owned())
+                })
+            );
+        }
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+}
+
+/// F5: a usage-limit failure whose rate-limit snapshot holds a 400-digit `used_percent` has no reset hint - the hint
+/// is UNKNOWN_RESET - where v0.6.26's OverflowError left `reset_hint`.
+#[test]
+fn a_reset_scan_over_a_huge_number_answers_the_unknown_hint() {
+    let (folder, source) = home("reset");
+    let huge = "9".repeat(400);
+    let snapshot = format!(
+        "{{\"type\":\"event_msg\",\"payload\":{{\"type\":\"token_count\",\"rate_limits\":{{\"limit_id\":\"codex\",\"primary\":{{\"used_percent\":{huge},\"resets_at\":1788631600}}}}}}}}\n"
+    );
+    let finished = format!(
+        "{{\"type\":\"event_msg\",\"payload\":{{\"type\":\"task_complete\",\"turn_id\":\"{T}\",\"error\":{{\"codex_error_info\":\"usage_limit_exceeded\"}}}}}}\n"
+    );
+    let meta = format!(
+        "{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{A}\",\"originator\":\"Codex Desktop\",\"source\":\"vscode\",\"thread_source\":\"user\"}}}}\n"
+    );
+    let text = format!("{meta}{snapshot}{finished}");
+    a_thread(&folder, &text);
+    put(
+        &folder,
+        "thread_history_1.sqlite",
+        &[&format!(
+            "INSERT INTO thread_turns VALUES ('{A}', '{T}', 'failed', '{{\"codexErrorInfo\":\"usageLimitExceeded\"}}', 1788627900, 1788628000, 5, {}, NULL)",
+            text.len()
+        )],
+    );
+    let hint = source.reset_hint(A, T).expect("a hint, not an exception");
+    assert_eq!(hint.get("limit_type"), Some(&Value::from("unknown")));
+    assert_eq!(hint.get("reset_at"), Some(&Value::Null));
+    let _ = std::fs::remove_dir_all(&folder);
+}

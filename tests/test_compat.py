@@ -8,6 +8,7 @@ what it refuses as much as for what it reads.
 """
 from __future__ import annotations
 
+import calendar
 import copy
 import itertools
 import json
@@ -820,7 +821,11 @@ def probe_release(tag, documents, versions):
             kind, path = "package", Path(scratch) / "src"
         home = Path(scratch) / "home"
         home.mkdir()
-        payload = {"kind": kind, "path": str(path), "product": tag[1:].split("-")[0], "now": time.time(),
+        # Judged on the day the data on main was published, not on today's: the file expires about 90 days after it is
+        # published, and a test that asked at the real clock turned red for every release on that day.
+        published = json.loads(documents["main"])["published_at"]
+        asked = calendar.timegm(time.strptime(published, "%Y-%m-%dT%H:%M:%SZ")) + 86400
+        payload = {"kind": kind, "path": str(path), "product": tag[1:].split("-")[0], "now": asked,
                    "bundled": shown("src/codex_auto_resume/data/codex_compat.json"),
                    "documents": documents, "versions": versions}
         environment = dict(os.environ, **{name: str(home) for name in (
