@@ -43,8 +43,8 @@
         "0b1f98172",
         "6c15a9141"
       ],
-      "sha256": "9bf64ca1aa4d104420f6777cb5f4f396158ae09b58dab21d9bff4d810c11e0eb",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys and beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities' (BETA_PAGE_KEYS), every other assertion unchanged"
+      "sha256": "0f6fc8b2b6e7b936b8da4047f6cec8f4cb00a0edffcf35fe749128b4e8401436",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys and beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities' (BETA_PAGE_KEYS), every other assertion unchanged Seat acctmask adds #74's page.option.full_email and page.option.full_email_note (DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses')."
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",
@@ -666,6 +666,13 @@
       ],
       "sha256": "756ba1d3edbe3da10fb4a539d995fb4ffc380746fbfe5c0f9703a416a96dbd07",
       "keeps": "every test is the tag's; test_the_two_languages_actually_differ's exact list of strings both languages spell alike adds compat.route.queue (`codex queue`, the command's own name, seat nusurf, NU11), every other assertion unchanged"
+    },
+    "advanced/tests/test_advanced_page_accounts.py": {
+      "class": "W-i",
+      "decision": "beta-features",
+      "commits": [],
+      "sha256": "13909eabd964b60cd5f222c5976e00fb5364dfebfecb41f85b1f7eda607d0456",
+      "keeps": "every test is the tag's; CardSourceTests.test_every_word_is_a_page_key_in_every_catalog also takes #74's page.option.full_email_note, the note under Show full email addresses that the Rust build adds to the page keys (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses'); the key is still required in every catalog."
     }
   },
   "restored": {},
