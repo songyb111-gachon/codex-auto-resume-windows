@@ -288,7 +288,9 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
     # 줄이자"; tests/tag_amendments.json's decision of that name) runs the window modules on Python 3.13 alone - the matrix's
     # comments and exclude, PARTS, WINDOW_MODULES, the run line's --window-modules and the comment above that step. Each
     # entry is (the tag's text, test.yml's text) with a line of context on each side; the comparison puts each back, found
-    # exactly once, so any other edit to test.yml still fails it.
+    # exactly once, so any other edit to test.yml still fails it. The last four: maintainerword (2026-12-08, the
+    # maintainer: "owner" -> "maintainer", wording only; tests/tag_amendments.json's decision of that name) in four
+    # comments that name the maintainer.
     AMENDED = (
         ('    # the 37 a run may take.\n'
          '    strategy:\n',
@@ -389,6 +391,46 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
          'RTS" --window-modules $env:WINDOW_MODULES -v --annotate --seconds "$env:RUNNER_TEMP\\seconds.json'
          '"\n'
          '\n'),
+        ('    #\n'
+         '    # Four standard parts and six advanced (2026-10-24). The owner dropped Python 3.12 from CI and k'
+         'ept 3.13 and\n'
+         "    # 3.14 blocking and 3.15 advisory, which frees the 8 jobs of 3.12's lanes; the jobs freed went t"
+         'o more\n',
+         '    #\n'
+         '    # Four standard parts and six advanced (2026-10-24). The maintainer dropped Python 3.12 from CI '
+         'and kept 3.13 and\n'
+         "    # 3.14 blocking and 3.15 advisory, which frees the 8 jobs of 3.12's lanes; the jobs freed went t"
+         'o more\n'),
+        ('    #\n'
+         '    # Python 3.15 is a blocking lane (2026-10-31, the owner: the CI for source runs must run the new'
+         'est Python;\n'
+         '    # asked how, "only the newest line required"), no longer the advisory one. The job count stays 3'
+         '6: 4 standard\n',
+         '    #\n'
+         '    # Python 3.15 is a blocking lane (2026-10-31, the maintainer: the CI for source runs must run th'
+         'e newest Python;\n'
+         '    # asked how, "only the newest line required"), no longer the advisory one. The job count stays 3'
+         '6: 4 standard\n'),
+        ('        with:\n'
+         '          # Every lane runs the newest release of its line (the owner, 2026-10-31: the CI always on '
+         'the newest, the\n'
+         '          # bundle pinned until we move it): check-latest looks past whatever the runner image cache'
+         'd. The Python a\n',
+         '        with:\n'
+         '          # Every lane runs the newest release of its line (the maintainer, 2026-10-31: the CI alway'
+         's on the newest, the\n'
+         '          # bundle pinned until we move it): check-latest looks past whatever the runner image cache'
+         'd. The Python a\n'),
+        ("          # The release's own Python, to the patch: this job is the release lane on main's tree, so "
+         'it runs what\n'
+         "          # release.yml runs (the owner, 2026-10-31: main the same as the release); the test job's l"
+         'anes take the newest.\n'
+         '          python-version: "3.14.10"\n',
+         "          # The release's own Python, to the patch: this job is the release lane on main's tree, so "
+         'it runs what\n'
+         '          # release.yml runs (the maintainer, 2026-10-31: main the same as the release); the test jo'
+         "b's lanes take the newest.\n"
+         '          python-version: "3.14.10"\n'),
     )
 
     @staticmethod
