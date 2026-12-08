@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "監視プロセスの起動時にこの機能がオフだったため、付属のバージョンに戻りました。",
   "page.confirm.python_use": "Python {version} を www.python.org からダウンロードして確認し、その Python で監視プロセスを再起動しますか？ その Python で監視プロセスが起動しない場合は、自動的に元に戻ります。",
   "page.confirm.python_back": "このプログラムに付属の Python に戻して、その Python で監視プロセスを再起動しますか？",
-  "page.refused.python_busy": "すでに作業中です。終わるまでお待ちください。"
+  "page.refused.python_busy": "すでに作業中です。終わるまでお待ちください。",
+  "page.option.full_email": "メールアドレスを省略せずに表示",
+  "page.option.full_email_note": "表示されるのはこの PC のダッシュボードだけです。レポートとログでは伏せたままです。"
 }

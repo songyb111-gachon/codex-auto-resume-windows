@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "Este recurso estava desligado quando o monitor iniciou, então voltou à versão incluída.",
   "page.confirm.python_use": "Baixar o Python {version} de www.python.org, verificá-lo e reiniciar o monitor nele? Se o monitor não iniciar nele, volta sozinho.",
   "page.confirm.python_back": "Voltar ao Python que veio com este programa e reiniciar o monitor nele?",
-  "page.refused.python_busy": "Já está trabalhando. Espere terminar."
+  "page.refused.python_busy": "Já está trabalhando. Espere terminar.",
+  "page.option.full_email": "Mostrar os endereços de e-mail completos",
+  "page.option.full_email_note": "Só o Dashboard deste PC os mostra. Relatórios e logs continuam a ocultá-los."
 }

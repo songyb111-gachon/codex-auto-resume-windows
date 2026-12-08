@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "Ez a funkció ki volt kapcsolva, amikor a figyelő elindult, ezért visszatért a mellékelt verzióhoz.",
   "page.confirm.python_use": "Letölti a Python {version} verziót a www.python.org címről, ellenőrzi, és újraindítja rajta a figyelőt? Ha a figyelő nem indul el rajta, magától visszatér.",
   "page.confirm.python_back": "Visszatér a programmal szállított Pythonhoz, és újraindítja rajta a figyelőt?",
-  "page.refused.python_busy": "Már dolgozik. Várja meg, amíg befejezi."
+  "page.refused.python_busy": "Már dolgozik. Várja meg, amíg befejezi.",
+  "page.option.full_email": "Teljes e-mail-címek megjelenítése",
+  "page.option.full_email_note": "Csak ennek a gépnek a Dashboardja mutatja őket. A jelentésekben és naplókban továbbra is rejtve maradnak."
 }

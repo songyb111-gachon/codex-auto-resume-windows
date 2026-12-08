@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "監看程式啟動時此功能是關閉的，因此已回到內建版本。",
   "page.confirm.python_use": "從 www.python.org 下載 Python {version}，檢查後在它上面重新啟動監看程式？如果監看程式在它上面無法啟動，會自行退回。",
   "page.confirm.python_back": "回到隨本程式附帶的 Python，並在它上面重新啟動監看程式？",
-  "page.refused.python_busy": "它已經在工作。請等它完成。"
+  "page.refused.python_busy": "它已經在工作。請等它完成。",
+  "page.option.full_email": "顯示完整的電子郵件地址",
+  "page.option.full_email_note": "只在這台電腦的儀表板中顯示。報告和記錄中仍然隱去。"
 }

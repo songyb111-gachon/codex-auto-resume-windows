@@ -21693,3 +21693,142 @@ panic there now ends the thread quietly, but the home's switch stays `waiting` (
 `caught::catch` around `(job_world.account_switch)(&paths)`, `(job_world.account_read)(&paths)` and `(job_world.restart_run)(&paths)` in
 those jobs. The quiet thread tops (headless `told`, autocheck's thread, the account-switch thread, the deadline timer) have no effect a test
 can see beyond the catch itself, so they are held by inspection and by d15d's coverage guard. No intended entry: nothing differs from v0.6.26.
+
+## Seat acctmask: saved accounts told apart, and Show full email addresses (branch `car-v0627-acctmask`, from `bc5b118bf`, 2026-12-08)
+
+Issue #74 (reported by @umeyir061), the owner's decision of 2026-12-08. Two saved Gmail addresses that start with the same letter both
+read `u•••@g•••.com` in the advanced edition. An intended difference from v0.6.26, written down in `tests/rustdiff/intended.json`
+(`acctmask-*` entries).
+
+* The rule (`state/seam/accounts.rs` `masks`, its doc comment is the specification): over the different addresses shown together (the
+  white space around one ignored, letters compared as code points, so `ı`/`i` and `U`/`u` differ), group by v0.6.26's mask; a group of
+  one address keeps its mask, so a list with no collision is v0.6.26's entry by entry. In a group whose parts before @ differ every
+  member shows the same count of letters before @: the fewest in all (k = 2, 3, ...) that give each part its own string, and for one k
+  the start first (k from the start, then k-1 and the last 1, ... down to 1 and k-1); a shorter part shows what it has and the hidden
+  mark stays, so its length never shows. Members whose part before @ is the same widen the domain, they alone: the fewest letters of the
+  first label, else the whole domain. The rule reads only the set, never the order. `mask` (one address) is unchanged and is what
+  `codex::account::mask`, `shown_of` and the restart's before/after compare still use.
+* Where it shows: `Profiles::view` masks every saved address among the others (`view_shown(full)` for the Dashboard);
+  `control::autoswitch::meters` and the switch rows read `view_shown(full_email(runtime))`, so the rows, the candidate and
+  `switch_mask` agree; the account card (`control/account.rs` `view`) replaces the answer's `mask` with
+  `autoswitch::shown_address(runtime, email)` - masked among the saved accounts' addresses plus its own, so a saved account's card and
+  row read the same, and an unsaved account in use is told from the saved ones. The card kept after a switch signs in keeps the address it
+  was read with in memory (`Held::addresses`), never on disk. The edits in `control/account.rs` stay off the restart compare (lines
+  340-370, seat b2fix).
+* The setting: `account_auto_switch` gains `full_email` (registry SWITCH: 1 on, 2 off; default 2, off). The registry, the vocabulary and
+  PAGE_KEYS are generated from the tag, so `tests/rustdiff/gen_advpolicy.py` gained `AMENDED`, laid over the tag's dump before the files
+  are written (`--check` holds tag + amendment): `OptionKey::FullEmail`, the option, and `page.option.full_email` /
+  `page.option.full_email_note`. Storage, default, validation (a value it does not list refused, as every option's), the `advanced-list` read and
+  the `advanced-option` write are the options table's own; the `options` table has no CHECK on its keys, so no migration. On, the rows'
+  and the card's `mask` field carries the whole address (white space around it gone; None stays None), in the Dashboard's bridge answers
+  alone (`advanced-account`, `advanced-accounts`; no MCP tool and no API carries them).
+* The window: `AdvancedPage.cs` `IsSwitchChoice` takes `full_email` (drawn as the Dashboard's switch); `AdvancedAccounts.cs`
+  `WithoutAccountsChoice` hides it where no saved account is kept, `BuildFullEmailNote` draws its note under it. The 22 catalogs carry the
+  label and the note (appended, `build/l10n/advanced/*.basis.json` recorded; `l10n.py --advanced check` clean).
+* Display only: no log line, journal entry, diagnostics bundle or state file gets an address or a mask's extra letters
+  (`acctmask_card` test 3 scans every file the scratch home has but the sealed accounts and the diagnostics map, with the switch on).
+* rustdiff: the single-address mask is unchanged, so `ac.mask` (diffs_advaccount_pure) and `fn.mask` (diffs_advstore) stay EQUAL;
+  `Profiles.view` over saved addresses whose masks collide (diffs_advstore's damaged-files home: `a\ud800b@ex\udc00ample.com` and
+  `auth-nan@example.com`) is the intended difference. `diffs_advstore.Base.same` now hands each op's answers to
+  `intended.held_where_named` (an equal answer no entry names passes as before; the file dumps stay strict).
+  `gen_advpolicy.py --check` holds the tag plus AMENDED.
+* Tests: `tests/acctmask.rs` (written failing first: 7 of 9 red on a stub that was v0.6.26's mask; mutations - domain widening off, the
+  suffix tried first - each caught) and `tests/acctmask_card.rs` (nt-b's harness; the option's default, round trip and refusals; the card
+  and its row, masked and whole, an unsaved account in use, the card kept after a switch; the redaction; mutations - the card's override
+  off, the option read inverted, diagnostics given the list - each caught).
+
+* Seat acctmask's second pass (2026-12-08): the run of `-k diffs_advstore -k diffs_advpolicy -k diffs_advaccount -k diffs_intended`
+  (51 tests, 4964 s) failed 7, each #74's alone, read case by case: ArmingScenarioDiff's three tests (account_auto_switch lists
+  `full_email`; the state's options hold its default 2; each listing's call log gains one `["options", "account_auto_switch"]`,
+  the read every capability with options costs), RegistryDiff (the option on the definition), StatementDiff (PAGE_KEYS + the two
+  keys), VocabularyDiff (OptionKey + `full_email`, a case GF5-m2b-try-listed already held: its Rust answer amended) and
+  LenientProfilesDiff (`a\ud800b@ex\udc00ample.com` and `auth-nan@example.com`, both `a•••@e•••.com` in v0.6.26, now
+  `a\ud800•••@e•••.com` and `au•••@e•••.com`; the rest of the list equal). Six entries `acctmask-*` (source: DECISIONS.md "Issue #74:
+  saved accounts told apart under the mask, and a switch that shows full addresses (owner, 2026-12-08 ~05:50)"), 148 cases recorded
+  by `CAR_RUSTDIFF_RECORD=<file>` (new: `intended.held` appends each DIFFER's whole answers as a JSON line and lets the test go on;
+  a recording run is no verdict). Rerun of the seven tests + diffs_intended: OK, 338 cases INTENDED, 0 DIFFER, 0 STALE.
+* The tag tests `test_advanced_registry` (BETA_PAGE_KEYS) and `test_advanced_page_accounts` (its page-key check) count the two keys,
+  every assertion kept (`tests/tag_amendments.json`, decision beta-features). Advanced lane: test_advanced_word_keys,
+  test_advanced_registry, test_advanced_korean_words, test_advanced_page_accounts, test_advanced_rust_placement, test_l10n,
+  test_unread_keys_removed, test_tag_amendments: 153 OK. `cargo clippy -p car-adv --all-targets -D warnings`: clean.
+
+CHANGELOG (advanced edition, for the main session to place):
+
+* Saved accounts whose addresses start alike are told apart: where two of them (or the account in use) would read the same, the
+  Dashboard shows just enough more letters to tell them apart (`um•••@g•••.com`, `ug•••@g•••.com`); a list with no such pair looks as
+  before (reported by [@umeyir061](https://github.com/umeyir061), [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+* New switch in Saved accounts: Show full email addresses (off by default) shows each saved account's whole address in this PC's
+  Dashboard; reports, diagnostics and logs keep them masked (reported by [@umeyir061](https://github.com/umeyir061), [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+
+## Seat d15e: a panic in the account jobs settles the card (branch `car-v0627-d15e`, from `87a1c88f8`, 2026-12-08)
+
+D15-PANIC-PLAN 3.2, the `surfaces.rs:289` "account-switch" row, for beta.3. Seat d15b wraps the job thread's top so a panic
+ends only that thread; without more, the job's outcome is never written and the card keeps `waiting` (switch), `restarting`,
+`reading` (Read usage), Add an account's `waiting` or `switching` (Switch to this account) until the watcher restarts, and a
+second switch is refused as running. v0.6.26 caught `Exception` inside each job and wrote the failed word. Each catch is
+`car_machine::caught::catch` over exactly the span Python's `try` covered, the panic taken as the existing `Err` arm's answer;
+no log line (plan 7.1). surfaces.rs, courier/, codex/, engine/ and #74's mask code are untouched.
+
+Every except/finally of v0.6.26's `control/account.py` and `control/autoswitch.py`, read against the Rust:
+
+* Changed (the job threads): account.py:153-156 the sign-in (`account.FAILED`); 159-163 its read (`_shown(account.parse(None))`:
+  signed in, restart asked, the account unknown); 211-214 the restart (`restarts.FAILED, None`). Seat nt-b's read-back after a
+  restart (no v0.6.26 twin) takes a panic as a read that failed: the restart stays `restarted` (NTR-4). autoswitch.py:207-211
+  Read usage (`UNKNOWN`); 238-241 read_all's `identity(read_real())` (`None` -> `UNKNOWN`; the outer catch gives the same
+  word, the span is kept as Python's); 288-292 Add an account (`added = False` -> `not_added`); 416-419 a person's put-in
+  (`"failed"`); 423-428 its stamp (`pass`); 359-363 `_journal`, each capability's line (`pass`). Each Rust `Err` arm already
+  answered as these; only the panic was new.
+* Already matched, unchanged: account.py:170-175 and 221-226, autoswitch.py:214-219, 295-300, 436-440 (`start` failing:
+  the World's `spawn` returning false writes FAILED / UNKNOWN / NOT_ADDED / drops the switching entry); autoswitch.py:200-203
+  (`OSError` only -> STATE_UNAVAILABLE), 247-250 (`ProfileError` -> skip), 259-266, 325-334, 408-412 (`Locked`), 320-323
+  (`codex_home` -> None, `.ok()`); save's `read_real` (autoswitch.rs `save`) is outside any try in v0.6.26 too
+  (`swap.save_current`, swap.py:149), so it gets none; account.py's view read (l.116) has no try, so none.
+* Matched by the `Err` arm only, not changed (request thread; a panic ends at the bridge's guard, plan 2.1): account.py:78-82
+  `offered`, 88-91 `failed`, 127-130 `_count` (in the jobs it runs after the outcome is written, so a panic there no longer
+  keeps a card busy); autoswitch.py:92-96 `_sweep`, 109-112 and 392-395 `usable`, 114-117 `stamped`, 126-129 and 376-379
+  `registry.get` (cannot fail in Rust), 141-145 `_watcher_usage`. No seam reaches a panic in them; a later seat may wrap them.
+
+Tests: `advanced/rust/crates/car-adv/tests/d15_account.rs` (nt-b's harness; one World installed per process whose slots
+`account_switch`, `account_read`, `restart_run`, `accounts_add`, `accounts_read_one`, `accounts_put_in` and the runtime's clock
+on the job thread panic on demand; seals a stand-in, the Codex home a scratch one through `supervise::install_codex_home`).
+Nine tests, all red before (reverse-applied fix: "still waiting/restarting/reading/switching: the job ended without settling
+the card"), green after. Mutations, one at a time (`nocatch` in place of the catch on that line): each of the ten catches
+turns its test red, except read_all's inner identity catch, whose removal the outer catch answers with the same `unknown`.
+`cargo test -p car-adv --no-fail-fast` 326 passed, 0 failed (27 binaries); `cargo clippy -p car-adv --all-targets -- -D
+warnings` clean; `cargo fmt --check` clean. rustdiff: the families that drive these commands (`advsurface.py`'s bridge
+lines for advanced-accounts-read/add/switch, `diffs_advnarrow_b` NarrowAccountDiff's switch and restart) never make a job raise,
+so no difference was expected: `run.py -k diffs_advsurface -k NarrowAccountDiff` after a release build of the standard workspace
+and of `advserve` and `advprobe`: 6 tests OK (68.8 s), no new DIFFER and no intended.json entry.
+
+CHANGELOG (advanced edition, for the main session to place): A fault while switching or restarting Codex's account, reading the
+saved accounts' usage, adding a saved account or switching to one no longer leaves that card busy until the watcher restarts; it
+shows how the step ended, as before.
+
+### Seat d15f: the request-thread excepts (same branch, after `6125e4952`, 2026-12-08)
+
+Where a panic in these spans goes today: out of `surfaces::answer` (`plug.rs` `surface`), caught by car-policy's
+`PlugHolder::ask` (`plug/mod.rs:534`), which counts a failed hook and answers NULL's DEFER, so `car-control`
+`bridge.rs` `plugged` says `{"ok": false, "error": "unknown command"}`. v0.6.26 answered the card or the refusal there,
+and where the switch, restart, read, add or switch-to had already been marked running, the card stayed busy and every
+later ask was refused as running until the watcher restarted. So every span below differed and is now caught over
+exactly Python's try, doing what its except did (no log line):
+
+* Through the harness's seams (`tests/d15_request.rs`, 10 tests; all red before, green after; 11 catches, each removal
+  red): account.py:78-82 `offered` -> False (a one-shot raise in the measurements' read: SWITCH_UNMEASURED); the card's
+  button, which inlines `offered`, and 88-91 `failed` -> False (the read armed by the card's own account read); 126-130
+  `_count` -> pass (the clock armed by the restart's busy check: the restart still starts); 170-175 and 221-226 the
+  thread start -> FAILED / restarts.FAILED + STATE_UNAVAILABLE (the World's `spawn`); autoswitch.py:108-112 the card's
+  sign-in word with `_codex_home` -> UNREADABLE and 319-323 Delete all's `_codex_home` -> None (the Codex-home seam);
+  214-219, 295-300, 436-440 the start of Read usage, Add an account, Switch to this account -> UNKNOWN, NOT_ADDED, the
+  switching entry dropped, STATE_UNAVAILABLE.
+* Through plan 1.6's smallest seam (no seam of the card reaches SQLite, the file system or the named mutex), unit tests
+  in `autoswitch.rs` `mod d15f`, each catch's removal red: 92-96 `_sweep` (`quietly`), 114-117 `stamped` and 141-145
+  `_watcher_usage` (`or_none`), 392-395 the switch's `authfile.usable` (`usable_by`, which the card's word uses too).
+* Already equal, unchanged: 126-129 and 376-379 `registry.get` (a lookup in the runtime's own `Registry`, nothing it
+  calls can panic); 200-203 `except OSError` only (a panic is another exception in v0.6.26 too, so both raise); the
+  switch's `_codex_home` (Python l.390, outside the try: both raise). A persistent fault in the measurements' read also
+  raises in both editions: v0.6.26's `_standing` and its second `states(fresh=True)` call are unguarded.
+
+`cargo test -p car-adv --no-fail-fast` 339 passed, 0 failed (28 binaries); clippy `-D warnings` clean; `cargo fmt
+--check` clean; `run.py -k diffs_advsurface -k NarrowAccountDiff` after a release build of `advserve` and `advprobe`:
+6 tests OK (77.3 s). No person sees these unless something panics; the d15e changelog sentence covers them.

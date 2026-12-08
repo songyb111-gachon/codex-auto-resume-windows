@@ -102,6 +102,32 @@ fn profile_error(error: profiles::ProfileError) -> Error {
     Error::python(super::resets::class_of(error.class), error.message)
 }
 
+/// Seat acctmask (#74): whether Show full email addresses is on (account_auto_switch's option, registry SWITCH: 1 on);
+/// off where the state cannot be read.
+pub fn full_email(runtime: &Runtime) -> bool {
+    state(runtime, "options")
+        .and_then(|state| state.options(&text(CAPABILITY)))
+        .ok()
+        .and_then(|options| options.get(OptionKey::FullEmail.as_str()).cloned())
+        .is_some_and(|value| pyval::eq(&value, &int(1)))
+}
+
+/// Seat acctmask (#74): the account card's address as the Dashboard shows it beside the saved accounts - the whole
+/// address where Show full email addresses is on, else its mask among the saved accounts' addresses
+/// (`accounts::masks`), so the card and its account's row read the same. Display only.
+pub fn shown_address(runtime: &Runtime, email: &Value) -> Value {
+    use crate::state::seam::accounts;
+    if full_email(runtime) {
+        return accounts::address(email).map_or(Value::Null, Value::Str);
+    }
+    let mut emails = saved(&runtime.paths).emails();
+    emails.push(email.clone());
+    accounts::masks(&emails)
+        .pop()
+        .flatten()
+        .map_or(Value::Null, Value::Str)
+}
+
 /// `_kept_standing(runtime)`.
 pub fn kept_standing(runtime: &Runtime) -> bool {
     STANDING
@@ -116,18 +142,43 @@ fn codex_home(runtime: &Runtime) -> Result<PathBuf> {
 
 /// `authfile.usable(home)`, UNREADABLE where it raised.
 fn usable(home: Result<PathBuf>) -> &'static str {
+    usable_by(home, authfile::usable)
+}
+
+/// [`usable`] with the reader given (D15, seat d15f: the smallest seam a test reaches the panic through, plan 1.6):
+/// `try: usable = authfile.usable(codex_home) except Exception: usable = authfile.UNREADABLE` - a panic is that raise.
+fn usable_by(
+    home: Result<PathBuf>,
+    read: impl FnOnce(&Path) -> std::result::Result<&'static str, Fault>,
+) -> &'static str {
     match home {
-        Ok(home) => authfile::usable(&home).unwrap_or(authfile::UNREADABLE),
+        Ok(home) => car_machine::caught::catch(|| read(&home))
+            .ok()
+            .and_then(std::result::Result::ok)
+            .unwrap_or(authfile::UNREADABLE),
         Err(_) => authfile::UNREADABLE,
     }
 }
 
 /// `_sweep(store)`: what a kill left in the saved accounts folder swept, only while nothing holds them.
 fn sweep(store: &Profiles) {
-    let _ = store.locked(0.0, || {
-        authfile::sweep(&store.directory, None, wall(), authfile::SCRATCH_STALE);
-        Ok(())
+    quietly(|| {
+        let _ = store.locked(0.0, || {
+            authfile::sweep(&store.directory, None, wall(), authfile::SCRATCH_STALE);
+            Ok(())
+        });
     });
+}
+
+/// D15 (seat d15f): `_sweep`'s `try: ... except Exception: pass`, the body given (plan 1.6's seam).
+fn quietly(body: impl FnOnce()) {
+    let _ = car_machine::caught::catch(body);
+}
+
+/// D15 (seat d15f): `try: read() except Exception: None` - the card's `switched_at` and the watcher's usage reading,
+/// the read given (plan 1.6's seam).
+fn or_none(read: impl FnOnce() -> Value) -> Value {
+    car_machine::caught::catch(read).unwrap_or(Value::Null)
 }
 
 /// `view(runtime, store=, codex_home=, usage=, now=)`: advanced-accounts, in every state.
@@ -147,16 +198,22 @@ pub fn view(
     };
     let standing = kept_standing(runtime);
     let word = if standing {
-        text(usable(codex_home(runtime)))
+        // D15 (seat d15f): `try: word = authfile.usable(... _codex_home(runtime)) except Exception: word = UNREADABLE`.
+        text(
+            car_machine::caught::catch(|| usable(codex_home(runtime)))
+                .unwrap_or(authfile::UNREADABLE),
+        )
     } else {
         Value::Null
     };
     sweep(store);
-    let switched = state(runtime, "stamped")
-        .and_then(|state| {
-            state.stamped(&text(CAPABILITY), &text(OptionKey::AutoSwitchedAt.as_str()))
-        })
-        .unwrap_or(Value::Null);
+    let switched = or_none(|| {
+        state(runtime, "stamped")
+            .and_then(|state| {
+                state.stamped(&text(CAPABILITY), &text(OptionKey::AutoSwitchedAt.as_str()))
+            })
+            .unwrap_or(Value::Null)
+    });
     let home = home_of(runtime);
     let (add_state, reading, switching) = {
         let mut held = hold();
@@ -208,10 +265,12 @@ pub fn view(
 
 /// `_watcher_usage(runtime)`: the watcher's own last usage reading of the account signed in, or None.
 fn watcher_usage(runtime: &Runtime) -> Value {
-    match super::resets::core(runtime).map(|store| store.watcher_status()) {
-        Ok(Ok(Some(status))) => status.get("usage").cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
-    }
+    or_none(
+        || match super::resets::core(runtime).map(|store| store.watcher_status()) {
+            Ok(Ok(Some(status))) => status.get("usage").cloned().unwrap_or(Value::Null),
+            _ => Value::Null,
+        },
+    )
 }
 
 /// `swap.meters(windows)` of a value as the reference iterates it (`windows or ()`).
@@ -275,7 +334,9 @@ pub fn meters(
     now: f64,
     usage: Option<Value>,
 ) -> Result<Map> {
-    let rows = store.view().map_err(profile_error)?;
+    let rows = store
+        .view_shown(full_email(runtime))
+        .map_err(profile_error)?;
     let in_use = in_use(&rows);
     let live = usage.unwrap_or_else(|| watcher_usage(runtime));
     let mut shown = Vec::new();
@@ -461,8 +522,14 @@ pub fn read(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
                 let run = |store: &Profiles, profile_id: &str, now: i64| {
                     (world.accounts_read_one)(&paths, store, profile_id, now)
                 };
-                Some(
+                // D15: `try: ended = read_all(...) except Exception: ended = UNKNOWN` - a panic is that raise.
+                let ended = car_machine::caught::catch(|| {
                     read_all(&store, &reading_home, &run, &read_real, &wall)
+                });
+                Some(
+                    ended
+                        .ok()
+                        .and_then(std::result::Result::ok)
                         .unwrap_or(UNKNOWN)
                         .to_owned(),
                 )
@@ -472,7 +539,8 @@ pub fn read(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
             reading.state = ended;
         }
     });
-    if !(crate::surfaces::world().spawn)(job) {
+    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
         if let Some(reading) = hold().reading.get_mut(&home) {
             reading.state = Some(UNKNOWN.to_owned());
         }
@@ -507,8 +575,10 @@ pub fn read_all(
     read_real: &dyn Fn() -> Value,
     clock: &dyn Fn() -> f64,
 ) -> std::result::Result<&'static str, Fault> {
-    let current = match crate::codex::account::identity(&read_real()) {
-        Ok(Some(current)) => current,
+    // D15: `try: current = identity(read_real()) except Exception: current = None`.
+    let current = match car_machine::caught::catch(|| crate::codex::account::identity(&read_real()))
+    {
+        Ok(Ok(Some(current))) => current,
         _ => return Ok(UNKNOWN),
     };
     let profile = |error: profiles::ProfileError| Fault::new(error.class, &error.message);
@@ -589,12 +659,17 @@ pub fn add(runtime: &Runtime) -> Result<Value> {
     let world = crate::surfaces::world();
     let adding = home.clone();
     let job = Box::new(move || {
-        let added = matches!((world.accounts_add)(&paths, &saved(&paths)), Ok(Some(_)));
+        // D15: `try: added = run(...) is not None except Exception: added = False`.
+        let added = matches!(
+            car_machine::caught::catch(|| (world.accounts_add)(&paths, &saved(&paths))),
+            Ok(Ok(Some(_)))
+        );
         hold()
             .adding
             .insert(adding, (if added { ADDED } else { NOT_ADDED }).to_owned());
     });
-    if !(crate::surfaces::world().spawn)(job) {
+    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
         hold().adding.insert(home, NOT_ADDED.to_owned());
         return Ok(refusal(Refusal::StateUnavailable));
     }
@@ -628,7 +703,14 @@ pub fn save(runtime: &Runtime) -> Result<Value> {
 pub fn delete(runtime: &Runtime, argument: &Value) -> Result<Value> {
     let store = saved(&runtime.paths);
     let all = matches!(field(argument, "all"), Value::Bool(true));
-    let codex = if all { codex_home(runtime).ok() } else { None };
+    // D15 (seat d15f): `try: codex_home = _codex_home(runtime) except Exception: codex_home = None`.
+    let codex = if all {
+        car_machine::caught::catch(|| codex_home(runtime).ok())
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
     let profile_id = field(argument, "id");
     let outcome = store.locked(LOCK_SECONDS, || {
         if all {
@@ -665,12 +747,16 @@ fn journal(runtime: &Runtime, word: &str) {
         if runtime.registry.get(capability).is_none() {
             continue;
         }
-        if let Ok(state) = state(runtime, "counted")
-            && matches!(
-                state.counted(&text(capability), &text(word), &Value::Null),
-                Ok(true)
-            )
-        {
+        // D15: each capability's `try: ... except Exception: pass`.
+        let counted = car_machine::caught::catch(|| {
+            state(runtime, "counted").is_ok_and(|state| {
+                matches!(
+                    state.counted(&text(capability), &text(word), &Value::Null),
+                    Ok(true)
+                )
+            })
+        });
+        if matches!(counted, Ok(true)) {
             return;
         }
     }
@@ -687,7 +773,9 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
         return Ok(refusal(Refusal::SwitchUnmeasured));
     }
     let store = saved(&runtime.paths);
-    let rows = store.view().map_err(profile_error)?;
+    let rows = store
+        .view_shown(full_email(runtime))
+        .map_err(profile_error)?;
     let Some(row) = rows
         .iter()
         .find(|row| row.get("id").is_some_and(|id| pyval::eq(id, &profile_id)))
@@ -741,8 +829,13 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
     let kept_mask = mask.clone();
     let job = Box::new(move || {
         let at = wall().trunc() as i64;
-        let outcome = (world.accounts_put_in)(&paths, &codex, &profile_text, at)
-            .unwrap_or(crate::codex::swap::FAILED);
+        // D15: `try: outcome, _closed = code.put_in(...) except Exception: outcome = "failed"`.
+        let outcome = car_machine::caught::catch(|| {
+            (world.accounts_put_in)(&paths, &codex, &profile_text, at)
+        })
+        .ok()
+        .and_then(std::result::Result::ok)
+        .unwrap_or(crate::codex::swap::FAILED);
         let word = if outcome == crate::codex::swap::SWITCHED {
             engine::MANUAL_SWITCHED
         } else if engine::MANUAL_NOTHING.contains(&outcome) {
@@ -752,16 +845,19 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
         };
         if let Some(shared) = shared.upgrade() {
             shared.enter(|runtime| {
-                if outcome == crate::codex::swap::SWITCHED
-                    && runtime.states(true, &[]).state_of(CAPABILITY) == ArmingState::Armed
-                    && let Ok(state) = state(runtime, "stamp")
-                {
-                    let _ = state.stamp(
-                        &text(CAPABILITY),
-                        &text(OptionKey::AutoSwitchedAt.as_str()),
-                        &int(at.max(1)),
-                    );
-                }
+                // D15: the stamp's `try: ... except Exception: pass`.
+                let _ = car_machine::caught::catch(|| {
+                    if outcome == crate::codex::swap::SWITCHED
+                        && runtime.states(true, &[]).state_of(CAPABILITY) == ArmingState::Armed
+                        && let Ok(state) = state(runtime, "stamp")
+                    {
+                        let _ = state.stamp(
+                            &text(CAPABILITY),
+                            &text(OptionKey::AutoSwitchedAt.as_str()),
+                            &int(at.max(1)),
+                        );
+                    }
+                });
                 journal(runtime, word);
             });
         }
@@ -769,7 +865,8 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
             .switching
             .insert(switching_home, (outcome.to_owned(), kept_mask));
     });
-    if !(crate::surfaces::world().spawn)(job) {
+    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
         hold().switching.remove(&home);
         return Ok(refusal(Refusal::StateUnavailable));
     }
@@ -779,4 +876,39 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
         ("switch_state", text(SWITCHING)),
         ("switch_mask", mask),
     ]))
+}
+
+#[cfg(test)]
+mod d15f {
+    //! Seat d15f: the request-thread excepts no seam of the card's reaches (the saved accounts' lock and sweep, the
+    //! state's stamp, core's store, the sign-in file's reader), each through the body its site hands over.
+    use super::*;
+
+    #[test]
+    fn a_sign_in_reader_that_panics_is_unreadable() {
+        // autoswitch.py:392-395 (Switch to this account) and 109-112 (the card).
+        let home = Ok(PathBuf::from("scratch"));
+        let word = usable_by(home, |_| panic!("the sign-in file's reader failed"));
+        assert_eq!(word, authfile::UNREADABLE);
+        assert_eq!(
+            usable_by(Ok(PathBuf::from("scratch")), |_| Ok(authfile::USABLE)),
+            authfile::USABLE
+        );
+    }
+
+    #[test]
+    fn a_sweep_that_panics_changes_nothing() {
+        // autoswitch.py:92-96 `except Exception: pass`.
+        let mut after = false;
+        quietly(|| panic!("the sweep failed"));
+        quietly(|| after = true);
+        assert!(after);
+    }
+
+    #[test]
+    fn a_stamp_or_usage_read_that_panics_is_none() {
+        // autoswitch.py:114-117 (`switched = None`) and 141-145 (`return None`).
+        assert_eq!(or_none(|| panic!("the read failed")), Value::Null);
+        assert_eq!(or_none(|| int(5)), int(5));
+    }
 }

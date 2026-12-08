@@ -60,7 +60,9 @@ class CardSourceTests(unittest.TestCase):
                          "page.accounts.delete", "page.accounts.delete_all"} <= used)
         for key in sorted(used):
             with self.subTest(key):
-                self.assertIn(key, statement.PAGE_KEYS)
+                # Seat acctmask: and #74's note under Show full email addresses, a page key the Rust build adds
+                # (DECISIONS.md "Issue #74: saved accounts told apart under the mask, ..."; tests/tag_amendments.json).
+                self.assertIn(key, statement.PAGE_KEYS + ("page.option.full_email_note",))
                 for locale_file in sorted((ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales")
                                           .glob("*.json")):
                     words = json.loads(locale_file.read_text(encoding="utf-8"))

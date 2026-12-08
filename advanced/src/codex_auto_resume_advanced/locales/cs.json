@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "Když se hlídač spustil, byla tato funkce vypnutá, proto se vrátil k dodané verzi.",
   "page.confirm.python_use": "Stáhnout Python {version} z www.python.org, zkontrolovat ho a restartovat na něm hlídač? Pokud se na něm hlídač nespustí, sám se vrátí.",
   "page.confirm.python_back": "Vrátit se k Pythonu dodanému s tímto programem a restartovat na něm hlídač?",
-  "page.refused.python_busy": "Už se pracuje. Počkejte, až to skončí."
+  "page.refused.python_busy": "Už se pracuje. Počkejte, až to skončí.",
+  "page.option.full_email": "Zobrazit celé e-mailové adresy",
+  "page.option.full_email_note": "Ukazuje je jen Dashboard na tomto počítači. Hlášení a protokoly je dál skrývají."
 }

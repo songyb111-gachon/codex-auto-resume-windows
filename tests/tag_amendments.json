@@ -52,10 +52,11 @@
         "ca9e97687",
         "ced1d3cad",
         "2a7894819",
-        "d0500fd24"
+        "d0500fd24",
+        "86d9012f2"
       ],
-      "sha256": "3ec0755eb3a796bf7249a605fde6162cd44dac047318ad06c1651c527624bb55",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the owner's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the owner's \"\ub2e4\uc2dc \ud655\uc778\ubc1b\uae30\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged"
+      "sha256": "586b50011e9d28c29a2132b964aca39cf7ab4272124b467365e02b4216a83cfd",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) and #74's page.option.full_email and page.option.full_email_note (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses') (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the owner's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the owner's \"\ub2e4\uc2dc \ud655\uc778\ubc1b\uae30\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged"
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",
@@ -777,6 +778,15 @@
       ],
       "sha256": "d715678aa1a9abca34aa959dc45a950541f5914e49816be021b84026953f696c",
       "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged"
+    },
+    "advanced/tests/test_advanced_page_accounts.py": {
+      "class": "W-i",
+      "decision": "beta-features",
+      "commits": [
+        "86d9012f2"
+      ],
+      "sha256": "13909eabd964b60cd5f222c5976e00fb5364dfebfecb41f85b1f7eda607d0456",
+      "keeps": "every test is the tag's; CardSourceTests.test_every_word_is_a_page_key_in_every_catalog also takes #74's page.option.full_email_note, the note under Show full email addresses that the Rust build adds to the page keys (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses'); the key is still required in every catalog."
     }
   },
   "restored": {},

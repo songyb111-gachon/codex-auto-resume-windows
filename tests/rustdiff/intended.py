@@ -166,6 +166,15 @@ def held(test, case: str, reference, rust, message: str = "", entries=None) -> s
     if found == "INTENDED":
         INTENDED_SEEN.append((test.id(), entry["id"], case))
         return found
+    if found == "DIFFER" and os.environ.get("CAR_RUSTDIFF_RECORD"):
+        # Seat acctmask: where an intended difference is being written, every DIFFER's whole two answers, one JSON line
+        # each (the failure message cuts them at 1,500 characters), and the test goes on so one pass records them all:
+        # a recording run is never a verdict (run.py's tally still counts each DIFFER).
+        with open(os.environ["CAR_RUSTDIFF_RECORD"], "a", encoding="utf-8") as record:
+            record.write(json.dumps({"family": family, "test": name, "case": case,
+                                     "entry": entry["id"] if entry else None, "reference": _json(reference),
+                                     "rust": _json(rust)}) + "\n")
+        return found
     if found == "DIFFER" and entry is None and os.environ.get(COLLECT):
         # Authoring only (README "Intended differences"): the case and both answers go to a file as JSON lines instead
         # of failing, to be copied into an entry. Never set on CI.

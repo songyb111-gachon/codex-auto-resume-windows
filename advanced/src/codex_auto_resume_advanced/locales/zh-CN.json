@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "监视程序启动时此功能是关闭的，因此已回到自带版本。",
   "page.confirm.python_use": "从 www.python.org 下载 Python {version}，检查后在它上面重启监视程序？如果监视程序在它上面无法启动，会自行回退。",
   "page.confirm.python_back": "回到随本程序附带的 Python，并在它上面重启监视程序？",
-  "page.refused.python_busy": "它已经在工作。请等它完成。"
+  "page.refused.python_busy": "它已经在工作。请等它完成。",
+  "page.option.full_email": "显示完整的电子邮件地址",
+  "page.option.full_email_note": "只在这台电脑的仪表板中显示。报告和日志中仍然隐去。"
 }

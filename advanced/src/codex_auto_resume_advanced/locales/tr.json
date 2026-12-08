@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "İzleyici başlarken bu özellik kapalıydı, bu yüzden birlikte gelen sürüme döndü.",
   "page.confirm.python_use": "Python {version}, www.python.org'dan indirilsin, denetlensin ve izleyici onun üzerinde yeniden başlatılsın mı? İzleyici onun üzerinde başlamazsa kendiliğinden geri döner.",
   "page.confirm.python_back": "Bu programla birlikte gelen Python'a dönülsün ve izleyici onun üzerinde yeniden başlatılsın mı?",
-  "page.refused.python_busy": "Zaten çalışıyor. Bitmesini bekleyin."
+  "page.refused.python_busy": "Zaten çalışıyor. Bitmesini bekleyin.",
+  "page.option.full_email": "E-posta adreslerini tam göster",
+  "page.option.full_email_note": "Yalnızca bu bilgisayardaki Gösterge Paneli gösterir. Raporlar ve günlükler onları gizli tutar."
 }

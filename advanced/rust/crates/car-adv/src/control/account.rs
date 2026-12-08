@@ -70,6 +70,8 @@ struct Held {
     /// the restart's read-back is judged by (the card's view holds a plan word that may change and a mask two
     /// addresses may share).
     signed: HashMap<String, Value>,
+    // Seat acctmask (#74): the address the kept `shown` was read with, for the card's display alone (memory only).
+    addresses: HashMap<String, Value>,
 }
 
 fn held() -> std::sync::MutexGuard<'static, Held> {
@@ -100,7 +102,12 @@ fn armed(runtime: &Runtime) -> bool {
 /// `offered(runtime)`: the capability on and MALR passed on the Codex in force - or, in the v0.6.27 beta.2 (seat nt-b,
 /// NARROW-TRY-DESIGN 2.7 AS, DECISIONS.md "The seven narrowed capabilities"), MALR not failed there ([`unmeasured`]).
 pub fn offered(runtime: &Runtime) -> bool {
-    armed(runtime) && (verdict(runtime, Measurement::Malr) == Some("pass") || unmeasured(runtime))
+    // D15 (seat d15f): `try: ... except Exception: return False` - a panic is that raise.
+    car_machine::caught::catch(|| {
+        armed(runtime)
+            && (verdict(runtime, Measurement::Malr) == Some("pass") || unmeasured(runtime))
+    })
+    .unwrap_or(false)
 }
 
 /// Seat nt-b (AS): whether the button is offered although MALR did not pass on the Codex in force - in a world that
@@ -126,7 +133,9 @@ pub fn unmeasured(runtime: &Runtime) -> bool {
 
 /// `failed(runtime)`: MALR failed.
 pub fn failed(runtime: &Runtime) -> bool {
-    verdict(runtime, Measurement::Malr) == Some("fail")
+    // D15 (seat d15f): `try: ... except Exception: return False`.
+    car_machine::caught::catch(|| verdict(runtime, Measurement::Malr) == Some("fail"))
+        .unwrap_or(false)
 }
 
 /// `_shown(found)`: {present, plan, kind, mask} - never the address.
@@ -180,23 +189,45 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
     let restartable = asked
         .as_deref()
         .is_some_and(|asked| RESTARTABLE.contains(&asked));
+    let mut address = Value::Null;
     let shown = if state.as_deref() == Some(WAITING) {
         shown_of(&codex_account::parse(&Value::Null))
     } else if restartable || asked.as_deref() == Some(RESTARTING) {
-        let kept = held().shown.get(&home(runtime)).cloned();
+        let held = held();
+        let kept = held.shown.get(&home(runtime)).cloned();
+        address = held
+            .addresses
+            .get(&home(runtime))
+            .cloned()
+            .unwrap_or(Value::Null);
         kept.filter(car_machine::pyval::truthy)
             .unwrap_or_else(|| shown_of(&codex_account::parse(&Value::Null)))
     } else {
-        shown_of(&(world.account_read)(&runtime.paths))
+        let read = (world.account_read)(&runtime.paths);
+        address = field(&read, "email");
+        shown_of(&read)
     };
-    let measured = verdict(runtime, Measurement::Malr) == Some("pass");
-    let tried = !measured && armed(runtime) && unmeasured(runtime);
-    let button = armed(runtime) && (measured || tried);
+    // D15 (seat d15f): the button is v0.6.26's `offered(runtime)`, whose `except Exception: return False` offers none.
+    let (tried, button) = car_machine::caught::catch(|| {
+        let measured = verdict(runtime, Measurement::Malr) == Some("pass");
+        let tried = !measured && armed(runtime) && unmeasured(runtime);
+        (tried, armed(runtime) && (measured || tried))
+    })
+    .unwrap_or((false, false));
     let mut found = Map::new();
     found.insert(Str::new("done"), Value::Bool(true));
     found.insert(Str::new("refusal"), Value::Null);
     if let Value::Object(shown) = shown {
+        // Seat acctmask (#74): the card's address as the saved accounts' list shows it (masked among them, or whole
+        // where Show full email addresses is on); `shown` itself keeps v0.6.26's mask, which the restart compares.
+        let masked = !matches!(shown.get("mask"), None | Some(Value::Null));
         found.extend(shown);
+        if masked {
+            found.insert(
+                Str::new("mask"),
+                super::autoswitch::shown_address(runtime, &address),
+            );
+        }
     }
     found.insert(Str::new("button"), Value::Bool(button));
     if tried {
@@ -228,7 +259,10 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
 fn count(shared: &std::sync::Weak<crate::runtime::Shared>, code: &str) {
     if let Some(shared) = shared.upgrade() {
         shared.enter(|runtime| {
-            let _ = super::resets::call(runtime, "counted", &[text(CAPABILITY), text(code)], &[]);
+            // D15 (seat d15f): `try: runtime.state.counted(...) except Exception: pass`.
+            let _ = car_machine::caught::catch(|| {
+                super::resets::call(runtime, "counted", &[text(CAPABILITY), text(code)], &[])
+            });
         });
     }
 }
@@ -256,6 +290,7 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
         held.restarts.remove(&home);
         held.shown.remove(&home);
         held.signed.remove(&home);
+        held.addresses.remove(&home);
     }
     let me = runtime.me.borrow().clone();
     count(&me, "switch_asked");
@@ -264,13 +299,19 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
     let job_home = home.clone();
     let job_world = world.clone();
     let job = Box::new(move || {
-        let outcome = (job_world.account_switch)(&paths);
+        // D15: `try: outcome = work(paths) except Exception: outcome = account.FAILED` - a panic is that raise.
+        let outcome =
+            car_machine::caught::catch(|| (job_world.account_switch)(&paths)).unwrap_or(FAILED);
         let outcome = if OUTCOMES.contains(&outcome) {
             outcome
         } else {
             FAILED
         };
-        let found = (outcome == SIGNED_IN).then(|| (job_world.account_read)(&paths));
+        // D15: the sign-in's read, `except Exception: shown = _shown(account.parse(None))`.
+        let found = (outcome == SIGNED_IN).then(|| {
+            car_machine::caught::catch(|| (job_world.account_read)(&paths))
+                .unwrap_or_else(|_| codex_account::parse(&Value::Null))
+        });
         {
             let mut held = held();
             held.switches.insert(job_home.clone(), outcome.into());
@@ -278,13 +319,16 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
                 if let Ok(Some(signed)) = codex_account::identity(&found) {
                     held.signed.insert(job_home.clone(), signed);
                 }
+                held.addresses
+                    .insert(job_home.clone(), field(&found, "email"));
                 held.shown.insert(job_home.clone(), shown_of(&found));
                 held.restarts.insert(job_home.clone(), ASK.into());
             }
         }
         count(&me, counted(outcome));
     });
-    if !(world.spawn)(job) {
+    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    if !car_machine::caught::catch(|| (world.spawn)(job)).unwrap_or(false) {
         held().switches.insert(home, FAILED.into());
         return Ok(refusal(Refusal::StateUnavailable));
     }
@@ -347,7 +391,9 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
     let job_world = world.clone();
     let tried = verdict(runtime, Measurement::Malr) != Some("pass") && unmeasured(runtime);
     let job = Box::new(move || {
-        let (outcome, how) = (job_world.restart_run)(&paths);
+        // D15: `try: outcome, how = work(paths) except Exception: outcome, how = restarts.FAILED, None`.
+        let (outcome, how) = car_machine::caught::catch(|| (job_world.restart_run)(&paths))
+            .unwrap_or((restarts::FAILED, None));
         let outcome = if restarts::OUTCOMES.contains(&outcome) {
             outcome
         } else {
@@ -358,7 +404,9 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
         // the account's identity, not by the card's view (the same account's plan word may change at Codex's start).
         let shown = if tried && outcome == restarts::RESTARTED {
             let before = held().signed.get(&job_home).cloned();
-            let after = (job_world.account_read)(&paths);
+            // D15: a read-back that panicked is one that failed (as the sign-in's read above): no account found.
+            let after = car_machine::caught::catch(|| (job_world.account_read)(&paths))
+                .unwrap_or_else(|_| codex_account::parse(&Value::Null));
             // REVIEW-nt NTR-4: only a read that found an account is judged; one that failed or read none is unknown and
             // the restart stays `restarted` (nothing showed the old account).
             let found = car_machine::pyval::truthy(&field(&after, "present"));
@@ -381,7 +429,8 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
         }
         count(&me, restart_counted(outcome));
     });
-    if !(world.spawn)(job) {
+    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    if !car_machine::caught::catch(|| (world.spawn)(job)).unwrap_or(false) {
         held().restarts.insert(home, restarts::FAILED.into());
         return Ok(refusal(Refusal::StateUnavailable));
     }
