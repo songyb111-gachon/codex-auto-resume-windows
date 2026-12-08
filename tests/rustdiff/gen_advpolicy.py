@@ -21,7 +21,7 @@ diffs_advcodex_autocheck.py holds every row of it to the tag's.)
 Nothing here is written by hand: a word that changes in Python fails `--check`, and the diffs (diffs_advpolicy_*.py)
 hold what the Rust code does with the tables.
 
-The one exception is AMENDED below: what the owner added after the tag (an intended difference of intended.json each),
+The one exception is AMENDED below: what the maintainer added after the tag (an intended difference of intended.json each),
 laid over the tag's dump before the files are written, so `--check` holds the tag's tables and the additions together.
 """
 from __future__ import annotations
@@ -262,8 +262,8 @@ def dump(ref: str | None) -> dict:
     return json.loads(done.stdout.decode("utf-8"))
 
 
-# What the owner added after the tag, each with its seat and its entry of intended.json:
-# * seat acctmask (issue #74, the owner 2026-12-08): account_auto_switch's switch Show full email addresses (registry
+# What the maintainer added after the tag, each with its seat and its entry of intended.json:
+# * seat acctmask (issue #74, the maintainer 2026-12-08): account_auto_switch's switch Show full email addresses (registry
 #   SWITCH: 1 on, 2 off; off by default), its option key and its label and note on the Advanced page
 #   (intended.json "acctmask-full-email-option").
 AMENDED = {

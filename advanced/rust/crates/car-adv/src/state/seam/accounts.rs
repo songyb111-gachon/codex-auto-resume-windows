@@ -250,7 +250,7 @@ fn first_label(domain: &[u32]) -> usize {
         .map_or(0, <[u32]>::len)
 }
 
-/// Seat acctmask (issue #74, the owner's rule of 2026-12-08): every address's mask among the others shown beside it -
+/// Seat acctmask (issue #74, the maintainer's rule of 2026-12-08): every address's mask among the others shown beside it -
 /// the saved accounts, and the account in use - so that two different addresses never read the same. Entry by entry
 /// the answer is [`mask`]'s wherever no other address reads like it: a list with no collision shows exactly v0.6.26's.
 ///

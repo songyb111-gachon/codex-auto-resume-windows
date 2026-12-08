@@ -49,7 +49,7 @@ pub const KILLED_SECONDS: f64 = 5.0;
 /// NU11 (NU11-13-DESIGN 1.2): whether the second send route is built in - an engine whose `codex queue --help` runs and
 /// no longer offers the flags is accepted where its own generated schema offers `thread/queue/add` (and the delete), its
 /// continuations then one `thread/queue/add` through core's own helper. OFF in beta.3 (DECISIONS "NU11-NU13's design
-/// questions", 2026-12-04: on only after MQR passes and the owner's yes); while off the schema is never asked and every
+/// questions", 2026-12-04: on only after MQR passes and the maintainer's yes); while off the schema is never asked and every
 /// answer is v0.6.26's. Tests and the harness turn it on through [`set_second_route`] or a Backend's `second_route`.
 pub const SECOND_ROUTE: bool = false;
 /// How long a schema that could not be read or produced is believed before it is asked again (autocheck's

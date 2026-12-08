@@ -4,7 +4,7 @@
 //! `vocab_gen.rs` stays what the v0.6.26 tag generates (`gen_tables.py --check`, `diffs_leaves_machine`); the words a
 //! beta adds join it here, and the functions below read both. Every word here is an intended difference from v0.6.26.
 //! The reasons are never written with the NULL plug (the standard edition): only P23's NOT_CONFIRMED makes one. The
-//! send's error word is core's second send route's, compiled off (`SECOND_ROUTE`) until MQR passes and the owner says yes.
+//! send's error word is core's second send route's, compiled off (`SECOND_ROUTE`) until MQR passes and the maintainer says yes.
 //!
 //! The take-back of #70's Goal channel follows the `SESSION_WITHDRAWALS` precedent (v0.6.16-beta.4): its shown reason
 //! `channel_not_taken` is new, and what is stored as the withdrawal's own word is `not_delivered_on_open` - a word every

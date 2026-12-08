@@ -9,7 +9,7 @@ claim against the code: for each id, what differs, the reference and Rust code i
 behaviour, and a verdict.
 
 Verdicts:
-- **INTENDED** - an owner decision already recorded covers it (named: DECISIONS.md is `outputs/plans/v0627-rust/DECISIONS.md`,
+- **INTENDED** - a maintainer decision already recorded covers it (named: DECISIONS.md is `outputs/plans/v0627-rust/DECISIONS.md`,
   `tests/tag_amendments.json`, `tests/rustdiff/intended.json`, the standards).
 - **TEST-ONLY** - the test pins a Python detail (a patched private function or constant, object identity, a Python type
   JSON cannot carry); the behaviour the test is about is held by the Rust code (named).
@@ -36,9 +36,9 @@ mutation of the code it guards.
 ## A. Skipped on the Rust lane, each with its Rust twin (24 ids, 29 rows) - INTENDED
 
 Each test carries `if os.environ.get("CODEX_AR_CORE") == "rust": self.skipTest(...)`, an amendment of class W-d in
-`tests/tag_amendments.json` ("coverage dropped: each dropped check has a Rust twin"), made under the owner's decisions of
+`tests/tag_amendments.json` ("coverage dropped: each dropped check has a Rust twin"), made under the maintainer's decisions of
 2026-11-29 (DECISIONS.md "Gate check 2 and the tag's edited tests", Q1: every check a W-d edit drops gets a Rust twin),
-2026-12-01 ~11:45 ("Gate check 2's PATCH/LEDGER rows go on the amendment list") and 2026-12-01 ~19:35 ("Two owner
+2026-12-01 ~11:45 ("Gate check 2's PATCH/LEDGER rows go on the amendment list") and 2026-12-01 ~19:35 ("Two maintainer
 answers": rows whose honest amendment would drop a check get Rust twins). A skip is not a pass, so the ledger counts each
 as a difference; the behaviour is proven on the Rust side by the twin named in the skip, and every twin below exists and
 names the Python test it stands for. The only part not held by any twin is test_single_rules Utf8's refusal checks (a
@@ -148,7 +148,7 @@ plug in the advanced edition), and car-control asks it as the reference does:
 ## Verdict
 
 None of the 85 is a PORT-BUG: no scenario was found in which a person or Codex meets a behaviour v0.6.26 did not have.
-29 rows are INTENDED (owner decisions of 2026-11-29 and 2026-12-01: W-d amendments, each with its Rust twin); 56 are
+29 rows are INTENDED (maintainer decisions of 2026-11-29 and 2026-12-01: W-d amendments, each with its Rust twin); 56 are
 TEST-ONLY (the test pins a Python internal, an object identity or a Python-only type, and the Rust code named does the
 same thing). The ledger's word "limit" holds for every row.
 

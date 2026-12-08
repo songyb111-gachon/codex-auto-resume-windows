@@ -20963,7 +20963,7 @@ Python reference's locales and store (claims.py, validate.py) and dev had not to
 ## Seat nu11a: NU11's second send route, the core (branch `car-v0627-nu11a`, from the beta.2 rehearsal's `9807c7b3a`, 2026-12-04)
 
 A BETA.3 seat, wave A of NU11-13-DESIGN section 4: the route core, compiled in and OFF (DECISIONS.md "NU11-NU13's design
-questions", 2026-12-04: `SECOND_ROUTE` on only after MQR passes and the owner's yes; the STANDARDS amendment of 1.9 is applied by
+questions", 2026-12-04: `SECOND_ROUTE` on only after MQR passes and the maintainer's yes; the STANDARDS amendment of 1.9 is applied by
 nu11e then, never here). While it is off nothing new runs and every answer is v0.6.26's.
 
 ### As built
@@ -21290,7 +21290,7 @@ release evidence made once on core's own App Server send; nothing reads it at ru
 * R1's `queue_row_found` is recorded but not required (the app takes the item at once); a wrong id is still FAIL in R1 when another
   queued row of ours exists. R4 decides only `error_row_holds` (design 1.3's error row) and never the verdict; `accepted_for_absent`
   is withdrawn again.
-* The owner's yes is the existing `may_spend` (recorded `owner_yes`): a home that is not under the temporary folder is refused
+* The maintainer's yes is the existing `may_spend` (recorded `owner_yes`): a home that is not under the temporary folder is refused
   without it. It means the throwaway's small turns, never a credit.
 * FAIL is only the design's five conditions; everything else is `blocked` with a note saying what to do.
 
@@ -21333,10 +21333,10 @@ release evidence made once on core's own App Server send; nothing reads it at ru
   allowed answers by the new id or give the two cases to the new entry). Reason: the beta lists one more measurement and one more
   methods row; nothing else differs.
 * Main session (skills, outside the repo): car-measure `bridge.ps1` `$script:CarIds` gets `'mqr'` (one throwaway thread, not a list)
-  and `-MaySpend` is allowed for `mqr` beside `mr` (as the owner's yes for the throwaway's turns, never a credit; keep
+  and `-MaySpend` is allowed for `mqr` beside `mr` (as the maintainer's yes for the throwaway's turns, never a credit; keep
   `-OwnerSaidYes`; pass `may_spend`); car-advanced-compat `catalog.json` gets the `mqr` row (release evidence made once, not compat
   data; run by the measurement session in three states); `measure_runbook.md` gets the MQR section copied from `rust/MQR-RUNBOOK.md`.
-* Owner: a FAIL (the second route stays off), the three-state live run, nu11e's STANDARDS amendment after a PASS. R6 (an add while a
+* Maintainer: a FAIL (the second route stays off), the three-state live run, nu11e's STANDARDS amendment after a PASS. R6 (an add while a
   TUI or IDE server holds the thread) is not measured here.
 
 ## Seat nusurf: the surfaces of NU11 and NU13 (branch `car-v0627-nusurf`, from `fbf5b463d`, 2026-12-04)
@@ -21433,7 +21433,7 @@ tests were made stricter, the two commits after the first run).
 Every Diagnostics still that shows the Codex compatibility card (two new rows, Worked here and Send route, and the legend lines for them where a
 view is usable), the bridge-envelope and panel-render inputs (the catalog), and `<window sources>`; `test_screenshots` names 15 stale inputs.
 
-### Left, or for the owner
+### Left, or for the maintainer
 
 * The MCP panel's compat card (`panel.js`) is unchanged: it shows neither line. `docs/STANDARDS*.md` untouched (nu11e's).
 * Scratch this seat could not delete (the safety check refused `rm`): `D:\car-v0627-nusurf-rebuild` (with/, without/, twice/ left by the cut-off
@@ -21551,12 +21551,12 @@ an entry fixes the number of objects/keys per case. Hooked at `diffs_bridge`, `d
 * `test_released_calls`: 623ef607c (no-upkeep Q3) moved two expiry dates in `test_compat_io`, a module held byte for byte to v0.6.10. The test
   now has `AMENDED_LINES` (the two lines as the tag has them and as they are; the module must equal the tag's apart from exactly those; a new
   test holds that one more line, one changed word or a missing line is not forgiven) and nothing was weakened. Because that edits a tag file,
-  `tests/tag_amendments.json` names `tests/test_released_calls.py` (W-i, decision "no-upkeep Q3", commit ab61b3c65): the owner should
+  `tests/tag_amendments.json` names `tests/test_released_calls.py` (W-i, decision "no-upkeep Q3", commit ab61b3c65): the maintainer should
   confirm that Q3 covers this file.
 * `advanced/tests/test_advanced_rust_placement.py`: `arming_nur_tests` (policy items, the NU9 tests beside arming) and `measure_route`
   (tooling, beside the other `measure_*`) placed, with the edges the MQR probe's imports add.
 
-### Left for the main session and the owner
+### Left for the main session and the maintainer
 
 * The beta's catalogs, `local` and the Compatible sentence are the intended differences above; a change to any catalog or to the `local` shape
   fails `nu13` until the entries are taken again (`CAR_INTENDED_COLLECT`, `--authoring`).
@@ -21696,7 +21696,7 @@ can see beyond the catch itself, so they are held by inspection and by d15d's co
 
 ## Seat acctmask: saved accounts told apart, and Show full email addresses (branch `car-v0627-acctmask`, from `bc5b118bf`, 2026-12-08)
 
-Issue #74 (reported by @umeyir061), the owner's decision of 2026-12-08. Two saved Gmail addresses that start with the same letter both
+Issue #74 (reported by @umeyir061), the maintainer's decision of 2026-12-08. Two saved Gmail addresses that start with the same letter both
 read `u•••@g•••.com` in the advanced edition. An intended difference from v0.6.26, written down in `tests/rustdiff/intended.json`
 (`acctmask-*` entries).
 
@@ -21744,7 +21744,7 @@ read `u•••@g•••.com` in the advanced edition. An intended difference
   keys), VocabularyDiff (OptionKey + `full_email`, a case GF5-m2b-try-listed already held: its Rust answer amended) and
   LenientProfilesDiff (`a\ud800b@ex\udc00ample.com` and `auth-nan@example.com`, both `a•••@e•••.com` in v0.6.26, now
   `a\ud800•••@e•••.com` and `au•••@e•••.com`; the rest of the list equal). Six entries `acctmask-*` (source: DECISIONS.md "Issue #74:
-  saved accounts told apart under the mask, and a switch that shows full addresses (owner, 2026-12-08 ~05:50)"), 148 cases recorded
+  saved accounts told apart under the mask, and a switch that shows full addresses (maintainer, 2026-12-08 ~05:50)"), 148 cases recorded
   by `CAR_RUSTDIFF_RECORD=<file>` (new: `intended.held` appends each DIFFER's whole answers as a JSON line and lets the test go on;
   a recording run is no verdict). Rerun of the seven tests + diffs_intended: OK, 338 cases INTENDED, 0 DIFFER, 0 STALE.
 * The tag tests `test_advanced_registry` (BETA_PAGE_KEYS) and `test_advanced_page_accounts` (its page-key check) count the two keys,
@@ -21846,7 +21846,7 @@ leak (a) or growth that is bounded (b).
 3. a .NET runtime reservation in the C# host, which is bounded or unbounded: not settled here.
 
 The v0.6.26 Python watcher grows the same way on the same script: +2.4 MiB against Rust's +3.1 MiB over 263 events.
-No product code was changed, and the soak's rule was not changed: see "For the owner".
+No product code was changed, and the soak's rule was not changed: see "For the maintainer".
 
 ### Step 0 and what was built to look
 
@@ -21962,7 +21962,7 @@ The Rust probe's own unit tests:
   show in the walk)
 * car-store `memprobe::tests::the_counters_answer`
 
-### For the owner (the rule; not changed here)
+### For the maintainer (the rule; not changed here)
 
 Gate check 6's "memory flat" compares hour 23-24 with hour 2. The soak's world grows without end: every event adds a
 conversation, its rows in Codex's databases and a record in state.sqlite. So the rule measures capped caches filling
@@ -22024,7 +22024,7 @@ make_gui.ps1 never defines it: test_rustdiff_soak builds the host both ways and 
 * the three generations' collection counts.
 
 The run was accelerated, Rust host, `--slot-seconds 40`, scratchpad `car-v0627-soakmem-accel-hostgc-killed.log`. Its probe
-file is `soak-rust-2h-20261201-191643-probe.jsonl`, 213 host lines to 6410 s. The owner's safe stop at 21:00 ended it at
+file is `soak-rust-2h-20261201-191643-probe.jsonl`, 213 host lines to 6410 s. The maintainer's safe stop at 21:00 ended it at
 6410 s of 7200; a full rerun was started at 22:36 (`car-v0627-soakmem-accel-hostgc.log`).
 
 * **The managed heap after a full collection is 0.061-0.062 MiB, from the first line to the last.** Before the forced
@@ -22052,9 +22052,9 @@ The run answered 155 of 173 events, on a loaded PC.
 **The finding is (b) whole:** the Rust core's capped collections and SQLite cache, the process heap's high-water mark, and
 the CLR's collection timing. No leak for a host seat.
 
-### The owner's rule, implemented (6525b3267)
+### The maintainer's rule, implemented (6525b3267)
 
-PARITY, per DECISIONS.md "Two owner answers (2026-12-01 ~19:35)": the Rust rise must be at most the v0.6.26 rise on the
+PARITY, per DECISIONS.md "Two maintainer answers (2026-12-01 ~19:35)": the Rust rise must be at most the v0.6.26 rise on the
 same script plus 1 MiB. Handles stay within +25 and threads within +8.
 
 * `soak.py --paired` runs the v0.6.26 Python watcher beside the Rust one, in its own world, and writes
@@ -22066,7 +22066,7 @@ same script plus 1 MiB. Handles stay within +25 and threads within +8.
 * `test_rustdiff_soak`: 52 tests OK, 1 skipped (the self-check). One run showed a transient StandIn PermissionError while
   the PC was loaded; it passed on the rerun.
 * A 0.08 h `--paired` check worked end to end: the reference report was loaded and both rises were reported.
-* The reference's rise is floored at 0 before the 1 MiB (`7c3ae276f`, the main session's reading of the owner's rule,
+* The reference's rise is floored at 0 before the 1 MiB (`7c3ae276f`, the main session's reading of the maintainer's rule,
   DECISIONS.md). A reference that fell by noise, such as the -0.65 MiB of the 0.08 h check, which had allowed only
   0.35 MiB, now allows exactly 1 MiB. Test: `test_a_reference_that_fell_is_floored_at_zero_so_the_room_is_never_under_a_mib`.
   Mutation (scratchpad `car-v0627-soakmem-mutate3.py`): without the floor, 3 tests fail.

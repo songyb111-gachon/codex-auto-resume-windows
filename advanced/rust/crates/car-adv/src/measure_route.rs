@@ -20,8 +20,8 @@
 //! step in R2's and R3's states, where nothing takes the queue at once). No item of the probe's own is left queued
 //! where a step ends early: it is withdrawn by core's `delete_queue`, and a run that could not see it go is not a pass.
 //!
-//! A home that is not under the temporary folder is a real one: it is driven only with the owner's yes (the run's
-//! `may_spend`, the owner's yes for the throwaway conversation's small turns - never a credit). The record is
+//! A home that is not under the temporary folder is a real one: it is driven only with the maintainer's yes (the run's
+//! `may_spend`, the maintainer's yes for the throwaway conversation's small turns - never a credit). The record is
 //! content-free: booleans, counts, a bucket and the refusal's number.
 
 use std::path::Path;
@@ -675,7 +675,7 @@ pub(super) fn mqr(ctx: &mut Context<'_>) -> Res<Found> {
     };
     if !scratch_home(&home) && !ctx.may_spend {
         return blocked(
-            "this drives the Codex home with small real turns on the throwaway conversation: give the owner's yes (the may-spend switch), then run mqr again",
+            "this drives the Codex home with small real turns on the throwaway conversation: give the maintainer's yes (the may-spend switch), then run mqr again",
             observed(vec![("owner_yes", flag(false))]),
         );
     }

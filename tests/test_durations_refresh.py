@@ -319,7 +319,7 @@ class WorkflowShapeTests(unittest.TestCase):
         source = (ROOT / "tests" / "rustdiff" / "rust_lanes.py").read_text(encoding="utf-8")
         self.assertIn('parts.deal(names, part[1], dict(parts.python_load_durations("release")))', source)
         self.assertEqual(parts.parse_parts(call[0].split("--parts ")[1].split(" ")[0]), counts)
-        # And 3.14's and 3.15's, which deal each edition's lane without its window modules (owner, 2026-12-08).
+        # And 3.14's and 3.15's, which deal each edition's lane without its window modules (maintainer, 2026-12-08).
         self.assertEqual(parts.parse_parts_without_window(call[0].split("--parts-without-window ")[1].split(" ")[0]),
                          without_window_parts(job(tests, "test")))
 

@@ -43,7 +43,7 @@ an event with no answer by its deadline, a second send for one conversation, or 
 The report (JSON and text) holds counts, kinds, times and numbers, no conversation id, no text and no path of a person.
 Verdict: no crash, memory at parity (`parity_verdict`), every event answered. The processes it started are ended by pid.
 
-The memory rule (the owner, DECISIONS.md "Two owner answers (2026-12-01 ~19:35)"): PARITY with v0.6.26. On the same script,
+The memory rule (the owner, DECISIONS.md "Two maintainer answers (2026-12-01 ~19:35)"): PARITY with v0.6.26. On the same script,
 the Rust watcher's private-commit rise - the last window's median against the reference window's - is at most the v0.6.26
 watcher's rise, floored at 0, plus 1 MiB (PARITY_SLACK_BYTES); handles and threads keep their limits (+25, +8 at the maxima). The
 v0.6.26 run is made beside the Rust one by `--paired` (its own world, the same script, `<report>-reference.json`), or an
@@ -173,11 +173,11 @@ def windows(total_seconds: float) -> tuple:
     return warmup, width
 
 
-# The rule (rust/GROUNDWORK.md "Seat soakmem"; the owner's answer of 2026-12-01): the Rust watcher's rise of median private
+# The rule (rust/GROUNDWORK.md "Seat soakmem"; the maintainer's answer of 2026-12-01): the Rust watcher's rise of median private
 # commit from the reference window to the last is at most the v0.6.26 watcher's rise on the same script plus
 # PARITY_SLACK_BYTES; the handle and thread counts' maxima in the last window at most the reference window's plus
 # HANDLE_SLACK / THREAD_SLACK. (The first rule, +10 % and +1 MiB against the run's own second hour, was retired by the
-# owner: the soak's world grows without end, and v0.6.26 rises the same way.)
+# maintainer: the soak's world grows without end, and v0.6.26 rises the same way.)
 PARITY_SLACK_BYTES = 1 << 20
 HANDLE_SLACK = 25
 THREAD_SLACK = 8
@@ -219,7 +219,7 @@ def memory_verdict(samples: list, total_seconds: float) -> dict:
 
 
 def parity_verdict(memory: dict, reference) -> dict:
-    """The owner's rule: `memory` (a Rust run's memory_verdict) against `reference` (the v0.6.26 run's on the same script,
+    """The maintainer's rule: `memory` (a Rust run's memory_verdict) against `reference` (the v0.6.26 run's on the same script,
     or None). Adds parity (judged, rises, the allowed rise) and sets flat and why: True only at parity with the counts
     in their limits; None ("not judged") where there is no usable reference; False otherwise."""
     out = dict(memory)
@@ -230,7 +230,7 @@ def parity_verdict(memory: dict, reference) -> dict:
         why = "no v0.6.26 run" if reference is None else "the v0.6.26 run has %s" % reference.get("why")
         out.update(flat=None, judged=False, why="not judged: %s to compare with" % why)
         return out
-    # The main session's reading of the owner's rule (DECISIONS.md "Two owner answers"): v0.6.26's rise is floored at 0
+    # The main session's reading of the maintainer's rule (DECISIONS.md "Two maintainer answers"): v0.6.26's rise is floored at 0
     # first, so a reference that fell by noise never leaves the Rust run less than PARITY_SLACK_BYTES of room.
     allowed = max(reference["rise"], 0) + PARITY_SLACK_BYTES
     reasons = []

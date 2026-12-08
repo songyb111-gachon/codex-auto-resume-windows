@@ -60,7 +60,7 @@ class Base(unittest.TestCase):
         self.assertEqual(len(python), len(rust), "%s: answers" % label)
         for index, (one, other) in enumerate(zip(python, rust)):
             # Seat acctmask: an op's answers through intended.held_where_named - an equal answer no entry names passes as
-            # it did, a named one is the owner's intended difference (#74: saved accounts' masks told apart), any other
+            # it did, a named one is the maintainer's intended difference (#74: saved accounts' masks told apart), any other
             # difference fails as before. Each case is the label and the op with its place in the script.
             one, other = advstore.comparable(one), advstore.comparable(other)
             intended.held_where_named(self, label, [index, request["ops"][index]], one, other, one == other,

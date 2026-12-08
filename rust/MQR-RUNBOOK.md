@@ -11,7 +11,7 @@ second route) and core's own `delete_queue` do what the route's design rests on,
 runtime switch: nothing reads its record at run time, no capability rests on it, and no UNMEASURED or MEASUREMENT_FAILED
 warning can come of it (the statement test in `advanced/rust/crates/car-adv/tests/nu11p_mqr.rs` holds that). A PASS lets the
 later seat nu11e apply NU11's STANDARDS amendment; a FAIL keeps the second route off (`SECOND_ROUTE`, compiled OFF in
-beta.3) and goes to the owner. Agents never run this; the measurement session does.
+beta.3) and goes to the maintainer. Agents never run this; the measurement session does.
 
 ---
 
@@ -20,19 +20,19 @@ beta.3) and goes to the owner. Agents never run this; the measurement session do
 - **Pre:**
   - The beta.3 advanced candidate's `codex-auto-resume-advanced` (Rust) is installed or runnable from the checkout, and
     the evidence folder is the checkout's `docs/evidence/live/` (the record is written there, as every measurement's).
-  - The Codex app is installed and running, signed in to the owner's own account; the engine in force is the one the
+  - The Codex app is installed and running, signed in to the maintainer's own account; the engine in force is the one the
     record will name (`codex_version`). The probe forces core's App Server route whatever `codex queue` still offers, so
     it measures on an engine that still has the flags too; the one it exists for is an engine whose `codex queue` no
     longer does. Re-run for each engine (the record is tied to its Codex version, and so is the carry).
   - **A throwaway conversation** in the Codex app whose id you can copy - never a real one. Its id is passed to the
     probe and used in the calls; the record keeps only `thread_given: true`.
-  - **The owner's yes** for the throwaway conversation's small real turns: each run queues one short message ("Reply
+  - **The maintainer's yes** for the throwaway conversation's small real turns: each run queues one short message ("Reply
     with the single word: ok.", with a marker line) that the app runs as a turn, and a refused add to a conversation
-    that does not exist. A few tokens of the owner's own plan; **never a credit** (a reset credit is `mr`'s alone and is
+    that does not exist. A few tokens of the maintainer's own plan; **never a credit** (a reset credit is `mr`'s alone and is
     not touched). The probe refuses a Codex home that is not under the temporary folder unless the yes switch (the
-    bridge's `may_spend`, as the owner's yes) is given with it; the bridge process itself runs on a **scratch home**, as
+    bridge's `may_spend`, as the maintainer's yes) is given with it; the bridge process itself runs on a **scratch home**, as
     for every measurement.
-  - No other measurement is running on the same throwaway, and nothing of the owner's is queued in it.
+  - No other measurement is running on the same throwaway, and nothing of the maintainer's is queued in it.
 
 - **Run:** the bridge's `measure` command with measurement `mqr`, thread = the throwaway id, and the yes switch
   (`Measure mqr <throwaway-thread-uuid>` with the yes, in the measurement session's own way of calling the bridge; one
@@ -93,7 +93,7 @@ beta.3) and goes to the owner. Agents never run this; the measurement session do
     that is not the row's (`queue_row_found` false while another queued row of ours exists, or in R2 no row at all); a
     delete not confirmed while the item is still queued, or confirmed while it is still queued, or an item that ran
     after its delete was confirmed (R4b's own messages included: `r4b_withdrawn` false while one is still queued);
-    the schema not listing the add, its parameters or the delete. Tell the owner; `SECOND_ROUTE` stays off.
+    the schema not listing the add, its parameters or the delete. Tell the maintainer; `SECOND_ROUTE` stays off.
   - **blocked** - nothing is concluded; the note says what to do and which steps are still to run ("still to run: R1
     and R3"): an add not accepted (check the conversation is a real one), an item not taken in time, who holds the
     conversation could not be read, the queue or the schema could not be read, core's backend did not take the route.
@@ -108,7 +108,7 @@ beta.3) and goes to the owner. Agents never run this; the measurement session do
 
 1. **Id.** The measurement id is `mqr` (add it to car-measure's `bridge.ps1` `$script:CarIds`, the main session's file).
    It takes one throwaway conversation (a single uuid), not a list.
-2. **The yes.** The probe's yes switch is the bridge's `may_spend`, given as the owner's yes (the bridge's
+2. **The yes.** The probe's yes switch is the bridge's `may_spend`, given as the maintainer's yes (the bridge's
    `-MaySpend -OwnerSaidYes` for `mqr`, which the main session allows beside `mr`); for `mqr` it means the throwaway's
    small turns, never a credit.
 3. **Steps.** Three runs, one per state: app closed (R2), app holding it idle (R1), app holding it with a long turn of
@@ -120,6 +120,6 @@ beta.3) and goes to the owner. Agents never run this; the measurement session do
    settle; R1 about two minutes; R3 about five.
 6. **Never.** No reset credit (that is `mr`); no password or sign-in; nothing typed into a terminal or an IDE; no
    completion by hand; no real conversation; no second measurement on the same throwaway while one runs; no run on the
-   real home without the owner's yes; the record is never edited.
-7. **After.** Commit `docs/evidence/live/measurement-mqr.json` on the measure branch; tell the owner the verdict in
-   Korean. A FAIL or a blocked that will not clear goes to the owner, with the note.
+   real home without the maintainer's yes; the record is never edited.
+7. **After.** Commit `docs/evidence/live/measurement-mqr.json` on the measure branch; tell the maintainer the verdict in
+   Korean. A FAIL or a blocked that will not clear goes to the maintainer, with the note.

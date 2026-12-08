@@ -55638,7 +55638,7 @@
   "id": "NU12a-hint-column-optional",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_codex_homes",
   "test": "HomeDiff.test_schema_variants",
@@ -56249,7 +56249,7 @@
   "id": "NU11-autocheck-on-route",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_codex_nu11",
   "test": "RouteAutocheckDiff.test_the_autocheck_and_discovery_on_the_route",
@@ -57599,7 +57599,7 @@
   "id": "NU11-route-log",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_codex_nu11",
   "test": "RouteLogDiff.test_the_engine_sentences",
@@ -57659,7 +57659,7 @@
   "id": "NU11-mqr-probe-methods",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_codex_nu11",
   "test": "RouteMqrMethodsDiff.test_the_probe_has_its_methods_row",
@@ -57685,7 +57685,7 @@
   "id": "NU11-mqr-probe",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_codex_nu11",
   "test": "RouteMqrVocabularyDiff.test_the_probe_is_a_measurement",
@@ -57705,7 +57705,7 @@
   "id": "NU11-route-ownreport",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_codex_nu11",
   "test": "RouteOwnReportDiff.test_the_own_report_places_the_route_lines",
@@ -74077,7 +74077,7 @@
   "id": "NU11-route-compatible",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_codex_nu11",
   "test": "RouteRuleDiff.test_the_route_rule",
@@ -74794,7 +74794,7 @@
   "id": "NU11-route-send",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_codex_nu11",
   "test": "RouteSendDiff.test_every_answer_to_the_add",
@@ -81591,7 +81591,7 @@
   "id": "NU11-route-helper",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_codex_nu11",
   "test": "RouteSendDiff.test_the_helper_reads_and_deletes",
@@ -82833,7 +82833,7 @@
   "id": "NU13-meaning-compatible-bridge-commands-a-huge-home",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_commands",
   "test": "DamagedDiff.test_a_huge_home",
@@ -82857,7 +82857,7 @@
   "id": "NU13-meaning-compatible-bridge-commands-no-home-and-no-state",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_commands",
   "test": "DamagedDiff.test_no_home_and_no_state",
@@ -82941,7 +82941,7 @@
   "id": "NU13-meaning-compatible-bridge-commands-older-watchers-states",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_commands",
   "test": "DamagedDiff.test_older_watchers_states",
@@ -83001,7 +83001,7 @@
   "id": "NU13-meaning-compatible-bridge-commands-settings-files",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_commands",
   "test": "DamagedDiff.test_settings_files",
@@ -83205,7 +83205,7 @@
   "id": "NU13-meaning-compatible-bridge-commands-states-of-other-schemas",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_commands",
   "test": "DamagedDiff.test_states_of_other_schemas",
@@ -83265,7 +83265,7 @@
   "id": "NU13-meaning-compatible-bridge-commands-states-that-cannot-be-opened",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_commands",
   "test": "DamagedDiff.test_states_that_cannot_be_opened",
@@ -83313,7 +83313,7 @@
   "id": "NU13-meaning-compatible-bridge-commands-the-one-shot-form",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_commands",
   "test": "EdgesDiff.test_the_one_shot_form",
@@ -83337,7 +83337,7 @@
   "id": "NU13-meaning-compatible-bridge-commands-every-golden-case",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_commands",
   "test": "GoldenCasesDiff.test_every_golden_case",
@@ -83373,7 +83373,7 @@
   "id": "NU13-meaning-compatible-bridge-commands-languages-and-environment",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_commands",
   "test": "WorldDiff.test_languages_and_environment",
@@ -83397,7 +83397,7 @@
   "id": "NU13-meaning-compatible-leaves-words-every-key-in-every-language",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_leaves_words",
   "test": "FormatDiff.test_every_key_in_every_language",
@@ -83673,7 +83673,7 @@
   "id": "NU13-meaning-compatible-mcp-pieces-and-pages",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_mcp",
   "test": "PanelDiff.test_pieces_and_pages",
@@ -86565,7 +86565,7 @@
   "id": "NU13-meaning-compatible-mcp-resource-read",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_mcp",
   "test": "PanelDiff.test_resource_read",
@@ -86673,7 +86673,7 @@
   "id": "NU13-status-local-bridge-acting-every-golden-case",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_acting",
   "test": "GoldenActsDiff.test_every_golden_case",
@@ -86714,7 +86714,7 @@
   "id": "NU13-status-local-bridge-acting-stand-ins-of-every-kind",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_bridge_acting",
   "test": "RegistryDiff.test_stand_ins_of_every_kind",
@@ -86771,7 +86771,7 @@
   "id": "NU13-status-local-mcp-long-stream",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_mcp",
   "test": "FramingDiff.test_long_stream",
@@ -86797,7 +86797,7 @@
   "id": "NU13-status-local-mcp-every-tool",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_mcp",
   "test": "GoldenMcpDiff.test_every_tool",
@@ -86851,7 +86851,7 @@
   "id": "NU13-status-local-mcp-arguments-of-every-shape",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_mcp",
   "test": "ToolsDiff.test_arguments_of_every_shape",
@@ -86878,7 +86878,7 @@
   "id": "NU13-status-local-mcp-compatibility-views",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_mcp",
   "test": "ToolsDiff.test_compatibility_views",
@@ -87100,7 +87100,7 @@
   "id": "NU13-status-local-mcp-homes-and-policies",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_mcp",
   "test": "ToolsDiff.test_homes_and_policies",
@@ -87247,7 +87247,7 @@
   "id": "NU13-status-local-mcp-watcher-states",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_mcp",
   "test": "ToolsDiff.test_watcher_states",
@@ -87424,7 +87424,7 @@
   "id": "NU11-route-report",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_codex_nu11",
   "test": "RouteReportDiff.test_the_report",
@@ -89992,7 +89992,7 @@
   "id": "NU13-meaning-compatible-leaves-words-catalogs",
   "source": {
    "file": "DECISIONS.md",
-   "text": "NU11-NU13 move into v0.6.27 (owner, 2026-12-04 ~05:10)"
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
   },
   "family": "diffs_leaves_words",
   "test": "CatalogsDiff.test_catalogs",
@@ -90560,7 +90560,7 @@
   "id": "acctmask-full-email-option-arming-b",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (owner, 2026-12-08 ~05:50)"
+   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (maintainer, 2026-12-08 ~05:50)"
   },
   "family": "diffs_advpolicy_arming",
   "test": "ArmingScenarioDiff.test_more_scenarios",
@@ -257152,7 +257152,7 @@
   "id": "acctmask-full-email-option-state",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (owner, 2026-12-08 ~05:50)"
+   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (maintainer, 2026-12-08 ~05:50)"
   },
   "family": "diffs_advpolicy_arming",
   "test": "ArmingScenarioDiff.test_over_the_real_state",
@@ -415454,7 +415454,7 @@
   "id": "acctmask-full-email-option-arming-a",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (owner, 2026-12-08 ~05:50)"
+   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (maintainer, 2026-12-08 ~05:50)"
   },
   "family": "diffs_advpolicy_arming",
   "test": "ArmingScenarioDiff.test_scenarios",
@@ -611550,7 +611550,7 @@
   "id": "acctmask-full-email-option-registry",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (owner, 2026-12-08 ~05:50)"
+   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (maintainer, 2026-12-08 ~05:50)"
   },
   "family": "diffs_advpolicy_words",
   "test": "RegistryDiff.test_registry",
@@ -861346,7 +861346,7 @@
   "id": "acctmask-full-email-page-keys",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (owner, 2026-12-08 ~05:50)"
+   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (maintainer, 2026-12-08 ~05:50)"
   },
   "family": "diffs_advpolicy_words",
   "test": "StatementDiff.test_statement",
@@ -863260,7 +863260,7 @@
   "id": "acctmask-saved-accounts-told-apart",
   "source": {
    "file": "DECISIONS.md",
-   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (owner, 2026-12-08 ~05:50)"
+   "text": "Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses (maintainer, 2026-12-08 ~05:50)"
   },
   "family": "diffs_advstore",
   "test": "LenientProfilesDiff.test_lenient",

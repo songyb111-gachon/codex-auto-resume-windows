@@ -69,7 +69,7 @@ class ScriptTests(unittest.TestCase):
 
 
 class MemoryRuleTests(unittest.TestCase):
-    """The owner's rule (2026-12-01): the Rust run's rise at most v0.6.26's rise on the same script + 1 MiB."""
+    """The maintainer's rule (2026-12-01): the Rust run's rise at most v0.6.26's rise on the same script + 1 MiB."""
 
     MIB = 1 << 20
 
