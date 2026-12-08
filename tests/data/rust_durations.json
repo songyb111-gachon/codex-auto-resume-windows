@@ -652,7 +652,8 @@
       "tests/test_workflow_pins.py": 0.0,
       "tests/test_workflow_privilege.py": 9.4,
       "tests/test_wrap_measure_cache.py": 32.6,
-      "tests/test_guibuild.py": 25.0
+      "tests/test_guibuild.py": 25.0,
+      "tests/test_window_modules.py": 5.0
     },
     "advanced": {
       "tests/test_add_remove.py": 31.1,
@@ -1305,7 +1306,8 @@
       "tests/test_workflow_pins.py": 0.0,
       "tests/test_workflow_privilege.py": 7.3,
       "tests/test_wrap_measure_cache.py": 17.8,
-      "tests/test_guibuild.py": 25.0
+      "tests/test_guibuild.py": 25.0,
+      "tests/test_window_modules.py": 5.0
     },
     "proxy": {
       "advanced/tests/test_advanced_account.py": 14.1,
