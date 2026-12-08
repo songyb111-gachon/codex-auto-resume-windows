@@ -981,16 +981,17 @@ fn t10_structure(c: &mut Checks) {
         found
     };
     c.check(
-        "T10 only transport.rs builds `codex queue --thread`",
-        holding("\"--thread\".to_owned()") == ["transport.rs"],
+        "T10 only transport/mod.rs builds `codex queue --thread`",
+        holding("\"--thread\".to_owned()") == ["transport/mod.rs"],
     );
     c.check(
-        "T10 only appserver.rs (the typed add) and schema.rs (the judging) name thread/queue/add",
-        holding("\"thread/queue/add\"") == ["appserver.rs", "schema.rs"],
+        "T10 only appserver/ (the typed add) and schema/mod.rs (the judging) name thread/queue/add",
+        holding("\"thread/queue/add\"")
+            == ["appserver/helper.rs", "appserver/mod.rs", "schema/mod.rs"],
     );
     c.check(
-        "T10 only schema.rs starts the schema child",
-        holding("\"generate-json-schema\"") == ["schema.rs"],
+        "T10 only schema/mod.rs starts the schema child",
+        holding("\"generate-json-schema\"") == ["schema/mod.rs"],
     );
     c.check(
         "T10 every child core starts goes through car-platform's starter (CREATE_NO_WINDOW)",
