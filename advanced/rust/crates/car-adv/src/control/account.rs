@@ -98,7 +98,12 @@ fn armed(runtime: &Runtime) -> bool {
 /// `offered(runtime)`: the capability on and MALR passed on the Codex in force - or, in the v0.6.27 beta.2 (seat nt-b,
 /// NARROW-TRY-DESIGN 2.7 AS, DECISIONS.md "The seven narrowed capabilities"), MALR not failed there ([`unmeasured`]).
 pub fn offered(runtime: &Runtime) -> bool {
-    armed(runtime) && (verdict(runtime, Measurement::Malr) == Some("pass") || unmeasured(runtime))
+    // D15 (seat d15f): `try: ... except Exception: return False` - a panic is that raise.
+    car_machine::caught::catch(|| {
+        armed(runtime)
+            && (verdict(runtime, Measurement::Malr) == Some("pass") || unmeasured(runtime))
+    })
+    .unwrap_or(false)
 }
 
 /// Seat nt-b (AS): whether the button is offered although MALR did not pass on the Codex in force - in a world that
@@ -124,7 +129,9 @@ pub fn unmeasured(runtime: &Runtime) -> bool {
 
 /// `failed(runtime)`: MALR failed.
 pub fn failed(runtime: &Runtime) -> bool {
-    verdict(runtime, Measurement::Malr) == Some("fail")
+    // D15 (seat d15f): `try: ... except Exception: return False`.
+    car_machine::caught::catch(|| verdict(runtime, Measurement::Malr) == Some("fail"))
+        .unwrap_or(false)
 }
 
 /// `_shown(found)`: {present, plan, kind, mask} - never the address.
@@ -196,9 +203,13 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
         address = field(&read, "email");
         shown_of(&read)
     };
-    let measured = verdict(runtime, Measurement::Malr) == Some("pass");
-    let tried = !measured && armed(runtime) && unmeasured(runtime);
-    let button = armed(runtime) && (measured || tried);
+    // D15 (seat d15f): the button is v0.6.26's `offered(runtime)`, whose `except Exception: return False` offers none.
+    let (tried, button) = car_machine::caught::catch(|| {
+        let measured = verdict(runtime, Measurement::Malr) == Some("pass");
+        let tried = !measured && armed(runtime) && unmeasured(runtime);
+        (tried, armed(runtime) && (measured || tried))
+    })
+    .unwrap_or((false, false));
     let mut found = Map::new();
     found.insert(Str::new("done"), Value::Bool(true));
     found.insert(Str::new("refusal"), Value::Null);
@@ -244,7 +255,10 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
 fn count(shared: &std::sync::Weak<crate::runtime::Shared>, code: &str) {
     if let Some(shared) = shared.upgrade() {
         shared.enter(|runtime| {
-            let _ = super::resets::call(runtime, "counted", &[text(CAPABILITY), text(code)], &[]);
+            // D15 (seat d15f): `try: runtime.state.counted(...) except Exception: pass`.
+            let _ = car_machine::caught::catch(|| {
+                super::resets::call(runtime, "counted", &[text(CAPABILITY), text(code)], &[])
+            });
         });
     }
 }
@@ -308,7 +322,8 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
         }
         count(&me, counted(outcome));
     });
-    if !(world.spawn)(job) {
+    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    if !car_machine::caught::catch(|| (world.spawn)(job)).unwrap_or(false) {
         held().switches.insert(home, FAILED.into());
         return Ok(refusal(Refusal::StateUnavailable));
     }
@@ -409,7 +424,8 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
         }
         count(&me, restart_counted(outcome));
     });
-    if !(world.spawn)(job) {
+    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    if !car_machine::caught::catch(|| (world.spawn)(job)).unwrap_or(false) {
         held().restarts.insert(home, restarts::FAILED.into());
         return Ok(refusal(Refusal::StateUnavailable));
     }

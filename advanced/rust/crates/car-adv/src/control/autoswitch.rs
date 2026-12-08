@@ -173,7 +173,11 @@ pub fn view(
     };
     let standing = kept_standing(runtime);
     let word = if standing {
-        text(usable(codex_home(runtime)))
+        // D15 (seat d15f): `try: word = authfile.usable(... _codex_home(runtime)) except Exception: word = UNREADABLE`.
+        text(
+            car_machine::caught::catch(|| usable(codex_home(runtime)))
+                .unwrap_or(authfile::UNREADABLE),
+        )
     } else {
         Value::Null
     };
@@ -502,7 +506,8 @@ pub fn read(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
             reading.state = ended;
         }
     });
-    if !(crate::surfaces::world().spawn)(job) {
+    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
         if let Some(reading) = hold().reading.get_mut(&home) {
             reading.state = Some(UNKNOWN.to_owned());
         }
@@ -630,7 +635,8 @@ pub fn add(runtime: &Runtime) -> Result<Value> {
             .adding
             .insert(adding, (if added { ADDED } else { NOT_ADDED }).to_owned());
     });
-    if !(crate::surfaces::world().spawn)(job) {
+    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
         hold().adding.insert(home, NOT_ADDED.to_owned());
         return Ok(refusal(Refusal::StateUnavailable));
     }
@@ -664,7 +670,14 @@ pub fn save(runtime: &Runtime) -> Result<Value> {
 pub fn delete(runtime: &Runtime, argument: &Value) -> Result<Value> {
     let store = saved(&runtime.paths);
     let all = matches!(field(argument, "all"), Value::Bool(true));
-    let codex = if all { codex_home(runtime).ok() } else { None };
+    // D15 (seat d15f): `try: codex_home = _codex_home(runtime) except Exception: codex_home = None`.
+    let codex = if all {
+        car_machine::caught::catch(|| codex_home(runtime).ok())
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
     let profile_id = field(argument, "id");
     let outcome = store.locked(LOCK_SECONDS, || {
         if all {
@@ -819,7 +832,8 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
             .switching
             .insert(switching_home, (outcome.to_owned(), kept_mask));
     });
-    if !(crate::surfaces::world().spawn)(job) {
+    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
         hold().switching.remove(&home);
         return Ok(refusal(Refusal::StateUnavailable));
     }
