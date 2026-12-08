@@ -64,6 +64,6 @@ windows = { version = "0.62", features = [
 # car-machine and the harness.
 serde_json = { version = "1", default-features = false, features = ["std"] }
 
-# The advanced courier's SMTP TLS (`tls`, seat S7.3b; the owner's Q4 (a)): the system's Schannel through the `schannel`
+# The advanced courier's SMTP TLS (`tls`, seat S7.3b; the maintainer's Q4 (a)): the system's Schannel through the `schannel`
 # crate (MIT), never TLS written by hand. Only the advanced edition calls it; the standard binaries link none of it.
 schannel = "0.1.26"

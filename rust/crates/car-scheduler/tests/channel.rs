@@ -575,7 +575,7 @@ fn withdrawn(reason: &str, shown: &str, back: bool) -> Core {
     core
 }
 
-/// DECISIONS.md "GFR-1's rule goes core-wide (owner, 2026-12-02 ~04:10)": every family of withdrawal - the releasable ones
+/// DECISIONS.md "GFR-1's rule goes core-wide (maintainer, 2026-12-02 ~04:10)": every family of withdrawal - the releasable ones
 /// (a Pause, Observe only, a window ended, queue_for_open's / other_sessions' not_delivered_on_open, the Goal try's
 /// channel_not_taken) and the settled ones (cancel, superseded, expired) - whose item comes back is deleted again and
 /// ends `submission_unknown` / `withdraw_unconfirmed`, never released, never sent again (v0.6.26 kept the window from

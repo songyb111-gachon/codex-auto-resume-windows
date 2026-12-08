@@ -1,6 +1,6 @@
 //! Rust twin of tests/test_usage_surfaces.py PopupTests
 //! `test_the_watchers_own_reading_stays_where_it_is_newer_or_there_is_no_meter`'s `assertIs` (seat amend,
-//! tests/tag_amendments.json class W-d; DECISIONS.md "Two owner answers", 2026-12-01). The tag test holds that the
+//! tests/tag_amendments.json class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01). The tag test holds that the
 //! popup's newest reading IS the watcher's own reading object where it is newer or there is no meter: handed on as it
 //! is, never rebuilt in core's window shape. Across the pipe an object has no identity; here the reading carries a field
 //! core's shape does not have and must come back whole, field for field.

@@ -1265,7 +1265,7 @@ fn autostart_line(app: &App) -> (bool, String) {
 /// Which part of a sign-in value's command line is missing, in the words the health check says, or None: its program
 /// and the script (or folder) after the program's options, the first missing one named. A Rust installation's value
 /// names its watcher host and its home (`host_command`), not an interpreter and a launcher, so a person reads which of
-/// those is missing (owner 2026-12-05, seat pyword); a Python version's value keeps the reference's words.
+/// those is missing (maintainer 2026-12-05, seat pyword); a Python version's value keeps the reference's words.
 fn autostart_missing(argv: &[String], exists: &dyn Fn(&str) -> bool) -> Option<&'static str> {
     let script = car_platform::cmdline::script_index(argv);
     let mut parts: Vec<&String> = argv.iter().take(1).collect();
@@ -2299,7 +2299,7 @@ mod autostart_missing_tests {
     }
 
     /// A Rust installation's sign-in value names its watcher host and its home: the health check says which of those
-    /// is missing, never an interpreter or a launcher the installation does not have (owner 2026-12-05, seat pyword).
+    /// is missing, never an interpreter or a launcher the installation does not have (maintainer 2026-12-05, seat pyword).
     #[test]
     fn a_rust_value_names_its_program_and_its_home_folder() {
         let value = words(&["C:/h/app/bin/CodexAutoResume.exe", "--home", "C:/h", "run"]);

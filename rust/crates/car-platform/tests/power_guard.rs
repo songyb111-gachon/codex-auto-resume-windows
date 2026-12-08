@@ -40,7 +40,7 @@ fn the_variable_refuses_every_power_action() {
 
 const SHOWN: &str = "the_variable_shows_every_action_as_not_available";
 
-/// O4 (owner 2026-11-28): while the variable is set the product offers no power action and says why; without it
+/// O4 (maintainer 2026-11-28): while the variable is set the product offers no power action and says why; without it
 /// `available_here` is Windows' answer (`available`, read only: a token and the power capabilities).
 #[test]
 fn the_variable_shows_every_action_as_not_available() {

@@ -1,5 +1,5 @@
 //! The machine seat amend2's car-bin twins run the command line on, in process (tests/tag_amendments.json, class W-d;
-//! DECISIONS.md "Two owner answers", 2026-12-01): the tag tests patch what the command line asks (`App.watcher_running`,
+//! DECISIONS.md "Two maintainer answers", 2026-12-01): the tag tests patch what the command line asks (`App.watcher_running`,
 //! `windows.install_in_progress`, `edition.plug`, `startup._winreg`, `shortcut.uninstall`, `notifier.deliver`, ...),
 //! which car-core-stub cannot see. Here the same questions are asked of a host and an outside of the twin's own:
 //! [`Knobs`] answers as SystemHost does (files, the registry, the store, the clock), except where a twin sets a knob,

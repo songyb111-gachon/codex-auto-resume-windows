@@ -1,9 +1,9 @@
-//! Seat S7.4: `measure.py` - the measurement harness: what the owner runs by hand to find whether a capability can
+//! Seat S7.4: `measure.py` - the measurement harness: what the maintainer runs by hand to find whether a capability can
 //! work on the Codex in force, one content-free record per run ([`crate::evidence`]).
 //!
 //! Nothing here runs unless a person asks for it, and every external effect is a seam the caller hands in: the
 //! session factory, the launcher, the engine's CLI, the Desktop's IPC look, the named hands, the clock and the random
-//! ids. A seat proves it only over the tests' fakes (the owner's Q2 (a)); no seat ever runs it for real.
+//! ids. A seat proves it only over the tests' fakes (the maintainer's Q2 (a)); no seat ever runs it for real.
 //!
 //! The Python exceptions a probe lets out are [`Raised`]: what `probe()` turns into a verdict (an `AdapterError`, an
 //! `EvidenceUnavailable`, a `SessionRefused`) and what `run()` lets out (anything else, by class).

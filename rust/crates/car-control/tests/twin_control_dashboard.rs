@@ -1,5 +1,5 @@
 //! Rust twin of tests/test_control.py BridgeTests `test_a_dashboard_part_that_fails_costs_only_that_part` (seat amend,
-//! tests/tag_amendments.json class W-d; DECISIONS.md "Two owner answers", 2026-12-01). The tag test makes `Store.history`
+//! tests/tag_amendments.json class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01). The tag test makes `Store.history`
 //! raise a StoreError whose text is the home's path, a Python patch no Rust store can see; it expects the Overview ok
 //! with the status, the pending list and the week, the history alone `history_error` with the generic words, and no
 //! path anywhere. No stored value fails the history alone on the Rust store: what the history reads, the pending list or

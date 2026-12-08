@@ -566,7 +566,7 @@ pub fn settle<H: Host>(host: &mut H, row: &Row) -> Py<()> {
         for item in &queued {
             delete(host, &thread, get(item, "id"));
         }
-        // v0.6.27 beta (seat GF2, REVIEW-gf GFR-1; DECISIONS.md "GFR-1's rule goes core-wide (owner, 2026-12-02 ~04:10)"):
+        // v0.6.27 beta (seat GF2, REVIEW-gf GFR-1; DECISIONS.md "GFR-1's rule goes core-wide (maintainer, 2026-12-02 ~04:10)"):
         // an item that came back after Codex said it was deleted is never released - the window below counts from the
         // FIRST delete, so a release could follow the second by seconds and two continuations run. Every withdrawn row
         // (a Pause, Observe only, a window ended, queue_for_open, other_sessions, the Goal try's take-back) ends unknown,

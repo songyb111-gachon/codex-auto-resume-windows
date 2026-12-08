@@ -10,7 +10,7 @@
 //! | [`SystemLive::hands`] | `live_hands`: open_link, power, wake_after, scratch_cli, anchor_request, stop_hook, steer_ipc, m4_hook_note, profile_read, account_swap, auto_check |
 //! | [`SystemLive::restart`] | `live_hands`' `codex_restart` (MALR) |
 //!
-//! A measurement is a person's (the owner's Q2): nothing here is run by a seat or a test. Every hand reaches this PC
+//! A measurement is a person's (the maintainer's Q2): nothing here is run by a seat or a test. Every hand reaches this PC
 //! (the engine, Windows' power settings, a wake timer, the Desktop's pipe, the person's Codex home), so the tests
 //! prove the pure parts only - what a hand makes of what Windows or the engine answered ([`wake_after_with`],
 //! [`power_look_with`], [`facts_value`], [`finished_value`], [`stdout_text`], [`hook_notes`], [`raised_of`]) - over

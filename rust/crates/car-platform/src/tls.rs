@@ -1,5 +1,5 @@
 //! The advanced courier's TLS over a socket of its own (seat S7.3b): SMTP on 465 (TLS from the start) and 587
-//! (STARTTLS), which WinHTTP cannot do. The owner's Q4 (a): the `schannel` crate (MIT), the system's own TLS - never
+//! (STARTTLS), which WinHTTP cannot do. The maintainer's Q4 (a): the `schannel` crate (MIT), the system's own TLS - never
 //! written by hand.
 //!
 //! A client session only: the server's certificate checked against the system's store and its name against `host`

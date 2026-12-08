@@ -1,5 +1,5 @@
 //! Rust twins of what seat amend2 dropped from tests/test_downgrade.py on the Rust core (tests/tag_amendments.json class
-//! W-d; DECISIONS.md "Two owner answers", 2026-12-01). ConvertedStateUnderTheInstallLockTests holds an install lock of
+//! W-d; DECISIONS.md "Two maintainer answers", 2026-12-01). ConvertedStateUnderTheInstallLockTests holds an install lock of
 //! its own name (`homelock.INSTALL_LOCK` patched, so the real installer's is never touched) and catches the cancel's
 //! notice at `notifier.deliver`: car-core-stub sees neither - it reads the real lock's name, and its toast is refused and
 //! counted by the toast guard. Here car-bin's command line runs in process with the install-lock question answered as

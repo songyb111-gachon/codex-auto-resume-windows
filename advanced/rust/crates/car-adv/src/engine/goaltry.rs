@@ -8,7 +8,7 @@
 //!   P14 (`goal.rs`'s `moved`, E5-E8), and P5's "one try per interruption" (condition 3). Dropped at its record's end or
 //!   after [`ENTRY_LIFE_SECONDS`].
 //! * `engines[]`, a record of results: per engine how many tries worked, did not or could not be confirmed, and the last
-//!   one - for the statement, Diagnostics and the export only. Nothing reads it to decide anything (the owner's Q1, "try
+//!   one - for the statement, Diagnostics and the export only. Nothing reads it to decide anything (the maintainer's Q1, "try
 //!   again every time"): an engine with forty "did not" is asked exactly what one with none is.
 //!
 //! Content-free: an entry's `key` is a digest of the interruption id, its `goal` a digest of the goal id; no conversation,
@@ -24,7 +24,7 @@ use car_machine::json::{Map, Value};
 pub const FILE: &str = "goaltries.json";
 /// What the file says it is.
 pub const FORMAT: &str = "car-goal-tries/1";
-/// How long Codex has to take the item before it is taken back (the owner's Q2: 150 s, not M2b's 60 s).
+/// How long Codex has to take the item before it is taken back (the maintainer's Q2: 150 s, not M2b's 60 s).
 pub const WINDOW_SECONDS: f64 = 150.0;
 /// An entry's life: core's `unknown_reconcile_window_seconds`.
 pub const ENTRY_LIFE_SECONDS: f64 = 86_400.0;
@@ -35,7 +35,7 @@ pub const ENGINES_LIMIT: usize = 8;
 pub const IN_FLIGHT_LIMIT: usize = 16;
 /// At most this many entries in all: the tries in flight and the interruptions that fell back. Past it the fallen-back
 /// entries go first, oldest first; one in flight goes only when nothing else can (never, while P5 keeps to
-/// [`IN_FLIGHT_LIMIT`]) - so a try in flight is always taken back, and the owner's Q3 (no P3 hold after a take-back)
+/// [`IN_FLIGHT_LIMIT`]) - so a try in flight is always taken back, and the maintainer's Q3 (no P3 hold after a take-back)
 /// holds for as many fallen-back interruptions as a whole account's limit can bring at once.
 pub const PENDING_LIMIT: usize = 2 * IN_FLIGHT_LIMIT;
 /// A file larger than this is read as damaged.

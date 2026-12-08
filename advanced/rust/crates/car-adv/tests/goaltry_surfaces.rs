@@ -325,7 +325,7 @@ fn an_unmeasured_engine_warns_of_m2b_as_a_part_and_says_it_was_not_tried_yet() {
     assert_eq!(get(&item, "tried"), Some(&tried(ENGINE, [0, 0, 0], None)));
     assert_eq!(words(get(&item, "measurements")), vec!["m2b", "m2"]);
     assert_eq!(words(get(&item, "warnings")), vec!["unmeasured"]);
-    // The revision stays the tag's (the owner's Q4): a person who turned it on keeps it on.
+    // The revision stays the tag's (the maintainer's Q4): a person who turned it on keeps it on.
     assert_eq!(get(&said, "revision"), Some(&Value::from(2_i64)));
     let _ = std::fs::remove_dir_all(&base);
 }

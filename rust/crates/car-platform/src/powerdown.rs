@@ -74,7 +74,7 @@ pub fn refuses() -> bool {
 /// The reason [`available_here`] gives while [`NO_POWER_ACTION`] is set (O4).
 pub const TURNED_OFF: &str = "no_power_action";
 
-/// O4 (the owner's answer of 2026-11-28, an intended difference from v0.6.26, which had no such switch): whether
+/// O4 (the maintainer's answer of 2026-11-28, an intended difference from v0.6.26, which had no such switch): whether
 /// [`NO_POWER_ACTION`] is set in this process's environment, so `act` never acts.
 pub fn turned_off() -> bool {
     std::env::var_os(NO_POWER_ACTION).is_some()

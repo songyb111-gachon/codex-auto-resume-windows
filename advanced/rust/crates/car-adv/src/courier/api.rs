@@ -1,7 +1,7 @@
 //! `courier/api.py` (seat S7.3b): the loopback API and web view (local_api) - the one listening socket of this product,
 //! in the resident courier alone and only while local_api stands on.
 //!
-//! The owner's Q5 (a): a small HTTP/1.1 server on `std::net`, equal to the tag's `http.server` subclass for every request
+//! The maintainer's Q5 (a): a small HTTP/1.1 server on `std::net`, equal to the tag's `http.server` subclass for every request
 //! the Gate can see. It binds 127.0.0.1 and the port chosen (every network only while local_api_lan stands on too).
 //! Every route is in [`ROUTES`]. Each request, in this order: closed for five minutes to a client after LOCK_AFTER wrong
 //! tokens from it in LOCK_WINDOW seconds (503); exactly one Host header naming this server (421); an unknown path 404,

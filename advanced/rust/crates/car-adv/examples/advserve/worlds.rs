@@ -1,4 +1,4 @@
-//! The worlds of the shipped codes (owner Q3 (c), completion part 1): what a code made by car-adv's own `make` reads of
+//! The worlds of the shipped codes (maintainer Q3 (c), completion part 1): what a code made by car-adv's own `make` reads of
 //! the outside world - Codex's home and files, the app's channel, the backend and its sessions, the settings' locale -
 //! asked back of the test, each seam by its name (`{"ask": "world", "capability", "seam", "args"}`). The test answers
 //! with the reference's own function for it at the time of the ask (tests/rustdiff/advproxy/worlds.py), so what a test

@@ -13,7 +13,7 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
-# An advisory is listed here only with the owner's reason beside it. None yet.
+# An advisory is listed here only with the maintainer's reason beside it. None yet.
 ignore = []
 
 [licenses]
