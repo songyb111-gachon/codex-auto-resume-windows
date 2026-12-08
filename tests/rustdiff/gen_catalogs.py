@@ -5,14 +5,15 @@
 The Rust workspace builds from an archive of `rust/` alone (the edition rebuild check), so the catalogs it speaks
 are copies of this checkout's `src/codex_auto_resume/locales/` (LF; the Python catalogs are the canonical ones, the
 words seat's text). They are the reference tag's catalogs except for `AMENDED`: the nine values the beta adds or
-extends (NU13's "Worked here", NU11's "Send route", the Compatible meaning's one sentence). `--check` fails when a
-copy is not the checkout's file, and when a checkout catalog differs from the tag's anywhere else - in a key, in a
-value, in the order of the keys - so a catalog that moves past the amendment stays a finding. The words diff
-(diffs_leaves_words.py) compares what Rust embeds with the tag's files; its only differences are these nine values,
-named in intended.json (NU13-meaning-compatible). One sentence more differs from the checkout's catalogs
-(NOPY below): the copies drop the first-run hint's Python clause, the checkout's src/ keeps the tag's. And a key
-car-words' beta.rs lays in (its TRANSLATED words, the Python catalogs holding the same key at the same place) is left
-out of the copies: beta.rs carries it, as it did before the nine amended values came into the copies.
+extends (NU13's "Worked here", NU11's "Send route", the Compatible meaning's one sentence) and the four words the
+v0.6.27 betas kept in car-words' beta.rs until seat catjson moved them into the catalogs (`MOVED`; the maintainer,
+2026-12-09: one source per language, the JSON catalogs). `--check` fails when a copy is not the checkout's file, and
+when a checkout catalog differs from the tag's anywhere else - in a key, in a value, in the order of the keys - so a
+catalog that moves past the amendment stays a finding. The words diff (diffs_leaves_words.py) compares what Rust embeds
+with the tag's files; its only differences are these values, named in intended.json (NU13-meaning-compatible,
+catjson-moved-words). One sentence more differs from the checkout's catalogs (NOPY below): the copies drop the
+first-run hint's Python clause, the checkout's src/ keeps the tag's. Every other key and text of a copy is the
+checkout's, in the same place (tests/test_catalog_copies.py).
 """
 from __future__ import annotations
 
@@ -27,32 +28,17 @@ LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 # The keys the beta adds to every catalog, and the one it extends (NU11-13-DESIGN 1.8 and 3.4).
 AMENDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning", "compat.route",
            "compat.route.queue", "compat.route.app_server", "compat.route.meaning", "compat.meaning.COMPATIBLE")
-
-
-BETA = ROOT / "rust" / "crates" / "car-words" / "src" / "beta.rs"
-
-
-def laid_in() -> list[str]:
-    """The keys car-words' beta.rs lays into the catalogs itself (`TRANSLATED`'s `key: "..."`)."""
-    import re
-    text = BETA.read_text(encoding="utf-8")
-    return re.findall(r'^\s+key: "([^"]+)",$', text[text.index("pub const TRANSLATED"):], re.M)
-
-
-def without_laid_in(name: str, data: bytes) -> bytes:
-    """The checkout's catalog text without the lines of the keys beta.rs lays in, and nothing else changed."""
-    text = data.decode("utf-8")
-    for key in laid_in():
-        line = '  "%s": %s,\n' % (key, json.dumps(json.loads(text)[key], ensure_ascii=False))
-        if text.count(line) != 1:
-            raise SystemExit("%s: %s is not one line gen_catalogs knows" % (name, key))
-        text = text.replace(line, "")
-    return text.encode("utf-8")
+# The words the v0.6.27 betas had kept in car-words' beta.rs (O4's turned-off power line, P23's taken-back reason, NU5's
+# unknown-label lines), moved into every catalog by seat catjson, each right after the last key of its family
+# (power.unavailable.no_power_action where beta.rs laid it into the Dashboard's strings). Amended keys as NU13's are.
+MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
+         "selfcheck.unknown_label.pointer")
+AMENDED += MOVED
 
 
 def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:
     """What differs between the checkout's catalog and the tag's beside AMENDED: nothing, when the catalog is the tag's
-    with those nine values added or changed in place."""
+    with those values added or changed in place."""
     ours, theirs = json.loads(wanted.decode("utf-8")), json.loads(tagged.decode("utf-8"))
     found = ["%s lacks the amended key %s" % (name, key) for key in AMENDED if key not in ours]
     kept = {key: value for key, value in ours.items() if key not in AMENDED}
@@ -122,7 +108,7 @@ def main(argv=None) -> int:
             print("%s is not in this checkout's locales" % each.name)
             status = 1
             continue
-        checkout = without_laid_in(each.name, ours.read_bytes().replace(b"\r\n", b"\n"))
+        checkout = ours.read_bytes().replace(b"\r\n", b"\n")
         wanted = with_nopy(each.stem, checkout)
         path = TARGET / each.name
         if args.write:

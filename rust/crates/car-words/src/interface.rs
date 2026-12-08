@@ -30,11 +30,10 @@ pub fn language(environ: Environ, windows: &dyn Fn() -> Vec<String>) -> &'static
     resolve(None, environ, windows)
 }
 
-/// `catalog(environ)`: the strings for the language this machine resolves to, with the beta's translated words laid in
-/// (`beta::lay_in`; from the v0.6.27 betas, an intended difference).
+/// `catalog(environ)`: the strings for the language this machine resolves to. The words the v0.6.27 betas added are keys
+/// of the catalogs since seat catjson (`crate::beta`), so they come with the rest, in the catalog's order - no word is laid
+/// in here any more. A beta key a language's catalog lacks (an untranslated one; none now) is the English sentence, as
+/// every key a catalog lacks is ([`l10n::catalog`]).
 pub fn catalog(environ: Environ, windows: &dyn Fn() -> Vec<String>) -> Catalog {
-    let locale = language(environ, windows);
-    let mut found = l10n::catalog(locale);
-    crate::beta::lay_in(locale, &mut found);
-    found
+    l10n::catalog(language(environ, windows))
 }

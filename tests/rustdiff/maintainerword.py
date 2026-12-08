@@ -38,3 +38,24 @@ def reworded(name: str, text: str) -> str:
             raise AssertionError("maintainerword: %s holds %r %d times, not %d" % (name, old, found, times))
         text = text.replace(old, new)
     return text
+
+
+PANEL = ("src/codex_auto_resume/mcp/assets/panel.css", "src/codex_auto_resume/mcp/assets/panel.js")
+
+
+def approve(data):
+    """The reference's answer (bytes or text) with each of the panel's tag phrases (PANEL's WORDING) replaced by the
+    checkout's wherever it stands - a piece, a page, a stream, as text or as JSON escapes it (seat catjson: the panel
+    diffs carry the CSS and JS inside their pages and their resources/read streams, which `reworded`'s whole-file
+    comparison does not reach). Nothing else of the answer changes; a phrase that is not there is no phrase to change."""
+    import json
+    raw = isinstance(data, (bytes, bytearray))
+    text = bytes(data).decode("utf-8", "surrogateescape") if raw else data
+    for name in PANEL:
+        for old, new, _times in WORDING[name]:
+            for level in range(4):
+                was, now = old, new
+                for _ in range(level):
+                    was, now = json.dumps(was)[1:-1], json.dumps(now)[1:-1]
+                text = text.replace(was, now)
+    return text.encode("utf-8", "surrogateescape") if raw else text

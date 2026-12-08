@@ -120,8 +120,9 @@ def ask_reference(home: Path, world: dict, stdin: bytes):
                  if (folder / "calls.json").is_file() else None)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    # the first-run hint read through nopy's entry, as bridgeworld.ask_reference reads the bridge's (the panel's catalog)
-    return done.returncode, nopy.approve(done.stdout, "mcp"), done.stderr, calls
+    # the first-run hint read through nopy's entry, as bridgeworld.ask_reference reads the bridge's (the panel's catalog);
+    # the panel's CSS and JS comments through maintainerword's (the resources/read streams carry them)
+    return done.returncode, maintainerword.approve(nopy.approve(done.stdout, "mcp")), done.stderr, calls
 
 
 def absent_view() -> dict:
@@ -586,8 +587,9 @@ class PanelDiff(McpBase):
                                                                     "pages": pages}), encoding="utf-8")
                     done = reference.run(PANEL_SCRIPT, spec_dir / "spec.json", profile=spec_dir)
                     self.assertEqual(done.returncode, 0, done.stderr[-3000:].decode("utf-8", "replace"))
-                    # the pages carry the catalog: its first-run hint read through nopy's entry
-                    expected = json.loads(nopy.approve(done.stdout, "panel").decode("utf-8"))
+                    # the pages carry the catalog: its first-run hint read through nopy's entry; the style, the script and
+                    # the pages carry the panel's CSS and JS: their comments read through maintainerword's words
+                    expected = json.loads(maintainerword.approve(nopy.approve(done.stdout, "panel")).decode("utf-8"))
                     _, line = self.harness.call("mcp.panel", world=full, preference=preference, pages=pages)
                     reply = json.loads(line.decode("utf-8"))["reply"]
                     self.assertTrue(reply.get("ok"), line[:500])

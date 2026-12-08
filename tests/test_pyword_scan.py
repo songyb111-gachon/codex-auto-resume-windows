@@ -194,13 +194,9 @@ class CatalogScanTests(unittest.TestCase):
     def test_the_rust_words_are_the_pythons_copies_but_for_the_hint_without_python(self):
         """car-words' catalogs are copies of the standard ones (tests/rustdiff/diffs_leaves_words.py) in everything but
         two kinds of key. `msg.not_installed_hint` says the same without its Python clause (nopy:
-        tests/rustdiff/gen_catalogs.py NOPY, the intended entry nopy-not-installed-hint). A beta's TRANSLATED word
-        (car-words src/beta.rs): the Python's catalogs carry it and car-words' stay the tag's, so it is left out here once
-        and must be in every Python catalog (test_gui_power_turned_off holds its words to beta.rs's)."""
-        beta = (ROOT / "rust" / "crates" / "car-words" / "src" / "beta.rs").read_text(encoding="utf-8")
-        block = beta[beta.index("pub const TRANSLATED"):]
-        translated = set(re.findall(r'^\s*key: "([^"]+)",', block[:block.index("\n];")], re.M))
-        self.assertTrue(translated, "beta.rs names no TRANSLATED key")
+        tests/rustdiff/gen_catalogs.py NOPY, the intended entry nopy-not-installed-hint). The betas' words that car-words'
+        beta.rs held are keys of both since seat catjson, so nothing else is left out (tests/test_catalog_copies.py holds
+        the two equal in order too)."""
         found = catalogs()
         for locale, catalog in found["src/codex_auto_resume/locales"].items():
             with self.subTest(locale):
@@ -208,9 +204,7 @@ class CatalogScanTests(unittest.TestCase):
                 for key in REFERENCE_ONLY_KEYS:
                     self.assertNotEqual(copy.pop(key), catalog[key], "the copy still says what the tag says")
                     self.assertTrue(catalog[key])
-                self.assertLessEqual(translated, set(catalog))
-                rest = {key: value for key, value in catalog.items()
-                        if key not in translated and key not in REFERENCE_ONLY_KEYS}
+                rest = {key: value for key, value in catalog.items() if key not in REFERENCE_ONLY_KEYS}
                 self.assertEqual(rest, copy)
 
     def test_the_rust_hint_names_no_python_in_any_language_and_is_the_generators(self):

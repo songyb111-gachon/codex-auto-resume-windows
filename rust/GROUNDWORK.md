@@ -22358,3 +22358,63 @@ test_advanced_rust_placement's PLACED (each new car-adv flat file, beside its pa
   several files. test_rust_structure's four I15 tests stay red on it until then.
 * MQR's add could go through `Engine::dispatch_measurement` as m2b-try does (then UNDISPATCHED_BY_DESIGN empties) - a
   product change to the probe, not a move.
+
+## Seat catjson: one source per language, the JSON catalogs - car-words' beta.rs words moved into both (branch `car-v0627-catjson`, from `d89f8a31a`, 2026-12-09)
+
+DECISIONS "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)". The brief spoke of 24
+keys; beta.rs held four. EN/OWN (English and the Dashboard's own spelling, laid into the bridge's `strings` by
+`lay_in`): `reason.channel_not_taken`, `selfcheck.unknown_label`, `selfcheck.unknown_label.pointer`. TRANSLATED:
+`power.unavailable.no_power_action`, which the Python catalogs already had and the Rust copies lacked.
+
+### What moved where
+
+* Every language's catalog, `src/codex_auto_resume/locales` and `rust/crates/car-words/locales`, in the same place and
+  words: `reason.channel_not_taken` after `reason.usage_limit`; the two `selfcheck.unknown_label*` after
+  `selfcheck.unpaired_after_update`; the power line after
+  `power.unavailable.privilege` (as Python had it). `build/l10n/*.basis.json` marks the three in 21 locales.
+* `beta.rs` keeps only `label_text` (the unknown-label line), read through `l10n::text`; its module doc says an
+  untranslated key falls back to English. `interface::catalog` is `l10n::catalog` and nothing else; `lay_in` is gone.
+* No key belongs to the advanced catalog: core reads all four (car-words, car-control, car-surface, the advanced
+  pointer). The advanced `page.timeline.channel_not_taken` was already core's sentence; test_gui_timeline_reason now
+  holds that in every language.
+* b3w's mechanism, extended rather than doubled: `gen_catalogs.MOVED` (in `AMENDED`), `nu13.MOVED` (explain counts
+  `moved_words`, settle judges them under `<label> [catjson]`), intended.json `catjson-moved-words-*` (13 entries), and
+  `tests/tag_amendments.json` decision `catjson` for `tests/golden/bridge/strings.json` (regenerated, +3 keys).
+
+### Proof that no shown word changed
+
+`examples/words_table.rs` + `tests/rustdiff/words_table.py` dump every word car-words shows (every key through
+`l10n::text`, the bridge's `strings`, the unknown-label lines) before and after. 22 locales: text 1362/1362 the same,
+label 4/4 the same, strings 1359 -> 1362 - the three EN/OWN keys, which the Dashboard's strings now carry from the
+catalog with the words `lay_in` gave them (the intended difference). `tests/test_catalog_copies.py` holds both catalogs
+equal in keys, order and text, both ways (the nopy first-run hint the one exception).
+
+### Reds found on the way (red before this seat)
+
+* diffs_auditleft O4WordsDiff, 22 locales: NU13's keys were never taken out; it now uses nu13 and settles, with the
+  entry `NU13-meaning-compatible-auditleft-the-strings-answer-in-every-language`.
+* PanelDiff (16): the reference's panel.css/panel.js comments carry the tag-era words maintainerword rewrote;
+  `maintainerword.approve` reads the reference side through them.
+
+### Runs
+
+Language set (typeface, language_faces, l10n, locale, words_fit, pyword_scan, catalog_copies, glyph_coverage,
+unread_keys_removed): 122 OK, none red, no word fixed. test_gui_power_turned_off 6, test_gui_timeline_reason 8 (both
+under gui_lock), test_tag_amendments + test_wire_goldens 31, advanced korean_words + registry 67: OK. rustdiff
+intended/leaves_words/auditleft/engine_channel 14 OK, 0 DIFFER; gen_catalogs and gen_vocab `--check` 0.
+
+Cargo, both workspaces under the seat's CAR_NO_REAL_* guards: fmt 0 and build 0 in each; test 1053 passed, 15 failed,
+6 ignored, none in a crate this branch touched (car-words 11+3 OK). Eleven are the guards' own refusals (car-platform
+registry_override, toast_guard, credman, detached, inherit x2, listed x2; car-control launch_detached x2 and
+twin_start_route; car-watcher api's refused start), and three are the base's: car-harness ratchet (car-bin/car-codex
+TypeError and Py<, car-platform/car-store/car-watcher unsafe, car-adv Raised past the baseline), car-platform golden
+`only_the_starter_makes_a_command` (car-host abi.rs), car-adv nu11p_mqr (measure_try_tests.rs names Mqr outside the
+allowed list).
+
+### Left (for the main session)
+
+* `F4-settings-nested-too-deep-bridge` (diffs_bridge_commands DamagedDiff.test_settings_files, "nested 100000:
+  stream") records a DIFFER: its rust digest was set at `6851269c9`, before the NU13, nopy and dev merges, and taking
+  out this seat's words, NU13's and nopy's does not give it back - stale at the base already, left untouched.
+* A full non-record run of the diffs_bridge* families and PanelDiff after the entries, the whole suites and the GUI set.
+* The base's three cargo reds above (ratchet baseline, car-host abi.rs's start, nu11p_mqr's allowed list) - not this seat's.
