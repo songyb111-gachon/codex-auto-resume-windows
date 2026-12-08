@@ -26,7 +26,8 @@
     "cispeed": "the CI speed plan's step 2 (seat cifast, plans/v0627-rust/CI-SPEED-PLAN.md #17, main session 2026-12-08 while the maintainer was away): a tag test file that alone bounds a CI part is split into share modules beside it - the tag file keeps every helper and its share of the tests, each moved test is defined once in a share, unchanged, and a holds-all test proves the shares are every test and every case exactly once; listed for the maintainer's look",
     "onewindowpython": "maintainer 2026-12-08 in chat, \"\ud558\ub098\ub85c \uc904\uc774\uc790\" (seat winlane, plans/v0627-rust/CI-SPEED-PLAN.md sections 5-7): the window test modules - every test of which needs the settings window compiled (tests/data/window_modules.json, held exact by tests/test_window_modules.py through tests/windowscan.py) - run on one Python per edition, 3.13 (the quick run's), and 3.14 and 3.15 deal each lane without them (scripts/test_parts.py --window-modules without); every other module still runs on all three, and every test id still runs at least once per edition; a tag test that reads test.yml's matrix, PARTS or durations.yml's --parts reads both shapes, every check kept",
     "maintainerword": "2026-12-08, the maintainer: wording owner -> maintainer, frozen copy included; comments, docstrings, messages and docs only",
-    "catjson": "maintainer 2026-12-09 (DECISIONS.md 'RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs', Q4: one source per language, the JSON catalogs): the words car-words' beta.rs held move into both catalogs, the Python's and car-words', in the same place and words; a tag file that holds the catalogs' strings carries them, every tag string kept"
+    "catjson": "maintainer 2026-12-09 (DECISIONS.md 'RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs', Q4: one source per language, the JSON catalogs): the words car-words' beta.rs held move into both catalogs, the Python's and car-words', in the same place and words; a tag file that holds the catalogs' strings carries them, every tag string kept",
+    "bootfix2": "seat bootfix2 (the review of the beta.2 line's installer, 2026-12-08; merged into beta.3 at 410f2888f): the bootstrap takes the install lock on every route that runs an archive's installer, not only on a pick - after the archive is unpacked and before a Rust watcher is stopped for an older version, held through the installer - so a Repair or a start at sign-in cannot start the watcher again in between; the tag's install-lock test counts that third lock and where it sits"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -271,10 +272,11 @@
       "decision": "D18",
       "commits": [
         "01107f390",
-        "607c9d598"
+        "607c9d598",
+        "b2765ccca"
       ],
-      "sha256": "d307e835880d8edca80e45d6abc56d6f25e949b09a4c1cc95d3231ca41390b9b",
-      "keeps": "every convergence check is the tag's; the home-override order (PLUGIN_HOME before HOME) is read from car-bin's launcher.rs"
+      "sha256": "1ca09e52c39eb234d5eb478930d051ae4a902334bfaa52c90d20e55530b08ebb",
+      "keeps": "every convergence check is the tag's; the home-override order (PLUGIN_HOME before HOME) is read from car-bin's launcher.rs; and, under decision 'bootfix2', the install-lock test keeps every tag assertion on the repair branch's and a pick's lock and counts the third, every other route's, after the unpacking and before the watcher stop and the installer"
     },
     "tests/test_desktop_shortcut.py": {
       "class": "W-d",
