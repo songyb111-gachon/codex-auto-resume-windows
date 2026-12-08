@@ -20965,3 +20965,48 @@ line added to the OLD layout; each addition now lives here:
 
 The Korean documents stay dev's (main carries none); `src/` and `advanced/src/` are main's: the beta.2 line changed the
 Python reference's locales and store (claims.py, validate.py) and dev had not touched them since `4be7d1a77`.
+
+## Seat sk1: no list body left out of a page switch's composited pass (branch `car-v0627-sk1`, from dev `28ada3dce`, 2026-12-08)
+
+**What was seen.** The beta.2 live check, V8b SK1 (once): the first switch to History on the Dashboard that V3, the update
+into beta.2, had opened showed the column header whole, the list body solid black (exactly the list's clip below the
+header, the soft scroll bar's thumb drawn) and the buttons under it whole. Two later fresh opens and nine other switches
+were clean. The run order shows that sitting's V8 had visited every page about three minutes earlier, so it was not the
+page's first build.
+
+**Hypotheses traced** (message hooks on the real window and reads of PaintOwn's own offscreen buffer; no screen capture):
+
+* (a) the first snapshot pending, the skeleton inside its 150 ms hold: refuted. Every in-pass list WM_PAINT (wParam 0,
+  composited ancestor) was answered by `SoftList.PaintOwn`, which fills the ground before WM_PRINTCLIENT; its buffer had
+  no black sample (0 of ~8000) with the snapshot held, the skeleton waiting or on screen.
+* (b) the handle or `PaintsItself` (gui/SoftList.cs:1419) not yet true on a cold first switch: refuted under the probe in
+  every state tried - held, fresh, ready, prepared ahead, mid-preparation (PrepareNext steps 1, 2, 3, 6), 8 and 200 rows,
+  standard and advanced. The client sizes matched; the update rect of a list built in the click was 26 px short, which is
+  the h-scroll-bar height ListClip hides, so not visible.
+* (c) the reopen-after-update path: it opens the same form through the same ShowPage/PaintAtOnce; nothing in it was found
+  to differ for the pass. Not reproducible here (it needs the real update).
+
+**The gap found.** `PaintAtOnce` (gui/Dashboard.cs:1799) turns the page host composited and calls PaintNow
+(RDW_UPDATENOW | RDW_ALLCHILDREN), which paints only what waits to be painted. Nothing made a shown list wait whole. With
+each shown list validated as the pass began (its header, a window of its own, still waiting), the Pending switch got no
+list paint in the pass at all and the History switch got one with an empty update rect: the header drawn, the body
+whatever the pass's buffer held - black. That is the shot's exact shape. What validated the list in the live Dashboard
+(ShowPage's Redraw(pageHost, true) normally invalidates everything) was not reproduced; any path that does it - a list
+painted between the redraw hold and the pass, a BeginInvoked layout, the update's reopen - is closed by the fix.
+
+**The fix** (`bf04315f9`). `ListsWaitWhole(host)` (gui/Dashboard.cs:1820), called in PaintAtOnce between setting
+WS_EX_COMPOSITED and PaintNow: every list shown in the host (recursing only into shown controls) gets RDW_INVALIDATE |
+RDW_ERASE | RDW_ALLCHILDREN, so the pass paints its body through PaintOwn whatever it holds - no data, skeleton waiting,
+skeleton showing, rows. Nothing else changes: the skeleton's hold and look, one composited pass, no extra paint outside
+it (the list was being painted in that pass anyway whenever ShowPage's invalidation reached it).
+
+**The proof.** tests/test_gui_list_composited_paint.py `ListWholeTests` (the same probe exe, mode `whole`): the real
+window, cloaked; the first snapshot held back on the bridge's worker; History pressed (built in the click, skeleton
+waiting), the snapshot let in, Pending, History. A WH_CALLWNDPROC hook validates every natively visible SoftList on the
+page host's WM_STYLECHANGED that turns WS_EX_COMPOSITED on, then reads each list WM_PAINT: composited, its update rect
+against what it shows (its client inside ListClip), and (WH_CALLWNDPROCRET) whether PaintOwn answered it. The fix
+reverse-applied (`git apply -R`): 3 failures, "History painted inside the pass of the switch to history ... black: []"
+for all three presses; restored: 9 tests OK. SourceTests pins ListsWaitWhole between the style and PaintNow.
+
+**Left.** The natural trigger in the live V3 Dashboard is not known; the beta.3 live sitting should repeat V8b SK1 (the
+first switch after the update's reopen, and after a fresh open). test_screenshots: see the seat's report.
