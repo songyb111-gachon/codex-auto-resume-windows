@@ -875,17 +875,34 @@ mod tests {
     }
 
     /// The 8.3 spelling of the existing `path`, as cmd's `%~sI` gives it, or None where the volume keeps none. Asked of
-    /// cmd, as car-bin's ci83 test asks it: the test makes no Windows call of its own.
+    /// cmd, as car-bin's ci83 test asks it: the test makes no Windows call of its own. Started through car-platform's
+    /// starter (its golden `only_the_starter_makes_a_command`), in the file's folder with its bare name, so the command
+    /// line needs no quotes; a name with a space or a quote is not asked.
     fn short_path(path: &std::path::Path) -> Option<std::path::PathBuf> {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let shown = std::process::Command::new("cmd")
-            .raw_arg(format!(
-                "/d /c for %I in (\"{}\") do @echo %~sI",
-                path.display()
-            ))
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
+        use car_platform::spawn::{Spawn, Stream, SystemStarter};
+        let name = path.file_name()?.to_str()?;
+        if name.contains([' ', '"']) {
+            return None;
+        }
+        let argv = [
+            "cmd",
+            "/d",
+            "/c",
+            "for",
+            "%I",
+            "in",
+            &format!("({name})"),
+            "do",
+            "@echo",
+            "%~sI",
+        ];
+        let request = Spawn::new(argv)
+            .with_streams(Stream::Null, Stream::Piped, Stream::Null)
+            .with_cwd(path.parent()?);
+        let shown = SystemStarter
+            .start_listed(&request)
+            .ok()?
+            .wait_with_output()
             .ok()?;
         let short = std::path::PathBuf::from(String::from_utf8_lossy(&shown.stdout).trim());
         (shown.status.success() && short.as_os_str() != path.as_os_str() && short.exists())
