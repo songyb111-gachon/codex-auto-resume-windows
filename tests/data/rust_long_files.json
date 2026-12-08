@@ -32,7 +32,7 @@
   "advanced/rust/crates/car-adv/src/measure_scratch.rs": 1281,
   "advanced/rust/crates/car-adv/src/product/measuring.rs": 1854,
   "advanced/rust/crates/car-adv/src/product/worlds.rs": 890,
-  "advanced/rust/crates/car-adv/src/profiles.rs": 764,
+  "advanced/rust/crates/car-adv/src/profiles.rs": 726,
   "advanced/rust/crates/car-adv/src/report/flow.rs": 859,
   "advanced/rust/crates/car-adv/src/report/github.rs": 1007,
   "advanced/rust/crates/car-adv/src/runtime/ask.rs": 793,
