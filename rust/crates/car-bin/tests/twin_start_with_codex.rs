@@ -11,7 +11,7 @@
 //!   `start_for_codex(CONFIRM_SECONDS)` (8 s, the reference's).
 //! * The other two run the MCP role in process on tests/twin_machine's host (seat heldfix): the host writes down the
 //!   thread each start for Codex asks its first question on (`process_context`) and can make that question slow, and
-//!   the start's line in a home's codex-start log says which home it was made for.
+//!   the log a start writes its line through (the host is asked whether it is a link first) names the home it was made for.
 
 mod twin_machine;
 
@@ -160,15 +160,36 @@ fn the_mcp_server_starts_it_only_for_an_installation() {
         car_watcher::api::null,
         &[],
     );
-    with_logs(&made, Some(&text(&home)));
-    let (code, _) = mcp(&made, &["--home", &text(&home)]);
+    // The home as given is a spelling of it that is not its resolved one (as TEMP's 8.3 spelling is on a runner): the
+    // start is made for `Path(home).resolve()`, the tag's `calls == [Path(home).resolve()]`.
+    let given = format!(r"{}\.\..\installed", text(&home));
+    let resolved = text(&std::fs::canonicalize(&home).unwrap());
+    let resolved = resolved
+        .strip_prefix(r"\\?\")
+        .expect("canonicalize's verbatim prefix")
+        .to_owned();
+    assert_ne!(given, resolved);
+    with_logs(&made, Some(&given));
+    let (code, _) = mcp(&made, &["--home", &given]);
     assert_eq!(code, 0);
     assert_eq!(host.contexts.lock().unwrap().len(), 1, "one start");
-    let resolved = text(&std::fs::canonicalize(&home).unwrap());
-    let resolved = resolved.trim_start_matches(r"\?\").to_owned();
     let lines = start_lines_within(&made, &resolved, 10.0);
-    assert_eq!(lines.len(), 1, "made for the resolved home: {lines:?}");
+    assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].contains("] pid "), "{lines:?}");
+    // The log the start wrote its line through names the home it was made for: the resolved one, not the given spelling.
+    let wanted = format!(r"{resolved}\logs\codex-start.log").to_lowercase();
+    let written: Vec<String> = host
+        .start_logs
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|each| each.to_lowercase())
+        .collect();
+    assert!(!written.is_empty(), "the start wrote its line");
+    assert!(
+        written.iter().all(|each| *each == wanted),
+        "made for the resolved home {wanted}: {written:?}"
+    );
 
     // A source checkout: the project root is not an installation's app folder, and no --home is given.
     let checkout = fresh(&place, "checkout");

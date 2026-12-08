@@ -25,6 +25,14 @@ pub struct Scratch {
     pub launched: Mutex<Vec<(Vec<String>, PathBuf, u32)>>,
     /// The compatibility view this host answers (NU13's tests give it one; Null, as before, for every other twin).
     pub view: Mutex<Value>,
+    /// What `process_context` answers (Windows' job of this process); Null: the refusal of a host that has none.
+    pub context: Mutex<Value>,
+    /// What the next looks at the install lock answer, in order; once spent, no install is in progress.
+    pub installing: Mutex<Vec<bool>>,
+    /// The runtime `python_launcher` names; None: none in a twin's scratch home.
+    pub launcher: Mutex<Option<PathBuf>>,
+    /// The account's CODEX_HOME (`userenv.codex_home`); None: not set.
+    pub account: Mutex<Option<String>>,
 }
 
 /// What a recorded start answers: a program that ended at once.
@@ -41,7 +49,8 @@ impl Launched for Ended {
 
 impl Windows for Scratch {
     fn install_in_progress(&self) -> Option<bool> {
-        Some(false)
+        let mut answers = self.installing.lock().unwrap();
+        Some(!answers.is_empty() && answers.remove(0))
     }
     fn watcher_mutex(&self, state_dir: &Path) -> Result<Box<dyn std::any::Any>, AdapterError> {
         self.inner.watcher_mutex(state_dir)
@@ -104,7 +113,7 @@ impl Host for Scratch {
         true
     }
     fn account_codex_home(&self) -> Option<String> {
-        None
+        self.account.lock().unwrap().clone()
     }
     fn app_homes(&self) -> Vec<car_machine::json::Str> {
         Vec::new()
@@ -145,7 +154,16 @@ impl Host for Scratch {
         car_platform::startup::uninstall(&*self.registry.lock().unwrap())
             .map_err(|error| Raised::new("StartupError", error.0))
     }
+    fn process_context(&self) -> Result<Value, Raised> {
+        match &*self.context.lock().unwrap() {
+            Value::Null => Err(Raised::refused("windows.process_context")),
+            found => Ok(found.clone()),
+        }
+    }
     fn python_launcher(&self) -> Result<PathBuf, Raised> {
+        if let Some(found) = self.launcher.lock().unwrap().clone() {
+            return Ok(found);
+        }
         Err(Raised::new(
             "FileNotFoundError",
             "no launcher in a twin's scratch home",
@@ -174,6 +192,11 @@ impl Drop for Made {
 
 /// A scratch home and Codex home named after the twin, and a Control over them.
 pub fn made(name: &str) -> Made {
+    made_with(name, Guarded::null())
+}
+
+/// `made` with the edition's plug the Control is given.
+pub fn made_with(name: &str, plug: Guarded) -> Made {
     let folder =
         std::env::temp_dir().join(format!("car-v0627-amend-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
@@ -190,8 +213,12 @@ pub fn made(name: &str) -> Made {
         registry: Mutex::new(FakeRegistry::new()),
         launched: Mutex::new(Vec::new()),
         view: Mutex::new(Value::Null),
+        context: Mutex::new(Value::Null),
+        installing: Mutex::new(Vec::new()),
+        launcher: Mutex::new(None),
+        account: Mutex::new(None),
     });
-    let control = Control::new(paths, host.clone(), Arc::new(Guarded::null()));
+    let control = Control::new(paths, host.clone(), Arc::new(plug));
     Made {
         folder,
         control,

@@ -6,12 +6,13 @@
 //! claim: the second waits on the write lock (busy timeout 10 s), then reads the record already
 //! `submitting` and is refused `submission_safe`/`possibly_sent`.
 //!
-//! The edition's plug is one thing the claim knows (`Claim::plugged`, `ledger.null` False) and one it does not: its
-//! claim ledger (P11) is NOT PORTED here - no authorizer, no savepoint, no `claim_ledger` asked. A plugged claim is
-//! one whose ledger always answers DEFER and never raises: every branch `ledger.null` decides is ported (an early
-//! look, a Send now past a gate, a relaxation paid for, a resend granted, each only for what the send `carried`), which
-//! is what a scripted plug in the engine's traces can hold. A ledger that holds or fails comes with the advanced plug
-//! (S7.2). With `plugged` False the claim is the NULL plug's, the standard edition's.
+//! The edition's plug reaches the claim twice: `Claim::plugged` (`ledger.null` False) decides every branch the
+//! reference's `ledger.null` decides (an early look, a Send now past a gate, a relaxation paid for, a resend granted,
+//! each only for what the send `carried`), and a plugged claim that every check of core's granted asks the plug's claim
+//! ledger (P11) last, through `reserve_ledgered`: `ledger::ledger_holds` takes `SAVEPOINT claim_ledger`, lays the
+//! attach authorizer and asks `claim_ledger`; a HOLD, or a raise on a claim that carried an answer of the plug's, holds
+//! the claim and takes back what the ledger wrote. With `plugged` False the claim is the NULL plug's, the standard
+//! edition's: no ledger asked, no savepoint (tests/twin_crash_injection.rs).
 
 use std::collections::BTreeSet;
 
@@ -40,7 +41,7 @@ use crate::value::{
 };
 
 /// `reserve_detailed`'s keywords. `plugged` is `not ledger.null` (the plug is not NULL's) and `carried` the points
-/// whose answers the send carries, which its ledger pays for; the ledger itself (P11) is not asked here.
+/// whose answers the send carries, which its ledger pays for; the ledger itself (P11) is `reserve_ledgered`'s.
 #[derive(Clone, Debug, Default)]
 pub struct Claim {
     pub plugged: bool,
