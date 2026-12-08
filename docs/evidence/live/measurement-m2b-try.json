@@ -1,0 +1,36 @@
+{
+  "format": "codex-auto-resume-measurement/1",
+  "step": "m2b-try",
+  "verdict": "blocked",
+  "recorded_at": "2026-12-08T13:22Z",
+  "product_version": "unknown",
+  "codex_version": "codex-cli 0.174.0-alpha.17",
+  "windows_build": "10.0.26300",
+  "observed": {
+    "goal_found": true,
+    "goal_was_active": false,
+    "tried": true,
+    "goal_set_active": true,
+    "queue_add_accepted": true,
+    "queued_turn_taken": true,
+    "taken_back": false,
+    "window_passed": false,
+    "goal_changed": false,
+    "engine_changed": false,
+    "deletes": 0,
+    "withdrawal_confirmed": false,
+    "ordinary_sent": false,
+    "came_worked": true,
+    "came_did_not": false,
+    "came_unknown": false,
+    "goal_active_after": true,
+    "taken_seconds": 3,
+    "thread_given": true
+  },
+  "note": "watch the conversation: confirm the try's queued turn ran within the window and the goal stayed active and carried on after it (where it was taken back: that no turn of the try ran and the ordinary continuation ran once), then set the verdict",
+  "completion": {
+    "verdict": "pass",
+    "note": "as_expected",
+    "recorded_at": "2026-12-08T13:23Z"
+  }
+}
