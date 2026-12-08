@@ -842,6 +842,16 @@ fn hands() -> Option<std::rc::Rc<dyn Hands>> {
     HANDS.with(|hands| hands.borrow().clone())
 }
 
+/// A child's output read to its end on a thread of its own (`communicate`'s reader): what was read before a panic, the
+/// panic caught (D15).
+fn read_out(mut stdout: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = car_machine::caught::catch(|| std::io::Read::read_to_end(&mut stdout, &mut bytes));
+        bytes
+    })
+}
+
 /// `subprocess.run(argv, stdin=DEVNULL, stdout=PIPE or DEVNULL, stderr=DEVNULL, cwd=..., env=..., timeout=60,
 /// creationflags=NO_WINDOW)`: the exit code and what it printed, or none where it could not start or ran out of time.
 fn run_child(
@@ -856,13 +866,7 @@ fn run_child(
         Stream::Null,
     );
     let mut child = SystemStarter.start_listed(&spawn).ok()?;
-    let reading = child.stdout.take().map(|mut stdout| {
-        std::thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut stdout, &mut bytes);
-            bytes
-        })
-    });
+    let reading = child.stdout.take().map(read_out);
     let until = Instant::now() + Duration::from_secs_f64(CHILD_SECONDS);
     let status = loop {
         match child.try_wait() {
@@ -1211,7 +1215,11 @@ pub fn run_once(
 ) -> Result<(), String> {
     let mut found = None;
     if let Ok(scratch) = mkdtemp("car-autocheck-") {
-        found = run_engine(world, exe, &scratch).ok().flatten();
+        // `except Exception: found = None` (D15: a panic too), and the scratch folder removed in the `finally`
+        found = car_machine::caught::catch(|| run_engine(world, exe, &scratch))
+            .ok()
+            .and_then(Result::ok)
+            .flatten();
         let _ = std::fs::remove_dir_all(&scratch);
     }
     let Some((version, answer)) = found else {
@@ -1322,7 +1330,8 @@ pub fn tend(world: &World, paths: &car_config::Paths, clock: Clock) -> Result<bo
     write(paths, &attempt).map_err(TendError::Write)?;
     let (world, paths) = (world.clone(), paths.clone());
     let thread = car_machine::stack::try_spawn_deep("codex-auto-resume-autocheck", move || {
-        let _ = run_once(&world, &paths, &exe, &attempt, &clock);
+        // D15: nothing escapes `run_once` in the reference; a panic here ends the thread quietly, the attempt waiting
+        let _ = car_machine::caught::catch(|| run_once(&world, &paths, &exe, &attempt, &clock));
     })
     .map_err(|_| TendError::Write(WriteError::Os))?;
     tended.running.insert(home, thread);
@@ -1345,4 +1354,28 @@ pub fn join(home: &str) {
 /// Forget every installation's last look and run: a new process, for tests and the harness.
 pub fn reset() {
     *TENDED.lock().unwrap_or_else(PoisonError::into_inner) = None;
+}
+
+#[cfg(test)]
+mod tests {
+    /// Two bytes, then a panic, as a reader's own bug would.
+    struct Panicking(bool);
+
+    impl std::io::Read for Panicking {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            if std::mem::replace(&mut self.0, true) {
+                panic!("a reader's bug")
+            }
+            buffer[..2].copy_from_slice(b"ok");
+            Ok(2)
+        }
+    }
+
+    #[test]
+    fn a_reader_that_panics_answers_what_it_had_read() {
+        assert_eq!(
+            super::read_out(Panicking(false)).join().ok(),
+            Some(b"ok".to_vec())
+        );
+    }
 }

@@ -94,6 +94,12 @@ fn pump(from: &mut dyn Read, to: &mut dyn Write) {
     }
 }
 
+/// One relay thread's [`pump`], a panic in it caught (D15): that relay ends where it was, as one whose read or write
+/// failed does; the launcher goes on to its answer (0 whatever happened, the guarded path's).
+fn pumped(from: &mut dyn Read, to: &mut dyn Write) {
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pump(from, to)));
+}
+
 /// `Thread.Join(wait)`: waits for the thread to end, or for `wait`, whichever is first; never more.
 fn join_within(handle: JoinHandle<()>, wait: Duration) {
     let deadline = Instant::now() + wait;
@@ -129,17 +135,17 @@ pub fn answer(spawn: &Spawn, input: Box<dyn Read + Send>, bound: Duration) -> Op
     let kept = Kept::default();
     let output = child.stdout.take().map(|mut from| {
         let mut to = kept.clone();
-        std::thread::spawn(move || pump(&mut from, &mut to))
+        std::thread::spawn(move || pumped(&mut from, &mut to))
     });
     let errors = child
         .stderr
         .take()
-        .map(|mut from| std::thread::spawn(move || pump(&mut from, &mut std::io::sink())));
+        .map(|mut from| std::thread::spawn(move || pumped(&mut from, &mut std::io::sink())));
     if let Some(mut to) = child.stdin.take() {
         let mut input = input;
         // A thread of its own, never joined: an input that never ends must not keep the launcher past its bound.
         std::thread::spawn(move || {
-            pump(&mut input, &mut to);
+            pumped(&mut input, &mut to);
             drop(to);
         });
     }
@@ -428,5 +434,28 @@ mod tests {
         let popen = Spawn::new(argv).with_streams(Stream::Piped, Stream::Piped, Stream::Piped);
         assert_eq!(marker_said(&popen), "not inherited");
         assert!(!marker.is_set());
+    }
+
+    /// A pipe whose read panics, as a relay's own bug would.
+    struct Panicking;
+
+    impl Read for Panicking {
+        fn read(&mut self, _buffer: &mut [u8]) -> std::io::Result<usize> {
+            panic!("a relay's bug")
+        }
+    }
+
+    #[test]
+    fn a_relay_that_panics_ends_its_own_thread_only() {
+        let mut kept = Vec::new();
+        pumped(&mut Panicking, &mut kept);
+        assert!(kept.is_empty());
+        // the launcher still answers with a handler whose input relay panicked
+        let ran = answer(
+            &cmd(&["echo", "ok"]),
+            Box::new(Panicking),
+            Duration::from_secs(20),
+        );
+        assert_eq!(ran.as_deref().map(<[u8]>::trim_ascii), Some(&b"ok"[..]));
     }
 }

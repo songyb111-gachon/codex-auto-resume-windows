@@ -286,7 +286,11 @@ impl World {
             restart_busy: Arc::new(|_| vec![crate::codex::restart::UNKNOWN]),
             restart_run: Arc::new(|_| (crate::codex::restart::FAILED, None)),
             spawn: Arc::new(|job| {
-                car_machine::stack::try_spawn_deep("account-switch", job).is_ok()
+                // D15: what escapes the job ends its thread quietly, as an escaped exception ended the reference's
+                car_machine::stack::try_spawn_deep("account-switch", move || {
+                    let _ = car_machine::caught::catch(job);
+                })
+                .is_ok()
             }),
             windows_languages: Arc::new(Vec::new),
             accounts_add: Arc::new(|_, _| Ok(None)),

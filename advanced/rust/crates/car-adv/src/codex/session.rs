@@ -118,8 +118,20 @@ struct Counts {
 /// What a session's notifications are kept in.
 type Events = Arc<Mutex<VecDeque<Map>>>;
 
+/// The reader's thread: [`read`], a panic in it caught (D15) - it ends the reader as the reference's `_read` ends on any
+/// exception it does not catch: the answers' sender dropped, so a call waiting sees the stream closed.
+fn reading(
+    stdout: impl std::io::Read,
+    input: Input,
+    answers: std::sync::mpsc::SyncSender<Map>,
+    events: Events,
+    counts: Arc<Mutex<Counts>>,
+) {
+    let _ = car_machine::caught::catch(|| read(stdout, input, answers, events, counts));
+}
+
 fn read(
-    stdout: std::process::ChildStdout,
+    stdout: impl std::io::Read,
     input: Input,
     answers: std::sync::mpsc::SyncSender<Map>,
     events: Events,
@@ -283,7 +295,7 @@ impl Session {
                 Arc::clone(&self.counts),
             );
             self.reader = Some(car_machine::stack::spawn_deep(move || {
-                read(stdout, input, send, events, counts)
+                reading(stdout, input, send, events, counts)
             }));
         }
         Ok(())
@@ -573,5 +585,35 @@ mod reader_ended_tests {
             "{:?}",
             started.elapsed()
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A pipe whose read panics, as a reader's own bug would.
+    struct Panicking;
+
+    impl std::io::Read for Panicking {
+        fn read(&mut self, _buffer: &mut [u8]) -> std::io::Result<usize> {
+            panic!("a reader's bug")
+        }
+    }
+
+    #[test]
+    fn a_reader_that_panics_ends_as_a_closed_stream() {
+        let (send, answers) = sync_channel(RESPONSES);
+        reading(
+            Panicking,
+            Arc::new(Mutex::new(None)),
+            send,
+            Arc::default(),
+            Arc::default(),
+        );
+        assert!(matches!(
+            answers.recv_timeout(Duration::from_secs(1)),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+        ));
     }
 }

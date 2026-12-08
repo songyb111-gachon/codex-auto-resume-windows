@@ -244,7 +244,8 @@ fn runner_words(argv: &[String]) -> String {
 fn drained(mut stream: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
     std::thread::spawn(move || {
         let mut bytes = Vec::new();
-        let _ = stream.read_to_end(&mut bytes);
+        // D15: a panic ends the reader with what it had read
+        let _ = car_machine::caught::catch(|| stream.read_to_end(&mut bytes));
         bytes
     })
 }
@@ -1004,4 +1005,28 @@ pub fn publish_told(
     };
     ready.written.push(writes[3].clone());
     Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    /// Two bytes, then a panic, as a reader's own bug would.
+    struct Panicking(bool);
+
+    impl std::io::Read for Panicking {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            if std::mem::replace(&mut self.0, true) {
+                panic!("a reader's bug")
+            }
+            buffer[..2].copy_from_slice(b"ok");
+            Ok(2)
+        }
+    }
+
+    #[test]
+    fn a_reader_that_panics_answers_what_it_had_read() {
+        assert_eq!(
+            super::drained(Panicking(false)).join().ok(),
+            Some(b"ok".to_vec())
+        );
+    }
 }

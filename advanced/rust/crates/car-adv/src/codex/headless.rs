@@ -446,7 +446,8 @@ impl Follower {
         }
         let follower = Arc::clone(self);
         let worker = car_machine::stack::try_spawn_deep("car-headless", move || {
-            follower.follow(session, run)
+            // D15: what escapes the follower (`told`, as the reference calls it unguarded) ends its thread quietly
+            let _ = car_machine::caught::catch(|| follower.follow(session, run));
         });
         if worker.is_err() {
             self.held().run = None;
@@ -464,14 +465,18 @@ impl Follower {
             self.until_end(session.as_mut(), &mut run)
         }));
         let end = done.unwrap_or(RunEnd::Lost);
-        let restored = run
-            .restore
-            .as_deref()
-            .map(|model| restore(session.as_mut(), &run.thread_id, model));
+        // the reference's `finally`, each step caught as it catches it (D15): `_restore`'s `except Exception: return
+        // False`, the unsubscribe's `except Exception: pass` and `_close`'s - so the run is always let go
+        let restored = run.restore.as_deref().map(|model| {
+            car_machine::caught::catch(|| restore(session.as_mut(), &run.thread_id, model))
+                .unwrap_or(false)
+        });
         let mut params = Map::new();
         params.insert("threadId".into(), run.thread_id.clone());
-        let _ = session.call("thread/unsubscribe", Some(Value::Object(params)));
-        session.exit();
+        let _ = car_machine::caught::catch(|| {
+            session.call("thread/unsubscribe", Some(Value::Object(params)))
+        });
+        let _ = car_machine::caught::catch(|| session.exit());
         self.held().run = None;
         self.told(run.key.clone(), &run.capability, end, restored);
     }

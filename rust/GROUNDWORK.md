@@ -3471,7 +3471,6 @@ diffs (after a62f53fd0)                               AdvTurnsSmallDiff + AdvTur
 Python (standard lane, wait_quiet.sh)                 test_repo_hygiene test_privacy_bare_hosts test_privacy_claims test_no_console_windows: Ran 50, OK
 ```
 
-
 ## Seat S7.2e1b: the other eleven capabilities of sends and turns (branch `car-v0627-s72e1`, 2026-11-27)
 
 Finishes S7.2e1 in the same worktree, from `1cfe007f8`. Reference: the v0.6.26 final through `advref` (the advturns
@@ -16349,8 +16348,6 @@ the tag, the diff family, the edition_load test). One group alone: `CODEX_AR_COV
 warnings`, `test --locked --no-fail-fast`, `deny --locked check`: rc=0; check_groundwork OK; check_rebuild rc=0 (same digests, no
 profile path). `run.py --reference v0.6.26 --reference-python bundled -k CovCasesEngineDiff`: Ran 7, OK.
 
-
-
 ## Seat nu2: the per-engine local evidence store (branch `car-v0627-nu2`, from `car-v0627-gf2` `d3ac16ffb`, 2026-12-02)
 
 A BETA seat (beta.2; NO-UPKEEP-PLAN NU2 and NARROW-TRY-DESIGN section 3's `engine/localproof.rs`), on the owner's answers
@@ -16458,7 +16455,6 @@ write keeps the evidence trusted - 12 of 12 caught.
   write). Not rerun without the guards, for the same reason.
 * check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
   added or changed.
-
 
 ## Seat nu-a: an unknown Codex error tag corroborated as a usage limit (branch `car-v0627-nu-a`, from `car-v0627-beta1` `4f29b1703`, 2026-12-02)
 
@@ -17076,7 +17072,6 @@ has been seen twice half a minute apart; a measurement that failed on an older C
   under the PC's load; it passes alone in 0.16 s; nothing of car-adv-bin was touched). rust: fmt, clippy, test, deny rc=0.
 * check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
   added or changed.
-
 
 ## Seat alpha: ALPHA-RELEASE-PLAN steps B and C on the alpha's own branch (branch `car-v0627-alpha`, from origin/dev `312076155`, 2026-12-03)
 
@@ -18285,7 +18280,6 @@ run.py --build --reference v0.6.26 -k diffs_surface_popup -k diffs_watcher_loop 
 
 Left: nothing of the seat. The live proof is the owner's (an installed candidate's popup green with its watcher running, and the
 first click opening it at once); the pictures are unchanged (no drawing changed).
-
 
 ## Seat relrust: the release run tests the Rust core it ships (from the first beta)
 
@@ -20966,8 +20960,6 @@ line added to the OLD layout; each addition now lives here:
 The Korean documents stay dev's (main carries none); `src/` and `advanced/src/` are main's: the beta.2 line changed the
 Python reference's locales and store (claims.py, validate.py) and dev had not touched them since `4be7d1a77`.
 
-
-
 ## Seat nu11a: NU11's second send route, the core (branch `car-v0627-nu11a`, from the beta.2 rehearsal's `9807c7b3a`, 2026-12-04)
 
 A BETA.3 seat, wave A of NU11-13-DESIGN section 4: the route core, compiled in and OFF (DECISIONS.md "NU11-NU13's design
@@ -21614,7 +21606,6 @@ AUDIT-LEFT W1, row 364 (P2). Rust moves TOWARD v0.6.26 here, so there is no inte
 * For W2 (advgil) and W3 (advhost), same crate: the car-adv files changed here are `product/measuring.rs` (the old `gettempdir` fn is gone, its one caller is `m4_hook_note`) and `examples/advcodex/ops_check.rs` (two ops). Neither
   touches `runtime/mod.rs`, `courier/api.rs` or `codex/session.rs`.
 
-
 ## Seat auditfix2: AUDIT-LEFT W2, W3, W5 and car-host's project root (branch `car-v0627-auditfix`, from the beta.3 line `bc5b118bf`, 2026-12-08)
 
 * W2, row 394 (advgil). car-adv's own I/O helpers wait outside the runtime's Gil (`runtime::outside_the_gil`), as CPython lets the GIL go in a
@@ -21643,7 +21634,6 @@ AUDIT-LEFT W1, row 364 (P2). Rust moves TOWARD v0.6.26 here, so there is no inte
   non-strict realpath) before its grandparent is taken. Test `abi::tests::the_project_root_is_spelled_as_the_resolved_image_spells_it` (red
   before with the image upper-cased; the 8.3 half runs where the volume keeps 8.3 names). No diff reaches it; no intended entry.
 
-
 ## Seat d15a: D15 panics in the advanced engine (branch `car-v0627-d15a`, from `car-v0627-auditfix` `11b61e6e9`, 2026-12-08)
 
 * What: D15-PANIC-PLAN 3.2's three starred rows and REVRACE-FINDINGS F4. A panic stands for the exception v0.6.26 would have raised there, so
@@ -21669,3 +21659,37 @@ AUDIT-LEFT W1, row 364 (P2). Rust moves TOWARD v0.6.26 here, so there is no inte
   the watch thread's -> the wake case red; `finish`'s -> the anchor panic case red. `cargo test --locked -p car-adv` 318 passed, 0 failed;
   `cargo clippy --locked -p car-adv --all-targets -- -D warnings` and `cargo fmt --all --check` clean (CODEX_AUTO_RESUME_CODEX_EXE a
   missing path, every CAR_NO_REAL_* set, target and temp on D:).
+
+## Seat d15b: D15 on the advanced courier, Codex-session, self-check and hook threads (branch `car-v0627-d15b`, from `11b61e6e9`, 2026-12-08)
+
+D15-PANIC-PLAN.md sections 1, 3 and 6 "d15b". Each site catches the panic in the span where v0.6.26 caught the exception and does what its
+`except` or `finally` did; a thread whose exception escaped in Python ends quietly, with no new log line (plan 7.1).
+
+* `courier/api.rs`. The accept loop is `serve_until(stop, once)`: each look for a connection runs in `caught::catch`, so one request's
+  panic never ends the local API (`serve_forever` goes on after `handle_error`). A request's slot is a `Slot` drop guard, freed however its
+  thread ends (`process_request_thread`'s `finally: release`); a handler that panicked has its connection shut both ways
+  (`shutdown_request`). The deadline timer's thread is caught at its top. Before: eight requests whose setup panicked held all eight slots
+  for good, and every later connection was refused.
+* `codex/headless.rs` `follow`: the way out is the reference's `finally`, each step caught as it catches it - `restore` (`_restore`'s
+  `except Exception: return False`), the unsubscribe and the session's exit - so `run = None` and `told` are always reached. What escapes
+  `told` (called unguarded, as in Python) ends the thread quietly. Before: a session whose exit panicked left the run "running" for good.
+* `codex/session.rs`: the reader thread is `reading`, `read` in `caught::catch` (`read` now takes any `Read`); a panic ends it as a
+  closed stream (the answers' sender dropped), as `_read` ends.
+* `autocheck.rs` `run_once`: a panic in the engine run is "no answer" (`except Exception: found = None`) and the scratch folder is removed
+  after it (the `finally`); the run's thread and `run_child`'s output reader (`read_out`) are caught at their tops.
+* `report/github.rs` `drained`, car-adv-bin `hook_launcher.rs` `pumped`: a reader or relay that panics ends where it was. car-adv-bin has
+  car-machine only as a dev-dependency, so the launcher uses `std::panic::catch_unwind` inline (its Cargo.toml is not this seat's).
+* `surfaces.rs` `World::bare().spawn`: the account-switch thread runs its job in `caught::catch`.
+
+Tests: `car-adv/tests/d15_courier.rs` - the local API answers after `THREADS` requests whose `Replaced::deadline` panicked; a headless
+session whose exit panics is let go and told; a restore that panics is `model_restored: Some(false)`; a self-check whose engine check
+(`autocheck::Hands::compatible`) panics returns `Ok` and leaves no scratch folder. All four red on `11b61e6e9`. Unit tests:
+`courier::api` (`serve_until`), `codex::session` (`reading`), `autocheck` (`read_out`), `report::github` (`drained`), `hook_launcher`
+(`pumped`). Mutation, every new catch removed and `Slot`'s drop made empty at once: all nine tests red.
+
+Left: the account-switch and restart jobs' bodies live in `control/account.rs` and `control/autoswitch.rs` (not this seat's files). v0.6.26
+maps a raise in `work(paths)` to `account.FAILED` (`restarts.FAILED`) and one in the read to `_shown(account.parse(None))`; on this line a
+panic there now ends the thread quietly, but the home's switch stays `waiting` (or `restarting`) until the watcher restarts. The fix is a
+`caught::catch` around `(job_world.account_switch)(&paths)`, `(job_world.account_read)(&paths)` and `(job_world.restart_run)(&paths)` in
+those jobs. The quiet thread tops (headless `told`, autocheck's thread, the account-switch thread, the deadline timer) have no effect a test
+can see beyond the catch itself, so they are held by inspection and by d15d's coverage guard. No intended entry: nothing differs from v0.6.26.
