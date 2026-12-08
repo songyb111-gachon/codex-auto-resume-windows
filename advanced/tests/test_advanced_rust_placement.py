@@ -101,6 +101,10 @@ PLACED = {
 PORT_EDGES = {
     (COURIER, STORE): "the courier's modules (api, channels, feed, keep, launch, main, outbox, resident, telegram) open "
                       "their rows through state's session, sql and py helpers; the Python courier imports no state module",
+    # seat auditfix (c98a091aa, AUDIT-LEFT W2), found by seat b3int's merge: the one-turn session waits on Codex outside
+    # the runtime's Gil, as CPython lets the GIL go while subprocess and a pipe wait
+    (CODEX, ENGINE): "codex::session lets the advanced runtime's Gil go (runtime::outside_the_gil) while it starts and "
+                     "waits on Codex's server",
     (COURIER, HOOK): "product::courier (the courier role's live world) reads product::hook's live hands",
     (CONTROL, TOOLING): "surfaces and product::surfaces run the card's measurement (measure, product::measuring) "
                         "themselves; in the Python only the engine's runtime imports measure",
