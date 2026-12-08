@@ -278,6 +278,13 @@ DISPATCH_ENTRIES = {
     "car-engine measurement.rs Engine::dispatch_measurement",
     "car-engine plugrecords.rs Engine::dispatch_record",
 }
+# Send sites no dispatch entry reaches, by design, each with why. Seat b3int (merging nu11p/mqrfix's MQR probe with dev's
+# ruststruct): MQR measures NU11's second route itself - its one add is Backend::send_within on the sitting's throwaway
+# conversation, the route beneath the plug, so no plug is asked (m2b-try, which measures a capability, goes through
+# dispatch_measurement). Only shrinks: an entry that is no longer a send site fails.
+UNDISPATCHED_BY_DESIGN = {
+    "car-adv measure_route.rs add": "MQR's add (R1-R4b) on the measurement's own throwaway conversation, the route it measures",
+}
 # Where a function named `send` that takes a `thread_id` is defined (the code a send path runs through): car-codex's Backend,
 # car-engine's seam and its caught wrapper, the watcher's adapter over car-codex's Backend (B17: the engine's adapters live
 # in join/codex.rs, where the engine is wired) and its refusing stand-in for a home with no backend, and the advanced
@@ -305,6 +312,17 @@ ENGINE_DEPENDENTS = {"car-watcher", "car-adv", "car-harness"}
 # Words of a conversation-writing call. Core spells none; the advanced edition spells them in its Codex client only.
 FORBIDDEN_EVERYWHERE = ("inject_items", "thread/inject_items", "thread/start")
 FORBIDDEN_IN_CORE = ("turn/start", "turn/steer", "thread/resume", "thread/queue/add", "thread/queue/list")
+# Where core may spell one (seat b3int, merging b3w's NU11 line with dev's ruststruct): NU11's second route, compiled in and
+# OFF (rust/DECISIONS "NU11-NU13's design questions", 2026-12-04; the A2/B3/B4 amendment of NU11-13-DESIGN 1.9 approved,
+# applied when the route is switched on): the App Server's one add (ROUTE_METHODS), the schema judging moved from car-adv's
+# autocheck.rs (SANE_METHODS, QUEUE_ADD) and the route's log, status and own-report sentences. A table that only shrinks.
+CORE_MAY_SPELL = {
+    "car-codex appserver/mod.rs (item)": {"thread/queue/add"},
+    "car-codex schema/mod.rs (item)": {"thread/resume", "turn/start", "thread/queue/add"},
+    "car-bin cli.rs engine_words": {"thread/queue/add"},
+    "car-control ownreport/evidence.rs (item)": {"thread/queue/add"},
+    "car-watcher cliengine.rs (item)": {"thread/queue/add"},
+}
 ADVANCED_MAY_SPELL = {
     # file (under car-adv/src) -> the functions that may spell a writing call; "*" any. The tables of methods and the schema
     # check, the headless run (a turn it starts itself), the open session's resume, the restore fallback, and every
@@ -395,9 +413,14 @@ def undispatched(tree: Tree) -> list[str]:
         return known[site]
 
     found = []
+    sites = set()
+    for workspace in (STD, ADV):
+        sites |= {s for s in send_sites(tree, workspace) if not s.startswith("car-harness")}
+    for site in sorted(set(UNDISPATCHED_BY_DESIGN) - sites):
+        found.append("%s is no send site now: take it off UNDISPATCHED_BY_DESIGN" % site)
     for workspace in (STD, ADV):
         for site in sorted(s for s in send_sites(tree, workspace) if not s.startswith("car-harness")):
-            if reached(site, ()):
+            if site in UNDISPATCHED_BY_DESIGN or reached(site, ()):
                 continue
             outside = sorted(c for c in callers_of(tree, _function_of(site)) - {site} if not reached(c, (site,)))
             found.append("a message is handed to Codex from %s, which no dispatch entry reaches (%s)"
@@ -449,13 +472,22 @@ def a1_findings(tree: Tree) -> list[str]:
         if "car-engine" in deps and crate not in ENGINE_DEPENDENTS:
             found.append("%s depends on car-engine; only %s may" % (crate, sorted(ENGINE_DEPENDENTS)))
     # No call that writes into a conversation is spelled outside the places that make one.
+    may_spell_used = set()
     for workspace, words in ((STD, FORBIDDEN_EVERYWHERE + FORBIDDEN_IN_CORE), (ADV, FORBIDDEN_EVERYWHERE)):
         spelled = set(words)
         for crate, rel, src in tree.product(workspace, containing=re.compile("inject_items|thread/|turn/")):
             for _i, text, qualified in src.strings():
                 for word in spelled:
                     if word in text:
-                        found.append("%s spells %r" % (where(crate, rel, qualified), word))
+                        site = where(crate, rel, qualified)
+                        if workspace == STD and word in CORE_MAY_SPELL.get(site, ()):
+                            may_spell_used.add((site, word))
+                            continue
+                        found.append("%s spells %r" % (site, word))
+    for site, words in sorted(CORE_MAY_SPELL.items()):
+        for word in sorted(words):
+            if (site, word) not in may_spell_used:
+                found.append("%s spells %r no more: take it off CORE_MAY_SPELL" % (site, word))
     for crate, rel, src in tree.product(ADV, containing=re.compile(r"thread/resume|turn/start|turn/steer|thread/queue/add")):
         for _i, text, qualified in src.strings():
             if not re.search(r"thread/resume|turn/start|turn/steer|thread/queue/add", text):
@@ -478,8 +510,19 @@ MESSAGE_SITES = {"car-codex transport/mod.rs (item)", "car-codex transport/mod.r
 # queued message, and the compatibility check's list of methods it must still find.
 PROTOCOL_METHODS = ["initialize", "account/rateLimits/read", "thread/queue/delete"]
 DELETE_SITES = {"car-codex appserver/mod.rs (item)", "car-codex transport/mod.rs Backend::delete_queue",
-                "car-codex compat/probes.rs api_checks"}
+                "car-codex compat/probes.rs api_checks",
+                # seat b3int (merging b3w's NU11 line): NU11's schema judge, which wants the engine's schema to offer the delete
+                # beside the add (QUEUE_DELETE) before the second route is used
+                "car-codex schema/mod.rs (item)"}
 SEND_ENTRIES = {"send", "send_within", "send_shared"}
+# The way from the three entries to send_start (seat b3int, merging b3w's NU11 route with dev's REVRACE F2): send and
+# send_within start through start_prepared, send_shared makes its start ready under the lock and runs it in the guard;
+# both go through ready_start, the one caller of send_start (the CLI route; the App Server's add is its other arm).
+SEND_CHAIN = {"send_start": {"car-codex transport/route.rs Backend::ready_start"},
+              "ready_start": {"car-codex transport/route.rs Backend::start_prepared",
+                              "car-codex transport/mod.rs Backend::send_shared"},
+              "start_prepared": {"car-codex transport/mod.rs Backend::send",
+                                 "car-codex transport/mod.rs Backend::send_within"}}
 
 
 def _fns_named(src, name):
@@ -534,16 +577,17 @@ def a2_findings(tree: Tree) -> list[str]:
                     makers.add(where(crate, rel, "%s::%s" % (fn.owner, fn.name)))
     if makers != {"car-codex transport/mod.rs Backend::send_start"}:
         found.append("a function builds the send's argv and starts a process: %s, expected only Backend::send_start" % sorted(makers))
-    callers = {"send_argv": set(), "send_start": set()}
+    callers = {name: set() for name in ("send_argv", *SEND_CHAIN)}
     for workspace in (STD, ADV):
-        for crate, rel, src in tree.product(workspace, containing=re.compile(r"send_argv|send_start")):
-            for i, name, _c, q in src.calls({"send_argv", "send_start"}):
+        for crate, rel, src in tree.product(workspace, containing=re.compile(r"send_argv|send_start|ready_start|start_prepared")):
+            for i, name, _c, q in src.calls(set(callers)):
                 callers[name].add(where(crate, rel, q))
     if callers["send_argv"] != {"car-codex transport/mod.rs Backend::send_preflight", "car-codex transport/mod.rs Backend::send_start"}:
         found.append("send_argv is called from %s" % sorted(callers["send_argv"]))
-    wanted_entries = {"car-codex transport/mod.rs Backend::%s" % name for name in sorted(SEND_ENTRIES)}
-    if callers["send_start"] != wanted_entries:
-        found.append("send_start is called from %s, expected the three entries %s" % (sorted(callers["send_start"]), sorted(wanted_entries)))
+    for name, wanted in SEND_CHAIN.items():
+        if callers[name] != wanted:
+            found.append("%s is called from %s, expected only %s on the way from the three entries %s" % (
+                name, sorted(callers[name]), sorted(wanted), sorted(SEND_ENTRIES)))
     # No shell: the transport names none, and builds no command line string of its own.
     for fn in transport.fns:
         if fn.name in ("send_start", "send_argv", "queue_interface_ok"):
@@ -604,7 +648,8 @@ def a3_findings(tree: Tree) -> list[str]:
     # Every way to a started send goes through that check first.
     for entry in sorted(SEND_ENTRIES):
         fn = by_name[entry]
-        asked, started = _plain_calls(transport, fn, "send_preflight"), _plain_calls(transport, fn, "send_start")
+        asked = _plain_calls(transport, fn, "send_preflight")
+        started = [i for name in SEND_CHAIN for i in _plain_calls(transport, fn, name)]
         if not asked:
             found.append("Backend::%s does not ask send_preflight (the id check)" % entry)
         elif started and min(started) < min(asked):
