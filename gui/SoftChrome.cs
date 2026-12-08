@@ -1,8 +1,8 @@
 // Codex Auto Resume - the window's own caption: no title bar from Windows (v0.6.24, stage 1 surface A).
 //
-// The owner, 2026-11-13: no Windows title bar on any window or dialog of ours; the minimise, maximise and close buttons
+// The maintainer, 2026-11-13: no Windows title bar on any window or dialog of ours; the minimise, maximise and close buttons
 // stand in the window's first card instead - the Dashboard's hero, the setup window's header card - and, on a dialog,
-// a title row on its own ground (Soft.DialogBar; the owner's choice B, 2026-11-16) - drawn in the house's material, close red under the pointer (board TitleB,
+// a title row on its own ground (Soft.DialogBar; the maintainer's choice B, 2026-11-16) - drawn in the house's material, close red under the pointer (board TitleB,
 // option B, 2026-11-15).
 //
 // Every window style Windows has today is kept - WS_CAPTION, WS_SYSMENU, WS_THICKFRAME for a sizable window, the boxes
@@ -467,7 +467,7 @@ namespace CodexAutoResume
         internal static ChromeHost Install(Form form, Control card, Control holder)
         {
             var host = new ChromeHost(form, card, holder);
-            // Focus rings for the keyboard only, the mouse hiding them again (FocusCues; the owner, 2026-11-16).
+            // Focus rings for the keyboard only, the mouse hiding them again (FocusCues; the maintainer, 2026-11-16).
             FocusCues.Watch(form);
             foreach (CaptionButton button in host.Buttons()) holder.Controls.Add(button);
             host.Raise();
@@ -644,7 +644,7 @@ namespace CodexAutoResume
             bool pair = form.ControlBox && Chrome.Pair(form.MinimizeBox, form.MaximizeBox);
             MinimizeButton.Visible = pair;
             MaximizeButton.Visible = pair;
-            // v0.6.24-beta.2 (the owner's rule, hide what cannot work; live re-check 7): a dialog's title row shows no
+            // v0.6.24-beta.2 (the maintainer's rule, hide what cannot work; live re-check 7): a dialog's title row shows no
             // greyed button - its minimise only where it minimises, its maximise only where it really resizes (a sizable
             // border and MaximizeBox: the Timeline, the Log, the detection check, the compatibility report and Install
             // another version). The window's own title keeps Windows' pair.
@@ -662,7 +662,7 @@ namespace CodexAutoResume
             bool mirrored = Mirror.Of(form);
             int width = Soft.Px(Brand.CaptionButtonW), height = Soft.Px(Brand.CaptionButtonH), gap = Soft.Px(Brand.CaptionGap);
             int x = mirrored ? face.Left + Soft.Px(Brand.CaptionInsetEnd) : face.Right - Soft.Px(Brand.CaptionInsetEnd) - GroupWidth;
-            // v0.6.24-beta.2 (the owner, 2026-11-16): a dialog's title row has its Close's cross as far in from the dialog's
+            // v0.6.24-beta.2 (the maintainer, 2026-11-16): a dialog's title row has its Close's cross as far in from the dialog's
             // end edge as the title's first letter is from its start (GlyphEnd, SoftDialog.TitleStart) - the right edge, the
             // left mirrored; the buttons' hit areas reach past it, the cross sets the look.
             if (ground && GlyphEnd >= 0 && Soft.OwnVisible(CloseButton))
@@ -750,7 +750,7 @@ namespace CodexAutoResume
             }
         }
 
-        /// v0.6.24-beta.2 (the owner's choice B, 2026-11-16): `card` is no card but a row on the window's own ground - a
+        /// v0.6.24-beta.2 (the maintainer's choice B, 2026-11-16): `card` is no card but a row on the window's own ground - a
         /// dialog's title - and the buttons stand at its end, centred in its height, CaptionInsetEnd in from its edge.
         /// v0.6.24-beta.2: with OnGround, how far the Close cross's far end stands in from the holder's end edge (its right,
         /// its left mirrored), in device px; -1: the buttons CaptionInsetEnd in from the row's end, as a card has them.
@@ -1267,7 +1267,7 @@ namespace CodexAutoResume
         }
     }
 
-    /// v0.6.24 (the owner, 2026-11-16: a page tab clicked with the mouse kept its blue keyboard ring): focus rings while a
+    /// v0.6.24 (the maintainer, 2026-11-16: a page tab clicked with the mouse kept its blue keyboard ring): focus rings while a
     /// person moves by keyboard, never after the mouse - "focus-visible". Every control already draws its ring only as
     /// `Focused && ShowFocusCues`, which follows the top-level window's UISF_HIDEFOCUS; Windows and WinForms clear that
     /// bit on keyboard input (Tab, Alt, F10) and nothing ever set it again, so once cleared a click left a ring behind.
@@ -1865,7 +1865,7 @@ namespace CodexAutoResume
     /// its window out from its styles, which still count WS_CAPTION - and Soft.DialogBar gives it its title row and the
     /// caption buttons in it (BuildTitle) as its window is made, once its own code has laid it out: a strip docked at its top, the
     /// last control it holds and so the first docked (Windows' docking goes from the last-added control inward). Since
-    /// v0.6.24-beta.2 (the owner's choice B, 2026-11-16) the title is no card: its words and buttons stand on the dialog's own
+    /// v0.6.24-beta.2 (the maintainer's choice B, 2026-11-16) the title is no card: its words and buttons stand on the dialog's own
     /// ground, in one row 8 px below its top and 8 px above its first card, 16 px in from its edges as its body card is - 42
     /// logical px where the title card took 62. The dialog grows once by the strip; everything it laid out stands below it as
     /// it stood, and its own controls keep their places in Controls.
@@ -1885,10 +1885,10 @@ namespace CodexAutoResume
         internal ChromeHost CaptionHost { get { return chrome; } }
 
         /// The title row's measures in logical px: the ground above and below it, and how far in from the side gap its words
-        /// start (the mockup the owner chose).
+        /// start (the mockup the maintainer chose).
         internal const int TitleAbove = 8, TitleWordsInset = 6;
 
-        /// Every dialog of ours, titled or not, shows focus rings for the keyboard only (FocusCues; the owner, 2026-11-16).
+        /// Every dialog of ours, titled or not, shows focus rings for the keyboard only (FocusCues; the maintainer, 2026-11-16).
         internal SoftDialog()
         {
             FocusCues.Watch(this);
@@ -2012,7 +2012,7 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------------------------------------------------------------
-        // v0.6.24-beta.2, layout A (the owner, 2026-11-16, "한 카드에 모두"): under the title row, ONE card holds the dialog's
+        // v0.6.24-beta.2, layout A (the maintainer, 2026-11-16, "한 카드에 모두"): under the title row, ONE card holds the dialog's
         // content and its buttons. A dialog's code lays its body on a card (the Dashboard's DialogBodyCard or DialogListCard: a
         // card alone on a ground docked to fill) and docks its button row - and any line it keeps above or below its body -
         // at its top or its foot on the dialog's ground, as it always did; as the window is made those rows move into that
@@ -2162,7 +2162,7 @@ namespace CodexAutoResume
             foreach (Control child in control.Controls) Recolour(child);
         }
 
-        /// Esc closes a dialog with nothing to answer, which has no Cancel button for it to press (the owner, 2026-11-16:
+        /// Esc closes a dialog with nothing to answer, which has no Cancel button for it to press (the maintainer, 2026-11-16:
         /// no bottom Close on such a dialog - the title row's X closes it, and Esc still does).
         protected override bool ProcessDialogKey(Keys keyData)
         {
@@ -2175,7 +2175,7 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------------------------------------------------------------
-        // v0.6.24-beta.2 (the owner, 2026-11-16): while the dialog is open its owner is dimmed (DialogVeil) - shown as the
+        // v0.6.24-beta.2 (the maintainer, 2026-11-16): while the dialog is open its owner is dimmed (DialogVeil) - shown as the
         // dialog is, gone as it closes.
         private DialogVeil veil;
 
@@ -2246,7 +2246,7 @@ namespace CodexAutoResume
             titleRow.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             titleGround.Controls.Add(titleRow);
             chrome = ChromeHost.Install(this, titleRow, titleGround);
-            // v0.6.24 final (the owner, 2026-11-20, "대시보드 앱 안에서 뜨는 창들은 스쿼글이 아니네"): the Dashboard's own outer
+            // v0.6.24 final (the maintainer, 2026-11-20, "대시보드 앱 안에서 뜨는 창들은 스쿼글이 아니네"): the Dashboard's own outer
             // corner, through its one call and with its exceptions (WindowShape.Wanted, WindowShape.Decide) - the card's
             // corner at the design's card radius (Palette.RadiusCard: a dialog is its title row and one card on its ground,
             // as the Dashboard is its cards on its ground, so its outer corner is the Dashboard's). Asked before the dialog
@@ -2258,7 +2258,7 @@ namespace CodexAutoResume
             chrome.Drag(titleWords);
             // The words start TitleWordsInset in from the side gap and stop short of the buttons; the row mirrors its own
             // padding (Mirror.Display).
-            // v0.6.24-beta.2 (the owner, 2026-11-16): the Close cross as far in from the dialog's end edge as the title's
+            // v0.6.24-beta.2 (the maintainer, 2026-11-16): the Close cross as far in from the dialog's end edge as the title's
             // first letter is from its start edge (TitleStart, ChromeHost.GlyphEnd).
             chrome.GlyphEnd = TitleStart;
             int end = Soft.Px(Brand.CaptionInsetEnd) + chrome.GroupWidth + Soft.Px(8);
@@ -2287,7 +2287,7 @@ namespace CodexAutoResume
             // Centred on the window that opened it as it is first shown (OnOwner): the caption leaves this message alone.
             if (m.Msg == WM_WINDOWPOSCHANGING && !placed) OnOwner(m.LParam);
             if (chrome == null && m.Msg == Chrome.WM_NCCALCSIZE && CalcSizeEarly(ref m)) return;
-            // v0.6.26 (audit G2; the owner, 2026-11-22, "대화상자 유지"): the window it belongs to minimised under it - by a
+            // v0.6.26 (audit G2; the maintainer, 2026-11-22, "대화상자 유지"): the window it belongs to minimised under it - by a
             // person's Show desktop, or by another program - hides the windows it owns (SW_PARENTCLOSING), and WinForms ends
             // a modal dialog's loop once it is hidden, with no close asked: the dialog and what was typed in it were gone.
             // It stays where it is instead, as the setup window does (InstallerWindow), and is there with what was typed
@@ -2358,7 +2358,7 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------------ its own opening fade
-        // v0.6.24-beta.3 (the owner, 2026-11-17, "우리 거로 하자"): a dialog opens with a fade of ours, not Windows'
+        // v0.6.24-beta.3 (the maintainer, 2026-11-17, "우리 거로 하자"): a dialog opens with a fade of ours, not Windows'
         // transition - which the cloak above had taken away. Held off the screen until it and everything in it is painted,
         // it comes on fully clear and fades to opaque over brand's transition (Motion.Duration, 160 ms) on brand's curve
         // (Motion.Ease), stepped as the menus' and the tray popup's openings are (Motion.Interval); the veil over its owner
@@ -2591,7 +2591,7 @@ namespace CodexAutoResume
         /// The work area of the monitor the window `owner` is on, which a dialog over it is kept inside: what the tests stub.
         internal static Func<IntPtr, Rectangle> WorkAreaOf = delegate(IntPtr owner) { return Screen.FromHandle(owner).WorkingArea; };
 
-        /// v0.6.24 (the owner, 2026-11-16: wherever the Dashboard is, its dialogs open at its middle, not the monitor's): a
+        /// v0.6.24 (the maintainer, 2026-11-16: wherever the Dashboard is, its dialogs open at its middle, not the monitor's): a
         /// dialog asked to open centred on its owner (StartPosition.CenterParent) is placed as it is first shown - the last
         /// moment before it is on a screen, whatever moved it before - its visible box (DWM's frame bounds: Windows'
         /// invisible borders not counted) centred on its owner's, held inside the work area of the monitor the owner is on
@@ -2716,7 +2716,7 @@ namespace CodexAutoResume
             if (client != ClientSize) UpdateBounds(Left, Top, Width, Height, client.Width, client.Height);
         }
     }
-    /// The veil over a dialog's owner while the dialog is open (v0.6.24-beta.2, the owner 2026-11-16): the window it belongs
+    /// The veil over a dialog's owner while the dialog is open (v0.6.24-beta.2, the maintainer 2026-11-16): the window it belongs
     /// to is dimmed under it - a dark veil, the shadow's ink at about 20 % (the theme's ink in light, its all-but-black
     /// shadow in dark, as WindowCorner's shadow takes it), over the owner's whole window in its shape. One layered popup
     /// owned by the owner, just under the dialog, that takes no input (WS_EX_TRANSPARENT, HTTRANSPARENT) and never

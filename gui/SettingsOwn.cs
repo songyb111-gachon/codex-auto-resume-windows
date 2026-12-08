@@ -458,7 +458,7 @@ namespace CodexAutoResume
 
             // As tall as what it says now - the range, and once a value is refused the refusal, which says the range too,
             // taller then where it takes another line. Up to v0.6.19-beta.3 it stood as tall as the refusal from the
-            // start, and the line it held was empty above the buttons (the owner, 2026-10-25).
+            // start, and the line it held was empty above the buttons (the maintainer, 2026-10-25).
             ownFit = delegate
             {
                 int tall = bodyCard.GetPreferredSize(new Size(across, 0)).Height;
@@ -519,7 +519,7 @@ namespace CodexAutoResume
             if (whole)
             {
                 Walk(dialog, where, findings);
-                // No empty band above the buttons at its opening size (the owner, 2026-10-25).
+                // No empty band above the buttons at its opening size (the maintainer, 2026-10-25).
                 int opening = dialog.Controls[0].GetPreferredSize(new Size(dialog.ClientSize.Width, 0)).Height;
                 // v0.6.24: below the dialog's title row (SoftDialog.TitleRoom). v0.6.24-beta.2: the buttons are in the card
                 // (SoftDialog.Gather), which is all the dialog holds under its title.

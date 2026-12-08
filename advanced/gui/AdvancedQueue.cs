@@ -5,7 +5,7 @@
 // While prompt_queue is on or watched, its column has a card under its limits that says messages are scheduled on Pending >
 // Scheduled, with Go to Scheduled (v0.6.19, issue #50: one place for one result). There (AdvancedSchedule.cs) each message
 // is a row with Edit..., Cancel and Go on, and Schedule a message... opens the editor (AdvancedEditor.cs). Cancel takes back
-// one Codex already holds (the owner's answer of 2026-10-09); one being sent it no longer reaches. Each request is the
+// one Codex already holds (the maintainer's answer of 2026-10-09); one being sent it no longer reaches. Each request is the
 // bridge's (advanced-prompts, advanced-prompt-add, advanced-prompt-edit, advanced-prompt-cancel, advanced-prompt-go-on,
 // advanced-prompts-clear-done), with the generation the list was read at.
 //
@@ -93,7 +93,7 @@ namespace CodexAutoResume
             ForgetQueueCard();
             if (Str(item, "id") != PromptQueueId || !Standing(item) || advancedPrompts == null) return;
             TableLayoutPanel card = NewGroup(Word("page.queue.title", "Queued messages"), advancedStack);
-            // v0.6.19 (#50; the owner's decision of 2026-10-24): a message is scheduled here or with Pending's Schedule...,
+            // v0.6.19 (#50; the maintainer's decision of 2026-10-24): a message is scheduled here or with Pending's Schedule...,
             // the same editor either way, whether or not anything is scheduled; it is then changed, let go on or cancelled
             // as a row of Pending's one list (AdvancedSchedule.cs), and this card says so.
             card.Controls.Add(HelpText(Word("page.queue.moved", "Schedule a message here or on {pending}, where it is then managed.",

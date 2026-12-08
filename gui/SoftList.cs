@@ -276,7 +276,7 @@ namespace CodexAutoResume
     }
 
     /// The version, and after it the edition that runs as quiet secondary text: the save bar's version and
-    /// Diagnostics' Version row (v0.6.11). The owner's decision of 2026-10-02 on "v0.6.11 · Standard": no separator,
+    /// Diagnostics' Version row (v0.6.11). The maintainer's decision of 2026-10-02 on "v0.6.11 · Standard": no separator,
     /// the edition a space of the version's font after it, smaller (Soft.AsidePoints), in the theme's secondary
     /// colour whichever edition it is - Advanced is not blue - and with its baseline on the version's, not centred
     /// beside it. The panel's heading says it the same way (panel.css, .edition).
@@ -641,7 +641,7 @@ namespace CodexAutoResume
         }
     }
 
-    /// v0.6.24-beta.2 (the owner's decision of 2026-11-16): the version and the edition's word in a small raised pill at
+    /// v0.6.24-beta.2 (the maintainer's decision of 2026-11-16): the version and the edition's word in a small raised pill at
     /// the end of the page tabs, where the footer that held them is gone - quieter than a tab, the window's own text size,
     /// in the secondary colour, the raised controls' lift and a pill's radius. Not a tab and never reached by the Tab key;
     /// a press on it is a press on the version (SettingsForm.VersionPressed), and a screen reader is told the version and
@@ -692,7 +692,7 @@ namespace CodexAutoResume
             base.OnLayout(levent);
             Size words = label.GetPreferredSize(Size.Empty);
             if (label.Size != words) label.Size = words;
-            // v0.6.24 (the owner, 2026-11-18): centred by its ink, not its line - the version's digit tops to its baseline
+            // v0.6.24 (the maintainer, 2026-11-18): centred by its ink, not its line - the version's digit tops to its baseline
             // (it has no descenders) on the face's middle, as measured (InkRows), at every scaling. Its line box centred
             // left 9 px above the ink and 7 below at 150 %.
             int top, bottom;
@@ -1361,7 +1361,7 @@ namespace CodexAutoResume
         }
 
         // ---------------------------------------------------------------- a paint the list answers itself
-        // v0.6.27-beta.2 (seat skel, the owner 2026-12-07, a screen recording of the installed v0.6.26): every switch between
+        // v0.6.27-beta.2 (seat skel, the maintainer 2026-12-07, a screen recording of the installed v0.6.26): every switch between
         // History and Pending, both ways and every time, showed the page whole but the list's body, solid black under its
         // column header for 1-2 frames, then the page as it should be. A page shown is painted offscreen and put on the
         // window's surface in one go (SettingsForm.PaintAtOnce: WS_EX_COMPOSITED on the page host for that paint), and the
@@ -1992,7 +1992,7 @@ namespace CodexAutoResume
 
         /// The gutters the soft bars run in, painted again over a picture of the window: DrawToBitmap draws the list
         /// whole, its own scroll bars with it, past the clip that hides them on screen, and so over the soft bar beside
-        /// them (WindowRender.RenderPicture; the Advanced features pictures of v0.6.19-beta.4, the owner 2026-10-26).
+        /// them (WindowRender.RenderPicture; the Advanced features pictures of v0.6.19-beta.4, the maintainer 2026-10-26).
         internal void PaintGutters(Graphics g)
         {
             using (var brush = new SolidBrush(BackColor))

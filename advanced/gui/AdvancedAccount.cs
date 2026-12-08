@@ -133,7 +133,7 @@ namespace CodexAutoResume
                 accountSwitch.Margin = Pad(0, 8, 0, 4);
             }
             else if (Equals(Get(advancedAccount, "measurement_failed"), true))
-                // A part hidden because its measurement failed says so (the owner, 2026-10-31); not "until it is measured".
+                // A part hidden because its measurement failed says so (the maintainer, 2026-10-31); not "until it is measured".
                 card.Controls.Add(HelpText(Word("page.account.guidance_failed",
                     "The sign-out and sign-in button is hidden because its measurement failed on this Codex. To switch, sign out in Codex (Settings > Account), then sign in there with the other account.")));
             else

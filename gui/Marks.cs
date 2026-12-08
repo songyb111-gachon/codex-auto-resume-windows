@@ -81,7 +81,7 @@ namespace CodexAutoResume
             Invalidate();
         }
 
-        /// v0.6.24-beta.2 (the owner, 2026-11-16): the egg of all its colours, at the sixth press on the version - the light
+        /// v0.6.24-beta.2 (the maintainer, 2026-11-16): the egg of all its colours, at the sixth press on the version - the light
         /// through each colour it has, in turn, and back to its own. Watching and waiting share the brand's cyan, so the four
         /// are the four fills it has for a running watcher: watching, needing a person, paused and failed (brand.STATUS_FILL).
         internal static readonly string[] ColourRunStates = { "monitoring", "attention", "paused", "failed" };

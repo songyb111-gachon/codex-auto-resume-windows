@@ -900,7 +900,7 @@ namespace CodexAutoResume
             if (form.IsHandleCreated) apply(form, EventArgs.Empty);
         }
 
-        /// A dialog's title bar: Soft.TitleBar's, and no icon in it (the owner, 2026-11-01: a window the Dashboard opens inside
+        /// A dialog's title bar: Soft.TitleBar's, and no icon in it (the maintainer, 2026-11-01: a window the Dashboard opens inside
         /// itself is better with none; its own main window, the tray icon and the popup keep theirs). Every dialog the window
         /// builds calls this and not Soft.TitleBar, so one that is added has no icon without asking; a dialog is never in the
         /// taskbar (ShowInTaskbar = false), so there is no button to give an icon either. tests/test_gui_dialog_icons.py.
@@ -1150,9 +1150,9 @@ namespace CodexAutoResume
             return font;
         }
 
-        /// The edition after the version, quiet secondary text (VersionLabel; the owner's decision of 2026-10-02):
-        /// AsideShare of the version's size, but never under AsideLeast. The mock he approved then, after asking twice
-        /// for it smaller, set 10 px beside a 16 px version; on 2026-10-15 he asked for it smaller again ("글씨 크기 더
+        /// The edition after the version, quiet secondary text (VersionLabel; the maintainer's decision of 2026-10-02):
+        /// AsideShare of the version's size, but never under AsideLeast. The mock they approved then, after asking twice
+        /// for it smaller, set 10 px beside a 16 px version; on 2026-10-15 they asked for it smaller again ("글씨 크기 더
         /// 줄였음 좋겠어"), so it is one pixel down: 9 px beside 16, and never under those 9 px at 96 DPI (6.75 pt) - at
         /// the window's usual 9 pt the share alone would be 5 pt, too small to read, and from Windows' text size 150%
         /// up the share is what sets it. Never larger than the version. The panel's heading takes the same two numbers

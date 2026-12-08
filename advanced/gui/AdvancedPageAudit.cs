@@ -233,11 +233,11 @@ namespace CodexAutoResume
                     form.ShowAdvanced();
                 }
                 // v0.6.19 (#50): early_reset's reading in Pending's Why it is waiting, saying the longest of its sentences in
-                // this language - it has no line of its own (the owner's decision of 2026-10-24).
+                // this language - it has no line of its own (the maintainer's decision of 2026-10-24).
                 form.ShowPage("pending");
                 form.AuditEarly("pending/early", findings);
                 form.ShowAdvanced();
-                // v0.6.19 (the owner's decision of 2026-10-24): the Chat page, its tab the eighth in the strip.
+                // v0.6.19 (the maintainer's decision of 2026-10-24): the Chat page, its tab the eighth in the strip.
                 form.AuditChat("chat", findings);
                 form.ShowAdvanced();
                 // v0.6.19 (#50): the prompt queue's editor, built and never shown - for a time (its send mode showing), for
@@ -490,7 +490,7 @@ namespace CodexAutoResume
             AdvancedAudited++;
             if (currentPage != "pending") findings.Add(where + " :: Pending is not the page showing");
             IntPtr made = pendingList.Handle;
-            // Schedule...'s place at each choice: one place, whatever is chosen (the owner, 2026-10-24).
+            // Schedule...'s place at each choice: one place, whatever is chosen (the maintainer, 2026-10-24).
             var places = new HashSet<int>();
             foreach (string kind in new[] { null, KindRule, KindMessage, "none" })
             {
@@ -507,7 +507,7 @@ namespace CodexAutoResume
                 string at = where + "/" + (kind ?? "recovery");
                 AuditList(at + "/" + AuditName(pendingList), pendingList, findings);
                 // The buttons under the list on one line at the window's size, whatever the chosen row's kind (the
-                // owner, 2026-10-24: a button that wraps to a line of its own is the row grown).
+                // maintainer, 2026-10-24: a button that wraps to a line of its own is the row grown).
                 int rows = ButtonLines(cancelAllButton.Parent);
                 if (rows > 1)
                 {
@@ -631,7 +631,7 @@ namespace CodexAutoResume
         }
 
         /// early_reset's reading in Pending's Why it is waiting, at its longest sentence, with the first usage-limited recovery
-        /// chosen: the standard audit's checks - and none of the line it had until the owner's decision of 2026-10-24.
+        /// chosen: the standard audit's checks - and none of the line it had until the maintainer's decision of 2026-10-24.
         private void AuditEarly(string where, List<string> findings)
         {
             AdvancedAudited++;
@@ -664,7 +664,7 @@ namespace CodexAutoResume
             ShowExplain();
         }
 
-        /// How many tabs (NavButton) a page holds: a tab strip of its own, which Pending no longer has (the owner's decision
+        /// How many tabs (NavButton) a page holds: a tab strip of its own, which Pending no longer has (the maintainer's decision
         /// of 2026-10-24).
         private static int StrayTabs(Control parent)
         {
@@ -1801,7 +1801,7 @@ namespace CodexAutoResume
             look["account_later"] = accountLater == null ? (object)null : accountLater.Enabled;
             look["pending_rows"] = ListCells(pendingList);
             // Each cell of Pending's list past the conversation's that is drawn cut short, as "row/column": none while the
-            // list has room for them whole (the owner, 2026-10-25: "5시간 한…", "매일 09:…"). Measured here from the words the
+            // list has room for them whole (the maintainer, 2026-10-25: "5시간 한…", "매일 09:…"). Measured here from the words the
             // cell draws - a chip's in the Status column, the switch's column left out - never from what MeasureCells took.
             var cut = new List<object>();
             if (pendingList != null)
@@ -1843,7 +1843,7 @@ namespace CodexAutoResume
                 look["resets"] = resets;
             }
             else look["resets"] = null;
-            // v0.6.19 (#50; the owner's decision of 2026-10-24): Pending's one list - each row's key and kind (none for a
+            // v0.6.19 (#50; the maintainer's decision of 2026-10-24): Pending's one list - each row's key and kind (none for a
             // recovery) and whether it is chosen - what each of this edition's buttons may do, Delete completed's words and
             // whether it shows, History's rows, the note beside Pending's buttons and History's, and whether anything on
             // Pending is a tab strip (none ever is).
@@ -1884,7 +1884,7 @@ namespace CodexAutoResume
             {
                 scheduleButtons["clear"] = historyClear.Enabled;
                 scheduled["clear_text"] = historyClear.Text;
-                // Clear history is History's one clearing action (the owner's decision of 2026-10-24): its buttons by
+                // Clear history is History's one clearing action (the maintainer's decision of 2026-10-24): its buttons by
                 // their words, as they show.
                 var historyButtons = new List<object>();
                 foreach (Control button in historyClear.Parent.Controls)
@@ -1918,7 +1918,7 @@ namespace CodexAutoResume
                         if (button is Button && OwnVisible(button)) pendingButtons.Add(button.Text);
             look["pending_buttons"] = pendingButtons;
             // The gaps between the buttons under the list, left to right, in pixels at 96 DPI: one gap everywhere, the
-            // chosen kind's group included (the owner, 2026-10-25).
+            // chosen kind's group included (the maintainer, 2026-10-25).
             var spans = new List<int[]>();
             if (cancelAllButton != null && cancelAllButton.Parent != null)
             {
@@ -1943,7 +1943,7 @@ namespace CodexAutoResume
                                  : (double)ButtonLines(cancelAllButton.Parent);
             look["row_need"] = cancelAllButton == null ? 0.0 : (double)RowNeeds(cancelAllButton.Parent);
             look["row_width"] = cancelAllButton == null ? 0.0 : (double)cancelAllButton.Parent.ClientSize.Width;
-            // v0.6.19 (the owner's decision of 2026-10-24): the Chat page - whether its tab shows and is marked as chosen,
+            // v0.6.19 (the maintainer's decision of 2026-10-24): the Chat page - whether its tab shows and is marked as chosen,
             // whether the chat's own controls are on the Chat page or on the Advanced features page, the card's button
             // there, and the conversation the chat is at.
             var chat = new Dictionary<string, object>();

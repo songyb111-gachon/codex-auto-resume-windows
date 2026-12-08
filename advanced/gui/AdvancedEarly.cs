@@ -5,7 +5,7 @@
 // While early_reset stands on, what it last did - when it read usage early, what that reading found and whether anything
 // was continued (the status's advanced.early_check, control/earlycheck.py) - is said in Pending's Why it is waiting panel,
 // under the usage readings core says there, for a recovery that waits for a usage limit (UsageNoted). It has no line, no
-// button and no place of its own on Pending (the owner's decision of 2026-10-24: its Check now and its settings button
+// button and no place of its own on Pending (the maintainer's decision of 2026-10-24: its Check now and its settings button
 // went; its on/off is on the Advanced features page alone). A person's Retry now or Rescan asks the watcher to read
 // Codex's usage once; while early_reset stands on, that reading is one of its two (UsageAsked: advanced-early-check, the
 // probe for every waiting conversation together, answered by the click's own reading). It never sends: every check still
@@ -34,7 +34,7 @@ namespace CodexAutoResume
             if (!same) ShowExplain();
         }
 
-        /// v0.6.19 (the owner's decision of 2026-10-24): under the usage readings Why it is waiting says for a recovery that
+        /// v0.6.19 (the maintainer's decision of 2026-10-24): under the usage readings Why it is waiting says for a recovery that
         /// waits for a usage limit, early_reset's own - when it last read, what it read, whether anything went on.
         partial void UsageNoted(Dictionary<string, object> row, List<string> said)
         {
@@ -65,7 +65,7 @@ namespace CodexAutoResume
             return Word("page.early.not_read", "Early reset check at {time}: usage was not read, because another check came first. Nothing was continued.", "time", time);
         }
 
-        /// v0.6.19 (the owner's decision of 2026-10-24): a person's Retry now or Rescan asked the watcher to read Codex's
+        /// v0.6.19 (the maintainer's decision of 2026-10-24): a person's Retry now or Rescan asked the watcher to read Codex's
         /// usage once. While early_reset stands on, that reading is also one of its two - the probe for every waiting
         /// conversation together, opened at the click's look and answered by the click's own reading (advanced-early-check,
         /// which folds a request made within one reading's life). Its answer changes nothing on the page.

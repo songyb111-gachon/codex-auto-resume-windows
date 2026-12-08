@@ -1,6 +1,6 @@
 // ADVANCED-EDITION-CODE: in the advanced edition's window, never the standard one's.
 //
-// Codex Auto Resume - Pending is one list (v0.6.19, issue #50; the owner's decision of 2026-10-24).
+// Codex Auto Resume - Pending is one list (v0.6.19, issue #50; the maintainer's decision of 2026-10-24).
 //
 // The reset rules still to act (AdvancedResets.cs, their own form stays on their card) and the messages still to go
 // (AdvancedQueue.cs) are rows of Pending's one list, after the recoveries - no tab strip, nothing above the list. The
@@ -81,7 +81,7 @@ namespace CodexAutoResume
             row.Controls.Add(kindButtons);
             row.Controls.SetChildIndex(kindButtons, 0);
             // Schedule... in one fixed place, after Cancel all and Rescan, there whenever the prompt queue stands on -
-            // whatever row is chosen, or none (the owner's decision of 2026-10-24: a button never moves on Pending).
+            // whatever row is chosen, or none (the maintainer's decision of 2026-10-24: a button never moves on Pending).
             // The prompt queue's card on the Advanced features page has it too.
             scheduleAddButton = MakeButton(Word("page.scheduled.add", "Schedule..."), false, delegate { OpenEditor(null); });
             scheduleAddButton.Margin = Pad(0, 0, 6, 0);
@@ -92,7 +92,7 @@ namespace CodexAutoResume
 
         /// This edition's own Pending buttons in the words the bridge gave, once it has given them: Pending can be built
         /// before they come, and then Schedule..., Edit..., Go on and Cancel stayed English in every language (v0.6.19's live
-        /// acceptance; the owner: "왜 스케쥴이라고 뜨지, 영어로?").
+        /// acceptance; the maintainer: "왜 스케쥴이라고 뜨지, 영어로?").
         private void RewordPendingButtons()
         {
             if (scheduleAddButton == null) return;
@@ -132,7 +132,7 @@ namespace CodexAutoResume
         /// The chosen kind's own buttons - a message's three, a rule's two - share the group's width, each as wide as it
         /// stands and the rest of the room dealt out evenly, so the gap after the group is the gap between any two buttons.
         /// Up to v0.6.19-beta.3 they stood as they were and the rest of the group, held as wide as a recovery's four, was a
-        /// gap before Cancel all (the owner, 2026-10-25). A recovery's own four are as they stand.
+        /// gap before Cancel all (the maintainer, 2026-10-25). A recovery's own four are as they stand.
         private void SpreadKindButtons(params Button[] shown)
         {
             if (kindButtons == null) return;
@@ -287,7 +287,7 @@ namespace CodexAutoResume
         /// When one rule acts, short enough for Pending's Next check column: its limit ("the 5-hour limit"), and which of its
         /// resets where it is not the next one ("the 5-hour limit (3 from now)") - in the words the whole sentence is made
         /// of (RuleWhat), which is what Why it is waiting says of the row. Up to v0.6.19-beta.3 the column held that whole
-        /// sentence, cut to "the 5-hour..." in a window of the opening size (the owner, 2026-10-25).
+        /// sentence, cut to "the 5-hour..." in a window of the opening size (the maintainer, 2026-10-25).
         private string RuleWhen(Dictionary<string, object> rule)
         {
             int minutes = Whole(Get(rule, "minutes")), ordinal = Whole(Get(rule, "ordinal"));
@@ -506,7 +506,7 @@ namespace CodexAutoResume
             else if (kind == KindMessage) GoOnPrompt(Whole(Get(row, "prompt_id")));
         }
 
-        /// Clear history while History lists completed messages (the owner's decision of 2026-10-24: one action, not two):
+        /// Clear history while History lists completed messages (the maintainer's decision of 2026-10-24: one action, not two):
         /// asked first, saying how many finished recoveries it hides and how many delivered messages it deletes; then the
         /// recoveries hidden as Clear history always hid them (clear-history), and only the completed messages it showed
         /// that are unchanged since deleted, against the generation they were read at (advanced-prompts-clear-done); how

@@ -387,7 +387,7 @@ namespace CodexAutoResume
         /// and the editors are built the next times nothing else is waiting. Switching to Settings
         /// before then builds what is left at once (ShowPage).
         ///
-        /// v0.6.23 (the owner, 2026-11-11): a step a turn (EditorSteps), never all in one. Built in one turn they held
+        /// v0.6.23 (the maintainer, 2026-11-11): a step a turn (EditorSteps), never all in one. Built in one turn they held
         /// the window - its light, a hover, a click - for 570-1080 ms after it opened (measured 2026-11-11), the longest
         /// turn it took; in steps of about PrepareSliceMilliseconds the same editors are built in the same order, each
         /// step letting whatever waits go first. Until the last step `buildQueued` stays set, so everything that waits
@@ -687,7 +687,7 @@ namespace CodexAutoResume
                 // v0.6.11: what the retry preview and the high-limit notice read of the limits' schema.
                 if (group == "limits") limitSchema[name] = field;
                 // v0.6.16: which kinds of notice stay on screen until clicked (notice_kinds.py) - in the Notifications
-                // card whatever its schema group, which keeps it out of the panel and MCP (the owner's choice).
+                // card whatever its schema group, which keeps it out of the panel and MCP (the maintainer's choice).
                 if (name == StayField)
                 {
                     BuildStay(notifications, field, current);
@@ -1627,12 +1627,12 @@ namespace CodexAutoResume
         }
 
         /// The version as the tabs' pill (v0.6.24-beta.2; the save bar until then) and Diagnostics show it, with the edition that runs after it (v0.6.11) in the
-        /// catalog's word (edition.shown) - since the owner's decision of 2026-10-02 as quiet secondary text, smaller and
+        /// catalog's word (edition.shown) - since the maintainer's decision of 2026-10-02 as quiet secondary text, smaller and
         /// in the secondary colour, on the version's baseline, with no separator (VersionLabel). A status that names no
         /// edition shows the version alone, as it did before - and since v0.6.14 so does the standard edition, which is
-        /// named nowhere beside the version (the owner, 2026-10-05); only an advanced one is.
+        /// named nowhere beside the version (the maintainer, 2026-10-05); only an advanced one is.
         ///
-        /// v0.6.24 (the owner, 2026-11-19, "버전 표시에 v 빼고 버전 숫자만 넣자"): the tabs' pill shows the number alone,
+        /// v0.6.24 (the maintainer, 2026-11-19, "버전 표시에 v 빼고 버전 숫자만 넣자"): the tabs' pill shows the number alone,
         /// "0.6.24" - a screen reader is told "0.6.24 Advanced" (VersionPill.Tell); Diagnostics' Version row keeps its "v".
         private void ShowVersion(VersionLabel label, Dictionary<string, object> status)
         {
@@ -1642,7 +1642,7 @@ namespace CodexAutoResume
             label.Set(label == versionText ? WithoutPreRelease(number) : "v" + number, named ? S("edition." + edition, edition) : null);
         }
 
-        /// v0.6.27 (the owner, 2026-12-05, "앱 내 버전 표기에는 알파랑 베타 쓰는거 빼자 / 알약에서만 빼줘"): the tabs' pill shows
+        /// v0.6.27 (the maintainer, 2026-12-05, "앱 내 버전 표기에는 알파랑 베타 쓰는거 빼자 / 알약에서만 빼줘"): the tabs' pill shows
         /// the version without its pre-release part, "0.6.27" for 0.6.27-alpha, -beta and -beta.2 - the whole SemVer part
         /// from the first '-' after X.Y.Z (-rc.1 too). Only the pill: Diagnostics' Version row, the tray, the setup window,
         /// the picker, the logs, About and every answer keep the full version. A version without one, an empty one and a

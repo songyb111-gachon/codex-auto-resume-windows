@@ -39,7 +39,7 @@ namespace CodexAutoResume
         internal const string Finish = "finish";
         /// The update's own page (v0.6.16): the version it goes to and what is new in it, before anything is installed.
         internal const string Notes = "notes";
-        /// A setup program's first page where its own version is installed already (v0.6.16, the owner): Repair or
+        /// A setup program's first page where its own version is installed already (v0.6.16, the maintainer): Repair or
         /// Remove, as an ordinary program's installer offers.
         internal const string Maintain = "maintain";
 
@@ -77,7 +77,7 @@ namespace CodexAutoResume
 
         /// Run at Windows sign-in, on a first installation: off is -SkipStartup.
         internal bool StartAtSignIn = true;
-        /// The Finish page's box for a shortcut on the Desktop (v0.6.22, the owner: it comes last, as in an ordinary
+        /// The Finish page's box for a shortcut on the Desktop (v0.6.22, the maintainer: it comes last, as in an ordinary
         /// installer): ticked makes this installation's, unticked removes it. Starts as what is true as the page opens
         /// (KnowDesktopShortcut), so off where there is no shortcut of ours, and left as it was, nothing changes. It reads
         /// "Add a shortcut to the desktop" there and "Keep the shortcut on the desktop" where ours is already there.
@@ -206,7 +206,7 @@ namespace CodexAutoResume
         /// Not LeftStoppedLine's start, so the two never read each other's line.
         internal const string StartedAgainLine = "The watcher had ended unexpectedly before this ";
 
-        /// The status light for each phase the window shows, in one place (the owner, 2026-10-20: the light is the state
+        /// The status light for each phase the window shows, in one place (the maintainer, 2026-10-20: the light is the state
         /// that is true there, in every phase). Only the Dashboard's own states, by its rule (DashboardActions.HeaderLight):
         /// grey "idle" for a watcher not known to be running, a lit state only for one that is.
         ///   - the pages before the run (Welcome, Options with the edition change, Maintain, Confirm, Notes): the window
@@ -844,7 +844,7 @@ namespace CodexAutoResume
 
         // ------------------------------------------------------------------ the steps listed under the bar
 
-        /// A listed step's state (v0.6.24-beta.3, the owner's option A): done, under way, still to come.
+        /// A listed step's state (v0.6.24-beta.3, the maintainer's option A): done, under way, still to come.
         internal const string Done = "done", Now = "now", Todo = "todo";
 
         /// Every step a run of `mode` can go through, in the order it goes through them: a setup program's own unpacking

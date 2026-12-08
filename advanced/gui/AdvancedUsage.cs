@@ -1,6 +1,6 @@
 // ADVANCED-EDITION-CODE: in the advanced edition's window, never the standard one's.
 //
-// Codex Auto Resume - the Advanced features page's near-the-limit choices (v0.6.16-beta.4, the owner's additions to
+// Codex Auto Resume - the Advanced features page's near-the-limit choices (v0.6.16-beta.4, the maintainer's additions to
 // issue #29).
 //
 // Wrap up near a limit's words as they would be sent: under its drop-downs, for each window, the exact words the wrap-up
@@ -16,7 +16,7 @@
 // Every number with Custom... (item (f), "이런 수치들은 직접 입력도 가능해야 한다니까"): a choice the bridge says takes a number
 // of one's own (its `custom` range) has Custom... last in its drop-down, and a number already taken shown there as itself,
 // one item before Custom.... Custom... opens the small dialog the Settings page's Custom... has opened since v0.6.11
-// (SettingsOwn.cs OwnDialog; v0.6.16 final, the owner's "예전에 직접입력 누를 시 하던 방식대로"): the range said above a
+// (SettingsOwn.cs OwnDialog; v0.6.16 final, the maintainer's "예전에 직접입력 누를 시 하던 방식대로"): the range said above a
 // number, in the unit the choices are said in, Use this value and Cancel. A number outside the range is refused in the
 // dialog, with the range, and nothing is sent; Cancel puts the drop-down back on the item it held; a number taken shows
 // in the drop-down - as one item before Custom..., or as the preset it is - and is sent as a choice is, the bridge's
