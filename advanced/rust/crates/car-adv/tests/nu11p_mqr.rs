@@ -1577,6 +1577,8 @@ fn no_capability_rests_on_it(c: &mut Checks) {
     // Nothing at run time reads it: no source file but the probe, the vocabulary and the evidence rows names it.
     let allowed = [
         "measure.rs",
+        // measure.rs's own tests, which seat a1b17 moved to a test-only file: `Measurement::BETA` lists it
+        "measure_try_tests.rs",
         "measure_route.rs",
         "vocabulary.rs",
         "evidence.rs",
