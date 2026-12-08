@@ -1,4 +1,4 @@
-"""S7.2a's ledger of the advanced tests (P7-DESIGN 3.1, the owner's Q3 (c)): for every `advanced/tests/test_*.py` of the
+"""S7.2a's ledger of the advanced tests (P7-DESIGN 3.1, the maintainer's Q3 (c)): for every `advanced/tests/test_*.py` of the
 reference tag, the seats whose modules it imports, and the one that unlocks it on Rust through the advanced proxy - the
 last of them in the waves (2.3) - or the ledger's reason it runs on the reference only (the C# page, D8, D10).
 

@@ -1,7 +1,7 @@
 """v0.6.23: Start and setup wait for a start under a chosen Python as the launcher counts it (second-round limits audit R3).
 
 Where a choice of Python is recorded, the launcher asks the edition's plug which Python to run the watcher under before it
-starts the child that takes the mutex (41 and 48 s on the owner's PC on 2026-11-11), and gives that child 45 s from the
+starts the child that takes the mutex (41 and 48 s on the maintainer's PC on 2026-11-11), and gives that child 45 s from the
 child's own start. Start (control.Control.start_watcher) and setup (plugin_setup.start_watcher) waited 45 s from the launch,
 so a healthy start there could be reported as not confirmed. Now the question's time and the interpreters' starts come on top
 of the wait where, and only where, a record exists. Nothing sleeps for the real bounds: they are shortened, and no real home,

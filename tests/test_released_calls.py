@@ -9,13 +9,13 @@ must be the same, scenario by scenario, and every scenario must pass both times.
 
 The scenarios set only what v0.6.10 had to set, so everything v0.6.11 added is at its default -
 which is the claim: at the defaults nothing new asks Codex anything, sends anything or reads usage
-at another moment. One difference is expected and is the one the owner asked for: the marker a
+at another moment. One difference is expected and is the one the maintainer asked for: the marker a
 continuation carries is the first 16 of its interruption id's 64 hex digits (domain/ids.py). So
 v0.6.10's whole-id marker is written as its first 16 digits before the two are compared, and
 this checkout's text must carry only the short one - every other character of every message, and
 every other argument of every call, is compared as it is.
 
-A scenario the owner amended (AMENDED) is the one exception to "word for word": its module may differ
+A scenario the maintainer amended (AMENDED) is the one exception to "word for word": its module may differ
 from the tag in that test's body and nowhere else. v0.6.10's run takes it from the tag's own module, so
 each package runs the scenario it was written for, and the calls v0.6.10's made must begin the calls
 this checkout's makes - an amended scenario may ask for more ticks, never for other calls before them.
@@ -67,9 +67,9 @@ AFTER = {"test_ladder_and_guards": "v0.6.11's Custom waits, time ceiling and gua
          "test_checkup": "v0.6.16-beta.3's Diagnostics check, which v0.6.10 did not have",
          "test_once_words_engine": "v0.6.16-beta.3's words for this time, which v0.6.10 did not have",
          "test_rescan": "v0.6.16's Rescan and reconcile on the Pending page (issue #39), which v0.6.10 did not have"}
-# Scenarios the owner amended, each with what it now expects: never a module, never a skip.
+# Scenarios the maintainer amended, each with what it now expects: never a module, never a skip.
 AMENDED_ON = "2026-10-21"
-AMENDED_BECAUSE = ("owner (standard E6 amended): a recovery turn that made progress and was then cut off - a later turn "
+AMENDED_BECAUSE = ("maintainer (standard E6 amended): a recovery turn that made progress and was then cut off - a later turn "
                    "started, or the PC restarted - is recovered, as a failed turn with progress is")
 AMENDED = {
     "test_outcomes.T13OutcomeRulesTests.test_T13_a_later_terminal_turn_proves_an_in_progress_row_stale":
@@ -80,7 +80,7 @@ AMENDED = {
         "turn_completed, then recovered (progress_then_turn_cut_off)",
     "test_engine.OutcomeTests.test_T17_a_stuck_observed_record_does_not_block_a_newer_failure":
         "turn_completed, then recovered (progress_then_turn_cut_off); the newer failure is sent as before",
-    # 2026-10-22, the owner (rank 1 of plans/notif-check.md): a recovery turn that made progress before a person's
+    # 2026-10-22, the maintainer (rank 1 of plans/notif-check.md): a recovery turn that made progress before a person's
     # message entered it is recovered (progress_then_user_joined) and its next failure recovered; these scenarios keep
     # testing the hand-over, with the person joining before any progress.
     "test_outcomes.T16UserJoinedTests.test_T16_an_extra_user_message_hands_the_turn_over_at_once":
@@ -93,11 +93,11 @@ AMENDED = {
         "the person joins before any progress: the superseded child is announced as before",
     "test_engine.OutcomeTests.test_T16_a_person_joining_the_turn_hands_it_over_and_blocks_its_child":
         "the person joins before any progress: handed over and its child blocked as before",
-    # 2026-11-08, the owner ("복구 성공 기준으로"): the success rate counts a recovery, a conversation that moved on before a
+    # 2026-11-08, the maintainer ("복구 성공 기준으로"): the success rate counts a recovery, a conversation that moved on before a
     # send (superseded) and a legacy delivery as successes; the legacy row is now in the rate's denominator.
     "test_recovery.LegacyCarryTests.test_T38_a_failure_of_a_legacy_recovery_turn_links_to_its_parent":
         "the legacy delivery counts as a success: success_denominator 1 (was 0)",
-    # 2026-12-05, the owner (issue #73, "표준판도 바꾸자"; STANDARDS A21 amended): a usage limit that ends a turn after it
+    # 2026-12-05, the maintainer (issue #73, "표준판도 바꾸자"; STANDARDS A21 amended): a usage limit that ends a turn after it
     # made progress spends no continuation of its chain, so the usage chain that shows the cap holding is one whose
     # turns fail at once with no progress, the no-progress budget set past the cap.
     "test_outcomes.T18ChainTests.test_T18_a_usage_chain_stops_at_the_chain_cap_whatever_the_attempt_budget":
@@ -109,7 +109,7 @@ AMENDED = {
 # for call.
 AMENDED_MODULES = {
     # 2026-12-02, the no-upkeep plan's Q3 (DECISIONS.md "The no-upkeep plan's questions", the main session's routine
-    # pick; the owner's word on this frozen module is asked): no test is judged by the date it runs on - the fixture
+    # pick; the maintainer's word on this frozen module is asked): no test is judged by the date it runs on - the fixture
     # documents expire in 2099, not 2027-06-01, and one is published in 2098 (test_dated_fixtures holds it).
     "test_compat_io": ("2026-12-02", "fixtures' expiry 2027-06-01 -> 2099-01-01, the from-the-future one 2098/2099",
                        "36baa63811989895698e4391f3131ba9fc33c203393db9197956fbf531de8105"),

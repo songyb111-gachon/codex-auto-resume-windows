@@ -1,5 +1,5 @@
 //! Rust twin of what seat amend dropped from tests/test_start_with_codex.py on the Rust core (tests/tag_amendments.json
-//! class W-d; DECISIONS.md "Two owner answers", 2026-12-01): PlugReasonTests `test_the_mcp_server_asks_for_the_look`
+//! class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01): PlugReasonTests `test_the_mcp_server_asks_for_the_look`
 //! (`threading.Thread`'s kwargs: `confirm_seconds=codexstart.CONFIRM_SECONDS`), StarterThreadTests
 //! `test_the_start_for_codex_thread_is_a_daemon` (the thread is named "start-for-codex" and is a daemon: a finished
 //! server waits STARTER_GRACE_SECONDS for the start and never more) and SurfaceTests

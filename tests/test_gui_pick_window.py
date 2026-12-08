@@ -1,6 +1,6 @@
 """Install another version... runs in the installer window, as the Dashboard's update does (v0.6.18 acceptance).
 
-The owner, 2026-10-21: moving to another version should show the setup window too. Before, the pick ran the installed
+The maintainer, 2026-10-21: moving to another version should show the setup window too. Before, the pick ran the installed
 bootstrap's -Pick with no window: the Dashboard said "installing...", and nobody saw the download, the steps, the finish
 or a log, and the streamed download's bytes reached no bar. Now the pick starts the InstallerWindow with the progress
 lines asked for (StartBootstrap sets InstallerProgress.Variable where a window listens), headed as an install of

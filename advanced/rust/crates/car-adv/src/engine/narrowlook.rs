@@ -6,7 +6,7 @@
 //! `allowed`, `engine/subagent.py`'s `tick`). A code made without a [`Narrowing`] (`make`, `make_with`: every world but
 //! the product's - the tag's, the proxy's, the reference diffs' plain ones) reads nothing more and answers exactly that.
 //!
-//! The owner's rules (DECISIONS.md "The seven narrowed capabilities", 2026-12-02, Q-A and Q-B), as seat nu2's
+//! The maintainer's rules (DECISIONS.md "The seven narrowed capabilities", 2026-12-02, Q-A and Q-B), as seat nu2's
 //! `engine::localproof` holds them: a PASS on the engine in force is v0.6.26's wide route (the caller's own
 //! `Scoped::passed`, asked first, so nothing here is read); a FAIL on the engine in force narrows as v0.6.26 does; only
 //! an unsettled engine reaches the route's own check. Read OUTSIDE the capability's `Scoped` (before the look takes its

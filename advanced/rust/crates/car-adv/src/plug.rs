@@ -27,7 +27,7 @@ pub const PLUG_API: i64 = 9;
 
 /// `NOTICE_KINDS`: this edition's kinds of notice a person can keep on screen until clicked - an id, the notifier kinds
 /// it covers, and the key of its words in every language. `python_returned` stays registered and is never raised (D8,
-/// the owner's Q1 (a)).
+/// the maintainer's Q1 (a)).
 pub const NOTICE_KINDS: &[(&str, &[&str], &str)] = &[
     ("near_limit", &["near_limit"], "msg.toast_near_limit"),
     (
@@ -257,7 +257,7 @@ impl Plug for AdvancedPlug {
     }
 
     fn supervise(&self, facts: &Value) -> Hook<Alternative> {
-        // v0.6.23 (python_choice): which Python the watcher runs under. D8 retired the picker, the owner's Q1 (a): DEFER.
+        // v0.6.23 (python_choice): which Python the watcher runs under. D8 retired the picker, the maintainer's Q1 (a): DEFER.
         if let Value::Object(map) = facts
             && matches!(map.get("phase"), Some(Value::Str(phase)) if matches!(phase.as_str(), Some("runtime" | "runtime_failed")))
         {

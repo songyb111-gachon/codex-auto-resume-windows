@@ -1,4 +1,4 @@
-"""review4 V2 (the coordinator's call, after audit4 B3 and the owner's answer of 2026-11-23): what ends the forced stop's
+"""review4 V2 (the coordinator's call, after audit4 B3 and the maintainer's answer of 2026-11-23): what ends the forced stop's
 hold on a person's reset message, so the message is never held for ever.
 
 - Resume pressed before the reset: newer work in the conversation ends the stop's hold at once - not at the stop

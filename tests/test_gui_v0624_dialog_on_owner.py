@@ -1,7 +1,7 @@
 r"""v0.6.24: a dialog of the window's opens centred on the window that opened it, wherever that window is.
 
-The owner, 2026-11-16: wherever the Dashboard is, its dialogs open at the Dashboard's middle, not the monitor's. Every
-dialog is asked for that (StartPosition = CenterParent), and WinForms centres a modal dialog as it is loaded; the owner
+The maintainer, 2026-11-16: wherever the Dashboard is, its dialogs open at the Dashboard's middle, not the monitor's. Every
+dialog is asked for that (StartPosition = CenterParent), and WinForms centres a modal dialog as it is loaded; the maintainer
 saw them at the monitor's middle all the same. SoftDialog now places itself as it is first shown - the last moment
 before it is on a screen, whatever moved it before - with its visible box (DWM's frame bounds, Windows' invisible
 borders not counted) centred on its owner's visible box, held inside the work area of the monitor the owner is on

@@ -1,9 +1,9 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's archive, never the standard one's.
-"""The advanced edition's compatibility data: the owner's measurement verdicts for each Codex engine, between releases.
+"""The advanced edition's compatibility data: the maintainer's measurement verdicts for each Codex engine, between releases.
 
 What a release knows of the measurements is measured.py, a table fixed when it was built. A Codex that updates the day
-after a release would show every capability "not measured on this Codex" until the next one, even once the owner has
-measured it. So the owner's records also go out in a file of their own (v0.6.20, docs/ROADMAP.md "Compatibility data for
+after a release would show every capability "not measured on this Codex" until the next one, even once the maintainer has
+measured it. So the maintainer's records also go out in a file of their own (v0.6.20, docs/ROADMAP.md "Compatibility data for
 the advanced edition"), published by the maintainer's admin program from docs/evidence/live/ into
 advanced/compat/codex_compat_advanced.json on the product's main - never into the standard data
 (src/codex_auto_resume/data/codex_compat.json), whose validators older releases run and must never see change. That file

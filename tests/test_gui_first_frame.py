@@ -51,7 +51,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 # The first frame of a start that has its profile, from the process's creation: the best of three, because the window's
 # thread and the threads that work ahead of it share the cores with whatever else the machine runs, and on a loaded PC
-# every start is slower - the new one most, which gains by the cores that are free. Measured on the owner's PC at 150 %,
+# every start is slower - the new one most, which gains by the cores that are free. Measured on the maintainer's PC at 150 %,
 # this probe (each run prints its marks), the machine quiet: with both changes 705-1024 ms, a start from its profile 705
 # and 880; with neither 1409 and 1740. The real start from a scratch installation: 1056-1512 ms with both, a median of
 # 1174 (standard), and 1743-2518, a median of 1819, with neither. With other test sets running on the PC the new start

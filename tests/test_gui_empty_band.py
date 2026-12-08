@@ -1,7 +1,7 @@
 r"""v0.6.19: nothing that lays itself out is taller than what it holds - the window's layout audit says so where it is.
 
 beta.2's early_reset line stood on Pending as an AutoSize row (a FlowLayoutPanel) whose preferred height was worked out
-wrapped, at a width narrower than the one it was given: on a wide window an empty band stood under its buttons (the owner,
+wrapped, at a width narrower than the one it was given: on a wide window an empty band stood under its buttons (the maintainer,
 2026-10-24). The line is gone; the audit's EmptyBand (gui/WindowAudit.cs) is what keeps any such band from coming back,
 on every page every layout audit walks (test_gui_layout, the advanced layout audits).
 

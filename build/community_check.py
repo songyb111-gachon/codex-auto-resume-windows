@@ -6,7 +6,7 @@ request: it reads the head's commits with git plumbing - which paths changed, an
 - as data, and judges those bytes with build/community_report.py.
 
 A pull request that changes nothing under docs/evidence/community/ is not a report and passes,
-so the check can be required on every pull request. One that does, from anyone but the owner,
+so the check can be required on every pull request. One that does, from anyone but the maintainer,
 passes only when:
 
 * it comes from a branch whose name starts with compat-report/, as codex-compat-reporter's `submit`
@@ -37,7 +37,7 @@ What a report claims beyond its records is recomputed, not refused, and said.
 Passing this check files nothing. An accepted report is filed by .github/workflows/community-file.yml,
 which judges it again with this same function (`judge_coded`, whose codes say what the sender can do
 about each refusal) against main as it is by then, and writes main's own regeneration of it, never
-the sender's bytes. The owner's pull requests are the maintainer's tool filing a report the filer
+the sender's bytes. The maintainer's pull requests are the maintainer's tool filing a report the filer
 held back, rewriting the index, or withdrawing one. For those every report the pull request adds or
 changes is read the same way, without the one-file and own-folder rules; the test suite then holds
 the index to the files (tests/test_reported_data.py).
@@ -70,8 +70,8 @@ ASSOCIATIONS = ("OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR", "FIRST_TIME_CO
 MAIN = "refs/remotes/origin/main"
 REFUSED = "<refused>"
 ACCEPTED, REFUSES, CANNOT = 0, 1, 2
-# What the owner's filing may touch in the folder, beside reports: the index and README every filing
-# rewrites, and the list of withdrawn reports, which only the owner writes and the filer reads.
+# What the maintainer's filing may touch in the folder, beside reports: the index and README every filing
+# rewrites, and the list of withdrawn reports, which only the maintainer writes and the filer reads.
 OWNER_FILES = (PREFIX + "index.json", PREFIX + "README.md", PREFIX + "withdrawn.json")
 
 # What each line is, as a word the filer turns into what the sender can do about it
@@ -293,7 +293,7 @@ def _readable(raw):
 
 def _owner(git, ours, releases, now):
     """The maintainer's tool: every report it adds or changes is read; the suite holds the index."""
-    refused, lines = [], [(OWNER_LINE, "the owner's filing")]
+    refused, lines = [], [(OWNER_LINE, "the maintainer's filing")]
     for status, mode, blob, path in ours:
         if status == "D":
             continue

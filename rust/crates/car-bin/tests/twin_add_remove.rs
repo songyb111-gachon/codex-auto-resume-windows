@@ -1,5 +1,5 @@
 //! Rust twins of what seat amend2 dropped from tests/test_add_remove.py on the Rust core (tests/tag_amendments.json
-//! class W-d; DECISIONS.md "Two owner answers", 2026-12-01): WiringTests `test_the_engines_uninstall_removes_the_entry_
+//! class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01): WiringTests `test_the_engines_uninstall_removes_the_entry_
 //! and_says_so` and `test_asked_to_keep_the_entry_the_engines_uninstall_leaves_it_for_the_installer` read the Apps entry
 //! back from a registry of the test's own (`startup._winreg` patched), which car-core-stub never writes - each of its
 //! processes has a private registry of its own. Here car-bin's `uninstall --keep-state` runs in process

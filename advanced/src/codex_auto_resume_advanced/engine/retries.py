@@ -6,7 +6,7 @@ How many times Codex retries a failed request and a dropped reply stream is two 
 under its built-in `model_providers.openai` (config/value/write, -32600, "reserved built-in provider IDs" - codex-cli
 0.162.0-alpha.17.2 and 0.166.0-alpha.5.1); that route stays MB's record.
 
-The route here (plans/v0622-retry-settings-design.md, the owner's decision of 2026-11-01): a provider of our own,
+The route here (plans/v0622-retry-settings-design.md, the maintainer's decision of 2026-11-01): a provider of our own,
 PROVIDER, that copies the built-in one for a ChatGPT sign-in - its base URL, the responses wire, Codex's own sign-in -
 with both retry settings at the person's Attempts (6, 8, 10 or 12; 8 by default), and `model_provider` naming it. It
 is never written to Codex's configuration: it is a set of `-c` settings (`overrides`) the app server this product

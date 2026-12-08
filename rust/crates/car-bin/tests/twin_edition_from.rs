@@ -1,5 +1,5 @@
 //! Rust twin of what seat amend dropped from tests/test_edition.py on the Rust core (tests/tag_amendments.json class W-d;
-//! DECISIONS.md "Two owner answers", 2026-12-01): EditionFromTests hand `install --edition-from` a Python Plug of the
+//! DECISIONS.md "Two maintainer answers", 2026-12-01): EditionFromTests hand `install --edition-from` a Python Plug of the
 //! test's own through a patch of `edition.plug`, which car-core-stub cannot see (it has no pipe to the test; seat
 //! coreharness round 3). Here car-bin's command line runs in process with plugs of this file's own, through the
 //! factory an edition hands car-bin: the standard edition notes the change and does nothing - its NULL told once with the

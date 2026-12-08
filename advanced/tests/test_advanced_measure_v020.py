@@ -532,7 +532,7 @@ class SteerTests(Case):
 
 
 class OpenLimitTests(unittest.TestCase):
-    """MOPEN's limit and buckets (the owner's decision of 2026-10-29; codex-cli 0.165.0-alpha.1.2, this PC: the window came
+    """MOPEN's limit and buckets (the maintainer's decision of 2026-10-29; codex-cli 0.165.0-alpha.1.2, this PC: the window came
     forward 7.1 s after the link and the app took the writer lock 13.4 s after it)."""
 
     def test_the_limit_is_thirty_seconds_and_the_poll_is_faster_than_a_read(self):

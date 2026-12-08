@@ -1,4 +1,4 @@
-r"""v0.6.27 betas, the owner's audit answer O4: while CAR_NO_POWER_ACTION is set for the program, the core's `power-action`
+r"""v0.6.27 betas, the maintainer's audit answer O4: while CAR_NO_POWER_ACTION is set for the program, the core's `power-action`
 offers no action, each with the reason `no_power_action` - and the Dashboard's power card says so in one line, as it says
 an account without the privilege once for all three (gui/SettingsPower.cs, ShowPower).
 

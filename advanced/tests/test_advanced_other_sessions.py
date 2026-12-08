@@ -149,7 +149,7 @@ class TripwireTests(SessionsCase):
         return plug
 
     def test_it_may_be_kept_on(self):
-        """The owner's word of 2026-10-24 (v0.6.19-beta.3). Fails with Keep on refused for it again."""
+        """The maintainer's word of 2026-10-24 (v0.6.19-beta.3). Fails with Keep on refused for it again."""
         plug = self.kept(self.armed())
         self.assertTrue(plug.runtime.state.arming()[self.cap]["keep_on"])
         # And by the arm's own Keep it on, which turns a capability on as it keeps it on (v0.6.16-beta.4).

@@ -1,4 +1,4 @@
-"""v0.6.20 (the owner, 2026-10-29): four more scenes in the README's first motion picture.
+"""v0.6.20 (the maintainer, 2026-10-29): four more scenes in the README's first motion picture.
 
 On Pending the pointer presses Retry now - the header's light is the working one while the call is in flight - then
 turns the wheel over Why it is waiting down to its last check, and presses Timeline: the dialog opens centred over the

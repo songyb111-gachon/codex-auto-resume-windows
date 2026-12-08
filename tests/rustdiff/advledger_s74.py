@@ -1,4 +1,4 @@
-"""S7.4's ledger of the advanced tests (P7-DESIGN 3.1, the owner's Q3 (c)): every `advanced/tests/test_*.py` of the
+"""S7.4's ledger of the advanced tests (P7-DESIGN 3.1, the maintainer's Q3 (c)): every `advanced/tests/test_*.py` of the
 reference tag that S7.2a's ledger gives to S7.4 (it imports `measure` or `evidence`), with what it waits for before
 it can run unedited on Rust through the advanced proxy: the proxy itself (S7.2a3, being built), the other seats whose
 modules it imports and that have not landed, and the measurements it drives whose probe car-adv has not ported yet.

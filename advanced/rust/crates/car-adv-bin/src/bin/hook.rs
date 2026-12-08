@@ -4,7 +4,7 @@
 //! `codex-auto-resume.exe hook --home <home>` and relays the handler's one answer (`hook_launcher.rs`). Built in the
 //! advanced workspace only, so the standard edition has no such program; a console program, as Codex's hook runner
 //! expects. Not in an archive yet: v0.6.26's advanced archive does not carry the C# launcher either (the capability is
-//! hidden until its measurements pass), and packing it is the release's step with the owner's review. A panic passes like every other doubt: nothing written, exit 0 (D15).
+//! hidden until its measurements pass), and packing it is the release's step with the maintainer's review. A panic passes like every other doubt: nothing written, exit 0 (D15).
 
 #[path = "../hook_launcher.rs"]
 mod hook_launcher;

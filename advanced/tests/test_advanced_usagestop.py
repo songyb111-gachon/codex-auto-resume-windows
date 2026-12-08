@@ -1,4 +1,4 @@
-"""The forced stop near a usage limit (v0.6.16-beta.4, item (h) of the owner's additions to issue #29): usage_pause, through
+"""The forced stop near a usage limit (v0.6.16-beta.4, item (h) of the maintainer's additions to issue #29): usage_pause, through
 core's own engine and a simulated Codex home - each running turn stopped once for its window through the Codex app's
 channel (a seam here, and a scratch pipe of the test's own in the last test, never the real one), the fallback to the
 hold with its notice, the queue to Resume, and the one continuation after the reset by a turn the app starts.
@@ -300,7 +300,7 @@ class NoContinuationTests(StopCase):
         self.assertEqual(len(self.stops), 1)
         self.assertIn("pause.resume_unproven", self.journal(plug))
         self.assertEqual(self.kinds(plug), ["press_resume"])
-        # review4 V4 (the owner's answer of 2026-11-23): the stop's turn is kept even so, for a reset message it would
+        # review4 V4 (the maintainer's answer of 2026-11-23): the stop's turn is kept even so, for a reset message it would
         # carry; without one nothing goes (test_advanced_usagestop_continue_off).
         (kept,) = plug.runtime.state.continuations(capability=self.cap, pending=None)
         self.assertEqual(kept["kind"], "after_reset")

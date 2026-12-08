@@ -1,4 +1,4 @@
-r"""v0.6.24-beta.3: the Codex panel's header takes the day spread wide (W2, the owner's pick of 2026-11-17).
+r"""v0.6.24-beta.3: the Codex panel's header takes the day spread wide (W2, the maintainer's pick of 2026-11-17).
 
 The panel is laid out by headless Edge (where it is installed; --dump-dom, no picture) with a day given by the test, never
 today's date, and the page itself says where the day stands: the band from past the hero's top words to the card's outer

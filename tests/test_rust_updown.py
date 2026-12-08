@@ -484,7 +484,7 @@ class UpAndDown(unittest.TestCase):
 
         intended.held(self, "advanced-list: the capabilities listed", ids(expected), ids(found), when)
         intended.held(self, "advanced-list %s: goal_continuation" % when, goal_try(expected), goal_try(found), when)
-        # The statement revisions the beta raised (car-adv registry.rs BETA_REVISIONS, seat rcnow, the owner's word of
+        # The statement revisions the beta raised (car-adv registry.rs BETA_REVISIONS, seat rcnow, the maintainer's word of
         # 2026-12-04): the product's registry lists them, v0.6.26 its own. The tag's is what v0.6.26 lists.
         rows = {kind: {each["id"]: each for each in reply["result"]["capabilities"]}
                 for kind, reply in (("found", found), ("expected", expected))}

@@ -1,5 +1,5 @@
-"""The bound on the list of releases the update check and the version picker read: 32 MiB since v0.6.26 (the owner,
-2026-11-23; 8 MiB from v0.6.23, the owner's decision of 2026-11-10), written once, and said the same wherever a person
+"""The bound on the list of releases the update check and the version picker read: 32 MiB since v0.6.26 (the maintainer,
+2026-11-23; 8 MiB from v0.6.23, the maintainer's decision of 2026-11-10), written once, and said the same wherever a person
 reads it. Why 32 MiB - above the largest page GitHub can send - is tests/test_release_pages_large.py's.
 
 Nothing here reaches the network: how near the real list stands to the bound is the release's own check. What a list

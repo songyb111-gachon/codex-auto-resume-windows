@@ -1,4 +1,4 @@
-"""v0.6.26 (audit-advanced2 R2, the owner's answer of 2026-11-22, "the reset message only"): with usage_pause and
+"""v0.6.26 (audit-advanced2 R2, the maintainer's answer of 2026-11-22, "the reset message only"): with usage_pause and
 reset_message both on, a conversation the forced stop stopped gets the person's reset message at the reset INSTEAD of
 usage_pause's own continuation - as reset_message's statement promises ("in place of a continuation waiting there for the
 same reset").

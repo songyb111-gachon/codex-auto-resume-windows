@@ -341,7 +341,7 @@ pub struct Word {
 
 /// The beta words every shipped language has.
 pub const TRANSLATED: &[Word] = &[
-    // O4 (the owner's audit answer, 2026-11-28): the Dashboard's power card while CAR_NO_POWER_ACTION is set, whose
+    // O4 (the maintainer's audit answer, 2026-11-28): the Dashboard's power card while CAR_NO_POWER_ACTION is set, whose
     // `power-action` offers no action, each with the reason `no_power_action` (gui/SettingsPower.cs).
     Word {
         key: "power.unavailable.no_power_action",

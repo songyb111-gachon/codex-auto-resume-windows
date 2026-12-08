@@ -328,7 +328,7 @@ class SettingsButtonsTests(unittest.TestCase):
                 self.assertTrue(seen["save"] and seen["restore"])
 
     def test_the_headers_light_shows_the_card_read_as_work(self):
-        """The owner's rule (a light that does not move while work runs reads as broken or idle): a card's read lights the
+        """The maintainer's rule (a light that does not move while work runs reads as broken or idle): a card's read lights the
         header's working light while it is on its way, as an action does, and the watcher's own light comes back after."""
         self.assertNotEqual(self.answer["before"], "checking", "nothing was in flight before the sections were shown")
         for section in ("general", "advanced"):

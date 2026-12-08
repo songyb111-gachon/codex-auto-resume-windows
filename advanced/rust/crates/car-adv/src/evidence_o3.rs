@@ -1,4 +1,4 @@
-//! Seat O3: every probe's prerequisites, row family by row family (the owner's audit answer O3; audit0 wrote the
+//! Seat O3: every probe's prerequisites, row family by row family (the maintainer's audit answer O3; audit0 wrote the
 //! table and its first rows). For each measurement: a blocked record the probe's asking branch writes is completed with
 //! a PASS (taken), then each observation it must hold is made to contradict a pass - changed, or left out - and the PASS
 //! is refused with `PASS_CONTRADICTED`, the file byte for byte as it was, while a FAIL is taken; `outcome` of the

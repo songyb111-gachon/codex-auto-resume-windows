@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's archive, never the standard one's.
-"""The forced stop near a usage limit (v0.6.16-beta.4, item (h) of the owner's additions to issue #29) - usage_pause.
+"""The forced stop near a usage limit (v0.6.16-beta.4, item (h) of the maintainer's additions to issue #29) - usage_pause.
 
 At the stop percentage a person chose for a window (97 by default, each window its own, apart from the stop the
 wrap-up's words ask for), the window is held until it resets, as the plain pause held it: core's records wait (HOLD)
@@ -22,7 +22,7 @@ v0.6.26 (R2, review V1): where reset_message is on and the person's own message 
 very reset, that turn carries the message's words and its marker instead of the continuation's - the person's message
 goes, once, and the turn lets the paused queue go; reset_message leaves such a message to it (resetmessage.carried_by_stop)
 rather than queuing it into the paused queue, where it would sit for good. That turn carries it once every window the
-stop holds has reset (review4 V1, the owner's answer of 2026-11-23), and the message never expires while it waits.
+stop holds has reset (review4 V1, the maintainer's answer of 2026-11-23), and the message never expires while it waits.
 
 Every outcome is one closed word, journalled (registry codes); never a conversation's words.
 """
@@ -50,7 +50,7 @@ NOTICES_KEPT = 16
 # every tick, each of which may wait for the app's answers.
 BACKOFF_SECONDS = 300
 BACKOFF_MOST = 3600
-# v0.6.26 (audit-advanced2 R2, the owner's answer of 2026-11-22, "the reset message only"): a person's reset message for a
+# v0.6.26 (audit-advanced2 R2, the maintainer's answer of 2026-11-22, "the reset message only"): a person's reset message for a
 # conversation this stopped, going at the very reset its continuation waits for, goes INSTEAD of that continuation - as
 # reset_message's statement promises ("in place of a continuation waiting there for the same reset"). Its code is
 # reset_message's (engine/resetmessage.py); MESSAGE_INSTEAD is this capability's journal word for a continuation it ended
@@ -238,7 +238,7 @@ class UsageStop(UsagePause):
 
     def _remember(self, thread, turn, window) -> bool:
         """A conversation it stopped, kept for one turn after its window resets: its continuation where Continue after
-        the reset (the wrap-up's choice) is on. Kept with it off too (review4 V4, the owner's answer of 2026-11-23): a
+        the reset (the wrap-up's choice) is on. Kept with it off too (review4 V4, the maintainer's answer of 2026-11-23): a
         reset message of that conversation is then still carried by the stop's own turn, never queued into the paused
         queue, and without one nothing goes (`after_reset`). Whether a continuation will go."""
         scoped = self._scoped
@@ -307,7 +307,7 @@ class UsageStop(UsagePause):
             if found is None:
                 continue                                                # not known now: nothing sent, asked next look
             if held and not unsure:
-                # v0.6.26 (review4 V1, the owner's answer of 2026-11-23): no turn starts while any window the stop holds
+                # v0.6.26 (review4 V1, the maintainer's answer of 2026-11-23): no turn starts while any window the stop holds
                 # has not reset - neither its continuation nor the person's message it carries. The message waits for
                 # every held window, reset_message holding it meanwhile (resetmessage.carried_by_stop) and never letting
                 # it expire for that wait (`_held_by_stop`, audit4 B1/B3); then this turn carries it, once, and nothing
@@ -492,7 +492,7 @@ class UsageStop(UsagePause):
         self._notice("not_continued", {"minutes": row["chain"], "reset_at": None, "bucket": "codex"})
 
     def _message_instead(self, row, rows, now):
-        """What of the person's reset messages stands for continuation `row` at the reset it waits for (R2, the owner's
+        """What of the person's reset messages stands for continuation `row` at the reset it waits for (R2, the maintainer's
         answer of 2026-11-22, "the reset message only"; review V1-V3) - one of reset_message's rules for that
         conversation, of either window (audit4 B3), reset_message on:
         (CARRY, rule)   due since the stop, waiting with its words: the stop's turn carries it in the continuation's place
@@ -506,7 +506,7 @@ class UsageStop(UsagePause):
                         first) may never go, and one counting for a later reset is not this one's: neither takes it."""
         scoped = self._scoped
         try:
-            # audit4 B3 (the owner's answer of 2026-11-23, "carry it at the stop's own turn"): every window's rules of the
+            # audit4 B3 (the maintainer's answer of 2026-11-23, "carry it at the stop's own turn"): every window's rules of the
             # conversation - one written for the other window, due while the stop holds, is carried by this turn too.
             rules = [rule for rule in scoped.resets.reset_rules(capability=RESET_MESSAGE, pending=None)
                      if rule.get("thread_id") == row["thread_id"]]

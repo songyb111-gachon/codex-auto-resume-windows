@@ -1,4 +1,4 @@
-r"""v0.6.23: the motion inside the windows (the owner: "모션이 없는건 추가하고 / 이미 있는건 더 부드럽게").
+r"""v0.6.23: the motion inside the windows (the maintainer: "모션이 없는건 추가하고 / 이미 있는건 더 부드럽게").
 
 The real compiled window is loaded and its controls are made in a window of the probe's own, placed far off the screen and
 shown without taking activation. Windows' animation switch is the probe's own answer (Soft.WindowsAnimates), so a machine
@@ -978,7 +978,7 @@ class DesignTests(Probed):
         self.assertLess(tip["corner"], 128, "its corners are round")
         self.assertEqual(tip["ground"], c["card"])
         self.assertEqual(tip["edge"], c["line"])
-        # v0.6.24-beta.2, the owner (2026-11-16, "응 빼줘"): nothing drawn round it - its lit edge and pale shadow glowed
+        # v0.6.24-beta.2, the maintainer (2026-11-16, "응 빼줘"): nothing drawn round it - its lit edge and pale shadow glowed
         # over a dark desktop, as the icon's menu once did. The window is the card.
         self.assertEqual(tip["body"], [0, 0] + tip["image"])
 

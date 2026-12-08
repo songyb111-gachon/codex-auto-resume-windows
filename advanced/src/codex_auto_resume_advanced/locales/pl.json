@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "Nie można odczytać rejestru funkcji zaawansowanych, więc nie da się rozróżnić dróg.",
   "page.report.refused.ledger_unreadable": "Nie można odczytać rejestru funkcji zaawansowanych, więc nie da się rozróżnić dróg.",
   "page.report.refused.login_invalid": "To nie jest login GitHub.",
-  "page.report.refused.login_owner": "Właściciel projektu dodaje dowody narzędziem opiekuna, a nie jako raport.",
+  "page.report.refused.login_owner": "Opiekun projektu dodaje dowody własnym narzędziem, a nie jako raport.",
   "page.report.refused.login_reserved": "Windows rezerwuje tę nazwę dla urządzenia, więc żaden folder nie może jej mieć.",
   "page.report.refused.no_engine_version": "Nie jest jeszcze znana żadna wersja Codex: uruchom Codex i pozwól monitorowi raz zadziałać.",
   "page.report.refused.no_state": "Ten komputer nie ma jeszcze zapisów odzyskiwania.",

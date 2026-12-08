@@ -1,5 +1,5 @@
 """The intended differences (seat audit0): from the first v0.6.27 beta a Rust answer may differ from the reference only as
-a NAMED entry of `intended.json` that rests on the owner's word.
+a NAMED entry of `intended.json` that rests on the maintainer's word.
 
 Every diff that routes a comparison through `held(test, case, reference, rust)` gets one of three verdicts for that case:
 
@@ -11,13 +11,13 @@ Every diff that routes a comparison through `held(test, case, reference, rust)` 
 
 An entry whose case gives the same value on both sides is STALE and fails at once; an entry whose test ran but never
 reached its case (the case is gone) is STALE too, and `run.py` fails the run (`stale()`). `diffs_intended.py` holds the
-file's shape: every entry's source text is found in AUDIT-v0628.md (under "Intended differences the owner accepted") or
+file's shape: every entry's source text is found in AUDIT-v0628.md (under "Intended differences the maintainer accepted") or
 is a DECISIONS.md heading, no id twice, every family and test exists.
 
 An entry (one object of the list in intended.json):
 
     {"id": "O2-watcher-running-not-running",                 # unique
-     "source": {"file": "AUDIT-v0628.md", "text": "..."},    # the owner's word, quoted as the file has it
+     "source": {"file": "AUDIT-v0628.md", "text": "..."},    # the maintainer's word, quoted as the file has it
      "family": "diffs_cli",                                   # the diff module (tests/rustdiff/<family>.py)
      "test": "SetupDiff.test_every_command",                  # Class.method in that module
      "cases": {"<case name>": {"reference": <value>, "rust": <value>}, ...},   # a large value as {"$sha256": ...}

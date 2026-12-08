@@ -159,7 +159,7 @@ def main(argv=None) -> int:
             if line not in shown:  # the seats' modules may share one list
                 shown.add(line)
                 print(line)
-    # Gate check 1 (DECISIONS.md): every remaining difference is an intended entry resting on the owner's word.
+    # Gate check 1 (DECISIONS.md): every remaining difference is an intended entry resting on the maintainer's word.
     from rustdiff import intended
     lines, holds = intended.report(outcomes)
     for line in lines:

@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "Журнал розширених функцій не вдається прочитати, тому шляхи не розрізнити.",
   "page.report.refused.ledger_unreadable": "Журнал розширених функцій не вдається прочитати, тому шляхи не розрізнити.",
   "page.report.refused.login_invalid": "Це не логін GitHub.",
-  "page.report.refused.login_owner": "Власник проєкту додає свідчення інструментом супровідника, а не звітом.",
+  "page.report.refused.login_owner": "Супровідник проєкту додає свідчення власним інструментом, а не звітом.",
   "page.report.refused.login_reserved": "Windows резервує цю назву за пристроєм, тому жодна папка не може так називатися.",
   "page.report.refused.no_engine_version": "Версія Codex поки невідома: запустіть Codex і дайте монітору відпрацювати один раз.",
   "page.report.refused.no_state": "На цьому комп’ютері поки немає записів про відновлення.",

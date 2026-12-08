@@ -1086,7 +1086,7 @@ fn not_taken(case: &mut Case, id: &str, start: f64) {
     case.at(start + 450.0);
     assert_eq!(case.state(id), "waiting_reset");
     assert_eq!(case.phase(id), Some(goaltry::Phase::FellBack));
-    // No P3 hold (the owner's Q3) though the goal is active now; P5 defers; core's own send, once.
+    // No P3 hold (the maintainer's Q3) though the goal is active now; P5 defers; core's own send, once.
     assert_eq!(case.codex.status(), "active");
     let ordinary = case.ordinary();
     assert_eq!(case.tick(id, start + 451.0), Sent::Ordinary);

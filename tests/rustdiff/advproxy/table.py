@@ -1,4 +1,4 @@
-"""THE table of the advanced proxy (owner Q3 (c)): every module of `codex_auto_resume_advanced` at the v0.6.26 tag, the
+"""THE table of the advanced proxy (maintainer Q3 (c)): every module of `codex_auto_resume_advanced` at the v0.6.26 tag, the
 seat that ports it (P7-DESIGN 2.2), and what of it runs on Rust when a test imports it under CODEX_AR_CORE=rust.
 
 A row says one of:

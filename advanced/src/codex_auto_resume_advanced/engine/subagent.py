@@ -16,7 +16,7 @@ never sent to (A15). With this on:
   the Codex in force (the narrowed route): 5a adds words to a send core makes anyway; 5b makes new sends on lineage
   nobody has watched on this Codex.
 
-5b judges a parent as core judges a conversation (v0.6.20, the pair audit; the owner's word of 2026-10-31): core's reader,
+5b judges a parent as core judges a conversation (v0.6.20, the pair audit; the maintainer's word of 2026-10-31): core's reader,
 with P19's widening while Recover every conversation is on, as empty_response and the wrap-up do - a parent core never
 takes up is not followed up, since its record would wait for good, and one already waiting for a parent core no longer
 takes up is withdrawn.

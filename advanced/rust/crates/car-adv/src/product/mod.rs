@@ -55,7 +55,7 @@ pub fn locales(project_root: &Path) -> PathBuf {
 /// Python at `<home>\runtime\python.exe` and offered python_choice, the one installation-only capability; a Rust
 /// installation ships no Python - the `runtime\python.exe` there is car-legacy's stand-in, which runs only the command
 /// lines earlier versions published - so python_choice keeps its definition and is never offered (P7 Q1 (a); DECISIONS.md
-/// "The product's words say what is true of the Rust build (owner, 2026-12-05)"). The look answers here rather than in
+/// "The product's words say what is true of the Rust build (maintainer, 2026-12-05)"). The look answers here rather than in
 /// `registry::on_an_installation`, which keeps the reference's meaning for a caller that says there is a runtime.
 pub fn installed(_project_root: &Path) -> bool {
     false
@@ -389,7 +389,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// P7 Q1 (a) and DECISIONS.md "The product's words say what is true of the Rust build (owner, 2026-12-05)": on a
+    /// P7 Q1 (a) and DECISIONS.md "The product's words say what is true of the Rust build (maintainer, 2026-12-05)": on a
     /// Rust installation, whose `runtime\python.exe` and `pythonw.exe` are car-legacy's stand-ins, the registry the
     /// runtime and the hook run - and so the listing the Advanced page draws (`registry::shown`) - has no
     /// python_choice. Its definition stays (`installed_only`).

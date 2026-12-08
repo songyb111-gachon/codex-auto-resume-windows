@@ -72,7 +72,7 @@ jobs:
     # standard lane's 3 are 1921 s. A dev run is 12 + 20 + 5 = 37 jobs: 3 standard parts and 5 advanced parts
     # for each of 3 Pythons and the next one, and the 5 of the main-tree job.
     #
-    # Four standard parts and six advanced (2026-10-24). The owner dropped Python 3.12 from CI and kept 3.13 and
+    # Four standard parts and six advanced (2026-10-24). The maintainer dropped Python 3.12 from CI and kept 3.13 and
     # 3.14 blocking and 3.15 advisory, which frees the 8 jobs of 3.12's lanes; the jobs freed went to more
     # parts. By tests/data/durations.json as CI run 40084551770 left it, the standard lane is 5465 s (3 parts
     # 1822 s each, 4 parts 1366 s), the advanced lane 8296 s (5 parts 1659 s, 6 parts 1383 s, its floor one file,
@@ -83,7 +83,7 @@ jobs:
     # and the next one, and the 6 of the main-tree job - under the 37 a run may take, so a dev run and part of another
     # still fit GitHub's 40 jobs at once.
     #
-    # Python 3.15 is a blocking lane (2026-10-31, the owner: the CI for source runs must run the newest Python;
+    # Python 3.15 is a blocking lane (2026-10-31, the maintainer: the CI for source runs must run the newest Python;
     # asked how, "only the newest line required"), no longer the advisory one. The job count stays 36: 4 standard
     # parts and 6 advanced parts for each of 3 Pythons (30) and the 6 of the main-tree job - the 10 jobs of the
     # advisory lane are the 10 of the third blocking Python. No 3.16 lane for now: it would add 10 jobs and break
@@ -136,7 +136,7 @@ jobs:
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          # Every lane runs the newest release of its line (the owner, 2026-10-31: the CI always on the newest, the
+          # Every lane runs the newest release of its line (the maintainer, 2026-10-31: the CI always on the newest, the
           # bundle pinned until we move it): check-latest looks past whatever the runner image cached. The Python a
           # release bundles stays pinned until it is moved on purpose, and release.yml tests and builds on that exact
           # patch (tests/test_python_support.py holds both).
@@ -299,7 +299,7 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           # The release's own Python, to the patch: this job is the release lane on main's tree, so it runs what
-          # release.yml runs (the owner, 2026-10-31: main the same as the release); the test job's lanes take the newest.
+          # release.yml runs (the maintainer, 2026-10-31: main the same as the release); the test job's lanes take the newest.
           python-version: "3.14.10"
 
       - name: Take every Korean source off, as a promotion to main does

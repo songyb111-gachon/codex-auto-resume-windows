@@ -108,7 +108,7 @@ class StateAccessTests(unittest.TestCase):
 
     def test_the_note_never_sends_a_person_to_where_the_folder_already_is(self):
         """v0.6.11 said "install it where the installer puts it: .codex-auto-resume in your user folder" - and on
-        the owner's PC the folder was that one already (v0.6.17). The note now says how to take the other accounts'
+        the maintainer's PC the folder was that one already (v0.6.17). The note now says how to take the other accounts'
         access away, on the folder's own Security tab, and names no place to move to."""
         for locale in l10n.LOCALES:
             with self.subTest(locale):

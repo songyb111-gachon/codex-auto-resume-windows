@@ -23,7 +23,7 @@
     "system interpreters, so there is nothing to gain by reaching downward for a bigger",
     "version count - and every version added is one more that has to keep passing.",
     "",
-    "`blocking` ends with the newest released line (3.15 since 2026-10-31, the owner: the CI for source",
+    "`blocking` ends with the newest released line (3.15 since 2026-10-31, the maintainer: the CI for source",
     "runs must run the newest Python; only the newest line is required). That lane asks setup-python for",
     "the newest release of its line (`check-latest`), and no other lane does.",
     "",

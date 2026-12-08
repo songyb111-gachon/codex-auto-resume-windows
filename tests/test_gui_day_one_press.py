@@ -1,4 +1,4 @@
-r"""v0.6.24: one press on the version's pill on a special day says that day's sentence (the owner, 2026-11-17/18, the Words
+r"""v0.6.24: one press on the version's pill on a special day says that day's sentence (the maintainer, 2026-11-17/18, the Words
 board, approved as proposed) - "새해에도 끊기면 제가 이어 둘게요. 올해도 잘 부탁해요." on the first of January, and so on for
 seollal, the birthday, chuseok and Christmas - where every other day it says status.aside. In a picture or a probe without
 a probe date (DayArt.On off) it is the ordinary sentence on any date.
@@ -36,7 +36,7 @@ BODY = r"""
                         at["notOn"] = Words();
 """
 
-# The owner's Korean, exactly.
+# The maintainer's Korean, exactly.
 KOREAN = {"new_year": "새해에도 끊기면 제가 이어 둘게요. 올해도 잘 부탁해요.",
           "seollal": "새해 복 많이 받으세요. 끊겨도 제가 이어 둘게요.",
           "birthday": "오늘은 제 생일이에요. 함께해 주셔서 고마워요.",

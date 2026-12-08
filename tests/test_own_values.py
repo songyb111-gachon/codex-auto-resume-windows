@@ -1,6 +1,6 @@
 """v0.6.11: a value of the person's own beside a drop-down's choices - Custom..., and Unlimited.
 
-The owner asked for it in so many words: a time limit or the days of the week should be choosable as a
+The maintainer asked for it in so many words: a time limit or the days of the week should be choosable as a
 person likes, not only from the list, and a limit that is only the person's own may be unlimited. What
 is protected here is that this stays one rule (ownvalues.py) read the same way everywhere:
 

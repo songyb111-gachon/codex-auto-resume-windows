@@ -1,4 +1,4 @@
-//! Issue #73 (owner, 2026-12-05, both editions): a usage limit that ends a turn after it made progress spends no link of
+//! Issue #73 (maintainer, 2026-12-05, both editions): a usage limit that ends a turn after it made progress spends no link of
 //! its chain (`validate::progress_link`, the claim's `priced`). The store's half, as tests/test_chain_usage_progress.py
 //! holds it on the Python store: what a claim of a chain's child costs, that a claim given back returns exactly that,
 //! and a chain of twelve such links that never reaches the default cap of 6 - while a usage limit after no progress, a

@@ -1,5 +1,5 @@
 {
-  "about": "v0.6.26's own test files that differ from the tag on the Rust branch, each by an owner decision (DECISIONS.md 'Gate check 2 and the tag's edited tests', owner 2026-11-29; plans/v0627-rust/TEST-EDITS.md). tests/test_tag_amendments.py holds every tag file under tests/ and advanced/tests/ (tests/rustdiff excluded) to this list. sha256 is of the file with CRLF read as LF: a later edit fails until the entry is updated on purpose.",
+  "about": "v0.6.26's own test files that differ from the tag on the Rust branch, each by a maintainer decision (DECISIONS.md 'Gate check 2 and the tag's edited tests', maintainer 2026-11-29; plans/v0627-rust/TEST-EDITS.md). tests/test_tag_amendments.py holds every tag file under tests/ and advanced/tests/ (tests/rustdiff excluded) to this list. sha256 is of the file with CRLF read as LF: a later edit fails until the entry is updated on purpose.",
   "tag": "v0.6.26",
   "decisions": {
     "D8": "the Python picker is retired in the Rust edition (DECISIONS.md D8, P7 Q1 (a))",
@@ -11,23 +11,24 @@
     "rust-lane": "the Rust lane's mechanism (CODEX_AR_CORE=rust installs the rustdiff shim) and the seats' safety defaults",
     "repository-shape": "the test checks the repository's shape, and the tag's expectation is false for a repository that holds the port (gui/host.sources, gui/host.manifest)",
     "additive": "an addition only: every tag assertion stays and the file is stricter",
-    "SaidTests": "owner 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)",
-    "beta-features": "owner 2026-12-01: the first v0.6.27 beta ships the finished beta features (DECISIONS.md '#72 and the first beta's scope'); a tag test that pins v0.6.26's catalog keys counts the keys such a feature adds, every assertion kept (the 2026-11-29 Q1 amendment list)",
-    "PATCH/LEDGER": "gate check 2's PATCH/LEDGER rows go on the amendment list (DECISIONS.md, owner 2026-12-01): a tag test that patched or read a reference internal the Rust core cannot see injects through a seam the Rust core sees - its settings, its clock, the test's store, source, backend, a file - every behavioural assertion kept",
-    "rust twins": "the checks that cannot cross to the Rust core are dropped there alone (skipped under CODEX_AR_CORE=rust, kept on the Python lane), each with a Rust twin that checks the same behaviour (DECISIONS.md \"Two owner answers\", owner 2026-12-01)",
-    "no-upkeep Q3": "the no-upkeep plan's Q3 (DECISIONS.md 'The no-upkeep plan's questions', owner 2026-12-02; NO-UPKEEP-PLAN.md row 3): a test judged by the date it runs on is fixed, so no release is stopped by a calendar day",
-    "#73": "owner 2026-12-05, issue #73 (DECISIONS.md 'Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions'; \"\ud45c\uc900\ud310\ub3c4 \ubc14\uafb8\uc790\"): a usage limit that ends a turn after it made progress spends no continuation of its chain, in both editions; STANDARDS A21 amended",
-    "first-beta-release": "owner 2026-12-04 (DECISIONS.md '\uccab\ubca0\ud0c0'): from the v0.6.27 first beta the release run's tests are rust.yml's jobs, called by release.yml, and the release lane's files no Rust job runs (rust_lanes.py --release-rest); a tag test that pins release.yml's Python test job reads the new shape, every assertion on what gates the build kept or made stricter",
-    "pyword": "owner 2026-12-05, verbatim \"\uc124\uce58 \ud504\ub85c\uadf8\ub7a8 \ub85c\uadf8 \uac19\uc740\uac70\ub3c4 \ub2e4 \uc218\uc815\ud588\uc5b4? \ud30c\uc774\uc36c \ube60\uc9c0\uace0 \ub7ec\uc2a4\ud2b8\ub85c \ubc14\ub010\uac70\uc5d0 \ub9de\ucd94\uc5b4\uc11c\" and \"apng \uc124\uce58 \uc7a5\uba74\uc5d0 \ud30c\uc774\uc36c \uc5b8\uae09\uc774 \uc788\uae38\ub798\" (seat pyword, rust/PYWORD-AUDIT.md): what the Rust build shows or prints for a person names no Python it does not have - the Rust installer's line after the copy is '[ok] The program files are in place', the setup window's bar reads it beside the '[ok] Bundled Python' line an earlier version's own installer prints, and the install motion's scripted run is the Rust installer's; a tag test that reads the Python installer's lines reads the Rust installer's too, every assertion kept",
-    "pill": "owner 2026-12-05, verbatim \"\uc571 \ub0b4 \ubc84\uc804 \ud45c\uae30\uc5d0\ub294 \uc54c\ud30c\ub791 \ubca0\ud0c0 \uc4f0\ub294\uac70 \ube7c\uc790\" and \"\uc54c\uc57d\uc5d0\uc11c\ub9cc \ube7c\uc918\" (seat pill): the version's pill at the tabs' end shows the number without its pre-release part (0.6.27 for 0.6.27-beta), and only the pill - Diagnostics' Version row, the tray, setup, the picker and the logs keep the full version; a tag test that pins the pill's source or reads the pill's text reads the number cut at its pre-release part, every other assertion kept",
-    "rtl-wrap": "the first beta ships the finished beta features (owner 2026-12-01 and 2026-12-04, DECISIONS.md '#72 and the first beta's scope'); their Advanced-page words wrapped one line taller read right to left than left to right (test_advanced_page_mirrored, a tag test, red on dev CI 47399780528: Windows' right-to-left wrapping counts the space a line ends at), so the window breaks text read right to left, or in a language written right to left, into its lines itself, as it breaks Korean (seat mirrorfix, gui/SoftTheme.cs Soft.BreaksItself); a tag test that pins the old wrapping source reads the new one, and the remembered-measure test compares with Label every case the cache still serves and holds that the right-to-left cases, and only those, break their own lines and never ask Label - main session 2026-12-05 while the owner was away, listed for the owner's look before the beta is tagged",
-    "nopy": "owner 2026-12-06, 'drop \"no Python\" from the in-app not-installed hint in the 22 languages too, in beta.2?' - \"\uc751\" (seat nopy, tests/rustdiff/intended.json entry nopy-not-installed-hint): the Rust build's first-run hint (msg.not_installed_hint, car-words' copies of the 22 catalogs) says it without its Python clause; src/ keeps the tag's sentence as the reference, so a tag test that compares what the Rust core serves with the reference's catalog expects that one key as the entry has it and every other key as the reference has it",
-    "audit-O": "owner 2026-11-28: the audit's owner questions O1-O5 answered as recommended (DECISIONS.md, the audit classification; O1 the words for a fail only expired data keeps, O4 the power card's one line while CAR_NO_POWER_ACTION is set); a tag golden or key-set test counts the words such an answer adds, every assertion kept",
+    "SaidTests": "maintainer 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)",
+    "beta-features": "maintainer 2026-12-01: the first v0.6.27 beta ships the finished beta features (DECISIONS.md '#72 and the first beta's scope'); a tag test that pins v0.6.26's catalog keys counts the keys such a feature adds, every assertion kept (the 2026-11-29 Q1 amendment list)",
+    "PATCH/LEDGER": "gate check 2's PATCH/LEDGER rows go on the amendment list (DECISIONS.md, maintainer 2026-12-01): a tag test that patched or read a reference internal the Rust core cannot see injects through a seam the Rust core sees - its settings, its clock, the test's store, source, backend, a file - every behavioural assertion kept",
+    "rust twins": "the checks that cannot cross to the Rust core are dropped there alone (skipped under CODEX_AR_CORE=rust, kept on the Python lane), each with a Rust twin that checks the same behaviour (DECISIONS.md \"Two maintainer answers\", maintainer 2026-12-01)",
+    "no-upkeep Q3": "the no-upkeep plan's Q3 (DECISIONS.md 'The no-upkeep plan's questions', maintainer 2026-12-02; NO-UPKEEP-PLAN.md row 3): a test judged by the date it runs on is fixed, so no release is stopped by a calendar day",
+    "#73": "maintainer 2026-12-05, issue #73 (DECISIONS.md 'Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions'; \"\ud45c\uc900\ud310\ub3c4 \ubc14\uafb8\uc790\"): a usage limit that ends a turn after it made progress spends no continuation of its chain, in both editions; STANDARDS A21 amended",
+    "first-beta-release": "maintainer 2026-12-04 (DECISIONS.md '\uccab\ubca0\ud0c0'): from the v0.6.27 first beta the release run's tests are rust.yml's jobs, called by release.yml, and the release lane's files no Rust job runs (rust_lanes.py --release-rest); a tag test that pins release.yml's Python test job reads the new shape, every assertion on what gates the build kept or made stricter",
+    "pyword": "maintainer 2026-12-05, verbatim \"\uc124\uce58 \ud504\ub85c\uadf8\ub7a8 \ub85c\uadf8 \uac19\uc740\uac70\ub3c4 \ub2e4 \uc218\uc815\ud588\uc5b4? \ud30c\uc774\uc36c \ube60\uc9c0\uace0 \ub7ec\uc2a4\ud2b8\ub85c \ubc14\ub010\uac70\uc5d0 \ub9de\ucd94\uc5b4\uc11c\" and \"apng \uc124\uce58 \uc7a5\uba74\uc5d0 \ud30c\uc774\uc36c \uc5b8\uae09\uc774 \uc788\uae38\ub798\" (seat pyword, rust/PYWORD-AUDIT.md): what the Rust build shows or prints for a person names no Python it does not have - the Rust installer's line after the copy is '[ok] The program files are in place', the setup window's bar reads it beside the '[ok] Bundled Python' line an earlier version's own installer prints, and the install motion's scripted run is the Rust installer's; a tag test that reads the Python installer's lines reads the Rust installer's too, every assertion kept",
+    "pill": "maintainer 2026-12-05, verbatim \"\uc571 \ub0b4 \ubc84\uc804 \ud45c\uae30\uc5d0\ub294 \uc54c\ud30c\ub791 \ubca0\ud0c0 \uc4f0\ub294\uac70 \ube7c\uc790\" and \"\uc54c\uc57d\uc5d0\uc11c\ub9cc \ube7c\uc918\" (seat pill): the version's pill at the tabs' end shows the number without its pre-release part (0.6.27 for 0.6.27-beta), and only the pill - Diagnostics' Version row, the tray, setup, the picker and the logs keep the full version; a tag test that pins the pill's source or reads the pill's text reads the number cut at its pre-release part, every other assertion kept",
+    "rtl-wrap": "the first beta ships the finished beta features (maintainer 2026-12-01 and 2026-12-04, DECISIONS.md '#72 and the first beta's scope'); their Advanced-page words wrapped one line taller read right to left than left to right (test_advanced_page_mirrored, a tag test, red on dev CI 47399780528: Windows' right-to-left wrapping counts the space a line ends at), so the window breaks text read right to left, or in a language written right to left, into its lines itself, as it breaks Korean (seat mirrorfix, gui/SoftTheme.cs Soft.BreaksItself); a tag test that pins the old wrapping source reads the new one, and the remembered-measure test compares with Label every case the cache still serves and holds that the right-to-left cases, and only those, break their own lines and never ask Label - main session 2026-12-05 while the maintainer was away, listed for the maintainer's look before the beta is tagged",
+    "nopy": "maintainer 2026-12-06, 'drop \"no Python\" from the in-app not-installed hint in the 22 languages too, in beta.2?' - \"\uc751\" (seat nopy, tests/rustdiff/intended.json entry nopy-not-installed-hint): the Rust build's first-run hint (msg.not_installed_hint, car-words' copies of the 22 catalogs) says it without its Python clause; src/ keeps the tag's sentence as the reference, so a tag test that compares what the Rust core serves with the reference's catalog expects that one key as the entry has it and every other key as the reference has it",
+    "audit-O": "maintainer 2026-11-28: the audit's maintainer questions O1-O5 answered as recommended (DECISIONS.md, the audit classification; O1 the words for a fail only expired data keeps, O4 the power card's one line while CAR_NO_POWER_ACTION is set); a tag golden or key-set test counts the words such an answer adds, every assertion kept",
     "cispeed": "the CI speed plan's step 2 (seat cifast, plans/v0627-rust/CI-SPEED-PLAN.md #17, main session 2026-12-08 while the owner was away): a tag test file that alone bounds a CI part is split into share modules beside it - the tag file keeps every helper and its share of the tests, each moved test is defined once in a share, unchanged, and a holds-all test proves the shares are every test and every case exactly once; listed for the owner's look",
-    "onewindowpython": "owner 2026-12-08 in chat, \"\ud558\ub098\ub85c \uc904\uc774\uc790\" (seat winlane, plans/v0627-rust/CI-SPEED-PLAN.md sections 5-7): the window test modules - every test of which needs the settings window compiled (tests/data/window_modules.json, held exact by tests/test_window_modules.py through tests/windowscan.py) - run on one Python per edition, 3.13 (the quick run's), and 3.14 and 3.15 deal each lane without them (scripts/test_parts.py --window-modules without); every other module still runs on all three, and every test id still runs at least once per edition; a tag test that reads test.yml's matrix, PARTS or durations.yml's --parts reads both shapes, every check kept"
+    "onewindowpython": "owner 2026-12-08 in chat, \"\ud558\ub098\ub85c \uc904\uc774\uc790\" (seat winlane, plans/v0627-rust/CI-SPEED-PLAN.md sections 5-7): the window test modules - every test of which needs the settings window compiled (tests/data/window_modules.json, held exact by tests/test_window_modules.py through tests/windowscan.py) - run on one Python per edition, 3.13 (the quick run's), and 3.14 and 3.15 deal each lane without them (scripts/test_parts.py --window-modules without); every other module still runs on all three, and every test id still runs at least once per edition; a tag test that reads test.yml's matrix, PARTS or durations.yml's --parts reads both shapes, every check kept",
+    "maintainerword": "2026-12-08, the maintainer: wording owner -> maintainer, frozen copy included; comments, docstrings, messages and docs only"
   },
   "classes": {
-    "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
+    "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
     "W-d": "coverage dropped: each dropped check has a Rust twin, or the behaviour is gone by its decision",
     "S": "the test checks the repository's shape",
     "H": "a helper, no test of its own",
@@ -38,11 +39,15 @@
       "class": "W-d",
       "decision": "D8",
       "commits": [
-        "acf64574b"
+        "acf64574b",
+        "d0da80e95"
       ],
-      "sha256": "9c889a9c22047357456fcddd863a8dc9d475ef5685016cb25daaba953b85db3f",
+      "sha256": "5eab7b24955c5ee68828b23f28e5732ff5413316a56f7d4e31f4688fca91457f",
       "keeps": "every reset-page scenario and assertion but the retired Python version card's (scenario_python_limits and its one test) is the tag's",
-      "twin": "none: the Python version card is gone by D8 (P7 Q1 (a))"
+      "twin": "none: the Python version card is gone by D8 (P7 Q1 (a))",
+      "also": [
+        "maintainerword"
+      ]
     },
     "advanced/tests/test_advanced_registry.py": {
       "class": "W-i",
@@ -55,19 +60,27 @@
         "ced1d3cad",
         "2a7894819",
         "d0500fd24",
-        "86d9012f2"
+        "86d9012f2",
+        "d0da80e95"
       ],
-      "sha256": "586b50011e9d28c29a2132b964aca39cf7ab4272124b467365e02b4216a83cfd",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) and #74's page.option.full_email and page.option.full_email_note (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses') (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the owner's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the owner's \"\ub2e4\uc2dc \ud655\uc778\ubc1b\uae30\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged"
+      "sha256": "53f07377e9a0f75b5b8762211f4b6e3212ed0c65daf18c94081da038b213ce25",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) and #74's page.option.full_email and page.option.full_email_note (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses') (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the maintainer's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the maintainer's \"\ub2e4\uc2dc \ud655\uc778\ubc1b\uae30\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged",
+      "also": [
+        "maintainerword"
+      ]
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",
       "decision": "SaidTests",
       "commits": [
-        "c49d8cd5c"
+        "c49d8cd5c",
+        "d0da80e95"
       ],
-      "sha256": "f5ad1ec6fa09033630e1e1c3e79abc6aaa960c7ca7e51c478c98c255e635499d",
-      "keeps": "every test is the tag's; SaidTests' log line keeps its class (AttributeError), its words and every assertNotIn and the trip; only where it was raised is the reference's `anchor.py:N ... look` or Rust's own `anchor.rs:N`"
+      "sha256": "12efa1f21e6c37c44c656f10c981609d93d9c3ce979e4a8afa2fb786910990a4",
+      "keeps": "every test is the tag's; SaidTests' log line keeps its class (AttributeError), its words and every assertNotIn and the trip; only where it was raised is the reference's `anchor.py:N ... look` or Rust's own `anchor.rs:N`",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/busycase.py": {
       "class": "H",
@@ -148,41 +161,57 @@
       "decision": "rust twins",
       "commits": [
         "9975cbd2a",
-        "bdf2e56cf"
+        "bdf2e56cf",
+        "d0da80e95"
       ],
-      "sha256": "94c8058d5650b251acb004630c8da12b09a2c00e647462281b926739d3d78891",
+      "sha256": "a643e7cabc8c9fe4e073dbd29c2c3c25b9b827040a3ad3ecd51eb8e56136d549",
       "keeps": "the sweep's assertions are the tag's; the Dashboard.cs anchor is the core's bridge serve start (S6.2a, 9975cbd2a); on the Rust core ServeTests' check that patches controlcli.sweep_soon and serve is skipped (W-d)",
-      "twin": "rust/crates/car-bin/tests/bridge_set_aside.rs (seat guardfix's: bridge serve sweeps what an update set aside, a one-shot command does not)"
+      "twin": "rust/crates/car-bin/tests/bridge_set_aside.rs (seat guardfix's: bridge serve sweeps what an update set aside, a one-shot command does not)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_chosen_runtime.py": {
       "class": "W-d",
       "decision": "D8",
       "commits": [
-        "1104dd6ea"
+        "1104dd6ea",
+        "d0da80e95"
       ],
-      "sha256": "a7a9ac52d07f987a2c7d881477194df54de69049f51f156dd72cc5d1b5e6db37",
+      "sha256": "e48582501c3d1e70f874ef59e2645b1688118f0f35ca1cb04ce782d771152908",
       "keeps": "the Python ReaderTests are the tag's; gui/RuntimeChoice.cs's absence is asserted",
-      "twin": "none: the C# runtime reader (CSharpReaderTests, four WhoAsksTests) is gone by D8 - the Rust window starts no interpreter it could choose"
+      "twin": "none: the C# runtime reader (CSharpReaderTests, four WhoAsksTests) is gone by D8 - the Rust window starts no interpreter it could choose",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_cli.py": {
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
         "ca63cfbe0",
-        "b39946787"
+        "b39946787",
+        "d0da80e95"
       ],
-      "sha256": "3608f17cad4164a0e7809754aa513abc2d92136b0dbdeaea1409d1189eb03def",
+      "sha256": "74e79840a4b38da0c45f1cdfd485f1b7dc3b8bdc98b86d1722182598e47ab1cf",
       "keeps": "every check is the tag's on the Python lane; on the Rust core StartupTests' two read-backs of the FakeWinreg Run value (after install's own answers), UninstallSafetyTests' four checks that patch App.watcher_running, startup.aumid_registration, unregister_aumid, uninstall_protocol and shortcut.uninstall, the power stop's patched toast (the whole test: the Rust core's toast is refused and counted by the toast guard), the logging handler's type, the watcher loop's patched source_checks recorder, the conversation-off row whose edition plug is patched (the whole test) and the edition-left note's subTest for the edition that does not run (edition.name patched; the running edition's subTest stays) are skipped; DiscoveryTests stays unedited (it passes where CODEX_AUTO_RESUME_CODEX_EXE is unset, as the lanes run it)",
-      "twin": "rust/crates/car-bin/tests/twin_cli.rs (car-bin's command line in process on tests/twin_machine's host and outside over a private registry): install --startup registers the Run value once and pins the effective home; an uninstall over an unknown or running watcher (a knob, and a thread holding the real mutex) aborts and removes no registration; the notification identity and Start Menu entry go only when the identity is this home's; the command line's log rolls over at 1,000,000 bytes into five backups; run --once's evaluator reads the Codex home it is given; a power stop's refused URIs change nothing and raise nothing, the batch's writes stop_at, raises one toast whose title is toast_power_stopped and cancels nothing. rust/crates/car-bin/tests/twin_cancel_told_off.rs: switching a conversation off tells the edition's plug once and switching it on does not. rust/crates/car-bin/src/cli.rs (edition_note_tests) and rust/crates/car-control/tests/edition_name.rs: the edition-left note is the running edition's word, which is the advanced package's presence beside src"
+      "twin": "rust/crates/car-bin/tests/twin_cli.rs (car-bin's command line in process on tests/twin_machine's host and outside over a private registry): install --startup registers the Run value once and pins the effective home; an uninstall over an unknown or running watcher (a knob, and a thread holding the real mutex) aborts and removes no registration; the notification identity and Start Menu entry go only when the identity is this home's; the command line's log rolls over at 1,000,000 bytes into five backups; run --once's evaluator reads the Codex home it is given; a power stop's refused URIs change nothing and raise nothing, the batch's writes stop_at, raises one toast whose title is toast_power_stopped and cancels nothing. rust/crates/car-bin/tests/twin_cancel_told_off.rs: switching a conversation off tells the edition's plug once and switching it on does not. rust/crates/car-bin/src/cli.rs (edition_note_tests) and rust/crates/car-control/tests/edition_name.rs: the edition-left note is the running edition's word, which is the advanced package's presence beside src",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_community_file.py": {
       "class": "S",
       "decision": "repository-shape",
       "commits": [
-        "c9f928148"
+        "c9f928148",
+        "d0da80e95"
       ],
-      "sha256": "19face9e56f8d0a15a41d774b2f36b542598513484eb4e4f6f4a8bfaa5421519",
-      "keeps": "every check is the tag's; FixedModulesTests' OWN_COPIES names tests/test_rust_proxy_harness.py (the Rust lane's shim test: it points reported.BUNDLED at counts files it writes itself), a file the tag does not have"
+      "sha256": "fe68693a38bd1f2f963fe59f9b335c4bbf14f198481475fa6abff38f5a563bf7",
+      "keeps": "every check is the tag's; FixedModulesTests' OWN_COPIES names tests/test_rust_proxy_harness.py (the Rust lane's shim test: it points reported.BUNDLED at counts files it writes itself), a file the tag does not have",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_compat_surfaces.py": {
       "class": "W-i",
@@ -201,20 +230,28 @@
         "0622dbeb3",
         "2017a395d",
         "5b583edb0",
-        "8c5539850"
+        "8c5539850",
+        "d0da80e95"
       ],
-      "sha256": "d0504deeffe35ffab77f7c11fb9eb0963b3e7d27f39aabf2e79e1d29b4b337c1",
-      "keeps": "every member a window source reads is a bridge/MCP field or a listed local; the host's surfaces (gui/host.sources [surface]) read the core's events and are skipped by name; additions only: the Dashboard's unknown-label sentence (seat nu5, 5b583edb0) and, beta.3, the Worked here and Send route reads (seat nusurf, 8c5539850) are named in KNOWN_DRIFT as carried by the Rust core's view and not by the tag's goldens, their receivers `local` and `checks` are placed, and a read named in KNOWN_DRIFT is not asked of a typed contract the goldens bind (pinned by car-control's tests/nu5_status_text.rs)"
+      "sha256": "646edb97c032bcdaec553316ffb47cad179f63a5e083536aaa9ee830680a9f09",
+      "keeps": "every member a window source reads is a bridge/MCP field or a listed local; the host's surfaces (gui/host.sources [surface]) read the core's events and are skipped by name; additions only: the Dashboard's unknown-label sentence (seat nu5, 5b583edb0) and, beta.3, the Worked here and Send route reads (seat nusurf, 8c5539850) are named in KNOWN_DRIFT as carried by the Rust core's view and not by the tag's goldens, their receivers `local` and `checks` are placed, and a read named in KNOWN_DRIFT is not asked of a typed contract the goldens bind (pinned by car-control's tests/nu5_status_text.rs)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_continuation.py": {
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "df252d054"
+        "df252d054",
+        "d0da80e95"
       ],
-      "sha256": "1ce0052585adc8e89140e430e9d3cd9365a0cfebcc75c9c2c323a202f817b80c",
+      "sha256": "f96f006511658205a49d280b351035c63ea3db1404f97a9b3a87f1e39d10d168",
       "keeps": "every check is the tag's on the Python lane; on the Rust core the two checks that patch continuation.for_settings and build to raise are skipped",
-      "twin": "rust/crates/car-engine/tests/twin_continuation.rs: car-engine decides the text before the claim, logs continuation_text_fallback and sends the category's standard text in the default language and style where building it fails, and leaves before the claim where that fails too (dispatch.rs read; car-policy's builder run)"
+      "twin": "rust/crates/car-engine/tests/twin_continuation.rs: car-engine decides the text before the claim, logs continuation_text_fallback and sends the category's standard text in the default language and style where building it fails, and leaves before the claim where that fails too (dispatch.rs read; car-policy's builder run)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_control.py": {
       "class": "W-d",
@@ -243,22 +280,30 @@
       "decision": "rust twins",
       "commits": [
         "23aacba3b",
-        "1e99f97f8"
+        "1e99f97f8",
+        "d0da80e95"
       ],
-      "sha256": "6dab488976cca6b961d2850dcfdae5f997ae68a1c44593a7de5bbc22647201de",
+      "sha256": "73244113f8b7b3c5a51e4aa1618b77dc6b2658c27ea627b23b1a4c1291048ee0",
       "keeps": "the box's behaviour is the tag's; the stand-in is the core at app\bin and the words it is given are `desktop-shortcut make|remove` (S6.2a, 23aacba3b); on the Rust core EngineTests' check of an uninstall past a shortcut it cannot read (pwsh.run patched to answer 1) is skipped (W-d), the check before it running on both",
-      "twin": "rust/crates/car-bin/tests/twin_desktop_uninstall.rs: car-bin's uninstall --keep-state in process, the Desktop removal car-platform's own with a PowerShell that ends with 1: another installation's shortcut is left as it is, and one that cannot be read is a warning the uninstall goes on past (exit 0)"
+      "twin": "rust/crates/car-bin/tests/twin_desktop_uninstall.rs: car-bin's uninstall --keep-state in process, the Desktop removal car-platform's own with a PowerShell that ends with 1: another installation's shortcut is left as it is, and one that cannot be read is a warning the uninstall goes on past (exit 0)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_doctor_engine_elsewhere.py": {
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
         "2653daeaf",
-        "e88063b19"
+        "e88063b19",
+        "d0da80e95"
       ],
-      "sha256": "42285f9bc77d268ae8bc95eee639dc8e72e569527100e3a6d0c3def10fbee460",
+      "sha256": "3d9fe2a3e686cf53b98cb757c22a0aae20ea40d7b0a565be3213c7efb5c8d168",
       "keeps": "every check is the tag's on the Python lane; on the Rust core AnotherOfficialEngineTests and StillAProblemTests (round 2), and SetupsLastWordTests' test_an_unofficial_one_still_warns (round 5: no port gap - its unsigned engine, process list and pairing identities are Python patches, so the Rust core reads the app closed and its last word is Repaired.), which stand in for Windows' signature answer, the process list and the pairing identities, are skipped; the OK-line row runs on both",
-      "twin": "rust/crates/car-codex/tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not; and tests/rustdiff/diffs_coreport2.py PairingDiff on real processes (seat coreport2, 5009a5014): the app serving an unsigned engine of its package is unmatched on both sides, the doctor exits 1 with the problem as its last line (what the setup's last word warns of), the app serving the engine found pairs and exits 0"
+      "twin": "rust/crates/car-codex/tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not; and tests/rustdiff/diffs_coreport2.py PairingDiff on real processes (seat coreport2, 5009a5014): the app serving an unsigned engine of its package is unmatched on both sides, the doctor exits 1 with the problem as its last line (what the setup's last word warns of), the app serving the engine found pairs and exits 0",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_downgrade.py": {
       "class": "W-d",
@@ -301,11 +346,15 @@
         "cec10a859",
         "91ae9dd0d",
         "cf5972eec",
-        "b90739265"
+        "b90739265",
+        "d0da80e95"
       ],
-      "sha256": "5451f1072488452c5998c4b3a47454cba8015cd84d7907087921e6e65195994b",
+      "sha256": "f9cbbdcc0131e174deb9c79e2406cfc506e20eb280020bf40b372848f2942f76",
       "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in; the two tables of the window's partial points also list the beta's TimelineLineWritten (one declaration, one call) and the cut-out count is 23 + 25, every other assertion unchanged",
-      "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)"
+      "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_engine_shape.py": {
       "class": "W-i",
@@ -339,10 +388,14 @@
       "class": "W-i",
       "decision": "S6.2a",
       "commits": [
-        "23aacba3b"
+        "23aacba3b",
+        "d0da80e95"
       ],
-      "sha256": "a865c84dec3ae8399944c6fa6bb37b0667f28c808a354444e8f93de03def73be",
-      "keeps": "the decisions' assertions are the tag's; Repair takes four arguments (no setup script path), so the probe reads argument 2, not 3"
+      "sha256": "b3348f609af985b1f6278e92365865bb5195ef6b7999601a091229e694c96684",
+      "keeps": "the decisions' assertions are the tag's; Repair takes four arguments (no setup script path), so the probe reads argument 2, not 3",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_late_words_reopened.py": {
       "class": "W-i",
@@ -357,19 +410,27 @@
       "class": "W-i",
       "decision": "S6.2a",
       "commits": [
-        "23aacba3b"
+        "23aacba3b",
+        "d0da80e95"
       ],
-      "sha256": "4b548beb0bf73b50fc739731a919741e064d0372d8e9567d0f818180355a0c0a",
-      "keeps": "the layout assertions are the tag's; the bridge start anchors are the core's words, and the words are run through the reference's controlcli on a scratch home"
+      "sha256": "9092c20793b333c9ed1c5a775247b6ba767abeaf1919b064bd8393973b0f23d9",
+      "keeps": "the layout assertions are the tag's; the bridge start anchors are the core's words, and the words are run through the reference's controlcli on a scratch home",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_one_frame.py": {
       "class": "W-i",
       "decision": "S6.2a",
       "commits": [
-        "0e8c5e5c9"
+        "0e8c5e5c9",
+        "d0da80e95"
       ],
-      "sha256": "a26c3de9b7583ce809775a33334f2d5246a0b79c618be84b034ef9cf18cd7593",
-      "keeps": "every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...`"
+      "sha256": "911143b2e7a9d536867c874b603e843ba21c699bfde2955aa94c3dacd5c3e151",
+      "keeps": "every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...`",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_startup_switch.py": {
       "class": "W-i",
@@ -394,31 +455,43 @@
       "decision": "D18",
       "commits": [
         "01107f390",
-        "0aa2fea3e"
+        "0aa2fea3e",
+        "d0da80e95"
       ],
-      "sha256": "896a98e1dd5de42bdd8400785b23c28475d91a7336653e09545b2eafc8488b71",
-      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 126, not the tag's 123, with the skeleton's three new types (seat skel, beta.2)"
+      "sha256": "7ad8e353b442cf0cf8f0717b936d08856ba0e5b84610212b63c244e12b37ae58",
+      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 126, not the tag's 123, with the skeleton's three new types (seat skel, beta.2)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_hook_launcher.py": {
       "class": "W-d",
       "decision": "P6 Q4",
       "commits": [
         "859258401",
-        "63ba75119"
+        "63ba75119",
+        "d0da80e95"
       ],
-      "sha256": "cb3a151457c4fabb09aa4acbaa1bef7a0dc8b30da9f2981a3fcf5129b2beae68",
+      "sha256": "9e2c640d7e26f46a0b1d63a04a70c138ffc73e88d4f2a34a80b6dae038a8fbca",
       "keeps": "the relay's behaviour tests are the tag's, run on cargo's codex-auto-resume-hook.exe (skipped where it is not built); the C# source anchors are the Rust launcher's (ROLE, piped streams, BOUND; the relays read `SystemStarter.start_listed(` since seat spawnfix)",
-      "twin": "two-builds reproducibility: advanced/rust/tools/check_rebuild.sh builds the advanced workspace a second time from nothing and compares codex-auto-resume-hook.exe (and every advanced .exe/.dll) byte for byte - in one folder and, with CAR_REBUILD_ADVANCED_ELSEWHERE=1 (as the tag's test was), in two other folders too, the same bytes since seat reprofix (rust.yml runs it so; GROUNDWORK 'Seat reprofix'); the C# anchors (RuntimeChoice.Python, the -c import) are gone by P6 Q4 and D8; the relay tests on every lane wait for the cargo lanes gate check 2 needs (DECISIONS: no lane runs CODEX_AR_CORE=rust yet)"
+      "twin": "two-builds reproducibility: advanced/rust/tools/check_rebuild.sh builds the advanced workspace a second time from nothing and compares codex-auto-resume-hook.exe (and every advanced .exe/.dll) byte for byte - in one folder and, with CAR_REBUILD_ADVANCED_ELSEWHERE=1 (as the tag's test was), in two other folders too, the same bytes since seat reprofix (rust.yml runs it so; GROUNDWORK 'Seat reprofix'); the C# anchors (RuntimeChoice.Python, the -c import) are gone by P6 Q4 and D8; the relay tests on every lane wait for the cargo lanes gate check 2 needs (DECISIONS: no lane runs CODEX_AR_CORE=rust yet)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_installer_window.py": {
       "class": "W-i",
       "decision": "S6.2a",
       "commits": [
         "9975cbd2a",
-        "b3797d0ca"
+        "b3797d0ca",
+        "d0da80e95"
       ],
-      "sha256": "7b30ce9ccaebcff6c19360af6867068c1f071b1dfc6b8deecef51d2647c50d76",
-      "keeps": "the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4); pyword (owner 2026-12-05): the script check also reads build/rust_install/install.ps1, so the bar's '[ok] The program files are in place' milestone is a line an installer prints - every milestone still must be"
+      "sha256": "568aba12d7172c286bc3271f4e8d2bf72f099302d9ed258216e417a92362f3c4",
+      "keeps": "the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4); pyword (maintainer 2026-12-05): the script check also reads build/rust_install/install.ps1, so the bar's '[ok] The program files are in place' milestone is a line an installer prints - every milestone still must be",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_json_writers.py": {
       "class": "W-d",
@@ -437,10 +510,14 @@
         "01107f390",
         "6393da369",
         "5e2d0a08f",
-        "8d7e2a331"
+        "8d7e2a331",
+        "d0da80e95"
       ],
-      "sha256": "010809e0fc50e87dd53dc97104ec0df8b996a2a58fe935bb62dfd838f942b20a",
-      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16)"
+      "sha256": "26c5e7a2de603077d028cfacd1fa620ddfbbacefd0dd1bec9698726552420556",
+      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_plug_points.py": {
       "class": "W-d",
@@ -484,10 +561,14 @@
       "class": "S",
       "decision": "repository-shape",
       "commits": [
-        "b7edb2d51"
+        "b7edb2d51",
+        "d0da80e95"
       ],
-      "sha256": "68e60b2fd1afbdea6d638a2b350b1f6419e32dc51a9542092e81f77215be5080",
-      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted"
+      "sha256": "de1cc22a86bdab7dfafc98186c62541e8370f831d248359f29967d830c8f2458",
+      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_privacy_claims.py": {
       "class": "A",
@@ -536,10 +617,14 @@
       "class": "W-i",
       "decision": "PATCH/LEDGER",
       "commits": [
-        "26061fb04"
+        "26061fb04",
+        "d0da80e95"
       ],
-      "sha256": "ec95acf425a8a76cbcda5d2b7eac7382d511f884c1ff7be4ce130d21144e652f",
-      "keeps": "DispatchNeverSelectsFromNoticesTests' whole send reads interruptions and never notices: the test store's authorizer watches the whole tick, the send inside it, where the engine's attempt was replaced on the instance - stricter, nothing dropped"
+      "sha256": "d99a4dbb0d1e7b2be8e0f1a87d086d61d75333ea464002f95231dcdcdfeca3b8",
+      "keeps": "DispatchNeverSelectsFromNoticesTests' whole send reads interruptions and never notices: the test store's authorizer watches the whole tick, the send inside it, where the engine's attempt was replaced on the instance - stricter, nothing dropped",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_single_rules.py": {
       "class": "W-d",
@@ -580,11 +665,15 @@
         "604c87c20",
         "a3d767467",
         "0c4eab0b5",
-        "607c9d598"
+        "607c9d598",
+        "d0da80e95"
       ],
-      "sha256": "991f3ce84997b108487be459fb92c90a73790c1f72aa24486d1cd0b6ebc948fa",
+      "sha256": "e56d9bef0bc98f7593205742c8c7ea6a02435a2103e39c214d99bb0775594048",
       "keeps": "the tooling checks are the tag's; a missing launcher is refused and the host is stamped -Kind 'host'",
-      "twin": "the stale-launcher refusal by provenance is seat gate2ci's (DECISIONS: gate check 2 Q1)"
+      "twin": "the stale-launcher refusal by provenance is seat gate2ci's (DECISIONS: gate check 2 Q1)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_usage_surfaces.py": {
       "class": "W-d",
@@ -665,39 +754,55 @@
       "class": "W-i",
       "decision": "#73",
       "commits": [
-        "6afc06e97"
+        "6afc06e97",
+        "d0da80e95"
       ],
-      "sha256": "b7ed942adba00b1b67b9f1c63dbf85e0b7aa622bb6e4f8fa2132285cfa22c504",
-      "keeps": "every assertion is the tag's; T18ChainTests.test_T18_a_usage_chain_stops_at_the_chain_cap_whatever_the_attempt_budget runs its usage chain with turns that make no progress and max_no_progress 10, so it still holds three sends and chain_cap (a usage limit after progress no longer spends a continuation)"
+      "sha256": "77cd89eb67310d9cc0f5d6fe245a65d7f4850d69256594d4706824ef02c21be3",
+      "keeps": "every assertion is the tag's; T18ChainTests.test_T18_a_usage_chain_stops_at_the_chain_cap_whatever_the_attempt_budget runs its usage chain with turns that make no progress and max_no_progress 10, so it still holds three sends and chain_cap (a usage limit after progress no longer spends a continuation)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_released_calls.py": {
       "class": "W-i",
       "decision": "#73",
       "commits": [
         "6afc06e97",
-        "501250d7f"
+        "501250d7f",
+        "d0da80e95"
       ],
-      "sha256": "86cd3e6dd2cc23a9f97c753e3319147afcd16617f30aebf21b433203f53d8c3f",
-      "keeps": "every check is the tag's; AMENDED gains the one T18 usage-chain scenario test_outcomes.py amends for #73, dated, so v0.6.10's calls must begin this checkout's for it; AMENDED_MODULES (no-upkeep Q3) admits test_compat_io as nu1 623ef607c left it, pinned by its sha256, both runs taking that module"
+      "sha256": "261a536866e737c872e7a3d429d8892296aa80904c3f20f27ad38644a1195cde",
+      "keeps": "every check is the tag's; AMENDED gains the one T18 usage-chain scenario test_outcomes.py amends for #73, dated, so v0.6.10's calls must begin this checkout's for it; AMENDED_MODULES (no-upkeep Q3) admits test_compat_io as nu1 623ef607c left it, pinned by its sha256, both runs taking that module",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_install_motion.py": {
       "class": "W-i",
       "decision": "pyword",
       "commits": [
-        "0f3bc1a35"
+        "0f3bc1a35",
+        "d0da80e95"
       ],
-      "sha256": "c19ac8d2ffee7fa7e722658bef933f16611dd97898a9a5dd92e63d1abcbbfe83",
-      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none)"
+      "sha256": "8f82de164a3d3176f12ce0ba8ac6ab2aa6458b50ca6e409f54e34b170f714290",
+      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_split_runs.py": {
       "class": "S",
       "decision": "onewindowpython",
       "commits": [
         "2cf52fda9",
-        "42c6e4982"
+        "42c6e4982",
+        "d0da80e95"
       ],
-      "sha256": "fbc2f72d085ecef2c58c213eb94308850386de99e8e45a0a8608817224ef24bc",
-      "keeps": "every tag check of the runner and test.yml; release.yml's test job is the rest in 2 parts (was the release lane in 6), its build needs [rust, test] and runs neither test_parts nor rust_lanes; main-tree stays the release lane in 6 parts on the release's Python, and the release's rest is a subset of that lane (first-beta-release); and (onewindowpython) the matrix is read as GitHub expands it - its exclude per Python, PARTS and WINDOW_MODULES evaluated per job - so each edition's parts are 1..PARTS on every Python (3.13: standard 4, advanced 6; 3.14 and 3.15 without the window modules: 4 and 5), the counts --check proves include both shapes', the parts without them are held even too, the run is 34 jobs (at most 37), and every seconds artifact name is still unique"
+      "sha256": "ecf51f46f935bd4f34e10e2cc5bf343b4c2005f2a49a3a7ca2615efe92cb486b",
+      "keeps": "every tag check of the runner and test.yml; release.yml's test job is the rest in 2 parts (was the release lane in 6), its build needs [rust, test] and runs neither test_parts nor rust_lanes; main-tree stays the release lane in 6 parts on the release's Python, and the release's rest is a subset of that lane (first-beta-release); and (onewindowpython) the matrix is read as GitHub expands it - its exclude per Python, PARTS and WINDOW_MODULES evaluated per job - so each edition's parts are 1..PARTS on every Python (3.13: standard 4, advanced 6; 3.14 and 3.15 without the window modules: 4 and 5), the counts --check proves include both shapes', the parts without them are held even too, the run is 34 jobs (at most 37), and every seconds artifact name is still unique",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_durations_refresh.py": {
       "class": "S",
@@ -722,28 +827,40 @@
       "class": "W-i",
       "decision": "pill",
       "commits": [
-        "fe90bae36"
+        "fe90bae36",
+        "d0da80e95"
       ],
-      "sha256": "9a8a97edc432b7d580d62542c49bc5c54d979ee28a6e98d1b776ddf784432f08",
-      "keeps": "every tag check of ShowVersion; the pill's text is WithoutPreRelease(number), the edition's word and Diagnostics' 'v' + number stay as the tag pins them"
+      "sha256": "b03ca048a506bf4bcd53c3edb0f2a114cd056e84c7cee0785446ed112cfc64be",
+      "keeps": "every tag check of ShowVersion; the pill's text is WithoutPreRelease(number), the edition's word and Diagnostics' 'v' + number stay as the tag pins them",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_v0624_dashboard.py": {
       "class": "W-i",
       "decision": "pill",
       "commits": [
-        "9022b8f0f"
+        "9022b8f0f",
+        "d0da80e95"
       ],
-      "sha256": "da30553220d196e037aa14948da41d51fe9342e1f87a469878068dfba19d33df",
-      "keeps": "every tag check of the pill (whole, not a tab, after the last tab, inside the header card, a screen reader told the edition, the standard edition named nowhere); the expected text is '0.6.24' for the 0.6.24-beta.2 the test plants"
+      "sha256": "0ce1dd17746de3260885a9be290a086e85f3809487507aec6c362556e40bbcd2",
+      "keeps": "every tag check of the pill (whole, not a tab, after the last tab, inside the header card, a screen reader told the edition, the standard edition named nowhere); the expected text is '0.6.24' for the 0.6.24-beta.2 the test plants",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_mirrored_window.py": {
       "class": "W-i",
       "decision": "rtl-wrap",
       "commits": [
-        "457e7d451"
+        "457e7d451",
+        "d0da80e95"
       ],
-      "sha256": "81ab574a28a497f122f226e5dd0f693e0030ce240dcff7e2bcd9dda6fd622c1e",
-      "keeps": "every tag check of the mirrored sources; WrapLabel's pin reads its new line, remembered answers only for text Windows breaks (Soft.BreaksItself), its own lines otherwise"
+      "sha256": "bbc9acd959b5ff74b5f3a340aa3078af9d6433e23a9afc655de272cdca8fd197",
+      "keeps": "every tag check of the mirrored sources; WrapLabel's pin reads its new line, remembered answers only for text Windows breaks (Soft.BreaksItself), its own lines otherwise",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_v065_words.py": {
       "class": "W-i",
@@ -768,10 +885,14 @@
       "decision": "nopy",
       "commits": [
         "24b16e7a6",
-        "1486dc0b1"
+        "1486dc0b1",
+        "d0da80e95"
       ],
-      "sha256": "a7901cd2a8cd875342f7cb49587769c8239278ba57a504bcad401a9d2d3333eb",
-      "keeps": "every tag check of test_locale; only ReachTests.test_one_language_reaches_all_four's window_strings comparison reads the reference's catalog through served_by_the_core, which on the Rust core swaps msg.not_installed_hint for the entry's sentence where the reference still holds the tag's and leaves every other key as the reference has it (the Python core: the catalog as it is); and, under decision 'beta-features' (1486dc0b1): test_the_two_languages_actually_differ's exact list of strings both languages spell alike adds compat.route.queue (`codex queue`, the command's own name, seat nusurf, NU11), every other assertion unchanged"
+      "sha256": "04cbf362013d7761549923deff77e49fb7509052dfd1fc2395dfd251ca738083",
+      "keeps": "every tag check of test_locale; only ReachTests.test_one_language_reaches_all_four's window_strings comparison reads the reference's catalog through served_by_the_core, which on the Rust core swaps msg.not_installed_hint for the entry's sentence where the reference still holds the tag's and leaves every other key as the reference has it (the Python core: the catalog as it is); and, under decision 'beta-features' (1486dc0b1): test_the_two_languages_actually_differ's exact list of strings both languages spell alike adds compat.route.queue (`codex queue`, the command's own name, seat nusurf, NU11), every other assertion unchanged",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/golden/bridge/strings.json": {
       "class": "W-i",
@@ -796,10 +917,2148 @@
       "class": "W-i",
       "decision": "cispeed",
       "commits": [
-        "a9d811365"
+        "a9d811365",
+        "d0da80e95"
       ],
-      "sha256": "4cbab75f1c74218153593c587ada5941db152903e7bae5b66efef3d1409c9553",
-      "keeps": "every case, World, Expectation, MatrixCase and check is the tag's; FiveHourStop, WeeklyStop, BothStop, CodexQueue and four of TimeWhileHeld's five tests moved unchanged to test_advanced_matrix_stop_reset_2/_3/_4, whose ShareTests hold that the four files define every tag test once and sweep all 464 cases (403 run, 61 pruned) once"
+      "sha256": "70ddd51519a482cb81431030d059cba87d301ed1daee96ade02647ec40ac3edd",
+      "keeps": "every case, World, Expectation, MatrixCase and check is the tag's; FiveHourStop, WeeklyStop, BothStop, CodexQueue and four of TimeWhileHeld's five tests moved unchanged to test_advanced_matrix_stop_reset_2/_3/_4, whose ShareTests hold that the four files define every tag test once and sweep all 464 cases (403 run, 61 pruned) once",
+      "also": [
+        "maintainerword"
+      ]
+    },
+    "advanced/tests/pagecase.py": {
+      "class": "H",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "100bf1c60864a7feff1d40e39ab5344e27734e6c1ac52b824f193fa950c51a57",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_account_narrowing.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "1b8fdccf710985fa36ac20c09405595bdaa49acc9c619fca285c443361b524eb",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_account_restart.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "35c5f7fa77b8af82396bd5d42186b7aad5c318f70e1feefa6c9ea067749ce8cf",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_account_switch.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "9034d31f1274705d6c087a2855d1a2feaa3aea6f7724c2ec89f1703049397656",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_arming.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "603877142e531cb9b24c8d3b073886c079ff9f3c25e5f715a2c3dab766f27e97",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_autoswitch.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "4add93286073ad799d48e6aa3f6c5d66875c0c6debb98c21f9ab2f335b385b32",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_autoswitch_security.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "a40f264ae0a669cea6baf115dc6ff0ed4f99d899beab9cda072e92c2e3dd6668",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_busy_light.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b30559cce535aeb523df2b3b2b56d3567326e2311e793b8c09ba18ecf410b84d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_capability_pairs.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "325694e72b9627834fd0b3869cc09ea913e34923eb3ae3e572a41dee847d4abe",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_ceilings_raised.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "4a37a722b2cf50e19bdaf447c0577ddfc9115202ee98539aef4e083fa4e0f10e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_chat_light.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b63548bc4bc60615d4c1531a8616cbfb12aa52a228eb48b6f07b13a39f2bc978",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_chat_paused_queue.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "631b76a6cf3ed7fbb6408b01abab77d3a21b627bf04befc270a66e7aea01ffef",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_chosen_restart.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3b28878ddb223d0f984126c718609979592f9284ff3c6fc57545bf01361b360f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_early_by_click.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6f2a4835a777ef73d2640be8709d4077ecf1b5e93c380f644e3a5a849cb2c21b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_every_conversation.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "84695dff76f2b9d40aea206e9d8151bd6c5fbe21d2a59608c80e835328529998",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_examples.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "cb8edb3ed6338e71054b079ab2626ce05a70ec90e4284cca763ab93ddb17da8f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_failed_measurement_words.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "5d698b7e66d7fd76642ab7dc1ba8c15457d3205b9fb00060a6b7e8e1f1075833",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_fleet.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "617b06d0d90836b6b634efd074780042a1802d8c9c9fd11abf260dbea8dd464b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_hidden.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "f016869bfd20e67dfb75fa7208a47c226ab8e95880ecc7e61f063b49ca832b67",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_hook_claim.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "bd2f7205abdca87c39e418ad8bbcdfc6cb41d192669f91a773d54819d7a5b476",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_idle_update_check.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d615f819d48a833651138bf616c0aa692d5b58c708e4ae06cc83234a98c9459c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_keep_on.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "7a82232b9ab9ddbcce1c8da08ad31e573f62abbd66aef96168fed408a9b192f7",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_keep_on_default.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "040ac1bd7298904d4bc708e9bc1ee3c0cb2b2f5293589a988066b93f5fbf566e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_keep_on_every.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "7c19c28dcd778748d0d702e44adee74c41b329fddc819c7273ae13c081ae325a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_korean_words.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "8a2a3cdde5fd508e73e7ba934048562d1ebe7be732549b18613550706bc6c62d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_limits_v0623.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "8ab2ab64ad3a1758c854cbfa4b989cd02684cc4cc99f67abb453dcc8265ebed4",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_manual_switch.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b061bf7f0d7a4630be35b29884c01412635edc948e252dc998374618f5e8bd65",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_measure.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "1a503dd6c0197df03212180797f5a8bfe866898f7d0515ba2a78fbcf7d7e984b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_measure_mqo.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "e06f9353d5fcdd509b63579943f00464ce910e2fe50f2b09e9ba337992d0cdcc",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_measure_v020.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "16a0924329507c7cb6e9b35795e4a1cb4ef5e7b5b2f2ebbdbb98335a53fefbb1",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_measured.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "5769996f0",
+        "d0da80e95"
+      ],
+      "sha256": "853ada3604433b28544c5c2b1a0a158ee2add7dba06a1ecd50b6a30739081000",
+      "keeps": "dev's own later version (5769996f0: M2b's pass carried for a newer engine (#70)), every assertion of it kept; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_message_moves.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "aaf946ab3b354d9e1d10c3330ea321e2003c241beb47b90c82bd069c5ddd0a2e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_meter_engine_elsewhere.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "81ce30759d825911c86379e646136b58e0da4268fd944151bd627d5bc1c4115d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_meter_glide.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "5a6383b59e2941045751b6938ae5fcf220b65cd2c65840bbc53c4d6955a9abbd",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_narrowing_parts.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "07823fb73658c16d4747801cd3d5ce5f8ac7db0120bc1d598951af52f7725130",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_network_off.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "cc057d37460abd0bc7c191f2592b1579abb82b5d47aa154381615ee66b6cecb7",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_open_target.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "5cd1e566472d2e09857fde54593ab2082d7d59f538e5b944f1e63bec67bafafc",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_other_sessions.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "801be28ce5f654b80aab9d7ee6c047e18162c7ee97473abf233a8bea4b933413",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_package_engine_kept.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "71b5f0d7e268e33eed5bc5e4f0385bf06b0c23e9f40244b7c4bf9a8697424b14",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_account_switch.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "48a0e2d037665dd03988153ab2e498afe55fdc2bda82ac64297aec96045dbc30",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_analytics.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d7b37b6ee4dfbd242d188d097c667f9f67825c4d879551da908f1aa980d134a6",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_arming.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "822c77ebd78dc72e1c5360a59cc64b28fe8b294d2161fe375b0d6b399d3b2029",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_chat.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "daedfae14e80106f3b65a1e663e9bbf80ca4db02559650ad944af0585c884ab9",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_early.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "184dbe49f86779c0ebf111550c318df39a532b0f510e177ce076c8bc4896b71f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_editor.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "41f9c7f24033dc5abc3b06dbb5381deda7f60eb254bdb246d31b4c6ff5387c71",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_examples.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b8b52708c88904431d657b484e93e9f767f48ad60e038d72d282baf125142949",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_failed_measurement.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "4324fd3e28cf15fba7d6c6879eefab3849891deab855946f904b4bbabb01be29",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_find.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "8e0e776dacd0acc2ce4596c1481b4aecab9d81d76cf71ff55c2d6e1cb24cbb8e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_follow.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "a302f3de7bc54c269b1322fe24c8088a96c778f9e2da4fb11ac0012dd2a7f9d9",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_no_footer.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "eb6e270052e43ea8e49ab7a1306fef7b88585b7cbdfcaf9b42b5429cadcfc4ab",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_options.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "ff042c87f850908c652ba3b16e51229b9c32f7dd2e56dd9b2abddb983265ac31",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_scheduled.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "ed90cc5d47dccb328fcb81d34b3cf70597690e6377c102d61bb74a7936472360",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_usage.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "cf5b987972e924a79d6f67777ed3bc93184017bda11933145a5b6167545ac82a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_page_watched.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "25c5e2e7e94df0dba14618937e31f37ccb9b0b23a85700b3e89b9f281118c57a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_prompt_images_v022.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3901e467ef789ed18efd5bbe34356e93f4447232440773a39e88dcce1b7d7722",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_requires.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "2857a0ecc4b7bc069d7e7845ba549748bb4278779fdf7cec01a80503026e97ea",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_reset_credit.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "1d75fd0b4df45bf8a2a522534affefb6856239e989f7a2469914e376844db9d3",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_reset_message.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "cffd4ca11566b5c7ab1443dd747bb6901f977c55dc59103867cc75b2ea76c32a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_resident_unreadable.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "ee5126487373ab1c9bf6d5ed2046ba74064da54c34a5989fae4859c7ad959586",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_running_since_boot.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "c12e3e1426bf40bad7e6f68b2ba4bd3aa700856276d902b02d7da34597410e2a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_shots_render.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "df3c78fd224f0194e1938917e30149046a7fa92e3d4f0a6561315828716e4376",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_silent_continuation.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "79664cab042d55f35fc5f4780aa0609c2b89eb83881e7bb29878bf8c39872ac0",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_start_with_codex.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3280a061e8e9c736639c38c6c711f6d1da603c1efff49c5d198127cec36c4d3c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_state_options.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "c3892f1f72ae9e3f4627de2748d037f4f7d2eefe53d32188b89b0c7c6310871c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_state_v6.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "ab27a6c9bbc81a106e3041ec6d86ac9072aa9c449d23857b347a0c4fd99a907d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_statement_stopped_route.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "890ced9e351c4ca55ba148ff04ca9cc9bd595e1b9464df80cfbc82e7d47d605f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_steer_send.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b59f5e56d031a9889d6a57266b5da6b6fc14d0831b4cdca124a6ecd019e6869b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_supervise.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "1230c474d823f03aa1e84f4d546109463dc58555036f40d18881a28860bedf2c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_surfaces.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6e77654eadbfc427281a216ab733fb376ddf319d4a95af820dd0a37d76beaba5",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_telegram.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "fa5761573571ea91d1199fcab97bffe348baf2fe6cf70c841644e5c3888e4adc",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_usage_meter_skips.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "c80905659bfcd0bef528b8bad22cae8af508204de235d14f2451a1667e08f6b8",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_usage_word_split.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "cd6b7091605292ea63520b64b999fb580f6d78d3e5288a83b1f07770938a72c6",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_usagestop.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "7199ac35881d5fffcafac5c067cff34c98c6abcb5e94edb07866240063a9727b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_usagestop_carry_held.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "1050af8842e1dd14f7b29c0716bcb0e1a97ecfbf745e1fda0319385b81cb396a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_usagestop_carry_other_window.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "40244eabc8d6905d32af986951bfd5d8cca792e60b480a955faaa435cd4d6f1f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_usagestop_continue_off.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "ee2ad7050ece69e1dce24819ae43eeee05fdfe93c83c31bb32535eccde051e4b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_usagestop_hold_ends.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "df8908b63de6f52a31e28af6c67c83bab0ba9f0f51c8b68174f70a8bc29e0bb2",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_usagestop_reset_message.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d5e4b4babcad32b008f41da33bb0c8291676801bc3dfc40a690794469379b5fd",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_watched_setup.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "24fd1655790fa144cdcd1b75046649c8f13fc2b4fa7bceaac0150e8591f5da0a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_window_anchor_quiet.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "466ff9aa0089fedd7aad2db6c648bfd3a9daeb56a42cd534c02548ee90d25c91",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_window_anchor_retry.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "06dd7614d3c546d59c58a948751083e70e5446af578165d3c8a0dde8088ca0be",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_window_switches.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "91df4a2a324462bec92ca3612f2bcc3c60d225bb444551a39cffc82f8d8ce163",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_wordings.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "2344166e13affa4d6af36bd3eec9e00fdabc48887051acfb7319568195b58e3d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "advanced/tests/test_advanced_words_late.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "5a149424f0dfd93911048bc1144d294cc64a608bfcd89f7ff3a60ac901024349",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/neutral.py": {
+      "class": "H",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b01d6637e59fb3d351a4306dd973004c3329bdc838c255fd2c5e444ff51ad40e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/no_real_toast.py": {
+      "class": "H",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d7231db79170bb16a1cd771a0956213987a870e81beea06305e56583dfdec98c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_checkup.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "ec5b6f9c7abc6f04f760ebaab9b11252ba35875fd455f58a8f2eab59f593f0ca",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_chosen_start_wait.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "e49c8fda80dc42780813fc2fe9869a4aef8e76b7b5c8cb95367c4bdf8b3a474f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_codex_layouts.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3e538c515aba19aca7da6be079d61ff68ace714e59c835659057b5d43b9e6f09",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_codex_start_log_no_loss.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "7fb371c9fca0f38d5b33e114c71e6c434aaf91d3a0bf8662d551c3da8459f601",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_community_check.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "5ea51a6f20e168ed6455bdc8e6fd073551150e9cabd824e196a5c222c86d11f9",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_community_credit.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "35ca0e558017cf427d9aa11fac5736f7941411537ab2a3c60f97e761439009be",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_community_gate_reason.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "c0666e3d8d735e9c01bdfc6faa3e24648e9ca396a374d4b6da41a9236e856199",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_control_shape.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "8190f9d1b9bfb40f1badd1e5cd3059eb22b73b5934939edb8eb768506c30aa0a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_credited_tree.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "95be264457520e3e2e2cc5de1cc4468c7578542e1e9c53497e6792c14bfc9859",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_cut_off_turns.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "dcc6d24af2ec52e99cd026b4d18e4c4f5eb0e4e03b82b293aeede1a69b9da85c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_day_lunar_table.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "83c69cb33fc6827b7e5bf561a0ae94eca0c43a61820b6cae2ae4b36d25b38151",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_day_wide_cards.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "4372859e9e47428e79d25e7e1270f1afae38d3c18b797037ed029f7bdd021b01",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_defaults_golden.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "4c581f0a9b3fd459a11f1581ccd5a242e8618ce30db29b17038123461fac1cbf",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_delivery_timeout.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "c27349af9afb1f5dfd73b41fcb1c00ce6dc72b93b336c1aa88ded8bb2fe70d84",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_diagnostics_tools.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "a71c304366c68878e4dba0f5051173ed7ed3cfa5a398ca55ad179cb36b201c34",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_dialog_list_card.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "f43fef83f551204f43e5acb98486c2539f6be31a2a954e6b4dcb8e1576207ef2",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_edition_installer.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "42dc221b397f0eeb64a495008c561c31ff9a1fa80e0a90f5e9ee7aaa64f28947",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_engine.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "9bb6a3aae5e5a79d736e17bf02ed8712810dd5a33f7ab13b579634f2e34a5afd",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_failure_outcomes.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "69866ed2edc702f4ac52983cac779a72de8bf254f3785293f72eff15dbafda2d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_fields_off_card_owner.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "cb9d2a8e4476adf8806d77ca5c2547d8c64f78ffd7ab4f11ffed9b57458e8d31",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_busy_light.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "bcf5d0eb230ea91729f0fb6fd4e6e7307d0de87ed38f4b9aeeeffe3fedede575",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_chrome_sources.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6f2d8a0a5ed12522fc0d20422d4b9c6a59cb4d8ceb965217338752db82c18319",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_chrome_window.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "70ec6a929e7606889dabf8610be91f8d187821ed2c400417186fbbe0a95822e0",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_day_one_press.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "63306ca97d419f5c721fe94c28ada49656fc5a5d6a395fb18d33605717343a92",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_day_six_presses.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "4237ded0d3da8fdbcafbb3e8ce2651d6a4dcaa618181f94767b757fcc5ef8cb2",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_diagnostics_watcher_button.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3b6834c19b819556b4a2a52c556ee6ecec264ca082f50499a21cb1ddd3e01429",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_dialog_icons.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "452a383bf550fff2df294b6930dd17c987f6c34498e5c9ac8aebed4c4969c1ec",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_editors_in_steps.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "e60a2cbda730b91e51c964050eb51cf0026ad5ba2365f8b34653db2b65a6424d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_empty_band.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "255033367c9d880dba7c4a03ab320a2cd5d7a0712d03ffbb5d155c2495439500",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_first_frame.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "c1cb4427375121fdf6aefd841a7911c9120fc83ef36b0c279e5a8cde1f628211",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_outcome_chart.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b2aac3b8de429460208d6adda354e9a9d7c7d2066557e5b79a319d958278a5c7",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_pages_ready_ahead.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6c047218c5a1d30ddc1b32c6f3148d274390a6e962bf02668df09a967c1a23cc",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_pending_double_click.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "455c597d4ad9573fa8385f069d69523452279f3f341267f2c05b5cf9c34a2406",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_pick_window.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "7cb06ebd9e7e119cb56c61b4384f0415b46a05caeac75b6e994dff2ad130c581",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_pill_hint.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "5b7579f01b9e52a663ec56f6b96a4f9e7203915b56fe9feefd0735dc48626d4e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_pill_room.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b538315060838e1f74be6a041537cc7da1208152c3917e8d19d33681a0b6f9ae",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_pill_version_only.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "bea348d362110348fc92cbd83b0c1c3ea63e6a6197f8482017b9464870534f8f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_power_action.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "16e23c7b0f6ebbf4f190500e315f3700976974d13ed6ae781316992ad447b188",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_pressed_before_ready.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "51f9556985191af7d149ce2eea48fc82cc7d5ff7aaa7944625931588e5dac48c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_row_dialog.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3d40dd3facf41a08ad4aa56138ca4632ff182cb8e30e9c2112c51de18899bae3",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_save_rests.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "136bd2b7b62958b4ff3a2d72df858ee7fe853bbd107cf8067b61e891b992b1a9",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_scrollbar_no_light.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "0e175917e6c5d09c40eefa81125a9bfc38417797b90b57a317dbd0664b097eff",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_theme.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "41b90bbfa9afb5e6a0f648850902c41ccd7fb377aa0fcb4d43ef701ed9490bb8",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0620_menus.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "13f9a961f199622a3723c601f18e65b378d332b1e6321174a29ec1b31ee7e6cc",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0623_days.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "5b64165510064a002e05a9bccb301386f0287285d1ceb070e9c5c2e1dfd0af3a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0623_motion.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d23d631cb6860fc09a4cdba205b555a09573c872cc4592e5a56cb47eaa6efd80",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0623_round_two.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6f024dd9faa9db3a4da16cf2aca23c7cb420479700fee08fd2caa7ca40b2b873",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0623_surfaces.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "90cdb68f307b0f27ec81555960fddad2d279cb455f193ede481f677bf9527775",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_corner_frame.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "0fac91d335f19934998dd44a25b0e6f47173eeda2e719263d66a05c20b124d22",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_dialog_card.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "94bf7ff90ba59e09dfdc10210d3b00116653304c89e0adc76447f341d4c9c3a6",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_dialog_corner.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "ea730c051506941fe76eaaf314d98592bf23eebb245ddf46c3a6d61025d72af3",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_dialog_on_owner.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "64ebd64824e39d956cfd8794b8ff7e1b7e2e9a42d45cdbc95f37e1cfab8c65b0",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_dialog_title_row.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "94cf758805aa6a70ffdf53fa1864f6933da86e821ae6fb9e82796113d8e7c364",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_focus_visible.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "84cf6c7beb7956334d70cb81dc678822afcb5287a732554e666e84ce3e98a5f6",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_light_sweep.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "f1a0782635bd57027ea0fb8f1a095d8e93535f85742a7770bef1fe53fea45fde",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_opening618.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "e8fb1679b9de34e0299b144407abf6a9781df0178cad2bfc7fe2af4e39a39811",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_question_start.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d298b28ef9c9de666de9b38f80fc0440b06e529340bfb5ba8ca97c28a88c0863",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_setup_600.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "1b48b1f3ecde89034548c1b6dd1a5bb350b0a5397f2b8a5d9ba56dfc52fded5b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0624_setup_corner.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "9bd773e4fc9a7fdb6fb42547fe213fcccfa0d4bb2c004cc90591a690359d474e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0626_optical.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "ebb40dc6a6c944d9569d51c4a0619788eecf1ac777044e2ac0edd3d508bc220a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v0626_window_fixes.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "1e81d25785f321e557f75230900a7c1a39b33cb4b7fd8d96ea6cad6352e1781e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v064.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6e0f6ad2637ae8bd99e9b14e8bf438aaed6f4a10d95aeda5d35817cc27598804",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_v066_dialog.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "efc40e53ecb95afbf662c9b9da17fdd4c5a7af83e6a1e4e4fd9eeabdb276a814",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_window_corner.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "8ff8fe4c90ac09dc7cdd3723d10887d44fe15d504dea30b794b7a21b9713eef9",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_gui_window_corner_sync.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "04f831de77d43de0236550dec3c5bda58bdb898c6fd5e075327f756a6362a1c9",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_install_motion_window.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "099abc3a89b07f6cea8f6fd88eec0f98430574a116eb864398241024a3cf4d98",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_install_precompile.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "057c4aa333390086298e4c1945598f6cd43c0896b75f321ed07b5086ade5a068",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_installer_page_fill.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3739ed4319d9f1795196b7ee8dec1232b30f5ebdbd56cee483fb9831ae1c2a70",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_installer_progress_lines.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "32a3090d824a24f38728b508b6209d742a186f90103ec9e26243979fb55a0ff9",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_installer_window_answers.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "69dcb99332446cb5f6bc466a8c73bfaea89e110029c1ca9efbf7f3a63f7be968",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_inventory_once.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "9b750f641a2e8dedc0a6fc2bca8441aec8ccb65ed2caabb1f9db291d1b5401da",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_korean.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "9c6c1899d9c008ebf2777b309af1028f0dfddd5c19ba75be7216c4460a3f447d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_l10n.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "77d89162dfe6fd7428112d3302050ac980448c6ddbca8ffb91f7ce7d0c7fcb13",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_launcher_supervisor.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b732d1d7e32491af70ec852298308ef1f1e8f93caea96d6ba7fba261d6df82be",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_layers.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6baa3a7997eb0e9e8f1f47278b7e06e46862919c152b96743ad90657830b4000",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_mcpui_v065.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "f128c05a29f4dd1aae00c4c1ef592db922762cc91c54396156e0d66e4ca85d0b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_cadence.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "4558ec31512b42e24923ede4be83d22c81b7619184b2cdee41db1f6dc6f11ffb",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_card.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "c578f8e88d8cc1d49d11b6f0a61497418c8dd4a55210bf136235562bded3af8b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_card_strip.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "2acba041efe1ed4255eed910d39f54b04ecefae712e321335882e5c3eb34e8c0",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_logo.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3f9671704a781891b86d7e6eb812d519d0820688b408de2af29549b96ba16c47",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_menu.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "836241e6560660001af67c25d447cdd356d0386aa0dbdac4446a365239523588",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_plan.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "adfee80dd771f0a0a425ad3daf79560ef303382878712e8fb36bc70fcebd738a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_popup.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "eb6dacb1fadf91c4794c61b260a6019f26ed7e2a4b54aab6483ccd2501b9ea50",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_readme_scenes.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6f4b2326b4c3b3a5334d722f80ba0916fc2b016d545bbdf73196a74a07ffa63a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_time_flows.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "e31bca15c8c3d165ff4c422a4c29a9b4c2c11ec7cafe003ee0550c95e4901efe",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_tray_story.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "fd15f10af22153556ed738b63908b365a66638cb9b53a1314a843ae391b4cfac",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_motion_window_icon.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "707d5ceae05aec366e6c02675c89e98f7764ede9d0e56edbc0914f70511f40d1",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_not_resumed_notice.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "1cd729415ba9106c3b3ba935cc618db400337f7e3d22f32362241aeefd765a7d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_notice_click.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3eee72371ad5cc8e35feac8d4fee27d6f744e0e2a55e791c6afde409e8bc38c1",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_notice_stay.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d3d4a5e3d756d179aa02f14743ca38da6ea23f9fd65bf433b6cbad8839128517",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_notifier_show_lookup.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "f449f52637497e499d9d2bd0d1e4594322adedf1dcad5b4587badc899f515b2e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_open_codex_click.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6951c86d1e50703340638ea028bb22e3fb7a89c213fdee87f949c03d8416eed1",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_own_values.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "48bbe62350100b188fb2b33ffe48427bab3c06ad81168ea53e8a26adbdd7aa59",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_package_tool_not_main.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "5574d16c9291da3de751c0914053ec34be6c9fc9e0e0d9709053258635bf7393",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_pairing_roles.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6bea4b2c2d6258e32b4fd0895eefb90662b2a77c4ee2eafb0867aa6cc46bb0fb",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_panel_day_wide.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d11edcfc926e113d89ca28e3f6d4689fefb95b8c712b54bf4c83b874259faa07",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_panel_header_ink.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "9d688a361040a31200947a4ffba543e0e3031c0ffbbb7af6a2ce43894d01702b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_paused_residents.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "055619193834b90686ff1f12434d3a450957f7e740dbce8718725961337579f0",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_persian.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d9bd76a8beb1e5819e63c8db5bd407eaa1421eb931ff1a3f9232eb53e338184f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_pinned_stills.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "66f4ecbc6adbb8624c4c5249320ebf910149d99e2a126a50edd9fb513bdce48f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_popup_card_still.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "c925ef3a910b04f622c49add91d699ef0a880a2adcc18c9b6a4a1199282101e0",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_popup_card_window.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d2135d5045528a3eabb458d41130bdea81f4fb652333b4a73d6c48e710efb01d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_popup_row_menu_drawn.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "5043185335aa65d1f7973e0932ced8e30ed06f8d1836e04eac2c69d07147f431",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_popup_row_menu_parity.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "179e93a6025ff4ccdabc2e24da50d130ce05ee79c8487f6b55535e62ea9000ef",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_ports.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "2e72d78e86e1a05e894da10738d0b933e76d0a1954d0beffc1eaba5c98cc29c0",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_power_action_boot.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b13e40a653ca6c68a8acb84f0f17549f646226b61b96cc6a3217c9ef6f4d12c5",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_progress_then_user_joined.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "05c6d538d468ed490bfce486afbf56a0ef68f1103bdb64c42ee8cfe43fc934d5",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_python_support.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "aa5a2d760069e78ad59b5b4043b23aab53e7e6ca4a70d5c747a8871ee397ae7c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_release_kinds.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "f3f05ae27ce4a3020d0f689bd756db77695391889880e6c6cd0c109d0f858162",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_release_list_bound.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "24b338b6a05aedd17dd7956e3d668439080503b09e753a3968b155c065dc8e5f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_release_notes_hidden.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "957ebdb7a7c0a6c5289378c18f958e52e43e650bb55734249878108ca8157002",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_release_pages_budget.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b80adb11336e43bde0197d71af04003fc4b692cfe6e6052a3d7085ad131200a3",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_release_pages_large.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "ee07d533695080f5176cd050f6a049b7765ec566338a99f45cfd858f36c028db",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_release_pages_many.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "558a7a5afbd06b3eebd55b7dffceed9661f917b9f30019eb9e7c06104e9809af",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_release_size.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "58bd2a68d665b9d764b1e17dc4a8403685a64f02f8d1acbde582f864683a320a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_release_titles.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "9a7e5714e9ff30dafae2577ee7bf04be2545e3d6a46edb2be47591fd9f6a114d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_rescan_usage.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "c7d6d8eb4576e0d6a1de37cd87782908eceba07fab8fbf01ff040ff2e42b6454",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_retry_now_usage.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "0d145bc694fedf68bfeb98b9c0aacf2bcd6c3e15bbeb423d4b1aacf73aa2f0c5",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_screenshots.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "67501312ad8ae2ae93933ef4aef29617d765807655a83cd88f7fab4be7ed7b5a",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_send_command_line.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "29872304f6cc8b4bfae115ca936e009c7d7e3e7e95db98475c1b780fccc99670",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_set_aside_keeps_five.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "4c5f825a0b120398743dab9aca48634d994355521930a383de6dc48d84270775",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_setup.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3b667f944a920527bf2427859d0632d88109653558e024d041cf1d76fe80797b",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_setup_watcher_wait.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "07b885f07e33b187c8c7c7fba3d53e88ae306f17e4c0889a39a38c198e320b07",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_social_motion.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "361c0de88929cf5da1fd1ac5f354f243a7267b475548083556ca042a8b898e9c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_source.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "1cb8fe0102200a00eddd6a453cc93499db09ddf39eb89e17fac0733c9eea48ef",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_squircle_panel.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "0afdae16b30f27e7a100a6938ce94dc145175ccb78b04af6d32899ab21fb5667",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_squircle_parity.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "48f3f5a31dd875e392855cea98370e1f7ad4f14e3132485f9fc0afa69e24fc1d",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_squircle_shape.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d69922976d9a2636e69c94010b428eca1e811bb1f639f97d456d3253986b2761",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_status_light_states.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "a0c6a5592e1cff6c1cdc3895129e8f97c5b0278db317bf299bdc0a34f71b8ec4",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_store.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "0e47df4168678a674ebd55670501fbbc2bfd43541c27967161093d8534f5e162",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_success_rule.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "7ce549396c6d58109148c0a19b3bef4163d6ad807bfc0dcc388af9fe4d35c182",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_tray_icon_motion.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "8621d27f34e981b628ab08e207cc37b4b3ffe7f08bbb26753e873da0e00a1396",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_tray_menu_drawn.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "37e3d8a454e9a2ec2aca2d82df5c9ce6fe536786ed022cc470aba3098930e5fa",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_tray_menu_no_glow.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "d151b8aa96c9bb8d714e814ba4ce9ae3c7b521d10bc4cc746af29d0b9ae7691e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_tray_open_popup.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "7feabdadb0e23b519cc90c69051e818e969a309ef052b0613ca7d58c12417f4e",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_tray_overflow_open.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "5a43e1d3f2b0fa9dc379f4249d38c3188ec2a3f60d401bf47cb9727153002ed6",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_tray_popup.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "91a3e1eac189e13c2c081d789bdaf8f5d05084ee5cb31e3dc6b2e2dfa8267b71",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_tray_shape.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "259c6c12952ba7271a2051bae89eb46f4410e300d03a6f5b4971c0237b7e4ce5",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_tray_tip_header_ink.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "6790c3e3194542068daf0e80d625514bdc7c0e771911f13c054280c449d1712c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_tray_tipcard.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "b9a9714be0130703bd3c00f44ba1547252938f437e40be6ff3f562593556a82f",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_typeface.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "bda845ae8e880d02884ad4e9dd06f7fdaea96c18256fa359ff369a5e2a7c82c1",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_unknown_code_count.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "51a4005b3e97f1507b22a1522324a807e901f53e932d0b7fce8b6d1acf4efa06",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_update_ended_by_itself.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "bf7d82c0fd30b8e0648da05e4a8f9d0eb6bf467a9460a556aba31505a731d9a0",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_upgrade_handover.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "428b41cb47bacf4c3f634607a81cf21895a2f4a4765c5ee70145938219ffa6e8",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_usage_clicks_window.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "05212027c3c9638de1163a47d311bd34e99a0cd6396ae7f6acefeb6d0a194368",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_usage_left.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "1816e2618f7cb2b36c4031b64f16026267e22f7083216c166de1ea6960d7c0d7",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_version_picker.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "3f5636b6de8ddb561f92cd68233794a60c3832d225b5715626cf904a80fa26b9",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_watcher_before_this_one.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "61b57e8f72ea1b114505acb187ca08a19cec2396154c14bdb7c02b9299deb87c",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_watcher_health.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "42fe98707cc65c06b9093236199e30e303b2bba1c1eb5923c724d72a9e4aed49",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_windows.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "589f7b83696a1ab7fe0a9b386f1067062441be575a42daf457af514cff17d436",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_winget_manifests.py": {
+      "class": "W-i",
+      "decision": "maintainerword",
+      "commits": [
+        "d0da80e95"
+      ],
+      "sha256": "f8d606e58cf40ce9d6fdfe2ba528ec910173db5918d5823f13b0bfe72df8a0e1",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
     }
   },
   "restored": {},
@@ -808,11 +3067,6 @@
       "commit": "5cefe5161",
       "what": "the day-header probe settles every window (a flake fix)",
       "sha256": "1259ea9fbef8879ca3df4001dc604812223043f79244e9c76571e7d55af42328"
-    },
-    "advanced/tests/test_advanced_measured.py": {
-      "commit": "5769996f0",
-      "what": "M2b's pass carried for a newer engine (#70)",
-      "sha256": "a5951ea4f634e05f9d524872979e580a0a805e84e3546d755f89f2a8f471affd"
     }
   },
   "retired": {

@@ -1,4 +1,4 @@
-"""Why the community report's filing gates stand, said to the person they stop (v0.6.23, the owner's decision of
+"""Why the community report's filing gates stand, said to the person they stop (v0.6.23, the maintainer's decision of
 2026-11-10): the gates stay as they are, and the comment says what they are for in one plain sentence."""
 from __future__ import annotations
 

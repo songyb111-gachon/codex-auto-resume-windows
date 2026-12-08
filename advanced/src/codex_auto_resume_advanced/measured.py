@@ -1,7 +1,7 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's archive, never the standard one's.
 """What each measurement found, as this build ships it: its verdict and the Codex it was made on.
 
-The owner measures on a real machine (measure.py), and each run writes one content-free record
+The maintainer measures on a real machine (measure.py), and each run writes one content-free record
 to the source tree's docs/evidence/live/ (evidence.py). An installed copy has no such directory,
 so what a release knows of the measurements is this table, and
 advanced/tests/test_advanced_measured.py keeps it equal to the records beside it: a record
@@ -11,7 +11,7 @@ A measurement is here only when it settled - a pass or a fail, the person's comp
 for a blocked probe (evidence.outcome). One that is not here was never measured, as far as this
 build knows. A capability whose route rests on a measurement that failed, or that has no pass
 for the Codex in force, says so as a warning in its statement (arming.warnings_for); it is
-never withheld for it (the owner's rule of 2026-09-26, which replaced decision C7).
+never withheld for it (the maintainer's rule of 2026-09-26, which replaced decision C7).
 
 Pure: a table, and nothing read.
 """
@@ -33,7 +33,7 @@ CLI_0164_ALPHA_11_1 = "codex-cli 0.164.0-alpha.11.1"
 # issue #50's MIMG, MSTEER, MOPEN and MSTEER2 (the same version under the name the probes' records use).
 CODEX_0165_ALPHA_1_2 = "codex-cli 0.165.0-alpha.1.2"
 CLI_0165_ALPHA_1_2 = CODEX_0165_ALPHA_1_2
-# The Codex of 2026-10-31, before the v0.6.20 final (the owner: no capability hidden without being measured again): MB made
+# The Codex of 2026-10-31, before the v0.6.20 final (the maintainer: no capability hidden without being measured again): MB made
 # again - Codex still refuses any write under model_providers.openai; MHK made - plugin hooks are a listed feature (in its
 # removed stage, `hooks` itself stable and on) and Stop is one of their events; M4 made again, the probe making its own
 # failed turn - Codex ran a plugin's Stop hook after a completed turn but none after the failed one. So both capabilities
@@ -85,7 +85,7 @@ MEASURED = {
     Measurement.MP1: (Verdict.PASS, CLI_0167_ALPHA_3_2),
     Measurement.MP2: (Verdict.PASS, CLI_0167_ALPHA_3_2),
     Measurement.MP3: (Verdict.PASS, CLI_0167_ALPHA_3_2),
-    # 2026-10-11, at the owner's word that one reset credit may be spent.
+    # 2026-10-11, at the maintainer's word that one reset credit may be spent.
     Measurement.MR: (Verdict.PASS, CLI_0162_ALPHA_17_2),
     # 2026-10-11, once that credit was spent and the account had none left.
     Measurement.MN: (Verdict.PASS, CLI_0162_ALPHA_17_2),
@@ -102,7 +102,7 @@ MEASURED = {
     Measurement.MXA: (Verdict.PASS, CLI_0167_ALPHA_3_2),
     Measurement.MX: (Verdict.PASS, CLI_0167_ALPHA_3_2),
     Measurement.MF: (Verdict.PASS, CLI_0167_ALPHA_3_2),
-    # A fail narrows a route or is its capability's warning, never its end (the owner's rule).
+    # A fail narrows a route or is its capability's warning, never its end (the maintainer's rule).
     Measurement.MB: (Verdict.FAIL, CLI_0167_ALPHA_3_2),
     Measurement.MC2: (Verdict.FAIL, CLI_0167_ALPHA_3_2),
     # 2026-10-17, made again on codex-cli 0.163.0-alpha.10.2: all three passed there (they had failed on 0.162).
@@ -131,12 +131,12 @@ MEASURED = {
     # running turn once, but the app never showed the line as the person's message (MSTEER2; made again on 2026-11-08 it
     # passed, below). MOPEN first failed against
     # ten seconds (the app held a conversation opened through its link after about 13 s); made again that night against
-    # the owner's thirty, its load timed by the lock's holder count alone, the window came to the front and the app held
+    # the maintainer's thirty, its load timed by the lock's holder count alone, the window came to the front and the app held
     # the conversation within 2-10 s, so it passed - and open_to_send is offered.
     Measurement.MOPEN: (Verdict.PASS, CLI_0167_ALPHA_3_2),
     # 2026-10-31 (v0.6.20, Continue inside the turn's declaration): on a scratch Codex home the probe made and removed.
     Measurement.MHK: (Verdict.PASS, CLI_0167_ALPHA_3_2),
-    # 2026-11-01 (v0.6.20, account_switch's button), the measurement session with the owner: a `codex logout` made outside
+    # 2026-11-01 (v0.6.20, account_switch's button), the measurement session with the maintainer: a `codex logout` made outside
     # the app reached the running app, but the `codex login` after it did not within about a minute - the app came back
     # signed in only through its own sign-in - so the button stays hidden: hidden because its measurement failed (partial).
     Measurement.MAL: (Verdict.FAIL, CLI_0166_ALPHA_5_1),
@@ -153,7 +153,7 @@ MEASURED = {
     # built-in openai provider under a provider of our own (modelProviderMismatch), though the scratch part held (MB2). A
     # second saved account was read on a scratch home, the real sign-in file, the app and its account left as they were
     # (MPROFILE); the app came up as the other saved account and back, each with no sign-in page and no other Codex engine
-    # running - the probe blocked, completed by the owner's word (MSWAP).
+    # running - the probe blocked, completed by the maintainer's word (MSWAP).
     Measurement.MB2: (Verdict.FAIL, CLI_0167_ALPHA_3_2),
     Measurement.MPROFILE: (Verdict.PASS, CLI_0167_ALPHA_3_2),
     Measurement.MSWAP: (Verdict.PASS, CLI_0167_ALPHA_3_2),

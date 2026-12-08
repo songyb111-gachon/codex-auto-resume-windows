@@ -101,7 +101,7 @@ class ArmingWarning(StrEnum):
     on or watches it (arming.warnings_for). A warning never refuses: the person reads it, and
     turning the capability on is their confirmation of every warning shown, which is stored
     beside the state. What stands behind a warning getting worse afterwards - one the person did
-    not confirm appearing - is a tripwire's, as it always was (arming.standing). The owner's
+    not confirm appearing - is a tripwire's, as it always was (arming.standing). The maintainer's
     rule of 2026-09-26, which replaced decision C7's refusals."""
     MEASUREMENT_FAILED = "measurement_failed"  # a measurement its route rests on failed
     UNMEASURED = "unmeasured"                # ... has no pass or fail for the Codex in force
@@ -163,7 +163,7 @@ class Refusal(StrEnum):
     # not carry exactly the requirements that are off, or one of them was refused its own confirmation.
     REQUIREMENT_REFUSED = "requirement_refused"
     # A requirement's compatibility grade is Failed here on this PC: like a policy on it, it keeps the dependent off,
-    # whatever is confirmed - the owner's rule for `requires`.
+    # whatever is confirmed - the maintainer's rule for `requires`.
     REQUIREMENT_FAILED_HERE = "requirement_failed_here"
     # Keep it on (v0.6.16-beta.4) for a capability whose compatibility is Failed here: never kept on that way.
     FAILED_HERE = "failed_here"
@@ -283,7 +283,7 @@ class OptionKey(StrEnum):
     WRAP_STYLE = "wrap_style"
     PAUSE_FIVE_HOUR = "pause_five_hour"
     PAUSE_WEEKLY = "pause_weekly"
-    # v0.6.16-beta.4 (the owner's additions to issue #29), each 1 on or 2 off where it is a switch: each window acted
+    # v0.6.16-beta.4 (the maintainer's additions to issue #29), each 1 on or 2 off where it is a switch: each window acted
     # on or not, the stop percentage the wrap-up's words ask Codex to stop at in each window (a request, apart from
     # the forced stop's own, PAUSE_*), whether the words carry the reset time, and one continuation after the reset.
     WINDOW_FIVE_HOUR = "window_five_hour"
@@ -345,7 +345,7 @@ class OptionKey(StrEnum):
     API_LAN_2 = "api_lan_2"
     API_LAN_3 = "api_lan_3"
     API_LAN_4 = "api_lan_4"
-    # v0.6.20 (window_anchor, the owner's request of 2026-10-28): the times of day it starts an idle 5-hour window at
+    # v0.6.20 (window_anchor, the maintainer's request of 2026-10-28): the times of day it starts an idle 5-hour window at
     # (three, each off or a time - TIME_OFF, or the minute of the day plus two), and whether it starts one right after
     # a reset. And its stamps: when it last started one, the reset that start fixed, the running reset it last saw, the
     # time and the reset it last handled, and the last request's input and output token counts.
@@ -388,7 +388,7 @@ class WordingKey(StrEnum):
 
 
 class KeepOn(StrEnum):
-    """What a person chose, in the Dashboard, to keep a capability on through (v0.6.14, the owner's
+    """What a person chose, in the Dashboard, to keep a capability on through (v0.6.14, the maintainer's
     K8): stored in `options` beside its own choices, one row for each, none for none - and every row
     taken away by any move to off. Not a capability's own choice: every capability may be kept on."""
     KEEP_ON = "keep_on"                      # it does not turn itself off; what would have, is noted
@@ -520,7 +520,7 @@ class BridgeCommand(StrEnum):
     # v0.6.22 final: Read usage - every saved account's usage read now, one at a time in the background, at most once
     # every ten minutes; nothing sent, nothing switched (control/autoswitch.read). The Dashboard's alone, never MCP.
     ADVANCED_ACCOUNTS_READ = "advanced-accounts-read"
-    # v0.6.22 final (the owner, 2026-11-08): Switch to this account - a person's own switch to one saved account, the
+    # v0.6.22 final (the maintainer, 2026-11-08): Switch to this account - a person's own switch to one saved account, the
     # automatic switch's own switch, from the saved accounts under either account capability's card
     # (control/autoswitch.switch). The Dashboard's alone, never MCP.
     ADVANCED_ACCOUNTS_SWITCH = "advanced-accounts-switch"
@@ -557,7 +557,7 @@ class BridgeCommand(StrEnum):
 
 
 class Measurement(StrEnum):
-    """What the owner measures on a real machine for a capability whose route depends on it
+    """What the maintainer measures on a real machine for a capability whose route depends on it
     (measure.py and the roadmap's M-list). Each writes one content-free record to
     docs/evidence/live/; what a release ships of them is measured.py, and a capability whose
     measurement failed or was never made for the Codex in force says so in its statement as a
@@ -565,7 +565,7 @@ class Measurement(StrEnum):
     M1 = "m1"                                # a notLoaded queue item is delivered on open
     M2 = "m2"                                # thread/goal/set reaches a Desktop-loaded goal
     # A goal set active and a turn queued while the Desktop holds the conversation: the turn runs,
-    # and the goal stays active and carries on after it (the owner, 2026-09-28; measure._m2b).
+    # and the goal stays active and carries on after it (the maintainer, 2026-09-28; measure._m2b).
     M2B = "m2b"
     M3 = "m3"                                # an empty thread/queue/add is dispatched, correlatable
     M4 = "m4"                                # plugin Stop hooks run after a failed turn
@@ -647,7 +647,7 @@ class Measurement(StrEnum):
     MQG = "mqg"
     # v0.6.19 (the groundwork, plans/v0619-design/D-groundwork.md section 5), made while the stage is built. MTOK: a
     # throwaway conversation's rollout keeps per-turn token totals of the five kinds, never decreasing, and the history's
-    # tokens_used agrees (usage_analytics). MOPEN: a conversation the app does not hold is held by the app within thirty seconds (the owner's limit, 2026-10-29) of its
+    # tokens_used agrees (usage_analytics). MOPEN: a conversation the app does not hold is held by the app within thirty seconds (the maintainer's limit, 2026-10-29) of its
     # link being opened (open_to_send). MAL: a `codex logout` and `codex login` in a terminal reach the running app
     # without a restart (account_switch). MWAKE: a wake timer wakes this PC from sleep (wake_for_reset). MHK: Codex's
     # generated schema has a Stop event for plugin hooks, and the feature is there (stop_hook_continuation). M4B: a
@@ -816,7 +816,7 @@ class RuleReason(StrEnum):
     """Why a rule stands where it stands (state/resets.py), in the order a rule meets them."""
     ASK_FIRST = "ask_first"                  # due: a person's click spends the credit (MR, or their choice)
     COUNT_UNKNOWN = "count_unknown"          # due: how many credits there are cannot be read
-    EXPIRY_UNKNOWN = "expiry_unknown"        # due: when they expire cannot be read (the owner's rule)
+    EXPIRY_UNKNOWN = "expiry_unknown"        # due: when they expire cannot be read (the maintainer's rule)
     BOUND = "bound"                          # due: two a day or seven a week spent already
     NO_METHOD = "no_method"                  # due: this Codex has no way to spend one
     NOTHING_WAITING = "nothing_waiting"      # due: no recovery waits for usage, so nothing is spent

@@ -1,7 +1,7 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's archive, never the standard one's.
 """early_reset on Pending (v0.6.19, issue #50): what it last did, and the probe a person's click asks for.
 
-From the owner's decision of 2026-10-24 it has no line and no button of its own: what it last did is said in Pending's
+From the maintainer's decision of 2026-10-24 it has no line and no button of its own: what it last did is said in Pending's
 Why it is waiting (advanced/gui/AdvancedEarly.cs UsageNoted), and `check` is asked by the window when a person's Retry
 now or Rescan has asked core for a usage reading (UsageAsked), so that reading is one of early reset's two.
 

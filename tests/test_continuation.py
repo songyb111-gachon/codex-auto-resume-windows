@@ -88,7 +88,7 @@ class NewLanguagesTests(unittest.TestCase):
                         self.assertNotEqual(text, continuation.build(category, locale="en", style=style))
 
     def test_the_standard_text_of_v0610s_nine_languages_is_byte_for_byte_v0610s(self):
-        """The owner's rule for v0.6.11's languages: nothing the nine already send changes. Read from the
+        """The maintainer's rule for v0.6.11's languages: nothing the nine already send changes. Read from the
         v0.6.10 tag's own catalogs, not from a copy kept here."""
         import json
         import released

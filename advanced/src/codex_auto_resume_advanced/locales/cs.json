@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "Záznam pokročilých funkcí nelze přečíst, takže nelze rozlišit cesty.",
   "page.report.refused.ledger_unreadable": "Záznam pokročilých funkcí nelze přečíst, takže nelze rozlišit cesty.",
   "page.report.refused.login_invalid": "To není přihlašovací jméno GitHub.",
-  "page.report.refused.login_owner": "Vlastník projektu přidává důkazy nástrojem správce, ne jako zprávu.",
+  "page.report.refused.login_owner": "Správce projektu přidává důkazy vlastním nástrojem, ne jako zprávu.",
   "page.report.refused.login_reserved": "Windows tento název vyhrazuje pro zařízení, takže ho žádná složka nemůže mít.",
   "page.report.refused.no_engine_version": "Zatím není známa žádná verze Codexu: spusťte Codex a nechte hlídač jednou proběhnout.",
   "page.report.refused.no_state": "Tento počítač zatím nemá žádné záznamy obnovení.",

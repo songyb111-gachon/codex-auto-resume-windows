@@ -1,4 +1,4 @@
-//! car-adv-host: the advanced edition's `car_core.dll` (P6-DESIGN 1, the owner's Q3: one host exe for both editions,
+//! car-adv-host: the advanced edition's `car_core.dll` (P6-DESIGN 1, the maintainer's Q3: one host exe for both editions,
 //! the edition differences in each edition's core DLL).
 //!
 //! car-host's six exports (`car_host_lib::export_core!`) over the advanced edition's [`Factory`]: the same bodies as

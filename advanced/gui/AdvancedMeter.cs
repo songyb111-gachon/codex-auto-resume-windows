@@ -1,11 +1,11 @@
 // ADVANCED-EDITION-CODE: in the advanced edition's window, never the standard one's.
 //
-// Codex Auto Resume - the saved accounts' usage meters, on the automatic account switch's card (v0.6.22 final; the owner's
+// Codex Auto Resume - the saved accounts' usage meters, on the automatic account switch's card (v0.6.22 final; the maintainer's
 // mock of 2026-11-08).
 //
 // Each meter is a groove in the Soft design's inset look - the scroll bar's well (SoftBar.TrackFill, its hairline and the
 // inset recipe's depth, Soft.Body), a step deeper than the card it lies on - with the share LEFT as a bar inside it (v0.6.24
-// final, the owner, 2026-11-18: a full bar is plenty left, and it empties as the window is used): the accent while more is
+// final, the maintainer, 2026-11-18: a full bar is plenty left, and it empties as the window is used): the accent while more is
 // left than LowLeft per cent, the warning colour at LowLeft or less - the share used of WarnAt or more, as it warned before -
 // with the groove's edge in the warning colour too, so an empty groove with nothing left still says so; and nothing at all
 // where no reading was made. The bar grows from the left, and from the right where the page is mirrored right to left. In

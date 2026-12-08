@@ -43,7 +43,7 @@ def describe(settings) -> list:
             entry["group"] = "appearance"
         elif name == notice_kinds.FIELD:
             # v0.6.16: which kinds of notice stay on screen until clicked. A desktop preference like the card itself,
-            # so outside what the Codex panel and MCP may change - the owner's choice - and drawn by the Dashboard
+            # so outside what the Codex panel and MCP may change - the maintainer's choice - and drawn by the Dashboard
             # in its Notifications card: one box per kind, each named by core's catalog key or by the words an
             # edition registered it with, in the language this process speaks.
             entry["group"] = "windows"

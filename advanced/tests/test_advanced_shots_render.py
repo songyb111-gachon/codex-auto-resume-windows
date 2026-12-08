@@ -82,7 +82,7 @@ class RenderTests(unittest.TestCase):
     def test_the_capability_list_scrolls_on_the_soft_bar_in_its_picture(self):
         """The capability list is longer than its card, so it scrolls; on screen its own scroll bar lies under the clip and
         the soft bar runs beside it. DrawToBitmap drew the list whole, Windows' grey bar (#F0F0F0 behind #858585) over
-        the soft one, in every Advanced features picture of v0.6.19-beta.4 (the owner, 2026-10-26). Fails with the list
+        the soft one, in every Advanced features picture of v0.6.19-beta.4 (the maintainer, 2026-10-26). Fails with the list
         gutters not painted again over the picture (WindowRender.PaintListGutters)."""
         (picture,) = self.draw(self.advanced, [{"page": "advanced"}], "gutter")
         native = sum(1 for at in range(0, len(picture), 3) if picture[at:at + 3] == b"\xf0\xf0\xf0")

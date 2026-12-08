@@ -5,7 +5,7 @@ each only ever keeps a record back. The one write here that brings a record soon
 Don't postpone, and it goes back no further than what the schedule says without that person's
 postponement - never past an objection window, a retry's wait or a usage reset (`unpostpone`).
 Out of store/actions.py at its 300 lines. And (v0.6.19, issue #50) a usage reading a person's Retry now asks for, which
-lifts a usage reset only where Codex's reading says the limit has lifted (A12, amended by the owner on 2026-10-24).
+lifts a usage reset only where Codex's reading says the limit has lifted (A12, amended by the maintainer on 2026-10-24).
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from ..machine import IN_FLIGHT, OBSERVING, TERMINAL, WAITING, own_postponement
 from .validate import _timestamp, _uuid
 
 
-# v0.6.19 (issue #50; A12 amended by the owner on 2026-10-24): a person's Retry now on a recovery that waits for a usage
+# v0.6.19 (issue #50; A12 amended by the maintainer on 2026-10-24): a person's Retry now on a recovery that waits for a usage
 # reset asks the watcher to read usage once, at that moment. The request is a file named by the record's opaque id in this
 # folder beside the state - written by the click, taken by the watcher when it looks - so the store's tables are as they
 # were. What the reading said is journalled (USAGE_CHECKED), never an input to a decision.
@@ -28,7 +28,7 @@ USAGE_READS = (USAGE_READ_AVAILABLE, USAGE_READ_LIMITED, USAGE_READ_UNKNOWN)
 # recovery off, observe only, quiet hours, no internet while the watcher waits for one, a watcher busy past its bound,
 # or a hold, a postponement or a change of the record's own.
 NOT_CHECKED = ("paused", "conversation_off", "observe_only", "quiet_hours", "offline", "busy", "held")
-# Who asked (v0.6.19, the owner's decision of 2026-10-24): a person's Retry now - one recovery, "check one" - or their
+# Who asked (v0.6.19, the maintainer's decision of 2026-10-24): a person's Retry now - one recovery, "check one" - or their
 # Rescan - every recovery that waits for a usage reset, "check all". The request's file says it after its time; the journal
 # keeps a Rescan's reading with USAGE_BY_RESCAN in its flags, so Pending's Why it is waiting says whose reading it was.
 USAGE_BY_RETRY, USAGE_BY_RESCAN = "retry_now", "rescan"
@@ -272,7 +272,7 @@ class ScheduleMixin:
         transaction: journalled as USAGE_CHECKED with the word it read (none for available, so the journal's reasons
         stay the closed list the public reporter reads); and only where it says usage is available and
         the record still waits unsent for a reset ahead, that reset replaced by the newer one Codex's reading shows -
-        now - and its next look brought to now, so it goes on through every gate as usual (A12, amended by the owner on
+        now - and its next look brought to now, so it goes on through every gate as usual (A12, amended by the maintainer on
         2026-10-24). Still limited or unknown changes nothing. The record as it stands after, or None where it moved."""
         _timestamp(now, "now")
         read = read if read in USAGE_READS else USAGE_READ_UNKNOWN

@@ -3,7 +3,7 @@
 //! `_kernel()` hands MW's chain. MIPC's pipe look is [`crate::ipc_pipe::look`].
 //!
 //! Only the product's own measurement hands call these, and only when a person runs a
-//! measurement (the owner's Q2): no test calls them - a real wake timer set with resume wakes a sleeping PC, and the
+//! measurement (the maintainer's Q2): no test calls them - a real wake timer set with resume wakes a sleeping PC, and the
 //! chain starts processes. Nothing here writes a power setting.
 
 use windows::Win32::Foundation::HANDLE;

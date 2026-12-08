@@ -40,7 +40,7 @@ asked to agree to and everything the plug holds it to:
 * `resends` - whether what it does is send an uncertain continuation once more (v0.6.14): such a
   capability answers at P7, is turned off by a resend of its found twice whether or not it is kept on,
   and is never given Keep on's Send again, which would be itself (arming.py);
-* `requires` - the ids of other capabilities this one needs on (v0.6.16-beta.3, the owner's rule: a
+* `requires` - the ids of other capabilities this one needs on (v0.6.16-beta.3, the maintainer's rule: a
   capability that needs another, or that makes another turn on, turns both on). Turning this one on
   turns on what it requires in the same confirmation (one yes, both statements), and turning a required
   one off turns off what requires it; a required one an administrator's policy forbids, or whose
@@ -203,13 +203,13 @@ class CapabilityDef:
     # fail as MEASUREMENT_FAILED, no pass for the Codex in force as UNMEASURED (arming.warnings_for) - and its code reads
     # it where the part is decided (arming.Arming.verdict, Scoped.passed/failed); but a fail of one is never a tripwire
     # (arming.standing): it narrows the part and never turns the capability off (2026-11-01: MAL's fail, listed among
-    # account_switch's measurements, turned the owner's watched capability off at the v0.6.20 update).
+    # account_switch's measurements, turned the maintainer's watched capability off at the v0.6.20 update).
     narrowed_by: tuple = ()
     # v0.6.22 (v0.6.23 audit seatB:B-R4): whether it sends to Codex where none of its points is a sending one - steer_send
     # writes each steer into the running turn at P8 and holds them to its own ceilings - or None: its points decide
     # (arming's listing `sends`, which the Advanced page reads to say whether its limits can bind).
     sends: bool | None = None
-    # No `keepable` (v0.6.16-beta.4 to v0.6.19-beta.2): the owner's word of 2026-10-24 is that a person may keep every
+    # No `keepable` (v0.6.16-beta.4 to v0.6.19-beta.2): the maintainer's word of 2026-10-24 is that a person may keep every
     # capability on (K8) - the choice is offered on each, and none is kept on unless the person chose it there.
 
     def option(self, key) -> Option | None:
@@ -459,7 +459,7 @@ CRASH_RESTART = CapabilityDef(
     codes=("restarted", "gave_up"),
 )
 
-# The marker-free continuation (v0.6.11 stage 3a, the owner's request of 2026-09-26): each
+# The marker-free continuation (v0.6.11 stage 3a, the maintainer's request of 2026-09-26): each
 # continuation goes with no marker, queued through the app server's thread/queue/add under the
 # client id core derives from the interruption, and core proves delivery by that id alone
 # (domain/plug.py, P15). It is the channel at P5 and answers CLIENT_ID at P15, so it pays one unit
@@ -486,7 +486,7 @@ MARKER_FREE = CapabilityDef(
     measurements=(Measurement.M7,),
 )
 
-# The goal continuation (v0.6.11 stage 3a, the owner's request of 2026-09-26): for a usage limit in
+# The goal continuation (v0.6.11 stage 3a, the maintainer's request of 2026-09-26): for a usage limit in
 # a conversation the app does not hold, it is the route core carries out at P16 - the conversation's
 # goal, paused by the limit, set active again through the app server's thread/goal/set, an existing
 # goal only and never its words - so Codex carries the goal on when the app next opens it (M2: a goal
@@ -505,14 +505,14 @@ MARKER_FREE = CapabilityDef(
 # edition's. Its route rests on M2, which failed for a conversation the app holds - a warning in its
 # statement the person confirms; M2b only widens where it acts, and is read where it is used.
 # Ceilings: five a conversation a day - a usage limit resets a few times a day at most - and 24
-# a day in all. From v0.6.22 (issue #59, the owner's choice of 2026-11-07) a continuation that answers
+# a day in all. From v0.6.22 (issue #59, the maintainer's choice of 2026-11-07) a continuation that answers
 # a reset the watcher verified - a usage limit, its expected reset passed, core's usage reading before
 # the send showing room - is not held by the five in one conversation, nor by core's five: at P3's
 # known_failure it answers VERIFIED_RESET, which core claims within its own fifteen minutes and a day
 # of its own (ladder.RESET_PER_DAY) for a send its channel or route carries, so it departs from A20
 # too, and from H2 (nothing moves an engine constant: A20's five are the engine's, and turning this on
 # moves them here); its day, the hour and every gate still hold. Its statement names A20 and H2 at
-# revision 2 still: the owner's word of 2026-11-07 - one who turned it on keeps it on after the update
+# revision 2 still: the maintainer's word of 2026-11-07 - one who turned it on keeps it on after the update
 # and reads the changed statement on its card, as for the raised ceilings.
 # It comes before the marker-free continuation, so where both are on and the goal
 # applies its channel carries the send, under the client id P15 gives it.
@@ -520,7 +520,7 @@ GOAL_CONTINUATION = CapabilityDef(
     id="goal_continuation",
     points=frozenset({Point.UNLOADED, Point.GATES, Point.SENDER}),
     # Revision 2 (v0.6.15-beta): its risks say it acts on a conversation the app holds where M2b passed.
-    # v0.6.22 (issue #59): A20 and H2 at a verified reset, at revision 2 by the owner's word of 2026-11-07.
+    # v0.6.22 (issue #59): A20 and H2 at a verified reset, at revision 2 by the maintainer's word of 2026-11-07.
     revision=2,
     departs_from=("0.5", "A2", "A11", "A20", "B3", "B4", "H2"),
     compat="loaded_state_detection",
@@ -590,7 +590,7 @@ HEADLESS_RUN = CapabilityDef(
 # Codex session holds (`holder="session"`), it answers TO_SESSION: core's ordinary send through `codex queue`, with
 # its marker, for that session to take (M5) - taken back when that session lets go of it, and given back to waiting;
 # taken back because the session did not take it within core's delivery window, it turns off
-# (NOT_DISPATCHED_BY_SESSION). A person may keep it on (K8; the owner's word of 2026-10-24, v0.6.19-beta.3, before
+# (NOT_DISPATCHED_BY_SESSION). A person may keep it on (K8; the maintainer's word of 2026-10-24, v0.6.19-beta.3, before
 # it could not be): kept on, that tripwire - and a new Codex version - is a note and it stays on, while what was sent
 # is still taken back and given back to waiting, and its ceilings and every gate hold. It departs from A15 (only the app's
 # conversations are detected), A11 (sent while a session other than the app holds the conversation) and B6 (the
@@ -664,7 +664,7 @@ MODEL_FALLBACK = CapabilityDef(
 # words at all under the client id it derives, its proof (core's engine/routes.py); through codex queue or a channel
 # core ignores it (M3: Codex refuses an empty queue item). It continues nothing by itself. Where Codex refuses a turn
 # with no input it answers DEFER from then on in this process, so the next attempt carries words - it never tries an
-# empty turn again in a loop - and it turns off (REFUSED_BY_CODEX). A person may keep it on (K8; the owner's word of
+# empty turn again in a loop - and it turns off (REFUSED_BY_CODEX). A person may keep it on (K8; the maintainer's word of
 # 2026-10-24, v0.6.19-beta.3, before it could not be): kept on, that refusal is a note and it stays on, still answering
 # DEFER for the rest of the process. It departs from A4 (no marker) and A26 (no words), stands
 # on recovery_turn_tracking and rests on M3B. Ceilings: five a conversation, 48 a day.
@@ -680,7 +680,7 @@ SILENT_CONTINUATION = CapabilityDef(
     measurements=(Measurement.M3B,),
 )
 
-# Chat with a conversation in the Dashboard (v0.6.19, stage 4's item 7; the owner's of 2026-10-02). A person
+# Chat with a conversation in the Dashboard (v0.6.19, stage 4's item 7; the maintainer's of 2026-10-02). A person
 # reads a conversation the Codex app has open on the Dashboard's Chat page - its messages and replies, read on demand
 # (codex/conversation.py; MC2: in progress until Codex records the turn finished, approvals answered in Codex) - and
 # sends a message of up to 2,000 characters (control/chat.py). At P2 its oldest waiting message in a conversation is
@@ -815,7 +815,7 @@ SIGN_IN_RETRY = CapabilityDef(
     make=make_sign_in_retry,
 )
 
-# Use a reset credit when the limit a person picked is reached (v0.6.14, the owner's request of 2026-10-05; the
+# Use a reset credit when the limit a person picked is reached (v0.6.14, the maintainer's request of 2026-10-05; the
 # plan's row "reset credits"): a person picks an occasion - the next 5-hour limit, a later one, the weekly one - and
 # when that window fills while a recovery waits for usage, the errand at P8 spends one reset credit of theirs: only
 # with the window still full, the count and the soonest expiry both readable, one for each filling, two a day and
@@ -828,7 +828,7 @@ SIGN_IN_RETRY = CapabilityDef(
 # unmeasured, it asks first and stays on). A spend whose result cannot be known turns
 # it off, as a send it paid for gone submission_unknown does (K7). Ceilings: the early looks it causes, five a
 # conversation, 24 a day. It comes before early_reset, whose hold lets go of a look it made (not_taken).
-# Revision 2 (v0.6.27 beta.2, seat rcnow; the owner's word of 2026-12-04, "다시 확인받기"): the statement now says that on a
+# Revision 2 (v0.6.27 beta.2, seat rcnow; the maintainer's word of 2026-12-04, "다시 확인받기"): the statement now says that on a
 # Codex MR was not measured on the app tries the automatic spend itself and verifies it, so a person who has it on is
 # asked again before it spends on its own.
 RESET_CREDIT = CapabilityDef(
@@ -845,14 +845,14 @@ RESET_CREDIT = CapabilityDef(
     narrowed_by=(Measurement.MR,),
 )
 
-# A message of a person's own when the window they picked resets (v0.6.14, the owner's request of 2026-10-06; the
+# A message of a person's own when the window they picked resets (v0.6.14, the maintainer's request of 2026-10-06; the
 # plan's row "at the next reset", pulled forward from 3c): a person writes it in the Dashboard for one conversation
 # that is switched on and picks an occasion, and when that window resets core sends it - its gates, its one claim,
 # its one send - as a record of this edition's own (P2), at most 2,000 characters unless Longer reset messages is on
 # (A27 kept). At P8 it counts the windows (engine/resetwatch.py); at P2 it hands core the messages due and in flight,
 # cancelling one whose conversation was switched off (H5) and ending one that waited too long; at P3 `usage` it holds
 # a core record of the same conversation while a message there is due or in flight, or counts for the very reset
-# that record waits for, so the message goes in its place (the owner's answer). It departs from A8 (a recovery's
+# that record waits for, so the message goes in its place (the maintainer's answer). It departs from A8 (a recovery's
 # budgets and failure checks are not run), A17 (a turn after it does not take it back), A26 (the words are the
 # person's), C4 (it sends at a time chosen), C9 (it reads usage when no recovery is due), D2 (the words kept until
 # sent), H4 (a Pause does not take back one already queued) and H6 (Cancel no longer reaches one being sent); its
@@ -968,8 +968,8 @@ PARALLEL_DISPATCH = CapabilityDef(
 # for one conversation in the Dashboard - after the turn now running, at a time, or every day or week from a time, 30
 # times at most, as many as picked - and at P2 each conversation's first one still to go is made due and handed core with its
 # words, a P2 MESSAGE core sends exactly as typed: in order, each once, one waiting for the one before it to arrive
-# where asked, paced like every recovery (A20 kept, the owner's answer). Cancel and a Pause take back one Codex already
-# holds (the owner's answer of 2026-10-09). It departs from A8, A17, A26, A27, C4, D2, H4 and H6 as its statement says,
+# where asked, paced like every recovery (A20 kept, the maintainer's answer). Cancel and a Pause take back one Codex already
+# holds (the maintainer's answer of 2026-10-09). It departs from A8, A17, A26, A27, C4, D2, H4 and H6 as its statement says,
 # and stands on exact_thread_recovery. Only its after_turn route rests on MT, which only narrows it (`narrowed_by`, v0.6.20:
 # failed or unmeasured, that choice is marked and the rest stays on). Ceilings: core's five a conversation, 60 a
 # day. Before the edition's own continuations, so a person's message is handed first (P2's eight). Revision 2 (v0.6.19,
@@ -992,7 +992,7 @@ PROMPT_QUEUE = CapabilityDef(
     narrowed_by=(Measurement.MT,),
 )
 
-# Steer the running turn (v0.6.20, issue #50 item 2; the owner's decision of 2026-10-29, "경고와 함께 만들기"). A person
+# Steer the running turn (v0.6.20, issue #50 item 2; the maintainer's decision of 2026-10-29, "경고와 함께 만들기"). A person
 # writes a line in the prompt queue's editor, choosing Now, into the turn that is running (steer) as its When; the
 # Dashboard's request writes it `requested` (control/steer.py) and at P8 the watcher's errand alone checks and writes it,
 # once, through the Desktop's own IPC pipe (codex/ipc.steer_turn, inside core's errand guard): only while Codex's history
@@ -1088,10 +1088,10 @@ KEEP_GOING = CapabilityDef(
     narrowed_by=(Measurement.MK,),
 )
 
-# Recover every conversation but Codex's own (v0.6.16-beta.3; users asked, the owner's plan of 2026-10-13). At P19 it
+# Recover every conversation but Codex's own (v0.6.16-beta.3; users asked, the maintainer's plan of 2026-10-13). At P19 it
 # answers EVERY_DESKTOP, and core takes up every desktop conversation of the app but the kinds Codex makes for itself
 # (core's codex/values.INTERNAL_THREAD_SOURCES: subagent, guardian_review, memory_consolidation, agent_created_thread),
-# and from v0.6.24 (the owner's word of 2026-11-19) whatever program the app's row's first line names but VS Code's own
+# and from v0.6.24 (the maintainer's word of 2026-11-19) whatever program the app's row's first line names but VS Code's own
 # (core's codex/values.NOT_DESKTOP_ORIGINATORS) - every other check of a conversation, and every gate of a recovery,
 # standing. Its statement says so at revision 1 still, after goal_continuation's precedent of 2026-11-07: one who turned
 # it on keeps it on after the update - it was asked for one who had - and reads the wider statement on its card. It departs from A15 (only the desktop
@@ -1204,7 +1204,7 @@ USAGE_PAUSE = CapabilityDef(
     requires=("usage_meter",),
 )
 
-# A weekly update check while idle (v0.6.18, the owner's list of 2026-10-21). At P8, at most once in seven days and only
+# A weekly update check while idle (v0.6.18, the maintainer's list of 2026-10-21). At P8, at most once in seven days and only
 # while core holds no recovery waiting, being sent or watched, it starts the very check the Dashboard's Check for updates
 # runs - this installation's scripts/bootstrap.ps1 -CheckOnly, by Windows PowerShell's full path, CREATE_NO_WINDOW, the
 # window's 120 s, never killed - on a thread of its own (engine/updatecheck.py); what that check offers, read as the
@@ -1258,7 +1258,7 @@ USAGE_ANALYTICS = CapabilityDef(
     requires=("usage_meter",),
 )
 
-# Sleep, hibernate or shut down after tasks a person picked (v0.6.20, Discussion #57, the owner's decision of 2026-11-01;
+# Sleep, hibernate or shut down after tasks a person picked (v0.6.20, Discussion #57, the maintainer's decision of 2026-11-01;
 # plans/v0621-watch-power-design.md). A person picks conversations whose turn runs now on its card and arms core's own
 # power action for them, once (control/powertasks.py): core keeps the arming, the countdown, its notice and the Stop of
 # that one batch, every way to turn it off, and every condition of its own - a stop first, DisablePowerAction, a pause, no
@@ -1297,8 +1297,8 @@ POWER_AFTER_TASKS = CapabilityDef(
 # narrows it (`narrowed_by`, as MK, MQ, MS and MTOK do): only the button rests on it, and its code reads MAL where the
 # button is offered (control/account.offered, arming.Arming.verdict). So MAL failed hides the button and the statement
 # says so, and no tripwire turns the capability off for it (2026-11-01: listed among its measurements, MAL's fail turned
-# the owner's watched account_switch off at the v0.6.20 update).
-# v0.6.20 final (the owner, 2026-11-01: ask, then restart): MAL failed partial - the running app follows the outside
+# the maintainer's watched account_switch off at the v0.6.20 update).
+# v0.6.20 final (the maintainer, 2026-11-01: ask, then restart): MAL failed partial - the running app follows the outside
 # sign-out but not the sign-in, which only a full restart of the app brings in. So a sign-in from the button ends with
 # the card asking "Restart Codex now so it uses the new account?": Restart - only while no turn runs, no recovery waits
 # or runs and nothing is queued in Codex - asks Windows to close the Codex app (the Restart Manager, not forced), ends
@@ -1308,7 +1308,7 @@ POWER_AFTER_TASKS = CapabilityDef(
 # button now rests on MALR - this route, measured - in place of MAL, which stays measured.py's record of the plain one.
 # Revision 2: its statement now says it may restart Codex after asking (E8), so a person who had it on, or watched it,
 # since the betas reads the new one before it is on again.
-# Revision 3 (v0.6.22 final, the owner's 2026-11-08: "두 기능에서 같은 계정 저장을 저장할 수 있게"): its card shows the
+# Revision 3 (v0.6.22 final, the maintainer's 2026-11-08: "두 기능에서 같은 계정 저장을 저장할 수 있게"): its card shows the
 # saved accounts too - the automatic switch's one store (profiles.py, control/autoswitch.py), the same rows under both
 # cards - with Add an account..., Save the account in use, Delete, Delete all, Read usage and Switch to this account
 # (control/autoswitch.switch, the automatic switch's own switch, after the window asks). So it now keeps encrypted copies
@@ -1402,14 +1402,14 @@ STATUS_FEED = CapabilityDef(
     options=(Option(OptionKey.FEED_MINUTES, FEED_MINUTES, FEED_DEFAULT_MINUTES),),
 )
 
-# See your other PCs (v0.6.22, the owner's choice of 2026-11-05; plans/v0619-design/D-remote.md): at P8, at most every 5
+# See your other PCs (v0.6.22, the maintainer's choice of 2026-11-05; plans/v0619-design/D-remote.md): at P8, at most every 5
 # minutes and on a thread of its own, this PC's status as statusfile holds it, with an alias and the edition, goes whole
 # into a file in a folder the person syncs themselves, and the Overview lists the other PCs' files, read-only - each
 # checked against the closed shape. No network, and no action on a peer. It departs from D1 (state leaves this PC through
 # the person's own sync tool - the reading push_notices gave it: to whom a person chose, never to the developer), D2 (the
 # state keeps a folder path), F3 (a file outside the home) and C4 (it writes on a schedule). Its ceilings are the schema's
 # floor and never bind: it sends nothing to Codex. Paused, P8 is not asked, so nothing is written or read by the watcher.
-# The folder may be a network share (the owner, 2026-11-07), each access to it waited on 5 seconds at most; the statement
+# The folder may be a network share (the maintainer, 2026-11-07), each access to it waited on 5 seconds at most; the statement
 # said so before any release carried it, so its revision is still 1: no person has read another.
 FLEET_VIEW = CapabilityDef(
     id="fleet_view",
@@ -1424,7 +1424,7 @@ FLEET_VIEW = CapabilityDef(
     wordings=(WordingKey.FLEET_ALIAS, WordingKey.FLEET_FOLDER),
 )
 
-# Read this PC's status from a browser or a script (v0.6.22, the owner's word of 2026-11-05, "넣되 단계별로";
+# Read this PC's status from a browser or a script (v0.6.22, the maintainer's word of 2026-11-05, "넣되 단계별로";
 # plans/v0619-design/D-remote.md). While it stands on, the watcher keeps one resident courier beside it (courier/resident.py,
 # engine/remote.py: at most three restarts an hour, then its card says stopped), and that process - the one listening
 # socket of this product - serves on 127.0.0.1 alone (47615, or the port the person types): the status file's closed keys
@@ -1486,7 +1486,7 @@ LOCAL_API_LAN = CapabilityDef(
     kind=CapabilityKind.ACTION,
 )
 
-# Both declare they send nothing to Codex by answering at P22 (the owner's word of 2026-11-06), so core keeps their resident
+# Both declare they send nothing to Codex by answering at P22 (the maintainer's word of 2026-11-06), so core keeps their resident
 # running while recovery is paused too, a watcher restart included: a pause made from the phone can be lifted from it.
 # Control recovery from Telegram (v0.6.22, D-remote.md): while it stands on, the resident courier long-polls the bot
 # push_notices keeps, obeying the one chat its pairing kept and ignoring every other in silence (courier/telegram.py):
@@ -1528,7 +1528,7 @@ TELEGRAM_CONTINUE = CapabilityDef(
     kind=CapabilityKind.ACTION,
 )
 
-# Start the 5-hour window early (v0.6.20, the owner's request of 2026-10-28; plans/v0620-anchor-design.md). At P8,
+# Start the 5-hour window early (v0.6.20, the maintainer's request of 2026-10-28; plans/v0620-anchor-design.md). At P8,
 # when Codex's 5-hour window is idle - 0 % in two reads STEADY_GAP apart, its reset ~5 h ahead and moving with the
 # clock, as MANCHOR found an idle window reports - its errand starts one near-free request, the measured
 # `codex exec --ephemeral -s read-only` "Reply with OK" from an empty folder of its own, so the window starts now and
@@ -1559,7 +1559,7 @@ WINDOW_ANCHOR = CapabilityDef(
              Option(OptionKey.ANCHOR_AFTER_RESET, SWITCH, ON)),
 )
 
-# Longer reset messages (v0.6.14, the owner's answer of 2026-10-08): a message sent at a reset may be up to what one
+# Longer reset messages (v0.6.14, the maintainer's answer of 2026-10-08): a message sent at a reset may be up to what one
 # continuation carries (continuation.PROMPT_LIMIT, 29,962 characters) instead of A27's 2,000 - a separate opt-in, off
 # until a person turns it on after its statement, which names A27. An action: it answers at no point and sends
 # nothing; reset_message reads whether it stands on, and when it does not, a waiting message over 2,000 is cancelled.
@@ -1582,7 +1582,7 @@ LONG_RESET_MESSAGE = CapabilityDef(
     make=make_long_messages,
 )
 
-# Open Codex on a notice (v0.6.18, the owner's list of 2026-10-21): while it stands on, a notice about one conversation
+# Open Codex on a notice (v0.6.18, the maintainer's list of 2026-10-21): while it stands on, a notice about one conversation
 # offers Open Codex beside Open Dashboard, the Codex app's own link to that conversation (core's notify.codex_thread_uri,
 # measured on Codex app 26.1007), opened by the card through notify.open_in_codex and by Windows' toast through the
 # handler registered for `codex:` - and only where one is (control/opencodex.py reads Software\Classes\codex, never
@@ -1729,7 +1729,7 @@ STOP_HOOK = CapabilityDef(
     measurements=(Measurement.M4, Measurement.M4B, Measurement.MHK),
 )
 
-# Switch to another saved account at a usage limit (v0.6.22, the owner's decisions of 2026-11-01;
+# Switch to another saved account at a usage limit (v0.6.22, the maintainer's decisions of 2026-11-01;
 # plans/v0622-account-autoswitch-design.md). The person saves their own other Codex accounts - Codex's own sign-in on a
 # scratch home, or the account in use - each a copy of Codex's sign-in file sealed for the current Windows user
 # (profiles.py, win/dpapi.py), shown only as a masked address and plan. At P8, once a recovery has waited for a usage
@@ -1774,7 +1774,7 @@ ACCOUNT_AUTO_SWITCH = CapabilityDef(
     requires=("account_switch",),
 )
 
-# Run on another Python version (v0.6.23, the owner's 2026-11-10). A person presses Check python.org, which reads the
+# Run on another Python version (v0.6.23, the maintainer's 2026-11-10). A person presses Check python.org, which reads the
 # newest final release of each line in control/pythons.LINES live from python.org, and one button puts a version in use: its
 # embeddable package from the one exact address, verified before a byte of it runs (its SHA-256, a safe unpacking into
 # <home>\runtimes\<version>, the Python Software Foundation's signature, then every shipped module imported under it), named in
@@ -1797,7 +1797,7 @@ PYTHON_CHOICE = CapabilityDef(
     codes=PYTHON_CODES,
 )
 
-# The one gate for a capability that cannot work on any Codex measured so far (the owner's rule of 2026-10-16): each
+# The one gate for a capability that cannot work on any Codex measured so far (the maintainer's rule of 2026-10-16): each
 # here, with the measurement that must pass first, is hidden - not in the registry this edition runs, so no row, no
 # statement and no switch anywhere - until that measurement passes (measured.MEASURED), and then offered after
 # DEFINITIONS. Its code and its probe stay in the tree. (v0.6.19: open_to_send's statement was written already, so a
@@ -1837,10 +1837,10 @@ REGISTRY = _registry()
 
 # The order a person sees them in - the Dashboard's Advanced features page and every list arming.listing
 # answers - which is not the order above: that one decides which answers first, and this one only what is
-# read first. The owner's order, 2026-10-10 ("고급 기능 순서를 중요하고 많이 쓸만한거 순서대로 해줘. 그리고
+# read first. The maintainer's order, 2026-10-10 ("고급 기능 순서를 중요하고 많이 쓸만한거 순서대로 해줘. 그리고
 # 호환성 보고서를 제일 위로 해줘"): the compatibility report at the top, then 1) what gets work going again
 # after a usage limit with no hands, 2) what saves the person work, 3) the other common failures, 4) rare
-# cases and expert settings. A measurement's warning never pushes a capability down. The owner approved the
+# cases and expert settings. A measurement's warning never pushes a capability down. The maintainer approved the
 # whole list again on 2026-10-31 ("이대로", before the final), the groups below. Every capability of
 # DEFINITIONS appears here exactly once, and so may one waiting in WAITING, at the place it takes once offered
 # (test_advanced_registry holds it).

@@ -260,7 +260,7 @@ impl Runner for ProcessRunner {
         use car_platform::spawn::{Spawn, Stream, SystemStarter};
         use std::io::Write;
         use std::time::{Duration, Instant};
-        // The Rust lane's network guard (car-platform `realworld::NO_REAL_NETWORK`, seat guardfix): gh (the owner's
+        // The Rust lane's network guard (car-platform `realworld::NO_REAL_NETWORK`, seat guardfix): gh (the maintainer's
         // signed-in GitHub) and Codex's own sign-in and sign-out are not started; recorded by the program's file name
         // and first word, and answered as a gh that could not be started.
         if car_platform::realworld::network_refused(&runner_words(&call.argv)) {

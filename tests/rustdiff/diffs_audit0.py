@@ -1,4 +1,4 @@
-"""Seat audit0: the owner's audit answers of 2026-11-28 (DECISIONS.md "Audit draft answers and the private release run"),
+"""Seat audit0: the maintainer's audit answers of 2026-11-28 (DECISIONS.md "Audit draft answers and the private release run"),
 each shown on both sides - the reference's old answer and Rust's new one - as an INTENDED case of intended.json, beside
 cases of the same family that stay EQUAL.
 

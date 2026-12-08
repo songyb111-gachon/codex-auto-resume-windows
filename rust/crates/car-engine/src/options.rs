@@ -19,7 +19,7 @@ use crate::{Engine, Row};
 pub const BACKOFF_LADDER: [i64; 4] = [30, 60, 120, 300];
 /// A transient failure waits on a bounded ladder, never on a usage reset.
 pub const TRANSIENT_BACKOFF: [i64; 5] = [5, 15, 30, 60, 120];
-/// How long the watcher waits to see a queued continuation delivered (the owner, 2026-11-10). What the watcher's
+/// How long the watcher waits to see a queued continuation delivered (the maintainer, 2026-11-10). What the watcher's
 /// engines are built with; a bare Engine keeps 180.
 pub const DELIVERY_TIMEOUT: i64 = 300;
 

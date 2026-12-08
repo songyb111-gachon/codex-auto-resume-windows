@@ -695,7 +695,7 @@ class LocalSourceTests(unittest.TestCase):
 
     def test_a_crashed_turn_left_in_progress_holds_it_whatever_its_age(self):
         """Q9: no time bound on the turns counted, unlike the needs-you stall reader - within this start of Windows
-        (v0.6.20 final, the owner: one begun before Windows last started says inProgress for good, and holds nothing;
+        (v0.6.20 final, the maintainer: one begun before Windows last started says inProgress for good, and holds nothing;
         tests/test_power_action_boot.py)."""
         turn = self.later_turn(2, "inProgress")
         self.set_turn(turn, started_at=978307200 + 60)

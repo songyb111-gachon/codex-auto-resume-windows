@@ -70,7 +70,7 @@ class PopupPlanTests(unittest.TestCase):
                                  "a pointer of the picture's own size, resting right of the picture, off the canvas")
                 self.assertLessEqual(plan["ripple_step"], POINTER_STEP)
                 self.assertIs(plan["canvas"].get("transparent"), True,
-                              "the popup floats on a clear ground, with only its own shadow (the owner, 2026-11-16)")
+                              "the popup floats on a clear ground, with only its own shadow (the maintainer, 2026-11-16)")
                 self.assertNotIn("ground", plan["canvas"], "and no canvas colour is laid under it")
                 self.assertEqual(plan["canvas"].get("theme"), shots.THEME)
                 self.assertTrue(make_motion.icon_moments(plan, motion_plan.plan_end(plan)),
@@ -355,7 +355,7 @@ class PopupDrawnTests(unittest.TestCase):
                              "a popup of another language is not the still")
 
     def test_the_popup_is_on_a_clear_ground_its_card_opaque_and_its_shadow_with_its_own_alpha(self):
-        """The owner, 2026-11-16: the picture is RGBA - nothing at the corners, the card itself opaque, the float
+        """The maintainer, 2026-11-16: the picture is RGBA - nothing at the corners, the card itself opaque, the float
         shadow soft in between - not the card laid on the window's grey canvas."""
         picture = self.draw(160)
         self.assertEqual(len(picture), self.width * self.height * 4)

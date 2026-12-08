@@ -2,7 +2,8 @@
 
 * BrandCsDiff - gui/Brand.cs as car-brand writes it (the port of build/make_brand.py's `render()`) is the committed file
   (as git stores it, LF) and what the tag's own make_brand.py renders, byte for byte; and `mark_frames` for every size
-  the window asks plus others, the icon's frames as the window reads them.
+  the window asks plus others, the icon's frames as the window reads them. The tag's render is read with
+  maintainerword's replacements (rustdiff/maintainerword.py: the one comment that names the maintainer).
 * CssDiff - every function of brand/css.py: `css_scale`, `css_variables` of every theme and design palette and of other
   dicts, `css_elevation`, `css_design_blocks` (with no `extra` and with one), `css_glow_keyframes`, `css_ease`,
   `css_check_box`, `css_corner`, `css_glow_geometry`, `_number` and `_css_length`.
@@ -26,7 +27,7 @@ from __future__ import annotations
 
 import subprocess
 
-from rustdiff import core, reference
+from rustdiff import core, maintainerword, reference
 from rustdiff.leaves import Leaves
 
 ROOT = core.ROOT
@@ -60,10 +61,20 @@ make = types.ModuleType("make_brand")
 make.__file__ = os.path.join(os.getcwd(), "build", "make_brand.py")
 exec(compile(source, "make_brand.py", "exec"), make.__dict__)
 cases = [["make_brand.render"]] + [["make_brand.mark_frames", size] for size in (32, 40, 48, 64, 16, 20, 24, 72, 96)]
-ops = {"make_brand.render": make.render,
+# maintainerword (2026-12-08): the tag's render with exactly the replacements rustdiff/maintainerword.py lists
+def render():
+    text = make.render()
+    for old, new, times in WORDING:
+        if text.count(old) != times:
+            raise AssertionError("maintainerword: the render holds %r %d times" % (old, text.count(old)))
+        text = text.replace(old, new)
+    return text
+ops = {"make_brand.render": render,
        "make_brand.mark_frames": lambda size: base64.b64encode(make.mark_frames(size)).decode("ascii")}
 finish(cases, ops)
 '''
+        script = script.replace("\nimport base64,", "\nWORDING = %r\nimport base64," % (
+            maintainerword.WORDING["gui/Brand.cs"],), 1)
         done = self.family(script, str(ROOT), reference.TAG, label="brand-cs")
         rendered = done["results"][0]["ok"]
         committed = subprocess.run(["git", "-C", str(ROOT), "show", "HEAD:gui/Brand.cs"], capture_output=True,

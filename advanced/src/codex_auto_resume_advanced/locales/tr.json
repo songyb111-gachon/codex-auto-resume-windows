@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "Gelişmiş özelliklerin defteri okunamıyor; bu yüzden yollar ayırt edilemiyor.",
   "page.report.refused.ledger_unreadable": "Gelişmiş özelliklerin defteri okunamıyor; bu yüzden yollar ayırt edilemiyor.",
   "page.report.refused.login_invalid": "Bu bir GitHub kullanıcı adı değil.",
-  "page.report.refused.login_owner": "Projenin sahibi kanıtları rapor olarak değil, bakımcının aracıyla ekler.",
+  "page.report.refused.login_owner": "Projenin bakımcısı kanıtları rapor olarak değil, kendi aracıyla ekler.",
   "page.report.refused.login_reserved": "Windows bu adı bir aygıt için ayırır; bu yüzden hiçbir klasör bu adı taşıyamaz.",
   "page.report.refused.no_engine_version": "Henüz bilinen bir Codex sürümü yok: Codex'i başlatın ve izleyicinin bir kez çalışmasına izin verin.",
   "page.report.refused.no_state": "Bu bilgisayarda henüz kurtarma kaydı yok.",

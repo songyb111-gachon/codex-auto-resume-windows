@@ -1,4 +1,4 @@
-r"""v0.6.24: seollal and chuseok from 2026 to 2100 (the owner, 2026-11-18: the table went to 2040).
+r"""v0.6.24: seollal and chuseok from 2026 to 2100 (the maintainer, 2026-11-18: the table went to 2040).
 
 brand.days.LUNAR_DAYS is what build/lunar_days.py computes: the Korean lunar calendar's rule (KASI's, the Korea Astronomy
 and Space Science Institute) in Korea Standard Time, with Meeus' new moons and solar terms. The proof:

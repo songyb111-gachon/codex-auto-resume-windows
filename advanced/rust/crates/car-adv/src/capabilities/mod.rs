@@ -53,7 +53,7 @@ impl Raised {
     }
 
     /// An exception of `class` raised at the caller's own place: `at` is Rust's location (`file name:line`) where
-    /// the reference's line names its Python frames (`anchor.py:N look`) - the port has none (owner 2026-11-30,
+    /// the reference's line names its Python frames (`anchor.py:N look`) - the port has none (maintainer 2026-11-30,
     /// DECISIONS.md: test_advanced_window_anchor_state's SaidTests on the amendment list). Never a folder.
     #[track_caller]
     pub fn here(class: &str) -> Raised {
@@ -380,7 +380,7 @@ pub trait Code {
 pub type Maker = dyn Fn(&CapabilityDef, &Paths) -> Option<Box<dyn Code>> + Send + Sync;
 
 /// `definition.make(paths)` for every capability the edition ships, by its registry id; `None` for an id this edition
-/// has no code for - `python_choice` (D8, the owner's Q1 (a): kept, never offered, no code) and any id not listed.
+/// has no code for - `python_choice` (D8, the maintainer's Q1 (a): kept, never offered, no code) and any id not listed.
 pub fn make(definition: &CapabilityDef, paths: &Paths) -> Option<Box<dyn Code>> {
     use crate::{control, engine};
     let id = definition.id.as_str();

@@ -5,7 +5,7 @@ beta.2's Rust beside the v0.6.26 tag's own code, every answer through `intended.
 The reference keeps no local evidence and narrows wherever the measurement did not pass on the Codex in force: a due
 credit rule asks first, P12 answers two at most, the account card hides its button. The beta.2's side runs with the
 narrowing a scenario names - the advusage probe's `local` on a `make` op, the advturns world's `local` seam, advserve's
-CAR_ADVSERVE_LOCAL_PROOFS - and differs only where the owner's answers say (Q-A, Q-B, Q-C, Q-E). Without it every probe
+CAR_ADVSERVE_LOCAL_PROOFS - and differs only where the maintainer's answers say (Q-A, Q-B, Q-C, Q-E). Without it every probe
 is v0.6.26's world, so every other diff of these families still sees the reference's answers. A PASS on the Codex in
 force, a FAIL on it, Ask me first and an engine that cannot be told answer the same on both sides (EQUAL cases).
 
@@ -26,7 +26,7 @@ from rustdiff import advref, advsurface, advusage, intended
 from rustdiff.advturns import KEY, OTHER_KEY, arm, record, scenario
 from rustdiff.diffs_advturns_goaltry import GoalTryCase
 
-SOURCE = "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+SOURCE = "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
 # A collecting run (the seat's, once, to read both answers before writing the entries): every case that differs is
 # appended to this file as a JSON line instead of judged. Never set in a judging run.
 COLLECT = os.environ.get("CAR_NTB_COLLECT")

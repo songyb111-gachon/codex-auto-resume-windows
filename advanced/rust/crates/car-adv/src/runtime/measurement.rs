@@ -1,4 +1,4 @@
-//! Seat S7.4: `runtime.py`'s `run_measurement` and `complete_measurement` (the owner's Q2 (a)), over `crate::measure`.
+//! Seat S7.4: `runtime.py`'s `run_measurement` and `complete_measurement` (the maintainer's Q2 (a)), over `crate::measure`.
 //!
 //! The reference keeps the measurement's seams on the runtime (`measure_session_factory=`, `measure_backend=`,
 //! `measure_launcher=`, `measure_cli=`, `measure_ipc=`, `measure_hands=`, `evidence_dir=`) and, where one is not given,

@@ -111,7 +111,7 @@ pub fn network_refused(what: &str) -> bool {
 /// The process guard (seat guardfix, after seat coreharness round 3): set, `kernel`'s process lookups that discovery,
 /// the pairing and the doctor use (`processes_named`, `running_images`, `process_identity`, `process_image`) never read
 /// this PC's processes - a test's stand-ins for the process list are Python patches the stub cannot see, and the doctor
-/// read the owner's open ChatGPT app - but answer from the stand-in list the variable names: a file of one process a
+/// read the maintainer's open ChatGPT app - but answer from the stand-in list the variable names: a file of one process a
 /// line, `pid\tparent\tname\tpath\tcreated\tfamily` (an empty field is none), or nothing at all where it names no
 /// such file ("1").
 pub const NO_REAL_PROCESSES: &str = "CAR_NO_REAL_PROCESSES";

@@ -1,4 +1,4 @@
-r"""v0.6.24: the version's pill is never hidden (the owner, 2026-11-18, a screenshot of the English advanced edition with Chat
+r"""v0.6.24: the version's pill is never hidden (the maintainer, 2026-11-18, a screenshot of the English advanced edition with Chat
 on: eight tabs - Overview, Pending, History, Statistics, Diagnostics, Settings, Advanced features, Chat - and no pill).
 
 Where the tabs crowd, they are drawn closer first - the room at either side of every name alike, no closer than needed and
@@ -276,7 +276,7 @@ class PillRoomTests(unittest.TestCase):
                 self.assertIn("0.6.24", row["text"])
 
     def test_the_owners_window_keeps_the_pill_in_the_row(self):
-        """The window of the owner's screenshot: English, advanced, Chat on, at its opening size - the pill stays in the row,
+        """The window of the maintainer's screenshot: English, advanced, Chat on, at its opening size - the pill stays in the row,
         the tabs drawn closer, at every scale and text size."""
         for where, answer in self.answer.items():
             if where.startswith("en "):

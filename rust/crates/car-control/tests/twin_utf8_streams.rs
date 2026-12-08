@@ -1,5 +1,5 @@
 //! Rust twin of the two checks seat amend dropped on the Rust core (tests/tag_amendments.json class W-d; DECISIONS.md
-//! "Two owner answers", 2026-12-01): tests/test_single_rules.py Utf8Tests
+//! "Two maintainer answers", 2026-12-01): tests/test_single_rules.py Utf8Tests
 //! `test_the_mcp_server_states_it_on_both_streams_and_tolerates_only_a_missing_method` and tests/test_bridge_encoding.py
 //! `test_the_window_and_the_panel_agree_on_the_encoding`. Python's front ends `reconfigure` their streams to UTF-8 (output
 //! with "\n" line ends; the MCP server's input keeping its own newline handling, the bridge's taking "\n"), which the tag

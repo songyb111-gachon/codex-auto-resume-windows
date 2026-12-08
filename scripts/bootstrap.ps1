@@ -229,7 +229,7 @@ $CompatibilityUrl = 'https://raw.githubusercontent.com/songyb111-gachon/codex-au
 $CompatibilityHosts = @('raw.githubusercontent.com')
 # The validator's own cap. A larger download is refused before Python is started.
 $CompatibilityMaxBytes = 262144
-# The advanced edition's own compatibility data (v0.6.20): the owner's measurement verdicts for each Codex engine, in a
+# The advanced edition's own compatibility data (v0.6.20): the maintainer's measurement verdicts for each Codex engine, in a
 # file of its own in the advanced edition's folder of this repository, so the standard data above - whose validators
 # older releases run - never changes for it. Asked for at the same two moments as the standard data, by the same rules,
 # and only for an installation Get-Edition finds the advanced edition (Update-AdvancedCompatibilityData); a standard one
@@ -260,7 +260,7 @@ $CompatibilityCheckTimeoutMin = 5
 # deadline for the whole request, body and all (Invoke-BoundedWebRequest). -Version, which the
 # window waits far longer for, gives the same request $ReleasesVersionTimeout.
 $ReleasesHosts = @('api.github.com')
-# 32 MiB (the owner, 2026-11-23, v0.6.26; it was 2 MiB, then 8 MiB from v0.6.23): above the largest page GitHub can
+# 32 MiB (the maintainer, 2026-11-23, v0.6.26; it was 2 MiB, then 8 MiB from v0.6.23): above the largest page GitHub can
 # send, so a growing list or long notes can no longer reach it. That page is thirty releases, each with a body at
 # GitHub's limit of 125,000 characters, every one of them a control character JSON writes as six (\u0001), a name
 # of 1,024 such characters, sixteen files (twice what a release of this product carries) with names and labels of
@@ -347,7 +347,7 @@ $AdvancedMarkSince = '0.6.17'
 # than $PickFloor, since the list is newest first and nothing past it is ever offered; a full last one
 # that ends neither way is no answer - and all of it within $PickBudgetSeconds, each page within
 # $PickPageTimeoutMax or what is left of the budget, whichever is less. The run is bounded by the budget
-# alone, not by pages times a page's limit (the owner, 2026-11-23, audit4 F5: 60 s a page, as a slow
+# alone, not by pages times a page's limit (the maintainer, 2026-11-23, audit4 F5: 60 s a page, as a slow
 # network needs - 0.8 MB in 60 s is about 14 KB/s - where 20 s asked for about 40 KB/s; today three
 # pages are read). The window waits longer than the budget for the answer. Twenty pages are 600
 # published releases (v0.6.26; it was five, 150, and the 150th would have come around March 2027),
@@ -357,7 +357,7 @@ $PickPageSize = 30
 $PickMaxPages = 20
 $PickBudgetSeconds = 400
 $PickPageTimeoutMax = 60
-# I12 as the owner amended it on 2026-10-03: its two pre-release clauses bind the update check's offer,
+# I12 as the maintainer amended it on 2026-10-03: its two pre-release clauses bind the update check's offer,
 # and a version picked by name and confirmed - a pre-release too, older or newer - follows "older only
 # with -Force", the confirmation being the yes. Both $false is I12 as it was written before: a
 # pre-release only where the update check would offer that same one, the others greyed.

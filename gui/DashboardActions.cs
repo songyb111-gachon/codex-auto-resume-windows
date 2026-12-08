@@ -65,7 +65,7 @@ namespace CodexAutoResume
             return words;
         }
 
-        /// A question whose action deletes, cancels or cannot be undone (v0.6.24-beta.2, the owner 2026-11-17): the keyboard
+        /// A question whose action deletes, cancels or cannot be undone (v0.6.24-beta.2, the maintainer 2026-11-17): the keyboard
         /// starts on the dismissal and Enter presses it, as the power action's question does, so an Enter at once never
         /// does the action; each button keeps its look - the action its accent.
         private bool ConfirmCarefully(string question, string affirm)
@@ -109,7 +109,7 @@ namespace CodexAutoResume
                 bool scrolls = measured.Height > tallest;
                 int room = scrolls ? tallest : measured.Height;
 
-                // v0.6.24-beta.2 (the owner's layout A, 2026-11-16): the words on the dialog's one card, which holds its
+                // v0.6.24-beta.2 (the maintainer's layout A, 2026-11-16): the words on the dialog's one card, which holds its
                 // buttons too (SoftDialog.Gather) - in a well where they scroll.
                 Control body;
                 if (scrolls)
@@ -155,7 +155,7 @@ namespace CodexAutoResume
                 FlowLayoutPanel buttons = null;
                 Button accept = null, dismiss = null;
                 bool careful = affirm != null && away != null;
-                // A notice has nothing to answer (the owner, 2026-11-16): no button of its own - the title row's X closes it,
+                // A notice has nothing to answer (the maintainer, 2026-11-16): no button of its own - the title row's X closes it,
                 // and so does Esc (SoftDialog).
                 if (affirm != null)
                 {
@@ -371,7 +371,7 @@ namespace CodexAutoResume
             return FillRowMenu(task);
         }
 
-        /// v0.6.19 (the owner, 2026-10-23): a double left-click on a row opens the same menu a right click does, at the
+        /// v0.6.19 (the maintainer, 2026-10-23): a double left-click on a row opens the same menu a right click does, at the
         /// pointer, for the row double-clicked - which becomes the chosen one, as a right click makes it. On empty space
         /// (`under` null) nothing opens. A window no one sees (the audits) fills the menu and shows nothing.
         private bool OpenRowMenu(ListViewItem under, Point at)
@@ -625,7 +625,7 @@ namespace CodexAutoResume
             });
         }
 
-        /// Rescan (v0.6.16, issue #39; "check all" from v0.6.19, the owner's decision of 2026-10-24): every waiting recovery
+        /// Rescan (v0.6.16, issue #39; "check all" from v0.6.19, the maintainer's decision of 2026-10-24): every waiting recovery
         /// looked at again by the watcher's own rules, once the person says yes. One is retired only where Codex's history
         /// proves a person's newer work came after it; every other one waits as it did, under every check. And Codex's
         /// usage is read once for every recovery that waits for a usage reset (the bridge's `rescan`, which reads it only
@@ -773,7 +773,7 @@ namespace CodexAutoResume
             return KnownRunning(status, pending) ? word : "idle";
         }
 
-        /// The header's light while an action is in flight (v0.6.20, the owner's decision of 2026-10-28: a light that does
+        /// The header's light while an action is in flight (v0.6.20, the maintainer's decision of 2026-10-28: a light that does
         /// not move while work runs reads as broken or idle): the working light the installer shows for its run,
         /// "checking", over the light the watcher's state gives - except a watcher not known to be running (idle) or one
         /// that needs a person (attention), whose light is true whatever the window is doing. One rule for every action
@@ -1139,7 +1139,7 @@ namespace CodexAutoResume
         /// Codex's /usage can redeem a reset credit (decision C13: the standard edition keeps no credit, so it never says
         /// whether there is one). Any other task's note is as it was.
         ///
-        /// v0.6.19 (the owner's decision of 2026-10-24): this panel is the one place on Pending that says the usage
+        /// v0.6.19 (the maintainer's decision of 2026-10-24): this panel is the one place on Pending that says the usage
         /// readings. After the watcher's last reading, the one a person's Retry now or Rescan asked for this recovery,
         /// with who asked it (UsageReadText) - and, in the advanced edition, early_reset's own (UsageNoted). The note under
         /// the buttons says only what a click just did.
@@ -1237,7 +1237,7 @@ namespace CodexAutoResume
 
         private void ClearHistory()
         {
-            // v0.6.19 (the owner's decision of 2026-10-24): one Clear history, which the advanced edition widens to the
+            // v0.6.19 (the maintainer's decision of 2026-10-24): one Clear history, which the advanced edition widens to the
             // completed messages History lists beside the recoveries.
             bool handled = false;
             ClearHistoryPressed(ref handled);
@@ -1458,7 +1458,7 @@ namespace CodexAutoResume
                 MeasureCells(view);
                 // On History's card, on the soft scroll bar, as the lists in the window are (DialogListCard).
                 dialog.Controls.Add(DialogListCard(view));
-                // v0.6.24-beta.2: nothing to answer, so no Close of its own (the owner, 2026-11-16) - the title row's X
+                // v0.6.24-beta.2: nothing to answer, so no Close of its own (the maintainer, 2026-11-16) - the title row's X
                 // closes it, and Escape does whatever has the focus, the list included, which is where the focus is when
                 // the dialog opens.
                 dialog.KeyPreview = true;

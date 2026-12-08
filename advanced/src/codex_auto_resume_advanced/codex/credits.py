@@ -15,7 +15,7 @@ count is known - asked with `excludeResetCreditDetails`, say - and a list where 
 the list may be capped below the count; a credit's `expiresAt` is null where it never expires. So the
 expiry is known only from a list that holds an available credit, or where there is none to expire; a
 null list, a list with no available credit beside a count above zero, and anything of another shape
-are an expiry that cannot be read - and the owner's rule is that no credit is spent then
+are an expiry that cannot be read - and the maintainer's rule is that no credit is spent then
 (engine/credits.py).
 
 Pure: nothing is read here but the reply it is handed.

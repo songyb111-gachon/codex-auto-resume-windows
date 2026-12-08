@@ -1,4 +1,4 @@
-"""v0.6.19 (the owner's decision of 2026-10-24): Rescan is "check all" - besides everything it did (each waiting recovery
+"""v0.6.19 (the maintainer's decision of 2026-10-24): Rescan is "check all" - besides everything it did (each waiting recovery
 looked at again, one retired only on proof of newer work), a person's Rescan in the Dashboard reads Codex's usage once
 for every recovery that waits for a usage reset, with Retry now's own rules.
 

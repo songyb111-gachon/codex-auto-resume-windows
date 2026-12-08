@@ -480,7 +480,7 @@ fn cmd_watcher_running(machine: &Machine, io: &mut Io) -> Result<i32, CliError> 
     Ok(watcher_running_code(running))
 }
 
-/// `watcher-running`'s exit code. O2 (the owner's answer of 2026-11-28, an intended difference from v0.6.26, which
+/// `watcher-running`'s exit code. O2 (the maintainer's answer of 2026-11-28, an intended difference from v0.6.26, which
 /// answered 2 for both of the last two): 0 a watcher holds the mutex now; 1 none can (the mutex was free when asked, so
 /// nothing runs - the bootstrap's `Test-CurrentWatcherStopped` reads 1 as stopped, so a failed pick no longer starts a
 /// watcher the person had stopped); 2 cannot tell.

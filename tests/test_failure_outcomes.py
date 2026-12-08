@@ -1,5 +1,5 @@
 """Which endings are red on the icon and the taskbar button, and which ask for attention (v0.6.20, standard J14 as the
-owner amended it on 2026-10-29: "확실한 실패만 빨강").
+maintainer amended it on 2026-10-29: "확실한 실패만 빨강").
 
 Red until seen, for a certain, unhidden, unseen ending after which nothing started: a recovery that failed, one whose
 turn failed, one whose attempts ran out (a retry budget, or no progress), one handed over to the person. Amber, "Needs

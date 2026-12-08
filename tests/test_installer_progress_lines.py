@@ -1,4 +1,4 @@
-"""The setup window's bar moves only as far as the work really is (the owner, 2026-10-21).
+"""The setup window's bar moves only as far as the work really is (the maintainer, 2026-10-21).
 
 It used to jump to a step's place when the step began and then sit there. Now the steps that count what they do say
 so on a progress line of their own - `progress: <step> <done>/<total>` - and the bar takes that share of the way to the

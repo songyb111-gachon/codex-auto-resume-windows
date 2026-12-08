@@ -876,7 +876,7 @@ fn theme_methods(theme: &str) -> Py<String> {
 fn edition_ink_method(theme: &str) -> Py<String> {
     let [red, green, blue] = rgb(EDITION_INK.at(theme).s())?;
     Ok(format!(
-        "\n        /// brand.tokens.EDITION_INK: the advanced edition's ink on the version's pill (the owner, 2026-11-18).\n        internal static Color EditionInk() {{ return Color.FromArgb(0x{}, 0x{}, 0x{}); }}\n",
+        "\n        /// brand.tokens.EDITION_INK: the advanced edition's ink on the version's pill (the maintainer, 2026-11-18).\n        internal static Color EditionInk() {{ return Color.FromArgb(0x{}, 0x{}, 0x{}); }}\n",
         crate::colour::hex2(red),
         crate::colour::hex2(green),
         crate::colour::hex2(blue)

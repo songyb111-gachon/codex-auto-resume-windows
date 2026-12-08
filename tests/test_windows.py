@@ -596,7 +596,7 @@ class SeveralEngineChildrenTests(unittest.TestCase):
         users.assert_called_once()
 
     def test_a_child_of_a_package_process_is_a_candidate_and_of_another_program_ignored(self):
-        """v0.6.25 (#67, the owner's rule): a codex.exe under one of the package's own ChatGPT.exe processes under the
+        """v0.6.25 (#67, the maintainer's rule): a codex.exe under one of the package's own ChatGPT.exe processes under the
         main is the app's - Codex desktop 26.1117 runs its app server so - and the Restart Manager chooses between it
         and the main's own child; one under a ChatGPT.exe outside the package is ignored, as before."""
         others = ({"pid": 11, "parent": 10, "path": STORE_APP, "created": 110},

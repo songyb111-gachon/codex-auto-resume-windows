@@ -4,7 +4,7 @@ A report that says `"credit": true` adds its pull request's author - the login t
 community_check holds equal to the report's folder - to docs/CONTRIBUTORS.md and README.md's thanks line on main, and
 to their Korean twins on dev, once per person, in a fixed sentence. Each rule here fails with that rule reverted:
 default off writes nothing; the login is the author's, never the file's; nothing a report says can reach the
-documents; a person is credited once; a bot and the owner never; whatever stops a filing stops its credit; a withdrawal
+documents; a person is credited once; a bot and the maintainer never; whatever stops a filing stops its credit; a withdrawal
 leaves a credit as it is; and the workflow's write step takes a credit only in the planner's shape.
 
 Scratch worlds of tests/test_community_file.py: no network, no GitHub.
@@ -402,7 +402,7 @@ class WriteStepCreditTests(CreditCase):
         self.assertDevRefused("dev's credit names someone the document lists already")
 
     def test_a_korean_credit_for_the_owner_is_refused(self):
-        """The W7 review's C4: the English step refuses the owner; the Korean ones do too, by their own check."""
+        """The W7 review's C4: the English step refuses the maintainer; the Korean ones do too, by their own check."""
         owner = "- [@songyb111-gachon](https://github.com/songyb111-gachon) 님은 Codex %s에서 호환성을 보고해 주셨습니다." % VERSION
         user = "- [@User7](https://github.com/User7) 님은 Codex %s에서 호환성을 보고해 주셨습니다." % VERSION
         for name, data in (
@@ -412,7 +412,7 @@ class WriteStepCreditTests(CreditCase):
             with self.subTest(name):
                 self.setUp()
                 self.forged_dev({name: data.encode("utf-8")}, shared=True)
-                self.assertDevRefused("dev's credit names the owner or a bot")
+                self.assertDevRefused("dev's credit names the maintainer or a bot")
 
     def test_a_language_map_change_beyond_a_digest_is_refused(self):
         changed = json.loads(mapping())

@@ -1,4 +1,4 @@
-"""The measurement harness: what the owner runs by hand to find whether a capability can work.
+"""The measurement harness: what the maintainer runs by hand to find whether a capability can work.
 
 Every external effect is a seam the harness is driven through, so nothing here opens a real
 Codex or starts a real process: the session is a fake that answers what a test tells it, and the
@@ -1403,7 +1403,7 @@ class ReadOnlyProbeTests(unittest.TestCase):
     """The three read-only probes for what stop-now and send-now would need (v0.6.16-beta.3): the IPC pipe
     (MIPC), a documented shared app-server (MAWS), and a cloud-task state read (MCLOUD). Each is driven
     through a seam, so no test touches the real pipe or runs the real CLI; each records booleans only and
-    leaves its verdict blocked for the owner to complete on a real machine."""
+    leaves its verdict blocked for the maintainer to complete on a real machine."""
 
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())

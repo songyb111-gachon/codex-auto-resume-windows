@@ -39,7 +39,7 @@ class ReportingMixin:
                 buckets[bucket] += 1
             by_category[row["category"]] = by_category.get(row["category"], 0) + 1
         # What each outcome means for the success rate, the one rule the rate and the window's colours both follow
-        # (the owner, 2026-11-08: success is judged by the recovery): a recovery, a conversation that moved on before a
+        # (the maintainer, 2026-11-08: success is judged by the recovery): a recovery, a conversation that moved on before a
         # send (superseded) and a legacy delivery are successes; a person's own decision (handed over, stopped,
         # cancelled) is left out of the rate; every other outcome is not succeeded.
         groups = {name: "failure" for name in buckets}

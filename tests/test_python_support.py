@@ -92,7 +92,7 @@ class PolicyShapeTests(unittest.TestCase):
         self.assertNotIn(POLICY["future_prerelease"], POLICY["blocking"])
 
     def test_the_newest_python_released_blocks(self):
-        """The owner, 2026-10-31: the CI for source runs must run the newest Python, and only the newest line
+        """The maintainer, 2026-10-31: the CI for source runs must run the newest Python, and only the newest line
         is required. The line that is newest is 3.15; a lane that is merely advisory does not count."""
         self.assertEqual(POLICY["blocking"][-1], "3.15")
 
@@ -122,10 +122,10 @@ class WorkflowAgreementTests(unittest.TestCase):
             self.assertIn("experimental: true", text)
 
     def test_every_python_the_ci_sets_up_is_its_lines_newest_release(self):
-        """check-latest makes setup-python look past the runner's cache for the line's newest release. The owner's
+        """check-latest makes setup-python look past the runner's cache for the line's newest release. The maintainer's
         rule of 2026-10-31: the CI always runs the newest Python, and the bundled one stays pinned until it is moved -
         so every lane of the test job asks for it, once, in its one setup. The main-tree job is the release lane on
-        main's tree and runs the release's pinned patch, as release.yml does (the owner, 2026-10-31); neither asks."""
+        main's tree and runs the release's pinned patch, as release.yml does (the maintainer, 2026-10-31); neither asks."""
         text = workflow("test.yml")
         asked = re.findall(r"(?m)^\s+check-latest: (.+?)\s*$", text)
         self.assertEqual(asked, ["true"])
@@ -205,7 +205,7 @@ class BundledRuntimeTests(unittest.TestCase):
 class ShippedRuntimeLaneTests(unittest.TestCase):
     """The release build tests and builds on the Python a release bundles, to the patch; the CI runs the newest.
 
-    The owner, 2026-10-31: the CI always on the newest Python, the bundled one pinned until we move it. The bundled
+    The maintainer, 2026-10-31: the CI always on the newest Python, the bundled one pinned until we move it. The bundled
     runtime moves only when someone moves it (python_support.json, build/make_release.py), and release.yml runs the
     suite on it before it builds; test.yml names no patch at all, so every lane is the newest of its line. (2026-10-17
     the runners' newer 3.13.16 turned one tray-popup test red that passed on 3.13.15: the newest is what the CI is for.)

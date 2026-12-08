@@ -330,7 +330,7 @@ def _needs(job: str) -> list:
 
 
 class ReleaseCallTests(unittest.TestCase):
-    """From the v0.6.27 first beta (owner, 2026-12-04, DECISIONS.md "첫베타") the release run's tests are rust.yml's jobs,
+    """From the v0.6.27 first beta (maintainer, 2026-12-04, DECISIONS.md "첫베타") the release run's tests are rust.yml's jobs,
     called by release.yml's `rust` job, and `build` waits for them: one definition of each Rust check on dev and on the tag.
     Each test here fails when the release could build without them, lose a lane, run them in a private copy, or have them
     cancelled."""

@@ -17,7 +17,7 @@ the person, each of which must still hold when the request arrives:
 * for "on", the Codex version the Dashboard showed, which is the one in force - or none, where
   none is known, which is itself a warning.
 
-That replaced decision C7 (the owner, 2026-09-26). A failed measurement or a low grade used to be
+That replaced decision C7 (the maintainer, 2026-09-26). A failed measurement or a low grade used to be
 a refusal - compat.permits at the experimental tier - and is now a warning the person confirms.
 What still refuses a capability is an administrator's policy (policy.py): ForbidAdvanced,
 AllowedCapabilities, and ForceShadow for "on". Every other refusal says only that the request
@@ -48,7 +48,7 @@ agreement no longer covers what the capability would do:
 Re-arming is always possible: whatever turned a capability off - a person, a tripwire, a new
 Codex - the Dashboard can turn it on again, with its statement as it reads then.
 
-Keep on (v0.6.14, the owner's K8, amending K7): a person may keep a capability that is on or watched
+Keep on (v0.6.14, the maintainer's K8, amending K7): a person may keep a capability that is on or watched
 from turning itself off, in the Dashboard, after its warning. Kept on, each tripwire and a new Codex
 version are noted instead, the most serious kept until the person arms it again; a hook that raises
 costs only the record it raised for (runtime.py); what cannot be read still holds it back (E1); and the
@@ -833,11 +833,11 @@ class Arming:
         refuses the whole, so a required one an administrator forbids keeps the dependent off. Only for an
         ARMED request: watching needs no requirement, so `also` must be empty for SHADOW.
 
-        `keep_on` (v0.6.16-beta.4, the owner's "Keep it on turns it on"): turn it on AND keep it on (K8) in the
+        `keep_on` (v0.6.16-beta.4, the maintainer's "Keep it on turns it on"): turn it on AND keep it on (K8) in the
         same confirmation - only for ARMED, refused like any arm, and refused too where its own compatibility is
         Failed here (FAILED_HERE): Keep it on never turns itself off, so it is not taken on a grade that failed. It is
-        offered for every capability (the owner's word of 2026-10-24, v0.6.19-beta.3). From v0.6.22 it is what the
-        Dashboard's Turn on asks for unless the person unticks it (the owner's 2026-11-08), and the requirements turned
+        offered for every capability (the maintainer's word of 2026-10-24, v0.6.19-beta.3). From v0.6.22 it is what the
+        Dashboard's Turn on asks for unless the person unticks it (the maintainer's 2026-11-08), and the requirements turned
         on with it are kept on too - each one whose own grade is Failed here only turned on (none can be today: such a
         requirement refuses the whole arm above).
 

@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""See an example (v0.6.20; the owner's decision of 2026-10-29): every capability's before and after, drawn by the window
+"""See an example (v0.6.20; the maintainer's decision of 2026-10-29): every capability's before and after, drawn by the window
 itself from sample data (advanced/gui/AdvancedExamples.cs) - its table of samples held to the registry and its words to the
 catalogs, without compiling anything.
 

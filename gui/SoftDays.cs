@@ -275,7 +275,7 @@ namespace CodexAutoResume
             }
         }
 
-        /// The day spread wide over a card (W2, the owner's pick of 2026-11-17; popup/layout.py's day_band, in the window's
+        /// The day spread wide over a card (W2, the maintainer's pick of 2026-11-17; popup/layout.py's day_band, in the window's
         /// pixels): the day begins brand's gap past the last word (`left`), as tall as the card from `top` to `bottom` (`unit`,
         /// the scene's to the pixel), the card's colour fading into it over at most brand's fade (`fade`). True when the scene's
         /// main piece is whole between there and `right`, where the scene's outer end stands (the caption buttons' inner edge
@@ -511,7 +511,7 @@ namespace CodexAutoResume
         }
     }
 
-    /// The Dashboard's ground on a special day (W2, the owner's pick of 2026-11-17): the window's canvas takes brand's tint of the
+    /// The Dashboard's ground on a special day (W2, the maintainer's pick of 2026-11-17): the window's canvas takes brand's tint of the
     /// day's ground (Palette.Canvas, before anything is made in it), and every ground of that window shows the day's specks
     /// where they fall in the window, faint and still, behind the cards - painted with the ground (Ground.Paint), so they
     /// cost nothing a frame. The cards keep their own colour, so the pages read as always. Never in a picture, a probe or an

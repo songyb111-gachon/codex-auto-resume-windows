@@ -1,7 +1,7 @@
 """The popup on screen as its card (v0.6.24): the window that is the card, the shadow below it, and its still.
 
 Until v0.6.24 the popup was a grey window - DWM's rounded corner and hairline round a canvas - holding one big card with
-everything in it. The owner, 2026-11-15, looking at it: the grey part outside the card should go. So the popup IS the card:
+everything in it. The maintainer, 2026-11-15, looking at it: the grey part outside the card should go. So the popup IS the card:
 
 - its window is one per-pixel-alpha layered window (UpdateLayeredWindowIndirect) exactly the card's size, its picture the
   renderer's canvas drawn with the card alone (`Renderer.lone`: transparent round it, no lift of its own), the card's

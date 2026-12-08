@@ -1,4 +1,4 @@
-"""The fifth check of v0.6.26 (the owner's request of 2026-11-23): every combination of the advanced forced stop
+"""The fifth check of v0.6.26 (the maintainer's request of 2026-11-23): every combination of the advanced forced stop
 (usage_pause), the person's reset message (reset_message) and the stop's own continuation after the reset, written down
 as cases and run.
 
@@ -17,9 +17,9 @@ What each case must come to is worked out here from the sources alone, never fro
   conversation Stop near a limit has stopped, the stop's own turn after its reset carries the message instead: that
   turn does not go through those checks or count toward the twenty a day, and the message waits for that reset even
   when it was written for the other limit");
-- the owner's decisions: 2026-11-22 "the reset message only" (never both), 2026-11-23 B3 (a stopped conversation's
+- the maintainer's decisions: 2026-11-22 "the reset message only" (never both), 2026-11-23 B3 (a stopped conversation's
   message of either window is held for the stop's own after-reset turn and carried by it) and B5 (that turn skips the
-  usual checks and the day's count); and the owner's answers after this sweep's first run (2026-11-23): V1, the held
+  usual checks and the day's count); and the maintainer's answers after this sweep's first run (2026-11-23): V1, the held
   message waits until EVERY window the stop holds has reset and is then carried by the stop's own turn, once - no turn
   while a held window holds, no separate continuation; V4, with Continue after the reset off a stopped conversation
   with a reset message still gets that one turn under V1, and without one nothing goes; a held message never expires
@@ -28,7 +28,7 @@ What each case must come to is worked out here from the sources alone, never fro
 - the fixed rules: only the watcher sends, the exact thread, nothing on the off chance, a person's words never deleted
   unsent without being told, nothing into the paused queue from core for a conversation the stop paused.
 Where the sources disagree or say nothing, a case is marked `owner` and only the invariants every source agrees on are
-held (the report, plans/v0626-audit4/matrix5.md, lists them as "needs the owner").
+held (the report, plans/v0626-audit4/matrix5.md, lists them as "needs the maintainer").
 
 The invariants held in every case: (a) at most one start the app receives per conversation per reset; (b) a message's
 words written at most once, never deleted unsent without the person being told, never expired while the stop holds them;
@@ -198,7 +198,7 @@ class Expectation:
     ends: dict = field(default_factory=dict)        # {label: delivered|expired|cancelled|unproven|unsent}
     at: dict = field(default_factory=dict)          # {label: when it went}
     notices: set = field(default_factory=set)
-    owner: str | None = None                        # why this case needs the owner, or None
+    owner: str | None = None                        # why this case needs the maintainer, or None
     person_runs: bool = False                       # the person's own queued item runs, once
 
 
@@ -222,7 +222,7 @@ def expect(case, tl) -> Expectation:
     """From the sources, never from the code:
     (1) No stop: a message goes through core at its reset, once usage is available and nothing stands in the way, or
         expires a day after it fell due (eight days after it was written).
-    (2) V1 (the owner, 2026-11-23): a stopped conversation's reset message is held until EVERY window the stop holds has
+    (2) V1 (the maintainer, 2026-11-23): a stopped conversation's reset message is held until EVERY window the stop holds has
         reset; then the stop's own turn carries it, once - no turn while a held window still holds, and no separate
         continuation. A held message never expires while the stop holds it.
     (3) No message held: the stop's continuation goes once, when every held window has reset (usage_pause).

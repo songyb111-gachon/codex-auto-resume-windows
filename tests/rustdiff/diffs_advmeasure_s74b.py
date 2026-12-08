@@ -1,5 +1,5 @@
 """S7.4b: the 31 measurement probes S7.4 left (`measure.py` of the v0.6.26 final), held equal on car-adv's `advmeasure`
-probe over the tests' kind of fakes only - never a real Codex, turn, process or Codex home (the owner's Q2 (a)).
+probe over the tests' kind of fakes only - never a real Codex, turn, process or Codex home (the maintainer's Q2 (a)).
 
 The same harness as diffs_advmeasure.py (`advmeasure.both`): every probe through no session, odd answers, every raise,
 failed opens and enters, a thread given or not, versions read or unreadable; then each probe's own scripts. A Codex home

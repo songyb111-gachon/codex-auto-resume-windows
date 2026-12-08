@@ -16,7 +16,7 @@
 //! and P23 (`verify`) has core take it back where Codex did not take it within 150 s, or the goal or the engine changed;
 //! core then releases it and sends the ordinary continuation (P5 and P3 defer for that interruption). P14 (`moved`)
 //! records what each try came to. A PASS on this very Codex is v0.6.26's channel, a FAIL made on it (or the automatic
-//! check's GONE) v0.6.26's DEFER - and from beta.2 (seat nt-c, Q-B) a FAIL made only on another Codex is tried; nothing a try records ever changes what the next interruption is asked (the owner's Q1). The
+//! check's GONE) v0.6.26's DEFER - and from beta.2 (seat nt-c, Q-B) a FAIL made only on another Codex is tried; nothing a try records ever changes what the next interruption is asked (the maintainer's Q1). The
 //! world's three beta seams - `held`, `engine`, `tries` - each answer "cannot tell" in a world that has none, and then
 //! nothing is tried: what every v0.6.26 diff's world gives.
 
@@ -572,7 +572,7 @@ impl Code for GoalContinuation {
         if !is(name, "thread_available") || !usage_record(record) {
             return Ok(Said::Defer);
         }
-        // The owner's Q3 (2026-11-29): a try taken back is not held for the goal's runtime - the try just showed it did
+        // The maintainer's Q3 (2026-11-29): a try taken back is not held for the goal's runtime - the try just showed it did
         // not carry the conversation on - so the ordinary continuation goes as soon as core releases it.
         if self
             .entry(record, None)

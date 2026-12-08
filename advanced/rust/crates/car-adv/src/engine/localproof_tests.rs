@@ -1,4 +1,4 @@
-//! `localproof`'s own tests (seat nu2): the owner's rules over every input, the file's lessons (REVIEW-gf GFR-2, GFR-3,
+//! `localproof`'s own tests (seat nu2): the maintainer's rules over every input, the file's lessons (REVIEW-gf GFR-2, GFR-3,
 //! GFR-3n), the caps and the statement field.
 
 use super::*;
@@ -91,7 +91,7 @@ fn the_routes_are_shipped_capabilities_never_hidden_ones_each_with_its_narrowing
     assert!(Route::of("codex_retry_settings").is_empty());
     assert!(Route::of("no_such").is_empty());
     assert_eq!(Route::parse("keep_going"), None);
-    // The gates the owner chose: Q-C revised 2026-12-04 (tried at once, verified), K elsewhere evidence decides, Q-E/Q-B
+    // The gates the maintainer chose: Q-C revised 2026-12-04 (tried at once, verified), K elsewhere evidence decides, Q-E/Q-B
     // self-checked.
     assert_eq!(Route::ResetCreditAutoSpend.def().gate, Gate::Tried);
     assert_eq!(

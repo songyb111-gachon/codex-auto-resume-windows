@@ -167,7 +167,7 @@ DWMWA_CLOAKED = 14
 def overflow_open(dll=None) -> bool:
     """True while Windows shows the overflow flyout - somebody opened it and sees the icons it keeps - False while it
     is closed or where Windows cannot say. Rule 2 holds an icon in the flyout still because nobody sees it move there;
-    that holds only while the flyout is closed (the owner, on an icon that stood still in the open flyout: "트레이
+    that holds only while the flyout is closed (the maintainer, on an icon that stood still in the open flyout: "트레이
     아이콘이 또 가만히 있는거 같아"). Read only: a window's class and whether it is shown, nothing of what is in it."""
     if dll is None:
         if os.name != "nt":

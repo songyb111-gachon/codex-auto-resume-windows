@@ -287,7 +287,7 @@ class CatalogTests(unittest.TestCase):
 def served_by_the_core(language, catalog):
     """What the product's core serves of the reference's `catalog` (amended for the Rust core: tests/tag_amendments.json,
     class W-i, decision nopy). On the Python core it is the catalog as it is. On the Rust core (CODEX_AR_CORE=rust) the one
-    sentence the owner changed on 2026-12-06 - `msg.not_installed_hint` without its Python clause, tests/rustdiff/intended.json's
+    sentence the maintainer changed on 2026-12-06 - `msg.not_installed_hint` without its Python clause, tests/rustdiff/intended.json's
     entry nopy-not-installed-hint - is the entry's, where the reference still holds the tag's; every other key stays the
     reference's, so a catalog that differs in any other key still fails the comparison."""
     if os.environ.get("CODEX_AR_CORE") != "rust":

@@ -1,4 +1,4 @@
-"""Seat nu-a2 (v0.6.27 beta.2; NO-UPKEEP-PLAN NU5, DECISIONS.md "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00,
+"""Seat nu-a2 (v0.6.27 beta.2; NO-UPKEEP-PLAN NU5, DECISIONS.md "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00,
 question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)", the main session's Q5): a label of Codex's this version does not know
 - a `thread_source` or an originator no list names, met on a conversation passed over for its kind - is counted, written in
 the self-check note and said in one notice.

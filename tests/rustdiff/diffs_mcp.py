@@ -31,7 +31,7 @@ import tempfile
 
 from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
-from rustdiff import core, nopy, nu13, reference
+from rustdiff import core, maintainerword, nopy, nu13, reference
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge import TEMPLATES
 from rustdiff.diffs_bridge_acting import ActingBase, first_difference, now, write_file
@@ -545,10 +545,13 @@ class PanelDiff(McpBase):
             mine = (crate / name).read_bytes()
             self.assertEqual(mine, (shipped / name).read_text(encoding="utf-8").encode("utf-8"),
                              "%s: car-control's copy is not the shipped file read with universal newlines" % name)
-            self.assertEqual(mine, (tag / name).read_text(encoding="utf-8").encode("utf-8"),
-                             "%s: car-control's copy is not the reference tag's" % name)
+            # maintainerword (2026-12-08): the tag's text with exactly rustdiff/maintainerword.py's replacements.
+            reworded = maintainerword.reworded("src/codex_auto_resume/mcp/assets/" + name,
+                                               (tag / name).read_text(encoding="utf-8"))
+            self.assertEqual(mine, reworded.encode("utf-8"),
+                             "%s: car-control's copy is not the reference tag's, maintainerword's words aside" % name)
         RECORD.append("panel assets: car-control/assets/panel.css and panel.js are the shipped and the tag's files, "
-                      "read with universal newlines")
+                      "read with universal newlines (the tag's with maintainerword's comment words)")
 
     def pages(self):
         pages = [{}, {"theme": "light"}, {"theme": "dark"}, {"theme": "Dark"}, {"design": "soft"},

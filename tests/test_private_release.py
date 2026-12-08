@@ -275,7 +275,7 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
 class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
     GUARDED = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "rerun-once.yml",
                "rust-durations.yml", "rust.yml", "sync-ko.yml"]
-    # Turned off in the private repository's own settings instead (the owner, 2026-11-29, DECISIONS.md "Gate check 2 and
+    # Turned off in the private repository's own settings instead (the maintainer, 2026-11-29, DECISIONS.md "Gate check 2 and
     # the tag's edited tests", Q5: the main session disables it with gh when that repository is made), so the file keeps
     # v0.6.26's shape and the tag's tests/test_split_runs.py reads it unedited.
     DISABLED = ["test.yml"]
@@ -510,7 +510,7 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
                     self.assertTrue(rest == "" or rest.startswith("&&"), condition)
 
     def test_the_test_workflows_do_not_run_the_suite_in_the_private_repository_twice(self):
-        # test.yml and rust.yml are the public repository's CI. The owner, 2026-11-28 (DECISIONS.md "Audit draft
+        # test.yml and rust.yml are the public repository's CI. The maintainer, 2026-11-28 (DECISIONS.md "Audit draft
         # answers and the private release run"): release.yml's suite runs in the public repository only, and a private
         # run builds and checks without it - by the repository's own `private`, as the attestation reads it, never by
         # a slug (tests/test_release_rust_payload.py evaluates both conditions). test.yml is off in the private

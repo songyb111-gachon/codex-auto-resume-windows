@@ -267,7 +267,7 @@ class CheckTests(unittest.TestCase):
         mine["records"][3]["detected_at"] = "2026-09-22T17:27:31Z"
         self.assertAccepted(self.judge(self.report_pr(mine)))
 
-    # ---------------------------------------------------------------- the owner's filing
+    # ---------------------------------------------------------------- the maintainer's filing
     def owner_pr(self, files):
         return self.repo.on("filing", "main", files)
 

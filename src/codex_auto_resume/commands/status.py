@@ -124,7 +124,7 @@ def _app_paired(app, backend):
     """(identity, backend): the app's pairing as the watcher reaches it, and the backend whose look that was.
 
     v0.6.24 final: right after a restart the app can run its server from another official Codex engine (in bin, or in
-    its own package and signed by OpenAI, #58) than the one discovery found first - on the owner's PC the package's
+    its own package and signed by OpenAI, #58) than the one discovery found first - on the maintainer's PC the package's
     0.169.1 beside bin's 0.167.0-alpha.4.1 - and the watcher then looks for its engine again (App.engine_moved) and
     pairs with that one. A check that judged the first pairing alone said "could not be matched" after every install
     and repair, of an app the watcher recovers with a moment later. So it takes the same look again first: the same

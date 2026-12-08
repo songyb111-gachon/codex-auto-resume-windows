@@ -1,6 +1,6 @@
 r"""Save is in the accent only while something on Settings is unsaved (v0.6.23, the final's live acceptance).
 
-On the owner's PC the Settings page's Save turned from grey to blue about a second after the page showed, with nothing
+On the maintainer's PC the Settings page's Save turned from grey to blue about a second after the page showed, with nothing
 changed. Save was the accent - the page's primary action - whenever it could be pressed, and could not be while the page's
 reads were on their way (SetBusy), which a window opened on Settings starts with: grey, then blue, which reads as "there are
 changes to save". Save now rests as Close and Restore defaults do, and is the accent while the page holds an edit that is not

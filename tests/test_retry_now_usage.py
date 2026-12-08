@@ -1,4 +1,4 @@
-"""v0.6.19 (issue #50; A12 amended by the owner on 2026-10-24): Retry now on a recovery that waits for a usage reset
+"""v0.6.19 (issue #50; A12 amended by the maintainer on 2026-10-24): Retry now on a recovery that waits for a usage reset
 reads usage once, at that moment - and only then, nothing on a schedule, nothing sent of its own.
 
 If Codex's answer says the limit has lifted, the recorded reset is replaced by the newer one Codex's reading shows and

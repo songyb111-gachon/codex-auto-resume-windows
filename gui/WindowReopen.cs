@@ -187,7 +187,7 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------- a row's dialog, asked from the popup (v0.6.23)
-        /// The dialogs of a Pending row the popup's row menu opens the window on (the owner, 2026-11-11: "대시보드 창
+        /// The dialogs of a Pending row the popup's row menu opens the window on (the maintainer, 2026-11-11: "대시보드 창
         /// 띄우기"): Message for this conversation... and Add (or Change) words for this time... - ui/tray/dashboard.py
         /// ROW_DIALOGS. The window's own dialog opens, for that row; the popup has no copy of either.
         internal static readonly string[] RowDialogs = { "message", "once_words" };

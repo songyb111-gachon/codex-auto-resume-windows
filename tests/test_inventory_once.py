@@ -1,6 +1,6 @@
 """One process list serves a whole status read, and it is read without PowerShell (v0.6.24 final).
 
-The owner's live acceptance of v0.6.24 found a status read taking 90-105 s on an advanced installation: each capability's
+The maintainer's live acceptance of v0.6.24 found a status read taking 90-105 s on an advanced installation: each capability's
 view binds the compatibility report to the engine the app serves (compat/views.py _binding_holds -> compat/probes.py
 _served_engines -> codex/pairing.py app_engines -> inventory), so one read listed the processes nine times, and each list
 was a PowerShell CIM query of about 10 s on that PC. Now one list answers every caller for pairing.INVENTORY_SECONDS, is
@@ -31,7 +31,7 @@ try:
 except ImportError:                         # pragma: no cover - a run without tests/ on its path
     no_real_codex = None
 
-# How many times the owner's read bound the report to the app's engines (8 through the arming views, 1 more beside).
+# How many times the maintainer's read bound the report to the app's engines (8 through the arming views, 1 more beside).
 READS = 9
 
 
@@ -88,7 +88,7 @@ class ReadTests(Case):
         self.paths = config.Paths(root / "home")
         self.now = time.time()
         checks = {name: compat.PASS for name in compat.CHECKS}
-        # An engine no candidate in bin is - the app's own, as on the owner's PC - so every read asks the app.
+        # An engine no candidate in bin is - the app's own, as on the maintainer's PC - so every read asks the app.
         report = compat.build_report(
             checked_at=self.now, product="0.6.24",
             engine={"found": True, "version": "codex-cli 0.155.0", "signature": [10, 20], "path_digest": "ab" * 32,

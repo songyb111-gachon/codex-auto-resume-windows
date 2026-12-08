@@ -265,7 +265,7 @@ class PageTests(PageCase):
         return head[head.index(words["page.keep_on"]):]
 
     def test_keep_it_on_is_in_the_head_card_right_under_where_it_stands(self):
-        """The owner found Keep it on too far down, a card of its own under the statement and the limits (2026-10-11):
+        """The maintainer found Keep it on too far down, a card of its own under the statement and the limits (2026-10-11):
         it is in the head card now, its caption right after the State fact - and no card of its own is left. Kept on,
         the State fact itself says Keep it on, never "On · kept on" (v0.6.16-beta.4)."""
         result, expected = self.of("scenario_keep_on")
@@ -279,7 +279,7 @@ class PageTests(PageCase):
             self.assertNotIn(words["page.keep_on"], [card[0] for card in look["cards"]])
 
     def test_the_list_says_keep_it_on_alone_for_a_kept_on_capability(self):
-        """v0.6.16-beta.4 (the owner): a kept-on capability's row says Keep it on, and nothing else - not "On · kept on";
+        """v0.6.16-beta.4 (the maintainer): a kept-on capability's row says Keep it on, and nothing else - not "On · kept on";
         watched before, it is on after Keep it on; let go, it is plainly on."""
         result, expected = self.of("scenario_keep_on")
         words = expected["words"]

@@ -1,6 +1,6 @@
 // ADVANCED-EDITION-CODE: in the advanced edition's window, never the standard one's.
 //
-// Codex Auto Resume - See an example (v0.6.20; the owner's decision of 2026-10-29: the before and after of every capability
+// Codex Auto Resume - See an example (v0.6.20; the maintainer's decision of 2026-10-29: the before and after of every capability
 // in the app itself, drawn by the app - not pictures in the documentation).
 //
 // The open capability's About this feature card ends with See an example... (one place, the card button every card of the
@@ -673,7 +673,7 @@ namespace CodexAutoResume
             host.Scrolls = true;
             dialog.Controls.Add(host);
 
-            // v0.6.24-beta.2: nothing to answer, so no Close of its own (the owner, 2026-11-16) - the title row's X closes it,
+            // v0.6.24-beta.2: nothing to answer, so no Close of its own (the maintainer, 2026-11-16) - the title row's X closes it,
             // and Escape does (SoftDialog).
             exampleDialog = dialog;
             exampleBody = body;

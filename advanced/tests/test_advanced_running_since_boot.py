@@ -1,4 +1,4 @@
-"""The edition's list of conversations running now leaves out a crash's leftover (v0.6.20 final, the owner's decision).
+"""The edition's list of conversations running now leaves out a crash's leftover (v0.6.20 final, the maintainer's decision).
 
 A conversation whose latest turn still says inProgress though it began before Windows last started can no longer run
 (states.ended_by_boot, the rule core's power action reads since the same day). codex/turns.Turns.running feeds the

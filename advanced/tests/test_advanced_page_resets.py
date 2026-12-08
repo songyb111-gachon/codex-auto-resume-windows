@@ -248,7 +248,7 @@ class PageTests(PageCase):
                 bridge.close()
 
     def test_pending_shows_each_scheduled_rule_with_cancel_only_while_one_waits(self):
-        """v0.6.19 (#50; the owner's decision of 2026-10-24): the rules are rows of Pending's one list after the
+        """v0.6.19 (#50; the maintainer's decision of 2026-10-24): the rules are rows of Pending's one list after the
         recoveries, there only while one waits; no tab strip is ever built."""
         result, expected = self.of("scenario_scheduled")
         words, rule = expected["words"], expected["rule"]

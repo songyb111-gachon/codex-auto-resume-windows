@@ -221,7 +221,7 @@ class MqpTests(MqoCase):
             self.assertNotIn(secret, text)
 
     def test_a_message_the_history_has_only_at_the_second_read_is_found(self):
-        """Fails with the one read the owner's run of 2026-10-20 made: found_in_own was 1 of 2."""
+        """Fails with the one read the maintainer's run of 2026-10-20 made: found_in_own was 1 of 2."""
         self.assertEqual(self.run_mqp(late=(THREADS[1],))["observed"]["found_in_own"], 3)
 
     def test_an_item_in_another_conversations_queue_is_counted(self):

@@ -1,4 +1,4 @@
-//! `compatdata.py`: the advanced edition's compatibility data - the owner's measurement verdicts for each Codex engine,
+//! `compatdata.py`: the advanced edition's compatibility data - the maintainer's measurement verdicts for each Codex engine,
 //! published between releases - read whole or not at all, and laid over this build's table by the five trust rules
 //! (seat S7.2c).
 //!
@@ -7,7 +7,7 @@
 //! 3. a data fail on that engine narrows;
 //! 4. a data pass on that engine stands in only where this build has no verdict for that engine;
 //! 5. a document that is expired, malformed in any part, meant for a newer product, or older than what is in force is
-//!    ignored whole, and the table alone stands - except (O1, the owner's answer of 2026-11-28, an intended difference
+//!    ignored whole, and the table alone stands - except (O1, the maintainer's answer of 2026-11-28, an intended difference
 //!    from v0.6.26, as the standard data's G6) that an EXPIRED document keeps its FAIL verdicts for the exact engine
 //!    until a fresh document with a higher sequence is in force; only its PASS verdicts lapse ([`lapsed`]).
 //!

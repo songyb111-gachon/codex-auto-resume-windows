@@ -1,6 +1,6 @@
 """A click on a notice itself (v0.6.16): the card's face and the toast's body go where the notice is about.
 
-The owner, 2026-10-15: "팝업을 클릭하면 무언가가 이미 있나? 없다면 만들어줘". Until then a click on a card's face only put it
+The maintainer, 2026-10-15: "팝업을 클릭하면 무언가가 이미 있나? 없다면 만들어줘". Until then a click on a card's face only put it
 away, and a toast's body had no launch of its own; the Open button was the only way to the Dashboard. Now:
 
 * `notifier.click_uri` is the one place that says where a click goes (`DestinationTests`): the notice's own Dashboard

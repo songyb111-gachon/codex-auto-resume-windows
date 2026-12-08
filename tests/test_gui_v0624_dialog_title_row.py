@@ -1,9 +1,9 @@
-r"""v0.6.24-beta.2: a dialog's title is a row on the dialog's own ground, not a card (the owner's choice B, 2026-11-16).
+r"""v0.6.24-beta.2: a dialog's title is a row on the dialog's own ground, not a card (the maintainer's choice B, 2026-11-16).
 
 In the beta every dialog of ours (SoftDialog) had its title words and caption buttons in a card of their own: 16 px of
 ground above it and a card 46 px high, 62 logical px of the dialog's height, which made the dialogs 51 px taller than
-with Windows' title bar and lowered the largest text size the window opens at (TextScale.Fitting). From the owner's
-mockups he chose the title with no card: the words and the buttons straight on the dialog's ground, 8 px below its top,
+with Windows' title bar and lowered the largest text size the window opens at (TextScale.Fitting). From the maintainer's
+mockups they chose the title with no card: the words and the buttons straight on the dialog's ground, 8 px below its top,
 one row as tall as a caption button (26), 8 px above its first card - 42 logical px in all - the words one type step under
 a card's title (RoleFont "heading", where the card used "title") and 6 px in from the cards' outer edge, the buttons at
 the row's end with the card's inset.
@@ -16,7 +16,7 @@ a body docked to fill and a row docked at its foot - at 100 % and at 150 %, left
 - nothing in the title is a card: the row and its words are on the ground's own colour, and the caption buttons show
   the ground at rest - in High Contrast too, where a card's buttons show the person's Window colour;
 - the row's words are the heading role, start 6 px in from the row (from its right, mirrored) and end before the
-  buttons; the buttons stand centred in the row, and (the owner, 2026-11-16, canvas row 16) the Close cross's far end as
+  buttons; the buttons stand centred in the row, and (the maintainer, 2026-11-16, canvas row 16) the Close cross's far end as
   far in from the dialog's end edge as the title's first letter is from its start edge, within a pixel, mirrored too;
 - the row's ground, the strip above it and the words drag the dialog (HTCAPTION); its own body is the client's;
 - the title audit (WindowAudit.AuditTitleRow) finds nothing in each.
@@ -106,7 +106,7 @@ namespace CodexAutoResume
                     d.BackColor = Palette.Canvas;
                     Soft.DialogBar(d);
                     // v0.6.24-beta.2: it minimises, so its minimise shows; it cannot be resized, so no maximise for all
-                    // MaximizeBox asks (the owner's rule: hide what cannot work).
+                    // MaximizeBox asks (the maintainer's rule: hide what cannot work).
                     d.FormBorderStyle = FormBorderStyle.FixedDialog;
                     d.MinimizeBox = true;
                     d.MaximizeBox = true;
@@ -317,7 +317,7 @@ class DialogTitleRowTests(unittest.TestCase):
                         continue
                     self.assertEqual(box[1], y + (height - box[3]) // 2, name + " centred in the row")
                     self.assertEqual(box[3], px(26))
-                # By ink (the owner's rule, live re-check 7): the ground before the row's first inked column - the title's
+                # By ink (the maintainer's rule, live re-check 7): the ground before the row's first inked column - the title's
                 # first letter, mirrored the cross - as wide as after its last, within a pixel.
                 first, last, across = said["ink"]
                 self.assertGreaterEqual(first, 0, "the row has ink")

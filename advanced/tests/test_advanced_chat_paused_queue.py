@@ -3,7 +3,7 @@
 usage_pause stops a conversation's running turn near a limit, and the app then pauses that conversation's queue until
 the turn the stop's continuation after the reset starts has ended (engine/usagestop.py). A chat message sent there sits
 in that queue, and the chat's own three-minute take-back used to delete it - its words gone, since the chat keeps none
-once a message is sent (the owner's answer of 2026-10-11). Now a message that went into, or sat in, a queue the stop
+once a message is sent (the maintainer's answer of 2026-10-11). Now a message that went into, or sat in, a queue the stop
 paused is left with Codex, which runs it once it lets the queue go; it is never sent twice. A message sent after the
 stop's continuation started is taken back after three minutes untaken, as before.
 

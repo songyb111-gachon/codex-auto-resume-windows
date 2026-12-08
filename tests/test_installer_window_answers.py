@@ -1,6 +1,6 @@
 r"""v0.6.24 final: the setup window paints and answers all the way through a run.
 
-Re-check 2 on the owner's install: after Repair the setup's first page hung half painted - two grey boxes, no Cancel,
+Re-check 2 on the maintainer's install: after Repair the setup's first page hung half painted - two grey boxes, no Cancel,
 presses not taken - for 2 to more than 15 s, and the Progress page showed with 7 of its 9 steps already ticked; once a Show
 log press was not taken during the copy. The run was on a worker, but every line it printed and every entry it unpacked
 (thousands, with the bundled Python) was a BeginInvoke of its own, and each unpacked entry laid the page out again: the

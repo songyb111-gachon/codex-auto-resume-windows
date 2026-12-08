@@ -3,7 +3,7 @@
 Update resilience #5 made any file of the Codex package's folder that carries the package family one of the app's
 processes, and `app_mains` counted every such process whose parent is not of the package. The package also ships
 tools in folders below `app` - the Chrome native host (an app execution alias Chrome starts), the command runner, rg,
-node, the code-mode host - so one of them started from outside the app became a "main". Measured on the owner's PC on
+node, the code-mode host - so one of them started from outside the app became a "main". Measured on the maintainer's PC on
 2026-11-23 with the app closed: the inventory's one row was the Chrome native host, parent cmd.exe, of the package's
 family; the app read as running, and with the app open it would read as two mains and every recovery would wait.
 

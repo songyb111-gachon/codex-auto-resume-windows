@@ -1,4 +1,4 @@
-"""Every moving stretch of the motion pictures is drawn at the product's own cadence (the owner, 2026-10-18:
+"""Every moving stretch of the motion pictures is drawn at the product's own cadence (the maintainer, 2026-10-18:
 "apng는 가벼운거보다 퀄리티가 중요해" - quality before size).
 
 The steps are read from the product, never written here: the window's light ticks at HaloDot's timer, a turn of the
@@ -93,7 +93,7 @@ class ReadmeCadenceTests(unittest.TestCase):
                 self.assertLessEqual(plan["ripple_step"], POINTER_STEP)
 
     def test_the_budget_is_a_generous_ceiling_and_no_target(self):
-        """A ceiling, never a target (quality before size, the owner 2026-10-18): 9 MB until v0.6.26, when every glide drawn
+        """A ceiling, never a target (quality before size, the maintainer 2026-10-18): 9 MB until v0.6.26, when every glide drawn
         at its frame's moment (audit-apng M6) made the README motion 9.7 MB; the ceiling is our own (GitHub documents no
         size limit for a repository's own picture below its 100 MB file limit), so it rose to 12 MB rather than a frame going."""
         for plan in self.plans():

@@ -418,7 +418,7 @@ namespace CodexAutoResume
             return S("usage.minutes", "{n}-minute", "n", whole);
         }
 
-        /// v0.6.24 final (the owner, 2026-11-18): what is LEFT of a window, as every surface says it (ui/words.left) - 100
+        /// v0.6.24 final (the maintainer, 2026-11-18): what is LEFT of a window, as every surface says it (ui/words.left) - 100
         /// minus the whole share used, so 0 only where it is used up (99.6 used leaves 1), and 0 above 100.
         internal static int UsageLeft(double used)
         {
@@ -1149,10 +1149,10 @@ namespace CodexAutoResume
             var chosen = Selected(pendingList);
             bool mine = pendingNoteFor == BulkNote || (pendingNoteFor != null && chosen != null &&
                         Str(chosen, "interruption_id") == pendingNoteFor);
-            // v0.6.19 (the owner's decision of 2026-10-24): what the watcher read at a Retry now or a Rescan is said in Why it
+            // v0.6.19 (the maintainer's decision of 2026-10-24): what the watcher read at a Retry now or a Rescan is said in Why it
             // is waiting (WithUsage), the one place on Pending for the usage readings; this note says what a click just did.
             string own = mine ? pendingNoteText ?? "" : "";
-            // v0.6.19 (the owner's decision of 2026-10-24): a Rescan's note goes on to say what its click did about Codex's
+            // v0.6.19 (the maintainer's decision of 2026-10-24): a Rescan's note goes on to say what its click did about Codex's
             // usage - and, once the watcher has read it, what it read.
             if (mine && pendingNoteFor == BulkNote && rescanNoteText != null && ReferenceEquals(pendingNoteText, rescanNoteText))
             {
@@ -1263,7 +1263,7 @@ namespace CodexAutoResume
             bool cancelled = Equals(Get(row, "cancel_requested"), true);
             // v0.6.11: Show me what happens' made-up task is shown, and nothing is offered on it.
             bool real = row != null && !IsDemo(row);
-            // v0.6.19 (the owner's decision of 2026-10-24): a row of the edition's own is offered its own buttons
+            // v0.6.19 (the maintainer's decision of 2026-10-24): a row of the edition's own is offered its own buttons
             // (PendingButtonsUpdated) and none of a recovery's, which are hidden for it rather than greyed - decided by the
             // buttons' own bit, so nothing is laid out again while it stays as it was (Soft.OwnVisible).
             bool recovery = !EditionRow(row);
@@ -1286,7 +1286,7 @@ namespace CodexAutoResume
         /// `button` as wide as the widest of `texts`, the words it says at one time or another (Turn off and Turn on for
         /// this conversation): what follows it never moves when its words change, and no room is left as a gap beside it.
         /// Up to v0.6.19-beta.3 the room for the longer words stood after the button while the shorter were shown - in
-        /// Korean "이 대화 다시 켜기" is the longer, and the owner saw the gap before Cancel all (2026-10-25).
+        /// Korean "이 대화 다시 켜기" is the longer, and the maintainer saw the gap before Cancel all (2026-10-25).
         private void HoldWidest(Button button, params string[] texts)
         {
             if (button == null) return;

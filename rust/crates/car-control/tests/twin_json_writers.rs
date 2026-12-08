@@ -1,5 +1,5 @@
 //! Rust twin of tests/test_json_writers.py BridgeTests `test_the_one_shot_form_refuses_what_it_cannot_write` (seat amend,
-//! tests/tag_amendments.json class W-d; DECISIONS.md "Two owner answers", 2026-12-01). The tag test hands the one-shot
+//! tests/tag_amendments.json class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01). The tag test hands the one-shot
 //! form a reply holding a Python object JSON has no word for; on the Rust core a reply is a car-machine value, and the
 //! values JSON has no word for are the non-finite numbers. The behaviour held: the one-shot form (`_emit`) writes one
 //! line, the generic refusal with its code, never the reply it could not write, and exits 1.

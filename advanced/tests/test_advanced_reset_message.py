@@ -142,7 +142,7 @@ class SendTests(MessageCase):
         self.assertEqual(len(self.h.backend.send_calls), 1)
 
     def test_only_the_message_goes_when_a_continuation_waits_for_the_same_reset_at_the_very_tick(self):
-        """The owner's answer: the person's message, in the continuation's place - even at the tick both fall due."""
+        """The maintainer's answer: the person's message, in the continuation's place - even at the tick both fall due."""
         self.h.home.fail_usage(T1, TURN_A)
         self.h.backend.after_accept = "dispatch"
         self.h.tick()

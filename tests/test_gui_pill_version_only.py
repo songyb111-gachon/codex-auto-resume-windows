@@ -1,4 +1,4 @@
-r"""v0.6.24: the version's pill shows the version alone and tells the advanced edition by its ink (the owner, 2026-11-18,
+r"""v0.6.24: the version's pill shows the version alone and tells the advanced edition by its ink (the maintainer, 2026-11-18,
 picked from real renders).
 
 - The label's text is the version alone in both editions - never the edition's word, High Contrast too - and a screen
@@ -181,7 +181,7 @@ class VersionOnlyTests(unittest.TestCase):
         for where, at in self.answer.items():
             with self.subTest(where):
                 self.assertEqual(at["fit"], "whole")
-                # The owner, 2026-11-19 ("버전 표시에 v 빼고 버전 숫자만 넣자"): the number alone, no "v".
+                # The maintainer, 2026-11-19 ("버전 표시에 v 빼고 버전 숫자만 넣자"): the number alone, no "v".
                 self.assertEqual(at["text"], "0.6.24", "the version's number alone, never the edition's word")
                 if where.endswith("advanced"):
                     self.assertEqual(at["name"], "0.6.24 " + at["edition"], "a screen reader is told both")

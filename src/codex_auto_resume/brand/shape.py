@@ -5,7 +5,7 @@ the eye reads the jump as a slight bulge where the arc begins. Figma's construct
 seeking squircles") runs a circular arc in the middle of the corner and joins it to
 each side with one cubic Bezier whose curvature is zero at the side, so the corner eases in. How far
 it eases is the smoothing: the corner then begins `(1 + smoothing) * radius` from its vertex instead
-of `radius`, and 0.6 is the shape the owner approved (the Squircle board, 2026-11-15).
+of `radius`, and 0.6 is the shape the maintainer approved (the Squircle board, 2026-11-15).
 
 The formulas are the MIT-licensed figma-squircle's (`getPathParamsForCorner`). Where a side is too
 short for the whole ease, the smoothing backs off until the corner fits ("back off the smoothing
@@ -40,7 +40,7 @@ def design_smoothing(design="soft") -> float:
     return DESIGN_SMOOTHING[design_name(design)]
 
 
-# The Codex panel's corner (owner, 2026-11-15, O11): CSS `corner-shape: superellipse(k)` where the panel's engine has
+# The Codex panel's corner (maintainer, 2026-11-15, O11): CSS `corner-shape: superellipse(k)` where the panel's engine has
 # it, and plain `border-radius` elsewhere. A superellipse is not Figma's curve and lives inside `border-radius`, so the
 # panel takes the superellipse and the radius that come nearest Figma's 60 %: `reach` times the radius, at `k`. Fitted
 # offline against `outline` for a corner of radius 1 (tests/test_squircle_panel.py fits it again): the two curves are

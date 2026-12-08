@@ -70,7 +70,7 @@ def share(window) -> int:
     return 100 if used >= 100 else int(used // 1)
 
 
-# v0.6.24 final (the owner, 2026-11-18: "사용한 양보다 남은 양이 뜨는게 자연스럽지 않나?" - "다 바꾸자"): every surface says
+# v0.6.24 final (the maintainer, 2026-11-18: "사용한 양보다 남은 양이 뜨는게 자연스럽지 않나?" - "다 바꾸자"): every surface says
 # what is LEFT of a window, not what is used. Display only: the reading, the wire and every decision keep the share used.
 # At or under this much left a window reads as a warning - the share used of 90 the saved accounts' meters warned from
 # (AccountMeter.WarnAt), mirrored - so an empty bar never looks like nothing to worry about.

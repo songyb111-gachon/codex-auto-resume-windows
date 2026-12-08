@@ -339,7 +339,7 @@ namespace CodexAutoResume
         /// Whether its own words are held back until they come in (Arrive), for the tests.
         internal bool Arriving { get { return arriving; } }
 
-        /// v0.6.24-beta.2 (the owner, 2026-11-16): its own words - whatever it is told meanwhile - held back for `delayMs`
+        /// v0.6.24-beta.2 (the maintainer, 2026-11-16): its own words - whatever it is told meanwhile - held back for `delayMs`
         /// and then coming in exactly as they come back after an aside (Return: OutMs, the same fade and rise), as the status
         /// light's sweep ends. Nothing while an aside is on its way or being said, and nothing where it may not move
         /// (Motion.Allowed): there the line is simply there.
@@ -981,7 +981,7 @@ namespace CodexAutoResume
         }
 
         internal List<Bar> Bars = new List<Bar>();
-        // v0.6.22 (the owner, 2026-11-08): three colours by what an outcome means for the success rate - the accent
+        // v0.6.22 (the maintainer, 2026-11-08): three colours by what an outcome means for the success rate - the accent
         // (BarColor) for a recovery, the warning colour (FailureColor) for an outcome the rate counts as not succeeded,
         // and a muted slate (OtherColor) for one it leaves out, and for a group the window does not know. Which outcome
         // is which is the statistics answer's (the store's one rule), never a list here.
@@ -1141,7 +1141,7 @@ namespace CodexAutoResume
             int row = RowHeight();
             int labelWidth = LabelWidth();
             int track = Track(labelWidth);
-            // v0.6.22 (the owner's mock A, 2026-11-08): in the Soft design each bar is a pill raised off the card with the
+            // v0.6.22 (the maintainer's mock A, 2026-11-08): in the Soft design each bar is a pill raised off the card with the
             // control's lift, as a raised button is. Every lift is stamped before any body, so one bar's shadow never lies over
             // its neighbour. v0.6.23 (the second round's F10): a pill in every design and in High Contrast, as their switch
             // tracks, meters and scroll thumbs are round-ended - a design changes depth, not shape; the lift alone is Soft's.
@@ -1331,7 +1331,7 @@ namespace CodexAutoResume
         // and restarting it there made an old snapshot look new, so a first visit never read.
         private readonly Stopwatch snapshotAge = new Stopwatch();
 
-        // v0.6.27-beta.2 (seat skel; the owner, 2026-12-07): the waits for data the Dashboard shows a skeleton for
+        // v0.6.27-beta.2 (seat skel; the maintainer, 2026-12-07): the waits for data the Dashboard shows a skeleton for
         // (SkeletonWait) - the first snapshot (the Overview's facts, its count and its Recently finished line, Pending's and
         // History's lines and lists, Diagnostics' health facts), the first statistics (the Statistics card's numbers and
         // its chart) and the first compatibility view (that card's facts). Each begins before what shows it is built, so
@@ -1430,7 +1430,7 @@ namespace CodexAutoResume
         private Label explainAsOf;
         // The Pending list's Auto-resume column, a check box for the task on its row.
         private const int ResumeColumn = 5;
-        // v0.6.19 (the owner's decision of 2026-10-24): a list row that is not a recovery - the advanced edition's queued
+        // v0.6.19 (the maintainer's decision of 2026-10-24): a list row that is not a recovery - the advanced edition's queued
         // message, reset rule or delivered message (ListRowsJoined) - carries what kind it is, the key it is known by in
         // the list, and the sentence Why it is waiting says of it. Nothing of a recovery's is offered on it: no switch, no
         // menu, none of a recovery's buttons.
@@ -1458,7 +1458,7 @@ namespace CodexAutoResume
             "no_progress_budget", "thread_available", "no_newer_user_work", "usage" };
         private NoteLabel pendingNote, historyNote;
         private string pendingNoteFor, pendingNoteText = "";
-        // v0.6.19 (the owner's decision of 2026-10-24): the Rescan note this belongs to, what its click did about Codex's
+        // v0.6.19 (the maintainer's decision of 2026-10-24): the Rescan note this belongs to, what its click did about Codex's
         // usage, and when it asked for the reading (0: none) - so the note says what was read once the watcher has read it.
         private string rescanNoteText, rescanUsageNote;
         private double rescanAskedAt;
@@ -1540,13 +1540,13 @@ namespace CodexAutoResume
         // standard window goes: a page of the advanced edition's, and what the frame asks of it, is
         // put in place here, `moved` set when anything changed.
         partial void RenderStateNamed(Dictionary<string, object> frame, RenderWriter writer, ref bool moved);
-        // v0.6.19 (the owner's decision of 2026-10-24): a person's Retry now or Rescan has asked the watcher to read Codex's
+        // v0.6.19 (the maintainer's decision of 2026-10-24): a person's Retry now or Rescan has asked the watcher to read Codex's
         // usage once. The advanced edition counts that reading as one of early_reset's two while it stands on.
         partial void UsageAsked();
-        // v0.6.19 (the owner's decision of 2026-10-24): Why it is waiting has said the usage readings of a recovery that
+        // v0.6.19 (the maintainer's decision of 2026-10-24): Why it is waiting has said the usage readings of a recovery that
         // waits for a usage limit (WithUsage); the advanced edition adds early_reset's own to `said`.
         partial void UsageNoted(Dictionary<string, object> row, List<string> said);
-        // v0.6.19 (the owner's decision of 2026-10-24: Pending is one list): a list (Pending or History) is about to be
+        // v0.6.19 (the maintainer's decision of 2026-10-24: Pending is one list): a list (Pending or History) is about to be
         // filled from `rows` - the advanced edition adds the rows of its own to it (EditionRow), after the recoveries.
         partial void ListRowsJoined(ListView list, List<Dictionary<string, object>> rows);
         // Pending's buttons and History's are built (BuildPending, BuildHistory), before their notes: the advanced edition
@@ -1562,7 +1562,7 @@ namespace CodexAutoResume
         // Clear history was pressed: the advanced edition, while History lists completed messages of its own, asks and
         // clears them together with the finished recoveries, and says so (`handled`); otherwise Clear history is as it was.
         partial void ClearHistoryPressed(ref bool handled);
-        // v0.6.20 (the owner's report of 2026-10-26): the header's light and headline have been decided from what the window
+        // v0.6.20 (the maintainer's report of 2026-10-26): the header's light and headline have been decided from what the window
         // read (Hero), just before they are written: the advanced edition, while a message of its chat is waiting to be
         // delivered or on its way, changes them to the working light and the words that say so.
         partial void HeroTold(ref string light, ref string head);
@@ -1976,7 +1976,7 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------ pages made ready ahead (v0.6.23)
-        // The owner (2026-11-11): a page took a moment to appear the first time its tab was pressed - building it, making
+        // The maintainer (2026-11-11): a page took a moment to appear the first time its tab was pressed - building it, making
         // its native controls and laying it out all waited for the click (measured 2026-11-11, medians in four languages:
         // Pending 150-630 ms, Diagnostics 440-1420, Settings 320-760, the Advanced features page 340-680, where a page seen
         // before takes 15-320). Once
@@ -2073,7 +2073,7 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------ a page pressed before it is ready (v0.6.23, perffix)
-        // The live acceptance (2026-11-14, R4 and the tracer's runs on the owner's installation): Settings pressed while it
+        // The live acceptance (2026-11-14, R4 and the tracer's runs on the maintainer's installation): Settings pressed while it
         // was still being made ready - its editors not all built, its native controls not made - was finished in the
         // click, in one turn: 1.5 s on a quiet PC (show settings, mostly its drop-downs' windows made), 4.1 s under load,
         // and 2.7-3.2 s on months of scratch data with a real bridge, where its settings had not even been read when it
@@ -2114,7 +2114,7 @@ namespace CodexAutoResume
             urgentSince.Restart();
             urgentIdle = delegate { UrgentStep(); };
             Application.Idle += urgentIdle;
-            // v0.6.23 (perffix, the owner): the pressed tab shown chosen at once, as a click chooses it; the page follows once
+            // v0.6.23 (perffix, the maintainer): the pressed tab shown chosen at once, as a click chooses it; the page follows once
             // it is ready. Another tab pressed meanwhile is chosen by its own show (ShowPage, ShowAdvanced).
             MarkTab(name);
             Nudge();
@@ -2499,7 +2499,7 @@ namespace CodexAutoResume
         private string NextToPrepare()
         {
             // v0.6.23 (perffix): Settings first, right after its editors - of every page the one whose making took longest
-            // on a click (1.5 s at 7 s on the owner's installation, the live acceptance's R4) - then the others in order;
+            // on a click (1.5 s at 7 s on the maintainer's installation, the live acceptance's R4) - then the others in order;
             // and the edition's page before them all while it is the page pressed and waited for (FinishFirst).
             string edition = null;
             EditionPageNamed(preparedPages, ref edition);
@@ -2656,7 +2656,7 @@ namespace CodexAutoResume
             if (note.Text != text) note.Text = text;
         }
 
-        /// v0.6.26 (audit D8; the owner, 2026-11-22, "제안대로 모두 고침"): fact tables of the same shape stacked in one column put
+        /// v0.6.26 (audit D8; the maintainer, 2026-11-22, "제안대로 모두 고침"): fact tables of the same shape stacked in one column put
         /// their values at one x - the widest label column of them all, each table's own widened to it by its first label's
         /// gap (Fact's 18 px, and the difference): the Overview's Right now and Last 7 days had values 9 px apart in English
         /// and 55 in German. Again at every layout of what holds them, as the words or the scaling change.
@@ -2919,7 +2919,7 @@ namespace CodexAutoResume
                 // What is left past what each keeps goes first to the columns that want the least past it, each whole in
                 // turn, and the widest are held to one cap: a time, a kind or a count stays whole while a long state ends
                 // in an ellipsis. Up to v0.6.19-beta.3 it was shared in proportion to what each wanted, which cut every
-                // column a little - "Every day 09:00" to "Every day 09:..." beside a state cut too (the owner, 2026-10-25).
+                // column a little - "Every day 09:00" to "Every day 09:..." beside a state cut too (the maintainer, 2026-10-25).
                 widths[0] = keep[0];
                 int under = 0, over = 0;
                 for (int i = 1; i < count; i++) over = Math.Max(over, full[i]);
@@ -2997,7 +2997,7 @@ namespace CodexAutoResume
             // The countdown as the clock writes it now: the cell holds only what the last tick wrote, and nothing
             // yet in a row just added, so a list's first fit left the column no room for its time (v0.6.5). Not for a
             // row of the edition's own, whose cell keeps what it was written with (WriteCountdowns): measured as the
-            // countdown it never shows, its "Every day 09:00" was cut to "Every day 09:..." (the owner, 2026-10-25).
+            // countdown it never shows, its "Every day 09:00" was cut to "Every day 09:..." (the maintainer, 2026-10-25).
             string text = list == pendingList && column == CountdownColumn && !EditionRow(record)
                         ? CountdownText(record, Now()) : item.SubItems[column].Text;
             // A state chip where DrawCell draws one: the second column of a row that has its record.
@@ -3062,7 +3062,7 @@ namespace CodexAutoResume
             return card;
         }
 
-        /// A dialog's list on the card History puts its list on (v0.6.20, the owner 2026-10-28): the same ListCard, standing on
+        /// A dialog's list on the card History puts its list on (v0.6.20, the maintainer 2026-10-28): the same ListCard, standing on
         /// a ground that fills the dialog's middle and keeps the room round the card that the History page's padding keeps
         /// (CardRoom: the lift reaches 16 px up and left, 17 down and right), so the card is lifted from the dialog's
         /// canvas as it is from the page's. The one place a dialog's list is made: the receipt (Timeline), the log, Install

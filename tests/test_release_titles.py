@@ -1,6 +1,6 @@
 """Every release has a short title, and its notes open with one sentence on what it set out to do.
 
-The owner asked (2026-11-17) that every release say what release it is, and what it focused on, at the top.
+The maintainer asked (2026-11-17) that every release say what release it is, and what it focused on, at the top.
 The changelog is the one place release notes are written, so both live there: the first paragraph of every
 `## vX.Y.Z[-suffix] - headline` entry is
 
@@ -123,7 +123,7 @@ class LimitTests(unittest.TestCase):
             self.assertTrue(title[0].isupper(), (version, title))
 
     def test_no_title_or_sentence_names_what_the_public_text_never_names(self):
-        # Internal names and owner-only words stay out of public text (owner 2026-11-08, 2026-11-17).
+        # Internal names and owner-only words stay out of public text (maintainer 2026-11-08, 2026-11-17).
         forbidden = re.compile(r"WindowCorner|\bDWM\b|\bseat\b|\bthe owner\b|easter|이스터", re.IGNORECASE)
         for path in _changelogs():
             for version, line in _entries(path).items():

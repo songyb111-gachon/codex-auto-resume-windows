@@ -65,11 +65,11 @@ class ShimTests(unittest.TestCase):
 
     def test_a_text_area_shows_the_soft_bar_and_never_windows_own(self):
         """The log beside the bar is a SoftTextArea: its box is wider than its clip by Windows' own scroll bar, which the
-        real window never shows - only the soft bar. DrawToBitmap printed that native bar anyway (the owner spotted it
+        real window never shows - only the soft bar. DrawToBitmap printed that native bar anyway (the maintainer spotted it
         in the first pictures, 2026-10-20). Where the box keeps it, a frame holds none of its plain greys - its track and
         arrows are r = g = b, which no colour of the window's palette is - and the bar's place shows what the area
         itself draws there. Since v0.6.24 final the Progress page lists the run's steps with the log under them, shown from
-        the start (the owner, 2026-11-19): a frame without `log` shows it, and one that says `log: false` has it folded
+        the start (the maintainer, 2026-11-19): a frame without `log` shows it, and one that says `log: false` has it folded
         away by the page's own toggle."""
         plan = motion.load("install-en")
         events = len(plan["events"])
@@ -96,7 +96,7 @@ class ShimTests(unittest.TestCase):
                                                             "pixels where the box keeps it)" % greys)
 
     def test_the_log_follows_its_newest_line_as_it_does_in_a_window_on_a_screen(self):
-        """The README's motion showed the log filling from its top and never scrolling (the owner, 2026-11-01), where
+        """The README's motion showed the log filling from its top and never scrolling (the maintainer, 2026-11-01), where
         the setup window on a screen follows each line it is told. An edit control scrolls its caret into view only
         while its window is visible, and the shim's window stands in Windows' parking window, which never is: the shim
         puts the log where that scroll leaves it (Driver.FollowLog). The log is the page's one text area; its scroll
@@ -129,7 +129,7 @@ class ShimTests(unittest.TestCase):
         """`flow: update` (with `from`, the older version) gives the shim an update's flow - FlowFor told that this edition
         is installed already - where a plan says nothing of it: the Progress page lists the update's steps, which a first
         installation does not (a watcher to stop, a Dashboard to close), so its list is taller and the log stands lower. Nothing
-        is read from an installation: the flow is told, not looked up. The scratch plan the owner's two renderings use is
+        is read from an installation: the flow is told, not looked up. The scratch plan the maintainer's two renderings use is
         a valid plan that says it."""
         plan = motion.load("install-en")
         frames = [{"index": 0, "page": "welcome", "light": 0}, {"index": 1, "page": "options", "light": 40},

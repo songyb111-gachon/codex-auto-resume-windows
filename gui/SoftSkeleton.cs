@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace CodexAutoResume
 {
-    /// One wait for data that a part of the window shows a skeleton for (v0.6.27-beta.2, seat skel; the owner, 2026-12-07:
+    /// One wait for data that a part of the window shows a skeleton for (v0.6.27-beta.2, seat skel; the maintainer, 2026-12-07:
     /// "로딩 되는 게 티 나지 않아보이게" - so that loading does not show). Its owners - a list, a value, a line - draw flat
     /// placeholder bars where their content will be while it waits, and nothing else changes: the bars are paint only.
     ///

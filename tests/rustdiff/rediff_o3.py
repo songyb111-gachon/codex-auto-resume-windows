@@ -1,4 +1,4 @@
-"""Re-diff seat O3's rows (the owner's audit answer O3: every probe's prerequisites, car-adv evidence.rs) against a tag.
+"""Re-diff seat O3's rows (the maintainer's audit answer O3: every probe's prerequisites, car-adv evidence.rs) against a tag.
 
     python -X utf8 tests/rustdiff/rediff_o3.py --reference v0.6.26
 

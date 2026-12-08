@@ -10,7 +10,7 @@ its restart. And, after the window resets, `thread-follower-start-turn` - a turn
 continuation, which goes past that paused queue - for a conversation it stopped (start_turn); measured 2026-10-16,
 once that turn completes the app sends what was queued by itself and the pause is gone, so nothing else is asked of
 the queue (`thread-follower-set-queued-follow-ups-state` is not needed). v0.6.20 adds `steer_turn`, a line added to the
-running turn, for the MSTEER2 measurement and - from v0.6.20, by the owner's decision of 2026-10-29 after MSTEER2 found the
+running turn, for the MSTEER2 measurement and - from v0.6.20, by the maintainer's decision of 2026-10-29 after MSTEER2 found the
 line delivered but never shown - the steer_send capability's errand (engine/steer.py), which only the watcher runs. Every frame is 4 bytes of little-endian
 length and UTF-8 JSON. Each request has one deadline for its whole answer, READ_SECONDS from when it is written,
 however many broadcasts come first (an overlapped read, cancelled and waited out, then the pipe closed - as the MIPC

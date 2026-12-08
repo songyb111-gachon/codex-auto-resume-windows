@@ -1,5 +1,5 @@
 """S7.4: the measurement harness (`measure.py`, `evidence.py`) of the v0.6.26 final, held equal on car-adv's
-`advmeasure` probe over the tests' kind of fakes only - never a real Codex, turn or Codex home (the owner's Q2 (a)).
+`advmeasure` probe over the tests' kind of fakes only - never a real Codex, turn or Codex home (the maintainer's Q2 (a)).
 
 Each test sends one batch of cases to both sides (`advmeasure.both`) and compares, case by case, the answer (or the
 class raised) and every call the fakes saw in order, then every file left in the evidence folders, byte for byte.

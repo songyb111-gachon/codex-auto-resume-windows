@@ -1,5 +1,5 @@
 //! Rust twins of what seat amend2 dropped from tests/test_cli.py on the Rust core (tests/tag_amendments.json class W-d;
-//! DECISIONS.md "Two owner answers", 2026-12-01). Each tag test below hands the command line a Python object the stub
+//! DECISIONS.md "Two maintainer answers", 2026-12-01). Each tag test below hands the command line a Python object the stub
 //! cannot see (a FakeWinreg read back, `App.watcher_running`, `startup.aumid_registration` / `unregister_aumid`,
 //! `shortcut.uninstall`, `edition.plug`, the logging module's handlers, `compat_probes.source_checks`, `notify.show`).
 //! Here car-bin's command line runs in process on tests/twin_machine's host and outside, over this process's private

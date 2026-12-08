@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""The Dashboard's status light moves while a chat message is on its way (v0.6.20; the owner's report of 2026-10-26).
+"""The Dashboard's status light moves while a chat message is on its way (v0.6.20; the maintainer's report of 2026-10-26).
 
 A light that does not move while work runs reads as broken or idle. While a message written on the Chat page waits to be
 delivered ("waiting") or is on its way ("in_flight"), the header shows the window's working light - "checking", the arc

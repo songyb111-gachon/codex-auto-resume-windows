@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""The Chat tab opens a Chat page of its own (v0.6.19; the owner's decision of 2026-10-24), in the window itself.
+"""The Chat tab opens a Chat page of its own (v0.6.19; the maintainer's decision of 2026-10-24), in the window itself.
 
 Until then the tab jumped to the Advanced features page's chat card and never marked itself. Now: the tab shows only
 while chat is on, opens the Chat page and is drawn as the chosen tab there (and not on any other page); the chat - the

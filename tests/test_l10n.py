@@ -112,7 +112,7 @@ class ShippedCatalogTests(unittest.TestCase):
 
     def test_each_language_is_named_in_itself_and_nothing_else(self):
         """The pickers show a language by its own name only - no English name beside it, no globe (the
-        owner, v0.6.11) - so an endonym is the bare name: no brackets but Portuguese's country, and no
+        maintainer, v0.6.11) - so an endonym is the bare name: no brackets but Portuguese's country, and no
         English name of another language inside it."""
         english_names = ("English", "Korean", "Japanese", "Chinese", "Spanish", "German", "French",
                          "Portuguese", "Russian", "Italian", "Turkish", "Polish", "Ukrainian",
@@ -181,7 +181,7 @@ class DesignWordsTests(unittest.TestCase):
                 self.assertEqual(len(set(labels)), len(labels), labels)
                 self.assertNotIn(table["field.design"], (table["field.theme"], table["field.panel_theme"]))
                 # The help names each choice as the picker spells it - and says no more than what
-                # each looks like: the owner found the longer one, which listed every surface and
+                # each looks like: the maintainer found the longer one, which listed every surface and
                 # what the Theme and Reduce motion do, too much for a picker of three looks.
                 for label in labels:
                     self.assertIn(label, table["help.design"])
@@ -564,7 +564,7 @@ class NormalizationTests(unittest.TestCase):
 
 
 class WindowsLanguageTableTests(unittest.TestCase):
-    """What each Windows display language is answered in (v0.6.11, the owner's rule), as a table.
+    """What each Windows display language is answered in (v0.6.11, the maintainer's rule), as a table.
 
     The same language in any region goes to that language's catalog - Portuguese from Portugal or
     Angola to Brazilian Portuguese; Chinese goes by its script, and by the region only where no

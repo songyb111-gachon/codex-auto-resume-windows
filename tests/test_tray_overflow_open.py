@@ -2,7 +2,7 @@
 
 Rule 2 of v0.6.5's motion holds an icon Windows keeps in the overflow flyout still, "because nobody sees it there",
 and since v0.6.5 the tick asked only Windows' own setting for the icon (IconPlacement). New icons land in the flyout,
-the installed watcher's among them, and the owner looks at it by opening the flyout - where it stood still in every
+the installed watcher's among them, and the maintainer looks at it by opening the flyout - where it stood still in every
 state: "트레이 아이콘이 또 가만히 있는거 같아". Somebody sees it there while the flyout is open, so it moves then,
 and is held still again once the flyout is closed. Reduce motion and Windows' animation setting still hold it still.
 
@@ -56,7 +56,7 @@ class OpenFlyoutTickTests(unittest.TestCase):
         return icon, fake
 
     def test_an_icon_in_the_open_flyout_moves_and_its_frame_timer_runs(self):
-        """The owner's case: the watcher's icon in the flyout, the flyout open, the icon watching."""
+        """The maintainer's case: the watcher's icon in the flyout, the flyout open, the icon watching."""
         icon, fake = self.tick(flyout_open=True)
         self.assertEqual(icon._icon_state, "watching")
         self.assertTrue(icon._motion_allowed, "an icon somebody sees in the open flyout must move")

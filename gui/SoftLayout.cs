@@ -619,13 +619,13 @@ namespace CodexAutoResume
         }
 
         // States: 0 resting, 1 under the pointer, 2 dragged. The brand half is the theme's (Tokens).
-        /// The well the bar runs in, decided by the ground it is drawn on, whatever that ground is (v0.6.6, the owner:
+        /// The well the bar runs in, decided by the ground it is drawn on, whatever that ground is (v0.6.6, the maintainer:
         /// "스크롤바는 스크롤바가 생기는 곳에 따라 색이 쫌 달라져야"): one step deeper than it - the step from a card's ground
         /// to a well in the design and theme in effect - so the groove always stands a step below what surrounds it and
         /// the pill, raised, above the groove. Over a card that is `inset`, as it always was; in a well that is itself
         /// `inset` - the setup window's log and notes, the message box - a step deeper than the well, and on the window's
         /// canvas a step deeper than the canvas. Up to v0.6.19-beta.4 a well's groove was `surface`, a step the other
-        /// way, where the pill, `raised`, stood on it in one colour (the owner, 2026-10-26: "색상이 하나 뿐이네").
+        /// way, where the pill, `raised`, stood on it in one colour (the maintainer, 2026-10-26: "색상이 하나 뿐이네").
         internal static Color TrackFill(bool contrast, Color ground)
         {
             if (contrast) return SystemColors.Window;
@@ -678,7 +678,7 @@ namespace CodexAutoResume
             {
                 // The pill's lift, kept in the groove: it rests in the well rather than floating over
                 // the page, and its shadow never covers the well's own edge. Its drop only - no highlight up and
-                // to the left (v0.6.20 final, the owner: no lit edge on a scroll bar).
+                // to the left (v0.6.20 final, the maintainer: no lit edge on a scroll bar).
                 int hairline = Soft.Hairline;
                 Rectangle groove = Rectangle.Inflate(track, -hairline, -hairline);
                 GraphicsState saved = g.Save();

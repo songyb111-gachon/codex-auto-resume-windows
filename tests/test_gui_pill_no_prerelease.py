@@ -1,4 +1,4 @@
-r"""v0.6.27: the version's pill shows the version without its pre-release part (the owner, 2026-12-05, "앱 내 버전 표기에는
+r"""v0.6.27: the version's pill shows the version without its pre-release part (the maintainer, 2026-12-05, "앱 내 버전 표기에는
 알파랑 베타 쓰는거 빼자 / 알약에서만 빼줘" - leave the alpha and the beta out of the version shown in the app, out of the pill
 alone). The sibling of the 2026-11-19 decision (test_gui_pill_version_only: "v" out of the pill).
 
@@ -184,7 +184,7 @@ class NoPreReleaseTests(unittest.TestCase):
             self.fail(self.failure)
 
     def test_the_pill_shows_the_version_without_its_pre_release_from_both_routes(self):
-        """The owner, 2026-12-05: "0.6.27" for 0.6.27-beta, -alpha and -beta.2, from the status and from plugin.json."""
+        """The maintainer, 2026-12-05: "0.6.27" for 0.6.27-beta, -alpha and -beta.2, from the status and from plugin.json."""
         for number in VERSIONS:
             for edition in ("advanced", "standard"):
                 for route in ("status", "local"):

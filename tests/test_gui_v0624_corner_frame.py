@@ -6,7 +6,7 @@ The live M-CORNER check on three monitors (2026-11-16, plans/v0624-corner-live/r
   Soft.TitleBar asks for it as every window is made, and on the Dashboard that came after the corner had asked for none
   (DWMWA_WINDOW_CORNER_PREFERENCE read 2, DWMWCP_ROUND, on the Dashboard with its region cut). A window with a corner of
   its own now has Soft.TitleBar ask the corner (WindowCorner.Of, Prefer), as it is made and again whenever it changes;
-- C: while the owner resized it, Windows' classic frame - a light-blue caption with the title, icon and buttons, a thick
+- C: while the maintainer resized it, Windows' classic frame - a light-blue caption with the title, icon and buttons, a thick
   grey frame - painted over the window. A window with a region gets no frame from DWM (DWMWA_NCRENDERING_ENABLED reads
   0), so Windows' own handling of WM_NCPAINT, WM_NCACTIVATE, the theme's caption and frame messages, WM_SETTEXT and
   WM_SETICON paints the classic one straight onto it. While the corner is its own, none of them paints:
@@ -466,7 +466,7 @@ namespace CodexAutoResume
             }
             said["companionMaximised"] = tries;
             // What WinForms keeps to give back, as it keeps it while the window is maximised on a 1024 by 768 screen (dev CI
-            // read All there) and on the owner's monitors: a size Windows' frame and caption bigger than the window's.
+            // read All there) and on the maintainer's monitors: a size Windows' frame and caption bigger than the window's.
             BindingFlags inside = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(Form).GetField("restoredWindowBounds", inside).SetValue(form, new Rectangle(
                 (int)(double)made[0], (int)(double)made[1], (int)(double)made[2] + 22, (int)(double)made[3] + 56));

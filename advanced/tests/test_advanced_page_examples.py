@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""See an example in the window itself (v0.6.20; the owner's decision of 2026-10-29): the open capability's About this
+"""See an example in the window itself (v0.6.20; the maintainer's decision of 2026-10-29): the open capability's About this
 feature card ends with See an example..., and pressing it builds a dialog whose two panes, Without it and With it, the
 window draws from sample data through the code its pages draw with (advanced/gui/AdvancedExamples.cs). Driven through the
 page's own hooks with the real bridge's answers made in a home of its own: every capability chosen in turn and its button
@@ -75,7 +75,7 @@ class PageTests(PageCase):
                 self.assertEqual([pane["caption"] for pane in look["panes"]],
                                  [words["page.example.before"], words["page.example.after"]])
                 # v0.6.24-beta.2: nothing to answer, so no Close of its own - the title row's X and Esc close it (the
-                # owner, 2026-11-16).
+                # maintainer, 2026-11-16).
                 self.assertEqual(look["buttons"], [])
                 self.assertTrue(look["accept"], "Esc closes it, with no button for it to press")
 
@@ -150,7 +150,7 @@ class PageTests(PageCase):
                          [words["continue.empty_response"]])
         meter = self.parts(looks["usage_meter"], 1, "line")[0]["text"]
         self.assertTrue(meter.startswith(core["usage.line"].split("{")[0]), meter)
-        # The window's own Dashboard line, which says what is LEFT (v0.6.24 final, the owner's rule): the sample's 5-hour
+        # The window's own Dashboard line, which says what is LEFT (v0.6.24 final, the maintainer's rule): the sample's 5-hour
         # window at 88% used and the weekly at 41% read 12% and 59% left, in the line's own words.
         five = core["usage.window_resets"].split("{time}")[0].replace("{window}", core["usage.hours"].replace("{n}", "5"))
         self.assertIn(five.replace("{percent}", "12"), meter)

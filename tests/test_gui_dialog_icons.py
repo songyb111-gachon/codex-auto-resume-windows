@@ -1,7 +1,7 @@
-"""No window the Dashboard opens inside itself has an icon in its title bar (the owner, 2026-11-01).
+"""No window the Dashboard opens inside itself has an icon in its title bar (the maintainer, 2026-11-01).
 
 The v0.6.15 rule was "the product's icon, or none": the small dialogs hid theirs and the windows with a list wore the
-Dashboard's. The live re-check of the v0.6.20 final (2026-11-01) found both kinds side by side and the owner chose one:
+Dashboard's. The live re-check of the v0.6.20 final (2026-11-01) found both kinds side by side and the maintainer chose one:
 "앱 안에서 새로 창을 띄울 때 아이콘이 없는게 더 나은 거 같아" - a dialog, picker, statement or confirmation has no icon at all.
 Only the Dashboard's main window keeps its icon (and the tray icon, the drawn menu and the popup are other things).
 

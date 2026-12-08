@@ -6,7 +6,7 @@
     python profile_scan.py --self-test      plant every case below in memory; exit 1 if one is judged wrongly
 
 One allowance, and only one: the publisher's GitHub handle `songyb111-gachon`, which the binaries carry as their
-publisher and which is public by the owner's choice (the release's own privacy scan, car-release's privacy_scan.py, allows
+publisher and which is public by the maintainer's choice (the release's own privacy scan, car-release's privacy_scan.py, allows
 the handle the same way). A needle found inside an occurrence of that literal handle (UTF-8 or UTF-16LE, ASCII case
 ignored) does not count; the same needle anywhere else - `C:\\Users\\<name>\\`, the name alone, the handle's first part
 without the rest - still does. Stdlib only.

@@ -1,8 +1,8 @@
-"""The drawn tray-icon menu has no bright edge round it (v0.6.20 final, the owner's word of 2026-11-01).
+"""The drawn tray-icon menu has no bright edge round it (v0.6.20 final, the maintainer's word of 2026-11-01).
 
 The menu is the product's neumorphic card, but the raised look's lit edge does not belong round a menu: in light the
 card's highlight - a white glow up and to the left, `shadow_light` - made a bright halo round it, and in dark the card's
-one-pixel top light lay inside its border (the owner: "트레이 우클릭했을 때 뜨는거 ... 가장자리를 밝게 하는 것이 남아있더라.
+one-pixel top light lay inside its border (the maintainer: "트레이 우클릭했을 때 뜨는거 ... 가장자리를 밝게 하는 것이 남아있더라.
 없어야 하는 부분인데"). Its drop shadow, ground, hairline, items and the item in hand stay as they were, in both themes, in both
 designs, and mirrored in the right-to-left languages. The popup and the window's cards keep their lit edges: only the menu asks the
 renderer for none (`_lift(..., lights=False)`, no `_inner`).
@@ -62,7 +62,7 @@ class NoGlowTests(unittest.TestCase):
 
     def test_round_the_card_nothing_is_drawn_neither_a_glow_nor_a_shadow(self):
         """Fails with the drop shadow put back: light's shadow colour, a pale blue-grey, shone round the menu as a halo on
-        a dark taskbar (the owner's look of 2026-11-02, after the highlight had gone)."""
+        a dark taskbar (the maintainer's look of 2026-11-02, after the highlight had gone)."""
         for theme in ("light", "dark"):
             for locale in LOCALES:
                 with self.subTest(theme=theme, locale=locale):

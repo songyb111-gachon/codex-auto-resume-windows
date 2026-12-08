@@ -1,7 +1,7 @@
 """Turning capabilities on and off: only the Dashboard turns one on, anything turns one off,
 shadow never promotes itself, a policy only reads one down, and the tripwires.
 
-And the owner's rule of 2026-09-26, which replaced decision C7: a failed measurement, a low
+And the maintainer's rule of 2026-09-26, which replaced decision C7: a failed measurement, a low
 compatibility grade or a route never measured is a warning the person confirms, never a refusal;
 only the three policy keys refuse; a tripwire still turns a capability off; and whatever turned
 it off, it can always be turned on again.

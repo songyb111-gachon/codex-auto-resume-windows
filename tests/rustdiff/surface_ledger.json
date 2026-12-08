@@ -229,7 +229,7 @@
    "note": "ui2: the two counting tests stand in for Renderer._scene_shape and _Painter._brush; the host draws the scene and planproxy._tell_scene calls their stand-ins once a piece (ScenePieces) and once a brush (SceneBrushes, S6.3e's seams), so their counts are the C#'s; mutations everyspeck and brushagain turn them red"
   },
   "test_day_wide_cards.py": {
-   "holds": "v0.6.24-beta.3: the day spread wide (W2, the owner's pick of 2026-11-17) on the surfaces the tray draws.",
+   "holds": "v0.6.24-beta.3: the day spread wide (W2, the maintainer's pick of 2026-11-17) on the surfaces the tray draws.",
    "tests": 9,
    "ui_tests": 9,
    "unaffected": 0,
@@ -530,7 +530,7 @@
    ]
   },
   "test_gui_v0623_days.py": {
-   "holds": "v0.6.23: the days with a look of their own, and the egg on the version (both only by the owner's word).",
+   "holds": "v0.6.23: the days with a look of their own, and the egg on the version (both only by the maintainer's word).",
    "tests": 59,
    "ui_tests": 31,
    "unaffected": 28,
@@ -584,7 +584,7 @@
    "note": "Seat ui4: the ordinary icon killed by `flicker` (a raster not the same from one making to the next), the flat disc twinned over SurfaceDays.SceneFrame (PlanProbe `scene_frame`, `scenelit`)."
   },
   "test_gui_v0623_surfaces.py": {
-   "holds": "v0.6.23: the special days on the other surfaces (by the owner's word). Nothing here reads today's date.",
+   "holds": "v0.6.23: the special days on the other surfaces (by the maintainer's word). Nothing here reads today's date.",
    "tests": 32,
    "ui_tests": 12,
    "unaffected": 20,
@@ -784,7 +784,7 @@
    ]
   },
   "test_motion_card_strip.py": {
-   "holds": "The notification card's motion picture stands on the right end of a taskbar (v0.6.24, the owner's wish of 2026-11-19).",
+   "holds": "The notification card's motion picture stands on the right end of a taskbar (v0.6.24, the maintainer's wish of 2026-11-19).",
    "tests": 10,
    "ui_tests": 4,
    "unaffected": 6,
@@ -877,7 +877,7 @@
    "note": "ui3: PopupDrawnTests' glide is PopupMotion's (fails glide); PopupPlanTests' two timer tests hold the committed plans to the host's FrameMs and GlideFrameMs (PlanProbe constant; fail constant or constantdown)"
   },
   "test_motion_tray_story.py": {
-   "holds": "The tray popup's motion picture shows where to click (v0.6.24, the owner's option A of 2026-11-17).",
+   "holds": "The tray popup's motion picture shows where to click (v0.6.24, the maintainer's option A of 2026-11-17).",
    "tests": 24,
    "ui_tests": 4,
    "unaffected": 20,
@@ -1244,7 +1244,7 @@
    "note": "ui3: TextSizeTests' two lay out through the plan proxy (layout_kept: PopupLayout and CardPlan over the test's measure); fail drop and spill/textshort"
   },
   "test_popup_card_still.py": {
-   "holds": "v0.6.24 (O14 amended by the owner, 2026-11-15): the popup is its card - drawn alone, and its still.",
+   "holds": "v0.6.24 (O14 amended by the maintainer, 2026-11-15): the popup is its card - drawn alone, and its still.",
    "tests": 14,
    "ui_tests": 14,
    "unaffected": 0,
@@ -1293,7 +1293,7 @@
    "note": "ShadowLayerTests' two run on the shim through the plan proxy (S6.4f3: the host's CardLayers.Shade); test_host_popup_card_still.py's ShadowLayerOnHostTests hold the same two rules on the probe (S6.4d4) ui3: AloneTests and StillTests draw with a test's own popup.Renderer() (HostRenderer) and layers.card_still (SurfaceLayers.CardStill); each fails one of alpha, holes, ink, stillink, stillsize, halohole"
   },
   "test_popup_card_window.py": {
-   "holds": "v0.6.24 (O14 amended by the owner, 2026-11-15): the popup's window IS its card.",
+   "holds": "v0.6.24 (O14 amended by the maintainer, 2026-11-15): the popup's window IS its card.",
    "tests": 11,
    "ui_tests": 11,
    "unaffected": 0,
@@ -1482,7 +1482,7 @@
    "note": "ui3: Windows' own row menu runs in popup_steps through SurfaceScreen (TrackPopupMenu answered by the test's user32) and HostPopup makes each call of it (fail trackagain, trackzero)"
   },
   "test_popup_row_menu_parity.py": {
-   "holds": "The popup's waiting-task menu offers what the Dashboard's Pending menu offers (v0.6.23; the owner, 2026-11-11:",
+   "holds": "The popup's waiting-task menu offers what the Dashboard's Pending menu offers (v0.6.23; the maintainer, 2026-11-11:",
    "tests": 17,
    "ui_tests": 16,
    "unaffected": 1,
@@ -1932,7 +1932,7 @@
    "port": []
   },
   "test_status_light_states.py": {
-   "holds": "v0.6.20 (the owner's report of 2026-10-26): every state its matching light, on every surface that shows one.",
+   "holds": "v0.6.20 (the maintainer's report of 2026-10-26): every state its matching light, on every surface that shows one.",
    "tests": 14,
    "ui_tests": 9,
    "unaffected": 5,
@@ -2437,7 +2437,7 @@
    ]
   },
   "test_tray_menu_no_glow.py": {
-   "holds": "The drawn tray-icon menu has no bright edge round it (v0.6.20 final, the owner's word of 2026-11-01).",
+   "holds": "The drawn tray-icon menu has no bright edge round it (v0.6.20 final, the maintainer's word of 2026-11-01).",
    "tests": 5,
    "ui_tests": 5,
    "unaffected": 0,
@@ -2472,7 +2472,7 @@
    "note": "ui2: a test's own MenuRenderer() is planproxy's HostMenuRenderer (SurfaceRenderer.MenuLayout/DrawMenu); mutations alpha (round the card, no depth) and ink (dark top row, the rest) turn the four red; the source rule's twin scans DrawMenu and Lift"
   },
   "test_tray_open_popup.py": {
-   "holds": "The icon's right-click menu offers Open the popup (v0.6.23; the owner, 2026-11-11: \"트레이에서 아이콘 우클릭시 메뉴에 팝업",
+   "holds": "The icon's right-click menu offers Open the popup (v0.6.23; the maintainer, 2026-11-11: \"트레이에서 아이콘 우클릭시 메뉴에 팝업",
    "tests": 13,
    "ui_tests": 13,
    "unaffected": 0,
@@ -3074,7 +3074,7 @@
    ]
   },
   "test_tray_tipcard.py": {
-   "holds": "The icon's own tooltip card (v0.6.24, surface D, the owner's option 2): what it says, where it goes, how it is drawn.",
+   "holds": "The icon's own tooltip card (v0.6.24, surface D, the maintainer's option 2): what it says, where it goes, how it is drawn.",
    "tests": 33,
    "ui_tests": 33,
    "unaffected": 0,

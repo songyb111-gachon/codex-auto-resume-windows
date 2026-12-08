@@ -1,6 +1,6 @@
 """Bring dev to main without its Korean documents, and main back to dev without losing them.
 
-The owner's rule (2026-09-25): **dev** holds every document in both languages - `X.md` and its
+The maintainer's rule (2026-09-25): **dev** holds every document in both languages - `X.md` and its
 Korean sibling `X.ko.md`, written and reviewed in the same commit - and **main**, the
 repository's front page, the plugin's install route and the branch releases are tagged on, is
 English only. The generated `ko` branch is built from main's code and the Korean sources of the

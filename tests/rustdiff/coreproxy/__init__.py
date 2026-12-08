@@ -1,5 +1,5 @@
 """CODEX_AR_CORE=rust for the core's own modules (seat coreproxy-store, TESTS-RUST-DESIGN sections 3.2, 5 Stage 2, 8 rows
-3a-3d; owner 2026-12-06 "테스트도 러스트 위주로", T3/T4): the Python-only tests reach the Rust core UNEDITED. As a module
+3a-3d; maintainer 2026-12-06 "테스트도 러스트 위주로", T3/T4): the Python-only tests reach the Rust core UNEDITED. As a module
 table.py names loads, each name its row forwards is replaced by this package's forwarder, which answers through one
 `car-harness serve` (rust/crates/car-harness/src/lib.rs `coreproxy`) - the advanced proxy's way (advproxy/), for core.
 

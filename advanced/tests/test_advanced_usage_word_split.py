@@ -1,6 +1,6 @@
-"""Which advanced surfaces say what is LEFT of a usage window, and which say what is USED (the owner, 2026-11-18).
+"""Which advanced surfaces say what is LEFT of a usage window, and which say what is USED (the maintainer, 2026-11-18).
 
-The owner first asked for what is left everywhere ("다 바꾸자"), then drew the line: a place for an at-a-glance "may I
+The maintainer first asked for what is left everywhere ("다 바꾸자"), then drew the line: a place for an at-a-glance "may I
 keep going?" says what is left; a place about pace, history, diagnosis or the limits a person sets says what is used.
 Here, in every language the advanced catalogs carry:
 

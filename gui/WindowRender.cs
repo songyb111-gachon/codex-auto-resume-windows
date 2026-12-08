@@ -267,7 +267,7 @@ namespace CodexAutoResume
         /// v0.6.20: the scale the job's pictures are drawn at. A job naming `scale` (build/make_screenshots.py PINNED_SCALE,
         /// 1.5) is drawn at that scale and at Windows' plain text size, whatever display this machine has: the window drawn
         /// at another monitor's scale as it is on a monitor of that scale (AdoptDisplayScale, its fonts at FontFactor and
-        /// Control.DefaultFont with them), so a picture is the same on a laptop at 200 % and on a monitor at 150 % (the owner,
+        /// Control.DefaultFont with them), so a picture is the same on a laptop at 200 % and on a monitor at 150 % (the maintainer,
         /// 2026-10-30). A job without one is drawn at this machine's scale and text size, as before.
         private static void AdoptRenderScale(Dictionary<string, object> job)
         {
@@ -926,7 +926,7 @@ namespace CodexAutoResume
         }
 
         /// A list's own scroll bars, which its clip hides on screen, are drawn whole by DrawToBitmap - over the soft bar
-        /// beside them (the owner, 2026-10-26: "고급판 캡처에서는 우리의 스크롤이 적용이 안 되네"). Each showing list's
+        /// beside them (the maintainer, 2026-10-26: "고급판 캡처에서는 우리의 스크롤이 적용이 안 되네"). Each showing list's
         /// gutters are painted again on top, as far as the window shows that list, as the screen draws them.
         private void PaintListGutters(Bitmap picture)
         {
@@ -1474,7 +1474,7 @@ namespace CodexAutoResume
             return (ink * alpha + under * (255 - alpha) + 127) / 255;
         }
 
-        /// v0.6.24 final (the owner, 2026-11-20): whether a dialog in a picture has its own outer corner, as every dialog the
+        /// v0.6.24 final (the maintainer, 2026-11-20): whether a dialog in a picture has its own outer corner, as every dialog the
         /// Dashboard opens has on the screen (SoftDialog.BuildTitle, ChromeHost.OwnCorner): while the switch is on
         /// (Brand.WindowSquircle) and outside High Contrast, where WindowShape.Wanted gives Windows' corner. The rest of what
         /// Wanted asks - Windows 11, composition, not a remote session - is the machine's, never a picture's.

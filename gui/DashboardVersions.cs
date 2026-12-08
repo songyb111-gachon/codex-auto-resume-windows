@@ -494,7 +494,7 @@ namespace CodexAutoResume
         /// before it reaches the command line, its edition, and -Force exactly when the row is older or of the other
         /// edition, which the bootstrap requires then and refuses otherwise.
         ///
-        /// v0.6.18 acceptance (the owner): in the installer window, as an update runs (InstallUpdate) - the download's
+        /// v0.6.18 acceptance (the maintainer): in the installer window, as an update runs (InstallUpdate) - the download's
         /// share and the steps on the bar from the lines as they come (Heard, with the progress lines asked for), then the
         /// finished page with its exit code (PickCode) and the log - headed as an install of another version
         /// (InstallerFlow.Another), never as an update. The bootstrap prints no notes for a pick (-AskFirst is the

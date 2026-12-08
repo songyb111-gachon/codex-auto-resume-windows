@@ -1,6 +1,6 @@
 """The advanced edition's Korean catalog calls the watcher what the product's catalog calls it (v0.6.18).
 
-The owner's rule: the product's catalogs say 워처 for the watcher (src/codex_auto_resume/locales/ko.json), and the
+The maintainer's rule: the product's catalogs say 워처 for the watcher (src/codex_auto_resume/locales/ko.json), and the
 advanced catalog is the product's too - a person reads its statements beside the window's words. The Korean documents
 keep 감시기, and are not held here.
 

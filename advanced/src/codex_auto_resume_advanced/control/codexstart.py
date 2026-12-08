@@ -20,7 +20,7 @@ and reads back the created watcher's pid. Every process in the chain is windowle
 under CREATE_NO_WINDOW, the create carries ShowWindow = 0, and the launcher is pythonw.exe.
 
 The live proof - that the created watcher shows the same pid, stands outside any job and is at
-Medium integrity after Codex closes - is measurement MW (measure.py), which the owner runs by
+Medium integrity after Codex closes - is measurement MW (measure.py), which the maintainer runs by
 hand on a real machine. Nothing here runs in a test: the tests give the capability a fake `pwsh`
 runner, so no test starts a real process or reaches WMI.
 """
@@ -77,7 +77,7 @@ class StartWithCodex:
 
         `running` changed nothing and comes many times a day - Codex starts four servers in a second, each a process of
         its own: it is counted by the day (the sampler) and leaves no journal line, neither its own nor the `acted`
-        written for the route named. On the owner's PC the two were 2,840 of 4,029 rows, and the 5,000-row bound would
+        written for the route named. On the maintainer's PC the two were 2,840 of 4,029 rows, and the 5,000-row bound would
         have cut arming and trip history near 50 days instead of the promised 90 (v0.6.23)."""
         try:
             acted, self._acted = self._acted, None

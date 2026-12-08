@@ -172,7 +172,7 @@ class SpendTests(CreditCase):
         self.assertEqual((self.found(plug, rule)["state"], self.found(plug, rule)["base"]), (RuleState.COUNTING, 1))
 
     def test_with_no_recovery_waiting_nothing_is_spent(self):
-        """The owner's rule: the chosen limit filling with nothing waiting spends nothing."""
+        """The maintainer's rule: the chosen limit filling with nothing waiting spends nothing."""
         plug = self.armed()
         rule = self.rule(plug)
         self.fill(plug)
@@ -276,7 +276,7 @@ class SpendTests(CreditCase):
         self.assertEqual(len(self.codex.consumed()), 1)
 
     def test_use_now_spends_nothing_while_no_recovery_waits_and_one_once_a_recovery_does(self):
-        """The owner's rule holds for a click too: no credit is used unless a recovery is waiting for usage."""
+        """The maintainer's rule holds for a click too: no credit is used unless a recovery is waiting for usage."""
         from codex_auto_resume_advanced.control import resets
         plug = self.armed()
         self.rule(plug)

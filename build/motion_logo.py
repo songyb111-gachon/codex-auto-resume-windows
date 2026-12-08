@@ -6,7 +6,7 @@ monitoring breaths (make_social.watching_loop_ms), the head breathing toward the
 sweeping clockwise along the stroke and back (ui.tray.icon_turn, at full colour). The tray draws that curve at the
 steps its timer and explorer.exe can afford (ICON_MOTION breathe_frame_ms, 156 ms); the README's logo is not the tray,
 so here the same curve is sampled every `step_ms` (25 ms: forty frames a second), its head at the exact angle and
-tint for that moment - the same curve, only denser, and nothing it does not do (the owner, 2026-10-18: "이제 아이콘도
+tint for that moment - the same curve, only denser, and nothing it does not do (the maintainer, 2026-10-18: "이제 아이콘도
 부드럽게 움직여?").
 
 Every pixel is the logo's own rasteriser: each frame is the static logo (brand.icon_render, with assets/make_icon.py's

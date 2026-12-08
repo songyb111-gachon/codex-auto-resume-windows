@@ -71,7 +71,7 @@ class Point(StrEnum):
     their conversations, checked before core takes it (Guarded.power). Core decides from the word as it decides from
     its own batch; an arming without `tasks` - every one the standard edition makes - never asks.
 
-    P22 (v0.6.22, the owner's word of 2026-11-06) is asked once a tick while recovery is paused, and only then - instead of
+    P22 (v0.6.22, the maintainer's word of 2026-11-06) is asked once a tick while recovery is paused, and only then - instead of
     every other point, which a paused tick asks nothing. It is for a resident process a capability keeps beside the watcher
     that sends nothing to Codex (the advanced edition's courier: a status server, a Telegram reader), so that a pause made
     from outside the PC can be lifted from there after the watcher restarted. A capability says so by answering at P22

@@ -68,7 +68,7 @@ DEFAULT_STOP_WORDS = 95
 STOP_WORDS_OPTIONS = {FIVE_HOUR: OptionKey.STOP_WORDS_FIVE_HOUR, WEEKLY: OptionKey.STOP_WORDS_WEEKLY}
 # (g): the continuation after the reset (engine/usagestop.py says it for a conversation it stopped).
 AFTER_RESET_KEY = "continue.after_reset"
-# (e): each window acted on or not - from v0.6.16 final each capability's own pair (the owner's request of 2026-10-18):
+# (e): each window acted on or not - from v0.6.16 final each capability's own pair (the maintainer's request of 2026-10-18):
 # the meter's decides its warnings, the wrap-up's its messages, the stop's what it holds and stops. Until then the
 # meter's pair decided for all three; state/session.py carries a window switched off there over to the other two once.
 WINDOW_OPTIONS = {FIVE_HOUR: OptionKey.WINDOW_FIVE_HOUR, WEEKLY: OptionKey.WINDOW_WEEKLY}
@@ -250,7 +250,7 @@ class _Errand:
 
 
 # ---------------------------------------------------------------------------- the meter
-# v0.6.26 (the owner's logs, O1): why a look did not read, each a journal code of the meter's - the app closed (no process
+# v0.6.26 (the maintainer's logs, O1): why a look did not read, each a journal code of the meter's - the app closed (no process
 # of its package runs), the app running with no Codex server of the engine the watcher drives paired with it, or no
 # backend for that engine at all (its checks failed, or none was found).
 SKIP_CLOSED, SKIP_UNMATCHED, SKIP_NO_ENGINE = "app_closed", "unmatched", "no_engine"
@@ -305,7 +305,7 @@ class UsageMeter:
 
     def _running(self) -> bool:
         """Whether the Codex app runs now: the meter reads only then (core's pairing, through the backend). Where it does
-        not, `_why` says which of SKIPS stood in the way (v0.6.26, the owner's logs O1)."""
+        not, `_why` says which of SKIPS stood in the way (v0.6.26, the maintainer's logs O1)."""
         if self._app_running is not None:
             return self._app_running() is True
         try:
@@ -746,7 +746,7 @@ def touched(key) -> tuple:
 
 
 def order_problem(values, windows_=WINDOWS) -> tuple:
-    """Item (j) of the owner's additions, for each window: the warning at or below the wrap-up, and the wrap-up below the
+    """Item (j) of the maintainer's additions, for each window: the warning at or below the wrap-up, and the wrap-up below the
     stop the words ask for - else ("order", None); a forced stop below the words' stop only warns ("stop_before_words"),
     as it would cut Codex off before it stops itself - never refuses. `values` is {capability: its options} as they
     would be, `windows_` the windows looked at - a change, only those it touches (`touched`), so a value an older

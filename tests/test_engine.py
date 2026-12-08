@@ -1114,7 +1114,7 @@ class OutcomeTests(EngineCase):
         self.running()
         self.h.home.add_turn(T1)
         self.h.tick(advance=1)
-        # The turn made progress: recovered, through turn_completed (owner amended E6, 2026-10-21).
+        # The turn made progress: recovered, through turn_completed (maintainer amended E6, 2026-10-21).
         self.assertEqual(self.h.record()["state"], "turn_completed")
         self.h.tick(advance=1)
         row = self.h.record()
@@ -1212,7 +1212,7 @@ class OutcomeTests(EngineCase):
         self.assertEqual(self.h.records()[0]["state"], "turn_completed")
         self.h.tick(advance=1)
         first, second = self.h.records()
-        # It made progress before it was cut off: recovered (owner amended E6, 2026-10-21).
+        # It made progress before it was cut off: recovered (maintainer amended E6, 2026-10-21).
         self.assertEqual(first["state"], "recovered")
         self.assertEqual(first["last_error"], "progress_then_turn_cut_off")
         self.assertIsNone(second["parent_interruption_id"], "the user's turn is not our continuation")

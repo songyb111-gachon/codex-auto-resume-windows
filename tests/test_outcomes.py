@@ -192,7 +192,7 @@ class T13OutcomeRulesTests(Base):
         """Codex only updates the running turn's row, so a later finished turn means
         ours can never finish, without waiting for the deadline. Ours made progress, so
         it is judged as a failed turn with progress is: `recovered(progress_then_turn_cut_off)`,
-        through turn_completed (owner amended E6, 2026-10-21)."""
+        through turn_completed (maintainer amended E6, 2026-10-21)."""
         w = self.world()
         w.enable()
         thread, key, turn = w.started()
@@ -477,7 +477,7 @@ class T17StuckObservingTests(Base):
         self.assertEqual(w.get(first)["state"], "turn_started")
         w.fail(thread)
         w.tick(1)
-        # Ours made progress before it was cut off: recovered, through turn_completed (owner amended E6, 2026-10-21).
+        # Ours made progress before it was cut off: recovered, through turn_completed (maintainer amended E6, 2026-10-21).
         self.assertEqual(w.get(first)["state"], "turn_completed")
         w.tick(1)
         self.assertEqual((w.get(first)["state"], w.get(first)["last_error"]),
@@ -559,7 +559,7 @@ class T18ChainTests(ChainBase):
 
     def test_T18_a_usage_chain_stops_at_the_chain_cap_whatever_the_attempt_budget(self):
         """A usage limit does not spend recovery attempts, so only the chain cap bounds
-        a plan condition that makes every continuation fail at once. Amended by the owner on
+        a plan condition that makes every continuation fail at once. Amended by the maintainer on
         2026-12-05 (issue #73): a usage limit after a turn that made progress spends no
         continuation, so the turns here make none - a continuation that fails at once - and
         the no-progress budget is set past the cap."""

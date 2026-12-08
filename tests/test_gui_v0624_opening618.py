@@ -1,11 +1,11 @@
-r"""v0.6.24: the Dashboard opens 1000 by 618 (the owner's decision of 2026-11-18, from real renders).
+r"""v0.6.24: the Dashboard opens 1000 by 618 (the maintainer's decision of 2026-11-18, from real renders).
 
-The owner found beta.2's 1000 by 588 too short. They compared real renders at 588, 612, 625 and 645, and at 612, 615, 618,
+The maintainer found beta.2's 1000 by 588 too short. They compared real renders at 588, 612, 625 and 645, and at 612, 615, 618,
 621 and 625 with the Overview's cards not growing, and chose 618: "better not to grow the cards". So:
 
 - the window opens 1000 by 618 at text size 1 (SettingsForm.OpeningHeight);
 - the Overview's cards keep their comfortable height: OverviewComfort is still Brand.SpaceXl and FitOverview is the rule
-  it was, so under the last row the Overview has a little more than its own padding - the owner's choice, not a defect;
+  it was, so under the last row the Overview has a little more than its own padding - the maintainer's choice, not a defect;
 - the layout audit holds that band to the decision without going blind (WindowAudit.OpeningBandMax: the 30 px the
   opening height adds to beta.2's 588 and 6 for a short font, plus BandTolerance): the Overview as FitOverview lays it
   out at the opening size is quiet in every state and at every scaling; a band up to the limit is quiet and one a pixel
@@ -178,7 +178,7 @@ class OpeningBandTests(unittest.TestCase):
         self.assertEqual(said["tolerance"], 3)
 
     def test_the_overviews_cards_keep_their_comfortable_height(self):
-        """The owner's choice: not growing the cards. The rule is the one the window has had since v0.6.5."""
+        """The maintainer's choice: not growing the cards. The rule is the one the window has had since v0.6.5."""
         pages = guiscan.read("gui/DashboardPages.cs")
         self.assertIn("internal const int OverviewComfort = Brand.SpaceXl;", pages)
         self.assertEqual(self.answer["constants"]["comfort"], 24)

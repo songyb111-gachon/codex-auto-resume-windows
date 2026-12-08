@@ -482,7 +482,7 @@ def first_difference(expected, actual, path=""):
     return None if expected == actual else (path, expected, actual)
 
 
-# Issue #73 (owner, 2026-12-05, both editions): a usage limit that ends a turn after it made progress spends no link of its
+# Issue #73 (maintainer, 2026-12-05, both editions): a usage limit that ends a turn after it made progress spends no link of its
 # chain, so where the reference's claim of such a record counts one more `chain_continuations` the rest of a trace is
 # equal. A trace that differs in that one column of the interruptions table and nowhere else is held to intended.json
 # (case "<scenario>: chain_continuations", entry NU73-chain-usage-progress), each side's column given step by step.

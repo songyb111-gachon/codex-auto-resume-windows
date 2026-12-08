@@ -1,4 +1,4 @@
-"""Seat auditleft: what seat audit0 left of the owner's audit answers O4, O1 and O2 (DECISIONS.md "Audit draft answers and
+"""Seat auditleft: what seat audit0 left of the maintainer's audit answers O4, O1 and O2 (DECISIONS.md "Audit draft answers and
 the private release run"), each shown on both sides as an INTENDED case of intended.json.
 
 * O4WordsDiff - the bridge's `strings` in every shipped language: Rust's catalog is v0.6.26's with one key more,

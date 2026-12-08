@@ -1,4 +1,4 @@
-"""Re-diff the Advanced page's files on Rust (seat page, owner Q3 (c)) against a tag: the final's one command for them.
+"""Re-diff the Advanced page's files on Rust (seat page, maintainer Q3 (c)) against a tag: the final's one command for them.
 
     python -X utf8 tests/rustdiff/rediff_page.py --reference v0.6.26 [--build] [--debug] [FILE ...]
 

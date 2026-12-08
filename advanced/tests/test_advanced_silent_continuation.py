@@ -95,7 +95,7 @@ class TripTests(TakingCase):
         return plug
 
     def test_it_may_be_kept_on_and_is_listed_beside_marker_free_continuation(self):
-        """The owner's word of 2026-10-24 (v0.6.19-beta.3): Keep on is offered for it. Fails with Keep on refused for it
+        """The maintainer's word of 2026-10-24 (v0.6.19-beta.3): Keep on is offered for it. Fails with Keep on refused for it
         again. DECISIONS Q12: beside the other continuation that goes without a marker."""
         plug = self.kept(self.on())
         self.assertTrue(plug.runtime.state.arming()[self.cap]["keep_on"])

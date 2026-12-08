@@ -31,7 +31,7 @@ import time
 from codex_auto_resume import config
 
 # How many pictures a message holds, and how large one may be.
-# v0.6.22 (the owner's 2026-11-08): ten and 20 MB, from four and 5 MB - design-time bounds no measurement stood behind;
+# v0.6.22 (the maintainer's 2026-11-08): ten and 20 MB, from four and 5 MB - design-time bounds no measurement stood behind;
 # MIMG's probe sends exactly these, so the measurement proves what the product allows.
 MOST_IMAGES = 10
 MOST_BYTES = 20 * 1024 * 1024

@@ -1,4 +1,4 @@
-"""audit4 B3 (the owner's answer of 2026-11-23, "carry it at the stop's own turn"): with usage_pause and reset_message both
+"""audit4 B3 (the maintainer's answer of 2026-11-23, "carry it at the stop's own turn"): with usage_pause and reset_message both
 on, a reset message written for the OTHER window than the one the forced stop stopped at is carried by the stop's own
 turn after its reset too - never queued into the queue the stop paused.
 

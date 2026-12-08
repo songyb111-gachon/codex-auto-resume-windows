@@ -1,4 +1,4 @@
-r"""The largest page of releases GitHub can send is read (the owner, 2026-11-23, v0.6.26).
+r"""The largest page of releases GitHub can send is read (the maintainer, 2026-11-23, v0.6.26).
 
 "지금 앱이 릴리즈 페이지 용량이 커지면 못 읽는거 용량 한도 늘리자": the bootstraps up to v0.6.25 refuse a page of the
 list of releases over $ReleasesMaxChars (2 MiB to v0.6.22, 8 MiB from v0.6.23), and a growing list or long release

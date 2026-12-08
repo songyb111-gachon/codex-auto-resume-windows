@@ -14,7 +14,7 @@ and the card reads `switch` (waiting, then the outcome word) with `advanced-acco
 read. One at a time per installation. Refused off or watched (NOT_ON), before MAL passed (SWITCH_UNMEASURED) and while
 one waits (SWITCH_RUNNING). Each is counted in the journal: asked, then signed in, not signed in, or failed.
 
-v0.6.20 final (the owner, 2026-11-01: ask, then restart): the running Codex app does not follow a sign-in made with
+v0.6.20 final (the maintainer, 2026-11-01: ask, then restart): the running Codex app does not follow a sign-in made with
 `codex login` until it is restarted (MAL failed partial; plans/measure-20261101b-result.md). So a switch that signed in
 leaves the card asking "Restart Codex now so it uses the new account?" (`restart` ASK). `advanced-account-restart` is the
 answer: {"now": false} is Not now (NOT_NOW: the card says Codex needs a restart, and still offers it); {"now": true}

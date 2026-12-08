@@ -8,7 +8,7 @@ tool reaches any of them. A prompt is added only while prompt_queue stands on an
 checked as core checks a message of a person's (continuation.validate_prompt: no empty text, no marker, no shipped
 template), at most 2,000 characters unless Longer messages stands on; fifty waiting in all and twenty to a
 conversation (state/prompts.py). Cancel takes the words at once - or, for one Codex already holds in its queue, asks
-core to take it back out (the owner's answer of 2026-10-09), which says on its row when Codex will not; one being
+core to take it back out (the maintainer's answer of 2026-10-09), which says on its row when Codex will not; one being
 sent, Cancel no longer reaches. Delete completed takes off the list only the finished prompts it is named that are still
 completed work (state/prompts.COMPLETED), and says how many it deleted and how many it kept because they changed;
 nothing of Codex's and no row the caps count is ever touched.

@@ -15,7 +15,7 @@ turned off, so turning one off ends its role within seconds and turning all off 
 Watched, the errand is only journalled and never run (runtime.tick): nothing is started. Off, nothing is asked. So
 while it is off there is no process, no socket and no thread.
 
-Paused, core asks P8 nothing - but it asks P22, and both answer there (v0.6.22, the owner's word of 2026-11-06): they
+Paused, core asks P8 nothing - but it asks P22, and both answer there (v0.6.22, the maintainer's word of 2026-11-06): they
 declare they send nothing to Codex, so the resident is started while paused too, after a watcher restart included, and
 Telegram's /recovery-on can still arrive. The same errand, under the same cap.
 

@@ -173,7 +173,7 @@ class SourceTests(unittest.TestCase):
         # (Integration 12): the host shell's two receivers (car_start's reply, a pump event) placed in LOCAL, for the same
         # reason; tests/golden/bridge is still 0622dbeb3's. From 5b583edb0 (beta.2, NU5): one KNOWN_DRIFT field, the
         # unknown-label sentence the status reply carries only while the self-check names one. From 33434e951 (O4, the
-        # owner's audit answers): strings.json carries the power card's no_power_action line, an intended difference
+        # maintainer's audit answers): strings.json carries the power card's no_power_action line, an intended difference
         # (tests/tag_amendments.json, decision audit-O); every other bridge golden is still 0622dbeb3's.
         for base, paths in (("5b583edb0", ["tests/test_consumer_fields.py"]), ("33434e951", ["tests/golden/bridge"])):
             done = subprocess.run(["git", "diff", "--quiet", base, "--", *paths], cwd=ROOT, capture_output=True,

@@ -1,5 +1,5 @@
 r"""v0.6.24: six presses on the version's pill on a special day play that day's own egg in place of the three ordinary ones
-(the owner, 2026-11-17/18, the Special board, as proposed): fireworks and stars on the new year, the swinging pouch and its
+(the maintainer, 2026-11-17/18, the Special board, as proposed): fireworks and stars on the new year, the swinging pouch and its
 coins on seollal, the candle and confetti on the birthday, the rising full moon on chuseok, heavy snow and the tree's lights
 at Christmas - each with its sentence. The one-at-a-time rules stay as they are (a6646ebbe): the first press of a run plays
 the one-press egg, presses 2 to 5 nothing, the sixth clears it and plays the special one, presses during it are ignored. On

@@ -1,4 +1,4 @@
-"""v0.6.20 (the owner's report of 2026-10-26): every state its matching light, on every surface that shows one.
+"""v0.6.20 (the maintainer's report of 2026-10-26): every state its matching light, on every surface that shows one.
 
 The map is outputs/plans/v0620-status-light-map.md. This module holds what that audit changed, surface by surface:
 

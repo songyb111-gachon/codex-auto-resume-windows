@@ -1,7 +1,7 @@
 // Codex Auto Resume - a text box's right-click menu, in the window's own material (v0.6.24).
 //
 // Until v0.6.24 a right-click in a text box opened Windows' own edit menu: a square grey Win32 menu over a window whose
-// every other menu is a card (SoftMenu, gui/SoftMenu.cs). The owner asked for ours (2026-11-13), keeping Windows' words.
+// every other menu is a card (SoftMenu, gui/SoftMenu.cs). The maintainer asked for ours (2026-11-13), keeping Windows' words.
 // Every editable box of both editions is a SoftTextArea's Box or the edit part of a SoftNumber (gui/SoftFields.cs), and
 // both hand it to EditMenu.Attach: a small NativeWindow on the box's handle takes WM_CONTEXTMENU and does not pass it
 // on, so Windows' menu never opens, and opens a SoftMenu with the six items Windows' menu has, in its order - Undo |
@@ -14,7 +14,7 @@
 // words stand in. Each item does what Windows' does: the edit control's own message, sent to the box, so its undo,
 // its limits and TextChanged behave as typing does; and each is usable when Windows' is (States).
 //
-// Dropped on purpose (owner): right-to-left reading order, Unicode control characters, IME reconversion.
+// Dropped on purpose (maintainer): right-to-left reading order, Unicode control characters, IME reconversion.
 
 using System;
 using System.Drawing;

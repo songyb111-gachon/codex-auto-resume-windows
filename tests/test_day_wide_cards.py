@@ -1,4 +1,4 @@
-r"""v0.6.24-beta.3: the day spread wide (W2, the owner's pick of 2026-11-17) on the surfaces the tray draws.
+r"""v0.6.24-beta.3: the day spread wide (W2, the maintainer's pick of 2026-11-17) on the surfaces the tray draws.
 
 On a special day the popup's header, the icon's own card (the hover card) and the notification card each take the day over
 their header past the words - its ground, its specks across all of it, its scene as tall as the band at the outer end - the

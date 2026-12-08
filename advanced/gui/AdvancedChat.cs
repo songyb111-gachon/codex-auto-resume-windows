@@ -3,7 +3,7 @@
 // Codex Auto Resume - chat with a conversation, on a Chat page of its own (v0.6.19).
 //
 // While Chat with a conversation in the Dashboard is on, a Chat tab sits right of the Advanced features tab (and only
-// then); it opens the Chat page, and is drawn as the chosen tab while that page is on screen (the owner's decision of
+// then); it opens the Chat page, and is drawn as the chosen tab while that page is on screen (the maintainer's decision of
 // 2026-10-24: until then it jumped to the Advanced features page's chat card and never marked itself). The capability's
 // card on the Advanced features page keeps its switch, its limits and its statement, and a button that opens the
 // chat. On the Chat page, a card: the conversation picked from
@@ -166,7 +166,7 @@ namespace CodexAutoResume
             {
                 Control page = ChatPageBuilt();
                 // The save bar is Settings' alone, as ShowPage sets it (Dashboard.cs): hidden before the page is laid out, so the
-                // page has the room - after Settings it stood empty at the window's foot here (the owner, 2026-11-18).
+                // page has the room - after Settings it stood empty at the window's foot here (the maintainer, 2026-11-18).
                 if (Soft.OwnVisible(footer)) footer.Visible = false;
                 pageHost.SuspendLayout();
                 foreach (Control other in pageHost.Controls)
@@ -549,7 +549,7 @@ namespace CodexAutoResume
             return flying ? Word("page.chat.sent", "Sent") : null;
         }
 
-        /// The Dashboard's header while a message is waiting to be delivered or on its way (the owner's report of
+        /// The Dashboard's header while a message is waiting to be delivered or on its way (the maintainer's report of
         /// 2026-10-26: a light that does not move while work runs reads as broken or idle): the working light the
         /// window already uses for work in progress - "checking", as the installer's - and the card's own word beside
         /// it. A watcher not known to be running (idle) or one that needs a person (attention) keeps its light: the

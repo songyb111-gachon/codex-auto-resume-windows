@@ -541,7 +541,7 @@ class ChoiceBridgeTests(ChoicesCase):
 
 class ShownOrderTests(SurfaceCase):
     """The shipped capabilities as advanced-list and the MCP list answer them, which the Advanced features page shows
-    row by row: in the owner's order (registry.SHOWN_ORDER, 2026-10-10), the compatibility report first - while the
+    row by row: in the maintainer's order (registry.SHOWN_ORDER, 2026-10-10), the compatibility report first - while the
     registry itself keeps the order in which they answer."""
 
     def setUp(self):
@@ -553,7 +553,7 @@ class ShownOrderTests(SurfaceCase):
     def test_the_list_answers_in_the_owner_s_order_the_report_first(self):
         """Fails with arming.listing walking the registry again: the report would be last."""
         listed = [item["id"] for item in self.bridge("advanced-list", {})["result"]["capabilities"]]
-        # v0.6.20: the owner's order in full - open_to_send, which waited in registry.WAITING for MOPEN, is offered -
+        # v0.6.20: the maintainer's order in full - open_to_send, which waited in registry.WAITING for MOPEN, is offered -
         # but for Continue inside the turn, still waiting hidden on MHK, M4 and M4B. (v0.6.22) The automatic account switch
         # waited hidden on MPROFILE and MSWAP; both passed on 2026-11-06, so it is offered too.
         shown = [capability for capability in registry.SHOWN_ORDER if capability in registry.REGISTRY.ids]

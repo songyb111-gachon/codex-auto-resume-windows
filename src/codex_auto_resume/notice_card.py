@@ -178,7 +178,7 @@ def layout(vm, scale, measure) -> dict:
         text((chip_rect[0] + chip_pad, chip_rect[1], chip_rect[2] - chip_pad, chip_rect[3]), "chip",
              vm["chip"], vm["chip_tone"], align="center")
     y += header_h + px(space["s"])
-    # A special day (W2, the owner's pick of 2026-11-17; vm["scene"], the icon's own look of the date): the header in the
+    # A special day (W2, the maintainer's pick of 2026-11-17; vm["scene"], the icon's own look of the date): the header in the
     # day past the product's name to the card's edge, as the popup's header has it (brand.day_band); the reason's chip
     # stands over it (the renderer draws it again over the day).
     if vm.get("scene"):

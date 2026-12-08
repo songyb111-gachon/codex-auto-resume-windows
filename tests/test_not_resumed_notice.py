@@ -1,6 +1,6 @@
 """A record born stopped although nothing gave up is said as that, never as "stopped trying".
 
-The owner's case (2026-10-22, plans/notif-check.md rank 1): our continuation was delivered and worked; a
+The maintainer's case (2026-10-22, plans/notif-check.md rank 1): our continuation was delivered and worked; a
 message the person had queued in the Codex app then entered that turn, so the person took the conversation
 over; the next usage limit's record was born `superseded (parent_handed_over)` - rightly, nothing is sent on
 top of the person's work - and was announced with the words of a recovery that ran out of retries

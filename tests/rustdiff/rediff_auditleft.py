@@ -1,4 +1,4 @@
-"""Re-diff seat auditleft against a tag: the owner's audit answers O4 (the power card's line and its words), O1 (an
+"""Re-diff seat auditleft against a tag: the maintainer's audit answers O4 (the power card's line and its words), O1 (an
 expired document's fail said so) and O2 (a failed pick over watcher-running 1).
 
     python -X utf8 tests/rustdiff/rediff_auditleft.py --reference v0.6.26

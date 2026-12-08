@@ -393,7 +393,7 @@ pub fn os_class(error: &std::io::Error) -> &'static str {
     }
 }
 
-/// O3 (the owner's answer of 2026-11-28, an intended difference from v0.6.26): one thing a probe's record must show
+/// O3 (the maintainer's answer of 2026-11-28, an intended difference from v0.6.26): one thing a probe's record must show
 /// before a person's PASS can complete it. The person confirms what the probe cannot see; a PASS never overrides what
 /// it saw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

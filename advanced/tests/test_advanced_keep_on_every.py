@@ -1,4 +1,4 @@
-"""Keep on is offered for every capability (the owner's word of 2026-10-24, v0.6.19-beta.3: "every capability may be
+"""Keep on is offered for every capability (the maintainer's word of 2026-10-24, v0.6.19-beta.3: "every capability may be
 kept on if the person wants"), and none is kept on unless the person chose it on that capability's card.
 
 Before, two capabilities (other_sessions, silent_continuation) carried `keepable=False` and Keep on was refused for them.

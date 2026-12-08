@@ -1,5 +1,5 @@
 //! `app\mcp\codex-auto-resume-mcp.exe`, the MCP launcher at the path `.mcp.json` and every registration names (D18,
-//! owner P6 Q4): it starts this installation's core as `codex-auto-resume.exe mcp --home <home>` and relays the three
+//! maintainer P6 Q4): it starts this installation's core as `codex-auto-resume.exe mcp --home <home>` and relays the three
 //! streams, as `gui/McpLauncher.cs` relayed them to Python. It ends when its input closes: the core's stdin is closed,
 //! the core ends at its EOF, and the launcher ends with the core's exit code.
 //!

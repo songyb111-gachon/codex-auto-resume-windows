@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "A bővített funkciók főkönyve nem olvasható, így az útvonalak nem különböztethetők meg.",
   "page.report.refused.ledger_unreadable": "A bővített funkciók főkönyve nem olvasható, így az útvonalak nem különböztethetők meg.",
   "page.report.refused.login_invalid": "Ez nem GitHub-bejelentkezés.",
-  "page.report.refused.login_owner": "A projekt tulajdonosa a karbantartói eszközzel ad hozzá bizonyítékot, nem jelentésként.",
+  "page.report.refused.login_owner": "A projekt karbantartója a saját eszközével ad hozzá bizonyítékot, nem jelentésként.",
   "page.report.refused.login_reserved": "A Windows ezt a nevet egy eszköznek tartja fenn, így egyetlen mappa sem kaphatja meg.",
   "page.report.refused.no_engine_version": "Még nem ismert Codex-verzió: indítsa el a Codexet, és hagyja egyszer lefutni a figyelőt.",
   "page.report.refused.no_state": "Ezen a számítógépen még nincsenek helyreállítási rekordok.",

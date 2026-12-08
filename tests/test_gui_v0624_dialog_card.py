@@ -1,6 +1,6 @@
 r"""v0.6.24-beta.2: a dialog is its title row and ONE card - content and buttons - and its owner is dimmed while it is open.
 
-The owner's decisions of 2026-11-16 (the design canvas, row 13):
+The maintainer's decisions of 2026-11-16 (the design canvas, row 13):
 
 - layout A, "한 카드에 모두": under the title row (on the dialog's ground, unchanged) one card holds the dialog's content
   AND its buttons - the buttons inside the card at its foot, right-aligned (mirrored in right to left), with the gap the
@@ -13,7 +13,7 @@ The owner's decisions of 2026-11-16 (the design canvas, row 13):
   about 20 % over the owner's whole window in its shape, taking no input and never activated, faded in only where motion
   is allowed, none in High Contrast, none for a dialog laid out as a child (the audit, a still); a dialog opened from a
   dialog dims only its own owner (DialogVeil).
-- v0.6.26 (audit D9, D10; the owner, 2026-11-22, "제안대로 모두 고침"): the veil comes with the dialog's own fade, at the
+- v0.6.26 (audit D9, D10; the maintainer, 2026-11-22, "제안대로 모두 고침"): the veil comes with the dialog's own fade, at the
   dialog's alpha of its fullest - clear while the dialog is clear, at its fullest at once where the dialog does not fade -
   and goes with it; and it is drawn pixel by pixel (UpdateLayeredWindow), so its alpha is the veil's own (DialogVeil.Alpha),
   not a layered window's attribute.
@@ -677,7 +677,7 @@ class DialogCardTests(unittest.TestCase):
                 self.assertTrue(said["paintedBeforeSeen"], "everything in it painted before it is seen")
 
     def test_a_dialog_fades_in_from_clear_once_painted_and_only_where_motion_is_allowed(self):
-        """v0.6.24-beta.3 (the owner, 2026-11-17, "우리 거로 하자"): its own fade in, not Windows' transition. Painted while
+        """v0.6.24-beta.3 (the maintainer, 2026-11-17, "우리 거로 하자"): its own fade in, not Windows' transition. Painted while
         held off the screen, it is first seen at (near) zero alpha with the veil already on, and rises - never falling - to
         opaque over brand's transition (160 ms); then it is an ordinary window again. With motion reduced (this product's
         setting, Windows' animations off) it is opaque as it is first seen, and never layered."""

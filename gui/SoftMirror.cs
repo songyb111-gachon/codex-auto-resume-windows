@@ -14,7 +14,7 @@
 // reached: every answer here is its argument unchanged, so that window is exactly what it was.
 //
 // The light still falls from the top left, as on the popup, the card and the panel: it is the room's light, not the
-// reading direction (the decision recorded for the owner in v0.6.11). A check mark is not mirrored.
+// reading direction (the decision recorded for the maintainer in v0.6.11). A check mark is not mirrored.
 
 using System;
 using System.Drawing;

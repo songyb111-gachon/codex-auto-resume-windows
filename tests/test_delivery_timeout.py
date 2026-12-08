@@ -1,4 +1,4 @@
-"""How long the watcher waits to see a continuation delivered (v0.6.23, the owner's decision of 2026-11-10): 300 seconds.
+"""How long the watcher waits to see a continuation delivered (v0.6.23, the maintainer's decision of 2026-11-10): 300 seconds.
 
 A bare Engine keeps the 180 that v0.6.10's scenarios step past (tests/neutral.py MODULES, which may not change); what is
 held here is that every engine the watcher builds is given the 300.

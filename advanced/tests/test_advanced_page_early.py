@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""early_reset on Pending in the window itself (v0.6.19, issue #50; the owner's decision of 2026-10-24).
+"""early_reset on Pending in the window itself (v0.6.19, issue #50; the maintainer's decision of 2026-10-24).
 
 It has no line, no Check now and no settings button on Pending any more - nothing on Pending grows. While the status
 carries it (the capability on), Why it is waiting says, for a recovery that waits for a usage limit and under the usage

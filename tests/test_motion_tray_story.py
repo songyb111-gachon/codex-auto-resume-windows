@@ -1,4 +1,4 @@
-"""The tray popup's motion picture shows where to click (v0.6.24, the owner's option A of 2026-11-17).
+"""The tray popup's motion picture shows where to click (v0.6.24, the maintainer's option A of 2026-11-17).
 
 Under the popup the right end of a taskbar is drawn - a plain strip, never a capture of Windows - with the product's tray
 icon in its notification area, and the picture tells one story on one clock: the pointer comes to the icon, rests on it,

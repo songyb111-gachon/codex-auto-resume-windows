@@ -34,7 +34,7 @@ CREDIT, MESSAGE = RESET_CAPABILITIES
 # A rule still to act: counting, due, or held for a person.
 PENDING = (RuleState.COUNTING, RuleState.READY, RuleState.HELD)
 FINISHED = (RuleState.DONE, RuleState.CANCELLED)
-# How many rules may wait at once: fifty messages, one to a conversation, and four credit rules (the owner, 2026-11-10;
+# How many rules may wait at once: fifty messages, one to a conversation, and four credit rules (the maintainer, 2026-11-10;
 # what is sent stays bound by the ceilings). `ordinal` below is which reset a rule waits for, not its place in this count.
 MESSAGES_LIMIT = 50
 CREDIT_RULES_LIMIT = 4
@@ -281,7 +281,7 @@ class ResetsMixin:
         """A person's Cancel of one rule (by_person), its words gone - refused (Refused) for a rule that is
         not there or has finished, and for a message whose launch is under way. A cancel and a claim serialise
         on this file's write lock, so one of them is first. From v0.6.15-beta a message already in Codex's queue
-        (sent) is asked back instead: core takes it out of the queue at its next look and ends it (the owner's
+        (sent) is asked back instead: core takes it out of the queue at its next look and ends it (the maintainer's
         answer of 2026-10-09). "cancelled", or "withdrawing" for that one."""
         now = self._now(at)
         with self._transaction(create=False) as connection:

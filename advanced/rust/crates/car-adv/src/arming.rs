@@ -652,7 +652,7 @@ fn refusal_value(refusal: Refusal) -> Value {
     text(refusal.as_str())
 }
 
-/// O1's words (v0.6.27 betas, the owner's audit answer of 2026-11-28; seat auditleft): where every FAIL behind a
+/// O1's words (v0.6.27 betas, the maintainer's audit answer of 2026-11-28; seat auditleft): where every FAIL behind a
 /// statement's "measurement failed" warning stands only because expired compatibility data keeps it (`lapsed`: no newer
 /// data has replaced it, `compatdata::table_and_lapsed`), the warning's text is `said` ([`EXPIRED_FAIL_KEY`]'s words);
 /// its id stays `measurement_failed`, so what a person confirmed and what trips it are unchanged. Pure; whether it spoke.

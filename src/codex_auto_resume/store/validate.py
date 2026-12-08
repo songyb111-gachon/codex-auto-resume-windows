@@ -172,7 +172,7 @@ def is_usage(row: dict) -> bool:
 
 
 def progress_link(row: dict, parent) -> bool:
-    """Whether a claim of `row` spends no link of its chain (v0.6.27, issue #73, owner 2026-12-05): a usage
+    """Whether a claim of `row` spends no link of its chain (v0.6.27, issue #73, maintainer 2026-12-05): a usage
     limit that ended, after it had made progress, a turn its `parent`'s own continuation started - the sign the
     no-progress count took at its birth (machine.inherited: its parent's count, unchanged) - and whose budget was
     not given back since. A usage limit after a turn with no progress, the first record of a chain, and every

@@ -2,7 +2,7 @@
 
 Codex writes a turn's end only while the turn runs. When Codex closes, or the PC sleeps into a
 shutdown or restarts, in the middle of a recovery turn, that turn's row says `inProgress` for good.
-Two of the owner's recoveries (2026-10-20 and 2026-10-21) did real work in such a turn and were then
+Two of the maintainer's recoveries (2026-10-20 and 2026-10-21) did real work in such a turn and were then
 shown as errors: one moved to `outcome_unverified(stale_turn_row)` once a later turn finished,
 without asking whether the turn did anything, and the other stayed "running" because the later
 turn the person had started after the reboot was itself still running.

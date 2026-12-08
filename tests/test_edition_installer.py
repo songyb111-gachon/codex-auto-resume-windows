@@ -222,7 +222,7 @@ class EditionChangeTests(unittest.TestCase):
 
 
     def test_the_same_edition_reinstalled_over_its_kept_state_keeps_its_choices(self):
-        """v0.6.16 (K2, as the owner amended it on 2026-10-18): an uninstall that kept the state notes which edition it
+        """v0.6.16 (K2, as the maintainer amended it on 2026-10-18): an uninstall that kept the state notes which edition it
         took away (commands/install.py). The advanced edition coming back over its own state is like an update, and
         setup is told of no change, so every choice stays; a note of the standard edition, or no note - an uninstall
         by an older version - is an entry, and every advanced feature starts off. The note is the one core writes."""

@@ -9,7 +9,7 @@ G4. After a long action the hourglass stayed over a resting pointer until it mov
 (GivePointerBack). Now every wait of the window ends so - SetBusy, the version listing's dialog and the editor - through
 one call (ChromeHost.PointerBack).
 
-G2 (the owner, 2026-11-22, "대화상자 유지"). The window minimised under one of its dialogs - Show desktop, or another
+G2 (the maintainer, 2026-11-22, "대화상자 유지"). The window minimised under one of its dialogs - Show desktop, or another
 program - hid the dialog (WM_SHOWWINDOW, SW_PARENTCLOSING), and WinForms ended its modal loop with no close asked: the
 dialog and what was typed in it were gone. Now a modal dialog stays, as the setup window does, and is there with what
 was typed when the window comes back.

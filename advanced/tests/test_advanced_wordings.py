@@ -1,4 +1,4 @@
-"""The wrap-up's Custom wording (v0.6.16-beta.4, item (b) of the owner's additions to issue #29): a person's own words
+"""The wrap-up's Custom wording (v0.6.16-beta.4, item (b) of the maintainer's additions to issue #29): a person's own words
 for each window, kept in the advanced state's `wordings`, checked as the custom continuation text is, never logged,
 and sent with the numbers filled in.
 

@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "O registro dos recursos avançados não pode ser lido, então as rotas não podem ser diferenciadas.",
   "page.report.refused.ledger_unreadable": "O registro dos recursos avançados não pode ser lido, então as rotas não podem ser diferenciadas.",
   "page.report.refused.login_invalid": "Isso não é um login do GitHub.",
-  "page.report.refused.login_owner": "O dono do projeto adiciona evidências com a ferramenta do mantenedor, não como relatório.",
+  "page.report.refused.login_owner": "Quem mantém o projeto adiciona evidências com a própria ferramenta, não como relatório.",
   "page.report.refused.login_reserved": "O Windows reserva esse nome para um dispositivo, então nenhuma pasta pode tê-lo.",
   "page.report.refused.no_engine_version": "Nenhuma versão do Codex é conhecida ainda: inicie o Codex e deixe o monitor rodar uma vez.",
   "page.report.refused.no_state": "Este PC ainda não tem registros de recuperação.",

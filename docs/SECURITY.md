@@ -571,7 +571,7 @@ being run, everything above holds for it as written. Once one is on, everything 
 except what that capability's paragraph under *What each does* says; and while a person runs a
 measurement, it does what *The measurement harness* says.
 
-The standards are the project's own list, kept by the owner and published in
+The standards are the project's own list, kept by the maintainer and published in
 [STANDARDS.md](STANDARDS.md), each with how it is held and the tests that hold it. Where this
 section names one by its id it also says in a few words what that standard is, as each
 capability's statement does. [EDITIONS.md](EDITIONS.md) describes the two editions, and each
@@ -787,12 +787,12 @@ no gate) and `/recovery-on` (which an administrator's policy still refuses) need
 offset is kept before a command is carried out, so it runs at most once. Five wrong codes during a pairing turn it off,
 whether or not it is kept on. It answers while recovery is paused, only the paired chat and only what that chat asked - after a watcher restart
 too: while paused, core asks the plug one question alone, P22, and only the residents that declare they send nothing to
-Codex answer it (the owner's word of 2026-11-06); no other capability is asked, so a pause still beats every send.
+Codex answer it (the maintainer's word of 2026-11-06); no other capability is asked, so a pause still beats every send.
 Group chats: every member of a paired group is obeyed; the statement says so. The bot's token is only ever in the request's
 path, never in a log, the journal or an answer.
 
 **The measurement harness.** The advanced edition's archive also carries `measure` (the advanced
-core's `measure.rs`), with which the owner finds out whether a
+core's `measure.rs`), with which the maintainer finds out whether a
 capability's route can work on a given Codex. It is not a capability: nothing turns it on, and it
 runs whether or not any capability is on - once for each request, when a person sends
 `measure <id>` over the same bridge, with a conversation id where they give one. No MCP tool

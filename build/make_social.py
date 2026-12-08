@@ -28,13 +28,13 @@ of the head, then a sweep out clockwise along the white stroke and back - one wh
 22 s, looping forever. The motion is not drawn here: it is the icon's own curve (ui.tray.icon_turn
 for the sweep, brand._breath over the monitoring breath for the tint), sampled every 25 ms as the
 README's moving logo samples it (build/motion_logo.py: cycle, moment, tint) - the same curve as the
-tray's, only denser than the tray's timer can afford (the owner, 2026-10-18: "그 소셜 프리뷰도
+tray's, only denser than the tray's timer can afford (the maintainer, 2026-10-18: "그 소셜 프리뷰도
 새로"). Every picture of the head is Edge's, from the card's own page with the head's circle placed
 at that sample's angle and tinted - a sprite sheet of the card clipped round the mark, in a few
 headless runs, each of which also draws the mark at rest to prove it draws the card's pixels.
 
 An APNG and not a GIF: a GIF holds 256 colours, and the card is two soft gradients and anti-aliased
-text, which a palette and its dither visibly degrade (the owner, on a first cut as a GIF). An APNG
+text, which a palette and its dither visibly degrade (the maintainer, on a first cut as a GIF). An APNG
 keeps every pixel: its default image is the card's PNG itself, chunk for chunk, so a viewer that
 does not animate PNGs - and most link unfurlers, which show one still picture anyway - shows
 exactly docs/images/social-preview.png, the mark at rest at full brightness. Each later frame is
@@ -66,7 +66,7 @@ MOTION = ROOT / "docs" / "images" / "social-preview-motion.png"
 WIDTH, HEIGHT = 1280, 640
 # The mark's side on the card (TEMPLATE's .mark) and in its SVG's own units.
 MARK_PX, SVG_BOX = 264, 512
-# GitHub takes a social preview of less than a megabyte, and the moving card is the one uploaded (the owner).
+# GitHub takes a social preview of less than a megabyte, and the moving card is the one uploaded (the maintainer).
 UPLOAD_LIMIT = 1000000
 # The moving card's ceiling: under the upload's, with room to spare.
 MOTION_LIMIT = 950000
@@ -387,7 +387,7 @@ def write_motion(path: Path, still: bytes, pictures) -> int:
     Inside that rectangle the pixels the frame does not change are written as one colour no frame has (colour_key),
     which a tRNS chunk makes transparent: drawn over the frame before, they leave it as it was, so every picture is
     exactly what it was, and the rectangle's unchanged ground - Edge's dither, which deflate cannot shrink - becomes
-    one flat colour, which it can. That is what keeps the cycle at 25 ms under GitHub's megabyte (the owner,
+    one flat colour, which it can. That is what keeps the cycle at 25 ms under GitHub's megabyte (the maintainer,
     2026-10-18: the motion is the upload). The key is in no pixel of the card, so the default image, frame 1, is
     the card exactly and wholly opaque."""
     import zlib

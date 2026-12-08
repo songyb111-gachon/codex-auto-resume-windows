@@ -231,7 +231,7 @@ class StructureTests(unittest.TestCase):
 
     def test_no_product_code_opens_codex_s_sign_in_file(self):
         """No string the code holds names it - a comment or a docstring that says it is never read aside - except
-        codex/authfile.py: v0.6.22's account_auto_switch is the one capability that departs from B11 (the owner's
+        codex/authfile.py: v0.6.22's account_auto_switch is the one capability that departs from B11 (the maintainer's
         decision of 2026-11-01), and every reader of the file goes through that one module."""
         allowed = PACKAGE / "codex" / "authfile.py"
         naming = []

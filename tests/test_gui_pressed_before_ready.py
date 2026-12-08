@@ -1,5 +1,5 @@
 r"""A page pressed before it is ready is made ready first, a step a turn, and shown then (v0.6.23, the final's live
-acceptance G5/R4 and the tracer's runs on the owner's installation, 2026-11-14).
+acceptance G5/R4 and the tracer's runs on the maintainer's installation, 2026-11-14).
 
 Settings pressed while it was still being made ready - its editors not all built, its native controls not made - was
 finished in the click, in one turn of the window's thread: 1.5 s on a quiet PC (the tracer's `show settings`, mostly its
@@ -256,7 +256,7 @@ namespace CodexAutoResume
             outMap["click_made"] = (double)(after[0] - before[0]);
             outMap["click_windows"] = (double)(after[1] - before[1]);
             outMap["page_after_click"] = form.currentPage;
-            // The owner (2026-11-14): the pressed tab chosen in the click's own turn, the one left not.
+            // The maintainer (2026-11-14): the pressed tab chosen in the click's own turn, the one left not.
             outMap["tab_chosen_in_click"] = form.navButtons["settings"].Current && !form.navButtons["overview"].Current;
             outMap["tab_accessible_selected"] =
                 (form.navButtons["settings"].AccessibilityObject.State & AccessibleStates.Selected) != 0 &&

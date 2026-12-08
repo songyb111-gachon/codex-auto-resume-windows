@@ -64,7 +64,7 @@ def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:
     return found
 
 
-# nopy (owner, 2026-12-06, "응"): the first-run hint no longer names Python, in any language. The ONE text in which these
+# nopy (maintainer, 2026-12-06, "응"): the first-run hint no longer names Python, in any language. The ONE text in which these
 # copies differ from the tag's catalogs: each sentence is the tag's own with only its Python clause dropped (the rest
 # unchanged, the list joiner mended). src/ stays the reference and is never edited; the copy is the checkout's text with this
 # key's line replaced, so `--check` and `--write` agree, and the words diff meets the difference as the intended entry

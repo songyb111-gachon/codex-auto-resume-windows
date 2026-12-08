@@ -14,7 +14,7 @@ into what ships: the window's (gui/, advanced/gui/) and the setup program's (bui
 api.github.com pin of test_privacy_claims read the same set. The human-facing documents an archive carries (README.md
 and the docs APP_FILES names) are not read here: what they name - this repository, python.org, and the badges' pictures
 on img.shields.io in the README - is what PRIVACY discloses or a picture a viewer of the README fetches, and whether C3
-covers a document's pictures is the owner's word (audit4 E7).
+covers a document's pictures is the maintainer's word (audit4 E7).
 
 How a host is known (D4): case-insensitively - `Telemetry.Example.COM` is a host - and by any ending in TLDS, every
 country code and the generic endings, not nine. Code reads like a host there (`rect.top`, `self.app`, `System.IO`), so a

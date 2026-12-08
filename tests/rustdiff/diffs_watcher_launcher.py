@@ -258,5 +258,5 @@ class LauncherDiff(diffs.Base):
                 rs_files = {k: v.replace(str(Path(laid_rs["home"]).parent), "<CASE>") if v else v
                             for k, v in self.files(laid_rs).items()}
                 # The files through the intended rails (intended.json): the Rust launcher's two lines where no watcher
-                # program is there name none of Python's (owner 2026-12-05, seat pyword); every other case is EQUAL.
+                # program is there name none of Python's (maintainer 2026-12-05, seat pyword); every other case is EQUAL.
                 intended.held(self, label + ": files", py_files, rs_files, label)

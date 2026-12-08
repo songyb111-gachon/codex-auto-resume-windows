@@ -922,7 +922,7 @@ class BreathingPictureTests(unittest.TestCase):
 
 
 class ClearGroundTests(unittest.TestCase):
-    """The notification card's and the tray popup's pictures are on a clear ground (the owner, 2026-11-16: on the
+    """The notification card's and the tray popup's pictures are on a clear ground (the maintainer, 2026-11-16: on the
     desktop they float with only their own shadow, and the pictures laid them on the window's grey canvas colour in a
     rectangle): RGBA, the card opaque, its float shadow with its own alpha, every other pixel alpha 0. Drawn here from
     a stand-in layer, so no machine's fonts or GDI+ come into it."""

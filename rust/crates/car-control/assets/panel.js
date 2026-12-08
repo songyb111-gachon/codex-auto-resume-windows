@@ -614,7 +614,7 @@ function settingRow(title, help, control, className) {
 // and Tab away all close it, since each takes focus from the combobox; only Tab picks on the way. A
 // press inside the list keeps focus where it is. The wheel scrolls a long list, a row at a time, and
 // stops at its ends rather than carrying on into the page.
-// How many rows a list shows before it scrolls, the window's MaxDropDownItems: about ten, the owner's
+// How many rows a list shows before it scrolls, the window's MaxDropDownItems: about ten, the maintainer's
 // number for the language pickers (v0.6.11), whose seventeen choices scroll.
 var COMBO_ROWS = 10;
 var COMBO_TYPING_MS = 1000;
@@ -1619,7 +1619,7 @@ function placeDayScene() {
     var rect = range.getBoundingClientRect();
     if (rect.width > 0 && rect.top - box.top < tall) end = Math.max(end, rtl ? box.right - rect.left : rect.right - box.left);
   });
-  // W2 (the owner's pick, 2026-11-17): the day across the header from the words' end to the card's outer side - its ground,
+  // W2 (the maintainer's pick, 2026-11-17): the day across the header from the words' end to the card's outer side - its ground,
   // its specks band after band, its scene as tall as the band when its main piece is whole there - the card's own colour
   // fading into it past the words (brand.days.WIDE and day_band).
   var left = end + DAY.wide.gap, right = box.width - 1, unit = tall / DAY.height, fadeMost = DAY.wide.fade;
@@ -1723,10 +1723,10 @@ function renderHero(status, now) {
   // The product name is an eyebrow rather than a heading: inside Codex the panel is
   // already attributed, and the question a reader arrives with is what it is doing.
   // v0.6.11: and the edition after the version, in this language's word, as every surface that shows the version
-  // names it - since the owner's decision of 2026-10-02 as quiet secondary text: a space and no separator, smaller,
+  // names it - since the maintainer's decision of 2026-10-02 as quiet secondary text: a space and no separator, smaller,
   // muted, on the version's baseline (.edition; the window's VersionLabel). v0.6.14: an advanced edition only - the
-  // standard edition is named nowhere beside the version (the owner, 2026-10-05), so its heading is the version alone.
-  // v0.6.24 (the owner, 2026-11-19, "버전 표시에 v 빼고 버전 숫자만 넣자"): the number alone, as the window's pill shows it.
+  // standard edition is named nowhere beside the version (the maintainer, 2026-10-05), so its heading is the version alone.
+  // v0.6.24 (the maintainer, 2026-11-19, "버전 표시에 v 빼고 버전 숫자만 넣자"): the number alone, as the window's pill shows it.
   var named = status.edition && status.edition !== 'standard';
   var eyebrow = hero.appendChild(element('div', 'eyebrow', 'Codex Auto Resume · ' + (status.version || '?')
     + (named ? ' ' : '')));

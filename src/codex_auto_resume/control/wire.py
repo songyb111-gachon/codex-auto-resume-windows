@@ -76,7 +76,7 @@ class UsageCheck(TypedDict):
     # whether the recovery has been continued since the reading lifted its reset.
     why: str | None
     continued: bool
-    # v0.6.19 (the owner's decision of 2026-10-24): who asked for it - a person's Retry now or their Rescan
+    # v0.6.19 (the maintainer's decision of 2026-10-24): who asked for it - a person's Retry now or their Rescan
     # (store/schedule.py USAGE_BY_RETRY, USAGE_BY_RESCAN).
     source: str
 
