@@ -2151,7 +2151,7 @@ try {
         }
     }
 
-    # The Dashboard, as the watcher (v0.6.16, the owner: after an update everything runs on the new version). An
+    # The Dashboard, as the watcher (v0.6.16, the maintainer: after an update everything runs on the new version). An
     # open window of this installation is asked to close itself (Close-OwnedDashboard): a window of this version
     # writes where it was (config\reopen-after-update-<its process id>.txt) and closes - unless it has unsaved
     # Settings changes, which it keeps, and says so, and stays open; a window of an earlier version, which does not
@@ -2442,7 +2442,7 @@ try {
     # which edition ran here last. The advanced archive installed over it enters from standard as
     # far as setup is told, so every advanced feature starts off rather than coming back on.
     # Unless the uninstall said it took the advanced edition away (config\edition-left.txt, v0.6.16): then this is the
-    # same edition coming back, and its choices stay as an update keeps them (K2, amended by the owner on 2026-10-18).
+    # same edition coming back, and its choices stay as an update keeps them (K2, amended by the maintainer on 2026-10-18).
     $advancedLeft = Test-Path -LiteralPath (Join-Path (Join-Path $InstallHome 'config') 'advanced')
     $leftFile = Join-Path (Join-Path $InstallHome 'config') 'edition-left.txt'
     $leftBy = $null

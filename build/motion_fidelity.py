@@ -127,7 +127,7 @@ def compare_dialog(picture: bytes, bounds: dict, client: tuple, still: tuple) ->
     window = bounds["dialog.window"]
     close = bounds["dialog.close"]
     # v0.6.24-beta.2: no Windows title bar, and the dialog's title row - its words and its close - stands on the dialog's
-    # own ground (the owner's option B), its close a caption button whose face at rest is that ground. So all three are
+    # own ground (the maintainer's option B), its close a caption button whose face at rest is that ground. So all three are
     # held to the still's page ground, at a spot beside the tab row (x 8, 150 px down) that no card, shadow or fade
     # reaches: since beta.2 a scrolling page fades its first card's lift into the ground at its top (SoftPage.FadeTop),
     # so the spot the probe once read (200 px down) is a level off the ground on Pending.

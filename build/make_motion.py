@@ -236,7 +236,7 @@ def make(plan: dict, exe: Path | None, work: Path, forms=None) -> object:
                                              scale=float(result.get("dpi_scale") or 1.5))
         origin = chrome.client_origin()
         # A clear canvas is exactly the union of the window and its shadow, if it has one: an empty border would
-        # only push the picture's caption away on the page (the owner, 2026-10-19). The pointer stays on the window.
+        # only push the picture's caption away on the page (the maintainer, 2026-10-19). The pointer stays on the window.
         border = chrome.empty_border()
         if clear and any(border):
             raise SystemExit("the canvas %dx%d has an empty border (left, top, right, bottom) of %s: make it "
@@ -267,7 +267,7 @@ def make(plan: dict, exe: Path | None, work: Path, forms=None) -> object:
     if popup_plan:
         import motion_popup
         if not clear:
-            # The popup's picture is its card and its float shadow on a clear ground (the owner, 2026-11-16), as its
+            # The popup's picture is its card and its float shadow on a clear ground (the maintainer, 2026-11-16), as its
             # stills are: there is no ground of the theme's canvas to lay it on.
             raise SystemExit("the popup's canvas must be a transparent one: %r" % (canvas,))
         popup = motion_popup.PopupFrames(popup_plan.get("locale", plan["locale"]), scale=popup_plan["scale"],

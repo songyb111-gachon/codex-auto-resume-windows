@@ -84,7 +84,7 @@ namespace CodexAutoResumeSetup
         /// runs it (the switch is the window's answer from then on, so it shows the uninstall rather than dropping it),
         /// and the installation otherwise; -SkipStartup, -AllowEditionChange and -Purge as its first answers. Over its
         /// own version (`from`, the installed one), installed already in its edition, it asks Repair or Remove first,
-        /// as an ordinary program's installer does (v0.6.16, the owner); a newer version updates, as before. Pure.
+        /// as an ordinary program's installer does (v0.6.16, the maintainer); a newer version updates, as before. Pure.
         internal static InstallerFlow FlowFor(string[] arguments, string home, string edition, string installed, string version,
                                               string from)
         {

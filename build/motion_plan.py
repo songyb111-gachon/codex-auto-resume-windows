@@ -75,7 +75,7 @@ pointer is. Window states use the keys `STATE_KEYS`; the render mode refuses any
 other. Every frame is a moment `t` in ms from the start, and everything that moves by itself - the window's lights,
 the card's light, the tray icon - is drawn at that moment, so a plan only says what a person does.
 
-The times the window shows move on with that clock too (v0.6.22: the owner asked for the README's first motion to
+The times the window shows move on with that clock too (v0.6.22: the maintainer asked for the README's first motion to
 show time passing). A plan that names `"clock_step_ms": 1000` - the window's own clock, its one-second timer
 (DashboardData.StartClock) - has every frame's window read the moment `clock_at(t)`, the last tick of that timer at or
 before `t`, as that far past the pinned moment its answers were seeded at (make_screenshots.ENVELOPE_NOW): every countdown to a next check, every age

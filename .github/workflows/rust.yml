@@ -4,7 +4,7 @@ name: rust
 # shipped (D16); from the v0.6.27-alpha, whose Rust line is merged into dev (DECISIONS 2026-12-01, "dev·main에 먼저"),
 # they run on dev too, so a dev commit is green only once its Rust builds, passes and packs: the `tests` lanes build no
 # Rust, and test_rust_install's proofs skip there. main takes only commits dev proved. Nothing here publishes anything.
-# From the first beta (owner, 2026-12-04, DECISIONS.md "첫베타") release.yml calls this file (`workflow_call`) as its test
+# From the first beta (maintainer, 2026-12-04, DECISIONS.md "첫베타") release.yml calls this file (`workflow_call`) as its test
 # gate: one definition of each Rust check, run on dev's pushes and on the tagged commit before anything is built to publish
 # (rust/RELEASE-TESTS.md: which test files each job runs, and the Python job the release keeps for the rest).
 on:
@@ -12,7 +12,7 @@ on:
     branches: [dev, "car-v0627-*", "wip/rust*"]
   # rust-durations.yml asks for a run of the table it committed (a push made with the workflow token wakes no workflow).
   workflow_dispatch:
-  # release.yml's `rust` job (seat relrust, the owner's decision of 2026-12-04, DECISIONS.md "첫베타"): from the v0.6.27
+  # release.yml's `rust` job (seat relrust, the maintainer's decision of 2026-12-04, DECISIONS.md "첫베타"): from the v0.6.27
   # first beta the release run's tests are these jobs, the same file dev runs, and `build` waits for them. A called workflow
   # runs in its caller's run, from the caller's commit (docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows,
   # "Calling a reusable workflow": a `./` reference takes the file from the caller's commit), and "the `github` context is
@@ -316,7 +316,7 @@ jobs:
   rust-proxy:
     needs: rust-build
     if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
-    # The advanced half (P7 Q3 (c), over the files left after D8: the owner's Q2 of 2026-11-29): every GREEN file of
+    # The advanced half (P7 Q3 (c), over the files left after D8: the maintainer's Q2 of 2026-11-29): every GREEN file of
     # tests/rustdiff/advproxy/ledger.py, unedited, on the reference lane and on Rust, test by test, each reaching car-adv's
     # advserve, both on the reference's bundled Python 3.14.10 (refpython.py fetches it on CI: a few seconds). 218 files
     # (46 window modules of the 264 are left out, run one at a time under the GUI lock elsewhere) took 86 minutes in one job

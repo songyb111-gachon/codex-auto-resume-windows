@@ -11,7 +11,7 @@ rectangle round its changes: cut in pieces, a viewer saw for 15 ms each states t
 under an English header, "paused" beside "on"). Only what moves by itself between two such cuts - a light, the tray
 icon, the pointer - is cut apart.
 Delays are whole milliseconds, written exactly, never under SHORTEST - the product's own quickest step (browsers show
-10 ms or less as 100 ms). Quality comes before size (the owner, 2026-10-18): nothing is thinned. No palette, no
+10 ms or less as 100 ms). Quality comes before size (the maintainer, 2026-10-18): nothing is thinned. No palette, no
 dither, nothing lossy - the reason it is an APNG and not a GIF (make_social.py's docstring).
 
 A picture whose ground is clear - the window on its own, the card on its own, the logo - is RGBA with straight alpha
