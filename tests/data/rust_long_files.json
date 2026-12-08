@@ -42,7 +42,7 @@
   "advanced/rust/crates/car-adv/src/state/choices.rs": 888,
   "advanced/rust/crates/car-adv/src/state/prompts.rs": 1021,
   "advanced/rust/crates/car-adv/src/state/resets.rs": 1149,
-  "advanced/rust/crates/car-adv/src/surfaces.rs": 1759,
+  "advanced/rust/crates/car-adv/src/surfaces.rs": 1535,
   "advanced/rust/crates/car-adv/src/vocabulary_gen.rs": 960,
   "rust/crates/car-bin/src/argparse.rs": 794,
   "rust/crates/car-bin/src/cli.rs": 2343,
