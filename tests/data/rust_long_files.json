@@ -10,6 +10,7 @@
   "advanced/rust/crates/car-adv/src/control/resets.rs": 866,
   "advanced/rust/crates/car-adv/src/courier/api.rs": 701,
   "advanced/rust/crates/car-adv/src/courier/channels/smtp.rs": 889,
+  "advanced/rust/crates/car-adv/src/courier/nameprep_gen.rs": 1845,
   "advanced/rust/crates/car-adv/src/courier/telegram.rs": 717,
   "advanced/rust/crates/car-adv/src/engine/anchor.rs": 2644,
   "advanced/rust/crates/car-adv/src/engine/autoswitch.rs": 1099,
