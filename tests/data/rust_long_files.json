@@ -1,6 +1,6 @@
 {
   "advanced/rust/crates/car-adv/src/arming.rs": 2910,
-  "advanced/rust/crates/car-adv/src/autocheck.rs": 1643,
+  "advanced/rust/crates/car-adv/src/autocheck.rs": 1381,
   "advanced/rust/crates/car-adv/src/codex/authfile/toml.rs": 971,
   "advanced/rust/crates/car-adv/src/codex/headless.rs": 788,
   "advanced/rust/crates/car-adv/src/codex/swap.rs": 1381,
@@ -77,7 +77,7 @@
   "rust/crates/car-watcher/src/api.rs": 857,
   "rust/crates/car-watcher/src/app.rs": 1062,
   "rust/crates/car-watcher/src/checkup.rs": 1143,
-  "rust/crates/car-watcher/src/join/maker.rs": 819,
+  "rust/crates/car-watcher/src/join/maker.rs": 801,
   "rust/crates/car-watcher/src/launcher.rs": 778,
   "rust/crates/car-watcher/src/watchloop.rs": 1099
 }
