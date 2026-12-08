@@ -29,6 +29,7 @@ pub mod payload;
 mod printable_gen;
 pub mod refold;
 pub mod rollout;
+pub mod schema;
 pub mod source;
 pub mod sql;
 pub mod system;

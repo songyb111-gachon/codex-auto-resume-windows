@@ -662,7 +662,14 @@ impl<'a> Server<'a> {
         };
         let host = std::sync::Arc::clone(&self.control.host);
         let view = host.compat_view(&self.control.state_dir(), settings);
-        let summary = super::seam::mcp_view(&view).ok();
+        let mut summary = super::seam::mcp_view(&view).ok();
+        // NU13: the summary says what this computer's own recoveries on this exact Codex came to, beside the registry's.
+        if let Some(Value::Object(map)) = summary.as_mut() {
+            map.insert(
+                Str::from("local"),
+                self.control.worked_here(&view).to_value(),
+            );
+        }
         let Value::Object(mut status) = status else {
             return Ok(status);
         };

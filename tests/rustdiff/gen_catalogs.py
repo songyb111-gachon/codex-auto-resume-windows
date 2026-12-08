@@ -1,11 +1,18 @@
-"""Copy the tag's 22 catalogs into car-words, where Rust embeds them (`include_str!`).
+"""Copy the product's 22 catalogs into car-words, where Rust embeds them (`include_str!`).
 
     python -X utf8 tests/rustdiff/gen_catalogs.py --write | --check
 
 The Rust workspace builds from an archive of `rust/` alone (the edition rebuild check), so the catalogs it speaks
-are copies, taken from the reference tag's `src/codex_auto_resume/locales/` as `git archive` holds them (LF). The
-words diff (diffs_leaves_words.py) compares what Rust embeds with the tag's files text for text, so a catalog that
-changes in Python fails it until this is run again. One sentence is the exception (NOPY below).
+are copies of this checkout's `src/codex_auto_resume/locales/` (LF; the Python catalogs are the canonical ones, the
+words seat's text). They are the reference tag's catalogs except for `AMENDED`: the nine values the beta adds or
+extends (NU13's "Worked here", NU11's "Send route", the Compatible meaning's one sentence). `--check` fails when a
+copy is not the checkout's file, and when a checkout catalog differs from the tag's anywhere else - in a key, in a
+value, in the order of the keys - so a catalog that moves past the amendment stays a finding. The words diff
+(diffs_leaves_words.py) compares what Rust embeds with the tag's files; its only differences are these nine values,
+named in intended.json (NU13-meaning-compatible). One sentence more differs from the checkout's catalogs
+(NOPY below): the copies drop the first-run hint's Python clause, the checkout's src/ keeps the tag's. And a key
+car-words' beta.rs lays in (its TRANSLATED words, the Python catalogs holding the same key at the same place) is left
+out of the copies: beta.rs carries it, as it did before the nine amended values came into the copies.
 """
 from __future__ import annotations
 
@@ -16,10 +23,50 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = ROOT / "rust" / "crates" / "car-words" / "locales"
+LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
+# The keys the beta adds to every catalog, and the one it extends (NU11-13-DESIGN 1.8 and 3.4).
+AMENDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning", "compat.route",
+           "compat.route.queue", "compat.route.app_server", "compat.route.meaning", "compat.meaning.COMPATIBLE")
+
+
+BETA = ROOT / "rust" / "crates" / "car-words" / "src" / "beta.rs"
+
+
+def laid_in() -> list[str]:
+    """The keys car-words' beta.rs lays into the catalogs itself (`TRANSLATED`'s `key: "..."`)."""
+    import re
+    text = BETA.read_text(encoding="utf-8")
+    return re.findall(r'^\s+key: "([^"]+)",$', text[text.index("pub const TRANSLATED"):], re.M)
+
+
+def without_laid_in(name: str, data: bytes) -> bytes:
+    """The checkout's catalog text without the lines of the keys beta.rs lays in, and nothing else changed."""
+    text = data.decode("utf-8")
+    for key in laid_in():
+        line = '  "%s": %s,\n' % (key, json.dumps(json.loads(text)[key], ensure_ascii=False))
+        if text.count(line) != 1:
+            raise SystemExit("%s: %s is not one line gen_catalogs knows" % (name, key))
+        text = text.replace(line, "")
+    return text.encode("utf-8")
+
+
+def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:
+    """What differs between the checkout's catalog and the tag's beside AMENDED: nothing, when the catalog is the tag's
+    with those nine values added or changed in place."""
+    ours, theirs = json.loads(wanted.decode("utf-8")), json.loads(tagged.decode("utf-8"))
+    found = ["%s lacks the amended key %s" % (name, key) for key in AMENDED if key not in ours]
+    kept = {key: value for key, value in ours.items() if key not in AMENDED}
+    old = {key: value for key, value in theirs.items() if key not in AMENDED}
+    if kept != old or list(kept) != list(old):
+        found.append("%s differs from the tag's beside the amended keys (%d values, %d only here, %d only there)" % (
+            name, sum(1 for key in kept if key in old and kept[key] != old[key]),
+            sum(1 for key in kept if key not in old), sum(1 for key in old if key not in kept)))
+    return found
+
 
 # nopy (owner, 2026-12-06, "응"): the first-run hint no longer names Python, in any language. The ONE text in which these
 # copies differ from the tag's catalogs: each sentence is the tag's own with only its Python clause dropped (the rest
-# unchanged, the list joiner mended). src/ stays the reference and is never edited; the copy is the tag's text with this
+# unchanged, the list joiner mended). src/ stays the reference and is never edited; the copy is the checkout's text with this
 # key's line replaced, so `--check` and `--write` agree, and the words diff meets the difference as the intended entry
 # nopy-not-installed-hint (tests/rustdiff/intended.json).
 NOPY_KEY = "msg.not_installed_hint"
@@ -70,13 +117,23 @@ def main(argv=None) -> int:
     source = released.package(reference.TAG) / "codex_auto_resume" / "locales"
     status = 0
     for each in sorted(source.glob("*.json")):
-        wanted = with_nopy(each.stem, each.read_bytes().replace(b"\r\n", b"\n"))
+        ours = LOCALES / each.name
+        if not ours.is_file():
+            print("%s is not in this checkout's locales" % each.name)
+            status = 1
+            continue
+        checkout = without_laid_in(each.name, ours.read_bytes().replace(b"\r\n", b"\n"))
+        wanted = with_nopy(each.stem, checkout)
         path = TARGET / each.name
         if args.write:
             TARGET.mkdir(parents=True, exist_ok=True)
             path.write_bytes(wanted)
         elif not path.is_file() or path.read_bytes() != wanted:
-            print("%s differs from %s's: run gen_catalogs.py --write" % (path.relative_to(ROOT), reference.TAG))
+            print("%s differs from this checkout's %s: run gen_catalogs.py --write" % (path.relative_to(ROOT),
+                                                                                       ours.relative_to(ROOT)))
+            status = 1
+        for line in apart_from_amended(each.name, checkout, each.read_bytes().replace(b"\r\n", b"\n")):
+            print(line)
             status = 1
     return status
 

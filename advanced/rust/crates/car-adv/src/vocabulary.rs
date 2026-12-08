@@ -31,17 +31,19 @@ impl Measurement {
     }
 }
 
-// ------------------------------------------------------------------------------------------------ the beta's measurement
+// ------------------------------------------------------------------------------------------------ the beta's measurements
 // v0.6.27 beta (#70, seat GF5; DECISIONS.md "Goal continuation on unmeasured engines: try, verify, fall back"): the
 // tag's `Measurement` with one member added at the end - `m2b-try`, the probe that sees the Goal channel's try on the
-// Codex in force (`measure::m2b_try`). `vocabulary_gen.rs` stays what the v0.6.26 tag generates (`gen_advpolicy.py
+// Codex in force (`measure::m2b_try`). v0.6.27 beta.3 (NU11, seat nu11p; NU11-13-DESIGN 1.6) adds a second, after it:
+// `mqr`, the probe of the queue route (`measure_route::mqr`), release evidence made once on core's own App Server send
+// that nothing reads at run time. `vocabulary_gen.rs` stays what the v0.6.26 tag generates (`gen_advpolicy.py
 // --check`); this enum, [`ENUMS`] and [`parse_member`] shadow its three (an item defined here wins over the glob
 // import), so every reader of `crate::vocabulary` sees the beta's list: `ALL` is the tag's members in the tag's order,
 // then [`Measurement::BETA`]. The listing's difference from the tag is an intended difference
-// (tests/rustdiff/intended.json `GF5-m2b-try-listed`); a try is never M2b's record (O3).
+// (tests/rustdiff/intended.json `GF5-m2b-try-listed`, and `NU11-mqr-probe` for `mqr`); a try is never M2b's record (O3).
 macro_rules! measurements {
     ($($member:ident => $word:literal,)+) => {
-        /// `vocabulary.Measurement`, `m2b-try` added (v0.6.27 beta).
+        /// `vocabulary.Measurement`, `m2b-try` and `mqr` added (v0.6.27 beta).
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
         pub enum Measurement { $($member,)+ }
 
@@ -117,11 +119,12 @@ measurements! {
     Mswap => "mswap",
     Mauto => "mauto",
     M2bTry => "m2b-try",
+    Mqr => "mqr",
 }
 
 impl Measurement {
     /// The members a beta added (they follow the tag's in `ALL`).
-    pub const BETA: &[Measurement] = &[Measurement::M2bTry];
+    pub const BETA: &[Measurement] = &[Measurement::M2bTry, Measurement::Mqr];
 }
 
 impl ClosedWord for Measurement {

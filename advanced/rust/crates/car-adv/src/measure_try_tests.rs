@@ -628,15 +628,15 @@ fn m2b_try_is_a_measurement_of_its_own_beside_the_tags() {
     ] {
         assert!(allowed.contains(method), "{method}");
     }
-    // The tag's members first, in the tag's order, then the beta's alone.
+    // The tag's members first, in the tag's order, then the beta's alone (`m2b-try` of GF5, `mqr` of seat nu11p).
     let tag: Vec<&str> = crate::vocabulary_gen::Measurement::ALL
         .iter()
         .map(|each| each.as_str())
         .collect();
     let ours: Vec<&str> = Measurement::ALL.iter().map(|each| each.as_str()).collect();
     assert_eq!(&ours[..tag.len()], &tag[..]);
-    assert_eq!(&ours[tag.len()..], &["m2b-try"]);
-    assert_eq!(Measurement::BETA, &[Measurement::M2bTry]);
+    assert_eq!(&ours[tag.len()..], &["m2b-try", "mqr"]);
+    assert_eq!(Measurement::BETA, &[Measurement::M2bTry, Measurement::Mqr]);
     let listed = crate::vocabulary::ENUMS
         .iter()
         .find(|(name, _)| *name == "Measurement")
@@ -645,5 +645,9 @@ fn m2b_try_is_a_measurement_of_its_own_beside_the_tags() {
     assert_eq!(
         crate::vocabulary::parse_member("Measurement", "m2b-try"),
         Some(Some("m2b-try"))
+    );
+    assert_eq!(
+        crate::vocabulary::parse_member("Measurement", "mqr"),
+        Some(Some("mqr"))
     );
 }

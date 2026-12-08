@@ -822,14 +822,8 @@ pub fn finished_value(
     ])
 }
 
-/// `tempfile.gettempdir()`: TMPDIR, TEMP, TMP, then the system's.
-pub fn gettempdir() -> PathBuf {
-    ["TMPDIR", "TEMP", "TMP"]
-        .iter()
-        .filter_map(std::env::var_os)
-        .find(|found| !found.is_empty())
-        .map_or_else(std::env::temp_dir, PathBuf::from)
-}
+/// `tempfile.gettempdir()`: car-codex's (the same code `autocheck::mkdtemp` makes its folders under).
+pub use car_codex::schema::gettempdir;
 
 /// `m4_hook_note()`'s reading of the notes file: one JSON value a line, lines that are not JSON skipped. Err where
 /// the file is not UTF-8 (the reference's UnicodeDecodeError, which its `except OSError` does not catch).
@@ -1394,6 +1388,17 @@ impl Live for SystemLive {
         })
     }
 
+    fn route(
+        &mut self,
+        backend: Option<&BackendView>,
+        paths: &Paths,
+    ) -> Option<crate::measure::RouteMaker> {
+        let used = self.used(backend, paths);
+        Some(Box::new(move || {
+            used.engine().map(|engine| engine.backend(None))
+        }))
+    }
+
     fn cli(&mut self, backend: Option<&BackendView>, paths: &Paths) -> Cli {
         let used = self.used(backend, paths);
         Box::new(move |arguments: &[String]| {
@@ -1548,7 +1553,10 @@ impl Live for SystemLive {
         hands.insert(
             "m4_hook_note".into(),
             Box::new(|_: &[Value]| {
-                let mut path = gettempdir();
+                // `except OSError: return []`: no usable temporary folder is FileNotFoundError.
+                let Ok(mut path) = gettempdir() else {
+                    return Ok(Value::Array(Vec::new()));
+                };
                 for part in M4_HOOK_NOTE {
                     path.push(part);
                 }

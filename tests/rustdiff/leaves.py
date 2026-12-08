@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 
-from rustdiff import core, diffs, intended, nopy, reference
+from rustdiff import core, diffs, intended, nopy, nu13, reference
 
 PRELUDE = r'''
 import json, random, sys
@@ -94,6 +94,8 @@ class Leaves(diffs.Base):
         cases, expected, actual = self.answers(script, *arguments, label=label, expect_ops=expect_ops, chunk=chunk)
         for index, (want, got) in enumerate(zip(expected, actual)):
             if diffs.encode(want) != diffs.encode(got):
+                if nu13.settle(self, intended.case_digest(label, cases[index]), want, got):
+                    continue
                 # A difference fails unless an entry of intended.json names this case (its name is "<label>: <the case
                 # as JSON>") and both answers; the failure says both answers (intended.held).
                 self.assertFalse(intended.reordered(want, got), "%s: case %d: the keys are in another order" % (label, index))

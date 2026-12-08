@@ -226,6 +226,12 @@ fn safe(version: &Value) -> Value {
 pub fn engine_from_backend(backend: &mut Backend) -> (Map, Value) {
     let raw = Value::Object(backend.engine_checks());
     let mut checks = engine_part(&raw);
+    // NU11: the schema check, only where it was made (the help ran and no longer offers the flags).
+    if pyval::is(checks.get("queue_flags").unwrap_or(&Value::Null), FAIL)
+        && let Some(verdict) = backend.queue_add_check()
+    {
+        put(&mut checks, super::standing::QUEUE_ADD_CHECK, verdict);
+    }
     put(&mut checks, "single_candidate", PASS);
     put(&mut checks, "app_server_matched", server_check(backend));
     let signature = match &raw {

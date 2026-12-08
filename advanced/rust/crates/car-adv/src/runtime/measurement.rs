@@ -39,6 +39,14 @@ pub trait Live {
     fn restart(&mut self, _backend: Option<&BackendView>, _paths: &Paths) -> Option<RestartHand> {
         None
     }
+    /// MQR's maker of core's own Backend (v0.6.27 beta.3, seat nu11p); None: `mqr` finds no route to drive.
+    fn route(
+        &mut self,
+        _backend: Option<&BackendView>,
+        _paths: &Paths,
+    ) -> Option<measure::RouteMaker> {
+        None
+    }
     /// `config.version()`.
     fn product_version(&self) -> String;
     /// `sys.getwindowsversion()` as `major.minor.build`, or None.
@@ -155,6 +163,7 @@ impl Runtime {
                 seams.hands = live.hands(backend.as_ref(), paths);
                 seams.restart = live.restart(backend.as_ref(), paths);
             }
+            seams.route = live.route(backend.as_ref(), paths);
         }
         seams.backend = backend;
         let (product, windows) = measuring.product();

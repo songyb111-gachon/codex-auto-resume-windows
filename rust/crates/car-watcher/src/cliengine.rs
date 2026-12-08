@@ -18,12 +18,21 @@ use car_machine::json::Value;
 
 use crate::enginemoved::{Stamp, file_stamp};
 
-/// `ENGINE_LOG_WORDS.get(word, ENGINE_LOG_CHECKS_ONLY)` (runtime/loop.py), the words App.backend() logs.
-pub fn engine_log_words(word: Option<&str>) -> &'static str {
+/// NU11 (NU11-13-DESIGN 1.8): what the log says of an engine accepted on the second route, `codex queue` no longer
+/// offering `--thread`/`--message` and Codex's app server offering `thread/queue/add`: the compatible word's sentence...
+pub const ENGINE_LOG_ROUTE_COMPATIBLE: &str = "is compatible: its local checks pass (`codex queue` no longer offers --thread/--message; Codex's app server offers thread/queue/add, so continuations go through it), and the registry data in force does not verify this build";
+/// ...and the checks-only form. car-control's own report places records under both (`ownreport::evidence`).
+pub const ENGINE_LOG_ROUTE_CHECKS_ONLY: &str = "passes its local checks (Codex's app server offers thread/queue/add; `codex queue` no longer offers --thread/--message)";
+
+/// `ENGINE_LOG_WORDS.get(word, ENGINE_LOG_CHECKS_ONLY)` (runtime/loop.py), the words App.backend() logs. `app_server`:
+/// the engine was accepted on the second route (`Backend::last_route()`, NU11); the route is capped at COMPATIBLE, so
+/// only the compatible word and the checks-only form say it, and every other word is as it was.
+pub fn engine_log_words(word: Option<&str>, app_server: bool) -> &'static str {
     match word {
         Some("verified") => {
             "is verified: its local checks pass, and the registry data in force verifies this build"
         }
+        Some("structurally_compatible") if app_server => ENGINE_LOG_ROUTE_COMPATIBLE,
         Some("structurally_compatible") => {
             "is compatible: its local checks pass (`codex queue` still offers --thread/--message), and the registry data in force does not verify this build"
         }
@@ -33,6 +42,7 @@ pub fn engine_log_words(word: Option<&str>) -> &'static str {
         Some("checked") => {
             "is checked: its local checks pass, and the registry data in force records the maintainer's checks passing on this build; no real recovery has verified it yet"
         }
+        _ if app_server => ENGINE_LOG_ROUTE_CHECKS_ONLY,
         _ => "passes its local checks (`codex queue` still offers --thread/--message)",
     }
 }
@@ -79,15 +89,58 @@ fn product_version(project_root: &str) -> String {
 
 /// `compatio.engine_word(paths, version)`: None where it raised (`_engine_words`' `except Exception`).
 pub fn engine_word(project_root: &str, state_dir: &Path, version: &str) -> Option<String> {
+    engine_word_on(project_root, state_dir, version, false)
+}
+
+/// [`engine_word`] for an engine accepted on the route `app_server` says (NU11): on the second route the word is the
+/// gate's for an engine whose `codex queue` flags are gone and whose app server offers the add - at most COMPATIBLE.
+pub fn engine_word_on(
+    project_root: &str,
+    state_dir: &Path,
+    version: &str,
+    app_server: bool,
+) -> Option<String> {
     let cache = state_dir.join("compat-cache.json");
-    let word = car_codex::compat::cache::engine_word(
+    let word = word_on(
         &data_file(project_root, "codex_compat.json"),
         &cache.to_string_lossy(),
         &Value::from(version),
         &product_version(project_root),
         crate::clock::wall(),
+        app_server,
     );
     Some(word.to_owned())
+}
+
+/// `compatio.engine_word` for the registry files given, on the route `app_server` says: `cache::engine_word`'s read of
+/// the data in force, weighed with the route's own checks (`standing::accepted_word_on`, as the evaluator's `acting_for`
+/// does for the same backend), so the log, the status and the report never disagree about what the data can lift.
+pub fn word_on(
+    bundled: &str,
+    cache_file: &str,
+    version: &Value,
+    product: &str,
+    now: f64,
+    app_server: bool,
+) -> &'static str {
+    if !app_server {
+        return car_codex::compat::cache::engine_word(bundled, cache_file, version, product, now);
+    }
+    let (document, cache) =
+        car_codex::compat::cache::data_in_force(bundled, cache_file, product, now);
+    car_codex::compat::standing::accepted_word_on(
+        version,
+        &car_codex::compat::cache::sources_of(document.as_ref(), &cache),
+        true,
+    )
+}
+
+/// Whether the engine this process kept (`backend()`'s) was accepted on the second route, for the status and the
+/// doctor's words; false where none is kept.
+pub fn kept_on_app_server() -> bool {
+    kept().as_ref().is_some_and(|(backend, _)| {
+        backend.last_route() == Some(car_codex::transport::Route::AppServer)
+    })
 }
 
 /// `app.backend()` of a fresh App: the engine, with the lines it logged (in order) - or what it raised. `codex_exe` is
@@ -166,10 +219,11 @@ fn discover(
         .engine_version
         .clone()
         .unwrap_or_else(|| "None".to_owned());
-    let word = engine_word(project_root, state_dir, &engine_version);
+    let app_server = found.last_route() == Some(car_codex::transport::Route::AppServer);
+    let word = engine_word_on(project_root, state_dir, &engine_version, app_server);
     logged.push(format!(
         "engine {engine_version} {}. Delivery is still proven per interruption before anything is marked resumed.",
-        engine_log_words(word.as_deref())
+        engine_log_words(word.as_deref(), app_server)
     ));
     let answer = Found {
         codex_exe: found.codex_exe.clone(),

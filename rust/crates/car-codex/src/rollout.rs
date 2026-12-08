@@ -640,6 +640,70 @@ fn read_scan(
     }
 }
 
+/// Seat nufix2 (REVIEW-nu11 NU11R-2): `turn_end(path, turn_id)`: the byte just after the line holding `turn_id`'s own
+/// task_complete event - what the history's byte-bound column records - found in the file's last RESCAN_BYTES
+/// (where the latest turns are, as `turn_trigger` reads), the first such line there. None when it is not there, the
+/// file cannot be read, or the line cannot be parsed. Asked only where the history has no such column at all (NU12a),
+/// so that NU6's snapshot is read from the same bytes it would be read from with the column; never past that line, so
+/// never a later turn's snapshot.
+pub fn turn_end(path: &str, turn_id: &str) -> Option<u64> {
+    let find = || -> std::io::Result<Option<u64>> {
+        let size = std::fs::metadata(path)?.len();
+        let mut stream = BufReader::new(car_machine::pyfile::open(path)?);
+        let mut at = size.saturating_sub(RESCAN_BYTES);
+        stream.seek(SeekFrom::Start(at))?;
+        if at > 0 {
+            // The line cut at the start is not read: its rest is passed over.
+            let mut line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
+            at += line.len() as u64;
+            while !line.is_empty() && !line.ends_with(b"\n") {
+                line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
+                at += line.len() as u64;
+            }
+        }
+        loop {
+            let mut line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
+            if line.is_empty() {
+                return Ok(None);
+            }
+            at += line.len() as u64;
+            if line.len() > MAX_ITEM_BYTES {
+                while !line.is_empty() && !line.ends_with(b"\n") {
+                    line = readline(&mut stream, MAX_ITEM_BYTES + 1)?;
+                    at += line.len() as u64;
+                }
+                continue;
+            }
+            if !contains(&line, b"\"task_complete\"") || !contains(&line, turn_id.as_bytes()) {
+                continue;
+            }
+            let Some(Value::Object(event)) = std::str::from_utf8(&line).ok().and_then(json_text)
+            else {
+                continue;
+            };
+            if !event
+                .get("type")
+                .is_some_and(|word| pyval::is(word, "event_msg"))
+            {
+                continue;
+            }
+            let Some(Value::Object(payload)) = event.get("payload") else {
+                continue;
+            };
+            if payload
+                .get("type")
+                .is_some_and(|word| pyval::is(word, "task_complete"))
+                && payload
+                    .get("turn_id")
+                    .is_some_and(|held| pyval::is(held, turn_id))
+            {
+                return Ok(Some(at));
+            }
+        }
+    };
+    find().ok().flatten()
+}
+
 /// `superseded_in(path, turn_id, limit)`: whether the file holds the exact end of the failed turn `turn_id` - its own
 /// task_complete event - and, after it, a person's message: a user_message event that carries no marker of this
 /// product's. Read only on a person's Rescan and reconcile, and only while Codex's history has not caught up with the

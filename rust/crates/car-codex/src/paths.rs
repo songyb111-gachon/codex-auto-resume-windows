@@ -11,17 +11,24 @@ use car_policy::settings::os::Os;
 
 use crate::errors::{Error, Result};
 
-/// One of `DB_KINDS`: the file name `<prefix><generation>.sqlite`, and the tables with the columns each must have.
+/// One of `DB_KINDS`: the file name `<prefix><generation>.sqlite`, the tables with the columns each must have, and
+/// (v0.6.27 beta, NU12a) the columns only a hint reads.
 pub struct Kind {
     pub name: &'static str,
     pub prefix: &'static str,
     pub suffix: &'static str,
     pub tables: &'static [(&'static str, &'static [&'static str])],
+    /// Columns this product reads only for a hint, a label or a diagnostic, and only where the table lists them
+    /// (`PRAGMA table_info`): a database without one is as supported as one with it, and what depended on it says
+    /// "no hint" (NU12a). A column that decides anything - eligibility, the marker turn, a settle - is never here: it is
+    /// in `tables`, and its absence refuses the database.
+    pub optional: &'static [(&'static str, &'static [&'static str])],
 }
 
 /// Codex names its databases with a schema generation suffix (state_5, queue_1, ...). An app update can bump that
 /// number, so the file is discovered by pattern and then validated by the columns this tool actually reads. Extra
 /// columns are fine (Codex adds them over time); a MISSING required column means the schema moved and we refuse.
+/// A column in `optional` is the one exception: only a hint reads it (NU12a), so its absence refuses nothing.
 pub const DB_KINDS: [Kind; 3] = [
     Kind {
         name: "state",
@@ -38,6 +45,7 @@ pub const DB_KINDS: [Kind; 3] = [
                 "history_mode",
             ],
         )],
+        optional: &[],
     },
     Kind {
         name: "history",
@@ -54,7 +62,6 @@ pub const DB_KINDS: [Kind; 3] = [
                     "started_at",
                     "completed_at",
                     "rollout_ordinal",
-                    "rollout_end_byte_offset",
                     "first_user_item_id",
                 ],
             ),
@@ -63,12 +70,16 @@ pub const DB_KINDS: [Kind; 3] = [
                 &["thread_id", "turn_id", "item_id", "item_type", "item_json"],
             ),
         ],
+        // The reset hint's byte bound (`LocalSource::hint`): without it the hint is none and the usage limit's policy
+        // reads the usage or polls, as for any record without a hint.
+        optional: &[("thread_turns", &["rollout_end_byte_offset"])],
     },
     Kind {
         name: "queue",
         prefix: "queue_",
         suffix: ".sqlite",
         tables: &[("queued_items", &["id", "thread_id", "payload_json"])],
+        optional: &[],
     },
 ];
 

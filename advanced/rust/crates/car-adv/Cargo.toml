@@ -30,3 +30,9 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 name = "advserve"
 path = "examples/advserve/main.rs"
 test = true
+
+# NU11 (seat nu11p): the MQR probe's tests; the test binary is also the stand-in engine it starts.
+[[test]]
+name = "nu11p_mqr"
+path = "tests/nu11p_mqr.rs"
+harness = false

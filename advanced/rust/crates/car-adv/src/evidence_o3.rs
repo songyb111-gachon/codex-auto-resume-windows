@@ -357,6 +357,40 @@ fn m6b_is_the_persons_alone() {
     );
 }
 
+// ------------------------------------------------------------------------------------------------ measure_route.rs
+/// MQR (seat nu11p): the schema listing the route and each of R1, R2 and R3 holding; R4 (the refused add) is no row.
+#[test]
+fn mqr_rows() {
+    rows(
+        "mqr",
+        Measurement::Mqr,
+        r#"{"schema_ok": true, "r1_ok": true, "r2_ok": true, "r3_ok": true, "ran_step": 3,
+            "refusal_code": -32600, "error_row_holds": true, "thread_given": true}"#,
+        &[
+            ("schema_ok", Some("false")),
+            ("schema_ok", None),
+            ("r1_ok", Some("false")),
+            ("r1_ok", None),
+            ("r2_ok", Some("false")),
+            ("r3_ok", Some("false")),
+            ("r3_ok", None),
+        ],
+    );
+    // R4 decides only design 1.3's error row: whatever it saw, a person's PASS is not contradicted by it.
+    let here = folder("mqr-r4");
+    for observed in [
+        r#"{"schema_ok": true, "r1_ok": true, "r2_ok": true, "r3_ok": true, "refusal_code": -32000, "error_row_holds": false}"#,
+        r#"{"schema_ok": true, "r1_ok": true, "r2_ok": true, "r3_ok": true, "queued_after_refusal": true, "error_row_holds": false}"#,
+    ] {
+        seed(&here, Measurement::Mqr, &parse(observed));
+        assert!(
+            finish(&here, Measurement::Mqr, Verdict::Pass).is_ok(),
+            "{observed}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&here);
+}
+
 // ------------------------------------------------------------------------------------------------ measure_held.rs
 #[test]
 fn held_rows() {
@@ -842,6 +876,7 @@ fn every_field_a_row_names_is_one_its_probe_writes() {
         include_str!("measure_looks.rs"),
         include_str!("measure_stage4.rs"),
         include_str!("measure_held.rs"),
+        include_str!("measure_route.rs"),
         include_str!("measure_history.rs"),
         include_str!("measure_scratch.rs"),
         include_str!("measure_accounts.rs"),

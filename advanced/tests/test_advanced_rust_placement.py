@@ -71,6 +71,9 @@ PLACED = {
     "arming_nu9_tests": POLICY, "compatdata_nu7_tests": TOOLING,
     # seat nur (merged with nufix): arming.rs's NUR reproductions, a test-only file beside arming as the NU9 tests are
     "arming_nur_tests": POLICY,
+    # seat nu11p (eec9034c9): the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
+    # files; it asks the vocabulary, the policy's registry and the autocheck's schema judging, and writes evidence's file
+    "measure_route": TOOLING,
     # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
     "product": ENGINE, "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,

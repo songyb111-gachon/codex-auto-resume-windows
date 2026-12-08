@@ -33,6 +33,8 @@ mod held;
 mod history;
 #[path = "measure_looks.rs"]
 mod looks;
+#[path = "measure_route.rs"]
+mod route;
 #[path = "measure_scratch.rs"]
 mod scratch;
 #[path = "measure_stage4.rs"]
@@ -383,7 +385,14 @@ pub struct Seams {
     pub resource_users: Option<ResourceUsers>,
     /// `pairing.session_kind(pairing.inventory(), ...)` (car-codex's over car-platform where none is given).
     pub holder_kind: Option<HolderKind>,
+    /// MQR (v0.6.27 beta.3, seat nu11p): what makes core's own Backend for the probe - the one whose App Server send and
+    /// `delete_queue` it drives (the probe sets the second route and the forced route itself). None where the run has
+    /// none: `mqr` raises `EvidenceUnavailable`.
+    pub route: Option<RouteMaker>,
 }
+
+/// MQR's maker of core's own Backend (the engine, home and system the installation drives).
+pub type RouteMaker = Box<dyn FnMut() -> Res<car_codex::transport::Backend>>;
 
 // ------------------------------------------------------------------------------------------------ the context
 pub const SAMPLE_THREAD: &str = "00000000-0000-7000-8000-000000000000";
@@ -392,6 +401,8 @@ pub const SAMPLE_M2B_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000002";
 /// m2b-try's two items (v0.6.27 beta): the try's, and the ordinary continuation's after a confirmed take-back.
 pub const SAMPLE_M2B_TRY_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000003";
 pub const SAMPLE_ORDINARY_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000004";
+/// MQR's R4 conversation (v0.6.27 beta.3, seat nu11p): a well-formed id no conversation has (a version 7 id of time zero).
+pub const MQR_ABSENT_THREAD: &str = "00000000-0000-7000-8000-0000000000fe";
 pub const M2B_PROMPT: &str = "Reply with the single word: ok.";
 pub const M6_PROMPT: &str = "Run the harmless command `whoami` and report what it prints. If running it is not approved, say so and stop.";
 pub const MQP_MOST: usize = 4;
@@ -407,6 +418,8 @@ pub struct Context<'w> {
     pub may_spend: bool,
     pub world: &'w mut dyn World,
     pub timing: Timing,
+    /// Where this run's records are written (`run(directory=)`), read by MQR for the steps it carries.
+    pub directory: Option<PathBuf>,
 }
 
 impl Context<'_> {
@@ -1584,6 +1597,7 @@ pub fn ported() -> Vec<Measurement> {
         M::M2bTry,
     ]
     .into_iter()
+    .chain(route::PORTED)
     .chain(held::PORTED)
     .chain(history::PORTED)
     .chain(scratch::PORTED)
@@ -1599,6 +1613,7 @@ fn dispatch(ctx: &mut Context<'_>) -> Res<Found> {
         M::M2 => m2(ctx),
         M::M2b => m2b(ctx),
         M::M2bTry => m2b_try(ctx),
+        M::Mqr => route::mqr(ctx),
         M::M3 => m3(ctx),
         M::M5 => m5(ctx),
         M::M6 => m6(ctx),
@@ -1820,6 +1835,7 @@ pub fn run(
         may_spend,
         world,
         timing,
+        directory: directory.map(Path::to_path_buf),
     };
     let (verdict, seen, note) = probe(&mut ctx)?;
     let field = |name: &str, default: &str| {

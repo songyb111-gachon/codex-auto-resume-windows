@@ -38,14 +38,18 @@ pub const MGAVE_DAYS: i64 = 90;
 pub const MGAVE_TURNS: i64 = 2000;
 pub const MGAVE_SCAN_BYTES: u64 = 4 * 1024 * 1024;
 pub const MGAVE_FAILED: &str = "SELECT thread_id, turn_id, error_json, rollout_end_byte_offset FROM thread_turns WHERE status='failed' AND completed_at >= ? ORDER BY completed_at DESC LIMIT ?";
-pub const MGAVE_COLUMNS: [&str; 6] = [
+/// The columns MGAVE needs (seat nufix2, after NU12a - NU11-13-DESIGN 2.3): the byte bound is not one of them - where
+/// the history has no such column every turn is read as one whose bound is missing (`offsets_missing`), up to its file's
+/// end, as a row without a bound always was.
+pub const MGAVE_COLUMNS: [&str; 5] = [
     "thread_id",
     "turn_id",
     "status",
     "error_json",
     "completed_at",
-    "rollout_end_byte_offset",
 ];
+/// The byte bound MGAVE reads where the history has it.
+pub const MGAVE_END: &str = "rollout_end_byte_offset";
 const CAPACITY: &str = "serverOverloaded";
 const GAVE_UP: &str = "responseTooManyFailedAttempts";
 
@@ -1058,9 +1062,22 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
         return Err(Raised::Other("OverflowError".into()));
     }
     let since = (now.trunc() as i64).saturating_sub(MGAVE_DAYS * 86_400);
+    // A history without the byte-bound column: `NULL AS` it, as core's reader does (NU12a).
+    let failed = match car_codex::sql::columns(&connection, "thread_turns") {
+        Ok(found) if found.iter().any(|each| each == MGAVE_END) => MGAVE_FAILED.to_owned(),
+        Ok(_) => MGAVE_FAILED.replacen(
+            "rollout_end_byte_offset FROM",
+            "NULL AS rollout_end_byte_offset FROM",
+            1,
+        ),
+        Err(_) => {
+            drop(connection);
+            return unread();
+        }
+    };
     let rows = car_codex::sql::query(
         &connection,
-        MGAVE_FAILED,
+        &failed,
         &[
             car_codex::sql::Param::Int(since),
             car_codex::sql::Param::Int(MGAVE_TURNS),
