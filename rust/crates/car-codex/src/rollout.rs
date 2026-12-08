@@ -93,6 +93,24 @@ fn caches() -> MutexGuard<'static, Caches> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// The soak probe's look (seat soakmem, feature `soak-probe`): how many entries each cache holds.
+#[cfg(feature = "soak-probe")]
+pub fn probe_sizes() -> Vec<(&'static str, usize)> {
+    let held = caches();
+    let listed: usize = held.splits.values().map(|(_, listing)| listing.len()).sum();
+    vec![
+        ("rollout_splits", held.splits.len()),
+        ("rollout_split_conversations", listed),
+        ("rollout_asked", held.asked.len()),
+        (
+            "rollout_relisted",
+            held.relisted.values().map(Vec::len).sum(),
+        ),
+        ("rollout_meta", held.meta.len()),
+        ("rollout_triggers", held.triggers.len()),
+    ]
+}
+
 /// Forget everything remembered (for a test of the reader, which is one process with many homes; the reference's
 /// caches are module state, so a fresh process of either starts empty).
 pub fn forget() {

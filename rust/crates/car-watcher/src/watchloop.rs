@@ -83,6 +83,11 @@ pub trait TickEngine: crate::waking::Sleeper + crate::afterwork::Activity {
     fn passed_over(&mut self, _since: f64) -> Res<Vec<Value>> {
         Ok(Vec::new())
     }
+    /// The soak probe's look (feature `soak-probe`): each long-lived collection's size, by name.
+    #[cfg(feature = "soak-probe")]
+    fn probe_sizes(&self) -> Vec<(&'static str, usize)> {
+        Vec::new()
+    }
 }
 
 /// What a reload hands the new policy on to (`refresh_settings(engine)` with an engine, runtime/app.py:402-449): the
@@ -727,6 +732,8 @@ fn tick_body(
         waking.before(Some(sleeper), &values, &log)?;
     }
     engine.tick()?;
+    #[cfg(feature = "soak-probe")]
+    crate::probe::after_tick(&engine.probe_sizes(), store);
     // ok = True is the caller's, once this returns.
     other_homes(world, state, store)
 }

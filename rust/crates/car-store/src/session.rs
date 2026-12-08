@@ -246,6 +246,12 @@ impl Store {
         self.connection.as_ref().expect("an open store")
     }
 
+    /// The connection, or None once closed (the soak probe's question).
+    #[cfg(feature = "soak-probe")]
+    pub(crate) fn connection_if_open(&self) -> Option<&Connection> {
+        self.connection.as_ref()
+    }
+
     fn open_connection(&self) -> Result<&Connection> {
         self.connection
             .as_ref()

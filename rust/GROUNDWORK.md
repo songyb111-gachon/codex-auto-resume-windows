@@ -21832,3 +21832,277 @@ exactly Python's try, doing what its except did (no log line):
 `cargo test -p car-adv --no-fail-fast` 339 passed, 0 failed (28 binaries); clippy `-D warnings` clean; `cargo fmt
 --check` clean; `run.py -k diffs_advsurface -k NarrowAccountDiff` after a release build of `advserve` and `advprobe`:
 6 tests OK (77.3 s). No person sees these unless something panics; the d15e changelog sentence covers them.
+
+## Seat soakmem: the 24-hour soak's memory finding (branch `car-v0627-soakmem`, from coreport2 `88c10ed11`, 2026-12-01)
+
+The first full 24-hour soak (`soak-pre-20261130b/soak-rust-24h-20261201-134439`) failed only on "memory flat". Its private
+commit median went from 17.3 MiB (hour 1-2) to 23.6 MiB (hour 23-24). The task was to say, with evidence, whether that is a
+leak (a) or growth that is bounded (b).
+
+**Finding: (b).** Nothing in the Rust core grows without a cap. The growth has three sources:
+
+1. data the soak's world keeps adding, held up to caps that are the same in Rust and Python;
+2. the process heap's committed high-water mark;
+3. a .NET runtime reservation in the C# host, which is bounded or unbounded: not settled here.
+
+The v0.6.26 Python watcher grows the same way on the same script: +2.4 MiB against Rust's +3.1 MiB over 263 events.
+No product code was changed, and the soak's rule was not changed: see "For the owner".
+
+### Step 0 and what was built to look
+
+* `f802fd0f6`: car-v0627-soakfix `7b73792b0` merged, keeping both sides.
+* `1db661f9b`, `f297fdb1d`, `1dd1f9f8b`: the probe core. car-host has a new feature `soak-probe` that turns on
+  car-watcher's `probe.rs`, car-store's and car-platform's `memprobe`, `Engine::probe_sizes` and car-codex's cache sizes.
+  * After a tick, at most every 30 s, the probe appends one JSON line to the file `CAR_SOAK_PROBE` names. A line holds:
+    * Rust's live bytes, from a counting global allocator over `System`, with its blocks, its peak and its largest block
+      since the last line;
+    * SQLite's memory and its per-interval high-water mark, and the state connection's page cache
+      (`SQLITE_DBSTATUS_CACHE_USED`);
+    * every heap's `HeapSummary`, the process heap first;
+    * the address space by kind (private, mapped, image: allocations, committed, writable-committed) and the ten private or
+      mapped allocations with the most writable commit;
+    * the size of every long-lived Engine collection and of car-codex's caches.
+  * Numbers only: no id, no text, no path.
+  * The feature is never in a shipped build. car-host abi_exports `the_release_dll_has_no_soak_probe` reads the release
+    DLL for `CAR_SOAK_PROBE` and `rust_live`, and passed on this tree's release `car_core.dll`. check_rebuild was unchanged.
+* `soak.py` changes:
+  * `--probe`, with a probe summary in the report.
+  * `--engine rust-console` (`c19a9129a`): the same Rust watcher loop through `codex-auto-resume.exe --home H run`, with
+    no C# host and no .NET. This is the control.
+  * Every world's watcher now gets `CAR_NO_REAL_POWER` and `CAR_NO_REAL_LAUNCH`, and never an inherited
+    `CAR_SOAK_PROBE`.
+  * `writable_db` (`4724b99db`): the first accelerated run ended at 3480 s on the driver's own "attempt to write a
+    readonly database". SQLite silently opens read-only when its read-write open is refused by another handle, so every
+    driver write now first writes the file's user_version back unchanged, and reopens until it can.
+* How to build the probe cores:
+  * `cargo build --release --locked -p car-host --features soak-probe --target-dir target/soakprobe`
+  * `cargo build --release --locked -p car-bin --bin codex-auto-resume --features car-watcher/soak-probe --target-dir target/soakprobe`
+
+### The runs (scratchpad `car-v0627-soakmem-reports/`, logs `car-v0627-soakmem-accel-*.log`)
+
+All runs used `--slot-seconds 40`: one event every 40 s, 3.75 times the 24-hour soak's rate.
+
+**The PC during the runs.** The three runs in the table ran at the same time, each in its own `%TEMP%\car-soak-*` world:
+its own profile, so the named events, mutexes and home locks are separate; its own driver; its own stand-in under its own
+ProgramW6432 and LOCALAPPDATA; its own probe file. This seat's gates (cargo test and check_rebuild in both workspaces) ran
+beside them for the first 2.5 h, and other seats' builds were running too. Under that load all three answered only about
+72 % of their events: Rust host 194 of 263, rust-console 112 of 173, Python 189 of 263, mostly "no answer" in 300 s. The
+answers in these runs are therefore not evidence either way. The 24-hour soak answered 574 of 574. Private commit does not
+follow CPU load.
+
+Median private commit per half hour, in MiB:
+
+```
+events by then:   45     90    135    180    225    263
+rust host       15.77  16.65  17.02  17.60  18.49  18.87   (+3.1 MiB; probe core probe3, car_core.dll in scratchpad car-v0627-soakmem-core-probe3)
+rust-console     4.88   5.91   6.17   6.90 (2 h, 173 events; +2.0 MiB)
+python v0.6.26  30.13  30.78  31.80  32.00  32.00  32.57   (+2.4 MiB; this tree's src = the tag's, bundled 3.14.10)
+```
+
+Where the Rust host's private commit is, as half-hour medians in MiB (first half hour, then the last; the probe's own
+lines):
+
+```
+                          first   last    note
+rust live bytes           0.32    0.45    Engine collections filling toward their caps (below)
+sqlite (all)              0.29    0.83    the state connection's page cache 0.13 -> 0.67: follows state.sqlite, capped at 2 MiB (cache_size -2000)
+process heap allocated    2.34    2.99    = Rust + SQLite + the C runtime's and Windows' own
+process heap committed    6.83    8.40    the heap's high-water mark: committed is 3x what is allocated; it steps up and seldom down
+MEM_PRIVATE committed     6.06    9.22    the heap segments + one 384 MiB reservation (below)
+image writable            8.69    8.70    the loaded DLLs' write-copy pages (the .NET runtime's mostly): constant
+mapped writable           0.14    0.14    constant
+```
+
+* **The .NET host's part.** The rust-console process has no 384 MiB reservation, and its private commit is 2.9-6.9 MiB
+  against the host's 13.6-18.9. The host's image pages (8.7 MiB, constant) are the .NET runtime.
+  * One private allocation that only the host has (span 384 MiB, so most likely the CLR's GC heap) went from 0.14 to
+    1.70 MiB in steps and never dropped in 3 h.
+  * That is the difference between the host's growth (+3.1 MiB) and the console's (+2.0 MiB).
+  * Whether it is gen2 garbage that a full GC would free or C# objects that are kept is not settled: there is no
+    managed-side probe, because gui/*.cs was not touched in this seat. It needs `GC.GetTotalMemory` and
+    `GC.CollectionCount(2)` in a soak-only host build (below).
+* **The Rust core's part** (the console run, and the host's heap):
+  * Rust's live bytes grow about 1.5-3 KB an event.
+  * The probe's sizes say where: `announced` 0 -> 528, `passed_known` 209, `skips_told` 33, `loaded_cache` 37. Every other
+    collection, and car-codex's caches, stayed at 0 or constant.
+  * Each has the reference's own cap, and the caps were checked against the tag:
+
+    | collection | cap |
+    |---|---|
+    | `announced` | cleared past 4096 |
+    | `loaded_cache` | cleared past 512 |
+    | `passed_known`, `skips_told` | 20000, the oldest let go first |
+    | `declined`, `stale_since` | 512 |
+  * At the 24-hour soak's ~1.3 announced keys an event, `announced` reaches its cap after about 3000 events: beyond the
+    24 hours' 574.
+* **What the 24-hour curve is.** The fast rise in the first 3 h is the process heap's committed high-water (2.7 -> about
+  8 MiB within the first ~100 events in every probe run) plus the .NET runtime's warm-up. The slow creep after it (about
+  3 MiB a day) has three parts:
+  * the state page cache, about 2.7 KB an event: ~1.5 MiB at 574 events, capped at 2 MiB;
+  * Rust's capped collections filling;
+  * the host's 384 MiB reservation stepping up.
+
+  The reference does the same: it ran the same script with the same caps and grew +2.4 MiB (+8 %) over 263 events.
+
+### Mutations (scratchpad `car-v0627-soakmem-mutate.py`, each alone in soak.py, test_rustdiff_soak run, restored): 6 of 6 caught
+
+| mutation | caught as |
+|---|---|
+| probe summary keeps unchanged sizes | FAIL |
+| `CAR_NO_REAL_POWER` dropped from the environment | ERROR |
+| rust-console runs the host program | FAIL |
+| an inherited `CAR_SOAK_PROBE` passes through | FAIL |
+| writable_db without its write proof | ERROR (the held-database test) |
+| the driver back on codexsim's plain scope | FAIL |
+
+The Rust probe's own unit tests:
+
+* car-watcher `probe::tests::the_allocator_counts_what_is_held`
+* car-platform `memprobe` (2: a heap allocation shows in HeapSummary; a private allocation and an image's writable pages
+  show in the walk)
+* car-store `memprobe::tests::the_counters_answer`
+
+### For the owner (the rule; not changed here)
+
+Gate check 6's "memory flat" compares hour 23-24 with hour 2. The soak's world grows without end: every event adds a
+conversation, its rows in Codex's databases and a record in state.sqlite. So the rule measures capped caches filling
+and the heap's high-water mark, not a leak, and the v0.6.26 watcher grows the same way. Proposed (pick one):
+
+1. **Parity:** Rust's rise from the reference window to the last is at most v0.6.26's rise on the same script plus
+   1 MiB. This needs a 24-hour Python run beside the Rust one (or the same script, at a different time), with the
+   reference's numbers in the report.
+2. **The window past warm-up plus a cap:** the reference window is hours 12-13 instead of 2, keeping +10 % and +1 MiB.
+   The 24-hour run had about 21.6 MiB at hour 12-13 against 22.8-23.6 MiB at hour 23-24, which is borderline. Add an
+   absolute cap: the Rust watcher's private commit never over half of v0.6.26's at the same events, which was 30-33 MiB in
+   every run here.
+3. **Both:** parity as the gate, and the absolute cap as a guard.
+
+Before either, settle the .NET host's 384 MiB reservation: a soak-only host build that logs `GC.GetTotalMemory(false)`,
+the same after `GC.Collect()`, and `GC.CollectionCount(2)` every 30 s. If it drops after a collection, it is GC timing and
+(b) holds whole. If it does not, it is a C# leak, which is the host seat's to fix.
+
+### For the integration
+
+* Take `1db661f9b`..`1dd1f9f8b` and this section. The probe is feature-gated and changes no release program:
+  check_rebuild was the same with and without the advanced tree, and the release DLL test passed.
+* `soak.py` has new options and `writable_db`; `test_rustdiff_soak` 46 tests OK (1 skip: the self-check, whose design
+  fault from Integration 14 is unchanged: run with `--probe` it answered 5 of 7 events).
+* To look again:
+  * `soak.py --engine rust --hours 3 --slot-seconds 40 --probe --core-dir <probe build>`
+  * `--engine rust-console` the same
+  * `--engine python`
+  * Viewer: scratchpad `car-v0627-soakmem-windows.py <probe.jsonl>` (half-hour medians).
+
+### Gates (at `1dd1f9f8b`; scratchpad `car-v0627-soakmem-gates.log`)
+
+* **rust:** fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0.
+* **rust test --locked --no-fail-fast:** everything ok except car-platform `registry_override` and `toast_guard`, which
+  failed only because the gate's environment set `CAR_NO_REAL_REGISTRY` and `CAR_NO_REAL_TOAST` themselves. Rerun
+  without them: 2 of 2 ok.
+* **advanced/rust:** fmt, clippy, test, deny all rc=0.
+* **The feature build:** clippy -D warnings rc=0.
+* **check_groundwork:** OK. **check_rebuild** (CAR_REBUILD_DIR on D:): every standard and advanced program the same;
+  profile-path scan clean.
+* **privacy_scan:** clean on every added file.
+* No new dependency: `windows/Win32_System_Memory` is only a feature of the locked crate. Cargo.lock is unchanged.
+
+### Re-run command
+
+`python -X utf8 tests/rustdiff/rediff_soak.py --reference v0.6.26` (the soak seat's) still runs the self-checks. Then the
+three accelerated runs above. No new re-diff: this seat changed no ported behaviour.
+
+### The .NET host's reservation, settled (b234d4bec, 2026-12-01 evening)
+
+The question was whether the C# host keeps managed objects alive, which would make its growth a leak. It does not.
+
+A probe host (HostMain.cs `HostSoakProbe`) is compiled only with `/define:SOAK_PROBE`, and only by `soak.py --probe`.
+make_gui.ps1 never defines it: test_rustdiff_soak builds the host both ways and checks that the shipped one carries neither
+`CAR_SOAK_PROBE` nor the field names. A make_gui.ps1 build was also checked by hand. Every 30 s the probe host writes:
+
+* `GC.GetTotalMemory(false)`;
+* the same after `GC.Collect()`, `GC.WaitForPendingFinalizers()` and `GC.Collect()` (`GetTotalMemory(true)`);
+* the three generations' collection counts.
+
+The run was accelerated, Rust host, `--slot-seconds 40`, scratchpad `car-v0627-soakmem-accel-hostgc-killed.log`. Its probe
+file is `soak-rust-2h-20261201-191643-probe.jsonl`, 213 host lines to 6410 s. The owner's safe stop at 21:00 ended it at
+6410 s of 7200; a full rerun was started at 22:36 (`car-v0627-soakmem-accel-hostgc.log`).
+
+* **The managed heap after a full collection is 0.061-0.062 MiB, from the first line to the last.** Before the forced
+  collection it is 0.08-0.14 MiB.
+* **The CLR collects almost never on its own:** 0 collections in the first 30 s. Over 6400 s the gen0 count exceeds the
+  forced ones by about 2.
+* **The host's 384 MiB reservation is the GC's initial segments.** .NET 4.x reserves the small-object and large-object
+  segments, 256 + 128 MiB, in one block.
+  * With a full collection every 30 s it held 0.39 MiB from 1745 s to 6410 s.
+  * In the earlier run with no forced collections (host3) it grew 0.39 -> 1.70 MiB over the same span.
+* So the growth was garbage between the CLR's rare gen0 collections, bounded by the gen0 budget. Nothing is kept alive.
+
+**The full 2-hour rerun** (22:36-00:42; scratchpad `car-v0627-soakmem-accel-hostgc.log`, probe file
+`soak-rust-2h-20261201-223629-probe.jsonl`, 173 events, 239 host lines) says the same:
+
+* the managed heap after a full collection was 0.061-0.063 MiB for the whole run;
+* the CLR made no collection of its own: 716 gen0 collections against 717 forced (239 lines times 3);
+* the 384 MiB reservation held 0.33-0.39 MiB from 824 s to 7200 s;
+* the rest grew as before: Rust 0.10 -> 0.40 MiB (the capped collections), SQLite 0.25 -> 0.66 MiB, the process heap
+  committed 2.8 -> 8.8 MiB against 2.0 -> 2.8 MiB allocated;
+* private commit's median rose 16.4 -> 17.7 MiB (8 %). The run was not judged: it had no v0.6.26 run beside it.
+
+The run answered 155 of 173 events, on a loaded PC.
+
+**The finding is (b) whole:** the Rust core's capped collections and SQLite cache, the process heap's high-water mark, and
+the CLR's collection timing. No leak for a host seat.
+
+### The owner's rule, implemented (6525b3267)
+
+PARITY, per DECISIONS.md "Two owner answers (2026-12-01 ~19:35)": the Rust rise must be at most the v0.6.26 rise on the
+same script plus 1 MiB. Handles stay within +25 and threads within +8.
+
+* `soak.py --paired` runs the v0.6.26 Python watcher beside the Rust one, in its own world, and writes
+  `<report>-reference.json`. `--reference-report` names an earlier reference run instead.
+* A run is "not judged", and never passes, when there is no reference, when the reference ran another script, or when it
+  has too few samples.
+* Mutations: 4 of 4 caught (scratchpad `car-v0627-soakmem-mutate2.py`): the allowed rise widened to 10 MiB; "not judged"
+  passing; a reference of another script accepted; the reference started on another slot.
+* `test_rustdiff_soak`: 52 tests OK, 1 skipped (the self-check). One run showed a transient StandIn PermissionError while
+  the PC was loaded; it passed on the rerun.
+* A 0.08 h `--paired` check worked end to end: the reference report was loaded and both rises were reported.
+* The reference's rise is floored at 0 before the 1 MiB (`7c3ae276f`, the main session's reading of the owner's rule,
+  DECISIONS.md). A reference that fell by noise, such as the -0.65 MiB of the 0.08 h check, which had allowed only
+  0.35 MiB, now allows exactly 1 MiB. Test: `test_a_reference_that_fell_is_floored_at_zero_so_the_room_is_never_under_a_mib`.
+  Mutation (scratchpad `car-v0627-soakmem-mutate3.py`): without the floor, 3 tests fail.
+
+**Gate check 6's command, in this order** (not started here; on a quiet PC, nothing else running; each detached with
+CAR_NO_REAL_ENGINE=1, CAR_NO_REAL_POWER=1, CAR_NO_REAL_LAUNCH=1 and CODEX_AUTO_RESUME_CODEX_EXE at a missing path):
+
+```
+cargo build --release --locked -p car-host                         (in rust/)
+# 1. the one-hour pair at the default slot (150 s): are two worlds at once sound?
+python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 1 --report-dir <folder outside the repository>
+# 2a. both reports answer every event: the 24-hour pair
+python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 24 --report-dir <folder outside the repository>
+# 2b. otherwise: the two 24-hour runs one after the other, the Rust one judged against the Python one's report
+python -X utf8 tests/rustdiff/soak.py --engine python --hours 24 --report-dir <folder>
+python -X utf8 tests/rustdiff/soak.py --engine rust --hours 24 --reference-report <folder>/soak-python-24h-<stamp>.json --report-dir <folder>
+```
+
+Why step 1 comes first. In every accelerated run here with several worlds at once on a loaded PC, the Rust and the Python
+worlds alike left about 28 % of their events unanswered, many as "waiting_for_app". The 24-hour run alone answered 574 of
+574. In step 1, "waiting_for_app" in both reports means the worlds see each other's app processes (or the PC is not
+quiet); then take 2b. The Rust verdict passes only with every event answered AND its memory at parity.
+
+### GUI checks for the HostMain.cs change
+
+* make_gui.ps1 builds, and its host carries no probe.
+* 38 modules that read the host's sources, or are host guards, were run through gui_lock.sh one at a time:
+  * 36 passed.
+  * test_gui_first_frame (2: the first-frame budget, the first font's wait) failed under load. These are timing tests of
+    the settings window, not the host.
+  * test_gui_reopen_behind_finish (1) also failed under load.
+* Each of the two alone under quiet.sh (scratchpad `car-v0627-soakmem-quiet.log`):
+  * test_gui_reopen_behind_finish: OK (7 tests).
+  * test_gui_first_frame: failed again (first frame 4267 ms against 2500; first font 726 ms against 250).
+* Revert proof (`car-v0627-soakmem-quiet2.log`): this seat's HostMain.cs diff reverse-applied, test_gui_first_frame
+  under quiet.sh fails the same way (2812 ms; 683 ms); the patch was then restored.
+* So that failure is the PC's load (this seat's soak and other seats' work), not this change. The change is compiled out
+  without SOAK_PROBE, and HostMain.cs is not in gui/window.sources, which is what that test builds and times. It needs a
+  rerun on a quiet PC.
