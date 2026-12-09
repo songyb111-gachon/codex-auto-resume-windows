@@ -22777,3 +22777,46 @@ though account_switch's column shows the same saved accounts.
   a press sends account_auto_switch's option, both columns then draw it on, hidden with none kept) and two tests in
   `advanced/rust/crates/car-adv/tests/acctmask_card.rs` (an automatic switch never turned on does not block it; the switch's
   ending reads as its row does now). The harness gained a scratch Codex home with a sign-in file and a put-in that switches.
+
+## Seat engname (2026-12-10)
+
+Beta.3 live acceptance V9 note 5 (`plans/v0627-beta3-live-acceptance-result.md`): with the Codex app closed and the watcher
+stopped (V20 step 1, ~01:13), the advanced Turn on dialog named codex-cli 0.174.0-alpha.17 (the app's engine) while
+Diagnostics (read at V15, ~01:05) and the doctor named 0.167.0-alpha.4.1 (the command-line engine). Analysis only; no code
+changed, because the two views do not differ and the choice left is the maintainer's.
+
+* **The dialog and the Diagnostics card read the very same thing.** The dialog's version is the statement's
+  `engine_version` (`advanced/rust/crates/car-adv/src/arming.rs:2445`, `engine_version(view)` at :84 of `Arming::view()`
+  :848), the product's view being `SystemEdges::default_view` (`car-adv/src/product/edges.rs:91`) =
+  `CompatViews::default_view` (`car-adv/src/compat_views.rs:41`) = `car_codex::compat::views::reader_view` over the
+  watcher's report (`<state>/compatibility.json`) with the settings' `codex_exe`. The card's `compatibility` is
+  `Control::compatibility` (`rust/crates/car-control/src/compat.rs:23`) -> `host.rs:528 compat_view` = the same
+  `reader_view` over the same file with the same `codex_exe`; the bundle's `bundle_compatibility` (`diagnostics.rs:460`)
+  the same again. `reader_view` reads only the report: the app open or closed, the CLI alone or both change only whether
+  the report stays bound (`views.rs:159 binding_holds`: the named path and the official folder, then the app's package
+  on disk - R2b - then the engines served now), never which engine it names. Same in v0.6.26
+  (`advanced/src/codex_auto_resume_advanced/arming.py:299 _view_of`, `compatio.reader_view`).
+* **What did differ at V9.** The arm itself proves the report named 0.174 at ~01:13: `Arming::arm` refuses
+  `stale_confirmation` unless the acknowledged version equals `engine_version(self.view())` (arming.rs:1628), and the row
+  was stored with 0.174. The doctor is a fresh discovery (`car-watcher/src/cliengine.rs:194`, `ask_app` false,
+  `ask_app_if_none` true): with codex-cli 0.167 under `%LOCALAPPDATA%\OpenAI\Codex\bin` passing, the app is never asked, so
+  it names 0.167 whether the app runs or not. A live check (`compatibility {"live":true}`: the Diagnostics refresh button,
+  or the check after an update check's refresh, `gui/DashboardCompat.cs` `CheckAfterRefresh`) discovers with
+  `ask_app` false too (`car-codex/src/compat/probes.rs:406 discover`) and names 0.167; the card shows it over any report
+  older than it (`LiveStands`) - up to 75 min (`CompatMaxAge` 4500) while no watcher rewrites the report. The watcher
+  drives the app's engine only after it has seen the app serve it (`car-watcher/src/join/maker.rs` `engine_moved` /
+  `served_elsewhere`, seat v23w), and keeps it when the app closes (its file stays; nothing re-discovers), so its report
+  went on naming 0.174 with the app closed. The V15 reading of 0.167 cannot have been that report (no path re-takes the
+  app's engine with the app closed, and the report said 0.174 at 01:13), so it was a live check or an earlier read; the
+  record does not say which.
+* **Which the question should name, by the product's rule:** the engine the capability acts on and is judged on. Its
+  warnings, the measured table and the automatic check's re-acknowledgement are all made for `engine_version(view)` of
+  the report (arming.rs:179, :891, :1090), and the watcher acts on the report's engine. So the dialog names the right
+  engine, as v0.6.26 did; making it name the live check's would make it name an engine nothing is judged on.
+* **Left to the maintainer (behaviour change from v0.6.26):** a watcher's first discovery, the doctor and the live check
+  could ask the app which engine it runs whenever it runs (`ask_app` true), so the watcher, the doctor, the live check,
+  the card and the dialog all name the app's engine while the app runs, and the ~4.6 minutes of note 2 go. With the app
+  closed they would still differ (the watcher keeps the engine it drives; a fresh discovery finds the command-line one).
+  Also noted, not changed: a report that cannot be used still names its engine to the dialog (`unusable_view` keeps the
+  version, `report.rs:384`), while the card shows "-" for it; arming's standing relies on that version (arming.rs:379,
+  `EngineUnknown` only for none), so dropping it would hold every armed capability while the watcher is stopped > 75 min.
