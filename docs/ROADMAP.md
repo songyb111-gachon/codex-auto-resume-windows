@@ -1456,9 +1456,13 @@ The first beta of v0.6.27, released soon after the alpha with only what is finis
 
 The second beta of v0.6.27. In both editions: a usage limit after a turn that made progress no longer counts toward the cap on continuations of one task ([#73](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/73)), an error Codex reports that the product does not know is recovered after the reset when the usage shows a window spent, an engine signed by the installed Codex app's publisher is trusted, and Diagnostics names a label Codex uses that the product does not know. In the advanced edition, on a version of Codex its compatibility data has not measured, the reset credit, several conversations at once, the account switch, keeping a conversation going, telling a parent, usage analytics and the queue's After this turn try what they need with a check of their own; expired compatibility data is kept as old in place of being renewed; and a feature stays on across a Codex update the automatic check finds nothing wrong with.
 
-### v0.6.27-beta.3 🚧 — A safer way back to an older version, what worked here on each Codex, saved accounts told apart (a pre-release)
+### v0.6.27-beta.3 ✅ — A safer way back to an older version, what worked here on each Codex, saved accounts told apart (a pre-release)
 
 The third beta of v0.6.27. In both editions: going back to an older version holds the install lock before the watcher is stopped and puts back only the state copy its own pick made, the Codex compatibility card in Diagnostics says how this computer's own recoveries went on each version of Codex (*Worked here*), a Codex history without the reset hint's column is still recovered, and a fault in a notification or a helper thread no longer stops the rest. In the advanced edition, saved accounts whose addresses start alike are told apart and a new switch shows their whole addresses ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)), and a fault in an account job, the local API, a headless run, the self-check, the update check or the 5-hour window's early start no longer keeps that feature off until the watcher restarts.
+
+### v0.6.27-beta.4 🚧 — One Dashboard after an update, no strip above the taskbar, full addresses on the account switch too (a pre-release)
+
+The fourth beta of v0.6.27, with what the third beta's live check found. In both editions: after an update or *Install another version...* the Dashboard you had already opened comes forward instead of a second one opening beside it, no light strip stays above the taskbar after the tray popup closes, an update from v0.6.26 removes the watcher launcher file that version left, and *Worked here* shows "-" where this computer's own log cannot tie its recoveries to one version of Codex. In the advanced edition *Show full email addresses* is on *Switch the Codex account* too, one setting for both ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)), the arming confirmation follows the Keep it on box, and the account cards no longer start a burst of short Codex processes.
 
 ### v0.6.27 — Rust-native restructuring and optimization
 
@@ -1758,8 +1762,13 @@ The second beta: long tasks past six usage limits, unmeasured routes tried with 
 
         ↓
 
-v0.6.27-beta.3  🚧 In development → v0.6.27
+v0.6.27-beta.3  ✅ Released
 The third beta: a safer way back to an older version, what worked here on each Codex, saved accounts told apart
+
+        ↓
+
+v0.6.27-beta.4  🚧 In development → v0.6.27
+The fourth beta: one Dashboard after an update, no strip above the taskbar, full addresses on the account switch too
 + Rust-native restructuring and optimization, in the final
 
         ↓
