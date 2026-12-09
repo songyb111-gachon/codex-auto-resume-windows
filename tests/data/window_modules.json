@@ -21,6 +21,7 @@
   "advanced/tests/test_advanced_page_failed_measurement.py",
   "advanced/tests/test_advanced_page_find.py",
   "advanced/tests/test_advanced_page_follow.py",
+  "advanced/tests/test_advanced_page_full_email.py",
   "advanced/tests/test_advanced_page_images.py",
   "advanced/tests/test_advanced_page_layout_1.py",
   "advanced/tests/test_advanced_page_layout_2.py",
