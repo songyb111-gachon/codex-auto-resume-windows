@@ -277,11 +277,33 @@ fn scripted() {
         world.account_switch = Arc::new(|_| car_adv::codex::account::SIGNED_IN);
         world.restart_busy = Arc::new(|_| Vec::new());
         world.restart_run = Arc::new(|_| (car_adv::codex::restart::RESTARTED, None));
+        // Seat fullemail2: and Switch to this account on the saved accounts' card - a scratch Codex home with a sign-in
+        // file, a put-in that switches, and a job thread that says when it has ended.
+        car_adv::engine::supervise::install_codex_home(Box::new(|_| {
+            lock(&CODEX_HOME)
+                .as_ref()
+                .map(|home| home.to_string_lossy().into_owned())
+                .ok_or_else(|| car_adv::capabilities::Raised::new("OSError"))
+        }));
+        world.accounts_put_in = Arc::new(|_, _, _, _| Ok(car_adv::codex::swap::SWITCHED));
+        world.accounts_busy = Arc::new(|_| false);
+        world.spawn = Arc::new(|job| {
+            std::thread::Builder::new()
+                .name("account-switch".into())
+                .spawn(move || {
+                    job();
+                    SWITCH_ENDED.store(true, std::sync::atomic::Ordering::SeqCst);
+                })
+                .is_ok()
+        });
         assert!(car_adv::surfaces::install_world(world), "installed once");
     });
 }
 
 static SERIAL: Mutex<()> = Mutex::new(());
+/// Seat fullemail2: the scratch Codex home of the case running, and whether the switch's job has ended.
+static CODEX_HOME: Mutex<Option<PathBuf>> = Mutex::new(None);
+static SWITCH_ENDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn wait(
     shared: &Shared,
@@ -314,6 +336,10 @@ fn with_accounts(case: &str, card_email: &str) -> (PathBuf, Arc<Shared>) {
     plain_seal();
     *lock(&READS) = vec![account(card_email)];
     let base = home(case);
+    let codex = base.join("codex");
+    std::fs::create_dir_all(&codex).expect("codex home");
+    std::fs::write(codex.join("auth.json"), b"{}").expect("sign-in file");
+    *lock(&CODEX_HOME) = Some(codex);
     let measured = Table::new();
     let shared = runtime(&base, &world(Some(ENGINE), kept(), &measured), measured);
     let store = car_adv::control::autoswitch::saved(&paths_of(&base));
@@ -566,4 +592,99 @@ fn acctmask_diagnostics_logs_and_the_state_stay_masked_whatever_the_setting() {
             assert!(!carries(bytes, word), "{} carries {word:?}", path.display());
         }
     }
+}
+
+// ------------------------------------------------------------------ seat fullemail2 (#74 follow-up)
+
+fn id_of(shared: &Shared, email: &str) -> Value {
+    let store = shared.enter(|runtime| car_adv::control::autoswitch::saved(&runtime.paths));
+    store
+        .ids()
+        .into_iter()
+        .map(Value::from)
+        .find(|id| {
+            store
+                .get(id)
+                .ok()
+                .and_then(|found| found.get("email").cloned())
+                .is_some_and(|found| found == Value::from(email))
+        })
+        .expect("saved")
+}
+
+fn accounts_answer(shared: &Shared) -> Value {
+    shared.enter(|runtime| {
+        car_adv::control::autoswitch::view(runtime, None, Some(Value::Null), Some(T0))
+            .expect("the list")
+    })
+}
+
+/// The one setting is the automatic switch's option, read and written while that capability was never turned on:
+/// account_switch's card (on) and the saved accounts' list both follow it.
+#[test]
+fn fullemail2_an_automatic_switch_never_turned_on_does_not_block_it() {
+    let _serial = lock(&SERIAL);
+    let (_base, shared) = with_accounts("unarmed", SAVED[0]);
+    let state = shared.enter(|runtime| runtime.states(true, &[]).state_of(ACCOUNTS));
+    assert_ne!(
+        state,
+        car_adv::vocabulary::ArmingState::Armed,
+        "account_auto_switch is not on here"
+    );
+    assert_eq!(mask_of(&card(&shared)), Value::from("um•••@g•••.com"));
+    assert_eq!(
+        get(&set_full(&shared, Value::from(1)), "done"),
+        Some(&Value::Bool(true))
+    );
+    assert_eq!(mask_of(&card(&shared)), Value::from(SAVED[0]));
+    assert_eq!(rows(&shared)[SAVED[2]], Value::from(SAVED[2]));
+}
+
+/// Switch to this account's ending names the account as its row reads now: turned on after the switch began, the
+/// whole address - never the mask it was asked with.
+#[test]
+fn fullemail2_the_switch_ending_names_the_account_as_its_row_reads_now() {
+    let _serial = lock(&SERIAL);
+    let (_base, shared) = with_accounts("ending", SAVED[0]);
+    let target = id_of(&shared, SAVED[1]);
+    SWITCH_ENDED.store(false, std::sync::atomic::Ordering::SeqCst);
+    let mut argument = Map::new();
+    argument.insert(Str::from("id"), target);
+    let asked = shared.enter(|runtime| {
+        car_adv::control::autoswitch::switch(runtime, &Value::Object(argument)).expect("switch")
+    });
+    assert_eq!(
+        get(&asked, "switch_state"),
+        Some(&Value::from("switching")),
+        "{asked:?}"
+    );
+    assert_eq!(
+        get(&asked, "switch_mask"),
+        Some(&Value::from("ug•••@g•••.com"))
+    );
+    for _ in 0..500 {
+        if SWITCH_ENDED.load(std::sync::atomic::Ordering::SeqCst) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(
+        SWITCH_ENDED.load(std::sync::atomic::Ordering::SeqCst),
+        "the switch ended"
+    );
+    assert_eq!(
+        get(&set_full(&shared, Value::from(1)), "done"),
+        Some(&Value::Bool(true))
+    );
+    let answer = accounts_answer(&shared);
+    assert_ne!(
+        get(&answer, "switch_state"),
+        Some(&Value::from("switching")),
+        "{answer:?}"
+    );
+    assert_eq!(
+        get(&answer, "switch_mask"),
+        Some(&Value::from(SAVED[1])),
+        "{answer:?}"
+    );
 }
