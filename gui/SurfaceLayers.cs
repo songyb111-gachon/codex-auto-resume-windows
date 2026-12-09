@@ -378,6 +378,28 @@ namespace CodexAutoResume
             Shown = shadowShown = false;
         }
 
+        /// The shadow window put right after Windows showed or minimized it on its own (PopupWindow.ShadowProc): restored
+        /// where it was minimized - shown again only where it belongs, with the popup shown and a shadow to float - and
+        /// hidden wherever it does not. True when it was restored to be seen: its picture is then owed again.
+        internal bool Settle(bool popupShown)
+        {
+            if (ShadowHwnd == IntPtr.Zero) return false;
+            bool belongs = popupShown && Shown && Shadows.Count > 0;
+            bool iconic = SurfaceNative.IsIconic(ShadowHwnd);
+            if (iconic)
+            {
+                SurfaceScreen.ShowWindow(ShadowHwnd, belongs ? SurfaceNative.SW_SHOWNOACTIVATE : SurfaceNative.SW_RESTORE);
+                shadowAt = null;
+                shadowOwed = true;
+            }
+            if (!belongs && SurfaceNative.IsWindowVisible(ShadowHwnd))
+            {
+                SurfaceScreen.ShowWindow(ShadowHwnd, SurfaceNative.SW_HIDE);
+                shadowShown = false;
+            }
+            return iconic && belongs;
+        }
+
         /// What is on screen is no longer known: the next push is whole (forget).
         internal void Forget()
         {

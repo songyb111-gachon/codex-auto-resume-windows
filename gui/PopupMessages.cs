@@ -24,7 +24,7 @@ namespace CodexAutoResume
         private IntPtr WindowProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam)
         {
             CardLayers layers = Layers;
-            if (layers != null && hwnd == layers.ShadowHwnd) return SurfaceScreen.DefWindowProc(hwnd, message, wParam, lParam);
+            if (layers != null && hwnd == layers.ShadowHwnd) return ShadowProc(hwnd, message, wParam, lParam);
             try
             {
                 IntPtr? handled = Handle(hwnd, (int)message, wParam.ToInt64(), lParam.ToInt64());
@@ -35,6 +35,37 @@ namespace CodexAutoResume
                 Log("tray popup message failed (" + TipCard.PythonName(exc) + ")");
             }
             return SurfaceScreen.DefWindowProc(hwnd, message, wParam, lParam);
+        }
+
+        /// The card's shadow window is on screen only while the popup is (v0.6.27-beta.3 live acceptance W6, note 11): every
+        /// way the popup hides hides it too (Hide), but Windows itself may show or minimize the hidden window - it stood
+        /// there as a 237 x 39 strip, the size of a minimized window, at the bottom-left above the taskbar after the popup
+        /// lost the foreground to the Dashboard and the Dashboard closed. So the shadow's own procedure decides, one place
+        /// for every path: while the popup is hidden no move of the shadow's may show it (SWP_SHOWWINDOW taken off), and
+        /// one that showed or minimized it anyway is put right at once (WM_POPUP_SHADOW: Settle).
+        private IntPtr ShadowProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam)
+        {
+            if (message == SurfaceNative.WM_WINDOWPOSCHANGING && !Visible && lParam != IntPtr.Zero)
+            {
+                int at = 2 * IntPtr.Size + 16;                     // WINDOWPOS.flags, after two handles and four ints
+                int flags = System.Runtime.InteropServices.Marshal.ReadInt32(lParam, at);
+                if ((flags & SurfaceNative.SWP_SHOWWINDOW) != 0)
+                    System.Runtime.InteropServices.Marshal.WriteInt32(lParam, at, flags & ~(int)SurfaceNative.SWP_SHOWWINDOW);
+            }
+            IntPtr answer = SurfaceScreen.DefWindowProc(hwnd, message, wParam, lParam);
+            if (message == SurfaceNative.WM_WINDOWPOSCHANGED && Hwnd != IntPtr.Zero
+                && (SurfaceNative.IsIconic(hwnd) || (!Visible && SurfaceNative.IsWindowVisible(hwnd))))
+                SurfaceScreen.Post(Hwnd, WM_POPUP_SHADOW, 0, 0);
+            return answer;
+        }
+
+        internal const int WM_POPUP_SHADOW = SurfaceNative.WM_APP + 5;
+
+        /// The shadow window as the popup is: restored where it was minimized, hidden unless the popup is shown with it.
+        private void Settle()
+        {
+            CardLayers layers = Layers;
+            if (layers != null && layers.Settle(Visible) && Card) Redraw();
         }
 
         private IntPtr? Handle(IntPtr hwnd, int message, long wparam, long lparam)
@@ -80,6 +111,11 @@ namespace CodexAutoResume
             if (message == WM_POPUP_PAINT)
             {
                 if (Owed) Push();
+                return zero;
+            }
+            if (message == WM_POPUP_SHADOW)
+            {
+                Settle();
                 return zero;
             }
             if (message == SurfaceNative.WM_GETOBJECT)
