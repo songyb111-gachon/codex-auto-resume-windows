@@ -27,7 +27,8 @@
     "onewindowpython": "maintainer 2026-12-08 in chat, \"\ud558\ub098\ub85c \uc904\uc774\uc790\" (seat winlane, plans/v0627-rust/CI-SPEED-PLAN.md sections 5-7): the window test modules - every test of which needs the settings window compiled (tests/data/window_modules.json, held exact by tests/test_window_modules.py through tests/windowscan.py) - run on one Python per edition, 3.13 (the quick run's), and 3.14 and 3.15 deal each lane without them (scripts/test_parts.py --window-modules without); every other module still runs on all three, and every test id still runs at least once per edition; a tag test that reads test.yml's matrix, PARTS or durations.yml's --parts reads both shapes, every check kept",
     "maintainerword": "2026-12-08, the maintainer: wording owner -> maintainer, frozen copy included; comments, docstrings, messages and docs only",
     "catjson": "maintainer 2026-12-09 (DECISIONS.md 'RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs', Q4: one source per language, the JSON catalogs): the words car-words' beta.rs held move into both catalogs, the Python's and car-words', in the same place and words; a tag file that holds the catalogs' strings carries them, every tag string kept",
-    "bootfix2": "seat bootfix2 (the review of the beta.2 line's installer, 2026-12-08; merged into beta.3 at 410f2888f): the bootstrap takes the install lock on every route that runs an archive's installer, not only on a pick - after the archive is unpacked and before a Rust watcher is stopped for an older version, held through the installer - so a Repair or a start at sign-in cannot start the watcher again in between; the tag's install-lock test counts that third lock and where it sits"
+    "bootfix2": "seat bootfix2 (the review of the beta.2 line's installer, 2026-12-08; merged into beta.3 at 410f2888f): the bootstrap takes the install lock on every route that runs an archive's installer, not only on a pick - after the archive is unpacked and before a Rust watcher is stopped for an older version, held through the installer - so a Repair or a start at sign-in cannot start the watcher again in between; the tag's install-lock test counts that third lock and where it sits",
+    "dialog-overload": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): reflection's GetMethods keeps no declaration order, and once the Compatibility card's Worked here line (2918e50f7) was in the window it listed SettingsForm's five-argument Dialog before the three-argument one, so the tag's message box test, which took the first method named Dialog, called it with three arguments (Parameter count mismatch in setUpClass); the test picks the overload it calls by its count, every assertion kept"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -2269,12 +2270,16 @@
     },
     "tests/test_gui_v066_dialog.py": {
       "class": "W-i",
-      "decision": "maintainerword",
+      "decision": "dialog-overload",
       "commits": [
+        "86117fb12",
         "d0da80e95"
       ],
-      "sha256": "efc40e53ecb95afbf662c9b9da17fdd4c5a7af83e6a1e4e4fd9eeabdb276a814",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "5701d5d95d271881fa2acb55f787129f7ddb3818d985703dc3e5e400143275ef",
+      "keeps": "every test and assertion is the tag's; the probe takes Dialog(text, affirm, away) by its three parameters where it took the first Dialog reflection listed",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_window_corner.py": {
       "class": "W-i",
