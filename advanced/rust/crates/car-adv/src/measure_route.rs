@@ -6,7 +6,7 @@
 //! it (`registry` holds no `mqr`; `autocheck::CHECKS` and `measured` are the tag's), so no UNMEASURED or
 //! MEASUREMENT_FAILED warning can come of it. What it drives is core's, not a copy: the Backend the run's `route` seam
 //! makes (the probe sets the second route and the probe-only forced route on it), `send_within` inside a stub launch
-//! guard that permits, `delete_queue`, and the helper's own add for R4's numeric code; what it reads is core's readers
+//! guard that permits - handed on by `Engine::dispatch_measurement` as every send is (A1, seat mqrdisp) -, `delete_queue`, and the helper's own add for R4's numeric code; what it reads is core's readers
 //! (`LocalSource::queue_row`, `queued_rows`, `marker_rows`) and the schema as `schema::ask_schema_with` reads it.
 //!
 //! One run does R5 (the schema), R4 (an add refused) and ONE conversation step, chosen by what the run finds: nothing
@@ -25,11 +25,12 @@
 //! content-free: booleans, counts, a bucket and the refusal's number.
 
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 use car_codex::appserver::{AddAnswer, PendingAdd, Protocol};
 use car_codex::schema::{QUEUE_ADD, QUEUE_DELETE};
 use car_codex::source::LocalSource;
-use car_codex::transport::{Backend, Raised as GuardRaised, Route};
+use car_codex::transport::{Backend, Route};
 use car_machine::domain::ids;
 use car_machine::json::{Map, Value};
 
@@ -41,6 +42,10 @@ use crate::vocabulary::{Measurement, Verdict};
 #[path = "measure_route_refusals.rs"]
 mod refusals;
 use refusals::*;
+
+#[path = "measure_route_send.rs"]
+mod send;
+use send::{Shared, add, lock, withdrawn};
 
 pub const PORTED: [Measurement; 1] = [Measurement::Mqr];
 
@@ -193,22 +198,6 @@ fn note_withdrawn(seen: &mut Map, prefix: &str, found: Option<bool>) {
     );
 }
 
-/// `send_within` on core's Backend with a stub launch guard that permits: the answer's outcome and the queued id.
-fn add(backend: &mut Backend, thread: &str, words: &str) -> (bool, Option<String>) {
-    let mut scope = |body: &mut dyn FnMut(bool)| -> Result<(), GuardRaised> {
-        body(true);
-        Ok(())
-    };
-    let answer = backend.send_within(thread, &Value::from(words), &mut scope);
-    let accepted =
-        matches!(answer.get("outcome"), Some(Value::Str(word)) if word.as_bytes() == b"accepted");
-    let id = match answer.get("queue_id") {
-        Some(Value::Str(id)) if accepted => id.as_str().map(str::to_owned),
-        _ => None,
-    };
-    (accepted, id)
-}
-
 // ------------------------------------------------------------------------------------------------ R5 - the schema
 struct Facts {
     add_listed: bool,
@@ -244,7 +233,7 @@ fn schema_facts(document: &Value) -> Facts {
 /// core's route, found under the id it answered, taken, and delivered once with the marker, as the person's message.
 fn deliver(
     ctx: &mut Context<'_>,
-    backend: &mut Backend,
+    backend: &Shared,
     reads: &Reads<'_>,
     words: &str,
     step: u8,
@@ -255,7 +244,7 @@ fn deliver(
     put(&mut seen, "add_accepted", flag(accepted));
     let Some(queue_id) = queue_id else {
         // An add refused may still have left a row, which would run unasked: withdrawn all the same.
-        note_withdrawn(&mut seen, "", withdraw_ours(backend, reads, &[]));
+        note_withdrawn(&mut seen, "", withdrawn(backend, reads, &[]));
         return Step::new(
             seen,
             End::Blocked(
@@ -378,13 +367,13 @@ fn deliver(
 // ------------------------------------------------------------------------------------------------ R3 - withdrawal
 /// R3 (the app holds the conversation while a long turn of the person's runs): one add, found, withdrawn by core's
 /// `delete_queue`, gone from the queue, and never delivered.
-fn withdraw(ctx: &mut Context<'_>, backend: &mut Backend, reads: &Reads<'_>, words: &str) -> Step {
+fn withdraw(ctx: &mut Context<'_>, backend: &Shared, reads: &Reads<'_>, words: &str) -> Step {
     let mut seen = Map::new();
     let (accepted, queue_id) = add(backend, reads.thread, words);
     put(&mut seen, "add_accepted", flag(accepted));
     let Some(queue_id) = queue_id else {
         // An add refused may still have left a row: whatever holds the marker is withdrawn all the same.
-        note_withdrawn(&mut seen, "", withdraw_ours(backend, reads, &[]));
+        note_withdrawn(&mut seen, "", withdrawn(backend, reads, &[]));
         return Step::new(
             seen,
             End::Blocked(
@@ -397,7 +386,7 @@ fn withdraw(ctx: &mut Context<'_>, backend: &mut Backend, reads: &Reads<'_>, wor
     let canonical = ids::is_uuid(&Value::from(queue_id.as_str()));
     put(&mut seen, "queue_id_canonical", flag(canonical));
     if !canonical {
-        note_withdrawn(&mut seen, "", withdraw_ours(backend, reads, &answered));
+        note_withdrawn(&mut seen, "", withdrawn(backend, reads, &answered));
         return Step::new(
             seen,
             End::Fail("the add answered an id that is not a canonical queue id"),
@@ -406,7 +395,7 @@ fn withdraw(ctx: &mut Context<'_>, backend: &mut Backend, reads: &Reads<'_>, wor
     let (row, tries) = row_read_again(ctx, reads, &queue_id);
     put(&mut seen, "queue_reads", count(tries));
     let Some((exists, has_marker)) = row else {
-        let withdrawn = withdraw_ours(backend, reads, &answered);
+        let withdrawn = withdrawn(backend, reads, &answered);
         note_withdrawn(&mut seen, "", withdrawn);
         return Step::new(
             seen,
@@ -419,13 +408,13 @@ fn withdraw(ctx: &mut Context<'_>, backend: &mut Backend, reads: &Reads<'_>, wor
     };
     put(&mut seen, "queue_row_found", flag(exists && has_marker));
     if exists && !has_marker {
-        note_withdrawn(&mut seen, "", withdraw_ours(backend, reads, &answered));
+        note_withdrawn(&mut seen, "", withdrawn(backend, reads, &answered));
         return Step::new(seen, End::Fail("the queued item does not carry the marker"));
     }
     if !exists {
         let others = reads.queued().unwrap_or_default();
         if others.iter().any(|id| *id != queue_id) {
-            note_withdrawn(&mut seen, "", withdraw_ours(backend, reads, &answered));
+            note_withdrawn(&mut seen, "", withdrawn(backend, reads, &answered));
             return Step::new(
                 seen,
                 End::Fail("the queue id the add answered is not the id of the queued item"),
@@ -439,7 +428,7 @@ fn withdraw(ctx: &mut Context<'_>, backend: &mut Backend, reads: &Reads<'_>, wor
             ),
         );
     }
-    let deleted = backend
+    let deleted = lock(backend)
         .delete_queue(reads.thread, &queue_id)
         .unwrap_or(false);
     put(&mut seen, "deleted", flag(deleted));
@@ -664,9 +653,11 @@ pub(super) fn mqr(ctx: &mut Context<'_>) -> Res<Found> {
         thread: &thread,
         marker: &marker,
     };
+    // The step's add is handed on by the engine's dispatch (A1), whose channel shares the backend with the step.
+    let backend: Shared = Arc::new(Mutex::new(backend));
     let step = match which {
-        3 => withdraw(ctx, &mut backend, &reads, &words),
-        other => deliver(ctx, &mut backend, &reads, &words, other),
+        3 => withdraw(ctx, &backend, &reads, &words),
+        other => deliver(ctx, &backend, &reads, &words, other),
     };
     seen.extend(step.seen);
     let at = usize::from(which) - 1;

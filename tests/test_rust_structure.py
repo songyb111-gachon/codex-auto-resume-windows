@@ -278,23 +278,22 @@ DISPATCH_ENTRIES = {
     "car-engine measurement.rs Engine::dispatch_measurement",
     "car-engine plugrecords.rs Engine::dispatch_record",
 }
-# Send sites no dispatch entry reaches, by design, each with why. Seat b3int (merging nu11p/mqrfix's MQR probe with dev's
-# ruststruct): MQR measures NU11's second route itself - its one add is Backend::send_within on the sitting's throwaway
-# conversation, the route beneath the plug, so no plug is asked (m2b-try, which measures a capability, goes through
-# dispatch_measurement). Only shrinks: an entry that is no longer a send site fails.
-UNDISPATCHED_BY_DESIGN = {
-    "car-adv measure_route.rs add": "MQR's add (R1-R4b) on the measurement's own throwaway conversation, the route it measures",
-}
+# Send sites no dispatch entry reaches, by design, each with why. None now: seat b3int let MQR's add (Backend::send_within on
+# the sitting's throwaway conversation, the second route it measures) stand outside every dispatch entry; seat mqrdisp
+# (2026-12-10, DEFERRED 0-3) hands it on by Engine::dispatch_measurement, as m2b-try's is - through measure_route_send.rs's
+# RoutePlug, whose one channel is that Backend. Only shrinks: an entry that is no longer a send site fails.
+UNDISPATCHED_BY_DESIGN: dict[str, str] = {}
 # Where a function named `send` that takes a `thread_id` is defined (the code a send path runs through): car-codex's Backend,
 # car-engine's seam and its caught wrapper, the watcher's adapter over car-codex's Backend (B17: the engine's adapters live
 # in join/codex.rs, where the engine is wired) and its refusing stand-in for a home with no backend, and the advanced
-# edition's channels.
+# edition's channels (measure_route_send.rs's RouteChannel: core's Backend on the second route, the channel MQR's plug names).
 SEND_DEFINERS = {
     "car-codex transport/mod.rs Backend::send", "car-engine caught.rs Caught::send", "car-engine seam.rs Arc::send",
     "car-watcher join/codex.rs Transport::send", "car-watcher reading.rs NoBackend::send",
     "car-adv engine/chat.rs ChatChannel::send", "car-adv engine/goal.rs GoalChannel::send",
     "car-adv engine/goal.rs GoalHands::send", "car-adv engine/markerfree.rs (item)",
     "car-adv engine/markerfree.rs MarkerFreeChannel::send", "car-adv engine/promptqueue.rs ImageChannel::send",
+    "car-adv measure_route_send.rs RouteChannel::send",
 }
 # The plug is asked for its sender (P5) by the dispatch entries alone, once each; the rest are the hook's own delegations:
 # Guarded::sender is the plug's guard around the question, the advanced runtime's hook asks the armed capability, and

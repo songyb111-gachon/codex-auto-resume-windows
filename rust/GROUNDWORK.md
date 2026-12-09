@@ -22548,3 +22548,24 @@ update the watcher named the command-line engine (codex-cli 0.167.0-alpha.4.1) f
   (`advanced/rust/crates/car-adv/src/engine/usage.rs` `UsageMeter::tick`, the `poll_minutes` spacing since the last read
   kept in the state, `inuse::saw` after it). The first look after a restart is therefore due when that spacing since
   the previous watcher's last read has passed - 4.2 and 4.6 minutes in the sitting - not a full interval from the start.
+
+## Seat mqrdisp (2026-12-10)
+
+MQR's add now goes through `Engine::dispatch_measurement`, as m2b-try's does (DEFERRED 0-3, A1 as written). Branch
+`car-v0627-mqrdisp`, from dev `abbe6fd97`.
+
+- Before: `measure_route.rs` `add` called `Backend::send_within` on the throwaway conversation itself, the one send site
+  no dispatch entry reached (`tests/test_rust_structure.py` `UNDISPATCHED_BY_DESIGN`, seat b3int).
+- Now: `advanced/rust/crates/car-adv/src/measure_route_send.rs` (split out so `measure_route.rs` stays under 700 lines,
+  I15) holds `RoutePlug`, a one-channel plug whose `sender` names `RouteChannel` for any record, and `RouteChannel::send`,
+  which is the old `send_within` with the same permitting stub guard. `add` hands the words to
+  `Engine::dispatch_measurement(&plug, {thread_id}, thread, words, None, ..)`; the engine enters its measurement guard
+  (refuses nothing) and calls the channel. The answer is the same `send_within` map, read the same way (outcome
+  `accepted`, `queue_id`). The step's backend is moved into an `Arc<Mutex<Backend>>` just before R1/R2/R3; the step's
+  deletes and reads lock it only for that call (`withdrawn`, `lock`), never across the add. R4/R4b (the helper's own
+  add, the -32600 retry) and the schema read keep `&mut Backend` untouched.
+- Behaviour equal: what is queued, its withdraw, the records, the probe never leaving its item queued (mqrfix) and the
+  route compiled off in this build are unchanged; the existing MQR tests (`car-adv/tests/nu11p_mqr.rs`) are untouched.
+- The structure test holds the rule: `UNDISPATCHED_BY_DESIGN` is empty, and `RouteChannel::send` is on `SEND_DEFINERS`.
+  A send call put back in `add` (or anywhere outside a dispatch entry's tree) fails
+  `test_rust_structure` A1 ("a message is handed to Codex from ..., which no dispatch entry reaches").
