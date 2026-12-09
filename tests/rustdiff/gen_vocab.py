@@ -3,8 +3,7 @@
     python -X utf8 tests/rustdiff/gen_vocab.py --write      # write the three generated files
     python -X utf8 tests/rustdiff/gen_vocab.py --check      # fail when a file differs from what the tag's vocabulary gives
 
-`build/vocab_export.py --ref TAG` reads every closed vocabulary out of a tag (D17: v0.6.26, until it exists
-v0.6.26-beta.2, `reference.STAND_IN`). The modules whose Python is ported by S1.1 land in three crates:
+`build/vocab_export.py --ref TAG` reads every closed vocabulary out of a tag (D17: v0.6.26, `reference.STAND_IN`). The modules whose Python is ported by S1.1 land in three crates:
 
     car-machine  domain.*, compat.model        rust/crates/car-machine/src/vocab_gen.rs
     car-config   config, logbook               rust/crates/car-config/src/vocab_gen.rs

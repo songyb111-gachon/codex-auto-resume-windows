@@ -1,6 +1,6 @@
 """The reference: a tag's own Python, in a process of its own, on scratch homes only.
 
-D17 makes the v0.6.26 tag the reference. It is not tagged yet, so `TAG` is v0.6.26-beta.2 until it is, and
+D17 makes the v0.6.26 tag the reference. `TAG` is that tag (v0.6.26 has been tagged since the final), and
 CODEX_AR_REFERENCE names another tag for one run. The tag's tree is taken out of git by tests/released.py
 (`released.package`), exactly as the released-tree tests take theirs; what differs from `released.run` is
 that the answer is kept as the bytes the process wrote, not parsed, because the diff is byte for byte.
@@ -22,9 +22,10 @@ import tempfile
 import released
 from rustdiff import refguard, refpython, reftwin
 
-# D17's tag. Until v0.6.26 is tagged, its last pre-release stands in (change this line, not the callers). The tag
-# that `run.py --reference` (CODEX_AR_REFERENCE) names is the one every run uses; this is only what no one named.
-STAND_IN = "v0.6.26-beta.2"
+# D17's tag, the v0.6.26 final (it stood in as v0.6.26-beta.2 until the final was tagged; change this line, not the
+# callers). The tag that `run.py --reference` (CODEX_AR_REFERENCE) names is the one every run uses; this is only what
+# no one named.
+STAND_IN = "v0.6.26"
 TAG = os.environ.get("CODEX_AR_REFERENCE") or STAND_IN
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 HOME_VARIABLES = ("USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "CODEX_HOME", "CODEX_AUTO_RESUME_HOME")

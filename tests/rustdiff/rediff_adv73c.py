@@ -1,7 +1,7 @@
 """Re-diff car-adv's compatibility report and Stop hook (S7.3c) against a tag: the one command the v0.6.26 final is checked with.
 
     python -X utf8 tests/rustdiff/rediff_adv73c.py --reference v0.6.26
-    python -X utf8 tests/rustdiff/rediff_adv73c.py                      # reference.TAG (v0.6.26-beta.2 until the final)
+    python -X utf8 tests/rustdiff/rediff_adv73c.py                      # reference.TAG (v0.6.26)
 
 S7.3c was ported from the tag's own sources. This says, in order: which of the ported Python files differ between
 v0.6.26-beta.2 (the tree the seat was written in) and the tag (`git diff --stat`) - the advanced report, the Stop hook, its

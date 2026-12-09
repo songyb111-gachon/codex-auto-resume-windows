@@ -1,7 +1,7 @@
 """Re-diff what review 4 and review 5's S2 fixed (seat fix4) against a tag: the command the v0.6.26 final is checked with.
 
     python -X utf8 tests/rustdiff/rediff_review4.py --reference v0.6.26
-    python -X utf8 tests/rustdiff/rediff_review4.py                      # reference.TAG (v0.6.26-beta.2 until the final)
+    python -X utf8 tests/rustdiff/rediff_review4.py                      # reference.TAG (v0.6.26)
 
 The fixes were made against v0.6.26-beta.2. This says, in order: which of the Python files they follow differ between
 v0.6.26-beta.2 and the tag (`git diff --stat`); whether car-legacy's published lines are still what the tags say

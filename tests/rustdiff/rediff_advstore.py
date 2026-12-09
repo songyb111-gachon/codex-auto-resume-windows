@@ -1,7 +1,7 @@
 """Re-diff car-adv's advanced store (S7.1a) against a tag: the one command the v0.6.26 final is checked with.
 
     python -X utf8 tests/rustdiff/rediff_advstore.py --reference v0.6.26
-    python -X utf8 tests/rustdiff/rediff_advstore.py                      # reference.TAG (v0.6.26-beta.2 until the final)
+    python -X utf8 tests/rustdiff/rediff_advstore.py                      # reference.TAG (v0.6.26)
 
 S7.1a was ported from v0.6.26-beta.2; none of its modules had changed on dev after that tag. This says, in order: which
 of the ported Python files differ between v0.6.26-beta.2 and the tag (`git diff --stat`); whether the generated
