@@ -411,12 +411,13 @@ namespace CodexAutoResume
         /// version from before v0.6.20, which answers nothing, was not asked, and two Dashboards stood on top of each other.
         /// So the window that is open is asked to come forward here, and where it does not answer, a Dashboard running that
         /// very program (RunsAlready) is left to show itself: nothing is started, and this window closes as it always did.
+        /// The setup program's Finish opens it the same way (HandOver.OpenOnce, gui/HostApp.cs, which both compile).
+        /// Started, it opens on `page`, the page this window stood on (PageArgument; null: the Overview).
         private static bool OpenNewDashboard(string root, string page)
         {
             string exe = Path.Combine(root, "CodexAutoResumeSettings.exe");
             if (!File.Exists(exe)) return false;
-            if (HandOverTo(exe, "") || RunsAlready(exe)) return true;
-            return HostApp.StartInFront(exe, page, root);
+            return HandOver.OpenOnce(exe, root, page);
         }
 
         /// v0.6.27-beta.4 (beta.3's live acceptance, W5 note 12): the page this window stands on, as the word its own

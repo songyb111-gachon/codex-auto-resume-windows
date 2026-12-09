@@ -40,7 +40,12 @@ class UpdateReopensOnPageTests(unittest.TestCase):
     def test_the_new_dashboard_this_window_opens_is_started_on_the_page(self):
         body = squeeze(guiscan.member_body(FORM, "OpenNewDashboard"))
         self.assertRegex(guiscan.whole(), r"static bool OpenNewDashboard\(string root, string page\)")
-        self.assertIn("HostApp.StartInFront(exe, page, root)", body)
+        # Asked, looked, then started (HandOver.OpenOnce, gui/HostApp.cs) - with the page.
+        self.assertIn("return HandOver.OpenOnce(exe, root, page);", body)
+        once = squeeze(guiscan.member_body("HandOver", "OpenOnce"))
+        self.assertIn("OpenOnce(string exe, string directory, string arguments)", guiscan.whole())
+        self.assertIn("HostApp.StartInFront(exe, arguments, directory)", once)
+        self.assertIn("HandOver.OpenOnce(exe, home, null);", (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8"))
         for member in ("InstallUpdate", "InstallPick"):
             with self.subTest(member=member):
                 self.assertIn("OpenNewDashboard(root, PageArgument())", squeeze(guiscan.member_body(FORM, member)))
