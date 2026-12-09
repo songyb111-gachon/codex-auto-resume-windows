@@ -22490,3 +22490,11 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   NU12a, NU13), soakmem 510 (its probe compiled out), d15c 279, heldfix 118, a1b17 91, auditfix 73 (not weighed one by
   one). The file's own margin rule, as Integration b2 raised the advanced figure: 9.778 + 0.03, the next 0.1 above:
   `standard_binaries_mib` 9.9, the reason in its `about` (5e3581096).
+* rust-proxy parts 1, 3 and 4 ("GREEN 54 of 55"): part 1's file is test_advanced_measured and part 4's
+  test_advanced_page_account_meters (both fixed above). Part 3's is a red not in the brief:
+  test_advanced_account_meters CandidateTests.test_the_next_candidate_is_the_one_choose_picks differs - on Rust the
+  candidate reads `th...@e...` where the tag asks account.mask's `t...@e...` (two@ and three@example.com collide; the id
+  and state equal). #74's intended difference, which acctmask recorded for the rustdiff families but not for the
+  proxy: `advproxy/ledger.py` RUN_INTENDED names it under `acctmask-saved-accounts-told-apart`. `ledger.py --run` of the
+  three files here (release advserve, bundled 3.14.10): GREEN 3 of 3 (the meters file "intended"); before: 2 of 3.
+  test_rust_lanes, test_rustdiff_advproxy_lane, test_rustdiff_advproxy_retired, test_rust_ci_deal: 72 OK.

@@ -423,6 +423,12 @@ INTENDED = {
 RUN_INTENDED = {
     "test_advanced_measure.M2bTests.test_it_sets_the_existing_goal_queues_one_turn_and_records_booleans_only":
         "F21-m2b-goal-identity",
+    # Issue #74 (seat acctmask; seat b3fix found it on rust-proxy part 3): the card's candidate is masked among the saved
+    # accounts' addresses. two@ and three@example.com read alike under v0.6.26's one-address mask, so Rust shows one more
+    # letter of three@ ("th" before the mask) where the test asks account.mask's form; the pick, the candidate's id and
+    # its state are the reference's (the tuple's first and third), and the test stops at that comparison.
+    "test_advanced_account_meters.CandidateTests.test_the_next_candidate_is_the_one_choose_picks":
+        "acctmask-saved-accounts-told-apart",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
