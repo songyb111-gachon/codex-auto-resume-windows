@@ -874,36 +874,16 @@ mod tests {
         assert!(!project_root(&named).is_empty(), "the running program's");
     }
 
-    /// The 8.3 spelling of the existing `path`, as cmd's `%~sI` gives it, or None where the volume keeps none. Asked of
-    /// cmd, as car-bin's ci83 test asks it: the test makes no Windows call of its own. Started through car-platform's
-    /// starter (its golden `only_the_starter_makes_a_command`), in the file's folder with its bare name, so the command
-    /// line needs no quotes; a name with a space or a quote is not asked.
+    /// The 8.3 spelling of the existing `path` as cmd's `%~sI` gives it (as car-bin's ci83 test asks), or None where the
+    /// volume keeps none, through car-platform's starter in the file's folder; a name with a space or quote is not asked.
     fn short_path(path: &std::path::Path) -> Option<std::path::PathBuf> {
-        use car_platform::spawn::{Spawn, Stream, SystemStarter};
+        use car_platform::spawn::{Spawn, Stream::Null, Stream::Piped, SystemStarter};
         let name = path.file_name()?.to_str()?;
-        if name.contains([' ', '"']) {
-            return None;
-        }
-        let argv = [
-            "cmd",
-            "/d",
-            "/c",
-            "for",
-            "%I",
-            "in",
-            &format!("({name})"),
-            "do",
-            "@echo",
-            "%~sI",
-        ];
-        let request = Spawn::new(argv)
-            .with_streams(Stream::Null, Stream::Piped, Stream::Null)
-            .with_cwd(path.parent()?);
-        let shown = SystemStarter
-            .start_listed(&request)
-            .ok()?
-            .wait_with_output()
-            .ok()?;
+        let line = (!name.contains([' ', '"']))
+            .then(|| format!("cmd /d /c for %I in ({name}) do @echo %~sI"))?;
+        let request = Spawn::new(line.split(' ')).with_streams(Null, Piped, Null);
+        let started = SystemStarter.start_listed(&request.with_cwd(path.parent()?));
+        let shown = started.ok()?.wait_with_output().ok()?;
         let short = std::path::PathBuf::from(String::from_utf8_lossy(&shown.stdout).trim());
         (shown.status.success() && short.as_os_str() != path.as_os_str() && short.exists())
             .then_some(short)
