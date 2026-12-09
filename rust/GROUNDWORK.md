@@ -22504,3 +22504,13 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   non-test source since beta.2 by merge: auditfix 2152, b3w 466, d15e/d15f/acctmask 381, d15b 183, mqrfix 177, d15a
   122, goalback 37. Same rule: 6.6556 + 0.05, the next 0.1 above: `advanced_binaries_extra_mib` 6.8. BudgetTests with
   both workspaces built: 2 OK.
+* test_rustdiff_soak SelfCheckTests (exit 1, two rust-core lanes): soakmem's parity rule (6525b3267, the maintainer's)
+  makes a Rust run with no v0.6.26 run beside it "not judged", never passed; the five-minute self-check still asked
+  for a passed verdict, and every event was answered on CI (7 of 7). Tried first: `--paired`. Here it failed twice
+  over: the memory (Rust rose 1.16 MiB over the five minutes, CI 1.3, v0.6.26 0.01; allowed 1.01) and two of seven
+  events unanswered with two worlds on one PC (soakmem's own finding). Five minutes is the watcher's warm-up; parity is
+  the 24-hour soak's verdict (gate check 6). So the self-check holds every other part of the verdict (no crash, every
+  event answered, no second send, the stop, the content-free report) and that the memory is "not judged" for exactly
+  that reason, the exit code following the verdict. test_rustdiff_soak with a release core built here: 53 OK (the
+  self-check ran and passed). For the main session: whether the 1.2 MiB warm-up rise is
+  worth a look before the 24-hour pair.

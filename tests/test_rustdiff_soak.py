@@ -7,8 +7,8 @@
   by name, and its environment keeps the guards (the real-engine switch, the scratch engine path, ProgramW6432 and
   LOCALAPPDATA inside the scratch tree);
 * the Codex stand-in (SoakWorld.cs) compiled by csc answers `--version`, `queue --help` and a request over stdio;
-* the self-check, five minutes: `soak.py --engine rust --hours 0.08` on this tree's built core, every event answered and
-  the verdict passed (skipped where there is no csc, no built `car_core.dll`, or CAR_SOAK_SELFCHECK=0).
+* the self-check, five minutes: `soak.py --engine rust --hours 0.08` on this tree's built core, every event answered,
+  no crash and no second send, and the memory "not judged" (a Rust run alone never is, by the maintainer's parity rule) (skipped where there is no csc, no built `car_core.dll`, or CAR_SOAK_SELFCHECK=0).
 
 Nothing here touches the real install, Codex home, registry or processes: every world is a scratch folder under the
 system's temporary folder, and no window is shown.
@@ -752,7 +752,13 @@ class SelfCheckTests(unittest.TestCase):
     def test_the_five_minute_self_check_passes_on_the_rust_watcher(self):
         """soak.py --engine rust --hours 0.08: the Rust watcher beside the scratch Codex for five minutes, the compact day,
         every event answered, the verdict passed. About 5.5 minutes: run it detached. Sampled every 10 s: the memory rule
-        needs three samples in each window, and the 88-second windows of a 288-second run hold one each at the default 60."""
+        needs three samples in each window, and the 88-second windows of a 288-second run hold one each at the default 60.
+
+        Since the maintainer's parity rule (seat soakmem, 6525b3267) a Rust run with no v0.6.26 run of the same script is
+        "not judged" and its verdict never passes (exit 1), so the self-check holds every other part of the verdict and
+        that the memory is not judged for exactly that reason (seat b3fix). It does not pair: five minutes is the watcher's
+        warm-up (it rose 1.2-1.3 MiB here and on CI, v0.6.26 0.01 MiB, past the rule's 1 MiB), and two worlds at once on
+        one PC left two of seven events unanswered here - the parity verdict is the 24-hour soak's (gate check 6)."""
         with tempfile.TemporaryDirectory(prefix="car-soak-selfcheck-") as folder:
             done = subprocess.run([sys.executable, "-X", "utf8", str(RUSTDIFF / "soak.py"), "--engine", "rust", "--hours",
                                    "0.08", "--sample-seconds", "10", "--drain", "60", "--report-dir", folder,
@@ -762,9 +768,16 @@ class SelfCheckTests(unittest.TestCase):
             reports = sorted(Path(folder).glob("soak-rust-*.json"))
             self.assertEqual(len(reports), 1, output[-3000:])
             report = json.loads(reports[0].read_text(encoding="utf-8"))
-            self.assertEqual(done.returncode, 0, output[-3000:])
             verdict = report["verdict"]
-            self.assertTrue(verdict["passed"], json.dumps(verdict)[:3000])
+            self.assertEqual(done.returncode, 0 if verdict["passed"] else 1, output[-3000:])
+            self.assertTrue(verdict["no_crash"], json.dumps(verdict)[:3000])
+            self.assertEqual(verdict["answers"]["failed"], [], json.dumps(verdict)[:3000])
+            self.assertEqual(verdict["answers"]["duplicate_sends"], [], json.dumps(verdict)[:3000])
+            memory = verdict["memory"]
+            self.assertIsNone(memory["flat"], memory)
+            self.assertEqual(memory["why"], "not judged: no v0.6.26 run of the same script to compare with")
+            self.assertFalse(verdict["passed"], "a Rust run alone is never passed")
+            self.assertIsNone(report["reference_run"])
             self.assertEqual(verdict["answers"]["answered"], len(report["events"]))
             self.assertEqual(verdict["left_running"], [])
             self.assertTrue(verdict["stopped_by_event"])
