@@ -2,7 +2,7 @@
 
 ## v0.6.27-beta.4 — One Dashboard after an update, no strip above the taskbar, and full addresses on the account switch too
 
-> **Fewer leftovers, one switch in both places.** This beta tidies what the third beta's live check found: a list that went black for a moment, a second Dashboard, a strip left above the taskbar, an old launcher file and a sentence that did not follow its box, and shows full email addresses wherever saved accounts are listed.
+> **Fewer leftovers, one switch in both places.** This beta tidies what the third beta's live check found, from a list that went black for a moment to a second Dashboard and a strip above the taskbar, and shows full email addresses wherever saved accounts are listed.
 
 **Kind:** Feature changes · Bug fixes · Under the hood
 
