@@ -1396,6 +1396,8 @@ namespace CodexAutoResume
             // Seat acctmask (#74): less Show full email addresses where no saved account is kept (AdvancedAccounts.cs).
             List<object> options = WithoutAccountsChoice(WithoutCourierChoices(Items(item, "options")));
             if (options != null && options.Count > 0) BuildAdvancedChoices(id, options);
+            // Seat fullemail2 (#74): account_switch's column shows Show full email addresses too, the one value both read.
+            BuildSharedFullEmail(item);
             if (Equals(Get(item, "rules_editor"), true) && advancedRules != null) BuildAdvancedRules();
             if (Equals(Get(item, "samples"), true) && advancedSamples != null) BuildAdvancedSamples();
 
@@ -1546,7 +1548,9 @@ namespace CodexAutoResume
         {
             string argument = "{\"capability\":" + Json.Escape(id) + ",\"key\":" + Json.Escape(key) + ",\"value\":" + value +
                               ",\"generation\":" + AdvancedGeneration() + "}";
-            string name = AdvancedName(id);
+            // Seat fullemail2 (#74): said in the open column's name - account_switch's, where its card pressed the automatic
+            // switch's Show full email addresses.
+            string name = AdvancedName(advancedOpen ?? id);
             AdvancedCall("advanced-option", argument, true, delegate(Dictionary<string, object> reply)
             {
                 Dictionary<string, object> result = AdvancedResult(reply);

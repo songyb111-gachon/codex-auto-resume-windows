@@ -22569,3 +22569,29 @@ MQR's add now goes through `Engine::dispatch_measurement`, as m2b-try's does (DE
 - The structure test holds the rule: `UNDISPATCHED_BY_DESIGN` is empty, and `RouteChannel::send` is on `SEND_DEFINERS`.
   A send call put back in `add` (or anywhere outside a dispatch entry's tree) fails
   `test_rust_structure` A1 ("a message is handed to Codex from ..., which no dispatch entry reaches").
+
+## Seat fullemail2 (2026-12-10)
+
+Issue #74's follow-up (reported by @umeyir061 on beta.3): Show full email addresses stood only under account_auto_switch,
+though account_switch's column shows the same saved accounts.
+
+* One setting, as before: account_auto_switch's option `full_email` in the options table (registry SWITCH: 1 on, 2 off).
+  The table keeps a capability's options whatever its arming state, and `advanced-option` / `advanced-list` read and write
+  them whatever that state, so an automatic switch that is off, watched or never turned on blocks nothing; no migration.
+  account_auto_switch waits on Mprofile + Mswap (registry.WAITING), both passed in the shipped table, so the product's
+  registry always holds it.
+* The window: `AdvancedAccounts.cs` `BuildSharedFullEmail` draws, on account_switch's column wherever it shows the saved
+  accounts (`AccountsHere`), account_auto_switch's `full_email` entry from the listing through `BuildAdvancedChoices` with
+  the automatic switch's id - the same switch and note, a press sends that capability's option, and the page read again
+  draws the one value in both columns. `WithoutAccountsChoice` hides it where no saved account is kept, in both.
+  `AccountsShown` adds the entry, so the column is built again when the value changes; the "uses this from now on" note
+  names the open column (`AdvancedName(advancedOpen ?? id)`). No new words.
+* Rust: every Dashboard surface that shows an address already read `full_email(runtime)` (the saved accounts' rows, the
+  candidate line, the account card, Switch to this account's question); the one that did not was the switch's ending
+  (`switch_mask`), kept as the row read when the switch began. `Held::switching` now keeps the profile's id too, and
+  `control::autoswitch::view` names the account as its row reads now.
+* No wire shape changed (no new field, no new command): goldens and rustdiff untouched.
+* Tests: `advanced/tests/test_advanced_page_full_email.py` (the window: account_switch's column shows the switch and note,
+  a press sends account_auto_switch's option, both columns then draw it on, hidden with none kept) and two tests in
+  `advanced/rust/crates/car-adv/tests/acctmask_card.rs` (an automatic switch never turned on does not block it; the switch's
+  ending reads as its row does now). The harness gained a scratch Codex home with a sign-in file and a put-in that switches.
