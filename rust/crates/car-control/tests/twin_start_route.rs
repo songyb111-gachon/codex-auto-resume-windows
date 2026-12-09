@@ -7,8 +7,8 @@
 //! - `test_the_refusal_stands_when_the_plug_names_no_route`: in a job that ends what it starts, a plug that names no
 //!   route keeps core's refusal and nothing is launched (Rust's `start_route` answer is a route or DEFER by type: the
 //!   reference's word, number and object answers cannot be written, and a hook that fails is DEFER);
-//! - `test_a_named_route_is_carried_out_outside_the_job`: the route is handed the command line core built from the
-//!   stable launcher, ending in `run`, and its pid is the line;
+//! - `test_a_named_route_is_carried_out_outside_the_job`: the route is handed the command line core built, ending in
+//!   `run` (in this Rust installation the host's, the sign-in value's line), and its pid is the line;
 //! - `test_a_route_that_refuses_records_the_code_and_starts_nothing`;
 //! - `test_a_route_is_not_taken_while_an_installation_is_in_progress`: the lock looked at once more just before the
 //!   route starts;
@@ -180,7 +180,13 @@ fn a_named_route_is_carried_out_outside_the_job() {
     let started = case.started.lock().unwrap().clone();
     assert_eq!(started.len(), 1);
     let command = started[0].join(" ");
-    assert!(command.contains("watcher-launcher.py"), "{command}");
+    // The scratch installation is a Rust one (its host is there), so the route is handed the host's line, the sign-in
+    // value's (seat cxstart, 5adfe604a: no pythonw.exe beside a Rust core); rust_watcher.rs holds a Python one's line.
+    assert_eq!(
+        command,
+        car_platform::startup::host_command(&case.made.control.paths.home)
+    );
+    assert!(command.contains("CodexAutoResume.exe"), "{command}");
     assert!(
         command.ends_with(" \"run\"") || command.ends_with(" run"),
         "{command}"
