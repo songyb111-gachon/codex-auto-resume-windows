@@ -80,6 +80,7 @@
   "tests/test_host_popup_card_window.py",
   "tests/test_host_popup_first_open.py",
   "tests/test_host_popup_opening_motion.py",
+  "tests/test_host_popup_shadow_hidden.py",
   "tests/test_host_seams.py",
   "tests/test_host_tray_open_popup.py",
   "tests/test_host_tray_power.py",
