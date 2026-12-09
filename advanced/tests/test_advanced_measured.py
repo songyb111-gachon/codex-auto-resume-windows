@@ -24,6 +24,9 @@ from codex_auto_resume_advanced import evidence, measured  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import Measurement, Verdict  # noqa: E402
 
 RECORDS = ac.ROOT / "docs" / "evidence" / "live"
+# The beta's tries (v0.6.27-beta, #70's GF5): `m2b-try` checks the Goal try on an engine M2b was not made on, and its
+# probe writes its record beside the measurements; a try is never a row of the table (rust/GROUNDWORK.md "Seat GF5").
+TRIES = frozenset({"m2b-try"})
 
 
 def record(verdict, completion=None, **changes) -> dict:
@@ -98,11 +101,16 @@ class TableTests(unittest.TestCase):
     def test_the_table_is_what_the_records_settle(self):
         if not RECORDS.is_dir():
             self.skipTest("the records are the source tree's, and this is not one")
-        found = {}
+        found, tries = {}, set()
         for path in sorted(RECORDS.glob("measurement-*.json")):
+            step = path.stem.split("-", 1)[1]
+            if step in TRIES:
+                tries.add(step)
+                continue
             settled = evidence.outcome(json.loads(path.read_text(encoding="utf-8")))
             if settled is not None:
-                found[Measurement(path.stem.split("-", 1)[1])] = settled
+                found[Measurement(step)] = settled
+        self.assertFalse(tries & {member.value for member in Measurement}, "a try is no measurement of the table")
         self.assertTrue(found, "no settled measurement read; the records moved")
         self.assertEqual(measured.MEASURED, found)
 
