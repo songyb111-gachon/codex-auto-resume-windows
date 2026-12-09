@@ -540,6 +540,23 @@ namespace CodexAutoResume
             return read;
         }
 
+        // Every "theme" a reply holds, however deep (settings.theme, status.settings.theme), set to `theme`.
+        private static void SurfaceTheme(object value, string theme)
+        {
+            var map = value as Dictionary<string, object>;
+            if (map != null)
+            {
+                foreach (string key in new List<string>(map.Keys))
+                {
+                    if (key == "theme" && map[key] is string) map[key] = theme;
+                    else SurfaceTheme(map[key], theme);
+                }
+                return;
+            }
+            var list = value as List<object>;
+            if (list != null) foreach (object one in list) SurfaceTheme(one, theme);
+        }
+
         internal static int ListSurfaceRun(string answersPath, string outPath, string theme)
         {
             Theme.Opened = theme;
@@ -549,12 +566,7 @@ namespace CodexAutoResume
             var job = Json.Parse(File.ReadAllText(answersPath, new UTF8Encoding(false))) as Dictionary<string, object>;
             renderAnswers = Items(job, "answers");
             // The settings it reads store the theme it opens in: told another, the window opens again in that one (CheckReopen).
-            foreach (object item in renderAnswers)
-            {
-                var answer = item as Dictionary<string, object>;
-                var reply = answer != null && answer.ContainsKey("reply") ? answer["reply"] as Dictionary<string, object> : null;
-                if (reply != null && reply.ContainsKey("theme")) reply["theme"] = theme;
-            }
+            foreach (object item in renderAnswers) SurfaceTheme(item, theme);
             PersistentBridge.Answers = delegate(string command, string argument) { return RenderAnswer(command, argument); };
             DialogAnswers = delegate { return false; };
             string nowhere = Path.Combine(Path.GetTempPath(), "car-list-surface-nowhere");
