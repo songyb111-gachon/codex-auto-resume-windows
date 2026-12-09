@@ -274,6 +274,15 @@ impl Opener for Through<'_> {
     }
 }
 
+/// Whether two spellings name the same file or folder: discovery hands out the engine's final path (its long name),
+/// where TEMP may spell the same folder by its 8.3 short name (the GitHub runner's `RUNNER~1`).
+fn same_file(one: impl AsRef<Path>, other: impl AsRef<Path>) -> bool {
+    match (std::fs::canonicalize(one), std::fs::canonicalize(other)) {
+        (Ok(one), Ok(other)) => one == other,
+        _ => false,
+    }
+}
+
 fn present(read: &Value) -> bool {
     matches!(read, Value::Object(map) if matches!(map.get("present"), Some(Value::Bool(true))))
 }
@@ -340,9 +349,9 @@ fn a_saved_accounts_home_starts_no_check_of_its_own(c: &mut Checks) {
         "each saved home's Backend is made on that home with the engine's version",
         made.iter().all(|made| {
             made.as_ref().is_ok_and(|made| {
-                Path::new(&made.codex_home) == other.as_path()
+                same_file(&made.codex_home, &other)
                     && made.engine_version.as_deref() == Some(&format!("codex-cli {CODEX}"))
-                    && made.codex_exe == rig.exe()
+                    && same_file(&made.codex_exe, rig.exe())
             })
         }),
     );
