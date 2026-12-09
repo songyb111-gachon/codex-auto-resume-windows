@@ -863215,7 +863215,8 @@
        "page.fleet.folder_help",
        "page.fleet.state.last_heard",
        "page.option.full_email",
-       "page.option.full_email_note"
+       "page.option.full_email_note",
+       "page.confirm.keep_choice_off"
       ],
       "WARNING_KEYS": [
        "warning.title",
@@ -863266,7 +863267,7 @@
     }
    }
   },
-  "summary": "The Advanced page's keys gain page.option.full_email and page.option.full_email_note, the switch's label and its note (#74)."
+  "summary": "The Advanced page's keys gain page.option.full_email and page.option.full_email_note, the switch's label and its note (#74), and page.confirm.keep_choice_off, the arming question's sentence for Keep it on unticked (beta.3 live check, V9 note 5; the ticked sentence is page.confirm.keep_choice, which v0.6.26 had)."
  },
  {
   "id": "acctmask-saved-accounts-told-apart",

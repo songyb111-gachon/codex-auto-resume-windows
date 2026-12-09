@@ -1248,5 +1248,6 @@
   "page.confirm.python_back": "Wrócić do Pythona dołączonego do tego programu i uruchomić ponownie w nim monitor?",
   "page.refused.python_busy": "Już pracuje. Poczekaj, aż skończy.",
   "page.option.full_email": "Pokazuj pełne adresy e-mail",
-  "page.option.full_email_note": "Pokazuje je tylko Dashboard na tym komputerze. Raporty i dzienniki nadal je maskują."
+  "page.option.full_email_note": "Pokazuje je tylko Dashboard na tym komputerze. Raporty i dzienniki nadal je maskują.",
+  "page.confirm.keep_choice_off": "„Nie wyłączaj” poniżej jest niezaznaczone: funkcja sama się wyłączy, gdy coś, na czym się opiera, zawiedzie. Zaznacz „Nie wyłączaj”, a funkcja nie wyłączy się sama: gdy zmieni się to, co robi, pojawi się ostrzeżenie, zawiedzie jej część, nie da się dowieść, że wysłana przez nią kontynuacja dotarła, albo Codex zostanie zaktualizowany, pozostanie włączona, a ta strona Ci to powie."
 }

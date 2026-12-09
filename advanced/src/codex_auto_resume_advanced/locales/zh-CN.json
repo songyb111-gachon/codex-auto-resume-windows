@@ -1248,5 +1248,6 @@
   "page.confirm.python_back": "回到随本程序附带的 Python，并在它上面重启监视程序？",
   "page.refused.python_busy": "它已经在工作。请等它完成。",
   "page.option.full_email": "显示完整的电子邮件地址",
-  "page.option.full_email_note": "只在这台电脑的仪表板中显示。报告和日志中仍然隐去。"
+  "page.option.full_email_note": "只在这台电脑的仪表板中显示。报告和日志中仍然隐去。",
+  "page.confirm.keep_choice_off": "下方的“保持开启”未勾选：它依赖的东西出问题时，它会自行关闭。勾选“保持开启”后，它不会自行关闭：当它的作用改变、出现警告、它的某一部分失败、无法证明它发送的续接消息已送达，或 Codex 更新时，它都会保持开启，并由此页面告诉你。"
 }

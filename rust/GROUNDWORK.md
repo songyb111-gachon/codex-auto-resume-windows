@@ -22619,3 +22619,40 @@ started 43 short codex.exe in 40 s (beta.2: 80). The watcher started none.
 * Left open: the setup program's Finish (build/setup/SetupWindow.cs OpenDashboard) still starts the Dashboard without
   this look; its started Dashboard hands over to a shown one, so only the same first-seconds race remains there. It is
   compiled without gui/WindowReopen.cs, so the look would have to move into gui/HostApp.cs first.
+
+## Seat minor4 (2026-12-10)
+
+Two small findings of the beta.3 live check (`plans/v0627-beta3-live-acceptance-result.md`, notes V4 and V9).
+
+* **V4: the launcher a Python version left.** After v0.6.26 -> beta.3 the home kept v0.6.26's `watcher-launcher.py` (36,829
+  bytes); a home made fresh has none. Nothing of the Rust version reads it: `car-control` takes the file only where there is no
+  host (`lifecycle.rs` `launch_watcher` after the host branch, `set_startup_enabled`'s else branch, `codexstart.rs` start
+  route's Python branch; `codexstart.rs` `rust_installed()` - host + runtime.json - is the rule in a Rust home), and car-bin's
+  uninstall already removes it (`setup.rs` `LAUNCHER_NAME`). Going back works: v0.6.26's `plugin_setup.install_launcher`
+  copies the launcher on every install whatever the home held (`git show v0.6.26:scripts/plugin_setup.py`, read only), so
+  v0.6.26's own installer writes it again. `build/rust_install/install.ps1` gains `Remove-LeftLauncher`, called once after
+  `Complete-Migration` (so after the new setup has run; `Undo-Migration` never meets it, a put-back still finds the Python
+  version whole), on every update and repair, so a home an earlier beta migrated is tidied too. It prints nothing (a held
+  file stays and the next run retries). Proof: `tests/test_installer_left_launcher.py` (the function run in PowerShell on a
+  scratch home with the installer's own Remove-OwnedItem; its place after Complete-Migration; the Rust readers; the tag's
+  writer); `tests/test_rust_install.py`'s pinned function set names it.
+* **V9: the arming confirmation's sentence follows the box.** The advanced Turn on dialog opens with Keep it on ticked (the
+  design, unchanged) and said "Keep it on, below, is ticked" after the person unticked it. `page.confirm.keep_choice` stays as
+  the ticked sentence in every language; the new `page.confirm.keep_choice_off` is the unticked one, written in each of the
+  22 catalogs (the English first) from each language's own words for the box and the ticked sentence. `gui/DashboardActions.cs`
+  `Dialog(..., Func<bool,string> follow)` asks for the words for the box's state when the dialog opens and again on each
+  `CheckedChanged`, and sizes the dialog for the larger of the two readings; `advanced/gui/AdvancedPage.cs` `ArmAdvanced` hands
+  it the two sentences (and what-it-needs line on both); where the box cannot be ticked (own check failed here) there is the
+  one sentence, as before. In a window a test drives the question written down is the one for the box as the test leaves it.
+  The key's other homes follow the #74 precedent: `tests/rustdiff/gen_advpolicy.py` AMENDED `page_keys` (so
+  `statement_gen.rs`'s `PAGE_KEYS` carries it; `--check` holds), the Rust side of intended.json's
+  `acctmask-full-email-page-keys` entry, `build/l10n/advanced/*.basis.json`, and `BETA_PAGE_KEYS` of the amended
+  `advanced/tests/test_advanced_registry.py` (digest and keeps text in `tests/tag_amendments.json`). Proof:
+  `advanced/tests/test_advanced_arming_keep_choice_follows.py`. Not tested: the live switch of the real modal dialog (a test
+  never shows a dialog); it is `CheckedChanged` on a plain CheckBox subclass, in the live acceptance's reach.
+* **Reported, not changed (V9): the dialog names the app's last engine while the app is closed, Diagnostics the CLI engine.**
+  The dialog's `engine_version` is `advanced/rust/crates/car-adv/src/arming.rs:84` `engine_version(view)` of the view
+  `Arming::view()` (`arming.rs:848`) reads; the view is the reader's compatibility view (`rust/crates/car-control/src/compat.rs:37`
+  `compatibility` -> `host.rs:528` `compat_view`, the watcher's report in the state folder), while Diagnostics builds its
+  own view with the explicit `codex_exe` setting (`rust/crates/car-control/src/diagnostics.rs:469` `bundle_compatibility`). Which
+  of the two names the app's engine when the app is closed was not measured here.
