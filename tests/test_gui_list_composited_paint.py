@@ -35,6 +35,13 @@ Pending and History; as each pass begins it leaves every shown list waiting for 
 painted inside the pass, whole (all it shows waiting) and by itself. Without the fix no shown list got a paint in any of
 the three passes.
 
+v0.6.27-beta.4 (seat sk1b): the beta.3 live check (V8b SK1, SK3) still saw it - History black in 3 of 4 cases, Pending once
+in the dark theme. The messages were right and the pixels were not: read back from the window's own surface at the end of
+each pass (ListSurfaceTests), every switch left the list's body pure black there, the header drawn. The ListView paints
+its header window as it answers the list's WM_PRINTCLIENT, and that paint, nested inside the list's own inside the pass,
+threw away what the list put into the pass. The header is now drawn into the list's own buffer and no window is painted
+inside the list's paint (SoftList.PaintOwn).
+
 GUI test module (it shows a window, cloaked): run on its own, through gui_lock.sh.
 """
 from __future__ import annotations
@@ -72,12 +79,23 @@ class SourceTests(unittest.TestCase):
         self.assertIn("for (Control up = Parent; up != null; up = up.Parent)", around)
         self.assertIn("WS_EX_COMPOSITED", around)
 
-    def test_the_own_paint_is_the_listviews_rows_in_a_buffer_beside_the_header(self):
+    def test_the_own_paint_is_the_listviews_rows_and_header_in_a_buffer_with_no_window_painted_inside_it(self):
         own = guiscan.member_body("SoftList", "PaintOwn")
-        self.assertLess(own.index("BeginPaint(Handle, paint)"), own.index("ExcludeClipRect(dc, header.Left"))
-        self.assertLess(own.index("g.FillRectangle(Soft.Fill(BackColor)"), own.index("WM_PRINTCLIENT, into"))
-        self.assertLess(own.index("WM_PRINTCLIENT, into"), own.index("buffer.Render(screen);"))
+        # v0.6.27-beta.4 (seat sk1b): the header made to wait no more before the ListView prints (it would paint the
+        # header window inside the list's paint, which threw the pass's body away - ListSurfaceTests), then drawn into
+        # the buffer after the rows, the paint begun with the header inside its region.
+        self.assertLess(own.index("BeginPaintWithChildren(paint)"), own.index("ValidateRect(header, IntPtr.Zero)"))
+        self.assertLess(own.index("ValidateRect(header, IntPtr.Zero)"), own.index("WM_PRINTCLIENT, into"))
+        self.assertLess(own.index("g.FillRectangle(Soft.Fill(BackColor)"), own.index("SendHeaderMessage(Handle, WM_PRINTCLIENT, into"))
+        self.assertLess(own.index("SendHeaderMessage(Handle, WM_PRINTCLIENT, into"), own.index("SendHeaderMessage(header, WM_PRINTCLIENT, into"))
+        self.assertLess(own.index("SendHeaderMessage(header, WM_PRINTCLIENT, into"), own.index("buffer.Render(screen);"))
         self.assertIn("EndPaint(Handle, paint)", own)
+        self.assertNotIn("ExcludeClipRect", own)
+        for nested in ("UpdateWindow", "RDW_UPDATENOW", "Refresh()", "Update()"):
+            self.assertNotIn(nested, own)
+        begin = guiscan.member_body("SoftList", "BeginPaintWithChildren")
+        self.assertLess(begin.index("style & ~WS_CLIPCHILDREN"), begin.index("BeginPaint(Handle, paint)"))
+        self.assertIn("finally { if (clipping) SetWindowLongPtr(Handle, -16, new IntPtr(style)); }", begin)
         for forbidden in ("PrintWindow", "BitBlt", "CopyFromScreen", "DrawToBitmap"):
             self.assertNotIn(forbidden, own)
 
@@ -112,8 +130,12 @@ namespace CodexAutoResume
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
-            try { return argv.Length > 2 && argv[2] == "whole" ? SettingsForm.ListWholeRun(argv[0], argv[1])
-                                                             : SettingsForm.ListPassRun(argv[0], argv[1]); }
+            try
+            {
+                if (argv.Length > 2 && argv[2].StartsWith("surface-")) return SettingsForm.ListSurfaceRun(argv[0], argv[1], argv[2].Substring(8));
+                return argv.Length > 2 && argv[2] == "whole" ? SettingsForm.ListWholeRun(argv[0], argv[1])
+                                                             : SettingsForm.ListPassRun(argv[0], argv[1]);
+            }
             catch (Exception e) { File.WriteAllText(argv[1], "{\"error\":" + Json.Write(e.ToString()) + "}"); return 3; }
         }
     }
@@ -454,6 +476,167 @@ namespace CodexAutoResume
             File.WriteAllText(outPath, Json.Write(said), new UTF8Encoding(false));
             return 0;
         }
+
+        // ---- v0.6.27-beta.4 (seat sk1b): what each switch's pass put on the window's own surface, read back from it
+        [DllImport("user32.dll", EntryPoint = "GetDC")] private static extern IntPtr SurfaceDC(IntPtr h);
+        [DllImport("user32.dll", EntryPoint = "ReleaseDC")] private static extern int SurfaceRelease(IntPtr h, IntPtr dc);
+        [DllImport("gdi32.dll", EntryPoint = "BitBlt")] private static extern bool SurfaceBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, int rop);
+
+        // The share of `area` (form client coordinates) that is pure black (0,0,0) in `shot`, every other pixel read.
+        private static double SurfaceBlack(System.Drawing.Bitmap shot, Rectangle area)
+        {
+            area.Intersect(new Rectangle(Point.Empty, shot.Size));
+            if (area.Width <= 0 || area.Height <= 0) return -1.0;
+            var data = shot.LockBits(area, System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            int black = 0, all = 0;
+            try
+            {
+                var row = new int[area.Width];
+                for (int y = 0; y < area.Height; y += 2)
+                {
+                    Marshal.Copy(new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride), row, 0, area.Width);
+                    for (int x = 0; x < area.Width; x += 2)
+                    {
+                        all++;
+                        if ((row[x] & 0xFFFFFF) == 0) black++;
+                    }
+                }
+            }
+            finally { shot.UnlockBits(data); }
+            return all == 0 ? -1.0 : (double)black / all;
+        }
+
+        // The window's client as it stands on its own surface now (its window DC read back; no screen), and in it: the tab
+        // strip (drawn in every pass, the read's own check) and the body of every shown list - its clip below its header.
+        private static Dictionary<string, object> SurfaceRead(SettingsForm form, string when)
+        {
+            var read = new Dictionary<string, object>();
+            read["when"] = when;
+            Size size = form.ClientSize;
+            using (var shot = new System.Drawing.Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+            {
+                using (Graphics g = Graphics.FromImage(shot))
+                {
+                    IntPtr into = g.GetHdc();
+                    IntPtr from = SurfaceDC(form.Handle);
+                    try { SurfaceBlt(into, 0, 0, size.Width, size.Height, from, 0, 0, 0x00CC0020); }
+                    finally { SurfaceRelease(form.Handle, from); g.ReleaseHdc(into); }
+                }
+                Control strip = form.navButtons["overview"].Parent;
+                read["tabs"] = SurfaceBlack(shot, form.RectangleToClient(strip.RectangleToScreen(strip.ClientRectangle)));
+                var lists = new List<SoftList>();
+                PassLists(form, lists);
+                var bodies = new Dictionary<string, object>();
+                foreach (SoftList list in lists)
+                {
+                    if (!list.IsHandleCreated || !list.Visible || list.Parent == null) continue;
+                    Rectangle clip = form.RectangleToClient(list.Parent.RectangleToScreen(list.Parent.ClientRectangle));
+                    Rectangle header = list.HeaderBounds;
+                    int top = header.IsEmpty ? clip.Top : Math.Max(clip.Top, form.RectangleToClient(list.RectangleToScreen(header)).Bottom);
+                    bodies[list.AccessibleName ?? ""] = SurfaceBlack(shot, Rectangle.FromLTRB(clip.Left, top, clip.Right, clip.Bottom));
+                }
+                read["bodies"] = bodies;
+            }
+            return read;
+        }
+
+        // Every "theme" a reply holds, however deep (settings.theme, status.settings.theme), set to `theme`.
+        private static void SurfaceTheme(object value, string theme)
+        {
+            var map = value as Dictionary<string, object>;
+            if (map != null)
+            {
+                foreach (string key in new List<string>(map.Keys))
+                {
+                    if (key == "theme" && map[key] is string) map[key] = theme;
+                    else SurfaceTheme(map[key], theme);
+                }
+                return;
+            }
+            var list = value as List<object>;
+            if (list != null) foreach (object one in list) SurfaceTheme(one, theme);
+        }
+
+        internal static int ListSurfaceRun(string answersPath, string outPath, string theme)
+        {
+            Theme.Opened = theme;
+            Design.Opened = "soft";
+            Palette.AdoptDesign("soft");
+            Palette.Adopt(Theme.Current(theme));
+            var job = Json.Parse(File.ReadAllText(answersPath, new UTF8Encoding(false))) as Dictionary<string, object>;
+            renderAnswers = Items(job, "answers");
+            // The settings it reads store the theme it opens in: told another, the window opens again in that one (CheckReopen).
+            foreach (object item in renderAnswers) SurfaceTheme(item, theme);
+            PersistentBridge.Answers = delegate(string command, string argument) { return RenderAnswer(command, argument); };
+            DialogAnswers = delegate { return false; };
+            string nowhere = Path.Combine(Path.GetTempPath(), "car-list-surface-nowhere");
+            var form = new SettingsForm(new PersistentBridge(nowhere, new Bridge(nowhere)), RenderAnswer("strings", null), null);
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(-30000, -30000);
+            form.placedBounds = Rectangle.Empty;
+            IntPtr h = form.Handle;
+            PassSetLong(h, -20, (IntPtr)(PassGetLong(h, -20).ToInt64() | 0x80 | 0x08000000));   // tool window, no activate
+            int cloak = 1;
+            bool cloaked = PassCloak(h, 13, ref cloak, 4) == 0;                                     // DWMWA_CLOAK
+            form.OnLoad(EventArgs.Empty);
+            PassShowWindow(h, 4);
+            form.OnShown(EventArgs.Empty);
+            form.placedBounds = Rectangle.Empty;
+            PassPump(20000, delegate { return form.snapshot != null && form.settingsRead && form.bridge.InFlight == 0; });
+            if (cloaked)
+            {
+                Point at = Screen.PrimaryScreen.WorkingArea.Location;
+                PassPlace(h, IntPtr.Zero, at.X, at.Y, 0, 0, 0x0001 | 0x0004 | 0x0010);
+            }
+            PassPump(600, null);
+            var said = new Dictionary<string, object>();
+            said["cloaked"] = cloaked;
+            said["at_rest"] = SurfaceRead(form, "at rest");
+            said["theme"] = Palette.Theme;
+            var presses = new List<object>();
+            Dictionary<string, object> press = null;
+            // The end of a switch's pass: the page host's composited style taken off again (PaintAtOnce), nothing pumped yet.
+            PassRetProc ended = delegate(int code, IntPtr w, IntPtr l)
+            {
+                if (code >= 0 && press != null)
+                {
+                    var sent = (PassSentRet)Marshal.PtrToStructure(l, typeof(PassSentRet));
+                    if (sent.Message == 0x007D && sent.Window == form.pageHost.Handle && sent.WParam.ToInt64() == -20 &&
+                        (PassGetLong(sent.Window, -20).ToInt64() & 0x02000000) == 0)
+                        ((List<object>)press["reads"]).Add(SurfaceRead(form, "pass end"));
+                }
+                return PassNextHook(IntPtr.Zero, code, w, l);
+            };
+            IntPtr hooked = PassSetHook(12, ended, IntPtr.Zero, PassThreadId());                   // WH_CALLWNDPROCRET
+            said["hooked"] = hooked != IntPtr.Zero;
+            try
+            {
+                foreach (string name in new[] { "history", "pending", "history", "pending" })
+                {
+                    PassPump(400, delegate { return form.bridge.InFlight == 0 && !form.refreshing; });
+                    press = new Dictionary<string, object>();
+                    press["page"] = name;
+                    press["reads"] = new List<object>();
+                    var current = press;
+                    try { form.navButtons[name].PerformClick(); }
+                    finally { press = null; }
+                    current["shown"] = form.currentPage;
+                    ((List<object>)current["reads"]).Add(SurfaceRead(form, "after the click"));
+                    PassPump(300, null);
+                    ((List<object>)current["reads"]).Add(SurfaceRead(form, "settled"));
+                    presses.Add(current);
+                }
+            }
+            finally { PassUnhook(hooked); }
+            GC.KeepAlive(ended);
+            said["presses"] = presses;
+            said["theme_after"] = Palette.Theme;
+            said["disposed"] = form.IsDisposed;
+            form.Close();
+            form.Dispose();
+            File.WriteAllText(outPath, Json.Write(said), new UTF8Encoding(false));
+            return 0;
+        }
     }
 }
 """
@@ -594,3 +777,41 @@ class ListWholeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(os.name == "nt" and CSC.is_file(), "needs Windows and the in-box C# compiler")
+class ListSurfaceTests(unittest.TestCase):
+    """v0.6.27-beta.4 (seat sk1b): the beta.3 live check (V8b SK1, SK3) still saw a list body black on a switch - History in
+    3 of 4 cases, Pending once in the dark theme. Read back from the window's own surface (its window DC; no screen) at the
+    end of each switch's pass, every switch to History or Pending put the list's body there pure black under a header
+    drawn whole; the ordinary paint the pass leaves after it drew the rows, so a person saw the black whenever the screen
+    took a frame before that paint. The ListView answers the list's own paint (WM_PRINTCLIENT, SoftList.PaintOwn) by
+    painting its header window there and then, and that paint, nested inside the list's own inside a composited pass,
+    threw away what the list put into the pass. Now the header is drawn into the list's own buffer with its rows
+    (SoftList.PaintOwn) and no window is painted inside the list's paint. Light and dark, four switches each."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.runs = {theme: _probe_run("surface-" + theme) for theme in ("light", "dark")}
+
+    def test_every_switch_puts_each_shown_list_on_the_window_whole_at_the_end_of_its_pass(self):
+        for theme, (failure, answer) in self.runs.items():
+            with self.subTest(theme):
+                if failure:
+                    self.fail(failure)
+                self.assertTrue(answer["hooked"])
+                self.assertEqual((answer["theme"], answer["theme_after"], answer["disposed"]), (theme, theme, False),
+                                 "the window drawn in the %s theme throughout, never opened again" % theme)
+                rest = answer["at_rest"]
+                if not 0.0 <= rest["tabs"] < 0.5:
+                    self.skipTest("the window's own surface reads back black or not at all here (%r)" % rest)
+                self.assertEqual([press["shown"] for press in answer["presses"]], ["history", "pending", "history", "pending"])
+                for index, press in enumerate(answer["presses"]):
+                    whens = [read["when"] for read in press["reads"]]
+                    self.assertIn("pass end", whens, "the end of the pass of switch %d read: %r" % (index, whens))
+                    for read in press["reads"]:
+                        self.assertTrue(read["bodies"], "a list shown after the switch to %s" % press["page"])
+                        for name, black in read["bodies"].items():
+                            self.assertLess(black, 0.05, "%s, switch %d to %s, %s: %.0f%% of %s's body pure black on the "
+                                                         "window's surface" % (theme, index, press["page"], read["when"],
+                                                                               100 * black, name))

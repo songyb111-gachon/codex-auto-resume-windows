@@ -22777,3 +22777,40 @@ though account_switch's column shows the same saved accounts.
   a press sends account_auto_switch's option, both columns then draw it on, hidden with none kept) and two tests in
   `advanced/rust/crates/car-adv/tests/acctmask_card.rs` (an automatic switch never turned on does not block it; the switch's
   ending reads as its row does now). The harness gained a scratch Codex home with a sign-in file and a put-in that switches.
+
+## Seat sk1b (2026-12-10)
+
+**What was seen.** The beta.3 live check, V8b SK1 and SK3: on a Dashboard page switch the list body of History (3 of 4
+cases) and once Pending (dark theme) pure black (0,0,0) under a header, tabs, buttons and side card drawn whole; the rows
+on the next capture. Seat sk1's fix (ListsWaitWhole) had not cured it.
+
+**The cause.** Messages were right and pixels were not. A scratch probe read the real window's own surface back (its
+window DC, the window cloaked; no screen) at the end of each switch's composited pass (the page host's WS_EX_COMPOSITED
+taken off again) and right after the click: every switch to History or Pending, light and dark, left the list's body
+100 % pure black there; 16 ms later (one pumped turn: the ordinary paint the pass leaves after it) the rows were there.
+So the black was on the window every time and was seen only when the screen took a frame before that paint - the thread
+still busy with what ShowPage does after PaintAtOnce (RefreshNow, WriteCountdowns, the loads, the answers). Bisected
+inside SoftList.PaintOwn (gui/SoftList.cs, the WM_PRINTCLIENT at the old line 1582): a red ground alone reached the
+surface; with the ListView's WM_PRINTCLIENT it was black, although PaintOwn's own buffer and the pass DC read back after
+buffer.Render held the rows. The message trace showed why: the ListView answers WM_PRINTCLIENT by painting its header
+window there and then (a WM_PAINT of the SysHeader32 nested inside the list's BeginPaint). A paint nested in the list's
+paint inside a composited pass throws away what the list put into the pass: header validated before the print, the
+rows reached the surface (the header's place black); the header painted after the list's EndPaint, the whole page was
+thrown away (the Overview still on the surface); UpdateWindow(header) before BeginPaint, the rows were lost and the
+list answered 31 paints.
+
+**The fix** (`405dc1b44`). PaintOwn validates the header before the print (the ListView then paints no window in it),
+begins its paint with WS_CLIPCHILDREN off for the BeginPaint call alone (BeginPaintWithChildren, so the header's place is
+in the paint's region), and draws the header into its own buffer after the rows where the header window stands
+(WM_PRINTCLIENT to the header at its offset: its owner-drawn columns, DrawHeader, as it draws itself). No window is
+painted inside the list's paint. Same look; the header's later paints (hover, resize) are its own as before.
+
+**The proof.** tests/test_gui_list_composited_paint.py ListSurfaceTests (probe mode `surface-light` / `surface-dark`):
+four switches each (the answers' stored theme set to the run's, `95e59e789` and the next commit, or the window opens
+again in the stored one), the window's own surface read at the end of each pass, right after the click and settled; every
+shown list's body (its clip below its header) under 5 % pure black; skipped if the window's surface cannot be read back
+(the tab strip itself black). The fix reverse-applied: FAILED, "100% of History's body pure black" at the pass end, light
+and dark; restored: the module's 10 tests OK. SourceTests pins the new order (validate, rows, header, render; no
+ExcludeClipRect, no UpdateWindow in PaintOwn). The scratch probe also ran with the fix: 6 Pending/History round trips
+and 8 fresh opens (History pressed 0-2500 ms after the first snapshot, while the pages are made ready ahead), light and
+dark, and Hebrew (mirrored) light and dark: no black read at any moment (pass end, 0, 16, 50, 150, 400, 1200 ms).
