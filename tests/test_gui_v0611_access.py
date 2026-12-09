@@ -305,10 +305,26 @@ foreach ($locale in (ConvertFrom-Json $env:CAR_LOCALES)) {
 TEXT_CASES = ((1.0, 2.25), (1.25, 1.5), (2.0, 2.25))
 
 
-@unittest.skipUnless(CSC.is_file() and POWERSHELL.is_file(), "needs the in-box compiler and PowerShell")
-class TextSizeAuditTests(unittest.TestCase):
-    """Every page, Settings section and dialog of the real window at Windows' text size, in every language, with
-    the most the pages ever show - held to everything LayoutAuditTests holds it to at the usual size."""
+# The languages' text-size audits (3 cases a language) are dealt over this module and TEXT_AUDIT_MODULES - 1 modules of their
+# own, tests/test_gui_text_size_audit_<n>.py, as test_gui_layout.py deals the layout audit (AUDIT_MODULES): one probe
+# auditing all 22 languages was the slowest file of every lane (514 to 695 s on CI), and scripts/test_parts.py deals whole
+# files, so no number of parts went below it (CI-SPEED-PLAN step 6). The modules together audit every language once.
+TEXT_AUDIT_MODULES = 4
+
+
+def text_audit_share(module: int) -> tuple:
+    """The languages the text-size audit module `module` (1-based; 1 is this one) audits: every TEXT_AUDIT_MODULES-th of
+    l10n.LOCALES from its own, in that order. Each language is in exactly one share, and every share audits some."""
+    return tuple(str(locale) for index, locale in enumerate(l10n.LOCALES) if index % TEXT_AUDIT_MODULES == module - 1)
+
+
+class TextSizeAuditShare:
+    """Every page, Settings section and dialog of the real window at Windows' text size, in this share's languages
+    (AUDITED), with the most the pages ever show - held to everything LayoutAuditTests holds it to at the usual size.
+
+    A mixin: TextSizeAuditTests below is the first share, and tests/test_gui_text_size_audit_<n>.py the others."""
+
+    AUDITED = text_audit_share(1)
 
     @classmethod
     def setUpClass(cls):
@@ -320,10 +336,10 @@ class TextSizeAuditTests(unittest.TestCase):
         (work / "settings.json").write_text(json.dumps(current, ensure_ascii=False), encoding="utf-8")
         (work / "snapshot.json").write_text(json.dumps(fullest_snapshot(time.time()), ensure_ascii=False),
                                             encoding="utf-8")
-        for locale in l10n.LOCALES:
+        for locale in cls.AUDITED:
             (work / ("strings-%s.json" % locale)).write_text(json.dumps(reply(locale), ensure_ascii=False),
                                                              encoding="utf-8")
-        cls.answer = run_probe(AUDIT, work, 3000, CAR_EXE=str(exe), CAR_LOCALES=json.dumps(list(l10n.LOCALES)),
+        cls.answer = run_probe(AUDIT, work, 1500, CAR_EXE=str(exe), CAR_LOCALES=json.dumps(list(cls.AUDITED)),
                                CAR_CASES=json.dumps(TEXT_CASES))
 
     @classmethod
@@ -331,18 +347,43 @@ class TextSizeAuditTests(unittest.TestCase):
         cls.folder.cleanup()
 
     def test_nothing_is_cut_off_at_any_text_size_in_any_language(self):
-        self.assertEqual(sorted(self.answer["audit"]), sorted(l10n.LOCALES))
-        for locale in l10n.LOCALES:
+        self.assertEqual(sorted(self.answer["audit"]), sorted(self.AUDITED))
+        for locale in self.AUDITED:
             for scale, text in TEXT_CASES:
                 report = self.answer["audit"][locale]["%.2fx%.2f" % (scale, text)]
                 with self.subTest(locale=locale, scale=scale, text=text):
                     self.assertEqual(report, "", "\n" + "\n".join(report.splitlines()[:40]))
 
     def test_every_control_a_person_can_act_on_was_asked_its_name(self):
-        for locale in l10n.LOCALES:
+        for locale in self.AUDITED:
             for scale, text in TEXT_CASES:
                 with self.subTest(locale=locale, scale=scale, text=text):
                     self.assertGreater(self.answer["spoken"][locale]["%.2fx%.2f" % (scale, text)], 150)
+
+
+@unittest.skipUnless(CSC.is_file() and POWERSHELL.is_file(), "needs the in-box compiler and PowerShell")
+class TextSizeAuditTests(TextSizeAuditShare, unittest.TestCase):
+    """The text-size audit over the first share of the languages (text_audit_share(1)); test_gui_text_size_audit_<n> audit
+    the others with the same two tests."""
+
+    def test_the_text_size_audit_modules_together_audit_every_language_once(self):
+        """No language is left out of the deal, none is audited twice, and each share module runs the same two tests over
+        its share alone (CI-SPEED-PLAN step 6: the audit split over modules must still cover all 22). It needs no window."""
+        import importlib
+        import importlib.util
+        shares = [text_audit_share(module) for module in range(1, TEXT_AUDIT_MODULES + 1)]
+        self.assertEqual(sorted(locale for share in shares for locale in share), sorted(l10n.LOCALES))
+        self.assertTrue(all(shares), shares)
+        mine = sorted(name for name in vars(TextSizeAuditShare) if name.startswith("test_"))
+        self.assertEqual(len(mine), 2, mine)
+        for module in range(2, TEXT_AUDIT_MODULES + 1):
+            with self.subTest(module=module):
+                made = importlib.import_module("test_gui_text_size_audit_%d" % module).TextSizeAuditShareTests
+                self.assertEqual(made.AUDITED, shares[module - 1])
+                self.assertTrue(issubclass(made, TextSizeAuditShare))
+                self.assertEqual(sorted(name for name in dir(made) if name.startswith("test_")), mine)
+        self.assertFalse(importlib.util.find_spec("test_gui_text_size_audit_%d" % (TEXT_AUDIT_MODULES + 1)),
+                         "a text-size audit module past TEXT_AUDIT_MODULES would audit nothing")
 
 
 if __name__ == "__main__":

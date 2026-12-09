@@ -446,6 +446,15 @@
       "sha256": "5524b9571596adcfd6fea1bcdf0916e2c4029cd169aa1087fecc1c53a5fd18da",
       "keeps": "every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...`"
     },
+    "tests/test_gui_v0611_access.py": {
+      "class": "W-i",
+      "decision": "cispeed",
+      "commits": [
+        "5037352fd"
+      ],
+      "sha256": "d27fa18ea18ea205563b3406b3f4f8a604546168b2fd542eb0125fa72c199d80",
+      "keeps": "every test and case is the tag's: WindowTests is untouched; TextSizeAuditTests' two tests moved unchanged into the mixin TextSizeAuditShare over the languages in AUDITED (the whole of l10n.LOCALES at the tag), the class keeps share 1 of 4 and test_the_text_size_audit_modules_together_audit_every_language_once, which holds that tests/test_gui_text_size_audit_2/_3/_4 run the same two tests over the other shares and the four are all 22 languages once (CI-SPEED-PLAN step 6)"
+    },
     "tests/test_gui_v0620_audit.py": {
       "class": "W-i",
       "decision": "S6.2a",

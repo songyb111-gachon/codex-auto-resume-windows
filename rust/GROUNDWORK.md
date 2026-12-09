@@ -22830,3 +22830,25 @@ Dev CI reds on 62fc7b35f (tests 48388955192, rust 48388956275), each fixed at it
   the C# host's PopupWindow, so it joins HOST_SIDE beside test_host_popup_first_open.py rather than taking a row.
 * **test_window_modules ListTests** (3.13 lanes): advanced/tests/test_advanced_page_full_email.py (seat fullemail2) is
   a window module - all 4 of its tests build the window; `python tests/windowscan.py --write` added it, nothing else.
+
+## Seat cispeed6 (2026-12-10)
+
+CI-SPEED-PLAN step 6 and NO-UPKEEP Q10 (branch `car-v0627-cispeed6`, from dev `e9ffaded2`).
+
+- The text-size audit of `tests/test_gui_v0611_access.py` (one probe, 22 languages x 3 text sizes, 514 to 695 s a CI part,
+  the slowest Python file) is dealt over four modules by language, the way `test_gui_layout` deals the layout audit:
+  `TextSizeAuditShare` (a mixin; its probe is given only `AUDITED`'s languages, timeout 1500 s) and
+  `text_audit_share(n)` (every `TEXT_AUDIT_MODULES`-th of `l10n.LOCALES`, 6/6/5/5). `TextSizeAuditTests` keeps share 1 and a
+  holds-all test (the four shares are every language once, each share module runs the same two tests, no module past the
+  count); `tests/test_gui_text_size_audit_2.py` to `_4.py` hold the others. Same two checks, same cases, same pass rule.
+  Test ids before: 11 in the module; after: the same 11 (`TextSizeAuditTests.test_nothing_is_cut_off_at_any_text_size_in_any_language`
+  and `..._was_asked_its_name` now over share 1's languages) plus the holds-all test, plus the two tests in each new module;
+  the subTests (locale, scale, text) of the four shares are the 22 x 3 of before.
+- The new modules are on `tests/data/window_modules.json` (every test needs the window). `tests/data/durations.json` has no
+  figure for them yet: the part dealer takes the median until the durations bot records one.
+- `test_gui_v0611_access.py` is the tag's file, so `tests/tag_amendments.json` lists it (W-i, decision `cispeed`).
+- `.github/dependabot.yml`: the github-actions ecosystem runs `monthly`; the `artifact-handoff` group stays first and a
+  second group `actions` (`"*"`) takes the rest, so a month is one review (two when the artifact pair moves). A person
+  merges; no auto-merge. `tests/test_dependabot_monthly.py` holds it (a new file, not the tag's).
+- Docs not edited (the main session writes the changelog): `docs/FEATURE_MATRIX.md` still names
+  `TextSizeAuditTests.test_nothing_is_cut_off_at_any_text_size_in_any_language`, which is still there (share 1).
