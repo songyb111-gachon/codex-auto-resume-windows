@@ -923,6 +923,15 @@
       "sha256": "13909eabd964b60cd5f222c5976e00fb5364dfebfecb41f85b1f7eda607d0456",
       "keeps": "every test is the tag's; CardSourceTests.test_every_word_is_a_page_key_in_every_catalog also takes #74's page.option.full_email_note, the note under Show full email addresses that the Rust build adds to the page keys (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses'); the key is still required in every catalog."
     },
+    "advanced/tests/test_advanced_page_account_meters.py": {
+      "class": "W-i",
+      "decision": "beta-features",
+      "commits": [
+        "894125ff7"
+      ],
+      "sha256": "6b8de34172d1be328fb8e8b29ab99a6036a6a639ca71150b22fd1f3ef1bee21d",
+      "keeps": "every test is the tag's; MeterTests.test_every_word_is_a_page_key_in_every_catalog also takes #74's page.option.full_email_note, the note under Show full email addresses that AdvancedAccounts.cs draws and the Rust build adds to the page keys (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses'), as test_advanced_page_accounts counts it; the key is still required in every catalog."
+    },
     "advanced/tests/test_advanced_matrix_stop_reset.py": {
       "class": "W-i",
       "decision": "cispeed",
