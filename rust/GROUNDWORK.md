@@ -22777,3 +22777,19 @@ though account_switch's column shows the same saved accounts.
   a press sends account_auto_switch's option, both columns then draw it on, hidden with none kept) and two tests in
   `advanced/rust/crates/car-adv/tests/acctmask_card.rs` (an automatic switch never turned on does not block it; the switch's
   ending reads as its row does now). The harness gained a scratch Codex home with a sign-in file and a put-in that switches.
+
+## Seat cifix4 (2026-12-10)
+
+Dev CI reds on 62fc7b35f (tests 48388955192, rust 48388956275), each fixed at its cause:
+
+* **test_advanced_page_account_switch QuestionTests.test_cancel_is_the_default** (every advanced lane, and the only
+  NOT GREEN file of rust-proxy part 1): the frozen tag test pins `return Dialog(question, affirm, S("action.cancel",
+  "Cancel"), choice);`, and seat minor4's follow overload had sent every unscripted AskAdvanced through
+  `Dialog(..., choice, false, follow)`. advanced/gui/AdvancedPage.cs AskAdvanced takes the tag's call when there are no
+  follow-up words and the follow overload when there are: the same dialog, Cancel the default, no tag amendment.
+* **test_rust_ci_deal**: six core-lane files without a Rust figure (at most five allowed); each gets the lane's median
+  (2.3 s standard, 1.9 s advanced) in tests/data/rust_durations.json until rust-durations.yml measures them.
+* **test_surface_ledger**: tests/test_host_popup_shadow_hidden.py (seat popw6) imports the Python popup only to drive
+  the C# host's PopupWindow, so it joins HOST_SIDE beside test_host_popup_first_open.py rather than taking a row.
+* **test_window_modules ListTests** (3.13 lanes): advanced/tests/test_advanced_page_full_email.py (seat fullemail2) is
+  a window module - all 4 of its tests build the window; `python tests/windowscan.py --write` added it, nothing else.
