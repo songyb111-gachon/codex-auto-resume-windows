@@ -22569,3 +22569,31 @@ MQR's add now goes through `Engine::dispatch_measurement`, as m2b-try's does (DE
 - The structure test holds the rule: `UNDISPATCHED_BY_DESIGN` is empty, and `RouteChannel::send` is on `SEND_DEFINERS`.
   A send call put back in `add` (or anywhere outside a dispatch entry's tree) fails
   `test_rust_structure` A1 ("a message is handed to Codex from ..., which no dispatch entry reaches").
+
+## Seat bridge43 (2026-12-10)
+
+The beta.3 live acceptance (V15, note 6): while the Advanced page's account cards were opened, the Dashboard's bridge
+started 43 short codex.exe in 40 s (beta.2: 80). The watcher started none.
+
+- Cause: the bridge holds no watcher to tell it the Codex, so every `advanced-account` read (`codex::account::read` ->
+  `Live::open` -> `Live::backend` -> `codex::inuse::backend`) found Codex again: `codex --version` and
+  `codex queue --help` for each engine discovery weighs (`car_config::codex::discover_codex_exe`'s `compatible`), the
+  same two again for the one picked (`inuse::backend`'s final `compatible()`), then the App Server for `account/read`:
+  five starts a read with one engine installed, more with two. Each saved account's session (Read usage, the switch)
+  added a new Backend on that home and its own two checks (`Live::backend`'s `Some(home)` branch). The saved-accounts
+  card itself (`advanced-accounts`) starts none.
+- Now: `advanced/rust/crates/car-adv/src/codex/kept.rs` keeps the Backend `inuse::backend` made for 30 s (`KEPT_FOR`),
+  keyed by everything it was found from (installation, settings file, the `codex_exe` setting, CODEX_AUTO_RESUME_CODEX_EXE,
+  the Codex home, what the watcher told, the product's version) and checked against the engine file's stamp (size,
+  written). A hit hands out `Backend::checked_copy` (car-codex `transport/route.rs`, new): the same codex.exe and homes,
+  its version, route and `--remote` answer carried, so its `compatible()` asks the official location again and starts
+  nothing while the stamp holds - the answer every Backend already keeps for its stamp. A saved account's home gets a
+  checked copy of the installation's own on that home. A copy whose check fails, a new stamp, another setting or the
+  time run out finds and checks Codex as before; a refusal is never kept. The App Server's `account/read` is still asked
+  at every read, so what the cards show is as fresh as before.
+- Counted through a stand-in engine (`car-adv/tests/bridge43_starts.rs`, harness = false, the test binary is the
+  engine): five card reads started 25 codex.exe before (10 `--version`, 10 `queue --help`, 5 App Server), 9 now
+  (2, 2, 5); three saved homes start no check beyond the installation's one.
+- `Live` gained `backend_with` / `open_with` (the same through a given `Discovery`), which `backend` / `open` call with
+  the product's own; nothing else calls `inuse::backend` differently (`engine/usage.rs` and the reference harness
+  `examples/advcodex` still call it uncached).
