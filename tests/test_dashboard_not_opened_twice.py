@@ -153,7 +153,17 @@ class NotOpenedTwiceTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.folder.cleanup()
+        # The stand-in OpenNewDashboard started writes its mark and ends; the test reads the mark at once, so the program
+        # may still be ending here and Windows refuses to delete its file meanwhile: wait for it to end.
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                cls.folder.cleanup()
+                return
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.2)
 
     def setUp(self):
         for mark in self.root.glob("started-*.txt"):
