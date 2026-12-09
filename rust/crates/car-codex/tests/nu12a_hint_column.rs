@@ -413,32 +413,63 @@ fn a_history_with_the_column_reads_its_hint_as_before() {
 
 #[test]
 fn only_the_hint_reads_the_column() {
-    // car-codex names the column in paths.rs (the list) and, in source.rs, only inside `hint`.
+    // car-codex names the column in paths.rs (the list) and in source/mod.rs (END_OFFSET, its one const); since
+    // source.rs became a folder (cb6d661b4) `hint` lives in source/failed.rs, the only file that reads END_OFFSET, and
+    // only inside `hint`.
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut named = Vec::new();
+    let mut reading = Vec::new();
     for entry in walk(&src) {
         let text = std::fs::read_to_string(&entry).expect("a source file");
+        let name = entry
+            .strip_prefix(&src)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
         if text.contains(OFFSET) {
-            named.push(entry.file_name().unwrap().to_string_lossy().into_owned());
+            named.push(name.clone());
+        }
+        if text.contains("END_OFFSET") {
+            reading.push(name);
         }
     }
     named.sort();
-    assert_eq!(named, ["paths.rs", "source.rs"], "who names the column");
-    let source = std::fs::read_to_string(src.join("source.rs")).expect("source.rs");
+    reading.sort();
+    assert_eq!(
+        named,
+        ["paths.rs", "source/failed.rs", "source/mod.rs"],
+        "who names the column"
+    );
+    assert_eq!(
+        reading,
+        ["source/failed.rs", "source/mod.rs"],
+        "who reads END_OFFSET"
+    );
+    let module = std::fs::read_to_string(src.join("source").join("mod.rs")).expect("source/mod.rs");
+    for (number, line) in module.lines().enumerate() {
+        let reads = line.contains(OFFSET) || line.contains("END_OFFSET");
+        assert!(
+            !reads || line.trim_start().starts_with("//") || line.starts_with("const END_OFFSET"),
+            "source/mod.rs line {} reads the column: {line}",
+            number + 1
+        );
+    }
+    let source =
+        std::fs::read_to_string(src.join("source").join("failed.rs")).expect("source/failed.rs");
     let start = source.find("    fn hint(").expect("hint");
     let end = source[start..]
-        .find("// Following our own continuation")
+        .find("\n    }\n")
         .map(|at| start + at)
-        .expect("the next section");
+        .expect("hint's end");
     let mut offset = 0;
     for (number, line) in source.lines().enumerate() {
         let here = offset;
         offset += line.len() + 1;
         let reads = line.contains(OFFSET) || line.contains("END_OFFSET");
-        let allowed = line.trim_start().starts_with("//") || line.starts_with("const END_OFFSET");
+        let allowed = line.trim_start().starts_with("//");
         assert!(
             !reads || allowed || (here > start && here < end),
-            "line {} reads the column outside hint: {line}",
+            "source/failed.rs line {} reads the column outside hint: {line}",
             number + 1
         );
     }
