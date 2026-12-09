@@ -2433,6 +2433,7 @@ namespace CodexAutoResume
         /// window a test drives, the words written down are those for the box as the test leaves it.
         private bool AskAdvanced(string question, string affirm, CheckBox choice, Func<bool, string> follow)
         {
+            if (advancedScript == null && follow == null) return Dialog(question, affirm, S("action.cancel", "Cancel"), choice);
             if (advancedScript == null) return Dialog(question, affirm, S("action.cancel", "Cancel"), choice, false, follow);
             if (choice != null)
             {
