@@ -22442,7 +22442,7 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   `a_read_usage_whose_start_panics_is_unknown` (never reached on CI: cargo stopped at the first red binary). Neither
   d15e's guard nor acctmask's change: the tests read `reading_of(&base)`, the scratch folder as `temp_dir()` spells it,
   while the job keys `_READING` by `runtime.paths.home`, which `Paths::new` resolves (`Path.resolve()`). The runner's
-  TEMP is `C:\Users\RUNNER~1\...`, so the two keys differ there and nowhere here. The tests now read under the runtime's
+  TEMP spells the runner's home folder by its 8.3 name (`RUNNER~1`, as above), so the two keys differ there and nowhere here. The tests now read under the runtime's
   own home. Reproduced and proved here with TMP/TEMP set to an 8.3 spelling of a scratch folder: 2 red before, 19 green
   after (d15_account 9, d15_request 10).
 * cargo-deny `error[yanked]`: serde, serde_core and serde_derive 1.0.229 were yanked on crates.io after beta.2.
