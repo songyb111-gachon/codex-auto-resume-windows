@@ -1248,5 +1248,6 @@
   "page.confirm.python_back": "이 프로그램과 함께 제공된 Python으로 돌아가서, 그 Python에서 워처를 다시 시작할까요?",
   "page.refused.python_busy": "이미 작업 중입니다. 끝날 때까지 기다리세요.",
   "page.option.full_email": "이메일 주소 전체 표시",
-  "page.option.full_email_note": "이 PC의 대시보드에만 표시됩니다. 보고서와 로그에서는 계속 가려집니다."
+  "page.option.full_email_note": "이 PC의 대시보드에만 표시됩니다. 보고서와 로그에서는 계속 가려집니다.",
+  "page.confirm.keep_choice_off": "아래의 '켜 둔 채로 두기'가 선택 해제되어 있습니다. 기대는 것이 잘못될 때 스스로 꺼집니다. '켜 둔 채로 두기'를 선택하면 스스로 꺼지지 않습니다. 하는 일이 바뀌거나, 경고가 나타나거나, 일부가 실패하거나, 보낸 이어서 하기 메시지가 도착했는지 증명할 수 없거나, Codex가 업데이트되어도 켜진 채로 남고 이 페이지가 알려 줍니다."
 }

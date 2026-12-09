@@ -266,10 +266,13 @@ def dump(ref: str | None) -> dict:
 # * seat acctmask (issue #74, the maintainer 2026-12-08): account_auto_switch's switch Show full email addresses (registry
 #   SWITCH: 1 on, 2 off; off by default), its option key and its label and note on the Advanced page
 #   (intended.json "acctmask-full-email-option").
+# * seat minor4 (beta.3 live check, V9 note 5): `page.confirm.keep_choice_off`, the arming question's sentence for Keep it on
+#   unticked (the ticked one is the tag's `page.confirm.keep_choice`); its page key joins the tag's
+#   (intended.json "acctmask-full-email-page-keys", whose Rust PAGE_KEYS carries it).
 AMENDED = {
     "enums": {"OptionKey": [["FULL_EMAIL", "full_email"]]},
     "options": {"account_auto_switch": [{"key": "full_email", "choices": [1, 2], "default": 2, "custom": None}]},
-    "page_keys": ["page.option.full_email", "page.option.full_email_note"],
+    "page_keys": ["page.option.full_email", "page.option.full_email_note", "page.confirm.keep_choice_off"],
 }
 
 

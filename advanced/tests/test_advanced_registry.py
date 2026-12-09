@@ -940,7 +940,8 @@ class StatementTests(unittest.TestCase):
 # (DECISIONS.md "The seven narrowed capabilities", seat nt-c) and the account card's note and read-back where
 # account_switch's button is offered on an unmeasured Codex (the same decision, seat nt-b), and (beta.2, seat tl) the
 # Timeline's Detail cell for a Goal try taken back, and #74's switch Show full email addresses and its note (DECISIONS.md
-# "Issue #74: saved accounts told apart under the mask, ...", seat acctmask). They join the sets the two tests below
+# "Issue #74: saved accounts told apart under the mask, ...", seat acctmask), and (beta.4, seat minor4) the arming question's
+# sentence for Keep it on unticked. They join the sets the two tests below
 # compare (tests/tag_amendments.json, decision "beta-features"); every other assertion is the tag's.
 BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worked", "page.tried.last.did_not",
                   "page.tried.last.unknown",
@@ -948,7 +949,8 @@ BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worke
                   "page.diagnostics.goal_tries.last.worked", "page.diagnostics.goal_tries.last.did_not",
                   "page.diagnostics.goal_tries.last.unknown", "page.diagnostics.goal_tries.unreadable",
                   "page.queue.local", "page.account.unmeasured", "page.account.restart.result.not_followed",
-                  "page.timeline.channel_not_taken", "page.option.full_email", "page.option.full_email_note"}
+                  "page.timeline.channel_not_taken", "page.option.full_email", "page.option.full_email_note",
+                  "page.confirm.keep_choice_off"}
 
 # The warning key a maintainer-decided beta.2 change added to every catalog: O1's words for a measurement_failed warning that
 # only expired compatibility data keeps (the maintainer's answer of 2026-11-28 to the audit's O1, seat auditleft). It joins the

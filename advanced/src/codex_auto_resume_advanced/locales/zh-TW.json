@@ -1248,5 +1248,6 @@
   "page.confirm.python_back": "回到隨本程式附帶的 Python，並在它上面重新啟動監看程式？",
   "page.refused.python_busy": "它已經在工作。請等它完成。",
   "page.option.full_email": "顯示完整的電子郵件地址",
-  "page.option.full_email_note": "只在這台電腦的儀表板中顯示。報告和記錄中仍然隱去。"
+  "page.option.full_email_note": "只在這台電腦的儀表板中顯示。報告和記錄中仍然隱去。",
+  "page.confirm.keep_choice_off": "下方的「維持開啟」未勾選：它依賴的東西出問題時，它會自行關閉。勾選「維持開啟」後，它不會自行關閉：當它的作用變更、出現警告、它的某一部分失敗、無法證明它傳送的接續訊息已送達，或 Codex 更新時，它都會維持開啟，並由此頁面告訴您。"
 }

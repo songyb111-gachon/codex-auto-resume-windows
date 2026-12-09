@@ -1248,5 +1248,6 @@
   "page.confirm.python_back": "Vrátit se k Pythonu dodanému s tímto programem a restartovat na něm hlídač?",
   "page.refused.python_busy": "Už se pracuje. Počkejte, až to skončí.",
   "page.option.full_email": "Zobrazit celé e-mailové adresy",
-  "page.option.full_email_note": "Ukazuje je jen Dashboard na tomto počítači. Hlášení a protokoly je dál skrývají."
+  "page.option.full_email_note": "Ukazuje je jen Dashboard na tomto počítači. Hlášení a protokoly je dál skrývají.",
+  "page.confirm.keep_choice_off": "Ponechat zapnuté níže není zaškrtnuté: samo se vypne, když se pokazí něco, na co spoléhá. Zaškrtněte Ponechat zapnuté a samo se nevypne: když se změní, co dělá, objeví se varování, některá jeho část selže, nelze prokázat doručení pokračování, které odeslalo, nebo se aktualizuje Codex, zůstane zapnuté a tato stránka vám to oznámí."
 }
