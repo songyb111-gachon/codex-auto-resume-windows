@@ -22656,3 +22656,80 @@ Two small findings of the beta.3 live check (`plans/v0627-beta3-live-acceptance-
   `compatibility` -> `host.rs:528` `compat_view`, the watcher's report in the state folder), while Diagnostics builds its
   own view with the explicit `codex_exe` setting (`rust/crates/car-control/src/diagnostics.rs:469` `bundle_compatibility`). Which
   of the two names the app's engine when the app is closed was not measured here.
+
+## Seat soakgrow (2026-12-10)
+
+What grows in the Rust watcher's memory in its first minutes (DEFERRED 0-3; b3fix's paired five-minute check: Rust +1.16
+MiB, v0.6.26 +0.01, allowed 1.01). Branch `car-v0627-soakgrow`, from dev `e9ffaded2`.
+
+**Finding: a one-time cost of the first continuation, paid by both watchers; no leak.** The Rust core reads its word
+catalogs on the first continuation it writes (`car-policy/src/classify/continuation.rs:426` `metadata_for` ->
+`car-words/src/l10n.rs:375` `text` -> `with_catalog` l10n.rs:151, cached per language at l10n.rs:167, decoded at
+l10n.rs:102). The cache holds the English catalog with the language's layer on top: 1362 keys, 204,647 bytes in 2726
+blocks (the map 94,720, the values 83,160, the keys 26,767). Building it decodes both JSON files into a value tree first:
+blocks of 494,320, 423,344, 247,160, 211,672, 196,608 (x2) and 141,648 (x2) bytes, a transient peak of 1.30 MiB over what
+Rust holds, which leaves the process heap's committed size 2-3 MiB higher (Windows keeps a heap's committed pages). Bounded:
+one entry per language (`LOCALES`, 22). v0.6.26 caches its catalog the same way (l10n.py `_CACHE`) and rose ~1.5 MiB at its
+first send too. Nothing else was held past the first send cycle except the capped collections seat soakmem named.
+
+**Why b3fix's numbers differed.** The compact script's first recovery cannot be sent before ~90 s (reset hint + 60 s
+grace + a poll), and the app closes at 100 s (app_cycle). v0.6.26 sent at 96 s, inside its reference window [24 s, 112 s];
+the Rust watcher's "loaded" checks took ~5 s each on the loaded PC, its re-check at ~101 s found the app closing ("Codex
+server could not be matched"), and all its sends fell after the app reopened (231-290 s), inside the last window. So the
+two windows measured when each watcher paid its warm-up, not growth.
+
+### The runs (scratchpad `car-v0627-soakgrow-reports/`, logs `car-v0627-soakgrow-run*.log`; cores built here)
+
+Guards: CODEX_AUTO_RESUME_CODEX_EXE at a missing path and every CAR_NO_REAL_* but CAR_NO_REAL_PROCESSES (with it set the
+watcher sees no process, so it never sees its own stand-in app and nothing is recovered; the soak's lookups are meant to
+find the scratch tree's stand-ins). A reboot cut A and B at ~610 s; C, D and E ran three at once.
+
+| run | engine, script | private commit, MiB |
+|---|---|---|
+| A | host + probe core (host forces a GC every 30 s), compact | 13.75 at 0 s, 14.42 at 192 s, 15.89 at 248 s (first sends), 15.39-15.56 from 359 s to 599 s |
+| B | shipped host + release core, compact | 13.9, 14.6 at 190 s, 16.0 from 330 s to 530 s, 16.9 from 540 s (no event: the CLR's gen0, soakmem's host3) |
+| C | host + probe core, the day at `--slot-seconds 40`, 35 events | 14.21 (median, 0-90 s), then medians 15.78 / 16.29 / 16.08 / 18.59 / 16.84 over the five later spans |
+| D | v0.6.26, compact | 29.8, 31.3 at 90 s (its first send), 31.2 from 99 s to the end (rise over its windows 0.0) |
+| E | host + probe core with call sites (below), the day at slot 40 | the profiler's own symbols (~200 MiB): sizes only |
+
+The probe (A, C), MiB: Rust live 0.10-0.11 until the first send cycle, then 0.31-0.32 (blocks 1094 -> 3914 in A, 961 ->
+3830 in C), then +0.03 over C's next 30 events (`announced` 65, `passed_known` 28, `loaded_cache` 17, `skips_told` 5:
+the capped collections); peak 1.30-1.33 and the largest block 0.471 at the first send cycle, under 0.45 and 0.062 after.
+Process heap committed 2.66 -> 7.92 (A) and 2.84 -> 7.72 (C), allocated 2.06 -> 2.33 / 2.39. SQLite 0.25 -> 0.31 (the state
+page cache, capped). C's swings of up to 3 MiB (18.6-19.2 from 1078 s to 1297 s, then back to 16.x) move none of these:
+two private allocations outside the process heap (spans 4 and 2 MiB, committed up to 2.5 and 1.4 MiB) that came and went.
+Not identified further; they return, so they are not growth. The host's managed heap after a full collection stayed
+0.06 MiB (C).
+
+Call sites (E, not committed): the probe core with `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only
+CARGO_PROFILE_RELEASE_STRIP=none` in `target/soaksites`, the global allocator recording a backtrace for every block made
+after 60 s and every block of 128 KiB or more, the live ones grouped by call site at 191, 403 and later seconds
+(`_NT_SYMBOL_PATH` naming the folder of `car_core.pdb`; stopped at 815 s; scratchpad `car-v0627-soakgrow-sites.patch`). At 191 s: 254,728
+bytes live from 60 s on, 204,647 of them the catalog cache; at 403 s 309,388 and at 815 s 313,045, the catalog unchanged
+and the rest working values (settings, the compatibility report) replaced as they change.
+
+### What changed (tests/rustdiff/soak.py)
+
+* `first_recovery_answered(events)`: when a run's first recovery was answered, the end of its warm-up.
+* Judged against a reference (`--paired`, `--reference-report`), both runs' reference windows open at the later of their
+  first recoveries answered when that is past the nominal warm-up (`windows(total, warmed)`); a pair too short to hold
+  three samples in a window past it is "not judged", never passed. The report names both runs' times and the shared
+  warm-up. A run alone keeps its windows (its memory is not judged anyway). The 24-hour windows are unchanged: hour 2 is
+  long past the first recovery; the one-hour pair's nominal 300 s is too, unless the first send is delayed as above.
+* Tests: `test_rustdiff_soak.WarmupTests` (6). With the shared warm-up taken out of `apply_reference`,
+  `test_a_first_use_step_after_the_nominal_warmup_is_not_read_as_growth` and
+  `test_a_pair_too_short_past_the_warmup_is_not_judged_and_never_passed` fail.
+  `test_rustdiff_soak` with this tree's release core: 59 tests OK, the self-check run (333 s); `test_rust_structure` 58 OK.
+
+**The five-minute self-check stays "not judged".** Its first recovery is answered at ~150-300 s, so no window of a
+288-second run lies past the warm-up a pair would share: a paired self-check could only be "not judged" for that reason
+(and two worlds at once left events unanswered, b3fix). Its docstring says so; it now also holds that the report names
+`first_recovery_answered_s`. The memory verdict stays the 24-hour pair's (gate check 6).
+
+### Left open
+
+* `car-codex/src/appserver/mod.rs:234` `SAID`: the lines the app-server reader would log for an oversize line are pushed
+  and never drained outside the harness (the reference logs them). Not seen in any run here (no line over the limit);
+  unbounded only for a server that keeps sending oversize lines. Not changed.
+* Rust's "loaded" check took ~5 s against v0.6.26's ~2 s on the loaded PC (A, B), which is what moved its first sends past
+  the app_cycle. Not measured on a quiet PC.

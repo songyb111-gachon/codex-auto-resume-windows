@@ -48,7 +48,9 @@ the Rust watcher's private-commit rise - the last window's median against the re
 watcher's rise, floored at 0, plus 1 MiB (PARITY_SLACK_BYTES); handles and threads keep their limits (+25, +8 at the maxima). The
 v0.6.26 run is made beside the Rust one by `--paired` (its own world, the same script, `<report>-reference.json`), or an
 earlier one is named by `--reference-report`. A Rust run with neither is "not judged", never passed. A `--engine python`
-run is the reference: its memory is reported, not judged.
+run is the reference: its memory is reported, not judged. Judged against a reference, both runs' reference windows open
+after the warm-up they share (seat soakgrow): the later of their first recoveries answered, when each watcher has paid the
+one-time cost of its first continuation (`first_recovery_answered`); for 24 hours that is long before the second hour.
 
     python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 24 --report-dir <folder outside the repository>
 
@@ -164,13 +166,27 @@ def median(values) -> float:
     return float(statistics.median(values)) if values else 0.0
 
 
-def windows(total_seconds: float) -> tuple:
+def windows(total_seconds: float, warmed=None) -> tuple:
     """(warmup, width): the reference window is [warmup, warmup + width], the last one [total - width, total].
     For 24 hours: the second hour and the last hour. Shorter runs scale the same way (a twelfth of the run is the warmup,
-    at most an hour; a window is a third of what is left, at most an hour)."""
-    warmup = min(3600.0, total_seconds / 12.0)
-    width = min(3600.0, (total_seconds - warmup) / 3.0)
+    at most an hour; a window is a third of what is left, at most an hour). `warmed`: when the watcher's first-use
+    warm-up ended (`first_recovery_answered`, the later of a pair's two runs); the reference window never opens before
+    it (seat soakgrow)."""
+    warmup = max(min(3600.0, total_seconds / 12.0), warmed or 0.0)
+    width = min(3600.0, max(total_seconds - warmup, 0.0) / 3.0)
     return warmup, width
+
+
+def first_recovery_answered(events: list):
+    """When the run's first recovery was answered (seconds from t = 0; None if none was): the end of the watcher's
+    warm-up. Both watchers pay a one-time cost on their first continuation and keep it: the Rust core reads its word
+    catalogs then (car-words l10n.rs `with_catalog`, cached per language: +0.20 MiB held, a 1.3 MiB transient peak that
+    leaves the process heap's committed size ~1.4 MiB higher), and v0.6.26 rose ~1.5 MiB at its first send too (rust/
+    GROUNDWORK.md "Seat soakgrow"). A window that straddles that moment measures when the first send fell, not growth.
+    `events`: a report's event views (`Event.view`)."""
+    times = [float(event["answered_s"]) for event in events or ()
+             if event.get("kind") in RECOVERIES and event.get("ok") and event.get("answered_s") is not None]
+    return min(times) if times else None
 
 
 # The rule (rust/GROUNDWORK.md "Seat soakmem"; the maintainer's answer of 2026-12-01): the Rust watcher's rise of median private
@@ -183,18 +199,18 @@ HANDLE_SLACK = 25
 THREAD_SLACK = 8
 
 
-def memory_verdict(samples: list, total_seconds: float) -> dict:
+def memory_verdict(samples: list, total_seconds: float, warmed=None) -> dict:
     """One run's memory: the windows' medians, the rise between them, and the handle and thread limits (`counts_ok`).
     `samples`: dicts with t (seconds since the start), private, handles, threads. Whether the rise is allowed is
-    `parity_verdict`'s, against the v0.6.26 run's."""
-    warmup, width = windows(total_seconds)
+    `parity_verdict`'s, against the v0.6.26 run's. `warmed`: as `windows`."""
+    warmup, width = windows(total_seconds, warmed)
     first = [s for s in samples if warmup <= s["t"] <= warmup + width]
     last = [s for s in samples if total_seconds - width <= s["t"] <= total_seconds + 1]
     verdict = {"rule": ("median private commit over [%.0f s, %.0f s] (the reference window) against [%.0f s, %.0f s] (the "
                         "last): the rise at most the v0.6.26 run's rise + %d bytes; handles +%d and threads +%d at the maxima"
                         % (warmup, warmup + width, total_seconds - width, total_seconds, PARITY_SLACK_BYTES,
                            HANDLE_SLACK, THREAD_SLACK)),
-               "reference_samples": len(first), "last_samples": len(last)}
+               "reference_samples": len(first), "last_samples": len(last), "warmup_s": warmup}
     if len(first) < 3 or len(last) < 3:
         verdict.update(enough=False, counts_ok=False, flat=False,
                        why="too few samples in a window (%d, %d)" % (len(first), len(last)))
@@ -270,12 +286,23 @@ def verdict_of(events: list, samples: list, crash, total_seconds: float, duplica
     return {"passed": passed, "no_crash": crash is None, "crash": crash, "memory": memory, "answers": answered}
 
 
-def judge_memory(samples: list, total_seconds: float, reference, engine: str) -> dict:
-    memory = memory_verdict(samples, total_seconds)
+def judge_memory(samples: list, total_seconds: float, reference, engine: str, warmed=None) -> dict:
+    """`warmed`: the warm-up both runs share (`first_recovery_answered`, the later of the two), or None. Against a
+    reference both runs' windows open after it; a pair too short to hold enough samples past it is not judged."""
     if engine == "python":
+        memory = memory_verdict(samples, total_seconds)
         memory.update(judged=False, why="the v0.6.26 reference run: its rise is what a Rust run is judged against")
         return memory
-    return parity_verdict(memory, None if reference is None else memory_verdict(reference, total_seconds))
+    if reference is None:
+        return parity_verdict(memory_verdict(samples, total_seconds), None)
+    memory, theirs = memory_verdict(samples, total_seconds, warmed), memory_verdict(reference, total_seconds, warmed)
+    if (warmed is not None and warmed > windows(total_seconds)[0]
+            and not (memory.get("enough") and theirs.get("enough"))):
+        out = dict(memory)
+        out.update(flat=None, judged=False, why="not judged: too few samples past the warm-up both runs share (the first "
+                                                "recovery answered at %.0f s)" % warmed)
+        return out
+    return parity_verdict(memory, theirs)
 
 
 def memory_passes(memory: dict, engine: str) -> bool:
@@ -297,7 +324,13 @@ def apply_reference(report: dict, reference_report) -> dict:
         else:
             reference = reference_report.get("samples") or []
     total = report["hours"] * 3600.0
-    memory = judge_memory(report["samples"], total, reference, engine)
+    # The warm-up both runs share (seat soakgrow): the later of the two first recoveries answered.
+    mine = first_recovery_answered(report.get("events"))
+    theirs = None if reference is None else first_recovery_answered(reference_report.get("events"))
+    known = [at for at in (mine, theirs) if at is not None]
+    warmed = max(known) if known and reference is not None else None
+    memory = judge_memory(report["samples"], total, reference, engine, warmed)
+    memory.update(first_recovery_answered_s=mine, reference_first_recovery_answered_s=theirs, shared_warmup_s=warmed)
     if reference_report is None and engine != "python":
         memory["why"] = "not judged: no v0.6.26 run of the same script to compare with"
     verdict["memory"] = memory
@@ -1111,6 +1144,7 @@ class Soak:
                   "queue": {"continuations_sent": len(self.codex.requests), "deletes": self.codex.deletes},
                   "events": [event.view(self.origin) for event in self.events],
                   "samples": self.samples, "log": self.log_lines[-400:]}
+        verdict["memory"]["first_recovery_answered_s"] = first_recovery_answered(report["events"])
         probe = getattr(self.options, "probe_file", None)
         if probe is not None:
             report["probe"] = probe_summary(probe)
@@ -1171,6 +1205,10 @@ def text_report(report: dict) -> str:
              "no crash: %s%s" % (verdict["no_crash"], "" if verdict["crash"] is None else " (%s)" % verdict["crash"]),
              "memory at parity: %s (%s)" % ("not judged" if memory["flat"] is None else memory["flat"], memory["why"]),
              "  rule: %s" % memory["rule"]]
+    if memory.get("shared_warmup_s") is not None:
+        lines.append("  warm-up both runs share: their first recoveries answered at %s s and %s s; the reference window "
+                     "opens at %.0f s" % (memory.get("first_recovery_answered_s"),
+                                          memory.get("reference_first_recovery_answered_s"), memory.get("warmup_s", 0.0)))
     if memory.get("reference_rise") is not None:
         lines.append("  rise %.2f MiB; v0.6.26's %.2f MiB on the same script; allowed %.2f MiB" % (
             memory["rise"] / 1048576, memory["reference_rise"] / 1048576, memory["allowed_rise"] / 1048576))
