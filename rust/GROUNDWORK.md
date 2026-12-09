@@ -22463,3 +22463,10 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   acctmask; the product is right. The probe picks Dialog by its three parameters (86117fb12); the tag file's
   amendment entry names the new decision `dialog-overload` (for the maintainer's look, as rtl-wrap was), every
   assertion kept. The module is never run here (it hangs on this PC; CI judges it); test_tag_amendments OK.
+* test_window_core `test_the_wire_the_window_reads_is_untouched`: `tests/test_consumer_fields.py` changed in seat
+  nusurf's 8c5539850 (NU13's `local` and NU11's `checks.protocol_queue_add_method` placed in KNOWN_DRIFT: the Rust
+  core's view carries them, the tag's goldens do not; tag_amendments class S, repository-shape) and maintword's
+  d0da80e95. The second half, hidden behind the first on CI, was red too: `tests/golden/bridge/strings.json` gained
+  nusurf's eight words and the longer Compatible meaning (6de56802b, beta-features) and catjson's three (44fa089e3).
+  Both are deliberate and on the amendment list; following the test's own rule (f83de8fea), its bases move to
+  109b2b939 and 44fa089e3 with the reasons in its comment. SourceTests: 10 OK.

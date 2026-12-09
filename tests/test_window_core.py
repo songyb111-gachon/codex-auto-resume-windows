@@ -174,8 +174,15 @@ class SourceTests(unittest.TestCase):
         # reason; tests/golden/bridge is still 0622dbeb3's. From 5b583edb0 (beta.2, NU5): one KNOWN_DRIFT field, the
         # unknown-label sentence the status reply carries only while the self-check names one. From 33434e951 (O4, the
         # maintainer's audit answers): strings.json carries the power card's no_power_action line, an intended difference
-        # (tests/tag_amendments.json, decision audit-O); every other bridge golden is still 0622dbeb3's.
-        for base, paths in (("5b583edb0", ["tests/test_consumer_fields.py"]), ("33434e951", ["tests/golden/bridge"])):
+        # (tests/tag_amendments.json, decision audit-O); every other bridge golden is still 0622dbeb3's. From 109b2b939
+        # (beta.3): seat nusurf's 8c5539850 names the Worked here and Send route reads (NU13's `local`, NU11's
+        # `checks.protocol_queue_add_method`) in KNOWN_DRIFT, carried by the Rust core's view and not by the tag's goldens,
+        # which stay as they were; and maintword's d0da80e95 rewords its comments. The file as the beta.3 merge left it.
+        # From 44fa089e3 (beta.3): strings.json carries the eight Worked here and Send route words and the longer
+        # Compatible meaning (6de56802b, decision beta-features) and the three words catjson moved into every catalog
+        # (decision catjson) - added words of the strings reply, which the window looks up by key; every other bridge
+        # golden is still 0622dbeb3's.
+        for base, paths in (("109b2b939", ["tests/test_consumer_fields.py"]), ("44fa089e3", ["tests/golden/bridge"])):
             done = subprocess.run(["git", "diff", "--quiet", base, "--", *paths], cwd=ROOT, capture_output=True,
                                   timeout=60, creationflags=NO_WINDOW)
             if done.returncode not in (0, 1):
