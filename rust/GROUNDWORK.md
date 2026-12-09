@@ -22359,6 +22359,21 @@ test_advanced_rust_placement's PLACED (each new car-adv flat file, beside its pa
 * MQR's add could go through `Engine::dispatch_measurement` as m2b-try does (then UNDISPATCHED_BY_DESIGN empties) - a
   product change to the probe, not a move.
 
+### After the catjson and b3docs merges (`1ef6fc811`, `32f31de61`)
+
+* The nameprep_gen.rs bullet above is done (`116999633`). Ratchet rebased at `9e5c81382`; car-host's 8.3 test asks the
+  starter (`aa4a04a9a`, then `545f35ffb` under abi.rs's pin, now 954).
+* F4's "nested 100000: stream" digest: NU13's pieces and the moved words come out of a named stream first
+  (`nu13.settle_stream`, judged as `[nu13]`/`[catjson]` cases, `bf0c3b2a0`) and the heartbeat's code_version is a
+  placeholder (`c35757eb0`); what is left is seat nopy's hint sentence.
+* Two tests from separate lines met in the merge: nu12a's column test now reads source/ (`7dfa862fd`), and
+  twin_start_route expects the host's line in a Rust installation (`c91eded05`).
+* test_convergence counts bootfix2's third install lock (`b2765ccca`, amendment `588d5ef55`); test_private_release's
+  AMENDED holds maintainerword's four test.yml comments (`ec35f3131`).
+* Left: tests/rustdiff/reference.py's STAND_IN is still v0.6.26-beta.2 though v0.6.26 is tagged; diffs_codex_ is red
+  on it (NU11 entries hold the final's clientInfo version; ProbesDiff, HomeDiff) and green with
+  CODEX_AR_REFERENCE=v0.6.26.
+
 ## Seat catjson: one source per language, the JSON catalogs - car-words' beta.rs words moved into both (branch `car-v0627-catjson`, from `d89f8a31a`, 2026-12-09)
 
 DECISIONS "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)". The brief spoke of 24
