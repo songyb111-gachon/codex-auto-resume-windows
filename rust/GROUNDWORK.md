@@ -22777,3 +22777,22 @@ though account_switch's column shows the same saved accounts.
   a press sends account_auto_switch's option, both columns then draw it on, hidden with none kept) and two tests in
   `advanced/rust/crates/car-adv/tests/acctmask_card.rs` (an automatic switch never turned on does not block it; the switch's
   ending reads as its row does now). The harness gained a scratch Codex home with a sign-in file and a put-in that switches.
+
+## Seat setupfin (2026-12-10)
+
+* Seat dash2's left-open item: the setup program's Finish (`build/setup/SetupWindow.cs` `OpenDashboard`) started the
+  installation's Dashboard with no look, so a Dashboard opened from the Start menu that was still starting as Finish
+  closed got a second one beside it (the same first-seconds race as beta.3's W4 note 10). The setup is compiled without
+  `gui/WindowReopen.cs`, where dash2's look lived.
+* Fix: the asking side moved, unchanged, from `SettingsForm` (gui/WindowReopen.cs) into a new static class `HandOver` in
+  `gui/HostApp.cs`, the one window source both programs compile: `To` (was HandOverTo), `RunsAlready`, `AskToComeForward`,
+  `ProgramOf`, `SameFile`, their P/Invokes and constants, plus `OpenOnce(exe, directory)` = ask, then look, then
+  `HostApp.StartInFront`. `SettingsForm.HandOverTo` forwards to `HandOver.To` (Program.Main unchanged);
+  `SettingsForm.OpenNewDashboard` and `SetupWindow.OpenDashboard` both call `HandOver.OpenOnce`. The receiving side
+  (TakeOpenRequest, its constants and CopyData) stays in the window; HandOver's mark, answer and message hold the same
+  literals, which a test compares. Where no Dashboard runs nothing changes: it is started in front as before.
+* Test: `tests/test_setup_finish_opens_once.py` - gui/HostApp.cs compiled alone (what the setup has) into a probe calling
+  `HandOver.OpenOnce` on a scratch installation whose Dashboard is test_dashboard_not_opened_twice's stand-in (none open:
+  started; an open window: asked, none started; one still starting: none started; a missing file: false), and source
+  tests for Finish's call and the shared constants. The source tests of test_dashboard_not_opened_twice,
+  test_dashboard_start_hands_over and test_host_app read the moved members in `HandOver` now.
