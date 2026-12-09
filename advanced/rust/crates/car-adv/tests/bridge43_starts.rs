@@ -356,10 +356,16 @@ fn a_saved_accounts_home_starts_no_check_of_its_own(c: &mut Checks) {
 fn a_new_engine_file_is_checked_again(c: &mut Checks) {
     let rig = Rig::new("stamp");
     rig.card_read();
-    let file = std::fs::File::options()
-        .write(true)
-        .open(rig.exe())
-        .expect("the engine copy");
+    // The App Server the read started may still be ending (its image held open): the stamp waits for it, up to 10 s.
+    let mut file = std::fs::File::options().write(true).open(rig.exe());
+    for _ in 0..100 {
+        if file.is_ok() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        file = std::fs::File::options().write(true).open(rig.exe());
+    }
+    let file = file.expect("the engine copy");
     file.set_modified(std::time::SystemTime::now() + Duration::from_secs(3600))
         .expect("a new stamp");
     drop(file);
