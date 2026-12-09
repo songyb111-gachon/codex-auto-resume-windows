@@ -121,7 +121,7 @@ $ErrorActionPreference = 'Stop'
 $assembly = [Reflection.Assembly]::LoadFile($env:CAR_EXE)
 $any = [Reflection.BindingFlags]'Static,NonPublic,Public'
 $form = $assembly.GetType('CodexAutoResume.SettingsForm', $true)
-$call = [object[]]::new(1); $call[0] = [string]$env:CAR_ROOT
+$call = [object[]]::new(2); $call[0] = [string]$env:CAR_ROOT; $call[1] = $null
 [bool]$form.GetMethod('OpenNewDashboard', $any).Invoke($null, $call)
 """
 
@@ -227,13 +227,16 @@ class NotOpenedTwiceTests(unittest.TestCase):
 
 class NotOpenedTwiceSourceTests(unittest.TestCase):
     def test_it_asks_and_looks_before_it_starts_one(self):
-        body = guiscan.member_body("SettingsForm", "OpenNewDashboard")
-        start = body.index("HostApp.StartInFront(exe, null, root)")
-        self.assertLess(body.index('HandOverTo(exe, "")'), start)
+        # v0.6.27-beta.4: the ask-then-look-then-start lives in gui/HostApp.cs (HandOver.OpenOnce), which the setup
+        # program's Finish compiles too (tests/test_setup_finish_opens_once.py).
+        self.assertIn("return HandOver.OpenOnce(exe, root, page);", guiscan.member_body("SettingsForm", "OpenNewDashboard"))
+        body = guiscan.member_body("HandOver", "OpenOnce")
+        start = body.index("HostApp.StartInFront(exe, arguments, directory)")
+        self.assertLess(body.index('To(exe, "")'), start)
         self.assertLess(body.index("RunsAlready(exe)"), start)
 
     def test_it_looks_for_that_very_program_in_other_processes(self):
-        body = guiscan.member_body("SettingsForm", "RunsAlready")
+        body = guiscan.member_body("HandOver", "RunsAlready")
         self.assertIn("process.Id != own", body)
         self.assertIn("SameFile(ProgramOf(process.Id)), target, StringComparison.OrdinalIgnoreCase", body)
 

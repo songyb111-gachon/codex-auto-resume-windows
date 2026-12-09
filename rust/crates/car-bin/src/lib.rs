@@ -364,6 +364,32 @@ fn keep(sink: &Sink, line: &str) {
 
 /// The Dashboard of the installation just made, opened as today's setup window opens it at its end: by its own file
 /// in the installation, with no argument. A Dashboard that cannot be opened is no failure of the install.
+/// The page the Dashboard that started the update stood on (gui/DashboardMaintenance.cs, PageArgument and
+/// UpdatingPageVariable), handed to this program through the bootstrap's environment (v0.6.27-beta.4, beta.3's live
+/// acceptance W5 note 12). An update started by v0.6.26 or older names none.
+pub const UPDATING_PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
+
+/// The Dashboard's pages a new window may be opened on - install.ps1's Open-ClosedDashboard words, the advanced
+/// edition's two included (a standard window ignores them).
+const DASHBOARD_PAGES: [&str; 8] = [
+    "overview",
+    "pending",
+    "history",
+    "statistics",
+    "diagnostics",
+    "settings",
+    "advanced",
+    "chat",
+];
+
+/// `--page=<name>` for a page [`UPDATING_PAGE`] names, exactly as the window spells it; `None` for anything else, and the
+/// new window opens on the Overview as it always did. Pure.
+pub fn page_word(value: &str) -> Option<String> {
+    DASHBOARD_PAGES
+        .contains(&value)
+        .then(|| format!("--page={value}"))
+}
+
 fn open_dashboard() {
     let Some(home) = install_home() else {
         return;
@@ -372,17 +398,22 @@ fn open_dashboard() {
     if !dashboard.is_file() {
         return;
     }
-    // The waiting Dashboard's process id is the bootstrap's word to the installer, not the new window's.
+    // The waiting Dashboard's process id is the bootstrap's word to the installer, and the page it stood on this
+    // program's: neither is the new window's.
+    let mut page = None;
     let env: Vec<(OsString, OsString)> = std::env::vars_os()
-        .filter(|(name, _)| {
-            !name
-                .to_string_lossy()
-                .eq_ignore_ascii_case("CODEX_AUTO_RESUME_UPDATING_DASHBOARD")
+        .filter(|(name, value)| {
+            let name = name.to_string_lossy();
+            if name.eq_ignore_ascii_case(UPDATING_PAGE) {
+                page = page_word(&value.to_string_lossy());
+                return false;
+            }
+            !name.eq_ignore_ascii_case("CODEX_AUTO_RESUME_UPDATING_DASHBOARD")
         })
         .collect();
-    let spawn = Spawn::new([dashboard.to_string_lossy().into_owned()])
-        .with_env(env)
-        .with_cwd(home);
+    let mut argv = vec![dashboard.to_string_lossy().into_owned()];
+    argv.extend(page);
+    let spawn = Spawn::new(argv).with_env(env).with_cwd(home);
     // Detached: the window outlives this program and inherits none of its caller's pipes (review install2 B1, the
     // audit of every start that outlives its caller).
     let _ = SystemStarter.start_detached(&spawn, false);
@@ -444,6 +475,22 @@ mod tests {
 
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn the_updating_page_is_passed_on_only_as_a_page_of_the_window() {
+        assert_eq!(page_word("pending").as_deref(), Some("--page=pending"));
+        assert_eq!(page_word("advanced").as_deref(), Some("--page=advanced"));
+        for refused in [
+            "",
+            "Pending",
+            "pending ",
+            "--page=pending",
+            "pending --maximized",
+            "repair",
+        ] {
+            assert_eq!(page_word(refused), None, "{refused:?}");
+        }
     }
 
     #[test]

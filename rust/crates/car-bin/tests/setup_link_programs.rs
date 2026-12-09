@@ -474,6 +474,38 @@ mod covhost {
     }
 
     #[test]
+    fn setup_opens_the_new_dashboard_on_the_page_the_updating_one_stood_on() {
+        // v0.6.27-beta.4 (beta.3's live acceptance, W5 note 12): the Dashboard that starts an update names its page in
+        // CODEX_AUTO_RESUME_UPDATING_PAGE; the new one opens on it. Anything that is not a page of the window: no page.
+        let root = scratch("setup-page");
+        let program = archive(&root, Some(SUCCEEDS));
+        let dashboard = root.join(r"home\CodexAutoResumeSettings.exe");
+        std::fs::create_dir_all(dashboard.parent().expect("a folder")).expect("the home");
+        std::fs::write(&dashboard, b"MZ").expect("a Dashboard");
+        let code = code_of(
+            sealed(&program, &root)
+                .args(["-Handover", "update"])
+                .env("CODEX_AUTO_RESUME_UPDATING_DASHBOARD", "4242")
+                .env("CODEX_AUTO_RESUME_UPDATING_PAGE", "pending"),
+        );
+        assert_eq!(code, 0);
+        let code = code_of(
+            sealed(&program, &root)
+                .args(["-Handover", "update"])
+                .env("CODEX_AUTO_RESUME_UPDATING_PAGE", "pending --uninstall"),
+        );
+        assert_eq!(code, 0);
+        assert_eq!(
+            text(&root.join("launch.txt")),
+            format!(
+                "start\t{0} --page=pending\nstart\t{0}\n",
+                dashboard.display()
+            )
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn setup_finds_the_installation_in_the_profile_where_no_home_is_named() {
         let root = scratch("setup-profile");
         let program = archive(&root, Some(SUCCEEDS));
