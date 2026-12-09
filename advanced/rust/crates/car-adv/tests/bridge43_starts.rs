@@ -116,7 +116,10 @@ fn server() {
             _ => String::new(),
         };
         let reply = match method.as_str() {
-            "initialize" => answer(id, &format!("{{\"codexHome\": {home}, \"userAgent\": \"stand-in\"}}")),
+            "initialize" => answer(
+                id,
+                &format!("{{\"codexHome\": {home}, \"userAgent\": \"stand-in\"}}"),
+            ),
             "account/read" => answer(
                 id,
                 "{\"account\": {\"type\": \"chatgpt\", \"email\": \"person@example.com\", \"planType\": \"plus\"}, \"requiresOpenaiAuth\": true}",
@@ -171,12 +174,14 @@ struct Rig {
 
 impl Rig {
     fn new(case: &str) -> Rig {
-        let base = std::env::temp_dir().join(format!(
-            "car-v0627-bridge43-{}-{case}",
-            std::process::id()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("car-v0627-bridge43-{}-{case}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let (bin, home, product) = (base.join("bin"), base.join("codex-home"), base.join("product"));
+        let (bin, home, product) = (
+            base.join("bin"),
+            base.join("codex-home"),
+            base.join("product"),
+        );
         for folder in [&bin, &home, &product] {
             std::fs::create_dir_all(folder).expect("a scratch folder");
         }
@@ -212,7 +217,10 @@ impl Rig {
         std::fs::read_to_string(self.bin.join("starts.log"))
             .unwrap_or_default()
             .lines()
-            .filter(|line| line.strip_prefix("run ").is_some_and(|rest| rest.starts_with(word)))
+            .filter(|line| {
+                line.strip_prefix("run ")
+                    .is_some_and(|rest| rest.starts_with(word))
+            })
             .count()
     }
 
@@ -238,7 +246,12 @@ impl Rig {
     /// installation's own sessions.
     fn card_read(&self) -> Value {
         let live = self.live();
-        self.discovered(|discovery| account::read(&Through { live: &live, discovery }))
+        self.discovered(|discovery| {
+            account::read(&Through {
+                live: &live,
+                discovery,
+            })
+        })
     }
 }
 
@@ -305,7 +318,10 @@ fn a_card_read_starts_one_codex_after_the_first(c: &mut Checks) {
         "every read answers the account as the first did",
         reads.iter().all(present) && reads.iter().all(|read| *read == reads[0]),
     );
-    c.check("the engine is checked once for five reads", version == 2 && help == 2);
+    c.check(
+        "the engine is checked once for five reads",
+        version == 2 && help == 2,
+    );
     c.check("each read still asks Codex itself", server == 5);
     c.check("five reads start nine codex.exe", rig.starts("") == 9);
 }
@@ -383,7 +399,9 @@ fn a_refusal_is_never_kept(c: &mut Checks) {
     let reads: Vec<Value> = (0..3).map(|_| rig.card_read()).collect();
     c.check(
         "each read is the unknown answer and asks again",
-        reads.iter().all(|read| *read == account::parse(&Value::Null))
+        reads
+            .iter()
+            .all(|read| *read == account::parse(&Value::Null))
             && rig.starts("--version") == 3
             && rig.starts("app-server") == 0,
     );
@@ -418,7 +436,10 @@ fn main() {
             "a_saved_accounts_home_starts_no_check_of_its_own",
             a_saved_accounts_home_starts_no_check_of_its_own,
         ),
-        ("a_new_engine_file_is_checked_again", a_new_engine_file_is_checked_again),
+        (
+            "a_new_engine_file_is_checked_again",
+            a_new_engine_file_is_checked_again,
+        ),
         ("the_kept_codex_runs_out", the_kept_codex_runs_out),
         ("a_refusal_is_never_kept", a_refusal_is_never_kept),
     ];

@@ -76,7 +76,10 @@ pub fn backend(
     let key = key(installation, settings_file, world);
     let copy = {
         let mut held = kept();
-        held.retain(|each| now.checked_duration_since(each.at).is_some_and(|age| age < KEPT_FOR));
+        held.retain(|each| {
+            now.checked_duration_since(each.at)
+                .is_some_and(|age| age < KEPT_FOR)
+        });
         held.iter()
             .find(|each| each.key == key && stamp(&each.backend.codex_exe) == Some(each.stamp))
             .map(|each| each.backend.checked_copy(None))
