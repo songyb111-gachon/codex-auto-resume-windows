@@ -22872,3 +22872,31 @@ Seat bridge43's left-open item: the usage reads still found Codex at every read.
 - Left uncached on purpose: `examples/advcodex` `iu.backend` is the parity op `tests/rustdiff/diffs_advcodex_inuse.py`
   holds against the Python `inuse.backend` (tell, reset and backend in one case sequence); a keep there would answer
   from an earlier case instead of doing the checks it is compared on.
+
+## Seat saidcap (2026-12-10)
+
+Soakgrow's left-open item: `car-codex/src/appserver/mod.rs` `SAID`. Branch `car-v0627-saidcap`, from dev `62fc7b35f`.
+
+**What it was.** The App Server reader (`appserver/reader.rs` `reader`) pushed every line its logger is told - an oversize
+message dropped, `oversize.rs` "a notification of N MB was not read: METHOD" / "a line of N MB was not read: unknown" -
+into the process-wide `SAID` and nowhere else. Only the harness drained it (`car-harness/src/appserver.rs` op `said`,
+`reset`), so in a shipped build every such line stayed in memory for the process's life and none reached the log.
+v0.6.26 (`src/codex_auto_resume/codex/appserver.py` `_oversize`) says them through
+`logging.getLogger("codex_auto_resume.codex.appserver").info`, a child of the product's logger: written to the watcher's
+log (`logbook.setup_logging`), nowhere in a process whose logger has no handler.
+
+**Now.** `appserver::said(line)` writes the line to the sink `appserver::set_log` was handed and keeps it in `SAID`, which
+holds only the latest `SAID_KEPT` (64) lines - plenty for the harness, which drains it after every case. car-watcher's
+`api::set_log` (the watcher's App hands its log there as it is made) hands the same sink to car-codex, so the watcher's
+log gets these lines in v0.6.26's words, with the log's own stamp and rollover. The wording is unchanged (oversize.rs
+untouched); a process with no watcher writes them nowhere, as `api::log` already decided for edition lines. No new crate
+edge; `api.rs` stays at its pinned length.
+
+**Tests.** `car-codex` `appserver::tests::oversize_lines_go_to_the_log_and_said_stays_capped` (70 oversize notifications
+through the reader thread: each one's line in the log, word for word, and `SAID` at most 64) and
+`car-watcher/tests/saidcap_log.rs` (the watcher's log hears the reader's lines). Each fails with its half of the fix
+reverse-applied (checked).
+
+**Left open.** A logging CLI command (`doctor`, a health check: v0.6.26's `App(enable_logging=True)`) would write these lines
+to its log too; the port's CLI hands car-watcher no sink (the existing decision for `api::log`), so there they are kept in
+the capped `SAID` only.

@@ -230,8 +230,37 @@ fn write_line(input: &Input, payload: &Value) -> Result<()> {
     Ok(())
 }
 
-/// Lines the reader's logger was told, for whoever asks (the reference logs them at INFO).
+/// Where the reader's lines are written (the reference's `logging.getLogger(__name__).info`, a child of the product's
+/// logger): the log of a process that set one up - the watcher's - and nowhere in a process with none.
+pub type LogLine = Arc<dyn Fn(&str) + Send + Sync>;
+
+static LOG: Mutex<Option<LogLine>> = Mutex::new(None);
+
+/// The watcher hands its log here as it is made (car-watcher `api::set_log`).
+pub fn set_log(sink: LogLine) {
+    *LOG.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(sink);
+}
+
+/// How many of the reader's latest lines `SAID` keeps: a server that keeps sending oversize lines holds no more.
+pub const SAID_KEPT: usize = 64;
+
+/// The reader's latest lines (at most `SAID_KEPT`), for the harness that asks what was logged; the log has them all.
 pub static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// One line the reader's logger is told: written to the process's log and kept among the latest in `SAID`.
+pub fn said(line: &str) {
+    let sink = LOG
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
+    if let Some(sink) = sink {
+        sink(line);
+    }
+    let mut kept = SAID.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    kept.push(line.to_owned());
+    let extra = kept.len().saturating_sub(SAID_KEPT);
+    kept.drain(..extra);
+}
 
 /// `Protocol`: a finite separate stdio server that reads the usage or deletes one owned queue item.
 pub struct Protocol<'a> {
@@ -598,5 +627,42 @@ mod tests {
             to_string(&replaced(&payload), &Options::wire()).unwrap(),
             "{\"id\": \"a?b?\u{1F600}\", \"n\": 1}"
         );
+    }
+
+    /// Seat saidcap: a server that keeps sending oversize notifications has each one's line written to the log, in
+    /// v0.6.26's words (appserver.py `_oversize`), and `SAID` keeps only the latest `SAID_KEPT` of them - before, a
+    /// shipped build kept every line and wrote none.
+    #[test]
+    fn oversize_lines_go_to_the_log_and_said_stays_capped() {
+        let count = SAID_KEPT + 6;
+        let filler = "a".repeat(LINE_LIMIT);
+        let mut stream = String::new();
+        for index in 0..count {
+            stream.push_str(&format!(
+                "{{\"method\": \"saidcap/{index}\", \"params\": {{\"x\": \"{filler}\"}}}}\n"
+            ));
+        }
+        let logged: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let into = Arc::clone(&logged);
+        set_log(Arc::new(move |line: &str| {
+            if line.contains("saidcap/") {
+                into.lock().unwrap().push(line.to_owned());
+            }
+        }));
+        let (send, _receive) = sync_channel(RESPONSES);
+        let reader = spawn_reader(
+            std::io::Cursor::new(stream.into_bytes()),
+            Arc::new(Mutex::new(None)),
+            send,
+        );
+        assert!(reader.join().is_ok());
+        let logged = logged.lock().unwrap().clone();
+        let expected: Vec<String> = (0..count)
+            .map(|index| format!("a notification of 2 MB was not read: saidcap/{index}"))
+            .collect();
+        assert_eq!(logged, expected);
+        let kept = SAID.lock().unwrap().clone();
+        assert!(kept.len() <= SAID_KEPT, "SAID kept {} lines", kept.len());
+        assert_eq!(kept.last(), expected.last());
     }
 }
