@@ -119,7 +119,9 @@ $window.Location = New-Object Drawing.Point -4000, -4000
 $window.Show()
 [Windows.Forms.Application]::DoEvents()
 $say = @($formType.GetMethods($instance) | Where-Object { $_.Name -eq 'Say' })[0]
-$careful = @($formType.GetMethods($instance) | Where-Object { $_.Name -eq 'Dialog' })[0]
+# Dialog(text, affirm, away): one of three overloads, so picked by its count. GetMethods keeps no declaration order, and
+# the window of the Compatibility card's Worked here line (2918e50f7) lists the five-argument one first.
+$careful = @($formType.GetMethods($instance) | Where-Object { $_.Name -eq 'Dialog' -and $_.GetParameters().Count -eq 3 })[0]
 
 """ + LOOK + r"""
 # The dialog holds the thread in ShowDialog, so a timer looks at it and presses a button for us.
