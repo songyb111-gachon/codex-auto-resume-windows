@@ -22470,3 +22470,15 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   nusurf's eight words and the longer Compatible meaning (6de56802b, beta-features) and catjson's three (44fa089e3).
   Both are deliberate and on the amendment list; following the test's own rule (f83de8fea), its bases move to
   109b2b939 and 44fa089e3 with the reasons in its comment. SourceTests: 10 OK.
+* test_advanced_measured `test_the_table_is_what_the_records_settle` (`'m2b-try' is not a valid Measurement`, every
+  advanced lane and rust-proxy part 1): b3int brought the live record `docs/evidence/live/measurement-m2b-try.json`
+  (L1-L3, completed fail on codex-cli 0.174.0-alpha.17). By seat GF5's design a try is never a row of the table
+  (`measured_gen.rs` gets no m2b-try row; car-adv's `Measurement` has `M2bTry` for the probe alone) and the probe
+  itself writes its record there (`evidence.rs`, `measurement-{step}.json`), so the record keeps its place and the
+  tag's table test leaves TRIES out by step, holding that no try is a member of the table's Measurement (29210c8bb);
+  amendment decision `try-records` (206975c0e, for the maintainer's look). Advanced test_advanced_measured: 9 OK.
+* test_advanced_page_account_meters `test_every_word_is_a_page_key_in_every_catalog` (every advanced lane, rust-proxy
+  part 4): every catalog has `page.option.full_email_note` (22 of 22); what lacked it is the frozen Python
+  `statement.PAGE_KEYS`. Seat acctmask counted the key in test_advanced_page_accounts (86d9012f2) and missed this
+  module, which reads AdvancedAccounts.cs too: the same one-key allowance (894125ff7), decision beta-features
+  (d376c2a50). test_advanced_page_account_meters + test_tag_amendments: 27 OK.
