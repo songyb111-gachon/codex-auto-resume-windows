@@ -22801,3 +22801,17 @@ the old v0.6.26 window had stood on Pending. **Expected deviation: v0.6.26 hands
   `OpenNewDashboard(root)` (`HandOverTo(exe, "")` / `HostApp.StartInFront(exe, null, root)`). Behaviour since v0.6.17, not
   a beta.3 regression; carrying the page there would be a new feature (the starter writing `--page=` for the setup or
   passing it on its own start), left for the maintainer to decide.
+
+**Built after all (main session's decision, 2026-12-10):** an update or *Install another version...* the Dashboard starts
+itself now opens the new Dashboard on the page it stood on, from this version on. It cannot help an update started by
+v0.6.26 or older (they pass no page: their new Dashboard still opens on the Overview, as in W5).
+* `gui/DashboardMaintenance.cs` `PageArgument()`: the page as the window's own reopen writes it (`--page=<name>` for a
+  PageOrder page, the advanced pages through `ReopenArgumentsWritten`), null otherwise. InstallUpdate and InstallPick set
+  `UpdatingPage` beside `updatingHere`; `StartBootstrap` puts the name in `CODEX_AUTO_RESUME_UPDATING_PAGE` (removed
+  where none), which the bootstrap's handover passes on to the setup program by inheritance - no bootstrap change.
+  `OpenNewDashboard(root, page)` starts the new window with it (`HostApp.StartInFront(exe, page, root)`); a window of
+  the new installation that is already open is still only asked to come forward where it is (`HandOverTo(exe, "")`).
+* `rust/crates/car-bin/src/lib.rs` `open_dashboard`: takes `UPDATING_PAGE` out of the new window's environment and adds
+  `page_word(value)` - `--page=<name>` only for install.ps1's Open-ClosedDashboard page words; anything else, none.
+* Tests: `tests/test_update_reopens_on_page.py` (source, both paths and the one variable name), car-bin's
+  `page_word` unit test and `setup_opens_the_new_dashboard_on_the_page_the_updating_one_stood_on`.

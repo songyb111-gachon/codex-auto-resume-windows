@@ -315,6 +315,7 @@ namespace CodexAutoResume
             SetBusy(true);
             // The installer's request to close (WatchForUpdate) is not this window's to answer while it runs its own.
             updatingHere = true;
+            UpdatingPage = PageArgument();
             diagUpdate.Text = S("diag.update_installing", "installing...");
             string answer = "failed", from = null, to = null, detail = "", compatibility = null, prerelease = null,
                    releases = null;
@@ -351,6 +352,7 @@ namespace CodexAutoResume
                 }, null, Font);
             window.ShowDialog(this);
             updatingHere = false;
+            UpdatingPage = null;
             // v0.6.26: handed over to the release's own setup program, which opens the new version's Dashboard as it ends:
             // this one, the old version's, closes as after an update. One that did not finish ended the window on its code, with
             // the log (HandoverCode), and the card stays as it was.
@@ -365,7 +367,7 @@ namespace CodexAutoResume
             // v0.6.16, the owner: what ran before an update runs again on the new version by itself - this Dashboard
             // too. The installer starts the watcher again (install.ps1, --watcher-was-stopped); the new Dashboard is
             // opened here, and this one, the old version's, closes.
-            if (answer == "installed" && window.OpenDashboard && OpenNewDashboard(root))
+            if (answer == "installed" && window.OpenDashboard && OpenNewDashboard(root, PageArgument()))
             {
                 Close();
                 return;
@@ -409,13 +411,39 @@ namespace CodexAutoResume
         /// version from before v0.6.20, which answers nothing, was not asked, and two Dashboards stood on top of each other.
         /// So the window that is open is asked to come forward here, and where it does not answer, a Dashboard running that
         /// very program (RunsAlready) is left to show itself: nothing is started, and this window closes as it always did.
-        private static bool OpenNewDashboard(string root)
+        private static bool OpenNewDashboard(string root, string page)
         {
             string exe = Path.Combine(root, "CodexAutoResumeSettings.exe");
             if (!File.Exists(exe)) return false;
             if (HandOverTo(exe, "") || RunsAlready(exe)) return true;
-            return HostApp.StartInFront(exe, null, root);
+            return HostApp.StartInFront(exe, page, root);
         }
+
+        /// v0.6.27-beta.4 (beta.3's live acceptance, W5 note 12): the page this window stands on, as the word its own
+        /// reopen writes (ReopenArguments, and the advanced edition's pages through ReopenArgumentsWritten) - for the new
+        /// version's Dashboard an update or a pick this window starts opens: `--page=<name>`, or null where it names none
+        /// (the new window opens on the Overview, as it always did). Handed to OpenNewDashboard's start, and to a setup
+        /// program's through the bootstrap's environment (UpdatingPageVariable, StartBootstrap). An update started by
+        /// v0.6.26 or older passes no page: its new Dashboard opens on the Overview.
+        private string PageArgument()
+        {
+            string page = currentPage ?? firstPage;
+            var words = new List<string>();
+            if (page != null && Array.IndexOf(PageOrder, page) >= 0) words.Add("--page=" + page);
+            ReopenArgumentsWritten(page, null, words);
+            foreach (string word in words)
+                if (word.StartsWith("--page=", StringComparison.Ordinal)) return word;
+            return null;
+        }
+
+        /// The page word (PageArgument) of the update or pick this window runs, while it runs; read on the worker that starts
+        /// the bootstrap.
+        private static volatile string UpdatingPage;
+
+        /// The environment variable that carries it to the release's setup program, through the bootstrap's handover: the
+        /// page's name alone, which the setup checks against the window's pages before it opens the new Dashboard on it
+        /// (rust/crates/car-bin, open_dashboard).
+        internal const string UpdatingPageVariable = "CODEX_AUTO_RESUME_UPDATING_PAGE";
 
         /// The identity of the process holding the watcher's heartbeat, or null where there
         /// is none to read. Two fields, because a pid on its own is reused by Windows.
@@ -502,6 +530,10 @@ namespace CodexAutoResume
                 // Get-OwnedDashboardProcess), and it opens the new version itself.
                 info.EnvironmentVariables["CODEX_AUTO_RESUME_UPDATING_DASHBOARD"] =
                     OwnProcess.Id.ToString(CultureInfo.InvariantCulture);
+                // And the page it stands on, for the new version's Dashboard a setup program opens (PageArgument).
+                string updatingPage = UpdatingPage;
+                if (updatingPage != null) info.EnvironmentVariables[UpdatingPageVariable] = updatingPage.Substring("--page=".Length);
+                else info.EnvironmentVariables.Remove(UpdatingPageVariable);
                 info.CreateNoWindow = true;
                 info.RedirectStandardOutput = true;
                 info.RedirectStandardError = true;
