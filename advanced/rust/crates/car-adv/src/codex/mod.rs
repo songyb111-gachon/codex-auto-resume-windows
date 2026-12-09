@@ -13,6 +13,7 @@ pub mod goals;
 pub mod headless;
 pub mod inuse;
 pub mod ipc;
+pub mod kept;
 pub mod lineage;
 pub mod protocol;
 pub mod restart;

@@ -172,6 +172,32 @@ impl Backend {
         verdict
     }
 
+    /// Seat bridge43 (beta.3 live acceptance V15): a new Backend on the same codex.exe - on `codex_home` where given,
+    /// else on this one's - that holds this one's engine checks: the version and the route found for the engine file's
+    /// stamp, and whether its `codex queue` takes `--remote`. Its `engine_checks()` then asks the official location
+    /// again and, while the file keeps that stamp, starts no `codex --version` and no `codex queue --help` (the answer
+    /// a Backend already keeps for the stamp it was made on); a new stamp asks again. Nothing a look found is carried
+    /// (the app's pairing, the server's holds, the protocol's results).
+    pub fn checked_copy(&self, codex_home: Option<&str>) -> Backend {
+        let mut made = Backend::new(
+            Arc::clone(&self.system),
+            codex_home.unwrap_or(&self.codex_home),
+            &self.codex_exe,
+            self.require_holder,
+            &self.product_version,
+        );
+        made.bundled = self.bundled.clone();
+        made.named_engine = self.named_engine;
+        made.second_route = self.second_route;
+        made.force_app_server = self.force_app_server;
+        made.version_signature = self.version_signature;
+        made.engine_version = self.engine_version.clone();
+        made.engine_verified = self.engine_verified;
+        made.queue_remote_supported = self.queue_remote_supported;
+        made.route = self.route;
+        made
+    }
+
     /// NU11: the route the last `engine_checks()` accepted (None where it accepted none).
     pub fn last_route(&self) -> Option<Route> {
         self.last_route

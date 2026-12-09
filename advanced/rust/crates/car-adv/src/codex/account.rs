@@ -503,16 +503,32 @@ impl Live {
 
     /// Core's Backend on `home` (None: the installation's own), checked.
     pub fn backend(&self, home: Option<&Path>) -> Result<car_codex::transport::Backend, Fault> {
-        use super::inuse::{self, BackendError, Discovery};
+        self.discovered(|discovery| self.backend_with(discovery, home))
+    }
+
+    /// `act` with the product's own discovery: this machine, this process's environment, this product's version.
+    fn discovered<T>(&self, act: impl FnOnce(&super::inuse::Discovery) -> T) -> T {
         let platform = std::sync::Arc::new(car_codex::system::Platform::new());
         let system: std::sync::Arc<dyn car_codex::system::System> = platform.clone();
         let env = |name: &str| std::env::var(name).ok();
-        let discovery = Discovery {
-            system: std::sync::Arc::clone(&system),
+        act(&super::inuse::Discovery {
+            system,
             env: &env,
             os: &platform.config,
             product_version: self.product_version.clone(),
-        };
+        })
+    }
+
+    /// [`Live::backend`] found through `discovery`. Seat bridge43 (V15): the installation's own Codex is the one
+    /// [`super::kept`] keeps for a short while, and a Backend on another home is a checked copy of it - the same
+    /// codex.exe, its checks carried - so a read starts no `codex --version` and no `codex queue --help` of its own
+    /// while the engine file and what it was found from stay the same.
+    pub fn backend_with(
+        &self,
+        discovery: &super::inuse::Discovery,
+        home: Option<&Path>,
+    ) -> Result<car_codex::transport::Backend, Fault> {
+        use super::inuse::BackendError;
         let refused = |error: BackendError| match error {
             BackendError::Adapter(code) | BackendError::Check(code) => {
                 Fault::new("AdapterError", &code)
@@ -520,25 +536,38 @@ impl Live {
             BackendError::Config(text) => Fault::new("ConfigError", &text),
             BackendError::Raised(class) => Fault::new(class, "raised by discovery"),
         };
-        let own = inuse::backend(
+        let own = super::kept::backend(
             Some(&self.installation),
             Some(&self.settings_file),
-            &discovery,
+            discovery,
+            std::time::Instant::now(),
         )
         .map_err(refused)?;
         let Some(home) = home else {
             return Ok(own);
         };
-        let mut made = car_codex::transport::Backend::new(
-            system,
-            &home.to_string_lossy(),
-            &own.codex_exe,
-            false,
-            &self.product_version,
-        );
+        let mut made = own.checked_copy(Some(&home.to_string_lossy()));
         made.compatible()
             .map_err(|error| Fault::new("AdapterError", &format!("{error:?}")))?;
         Ok(made)
+    }
+
+    /// [`Opener::open`] through `discovery`: a session of this capability's own on the Backend [`Live::backend_with`]
+    /// gives.
+    pub fn open_with(
+        &self,
+        discovery: &super::inuse::Discovery,
+        home: Option<&Path>,
+    ) -> Result<Box<dyn Session + '_>, Fault> {
+        use super::session::Channel;
+        let backend = self.backend_with(discovery, home)?;
+        let mut session =
+            super::session::Session::new(backend, None, Some(self.capability), Vec::new())
+                .map_err(|error| Fault::new(error.class(), error.text()))?;
+        session
+            .enter()
+            .map_err(|error| Fault::new(error.class(), error.text()))?;
+        Ok(Box::new(LiveSession(session)))
     }
 }
 
@@ -562,15 +591,7 @@ impl Drop for LiveSession {
 
 impl Opener for Live {
     fn open(&self, home: Option<&Path>) -> Result<Box<dyn Session + '_>, Fault> {
-        use super::session::Channel;
-        let backend = self.backend(home)?;
-        let mut session =
-            super::session::Session::new(backend, None, Some(self.capability), Vec::new())
-                .map_err(|error| Fault::new(error.class(), error.text()))?;
-        session
-            .enter()
-            .map_err(|error| Fault::new(error.class(), error.text()))?;
-        Ok(Box::new(LiveSession(session)))
+        self.discovered(|discovery| self.open_with(discovery, home))
     }
 }
 
