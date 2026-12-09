@@ -379,6 +379,13 @@ fn settled(
     panic!("still {busy}: the job ended without settling the card");
 }
 
+/// Read usage's state under the runtime's own home: `Paths` resolves the folder (`Path.resolve()`), so on a runner whose
+/// TEMP is spelled short (`C:\Users\RUNNER~1\...`) the scratch folder as made is not the key the job writes under.
+fn reading_state(runtime: &car_adv::runtime::Runtime) -> Option<String> {
+    car_adv::control::autoswitch::reading_of(Path::new(&runtime.paths.home))
+        .and_then(|reading| reading.state)
+}
+
 fn restart_now(shared: &Shared) -> Value {
     let mut now = Map::new();
     now.insert(Str::from("now"), Value::Bool(true));
@@ -522,7 +529,7 @@ fn a_read_usage_whose_account_read_panics_ends_unknown() {
         read: true,
         ..Faults::default()
     };
-    let (shared, base) = armed("readusage", passed(), faults);
+    let (shared, _) = armed("readusage", passed(), faults);
     let asked = shared
         .enter(|runtime| car_adv::control::autoswitch::read(runtime, Some(T0)).expect("read"));
     assert_eq!(
@@ -530,9 +537,7 @@ fn a_read_usage_whose_account_read_panics_ends_unknown() {
         Some(&Value::Bool(true)),
         "{asked:?}"
     );
-    let ended = settled(&shared, "reading", |_| {
-        car_adv::control::autoswitch::reading_of(&base).and_then(|reading| reading.state)
-    });
+    let ended = settled(&shared, "reading", reading_state);
     assert_eq!(ended, "unknown");
 }
 
@@ -556,9 +561,7 @@ fn a_read_usage_whose_saved_account_read_panics_ends_unknown() {
         .expect("a saved account");
     *lock(&FAULTS) = faults;
     shared.enter(|runtime| car_adv::control::autoswitch::read(runtime, Some(T0)).expect("read"));
-    let ended = settled(&shared, "reading", |_| {
-        car_adv::control::autoswitch::reading_of(&base).and_then(|reading| reading.state)
-    });
+    let ended = settled(&shared, "reading", reading_state);
     assert_eq!(ended, "unknown");
     assert!(
         store.locked(0.0, || Ok(())).is_ok(),

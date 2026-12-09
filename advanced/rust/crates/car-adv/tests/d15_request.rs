@@ -538,7 +538,7 @@ fn a_restart_whose_start_panics_is_failed() {
 #[test]
 fn a_read_usage_whose_start_panics_is_unknown() {
     let _serial = lock(&SERIAL);
-    let (shared, base) = armed(
+    let (shared, _) = armed(
         "readstart",
         Faults {
             spawn: true,
@@ -549,7 +549,9 @@ fn a_read_usage_whose_start_panics_is_unknown() {
         .enter(|runtime| car_adv::control::autoswitch::read(runtime, Some(T0)).expect("read"));
     *lock(&FAULTS) = NONE;
     unavailable(&asked);
-    let reading = car_adv::control::autoswitch::reading_of(&base).and_then(|reading| reading.state);
+    // Under the runtime's own home: `Paths` resolves the folder, so a short-spelled TEMP (a runner's) is another key.
+    let home = shared.enter(|runtime| PathBuf::from(&runtime.paths.home));
+    let reading = car_adv::control::autoswitch::reading_of(&home).and_then(|reading| reading.state);
     assert_eq!(reading.as_deref(), Some("unknown"));
 }
 

@@ -22433,3 +22433,15 @@ allowed list).
   out this seat's words, NU13's and nopy's does not give it back - stale at the base already, left untouched.
 * A full non-record run of the diffs_bridge* families and PanelDiff after the entries, the whole suites and the GUI set.
 * The base's three cargo reds above (ratchet baseline, car-host abi.rs's start, nu11p_mqr's allowed list) - not this seat's.
+
+## Seat b3fix: dev CI's reds on the beta.3 tip (branch `car-v0627-b3fix`, from dev `f3ad1dbe0`, 2026-12-09)
+
+rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red, each fixed at its cause.
+
+* car-adv `tests/d15_account.rs` (two Read usage tests, `left: ""`) and `tests/d15_request.rs`'s
+  `a_read_usage_whose_start_panics_is_unknown` (never reached on CI: cargo stopped at the first red binary). Neither
+  d15e's guard nor acctmask's change: the tests read `reading_of(&base)`, the scratch folder as `temp_dir()` spells it,
+  while the job keys `_READING` by `runtime.paths.home`, which `Paths::new` resolves (`Path.resolve()`). The runner's
+  TEMP is `C:\Users\RUNNER~1\...`, so the two keys differ there and nowhere here. The tests now read under the runtime's
+  own home. Reproduced and proved here with TMP/TEMP set to an 8.3 spelling of a scratch folder: 2 red before, 19 green
+  after (d15_account 9, d15_request 10).
