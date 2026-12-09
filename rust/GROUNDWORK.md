@@ -22449,3 +22449,7 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   `cargo update -p serde` in each workspace moved all three to 1.0.230 (no manifest pins a serde version; no other
   file names 1.0.229). `cargo deny --locked check` (0.22.0, rust.yml's line and version): advisories, bans, licenses,
   sources ok in both workspaces; `rust/tools/check_groundwork.py` OK.
+* test_neutral_plug ScenarioListTests: `tests/test_rustdiff_soak.py` gained the word codexsim in seat soakmem's
+  read-only-open test (4724b99db, a comment on SQLite's fallback); it builds no engine. MODULES stays frozen; the module
+  is in NOT_SCENARIOS with that reason, as 6f4e0bd77 and 8cf740c23 did. test_neutral_plug.ScenarioListTests +
+  test_released_calls: 6 OK.
