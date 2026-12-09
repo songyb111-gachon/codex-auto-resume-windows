@@ -157,9 +157,6 @@ NOT_SCENARIOS = {
     "test_plug_record_pause_keeps": "drives the engine over codexsim homes with a plug that marks a record "
                                     "pause_keeps (v0.6.23, the in-app chat's) - a Pause v0.6.10's engine always "
                                     "took back, so its calls cannot be the tag's",
-    "test_rustdiff_soak": "builds no engine: it holds the Rust watcher's soak driver (v0.6.27-beta.3, seat soakmem), "
-                          "and names codexsim only for the read-only open SQLite falls back to under a held database, "
-                          "which the driver's writes wait out",
 }
 # The module whose scenarios simulate days of ticks, handed out first (run_all).
 FIRST = ("test_outcomes",)

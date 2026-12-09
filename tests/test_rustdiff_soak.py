@@ -539,7 +539,7 @@ class SharedWriteTests(unittest.TestCase):
             made.execute("CREATE TABLE threads (id TEXT)")
         made.close()
         release = self.hold()
-        # codexsim's own scope: opened read-only, the write is refused
+        # a plain open, as the Codex simulator's own scope makes one: opened read-only, the write is refused
         plain = sqlite3.connect(self.path)
         with self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
             plain.execute("INSERT INTO threads VALUES ('a')")

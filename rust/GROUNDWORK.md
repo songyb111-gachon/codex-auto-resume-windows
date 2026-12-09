@@ -22450,6 +22450,16 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   file names 1.0.229). `cargo deny --locked check` (0.22.0, rust.yml's line and version): advisories, bans, licenses,
   sources ok in both workspaces; `rust/tools/check_groundwork.py` OK.
 * test_neutral_plug ScenarioListTests: `tests/test_rustdiff_soak.py` gained the word codexsim in seat soakmem's
-  read-only-open test (4724b99db, a comment on SQLite's fallback); it builds no engine. MODULES stays frozen; the module
-  is in NOT_SCENARIOS with that reason, as 6f4e0bd77 and 8cf740c23 did. test_neutral_plug.ScenarioListTests +
-  test_released_calls: 6 OK.
+  read-only-open test (4724b99db), in a comment alone; the module builds no engine. First listed in NOT_SCENARIOS
+  (2751c2425), but `tests/neutral.py` is a tag file frozen by `tests/tag_amendments.json` (class H, maintainerword), so
+  that would have needed a new amendment decision: the listing is taken back and the comment names "the Codex
+  simulator" instead. MODULES and NOT_SCENARIOS stay as they were. test_neutral_plug.ScenarioListTests,
+  test_released_calls, test_tag_amendments, test_rustdiff_soak's read-only test: OK.
+* test_gui_v066_dialog DialogTests setUpClass ("Parameter count mismatch", window lanes): the probe took the first
+  method reflection lists named `Dialog`; SettingsForm has three overloads (3, 4, 5 arguments) and `GetMethods` keeps no
+  declaration order. Proved by compiling each beta.3 merge's window here and listing the overloads (no window made):
+  beta.2 (4f3b50e71) lists Dialog(3) first; from b3w's merge (119b72973, whose only gui change is 2918e50f7, the
+  Compatibility card's Worked here and Send route lines in DashboardCompat.cs) Dialog(5) comes first. Not sk1, not
+  acctmask; the product is right. The probe picks Dialog by its three parameters (86117fb12); the tag file's
+  amendment entry names the new decision `dialog-overload` (for the maintainer's look, as rtl-wrap was), every
+  assertion kept. The module is never run here (it hangs on this PC; CI judges it); test_tag_amendments OK.
