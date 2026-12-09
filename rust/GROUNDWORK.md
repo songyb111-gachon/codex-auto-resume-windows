@@ -22617,9 +22617,9 @@ Not identified further; they return, so they are not growth. The host's managed 
 Call sites (E, not committed): the probe core with `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only
 CARGO_PROFILE_RELEASE_STRIP=none` in `target/soaksites`, the global allocator recording a backtrace for every block made
 after 60 s and every block of 128 KiB or more, the live ones grouped by call site at 191, 403 and later seconds
-(`_NT_SYMBOL_PATH` naming the folder of `car_core.pdb`; scratchpad `car-v0627-soakgrow-sites.patch`). At 191 s: 254,728
-bytes live from 60 s on, 204,647 of them the catalog cache; at 403 s 309,388, the catalog unchanged and the rest working
-values (settings, the compatibility report) replaced as they change.
+(`_NT_SYMBOL_PATH` naming the folder of `car_core.pdb`; stopped at 815 s; scratchpad `car-v0627-soakgrow-sites.patch`). At 191 s: 254,728
+bytes live from 60 s on, 204,647 of them the catalog cache; at 403 s 309,388 and at 815 s 313,045, the catalog unchanged
+and the rest working values (settings, the compatibility report) replaced as they change.
 
 ### What changed (tests/rustdiff/soak.py)
 
@@ -22632,6 +22632,7 @@ values (settings, the compatibility report) replaced as they change.
 * Tests: `test_rustdiff_soak.WarmupTests` (6). With the shared warm-up taken out of `apply_reference`,
   `test_a_first_use_step_after_the_nominal_warmup_is_not_read_as_growth` and
   `test_a_pair_too_short_past_the_warmup_is_not_judged_and_never_passed` fail.
+  `test_rustdiff_soak` with this tree's release core: 59 tests OK, the self-check run (333 s); `test_rust_structure` 58 OK.
 
 **The five-minute self-check stays "not judged".** Its first recovery is answered at ~150-300 s, so no window of a
 288-second run lies past the warm-up a pair would share: a paired self-check could only be "not judged" for that reason
