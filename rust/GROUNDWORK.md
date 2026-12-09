@@ -22777,3 +22777,27 @@ though account_switch's column shows the same saved accounts.
   a press sends account_auto_switch's option, both columns then draw it on, hidden with none kept) and two tests in
   `advanced/rust/crates/car-adv/tests/acctmask_card.rs` (an automatic switch never turned on does not block it; the switch's
   ending reads as its row does now). The harness gained a scratch Codex home with a sign-in file and a put-in that switches.
+
+## Seat w5page (2026-12-10)
+
+Beta.3 live acceptance W5 / note 12: the Dashboard v0.6.26's *Check for updates* opened on beta.3 came up on Overview, while
+the old v0.6.26 window had stood on Pending. **Expected deviation: v0.6.26 hands the new Dashboard no page.** Nothing changed.
+
+* What v0.6.26 passes (tag v0.6.26): `gui/DashboardMaintenance.cs` InstallUpdate runs `scripts/bootstrap.ps1 -Version <v>
+  -AskFirst` with only `CODEX_AUTO_RESUME_PLUGIN_HOME`, `CODEX_AUTO_RESUME_UPDATING_DASHBOARD` (its own process id) and the
+  progress-lines switch in the environment. The bootstrap's handover (`bootstrap.ps1` ~2965) starts the archive's setup with
+  `-Handover update -Edition <e>` (plus -SkipStartup / -AllowEditionChange / -DeleteSavedAccounts) - no page word.
+* No reopen record either: the installer leaves the starter out of the windows it asks to close
+  (`build/rust_install/install.ps1` Get-OwnedDashboardProcess skips the UPDATING_DASHBOARD pid), and v0.6.26's own
+  `CloseForUpdate` (`gui/WindowReopen.cs`) returns early while `updatingHere` - so no `config\reopen-after-update-<pid>.txt`
+  and no fallback page (`Get-DashboardPage` reads `--page=` only from a window closed by the fallback; a Start-menu window's
+  command line has none anyway). The old window closes itself on `handover`.
+* What beta.3 does with it: `rust/crates/car-bin/src/lib.rs` `open_dashboard` starts `CodexAutoResumeSettings.exe` with no
+  arguments, so the new window opens on its default page, Overview. There is no page it drops.
+* The reopen-on-the-same-page paths (a reopen for language/theme/scale; a window asked to close by an update another
+  program runs, through its reopen record and `--page=`) are unchanged and not involved here.
+* Same on beta.3/dev's own updater: its InstallUpdate/InstallPick also run the update as the starter (no record), and both
+  ends open the new window without a page - a handover through `open_dashboard`, an install the bootstrap did through
+  `OpenNewDashboard(root)` (`HandOverTo(exe, "")` / `HostApp.StartInFront(exe, null, root)`). Behaviour since v0.6.17, not
+  a beta.3 regression; carrying the page there would be a new feature (the starter writing `--page=` for the setup or
+  passing it on its own start), left for the maintainer to decide.
