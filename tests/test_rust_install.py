@@ -694,7 +694,10 @@ class InstallerShapeTests(unittest.TestCase):
                           "Save-AdvancedSettings", "Restore-AdvancedSettings",
                           # The put-back's and the restart's setup words for v0.5.x, which has no --keep-state (seat
                           # oldup, tests/test_rust_oldup.py).
-                          "Get-KeepStateSetup"})
+                          "Get-KeepStateSetup",
+                          # The launcher file a Python version left, taken away once the new setup has run (seat
+                          # minor4, tests/test_installer_left_launcher.py).
+                          "Remove-LeftLauncher"})
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
         self.assertEqual(changed, {"Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher"})
 
