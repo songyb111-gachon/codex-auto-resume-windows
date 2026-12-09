@@ -87,6 +87,8 @@ PLACED = {
     "measure_route": TOOLING,
     # seat b3int (I15 split): measure_route.rs's R4/R4b refused adds, a child of it (`#[path] mod refusals`)
     "measure_route_refusals": TOOLING,
+    # seat mqrdisp (2026-12-10): MQR's one send through Engine::dispatch_measurement, a child of it (`#[path] mod send`)
+    "measure_route_send": TOOLING,
     # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
     "product": ENGINE, "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,
