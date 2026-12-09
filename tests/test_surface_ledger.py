@@ -53,7 +53,7 @@ HOST_SIDE = ("test_host_shape.py", "test_host_tray_place.py", "test_surface_askb
              "test_host_popup_access.py", "test_host_popup_card_still.py", "test_host_popup_press.py",
              "test_host_tray_power.py", "test_host_popup_motion_held.py",
              "test_host_card_focus.py", "test_host_notice_cards.py", "test_surface_opener.py", "test_host_seams.py",
-             "test_host_tray_story.py", "test_host_popup_first_open.py")
+             "test_host_tray_story.py", "test_host_popup_first_open.py", "test_host_popup_shadow_hidden.py")
 
 
 def test_files() -> set[str]:
