@@ -44,18 +44,18 @@ pub fn resolved(path: &str) -> String {
     car_platform::paths::realpath(path)
 }
 
-/// The process's logbook as an edition's code writes to it (`logging.getLogger(LOGGER_NAME).info(line)`): the watcher's
-/// one log once its App has made it; in a process with no watcher (the CLI, the bridge, the MCP server) nothing, as
-/// the reference's logger has no handler there.
+/// The process's logbook as an edition's code writes to it (`logging.getLogger(LOGGER_NAME).info`): the watcher's log
+/// once its App made it; nothing in a process with no watcher (CLI, bridge, MCP server), as the reference's has no handler.
 pub type LogLine = Arc<dyn Fn(&str) + Send + Sync>;
 
 fn log_cell() -> &'static Mutex<Option<LogLine>> {
-    static SINK: OnceLock<Mutex<Option<LogLine>>> = OnceLock::new();
-    SINK.get_or_init(|| Mutex::new(None))
+    static SINK: Mutex<Option<LogLine>> = Mutex::new(None);
+    &SINK
 }
 
-/// The watcher's App hands its log here as it is made.
+/// The watcher's App hands its log here as it is made; the App Server reader's lines go there too (v0.6.26's do).
 pub fn set_log(sink: LogLine) {
+    car_codex::appserver::set_log(Arc::clone(&sink));
     *log_cell().lock().unwrap_or_else(PoisonError::into_inner) = Some(sink);
 }
 
