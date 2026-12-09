@@ -22777,3 +22777,23 @@ though account_switch's column shows the same saved accounts.
   a press sends account_auto_switch's option, both columns then draw it on, hidden with none kept) and two tests in
   `advanced/rust/crates/car-adv/tests/acctmask_card.rs` (an automatic switch never turned on does not block it; the switch's
   ending reads as its row does now). The harness gained a scratch Codex home with a sign-in file and a put-in that switches.
+
+## Seat usagecache (2026-12-10)
+
+Seat bridge43's left-open item: the usage reads still found Codex at every read.
+
+- Cause: `advanced/rust/crates/car-adv/src/engine/usage.rs` `system_backend` called `codex::inuse::backend` with the live
+  discovery each time: `codex --version` and `codex queue --help` for each engine discovery weighs, the two again for the
+  one picked. Every advanced caller of "the installation's Codex" goes through it: the usage meter's look (`World::backend`,
+  the Dashboard's and the watcher's poll where no engine was told), the credits opener (`credits::system_opener`), the
+  measuring `live_backend`, and the anchor's session and backend (`product/worlds.rs`).
+- Now: `system_backend` hands the live discovery (`kept::live`, moved from usage.rs unchanged) to the new
+  `usage::backend_with`, which asks `codex::kept::backend` with the installation and its settings file - the same keep,
+  key, stamp, 30 s and refusal rules the account cards use. A copy's `compatible()` asks the official location again;
+  any change finds and checks Codex as before, so every answer and error is the uncached path's.
+- Counted (`car-adv/tests/bridge43_starts.rs`, new check `a_usage_read_starts_one_codex_after_the_first`): five usage
+  reads (backend, a usage_meter session, `account/rateLimits/read`) started 25 codex.exe before (10 `--version`,
+  10 `queue --help`, 5 App Server), 9 now (2, 2, 5).
+- Left uncached on purpose: `examples/advcodex` `iu.backend` is the parity op `tests/rustdiff/diffs_advcodex_inuse.py`
+  holds against the Python `inuse.backend` (tell, reset and backend in one case sequence); a keep there would answer
+  from an earlier case instead of doing the checks it is compared on.

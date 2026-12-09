@@ -406,6 +406,64 @@ fn the_kept_codex_runs_out(c: &mut Checks) {
     );
 }
 
+/// Seat usagecache: the usage meter's read (the Dashboard's and the watcher's poll, a credit spend, the anchor's look all
+/// take `engine::usage::system_backend`) finds Codex as the account cards do, kept a short while: five reads weigh and
+/// check the engine once and each still starts the App Server it asks. Before, each read started `--version` and
+/// `queue --help` twice: 25 starts for these five reads, 9 now.
+fn a_usage_read_starts_one_codex_after_the_first(c: &mut Checks) {
+    use car_adv::codex::session::Channel;
+    let rig = Rig::new("usage");
+    let text = rig.product.to_string_lossy().into_owned();
+    let paths = car_config::Paths::new(
+        Some(&text),
+        &text,
+        &|_| None,
+        car_config::Os::here(false, Arc::new(NoLinks)),
+    )
+    .expect("the product's paths");
+    let reads: Vec<bool> = (0..5)
+        .map(|_| {
+            let Ok(backend) =
+                rig.discovered(|discovery| car_adv::engine::usage::backend_with(&paths, discovery))
+            else {
+                return false;
+            };
+            let Ok(mut session) = car_adv::codex::session::Session::new(
+                backend,
+                None,
+                Some(car_adv::engine::usage::METER),
+                Vec::new(),
+            ) else {
+                return false;
+            };
+            let read = session.enter().is_ok()
+                && session
+                    .call("account/rateLimits/read", None)
+                    .is_ok_and(|answer| matches!(answer, Value::Object(_)));
+            session.exit();
+            read
+        })
+        .collect();
+    let (version, help, server) = (
+        rig.starts("--version"),
+        rig.starts("queue --help"),
+        rig.starts("app-server"),
+    );
+    println!(
+        "     five usage reads: {} starts (--version {version}, queue --help {help}, app-server {server})",
+        rig.starts("")
+    );
+    c.check(
+        "every usage read is answered",
+        reads.iter().all(|read| *read),
+    );
+    c.check(
+        "the engine is checked once for five usage reads",
+        version == 2 && help == 2,
+    );
+    c.check("each usage read still asks Codex itself", server == 5);
+}
+
 /// An engine that fails its checks is refused at every read, as before, and asked again each time: a refusal is never
 /// kept.
 fn a_refusal_is_never_kept(c: &mut Checks) {
@@ -442,7 +500,7 @@ fn main() {
         ran: 0,
     };
     type Body = fn(&mut Checks);
-    let all: [(&str, Body); 5] = [
+    let all: [(&str, Body); 6] = [
         (
             "a_card_read_starts_one_codex_after_the_first",
             a_card_read_starts_one_codex_after_the_first,
@@ -457,6 +515,10 @@ fn main() {
         ),
         ("the_kept_codex_runs_out", the_kept_codex_runs_out),
         ("a_refusal_is_never_kept", a_refusal_is_never_kept),
+        (
+            "a_usage_read_starts_one_codex_after_the_first",
+            a_usage_read_starts_one_codex_after_the_first,
+        ),
     ];
     for (name, body) in all {
         if c.wanted(name) {

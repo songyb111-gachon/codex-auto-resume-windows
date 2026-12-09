@@ -308,35 +308,21 @@ pub fn install_world(world: World) {
     let _ = WORLD.set(world);
 }
 
-/// `inuse.backend(paths)` with the live discovery: the told engine, else the one the watcher would find.
+/// `inuse.backend(paths)` with the live discovery: the told engine, else the one the watcher would find. Seat
+/// usagecache: kept a short while as the account cards' ([`crate::codex::kept`]), so a usage read, a credit spend or an
+/// anchor look starts no `codex --version` and no `codex queue --help` while nothing it was found from changed.
 pub fn system_backend(paths: &Paths) -> Result<car_codex::transport::Backend, inuse::BackendError> {
-    #[derive(Debug)]
-    struct Links;
-    impl car_config::Links for Links {
-        fn is_symlink(&self, path: &std::path::Path) -> bool {
-            car_platform::links::is_symlink(path)
-        }
-    }
-    let os = car_config::Os::here(false, Arc::new(Links));
-    let env = |name: &str| std::env::var(name).ok();
-    let root = std::env::current_exe()
-        .ok()
-        .and_then(|exe| {
-            exe.parent()
-                .map(|folder| folder.to_string_lossy().into_owned())
-        })
-        .unwrap_or_default();
-    let discovery = inuse::Discovery {
-        system: Arc::new(car_codex::system::Platform::new()),
-        env: &env,
-        os: &os,
-        product_version: car_config::codex::version(&root, &mut |_| {}),
-    };
-    inuse::backend(
-        Some(&paths.home),
-        Some(std::path::Path::new(&paths.settings_file)),
-        &discovery,
-    )
+    crate::codex::kept::live(|discovery| backend_with(paths, discovery))
+}
+
+/// [`system_backend`] found through `discovery`.
+pub fn backend_with(
+    paths: &Paths,
+    discovery: &inuse::Discovery,
+) -> Result<car_codex::transport::Backend, inuse::BackendError> {
+    let settings_file = std::path::Path::new(&paths.settings_file);
+    let now = std::time::Instant::now();
+    crate::codex::kept::backend(Some(&paths.home), Some(settings_file), discovery, now)
 }
 
 impl World {

@@ -23,7 +23,7 @@
   "advanced/rust/crates/car-adv/src/engine/promptqueue.rs": 838,
   "advanced/rust/crates/car-adv/src/engine/resetwatch.rs": 846,
   "advanced/rust/crates/car-adv/src/engine/updatecheck.rs": 884,
-  "advanced/rust/crates/car-adv/src/engine/usage.rs": 1847,
+  "advanced/rust/crates/car-adv/src/engine/usage.rs": 1833,
   "advanced/rust/crates/car-adv/src/engine/usagestop.rs": 1049,
   "advanced/rust/crates/car-adv/src/evidence.rs": 1000,
   "advanced/rust/crates/car-adv/src/evidence_o3.rs": 753,
