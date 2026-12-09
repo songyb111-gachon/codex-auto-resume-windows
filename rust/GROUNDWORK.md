@@ -22514,3 +22514,37 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   that reason, the exit code following the verdict. test_rustdiff_soak with a release core built here: 53 OK (the
   self-check ran and passed). For the main session: whether the 1.2 MiB warm-up rise is
   worth a look before the 24-hour pair.
+
+## Seat v23w (2026-12-10)
+
+Beta.3 live acceptance V23, notes 2 and 3 (`plans/v0627-beta3-live-acceptance-result.md`): *Worked here* read "none yet" on
+the app's engine (codex-cli 0.174.0-alpha.17) although History held two recoveries made on it under beta.2; and after an
+update the watcher named the command-line engine (codex-cli 0.167.0-alpha.4.1) for ~4.6 minutes before the app's.
+
+* Cause of "none yet": no field and no spelling. The grade (`car-control/src/worked.rs`) places records by the own report's
+  rule (`ownreport/evidence.rs` `placement`, the Python reference's `evidence.placement`): the last engine line before a
+  record, none other during it, and the FIRST line after it must name the same version. On a PC with the Codex app every
+  watcher start logs the command-line engine first (`car-watcher/src/join/maker.rs` `discover`, `ask_app` false until
+  the app is seen serving elsewhere) and the app's engine only when it is taken up. So every recovery on the app's engine
+  that a later watcher start follows is unplaced (`next_line_other_version`), the own report leaves it out, and the grade,
+  with none placed, said "none yet" (worked.rs, the `placed.is_empty()` branch). On the maintainer's home (the advanced
+  edition's files there) the grade could not count them in any case (every claim is beyond the Dashboard report's reach,
+  seat nufix2), so the honest answer there is "-".
+* Fix (worked.rs only; the own report's placement is unchanged, so the counts stay the own report's as NU13 promised):
+  with none placed, a standard-route record the log cannot place while it names this version around it - the last line
+  before its start, any line during it, the first line at or after its end, or (no line after) this version as the one
+  in use now - makes the grade unavailable ("-"), never "none yet". An unplaced record whose surrounding lines name only
+  other versions (a record older than every line included) leaves "none yet" alone, so a long history whose oldest
+  records predate the rotated logs does not turn every new version into "-". `evidence::span` became `pub` (no change).
+  The card already says "-" for `unavailable` (`gui/DashboardCompat.cs` `LocalLine`): no C# change.
+* Tests (`car-control/tests/nu13_worked.rs`): `v23w_recoveries_a_later_watcher_start_follows_are_never_read_as_none_yet`
+  (the two-engine log, standard and advanced home; fails without the fix: "none_yet") and
+  `v23w_unplaced_records_the_log_names_only_other_versions_around_leave_none_yet` (the rule's limit).
+* The ~4.6 minutes (note 2): a design-chosen cadence, unchanged. A watcher's first discovery does not ask the app
+  (`join/maker.rs` `discover`: `ask_app = !elsewhere_seen.is_empty()`; `runtime/app.py:175` the same) and finds the
+  command-line engine under `%LOCALAPPDATA%\OpenAI\Codex\bin`, which passes. The app's engine is taken up when a pairing
+  look sees the app serving from another official engine (`engine_moved`, maker.rs `served_elsewhere`); with nothing
+  waiting, core makes no such look, and on the advanced edition the look is the usage meter's
+  (`advanced/rust/crates/car-adv/src/engine/usage.rs` `UsageMeter::tick`, the `poll_minutes` spacing since the last read
+  kept in the state, `inuse::saw` after it). The first look after a restart is therefore due when that spacing since
+  the previous watcher's last read has passed - 4.2 and 4.6 minutes in the sitting - not a full interval from the start.

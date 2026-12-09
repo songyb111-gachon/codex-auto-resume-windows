@@ -426,7 +426,9 @@ fn passes_checks(text: &str, version: &str) -> bool {
 }
 
 // ------------------------------------------------------------------------------ which engine
-fn span(row: &Row) -> (f64, f64) {
+/// `span(row)`: (start, end) - when the record was resumed (else found), and when it settled (else its start). Public for
+/// the "worked here" grade, which asks of a record [`placement`] leaves unplaced which engines the log names around it.
+pub fn span(row: &Row) -> (f64, f64) {
     let start = moment(col(row, "resumed_at"))
         .or_else(|| moment(col(row, "detected_at")))
         .unwrap_or(0.0);

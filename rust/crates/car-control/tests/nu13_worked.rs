@@ -515,7 +515,8 @@ fn the_grade_is_kept_until_a_record_or_a_log_changes() {
         (0, 0, 0)
     );
     assert_eq!(worked::computed(&home_name), 3);
-    // A log that says the engine changed moves the records off this version.
+    // A log that says the engine changed after them leaves the records unplaced: no longer counted on this version - and,
+    // since the log still names this version before them, not "none yet" either (seat v23w, beta.3 live V23): "-".
     let mut log = std::fs::read_to_string(&home.control().paths.log_file).unwrap();
     log.push_str(&format!(
         "[{}] watcher: Codex engine {OTHER} passes its local checks (`codex queue` still offers --thread/--message)\n",
@@ -524,9 +525,10 @@ fn the_grade_is_kept_until_a_record_or_a_log_changes() {
     std::fs::write(&home.control().paths.log_file, log).unwrap();
     let moved = home.control().worked_here(&view);
     assert_eq!(
-        moved.state, NONE_YET,
-        "the records were on the other Codex's side of its line"
+        moved.state, UNAVAILABLE,
+        "the records can no longer be placed on this Codex, nor said to be on none"
     );
+    assert_eq!(counts(&moved), (0, 0, 0));
     assert_eq!(
         worked::computed(&home_name),
         4,
@@ -715,5 +717,72 @@ fn a_record_carrying_a_fresh_client_id_is_still_counted_on_the_standard_route() 
     assert_eq!(
         own_report_counts(home.control(), &view, THIS),
         Some((1, 0, 0))
+    );
+}
+
+/// Seat v23w (v0.6.27-beta.3 live acceptance, V23 note 3): on a PC with the Codex app the watcher names, at every start,
+/// the command-line engine first and the app's engine only once it is taken up (minutes later). A recovery on the app's
+/// engine that a later start follows is then one the log's engine lines cannot place - the next line names the
+/// command-line engine (`next_line_other_version`) - so the own report leaves it out, and the grade, which placed none
+/// on the app's engine, said "none yet" over two recoveries made on it. It cannot say "none": unavailable ("-").
+#[test]
+fn v23w_recoveries_a_later_watcher_start_follows_are_never_read_as_none_yet() {
+    const CLI: &str = "codex-cli 0.167.0-alpha.4.1";
+    const APP: &str = "codex-cli 0.174.0-alpha.17";
+    let mut home = Home::new(
+        "v23w-two-engines",
+        &[
+            (NOW - 1000.0, CLI),
+            (NOW - 720.0, APP),
+            // The update: the next watcher names the command-line engine first again, then the app's.
+            (NOW + 5000.0, CLI),
+            (NOW + 5276.0, APP),
+        ],
+    );
+    home.record(NOW, "recovered", true, &[]);
+    home.record(NOW + 100.0, "recovered", true, &[]);
+    let view = view_of(APP);
+    assert_eq!(
+        own_report_counts(home.control(), &view, APP),
+        Some((0, 0, 0)),
+        "the own report cannot place them either (its rule stays as it is)"
+    );
+    let worked = home.control().worked_here(&view);
+    assert_eq!(
+        worked.state, UNAVAILABLE,
+        "two recoveries on this Codex the log cannot place are not \"none yet\""
+    );
+    assert_eq!(counts(&worked), (0, 0, 0));
+    // The command-line engine the log names after them could be theirs as well: it cannot say "none" either.
+    assert_eq!(home.control().worked_here(&view_of(CLI)).state, UNAVAILABLE);
+    // The maintainer's home holds the advanced edition's files: the same, not "none yet".
+    let advanced = std::path::PathBuf::from(&home.control().paths.advanced_dir);
+    std::fs::create_dir_all(&advanced).unwrap();
+    std::fs::write(advanced.join(car_config::paths::OWNER_MARKER), b"ours").unwrap();
+    assert_eq!(home.control().worked_here(&view).state, UNAVAILABLE);
+}
+
+/// Seat v23w: a record the log cannot place whose surrounding engine lines name only other versions - and one older than
+/// every line, whose first line after names another - is not this version's: "none yet" stays where nothing else is.
+#[test]
+fn v23w_unplaced_records_the_log_names_only_other_versions_around_leave_none_yet() {
+    const THIRD: &str = "codex-cli 0.165.0";
+    let mut home = Home::new(
+        "v23w-others-only",
+        &[
+            (NOW - 20_000.0, OTHER),
+            (NOW - 15_000.0, THIRD),
+            (NOW - 1000.0, THIS),
+        ],
+    );
+    // Older than every engine line (`no_engine_line_before`), the first line after it names OTHER.
+    home.record(NOW - 30_000.0, "recovered", true, &[]);
+    // Between OTHER and THIRD (`next_line_other_version`).
+    home.record(NOW - 19_000.0, "recovered", true, &[]);
+    assert_eq!(home.control().worked_here(&view_of(THIS)).state, NONE_YET);
+    // On OTHER, which the log names around both, nothing is placed: it cannot say "none".
+    assert_eq!(
+        home.control().worked_here(&view_of(OTHER)).state,
+        UNAVAILABLE
     );
 }
