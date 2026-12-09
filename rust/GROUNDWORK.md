@@ -22482,3 +22482,11 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   `statement.PAGE_KEYS`. Seat acctmask counted the key in test_advanced_page_accounts (86d9012f2) and missed this
   module, which reads AdvancedAccounts.cs too: the same one-key allowance (894125ff7), decision beta-features
   (d376c2a50). test_advanced_page_account_meters + test_tag_amendments: 27 OK.
+* test_rust_release BudgetTests (10240703 > 9.7 MiB, package job and two rust-core parts): the standard binaries with
+  car-legacy and the link program. Weighed here, both release builds as rust_release builds them (the beta.2 tree
+  exported to a folder of its own, `--offline`): 10179333 bytes at 257ff2476, 10252710 at the tip. The core +31853,
+  car_core.dll +40363, the setup program +1153; car-legacy and the link program unchanged. The standard crates' new
+  non-test source since beta.2 by merge: cpint 2197 net lines, b3w's wave A-C 1981 (NU11's second route compiled off,
+  NU12a, NU13), soakmem 510 (its probe compiled out), d15c 279, heldfix 118, a1b17 91, auditfix 73 (not weighed one by
+  one). The file's own margin rule, as Integration b2 raised the advanced figure: 9.778 + 0.03, the next 0.1 above:
+  `standard_binaries_mib` 9.9, the reason in its `about` (5e3581096).
