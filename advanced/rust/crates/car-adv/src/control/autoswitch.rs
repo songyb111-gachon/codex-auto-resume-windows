@@ -53,7 +53,9 @@ pub struct Reading {
 struct Held {
     adding: BTreeMap<PathBuf, String>,
     reading: BTreeMap<PathBuf, Reading>,
-    switching: BTreeMap<PathBuf, (String, Value)>,
+    // The switch's word, the address as its row showed it when it began, and (seat fullemail2) the saved account's id,
+    // so the answer says it as the rows say it now - whole where Show full email addresses was turned on since.
+    switching: BTreeMap<PathBuf, (String, Value, Value)>,
 }
 
 static HOLD: LazyLock<Mutex<Held>> = LazyLock::new(|| Mutex::new(Held::default()));
@@ -231,16 +233,16 @@ pub fn view(
         let switching = held.switching.get(&home).cloned();
         if switching
             .as_ref()
-            .is_some_and(|(word, _)| word != SWITCHING)
+            .is_some_and(|(word, _, _)| word != SWITCHING)
         {
             held.switching.remove(&home);
         }
         (add_state, reading, switching)
     };
     let offered = runtime.registry.get(CAPABILITY).is_some();
-    let (switch_state, switch_mask) = match switching {
-        Some((word, mask)) => (text(&word), mask),
-        None => (Value::Null, Value::Null),
+    let (switch_state, switch_mask, switch_id) = match switching {
+        Some((word, mask, id)) => (text(&word), mask, id),
+        None => (Value::Null, Value::Null, Value::Null),
     };
     let mut answer = match object(vec![
         ("done", Value::Bool(true)),
@@ -262,6 +264,21 @@ pub fn view(
     let now = now.unwrap_or_else(wall);
     for (key, value) in meters(runtime, store, &reading, now, usage)? {
         answer.insert(key, value);
+    }
+    // Seat fullemail2 (#74): the switch's account as its row reads now (masked among the others, or whole where Show
+    // full email addresses is on), never the form it had when the switch began; the kept one where its row is gone.
+    if let Some(Value::Array(rows)) = answer.get("profiles")
+        && let Some(mask) = rows.iter().find_map(|row| match row {
+            Value::Object(row)
+                if !matches!(switch_id, Value::Null)
+                    && row.get("id").is_some_and(|id| pyval::eq(id, &switch_id)) =>
+            {
+                Some(row.get("mask").cloned().unwrap_or(Value::Null))
+            }
+            _ => None,
+        })
+    {
+        answer.insert(Str::new("switch_mask"), mask);
     }
     Ok(Value::Object(answer))
 }

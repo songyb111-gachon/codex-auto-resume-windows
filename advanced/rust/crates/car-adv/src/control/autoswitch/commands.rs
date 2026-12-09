@@ -167,7 +167,7 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
         let switching = held
             .switching
             .get(&home)
-            .is_some_and(|(word, _)| word == SWITCHING);
+            .is_some_and(|(word, _, _)| word == SWITCHING);
         let reading = held
             .reading
             .get(&home)
@@ -180,13 +180,16 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
             Err(error) if error.class == "Locked" => return Ok(refusal(Refusal::AccountsHeld)),
             Err(error) => return Err(profile_error(error)),
         }
-        held.switching
-            .insert(home.clone(), (SWITCHING.to_owned(), mask.clone()));
+        held.switching.insert(
+            home.clone(),
+            (SWITCHING.to_owned(), mask.clone(), profile_id.clone()),
+        );
     }
     let shared = runtime.me.borrow().clone();
     let paths = runtime.paths.clone();
     let switching_home = home.clone();
     let kept_mask = mask.clone();
+    let kept_id = profile_id.clone();
     let job = Box::new(move || {
         let at = wall().trunc() as i64;
         // D15: `try: outcome, _closed = code.put_in(...) except Exception: outcome = "failed"`.
@@ -223,7 +226,7 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
         }
         hold()
             .switching
-            .insert(switching_home, (outcome.to_owned(), kept_mask));
+            .insert(switching_home, (outcome.to_owned(), kept_mask, kept_id));
     });
     // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
     if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
