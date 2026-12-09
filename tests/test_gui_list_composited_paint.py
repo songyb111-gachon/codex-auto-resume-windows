@@ -775,10 +775,6 @@ class ListWholeTests(unittest.TestCase):
                                            % (name, inside[0]["shows"], inside))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 @unittest.skipUnless(os.name == "nt" and CSC.is_file(), "needs Windows and the in-box C# compiler")
 class ListSurfaceTests(unittest.TestCase):
     """v0.6.27-beta.4 (seat sk1b): the beta.3 live check (V8b SK1, SK3) still saw a list body black on a switch - History in
@@ -815,3 +811,7 @@ class ListSurfaceTests(unittest.TestCase):
                             self.assertLess(black, 0.05, "%s, switch %d to %s, %s: %.0f%% of %s's body pure black on the "
                                                          "window's surface" % (theme, index, press["page"], read["when"],
                                                                                100 * black, name))
+
+
+if __name__ == "__main__":
+    unittest.main()
