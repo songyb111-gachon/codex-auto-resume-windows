@@ -22597,3 +22597,25 @@ started 43 short codex.exe in 40 s (beta.2: 80). The watcher started none.
 - `Live` gained `backend_with` / `open_with` (the same through a given `Discovery`), which `backend` / `open` call with
   the product's own; nothing else calls `inuse::backend` differently (`engine/usage.rs` and the reference harness
   `examples/advcodex` still call it uncached).
+
+## Seat dash2 (2026-12-10)
+
+* beta.3 live acceptance W4 note 10 (two v0.6.26 Dashboards after Install another version... down from beta.3). Cause:
+  `SettingsForm.OpenNewDashboard` (gui/DashboardMaintenance.cs), which both the update (InstallUpdate) and a pick
+  (InstallPick) call once the installer window closes, started the new installation's Dashboard unconditionally. The
+  started process asks an open window to take its start (HandOverTo in Program.Main, v0.6.20), but only a visible
+  Windows Forms window that is already shown: the one opened from the Start menu 1.8 s earlier was still starting, so
+  both built. The old window runs from `CodexAutoResumeSettings.exe.old-<stamp>`, so no HandOverTo ever matched it.
+* Why beta.2 (V0a) differed: the same code (gui/ between the beta.2 and beta.3 tags differs on this path only in
+  comment words). V0a's Finish page closed 37 s after the Start-menu open, when that window was on screen and took the
+  started process's request, which ended before building anything. A race on timing, not a change.
+* Fix: OpenNewDashboard first asks an open window of the new program to come forward (HandOverTo, page ""), and where
+  none answers it starts nothing if a process other than this one runs that very file (new `SettingsForm.RunsAlready`,
+  gui/WindowReopen.cs: process name, then the full image path as HandOverTo compares it) - one still starting, or one
+  from before v0.6.20 that answers no open request. The old window then closes as before.
+* Test: tests/test_dashboard_not_opened_twice.py, a stand-in program copied in as a scratch installation's Dashboard
+  (an offscreen, never-activated window that takes the open request, or a windowless process), OpenNewDashboard by
+  reflection. Two behaviour tests and one source test fail with the fix reverted.
+* Left open: the setup program's Finish (build/setup/SetupWindow.cs OpenDashboard) still starts the Dashboard without
+  this look; its started Dashboard hands over to a shown one, so only the same first-seconds race remains there. It is
+  compiled without gui/WindowReopen.cs, so the look would have to move into gui/HostApp.cs first.
