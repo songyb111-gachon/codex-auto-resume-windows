@@ -548,6 +548,13 @@ namespace CodexAutoResume
             Palette.Adopt(Theme.Current(theme));
             var job = Json.Parse(File.ReadAllText(answersPath, new UTF8Encoding(false))) as Dictionary<string, object>;
             renderAnswers = Items(job, "answers");
+            // The settings it reads store the theme it opens in: told another, the window opens again in that one (CheckReopen).
+            foreach (object item in renderAnswers)
+            {
+                var answer = item as Dictionary<string, object>;
+                var reply = answer != null && answer.ContainsKey("reply") ? answer["reply"] as Dictionary<string, object> : null;
+                if (reply != null && reply.ContainsKey("theme")) reply["theme"] = theme;
+            }
             PersistentBridge.Answers = delegate(string command, string argument) { return RenderAnswer(command, argument); };
             DialogAnswers = delegate { return false; };
             string nowhere = Path.Combine(Path.GetTempPath(), "car-list-surface-nowhere");
@@ -573,6 +580,7 @@ namespace CodexAutoResume
             var said = new Dictionary<string, object>();
             said["cloaked"] = cloaked;
             said["at_rest"] = SurfaceRead(form, "at rest");
+            said["theme"] = Palette.Theme;
             var presses = new List<object>();
             Dictionary<string, object> press = null;
             // The end of a switch's pass: the page host's composited style taken off again (PaintAtOnce), nothing pumped yet.
@@ -610,6 +618,8 @@ namespace CodexAutoResume
             finally { PassUnhook(hooked); }
             GC.KeepAlive(ended);
             said["presses"] = presses;
+            said["theme_after"] = Palette.Theme;
+            said["disposed"] = form.IsDisposed;
             form.Close();
             form.Dispose();
             File.WriteAllText(outPath, Json.Write(said), new UTF8Encoding(false));
@@ -778,6 +788,8 @@ class ListSurfaceTests(unittest.TestCase):
                 if failure:
                     self.fail(failure)
                 self.assertTrue(answer["hooked"])
+                self.assertEqual((answer["theme"], answer["theme_after"], answer["disposed"]), (theme, theme, False),
+                                 "the window drawn in the %s theme throughout, never opened again" % theme)
                 rest = answer["at_rest"]
                 if not 0.0 <= rest["tabs"] < 0.5:
                     self.skipTest("the window's own surface reads back black or not at all here (%r)" % rest)
