@@ -2,7 +2,7 @@
 
 ## v0.6.27-beta.4 — One Dashboard after an update, no strip above the taskbar, and full addresses on the account switch too
 
-> **Fewer leftovers, one switch in both places.** This beta tidies what the third beta's live check found: a second Dashboard, a strip left above the taskbar, an old launcher file and a sentence that did not follow its box, and shows full email addresses wherever saved accounts are listed.
+> **Fewer leftovers, one switch in both places.** This beta tidies what the third beta's live check found: a list that went black for a moment, a second Dashboard, a strip left above the taskbar, an old launcher file and a sentence that did not follow its box, and shows full email addresses wherever saved accounts are listed.
 
 **Kind:** Feature changes · Bug fixes · Under the hood
 
@@ -24,6 +24,9 @@ else kept.
 
 ### Both editions
 
+- **Switching to History or Pending no longer shows the list black for a moment, in either theme.** The list now draws its column
+  header into the same paint as its rows, so nothing inside the page's one paint throws the rows away; the third beta's fix made the
+  list wait for that paint, and this one removes what still blacked it out.
 - **After an update or *Install another version...*, the Dashboard no longer opens a second window** beside the new version's
   Dashboard you had already opened: the one you opened comes forward. A window still starting, or one from a version that answers no
   such request, is left to open alone.
