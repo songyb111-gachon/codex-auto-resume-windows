@@ -28,6 +28,24 @@ ROOT = core.ROOT
 TEMPLATES: dict = {}
 
 
+_OWN_VERSION = []
+
+
+def own_version() -> str:
+    """This tree's own `config.version()`: the version the golden installation's heartbeat is written with
+    (make_screenshots.pinned_installation), which a status reply carries as `code_version`."""
+    if not _OWN_VERSION:
+        if str(ROOT / "src") not in sys.path:
+            sys.path.insert(0, str(ROOT / "src"))
+        from codex_auto_resume import config
+
+        _OWN_VERSION.append(config.version())
+    return _OWN_VERSION[0]
+
+
+OWN_VERSION = "<this tree's version>"
+
+
 def lines(*requests) -> bytes:
     """Request lines as a stream: each a JSON object (or the text as given) and a newline."""
     out = []
@@ -129,14 +147,17 @@ class BridgeBase(Base):
         return expected
 
     def _stream(self, code: int, output: bytes, files: dict) -> dict:
-        """One side of a stream as an intended entry holds it: the workspace path (raw or as JSON writes it) as <ws>."""
+        """One side of a stream as an intended entry holds it: the workspace path (raw or as JSON writes it) as <ws>,
+        and the heartbeat's `code_version`, this tree's own version, as OWN_VERSION (seat b3int: each version bump
+        moved a whole stream's digest)."""
         ws = str(self.scratch / "ws")
+        version = '"code_version": %s' % json.dumps(own_version())
 
         def text(data: bytes) -> str:
             found = data.decode("utf-8", "replace")
             for form in (json.dumps(ws)[1:-1], ws):
                 found = found.replace(form, "<ws>")
-            return found
+            return found.replace(version, '"code_version": %s' % json.dumps(OWN_VERSION))
         return {"exit": code, "output": text(output), "files": {name: text(data) for name, data in sorted(files.items())}}
 
 
