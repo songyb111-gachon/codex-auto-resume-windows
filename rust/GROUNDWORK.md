@@ -22445,3 +22445,7 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   TEMP is `C:\Users\RUNNER~1\...`, so the two keys differ there and nowhere here. The tests now read under the runtime's
   own home. Reproduced and proved here with TMP/TEMP set to an 8.3 spelling of a scratch folder: 2 red before, 19 green
   after (d15_account 9, d15_request 10).
+* cargo-deny `error[yanked]`: serde, serde_core and serde_derive 1.0.229 were yanked on crates.io after beta.2.
+  `cargo update -p serde` in each workspace moved all three to 1.0.230 (no manifest pins a serde version; no other
+  file names 1.0.229). `cargo deny --locked check` (0.22.0, rust.yml's line and version): advisories, bans, licenses,
+  sources ok in both workspaces; `rust/tools/check_groundwork.py` OK.
