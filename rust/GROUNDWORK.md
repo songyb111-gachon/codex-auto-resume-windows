@@ -22852,3 +22852,23 @@ CI-SPEED-PLAN step 6 and NO-UPKEEP Q10 (branch `car-v0627-cispeed6`, from dev `e
   merges; no auto-merge. `tests/test_dependabot_monthly.py` holds it (a new file, not the tag's).
 - Docs not edited (the main session writes the changelog): `docs/FEATURE_MATRIX.md` still names
   `TextSizeAuditTests.test_nothing_is_cut_off_at_any_text_size_in_any_language`, which is still there (share 1).
+
+## Seat usagecache (2026-12-10)
+
+Seat bridge43's left-open item: the usage reads still found Codex at every read.
+
+- Cause: `advanced/rust/crates/car-adv/src/engine/usage.rs` `system_backend` called `codex::inuse::backend` with the live
+  discovery each time: `codex --version` and `codex queue --help` for each engine discovery weighs, the two again for the
+  one picked. Every advanced caller of "the installation's Codex" goes through it: the usage meter's look (`World::backend`,
+  the Dashboard's and the watcher's poll where no engine was told), the credits opener (`credits::system_opener`), the
+  measuring `live_backend`, and the anchor's session and backend (`product/worlds.rs`).
+- Now: `system_backend` hands the live discovery (`kept::live`, moved from usage.rs unchanged) to the new
+  `usage::backend_with`, which asks `codex::kept::backend` with the installation and its settings file - the same keep,
+  key, stamp, 30 s and refusal rules the account cards use. A copy's `compatible()` asks the official location again;
+  any change finds and checks Codex as before, so every answer and error is the uncached path's.
+- Counted (`car-adv/tests/bridge43_starts.rs`, new check `a_usage_read_starts_one_codex_after_the_first`): five usage
+  reads (backend, a usage_meter session, `account/rateLimits/read`) started 25 codex.exe before (10 `--version`,
+  10 `queue --help`, 5 App Server), 9 now (2, 2, 5).
+- Left uncached on purpose: `examples/advcodex` `iu.backend` is the parity op `tests/rustdiff/diffs_advcodex_inuse.py`
+  holds against the Python `inuse.backend` (tell, reset and backend in one case sequence); a keep there would answer
+  from an earlier case instead of doing the checks it is compared on.
