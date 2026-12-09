@@ -22498,3 +22498,9 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   proxy: `advproxy/ledger.py` RUN_INTENDED names it under `acctmask-saved-accounts-told-apart`. `ledger.py --run` of the
   three files here (release advserve, bundled 3.14.10): GREEN 3 of 3 (the meters file "intended"); before: 2 of 3.
   test_rust_lanes, test_rustdiff_advproxy_lane, test_rustdiff_advproxy_retired, test_rust_ci_deal: 72 OK.
+* The budget test's second assertion, never reached on CI behind the first, fails too once the first passes: the
+  advanced binaries weigh 6.6556 MiB over the standard ones at the tip (6978908 bytes; 6.4146 at beta.2, both built
+  here). The advanced core +159662 packed bytes, its car_core.dll +165259 (the standard growth included). car-adv's new
+  non-test source since beta.2 by merge: auditfix 2152, b3w 466, d15e/d15f/acctmask 381, d15b 183, mqrfix 177, d15a
+  122, goalback 37. Same rule: 6.6556 + 0.05, the next 0.1 above: `advanced_binaries_extra_mib` 6.8. BudgetTests with
+  both workspaces built: 2 OK.
