@@ -22733,3 +22733,21 @@ and the rest working values (settings, the compatibility report) replaced as the
   unbounded only for a server that keeps sending oversize lines. Not changed.
 * Rust's "loaded" check took ~5 s against v0.6.26's ~2 s on the loaded PC (A, B), which is what moved its first sends past
   the app_cycle. Not measured on a quiet PC.
+
+## Seat popw6 (2026-12-10)
+
+* beta.3 live W6, note 11: the popup's shadow window (the card's owner: layered, click-through, topmost, no-activate)
+  stood WS_VISIBLE at the bottom-left above the taskbar, 237 x 39 px, after the popup lost the foreground to the
+  Dashboard and the Dashboard closed. 237 x 39 is exactly SM_CXMINIMIZED x SM_CYMINIMIZED on this PC at every DPI, and
+  the PrintWindow picture of it (`a-W6-2`) is a minimized window's caption: Windows had shown the hidden window
+  minimized. No call in gui/ minimizes or shows it then; every way the popup hides (WM_ACTIVATE inactive, Esc, WM_CLOSE,
+  the Dashboard button and row item, a second click on the icon, Plain) runs PopupWindow.Hide, which hides it.
+  Which Windows path minimized it is not known (no live measurement here).
+* The fix is one place, the shadow's own window procedure (PopupMessages.ShadowProc): while the popup is hidden,
+  SWP_SHOWWINDOW is taken off any WM_WINDOWPOSCHANGING of the shadow; a WM_WINDOWPOSCHANGED that leaves it shown
+  without the popup, or minimized, posts WM_POPUP_SHADOW, and CardLayers.Settle restores it (shown again only where it
+  belongs, its picture owed whole) and hides it unless the popup is shown with it.
+* tests/test_host_popup_shadow_hidden.py (host popup with its real windows far off-screen, gui_lock): Windows
+  minimizing, showing and SetWindowPos-showing the hidden shadow; opened again, the shadow stands round the card. The
+  first two fail with the fix reverted (3 failures, subtests included). The Python reference popup (frozen src/) has
+  the same window procedure and is not changed.
