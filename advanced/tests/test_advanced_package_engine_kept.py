@@ -68,7 +68,7 @@ class AppClosedTests(KeptOnCase):
         self.assertNotIn(CAPABILITY, rt.arming.why)
 
     def test_kept_on_for_bin_it_stays_armed_after_the_watcher_took_up_the_app_s_engine(self):
-        """The owner's case: armed on bin's 0.167, the watcher moved to the app's 0.171, then the app closed."""
+        """The maintainer's case: armed on bin's 0.167, the watcher moved to the app's 0.171, then the app closed."""
         self.written_on(self.bin_exe)
         rt = self.kept_on(BIN_VERSION)
         self.app_open(self.package)

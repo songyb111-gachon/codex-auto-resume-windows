@@ -39,6 +39,7 @@ pub mod host;
 pub mod impossible;
 pub mod kinds;
 pub mod launches;
+pub mod measurement;
 pub mod notices;
 pub mod options;
 pub mod outcome;
@@ -51,7 +52,6 @@ pub mod routes;
 pub mod seam;
 pub mod storeview;
 pub mod tosession;
-pub mod transport;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -197,6 +197,40 @@ pub struct Engine {
     pub(crate) pool: Option<launches::LaunchPool<Row>>,
     pub(crate) held_slot: Option<launches::Slot>,
     pub(crate) pooling: bool,
+}
+
+/// The soak probe's look (seat soakmem, feature `soak-probe`): how many entries each of the engine's own collections
+/// holds, by the field's name.
+#[cfg(feature = "soak-probe")]
+impl Engine {
+    pub fn probe_sizes(&self) -> Vec<(&'static str, usize)> {
+        vec![
+            ("handed_waits", self.handed_waits.len()),
+            ("more_quiet", self.more_quiet.len()),
+            ("told", self.told.len()),
+            ("declined", self.declined.len()),
+            ("skips_told", self.skips_told.len()),
+            ("passed_known", self.passed_known.len()),
+            ("unadmitted", self.unadmitted.len()),
+            ("announced", self.announced.len()),
+            ("stale_since", self.stale_since.len()),
+            ("stale_seen", self.stale_seen.len()),
+            ("no_trace", self.no_trace.0.len()),
+            ("seen_queued", self.seen_queued.len()),
+            ("loaded_cache", self.loaded_cache.len()),
+            ("once_sent", self.once_sent.len()),
+            ("once_seen", self.once_seen.len()),
+            ("once_doubted", self.once_doubted.len()),
+            ("session_holders", self.session_holders.len()),
+            ("loaded_since", self.loaded_since.len()),
+            ("for_open_seen", self.for_open_seen.len()),
+            ("wrap_ups", self.wrap_ups.len()),
+            ("records_flying", self.records_flying.len()),
+            ("back_refused", self.back_refused.len()),
+            ("records_noted", self.records_noted.len()),
+            ("policy_values", self.policy_values.len()),
+        ]
+    }
 }
 
 /// The uncertain submissions a look found no trace of, in the order found (`_no_trace`, a `dict`).

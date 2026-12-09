@@ -12,7 +12,7 @@ listed, in their order, so a later `task N` is resolved against exactly that lis
 What it may do is the reduce-actions alone, each core's own control call, as the Dashboard's bridge makes it: pause
 (Control.set_enabled(False)) and cancel one waiting recovery (Control.cancel_interruption) - and, under
 telegram_continue, the person's own release of one held recovery (Control.release_hold) and the pause lifted
-(Control.set_enabled(True)). Core's journal names the actor `cli` (core has no word for a remote surface; the owner may add one); the advanced journal counts each under the
+(Control.set_enabled(True)). Core's journal names the actor `cli` (core has no word for a remote surface; the maintainer may add one); the advanced journal counts each under the
 capability that allowed it, with no id. Nothing here sends: the watcher alone does (a test reads the imports and every
 name called).
 

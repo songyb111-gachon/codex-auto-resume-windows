@@ -114,7 +114,7 @@ NOTES_READABLE = ("v9.9.9 — A title\r\n\r\n"
                   "• A numbered one")
 
 # Every phase the installer window shows, as (name, mode, page, code, watcher unconfirmed, previous watcher running)
-# for InstallerFlow.Light, and the light that is true there (the owner, 2026-10-20). A code of None is a page before
+# for InstallerFlow.Light, and the light that is true there (the maintainer, 2026-10-20). A code of None is a page before
 # the run, which is asked twice - with no code yet and with 0 - for the page decides there, whatever the code.
 NO_CODE = -2147483648
 PHASES = [
@@ -348,7 +348,7 @@ foreach ($case in $input_.looks.PSObject.Properties) {
     $out.look[$case.Name] = @($SetupType.GetMethod('LookAt', $any).Invoke($null, [object[]]@([string]$case.Value)))
 }
 
-# Over its own version, installed already: Repair or Remove first (the owner, 2026-10-17); a newer one updates.
+# Over its own version, installed already: Repair or Remove first (the maintainer, 2026-10-17); a newer one updates.
 function SetupFlow($given, $installed, $from) {
     $SetupType.GetMethod('FlowFor', $any).Invoke($null, [object[]]@([string[]]@($given), 'C:\Users\ExampleUser\.codex-auto-resume',
                                                                       'standard', $installed, '9.9.9', $from))
@@ -535,7 +535,7 @@ class FlowTests(unittest.TestCase):
 
     def test_the_window_shows_the_phase_light_it_is_in(self):
         """The window's own light is the one InstallerFlow.Light gives: the acceptance's uninstall finished with it
-        lit (cyan) on "Codex Auto Resume is removed." (the owner, 2026-10-20) - off now, as after a failure, a
+        lit (cyan) on "Codex Auto Resume is removed." (the maintainer, 2026-10-20) - off now, as after a failure, a
         watcher not confirmed running and an installer that could not start; lit only where the watcher was."""
         self.assertEqual(self.answer["window_light"], {
             "confirm": "idle", "removed": "idle", "unconfirmed": "idle", "refused": "idle", "unstarted": "idle",
@@ -663,7 +663,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(self.answer["exit_code"], [True, True, True, False, False])
 
     def test_the_log_wraps_and_has_only_the_wells_own_scroll_bar(self):
-        """The log box had Windows' own horizontal scroll bar, white on the dark setup window (the owner: "not our
+        """The log box had Windows' own horizontal scroll bar, white on the dark setup window (the maintainer: "not our
         design"). It wraps its lines, and the one bar it has is the well's own (SoftTextArea draws it; Windows'
         vertical bar is kept outside the well's clip, where it is never seen)."""
         self.assertEqual(self.answer["log_box"], [True, "Vertical"])
@@ -692,7 +692,7 @@ class FlowTests(unittest.TestCase):
                                                 "skip": ["install", "welcome", "-Silent"]})
 
     def test_over_its_own_version_it_offers_repair_and_remove(self):
-        """The owner, 2026-10-17: a setup program run where its own version is installed already offers Repair and
+        """The maintainer, 2026-10-17: a setup program run where its own version is installed already offers Repair and
         Remove on its first page, as an ordinary program's installer does. Repair installs it again in place, as
         install.ps1 runs over the same version; Remove goes on to the uninstall with its question about the settings.
         A newer version updates as before, the other edition is asked about as before, an explicit -Uninstall is the
@@ -781,7 +781,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(sorted(key for key in said if key not in own), [])
 
     def test_no_sentence_gives_a_word_both_of_its_endings(self):
-        """The Repair page read "버전 0.6.16이(가) 이미 설치되어 있습니다" on the owner's PC: a Korean particle written
+        """The Repair page read "버전 0.6.16이(가) 이미 설치되어 있습니다" on the maintainer's PC: a Korean particle written
         both ways, because what comes before it is a value. A sentence is worded so its particle follows a word of
         its own ("0.6.16 버전이"), in every catalog - the advanced edition's too - and in the form a message takes."""
         both = re.compile(r"이\(가\)|가\(이\)|을\(를\)|를\(을\)|은\(는\)|는\(은\)|\(으\)로|와\(과\)|과\(와\)|\(이\)라|\(이\)나")

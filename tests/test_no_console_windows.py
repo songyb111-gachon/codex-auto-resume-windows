@@ -7,7 +7,7 @@ that is the default terminal). Started with CREATE_NO_WINDOW - in C#, UseShellEx
 and CreateNoWindow=true - it gets a console with no window at all, and everything it starts
 plainly shares that console and shows nothing either. The watcher, the tray icon, the cards and
 the notification button all run under pythonw.exe, so one plain start of git, PowerShell or
-python.exe anywhere beneath them is a window on the owner's screen, and the owner never wants
+python.exe anywhere beneath them is a window on the maintainer's screen, and the maintainer never wants
 one.
 
 So, over everything the release ships (build/make_release.py's APP_TREES, the installer, the

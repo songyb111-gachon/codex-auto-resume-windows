@@ -7,7 +7,7 @@ the entry of its own version and trims the bundled runtime to a checked-in list.
 
   (a) the pictures that ship are what the plugin's manifest names, and the icon;
   (b) every script that ships names the program that reads it;
-  (c) the app's packed bytes stay inside a budget, tests/data/release_budget.json, which the owner edits when a feature
+  (c) the app's packed bytes stay inside a budget, tests/data/release_budget.json, which the maintainer edits when a feature
       earns it; on failure the test prints the bytes per group;
   (d) with the pinned runtime in build/cache (skipped otherwise; every release build does this itself): the trimmed
       runtime still imports every shipped module, and no import of the shipped code or the kept library is left that

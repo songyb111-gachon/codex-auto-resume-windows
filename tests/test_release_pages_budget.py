@@ -1,8 +1,8 @@
-r"""Each page of the picker's list gets 60 seconds, and the run is bounded by its budget alone (the owner, 2026-11-23, F5).
+r"""Each page of the picker's list gets 60 seconds, and the run is bounded by its budget alone (the maintainer, 2026-11-23, F5).
 
 Install another version... reads GitHub's list of releases page by page (Get-ReleasePages). Until now each page had 20 s,
 so that twenty pages times a page's limit stayed inside $PickBudgetSeconds (400 s): 0.8 MB in 20 s asked a network for
-about 40 KB/s, where only three pages are read today. The owner chose the audit's first option: a page's limit is 60 s,
+about 40 KB/s, where only three pages are read today. The maintainer chose the audit's first option: a page's limit is 60 s,
 and the budget alone bounds the run - each page is asked with the smaller of its 60 s and what is left of the budget, a
 page's reading never runs past the budget, and a run with too little left is a throw (nothing listed, as any page that
 cannot be read). The window waits longer than the budget (test_release_pages_many).

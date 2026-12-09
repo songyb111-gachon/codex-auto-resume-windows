@@ -3,7 +3,7 @@
 3.13 stopped `json.loads` at a fixed 2,998 levels. 3.14.10 checks the C stack pointer, so the limit is a stack budget that a
 list's level and an object's level spend differently (lists about 16,917, objects 14,314, alternating 15,507; the C
 encoder's `json.dumps` lists 15,506, dicts 9,304); it moves by about 20 between processes and with the thread's stack
-(REFERENCE-314.md finding A, `rust/crates/car-machine/src/json/depth.rs`). The owner decided on 2026-11-26 that Rust follows
+(REFERENCE-314.md finding A, `rust/crates/car-machine/src/json/depth.rs`). The maintainer decided on 2026-11-26 that Rust follows
 the main-thread numbers per container kind, with an iterative reader and writer.
 
 A live Python cannot be asked about a level exactly (the boundary drifts), so this file holds two things:
@@ -268,7 +268,7 @@ class BoundaryDiff(Nesting):
     def test_rust_alone_at_limit_minus_one_limit_and_limit_plus_one(self):
         limits = self.limits()
         lists, objects, dump_lists, dump_objects = limits
-        # the owner's numbers (2026-11-26): the middle of the runs `json/depth.rs` records
+        # the maintainer's numbers (2026-11-26): the middle of the runs `json/depth.rs` records
         self.assertEqual(limits, [16917, 14314, 15506, 9304])
         cases = []
         for op, pattern, edge, extra in (("json.loads", "L", lists, ["0"]), ("json.loads", "O", objects, ["0"]),

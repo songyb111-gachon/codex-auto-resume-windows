@@ -8,7 +8,7 @@
 * ViewDiff - `task_item`, `row_menu` and `view_model` in all 22 languages over the picture inputs' rows (the
   Dashboard sample's, build/make_screenshots.py `popup_rows`/`popup_status`, rebuilt here) and generated ones: a reset
   waited for, a retry, offline, held, the app's server unmatched, Codex changed, paused, switched off, postponed,
-  words for this time, long and right-to-left names; the usage line, the share LEFT (the owner's rule for a glance
+  words for this time, long and right-to-left names; the usage line, the share LEFT (the maintainer's rule for a glance
   surface), from the watcher's reading or the advanced meter's newer one (`newest`, v0.6.26 final).
 * ModelDiff - `PopupModel` over scripted reads, clicks, answers and refusals (stale rows, failed calls, busy
   switches), its row menus, the icon's attention while it is open (`tray.popup_attention`); `perform` over every

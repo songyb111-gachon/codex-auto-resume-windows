@@ -1,4 +1,4 @@
-"""v0.6.24 (owner, O11): the Codex panel's corners as a superellipse where its engine has `corner-shape`.
+"""v0.6.24 (maintainer, O11): the Codex panel's corners as a superellipse where its engine has `corner-shape`.
 
 A progressive enhancement: under `@supports (corner-shape: ...)` Soft's roles take the superellipse and the radius
 that come nearest the window's squircle (brand/shape.py's CSS_CORNER), and everywhere else the panel is exactly what

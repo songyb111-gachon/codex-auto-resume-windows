@@ -2,7 +2,7 @@
 //
 // Codex Auto Resume - the Advanced features page's Keep it on and Send now (v0.6.14, stage 3b).
 //
-// Keep it on (the owner's K8): for the open capability, under where it stands, whether it turns itself off when something
+// Keep it on (the maintainer's K8): for the open capability, under where it stands, whether it turns itself off when something
 // it relies on goes wrong, and what it noted instead where it is kept on - and three buttons, each shown where it can
 // act: Keep it on... (from v0.6.16-beta.4 it turns the capability on as well, in the arm's one confirmation, so kept on
 // is always on and the page says Keep it on alone for it), Also send again when unsure... (with Keep on, never for a
@@ -128,7 +128,7 @@ namespace CodexAutoResume
                                    : Word("page.keep_on.on", "Kept on: it does not turn itself off."));
             state.ForeColor = Ink;
             card.Controls.Add(state);
-            // Offered for every capability (the owner's word of 2026-10-24, v0.6.19-beta.3; before, never for two).
+            // Offered for every capability (the maintainer's word of 2026-10-24, v0.6.19-beta.3; before, never for two).
             if (!kept) keepOnButton = CardButton(card, Word("page.keep_on.turn_on", "Keep it on..."), delegate { ArmAdvanced(id, StateArmed, 0, true); });
             if (kept && !again && Equals(Get(item, "send_again_offered"), true))
                 sendAgainButton = CardButton(card, Word("page.keep_on.send_again", "Also send again when unsure..."),

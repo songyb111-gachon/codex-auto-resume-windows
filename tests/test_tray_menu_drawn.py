@@ -1,6 +1,6 @@
 """The icon's right-click menu, drawn in the product's design (v0.6.20).
 
-Until v0.6.20 the menu was Windows' own (TrackPopupMenu). The owner asked for it in the product's design
+Until v0.6.20 the menu was Windows' own (TrackPopupMenu). The maintainer asked for it in the product's design
 (2026-11-01), as the window's menus are (gui/SoftMenu.cs), with everything Windows' menu gave a person. These tests
 hold it to that, in four parts:
 
@@ -513,7 +513,7 @@ class LookTests(unittest.TestCase):
         self.assertNotEqual(self.ground(*self.draw("light")), self.ground(*self.draw("dark")))
 
     def test_round_the_card_there_is_nothing(self):
-        """v0.6.20 final (the owner, 2026-11-02): no shadow round the menu - light's pale shadow shone as a halo on a dark
+        """v0.6.20 final (the maintainer, 2026-11-02): no shadow round the menu - light's pale shadow shone as a halo on a dark
         taskbar (test_tray_menu_no_glow holds every pixel round it)."""
         plan, pixels = self.draw("light")
         card = plan["card"]

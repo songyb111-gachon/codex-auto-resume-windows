@@ -566,7 +566,7 @@
   "page.report.refused.ledger_newer": "고급 기능의 장부를 읽을 수 없어 경로를 구분할 수 없습니다.",
   "page.report.refused.ledger_unreadable": "고급 기능의 장부를 읽을 수 없어 경로를 구분할 수 없습니다.",
   "page.report.refused.login_invalid": "GitHub 로그인 이름이 아닙니다.",
-  "page.report.refused.login_owner": "프로젝트 소유자는 보고서가 아니라 제작자 도구로 증거를 추가합니다.",
+  "page.report.refused.login_owner": "프로젝트 관리자는 보고서가 아니라 자신의 도구로 증거를 추가합니다.",
   "page.report.refused.login_reserved": "Windows가 그 이름을 장치용으로 남겨 두어, 그 이름의 폴더는 만들 수 없습니다.",
   "page.report.refused.no_engine_version": "아직 알려진 Codex 버전이 없습니다. Codex를 시작하고 워처가 한 번 실행되게 하세요.",
   "page.report.refused.no_state": "이 PC에는 아직 복구 기록이 없습니다.",
@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "워처가 시작될 때 이 기능이 꺼져 있었기 때문에 함께 제공된 버전으로 돌아갔습니다.",
   "page.confirm.python_use": "www.python.org에서 Python {version} 패키지를 내려받아 검사한 다음 그 Python에서 워처를 다시 시작할까요? 워처가 시작되지 않으면 스스로 돌아갑니다.",
   "page.confirm.python_back": "이 프로그램과 함께 제공된 Python으로 돌아가서, 그 Python에서 워처를 다시 시작할까요?",
-  "page.refused.python_busy": "이미 작업 중입니다. 끝날 때까지 기다리세요."
+  "page.refused.python_busy": "이미 작업 중입니다. 끝날 때까지 기다리세요.",
+  "page.option.full_email": "이메일 주소 전체 표시",
+  "page.option.full_email_note": "이 PC의 대시보드에만 표시됩니다. 보고서와 로그에서는 계속 가려집니다."
 }

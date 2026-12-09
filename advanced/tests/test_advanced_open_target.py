@@ -48,7 +48,7 @@ class HiddenTests(unittest.TestCase):
         self.assertEqual(let_out, (OPEN_TO_SEND,))
         made = Registry(registry.DEFINITIONS + let_out)
         shown = [definition.id for definition in registry.shown(made)]
-        # 2026-10-31 (the owner's order): among the work savers, after send now and before Open Codex on a notice.
+        # 2026-10-31 (the maintainer's order): among the work savers, after send now and before Open Codex on a notice.
         self.assertEqual(shown[shown.index("send_now") + 1], "open_to_send", "placed after send now")
         self.assertEqual(shown[shown.index("open_to_send") + 1], "open_codex_button")
 

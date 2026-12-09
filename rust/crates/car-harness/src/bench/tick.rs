@@ -12,12 +12,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use car_engine::seam::Codex;
 use car_engine::{Backend, Engine, Given, LaunchGuard};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_policy::plug::Guarded;
 use car_store::Store;
+use car_watcher::join::codex::CodexSource;
 
 use super::{Plan, Row, alloc, flag};
 use crate::classify::Zone;
@@ -213,7 +213,7 @@ fn engine_of(root: &Path, clock: f64, threads: HashSet<String>) -> Result<Tickin
     };
     let engine = Engine::new(
         Box::new(car_watcher::join::store::EngineStore(store.clone(), None)),
-        Box::new(Codex(source)),
+        Box::new(CodexSource(source)),
         Box::new(Quiet {
             calls: calls.clone(),
             sends: sends.clone(),

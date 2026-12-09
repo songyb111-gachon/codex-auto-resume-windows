@@ -79,7 +79,7 @@ class EveryConversationTests(TakingCase):
 
 
 class TurnedOffTests(TakingCase):
-    """v0.6.20 (the pair audit; the owner's word of 2026-10-31): turned off, the waiting records of the conversations it
+    """v0.6.20 (the pair audit; the maintainer's word of 2026-10-31): turned off, the waiting records of the conversations it
     widened to are cancelled - as turning other_sessions off cancels its own (core's engine/kinds.py, the same word,
     session_kind_off) - and a person's own conversation's record is untouched. Left to the next check, such a record
     could no longer be read and would be retired as superseded, which is untrue."""
@@ -115,7 +115,7 @@ class TurnedOffTests(TakingCase):
 
 
 class AnyOriginatorTests(TakingCase):
-    """v0.6.24 (the owner's word of 2026-11-19, "take up everything but what is confirmed"): on, a conversation on the app's
+    """v0.6.24 (the maintainer's word of 2026-11-19, "take up everything but what is confirmed"): on, a conversation on the app's
     row is taken up whatever its first line's originator, but the closed deny-list's (core's
     codex/values.NOT_DESKTOP_ORIGINATORS: codex_vscode, VS Code's own) - an originator Codex adds later, and issue #66's
     exec line with no fork, included. The row's source, the first line's source, the thread_source deny-list and every

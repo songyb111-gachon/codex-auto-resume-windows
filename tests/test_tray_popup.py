@@ -565,7 +565,7 @@ class LayoutTests(unittest.TestCase):
         """v0.6.10 (F8): a button is LAYOUT's `button_height` high and a chip `chip_height`, padded `chip_pad_x`, as the
         window's and the panel's are; until then the popup's buttons were 32 high and its chips shorter and tighter.
         Both stay bold (600), the popup's own look: v0.6.10 set them at brand.TYPE_ROLES' 500, which is drawn Regular
-        here, and the owner gave that back."""
+        here, and the maintainer gave that back."""
         self.assertEqual(popup.ROLES["button"][1], 600)
         self.assertEqual(popup.ROLES["chip"][1], 600)
         self.assertEqual(popup.font_candidates("en", popup.ROLES["button"][1], "Segoe UI"),

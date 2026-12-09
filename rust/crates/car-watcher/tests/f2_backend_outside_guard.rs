@@ -2,12 +2,13 @@
 //!
 //! A P12 worker sends with a launch guard on a store of its own: `store.submission_guard(key)` is SQLite's write lock
 //! (`BEGIN IMMEDIATE`) around the one start of `codex queue`. The tick thread shares the worker's backend
-//! (car-engine's `Transport`, one `Mutex` around car-codex's `Backend`) and holds it across each whole App Server call
-//! (`usage()`, `loaded()`, `app_identity()`: up to 25 s). Where the worker took the backend again inside its guard, it
-//! waited there for the tick's call with the write lock held, and every other writer of state.sqlite - a Pause, a
-//! Cancel, a Postpone from the tray, the Dashboard or the console - waited SQLite's 10 s busy time and failed ("State
-//! transaction failed"). v0.6.26's pool shared its backend with no lock, so a Pause that comes after the guard
-//! commits as soon as the launch has started; one that commits first refuses the launch (I6, the guard's own check).
+//! (`join::codex::Transport`, car-engine's until seat a1b17: one `Mutex` around car-codex's `Backend`) and holds it
+//! across each whole App Server call (`usage()`, `loaded()`, `app_identity()`: up to 25 s). Where the worker took the
+//! backend again inside its guard, it waited there for the tick's call with the write lock held, and every other writer
+//! of state.sqlite - a Pause, a Cancel, a Postpone from the tray, the Dashboard or the console - waited SQLite's 10 s
+//! busy time and failed ("State transaction failed"). v0.6.26's pool shared its backend with no lock, so a Pause that
+//! comes after the guard commits as soon as the launch has started; one that commits first refuses the launch (I6, the
+//! guard's own check).
 //!
 //! Here the tick thread's call is a stand-in that holds the backend CALL_SECONDS (25 s), taken while the worker is
 //! inside its guard; a Pause from a third connection must commit within 5 s (it waits only for one process to start),
@@ -27,13 +28,13 @@ use car_codex::errors::{Error, Result};
 use car_codex::system::System;
 use car_codex::transport::Backend as Codex;
 use car_engine::seam::{Backend, LaunchGuard};
-use car_engine::transport::Transport;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_store::claims::Claim;
 use car_store::records::Register;
 use car_store::session::Links;
 use car_store::{Options, Store};
+use car_watcher::join::codex::Transport;
 
 const THREAD: &str = "11111111-2222-4333-8444-555555555555";
 const KEY: &str = "22222222-3333-4444-8555-666666666666";

@@ -744,7 +744,7 @@ class CardTests(TelegramCase):
 
 
 class PausedTests(TelegramCase):
-    """R3, as the owner decided on 2026-11-06 ("기다리게 해"): while recovery is paused core asks P22, and only of the residents
+    """R3, as the maintainer decided on 2026-11-06 ("기다리게 해"): while recovery is paused core asks P22, and only of the residents
     that declare they send nothing to Codex - so Telegram keeps waiting for commands after a watcher restart too."""
 
     def setUp(self):

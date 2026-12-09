@@ -1,4 +1,4 @@
-"""codex-start.log keeps every line four servers write at once (v0.6.23, the owner's logs of 2026-11-10, B3).
+"""codex-start.log keeps every line four servers write at once (v0.6.23, the maintainer's logs of 2026-11-10, B3).
 
 Codex starts this plugin's servers four in a second, each a process of its own, and each read the whole log and wrote it
 back: one that read in the instant another had emptied it wrote back only its own line, and the file held 8 lines of a

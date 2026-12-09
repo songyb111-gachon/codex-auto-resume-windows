@@ -82,7 +82,7 @@ def section(text: str, version: str) -> str:
 
 
 # The public repository: what the PRODUCT names (its update check, its bootstrap, its documents). The release notes alone take the
-# repository the release is made in (the public one for every release since the owner's 2026-12-01 decision), through
+# repository the release is made in (the public one for every release since the maintainer's 2026-12-01 decision), through
 # `--repository`, which release.yml gives from `github.repository`; without it a page's links are the public repository's, as always.
 PUBLIC_SLUG = "songyb111-gachon/codex-auto-resume-windows"
 REPO = "https://github.com/" + PUBLIC_SLUG
@@ -206,7 +206,7 @@ def notes(text: str, version: str, repository=None) -> str:
     return body
 
 
-# The special days and the hidden presses stay out of the release notes as out of every document (the owner, 2026-11-16;
+# The special days and the hidden presses stay out of the release notes as out of every document (the maintainer, 2026-11-16;
 # audit4 F4). The words are taken from the code, not written here: brand/days.py's DAY_LOOKS (each day's name, as written
 # and with a space or a hyphen for its underscore, and its colours), the catalogs' status.aside keys and every sentence
 # they give in every language, and the phrases tests/test_gui_v0623_days.py already keeps out of the documents

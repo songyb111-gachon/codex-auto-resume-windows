@@ -1,5 +1,5 @@
 //! The machine seat amend2's car-bin twins run the command line on, in process (tests/tag_amendments.json, class W-d;
-//! DECISIONS.md "Two owner answers", 2026-12-01): the tag tests patch what the command line asks (`App.watcher_running`,
+//! DECISIONS.md "Two maintainer answers", 2026-12-01): the tag tests patch what the command line asks (`App.watcher_running`,
 //! `windows.install_in_progress`, `edition.plug`, `startup._winreg`, `shortcut.uninstall`, `notifier.deliver`, ...),
 //! which car-core-stub cannot see. Here the same questions are asked of a host and an outside of the twin's own:
 //! [`Knobs`] answers as SystemHost does (files, the registry, the store, the clock), except where a twin sets a knob,
@@ -124,6 +124,13 @@ pub struct Knobs {
     pub edition: Mutex<Option<String>>,
     /// Every start asked of this host: recorded, never made.
     pub launched: Mutex<Vec<Vec<String>>>,
+    /// The thread each `process_context()` was asked on (the first question of a start for Codex): its name, if any.
+    pub contexts: Mutex<Vec<Option<String>>>,
+    /// How long `process_context()` takes before it answers (a slow start for Codex), or None for at once.
+    pub context_delay: Mutex<Option<Duration>>,
+    /// Each codex-start log a Control wrote its line through, as that Control spells it (`_note_line` asks whether the
+    /// log is a link before it writes): the home the line was made for.
+    pub start_logs: Mutex<Vec<String>>,
 }
 
 impl Knobs {
@@ -134,6 +141,9 @@ impl Knobs {
             install_in_progress: Mutex::new(None),
             edition: Mutex::new(None),
             launched: Mutex::new(Vec::new()),
+            contexts: Mutex::new(Vec::new()),
+            context_delay: Mutex::new(None),
+            start_logs: Mutex::new(Vec::new()),
         })
     }
 }
@@ -255,6 +265,15 @@ impl Host for Knobs {
         self.inner.local_clock()
     }
     fn is_symlink(&self, path: &Path) -> bool {
+        if path
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("codex-start.log"))
+        {
+            self.start_logs
+                .lock()
+                .unwrap()
+                .push(path.to_string_lossy().into_owned());
+        }
         Host::is_symlink(&self.inner, path)
     }
     fn file_id(&self, path: &Path) -> Option<u128> {
@@ -336,6 +355,14 @@ impl Host for Knobs {
         self.inner.internet()
     }
     fn process_context(&self) -> Result<Value, car_control::host::Raised> {
+        self.contexts
+            .lock()
+            .unwrap()
+            .push(std::thread::current().name().map(str::to_owned));
+        let delay = *self.context_delay.lock().unwrap();
+        if let Some(delay) = delay {
+            std::thread::sleep(delay);
+        }
         self.inner.process_context()
     }
     fn process_there(&self, pid: u32) -> bool {
@@ -367,6 +394,13 @@ pub struct Recording {
     /// `app_identity()` took ("unmatched", "closed", or "" for none) - no identity; the doctor's live view of it refused
     /// (the stand-in's own checks are none). None: SystemOutside's.
     pub backend: Mutex<Option<(Backend, String)>>,
+    /// `_app_paired(app, backend)` as the pairing answered it (seat heldfix: the app's main and server pids, and the
+    /// engine whose look that was - another official one where the app serves from it), over `backend`'s. None: as
+    /// `backend` says (no identity), or SystemOutside's.
+    pub paired: Mutex<Option<car_bin::seam::Paired>>,
+    /// `app.source().latest_failures(now - 60)` as the doctor reads it: a Codex home whose history reads (the tag
+    /// fixture's), or None for SystemOutside's.
+    pub history: Mutex<Option<History>>,
 }
 
 impl Recording {
@@ -376,6 +410,8 @@ impl Recording {
             calls: Mutex::new(Vec::new()),
             desktop_powershell: Mutex::new(None),
             backend: Mutex::new(None),
+            paired: Mutex::new(None),
+            history: Mutex::new(None),
         })
     }
     fn note(&self, call: String) {
@@ -473,6 +509,9 @@ impl Outside for Recording {
         self.inner.engine_word(app, version)
     }
     fn app_paired(&self, app: &App, backend: &Backend) -> Paired {
+        if let Some(paired) = &*self.paired.lock().unwrap() {
+            return paired.clone();
+        }
         match &*self.backend.lock().unwrap() {
             Some((_stand, look)) => Paired {
                 identity: None,
@@ -489,6 +528,9 @@ impl Outside for Recording {
         self.inner.resource_users(path)
     }
     fn history(&self, app: &App, since: f64) -> History {
+        if let Some(history) = &*self.history.lock().unwrap() {
+            return history.clone();
+        }
         self.inner.history(app, since)
     }
     fn run_watcher(&self, app: &App, once: bool, poll: Option<i128>) -> i32 {

@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "Le registre des fonctions avancées ne peut pas être lu, donc les voies ne peuvent pas être distinguées.",
   "page.report.refused.ledger_unreadable": "Le registre des fonctions avancées ne peut pas être lu, donc les voies ne peuvent pas être distinguées.",
   "page.report.refused.login_invalid": "Ce n'est pas un identifiant GitHub.",
-  "page.report.refused.login_owner": "Le propriétaire du projet ajoute des preuves avec l'outil du mainteneur, pas sous forme de rapport.",
+  "page.report.refused.login_owner": "La personne qui maintient le projet ajoute des preuves avec son propre outil, pas sous forme de rapport.",
   "page.report.refused.login_reserved": "Windows réserve ce nom à un périphérique, donc aucun dossier ne peut le porter.",
   "page.report.refused.no_engine_version": "Aucune version de Codex n'est encore connue : démarrez Codex et laissez le surveillant tourner une fois.",
   "page.report.refused.no_state": "Ce PC n'a encore aucun enregistrement de récupération.",
@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "Cette fonction était désactivée au démarrage du surveillant, il est donc revenu à la version fournie.",
   "page.confirm.python_use": "Télécharger Python {version} depuis www.python.org, le vérifier et redémarrer le surveillant avec ? Si le surveillant ne démarre pas avec, il revient tout seul.",
   "page.confirm.python_back": "Revenir au Python fourni avec ce programme et redémarrer le surveillant avec ?",
-  "page.refused.python_busy": "Il est déjà à l'œuvre. Attendez qu'il ait terminé."
+  "page.refused.python_busy": "Il est déjà à l'œuvre. Attendez qu'il ait terminé.",
+  "page.option.full_email": "Afficher les adresses e-mail complètes",
+  "page.option.full_email_note": "Seul le Dashboard de ce PC les affiche. Les rapports et les journaux les gardent masquées."
 }

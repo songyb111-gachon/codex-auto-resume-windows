@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""v0.6.24: the Settings save bar never stands on Advanced features or Chat (the owner, 2026-11-18, a screenshot of the
+"""v0.6.24: the Settings save bar never stands on Advanced features or Chat (the maintainer, 2026-11-18, a screenshot of the
 installed v0.6.24-beta.2 advanced edition: an empty card at the window's foot under the page's buttons).
 
 Since v0.6.24-beta.2 the save bar (the window's `footer`) is Settings' alone: ShowPage shows it there and hides it on

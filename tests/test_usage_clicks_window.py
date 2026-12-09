@@ -1,4 +1,4 @@
-r"""v0.6.19 (issue #50; the owner, 2026-10-24): "check one" - Retry now - is offered where it reads usage, and the window's
+r"""v0.6.19 (issue #50; the maintainer, 2026-10-24): "check one" - Retry now - is offered where it reads usage, and the window's
 own click reaches the engine's usage read.
 
 beta.2 taught Retry now to read Codex's usage once for a recovery that waits for a usage reset still ahead - and left the

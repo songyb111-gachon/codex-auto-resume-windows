@@ -1,4 +1,4 @@
-"""P22 (v0.6.22, the owner's word of 2026-11-06): while recovery is paused, core asks one question - and only of a plug
+"""P22 (v0.6.22, the maintainer's word of 2026-11-06): while recovery is paused, core asks one question - and only of a plug
 that wants it - for the errand that keeps a resident running which sends nothing to Codex. Every other point stays
 unasked, so a Pause still beats every send. The standard edition's plug wants nothing and is asked nothing, as before.
 

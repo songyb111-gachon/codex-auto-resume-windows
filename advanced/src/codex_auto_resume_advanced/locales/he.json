@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "אי אפשר לקרוא את הפנקס של התכונות המתקדמות, ולכן אי אפשר להבחין בין הדרכים.",
   "page.report.refused.ledger_unreadable": "אי אפשר לקרוא את הפנקס של התכונות המתקדמות, ולכן אי אפשר להבחין בין הדרכים.",
   "page.report.refused.login_invalid": "זה לא שם משתמש של GitHub.",
-  "page.report.refused.login_owner": "בעל הפרויקט מוסיף ראיות בכלי של המתחזק, לא כדוח.",
+  "page.report.refused.login_owner": "מתחזק הפרויקט מוסיף ראיות בכלי משלו, לא כדוח.",
   "page.report.refused.login_reserved": "Windows שומרת את השם הזה להתקן, ולכן אף תיקייה לא יכולה לשאת אותו.",
   "page.report.refused.no_engine_version": "עדיין לא ידועה אף גרסה של Codex: יש להפעיל את Codex ולתת לתהליך הניטור לרוץ פעם אחת.",
   "page.report.refused.no_state": "למחשב הזה עדיין אין רשומות שחזור.",
@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "התכונה הזו הייתה כבויה כשתהליך הניטור עלה, ולכן הוא חזר לגרסה המצורפת.",
   "page.confirm.python_use": "להוריד את Python {version} מ-www.python.org, לבדוק אותו ולהפעיל עליו מחדש את תהליך הניטור? אם תהליך הניטור לא יעלה עליו, הוא יחזור מעצמו.",
   "page.confirm.python_back": "לחזור ל-Python שהגיע עם התוכנה הזו ולהפעיל עליו מחדש את תהליך הניטור?",
-  "page.refused.python_busy": "הוא כבר עובד. יש להמתין עד שיסיים."
+  "page.refused.python_busy": "הוא כבר עובד. יש להמתין עד שיסיים.",
+  "page.option.full_email": "הצגת כתובות דוא\"ל מלאות",
+  "page.option.full_email_note": "רק לוח המחוונים במחשב הזה מציג אותן. בדוחות וביומנים הן נשארות מוסתרות."
 }

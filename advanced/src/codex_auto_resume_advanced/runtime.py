@@ -892,7 +892,7 @@ class Runtime:
             pass
 
     def resident(self, view):
-        """P22 (v0.6.22, the owner's word of 2026-11-06): asked by core only while recovery is paused - the errands of the
+        """P22 (v0.6.22, the maintainer's word of 2026-11-06): asked by core only while recovery is paused - the errands of the
         capabilities that declare, by answering at P22, that they send nothing to Codex (registry.problems holds them to
         P8 and P22 alone): each one on with an errand, joined as P8's are; a watched one's journalled, never run. Nothing
         else is asked, so a pause still beats every capability's send."""
@@ -1341,7 +1341,7 @@ class Runtime:
         directory, and a test gives fakes and a temporary directory. Nothing here runs unless a
         surface was asked for it by a person.
 
-        `thread` is an optional real throwaway conversation the owner points a measurement at,
+        `thread` is an optional real throwaway conversation the maintainer points a measurement at,
         validated as a Codex thread id and used in the calls the probe makes, never written into
         the record. `may_spend` is the person's second yes that MR may spend one real reset credit.
 

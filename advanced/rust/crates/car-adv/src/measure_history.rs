@@ -22,6 +22,10 @@ use crate::codex::sessions::Origins;
 use crate::codex::turns::{self, Turn};
 use crate::vocabulary::{Measurement, ObservedWord, Verdict};
 
+#[path = "measure_history_tokens.rs"]
+mod tokens;
+use tokens::*;
+
 pub const SAMPLE_M3B_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000003";
 pub const SOURCES: [&str; 4] = ["cli", "vscode", "exec", "mcp"];
 pub const COMPACTION_KINDS: [&str; 2] = ["contextCompaction", "reasoning"];
@@ -38,14 +42,18 @@ pub const MGAVE_DAYS: i64 = 90;
 pub const MGAVE_TURNS: i64 = 2000;
 pub const MGAVE_SCAN_BYTES: u64 = 4 * 1024 * 1024;
 pub const MGAVE_FAILED: &str = "SELECT thread_id, turn_id, error_json, rollout_end_byte_offset FROM thread_turns WHERE status='failed' AND completed_at >= ? ORDER BY completed_at DESC LIMIT ?";
-pub const MGAVE_COLUMNS: [&str; 6] = [
+/// The columns MGAVE needs (seat nufix2, after NU12a - NU11-13-DESIGN 2.3): the byte bound is not one of them - where
+/// the history has no such column every turn is read as one whose bound is missing (`offsets_missing`), up to its file's
+/// end, as a row without a bound always was.
+pub const MGAVE_COLUMNS: [&str; 5] = [
     "thread_id",
     "turn_id",
     "status",
     "error_json",
     "completed_at",
-    "rollout_end_byte_offset",
 ];
+/// The byte bound MGAVE reads where the history has it.
+pub const MGAVE_END: &str = "rollout_end_byte_offset";
 const CAPACITY: &str = "serverOverloaded";
 const GAVE_UP: &str = "responseTooManyFailedAttempts";
 
@@ -696,109 +704,6 @@ pub(super) fn m3b(ctx: &mut Context<'_>) -> Res<Found> {
     ))
 }
 
-// ------------------------------------------------------------------------------------------------ MTOK
-/// `json.loads(line.decode("utf-8"))`: None where the reference's `except (ValueError, UnicodeError)` passes it over;
-/// the recursion limit is the reference's RecursionError, which it does not catch there.
-fn line_json(line: &[u8]) -> Res<Option<Value>> {
-    let Ok(decoded) = std::str::from_utf8(line) else {
-        return Ok(None);
-    };
-    match car_machine::compat::loads(decoded) {
-        Ok(found) => Ok(Some(found)),
-        Err(car_machine::compat::LoadsError::Recursion) => {
-            Err(Raised::Other("RecursionError".into()))
-        }
-        Err(_) => Ok(None),
-    }
-}
-
-fn contains(line: &[u8], needle: &[u8]) -> bool {
-    line.windows(needle.len()).any(|window| window == needle)
-}
-
-fn is_int(value: Option<&Value>) -> bool {
-    matches!(value, Some(Value::Int(_)))
-}
-
-/// What `_token_events` reads: (counts with totals, every one keyed, never decreased, the last total).
-type TokenRead = (i64, bool, bool, Option<Value>);
-
-/// `_token_events(path)`: (counts with totals, every one keyed, the totals never decreased, the last total).
-fn token_events(path: &str) -> Res<TokenRead> {
-    let opened = car_machine::pyfile::open(path).map_err(|_| Raised::Other("OSError".into()))?;
-    let mut data = Vec::new();
-    opened
-        .take(TOKEN_SCAN_BYTES)
-        .read_to_end(&mut data)
-        .map_err(|_| Raised::Other("OSError".into()))?;
-    let (mut count, mut keyed, mut monotone, mut last): (i64, bool, bool, Option<Value>) =
-        (0, true, true, None);
-    for line in data.split(|byte| *byte == b'\n') {
-        if !contains(line, b"\"token_count\"") {
-            continue;
-        }
-        let Some(event) = line_json(line)? else {
-            continue;
-        };
-        let payload = get(&event, "payload");
-        let info = match payload {
-            Some(payload) if is_dict(payload) && is_str_eq(get(payload, "type"), "token_count") => {
-                get(payload, "info")
-            }
-            _ => None,
-        };
-        let Some(totals) = info
-            .and_then(|info| get(info, "total_token_usage"))
-            .filter(|totals| is_dict(totals))
-        else {
-            continue;
-        };
-        count += 1;
-        keyed = keyed && TOKEN_KEYS.iter().all(|name| is_int(get(totals, name)));
-        if let Some(total) = get(totals, "total_tokens").filter(|total| is_int(Some(total))) {
-            let grew = match &last {
-                None => true,
-                Some(last) => matches!(
-                    (Num::of(total), Num::of(last)),
-                    (Some(a), Some(b)) if matches!(pyval::compare(a, b), Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal))
-                ),
-            };
-            monotone = monotone && grew;
-            last = Some(total.clone());
-        }
-    }
-    Ok((count, keyed && count > 0, monotone, last))
-}
-
-/// `_tokens_used(home, thread)`: (the column is there to read, the conversation's value or None).
-fn tokens_used(ctx: &Context<'_>, home: &str) -> Res<(bool, Option<Value>)> {
-    let os = ctx.os();
-    let connection = match turns::connect(
-        os.as_ref(),
-        home,
-        "state",
-        &[("threads", &["id", "tokens_used"])],
-    ) {
-        Ok(connection) => connection,
-        Err(turns::Failure::Unavailable(_)) => return Ok((false, None)),
-        Err(turns::Failure::Raised(class)) => return Err(Raised::Other(class.into())),
-    };
-    let row = car_codex::sql::first(
-        &connection,
-        TOKENS_USED,
-        &[car_codex::sql::Param::Text(&ctx.probe_thread)],
-    )
-    .ok()
-    .flatten();
-    Ok((
-        true,
-        row.and_then(|row| match row.at(0) {
-            car_codex::sql::Cell::Int(value) => Some(Value::from(*value)),
-            _ => None,
-        }),
-    ))
-}
-
 pub(super) fn mtok(ctx: &mut Context<'_>) -> Res<Found> {
     let home = ctx.home_text();
     let (true, Some(home)) = (ctx.thread_given, home) else {
@@ -1058,9 +963,22 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
         return Err(Raised::Other("OverflowError".into()));
     }
     let since = (now.trunc() as i64).saturating_sub(MGAVE_DAYS * 86_400);
+    // A history without the byte-bound column: `NULL AS` it, as core's reader does (NU12a).
+    let failed = match car_codex::sql::columns(&connection, "thread_turns") {
+        Ok(found) if found.iter().any(|each| each == MGAVE_END) => MGAVE_FAILED.to_owned(),
+        Ok(_) => MGAVE_FAILED.replacen(
+            "rollout_end_byte_offset FROM",
+            "NULL AS rollout_end_byte_offset FROM",
+            1,
+        ),
+        Err(_) => {
+            drop(connection);
+            return unread();
+        }
+    };
     let rows = car_codex::sql::query(
         &connection,
-        MGAVE_FAILED,
+        &failed,
         &[
             car_codex::sql::Param::Int(since),
             car_codex::sql::Param::Int(MGAVE_TURNS),

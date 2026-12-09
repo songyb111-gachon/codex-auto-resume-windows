@@ -11,7 +11,7 @@ something it waits for falls due:
   for a record held for a person);
 * the reset actions' pending rules - a reset credit, a message of a person's own - that know when they act (`due_at`);
 * the forced stop's held window (usage_pause): the reset its pause holds for (the meter's `paused_reset_at`);
-* (v0.6.20, the pair audit; the owner's word of 2026-10-31) while Start the 5-hour window early stands on too, its next
+* (v0.6.20, the pair audit; the maintainer's word of 2026-10-31) while Start the 5-hour window early stands on too, its next
   time picked and - Start right after a reset on - the reset it waits for (engine/anchor.next_due), read from its own
   choices and stamps, never written: a PC asleep at a time picked still has its window started.
 

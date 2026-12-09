@@ -1,4 +1,4 @@
-r"""A page's first visit is as quick as its next (v0.6.23, the owner, 2026-11-11).
+r"""A page's first visit is as quick as its next (v0.6.23, the maintainer, 2026-11-11).
 
 Pressing a tab, the page took a moment to appear the first time: it was built, its native controls made and it was laid
 out on the click - Pending 150-630 ms, Diagnostics 440-1420 ms, Settings 320-760 ms, the Advanced features page

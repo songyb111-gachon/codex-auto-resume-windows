@@ -241,7 +241,7 @@ def sections():
     # v0.6.24: the caption buttons' glyph stroke (brand.CAPTION_STROKE; the buttons' sizes are LAYOUT's caption_*).
     scale.append(("CaptionStroke", "double", float(brand.CAPTION_STROKE)))
     # v0.6.24: whether the Dashboard cuts its own outer corner (brand.WINDOW_SQUIRCLE; gui/SoftWindowShape.cs) - on from
-    # v0.6.24-beta at the owner's word; the measurement M-CORNER still runs before the final.
+    # v0.6.24-beta at the maintainer's word; the measurement M-CORNER still runs before the final.
     scale.append(("WindowSquircle", "bool", bool(brand.WINDOW_SQUIRCLE)))
 
     layout = []
@@ -510,7 +510,7 @@ def edition_ink_method(theme: str) -> str:
     from codex_auto_resume.brand import tokens as ink_tokens
 
     red, green, blue = brand.rgb(ink_tokens.EDITION_INK[theme])
-    return ("\n        /// brand.tokens.EDITION_INK: the advanced edition's ink on the version's pill (the owner, 2026-11-18).\n"
+    return ("\n        /// brand.tokens.EDITION_INK: the advanced edition's ink on the version's pill (the maintainer, 2026-11-18).\n"
             "        internal static Color EditionInk() { return Color.FromArgb(0x%02X, 0x%02X, 0x%02X); }\n" % (red, green, blue))
 
 

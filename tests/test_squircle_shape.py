@@ -1,4 +1,4 @@
-"""v0.6.24: the corner is Figma's squircle at 60 %, as the owner approved it on the Squircle board.
+"""v0.6.24: the corner is Figma's squircle at 60 %, as the maintainer approved it on the Squircle board.
 
 brand/shape.py is the geometry the window, the popup and the notification card draw with. Held here: the board's own
 path (its numbers are the fixture), the budget that backs the smoothing off on a short side, pills and rings that
@@ -87,7 +87,7 @@ class BoardTests(unittest.TestCase):
 
 class BudgetTests(unittest.TestCase):
     def test_a_short_side_backs_the_smoothing_off(self):
-        # (side, radius) -> smoothing drawn: the owner's 34 px control at 11 and a 34 x 26 caption button at 7.
+        # (side, radius) -> smoothing drawn: the maintainer's 34 px control at 11 and a 34 x 26 caption button at 7.
         for box, radius, smoothing, p in (((34, 34), 11, 17 / 11 - 1, 17.0), ((34, 26), 7, 0.6, 11.2)):
             with self.subTest(box=box, radius=radius):
                 found = shape.corner(radius, 0.6, min(box) / 2.0)

@@ -21,11 +21,29 @@ import tempfile
 import unittest
 
 from rustdiff import bridgeworld as bw
-from rustdiff import core, intended, reference
+from rustdiff import core, intended, nu13, reference
 from rustdiff.diffs import RECORD, Base
 
 ROOT = core.ROOT
 TEMPLATES: dict = {}
+
+
+_OWN_VERSION = []
+
+
+def own_version() -> str:
+    """This tree's own `config.version()`: the version the golden installation's heartbeat is written with
+    (make_screenshots.pinned_installation), which a status reply carries as `code_version`."""
+    if not _OWN_VERSION:
+        if str(ROOT / "src") not in sys.path:
+            sys.path.insert(0, str(ROOT / "src"))
+        from codex_auto_resume import config
+
+        _OWN_VERSION.append(config.version())
+    return _OWN_VERSION[0]
+
+
+OWN_VERSION = "<this tree's version>"
 
 
 def lines(*requests) -> bytes:
@@ -104,12 +122,16 @@ class BridgeBase(Base):
         # code, its output and the files written, the workspace's path read as <ws> - not byte for byte; an authoring run
         # (CAR_INTENDED_COLLECT) collects a stream no entry names. Any other stream is compared as it always was.
         name = "%s: stream" % label
-        if intended.entry_for(*intended.test_name(self), name) is not None or (
-                actual != expected and os.environ.get(intended.COLLECT)):
+        named = intended.entry_for(*intended.test_name(self), name) is not None
+        if named or (actual != expected and os.environ.get(intended.COLLECT)):
+            # Seat b3int: NU13's pieces and the moved words come out of a named stream first and are judged as every
+            # other stream's are (`<label> [nu13]`, `<label> [catjson]`), so a whole stream's digest holds only its own
+            # difference.
+            judged = nu13.settle_stream(self, label, actual) if named else actual
             if intended.held(self, name, self._stream(code, expected, theirs),
-                             self._stream(actual_code, actual, mine)) in ("INTENDED", "DIFFER"):
+                             self._stream(actual_code, judged, mine)) in ("INTENDED", "DIFFER"):
                 return expected
-        if actual != expected:
+        if actual != expected and not nu13.settle(self, label, expected, actual):
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),
                       min(len(actual), len(expected)))
             self.fail("%s: the output differs at byte %d (reference exit %d, rust exit %d; reference stderr %r)\n"
@@ -125,14 +147,17 @@ class BridgeBase(Base):
         return expected
 
     def _stream(self, code: int, output: bytes, files: dict) -> dict:
-        """One side of a stream as an intended entry holds it: the workspace path (raw or as JSON writes it) as <ws>."""
+        """One side of a stream as an intended entry holds it: the workspace path (raw or as JSON writes it) as <ws>,
+        and the heartbeat's `code_version`, this tree's own version, as OWN_VERSION (seat b3int: each version bump
+        moved a whole stream's digest)."""
         ws = str(self.scratch / "ws")
+        version = '"code_version": %s' % json.dumps(own_version())
 
         def text(data: bytes) -> str:
             found = data.decode("utf-8", "replace")
             for form in (json.dumps(ws)[1:-1], ws):
                 found = found.replace(form, "<ws>")
-            return found
+            return found.replace(version, '"code_version": %s' % json.dumps(OWN_VERSION))
         return {"exit": code, "output": text(output), "files": {name: text(data) for name, data in sorted(files.items())}}
 
 

@@ -52,7 +52,7 @@ EXIT_UNCONFIRMED = 2
 # (v0.6.23 acceptance G1: both said "Nothing else to do"). Only for a caller that asks for it (ENV_SAYS_LEFT_STOPPED):
 # every other caller - an older install.ps1, the bootstrap's own calls - hears EXIT_OK, as it always has.
 EXIT_LEFT_STOPPED = 4
-# v0.6.24 (the owner, 2026-11-14): everything was done, and the watcher, which was not running before this update
+# v0.6.24 (the maintainer, 2026-11-14): everything was done, and the watcher, which was not running before this update
 # because it had ended unexpectedly in this sign-in - a crash, an end from outside, the memory guard's; never a person's
 # stop, a restart, a shutdown or a sign-out (ended_by_itself) - was started again and seen running. A success, said apart so the installer's last word can say why a stopped watcher runs now. Only for a
 # caller that asks for it (ENV_SAYS_STARTED_AGAIN); every other caller hears EXIT_OK.
@@ -68,7 +68,7 @@ from codex_auto_resume.commands.install import make_desktop_shortcut  # noqa: E4
 # state, recovery switched on, the sign-in start, the link handler, the entry in Add or remove programs, the watcher.
 SETUP_STEPS = 7
 # How long setup waits for the watcher it started to take its mutex, while the process it started is alive: the same
-# wait as the Dashboard's Start watcher (the owner, 2026-11-10; until then that one waited 6 seconds). Measured
+# wait as the Dashboard's Start watcher (the maintainer, 2026-11-10; until then that one waited 6 seconds). Measured
 # on the advanced edition (v0.6.22 acceptance, launcher.log): from the launcher's start to its supervised child's
 # start 10 to 15 seconds - the launcher imports the engine, asks the plug whether to supervise (P13, with a fresh
 # check of Codex) - and then the child imports the engine again and takes its mutex, 12 to 20 seconds in all.
@@ -266,7 +266,7 @@ def ended_by_itself(home: Path) -> bool:
     stop` - writes CLEAN as it exits, and the memory guard writes MEMORY_GUARD. A watcher ended from outside writes
     nothing: measured on this product's own PC (2026-11-12/13), a fast-startup shutdown logged the session off and
     ended the watcher with no stop line. An end with a restart, a shutdown or a sign-out is expected, not a fault (the
-    owner, 2026-11-14: a restart is meant to end it), and keeps the v0.6.16 rule; only an end nobody caused while this sign-in
+    maintainer, 2026-11-14: a restart is meant to end it), and keeps the v0.6.16 rule; only an end nobody caused while this sign-in
     went on - a crash, an end from outside with no stop written, the memory guard's - is one by itself.
 
     One rule with the Dashboard's: control/watcher.how_it_ended reads RUNNING left in this sign-in of this start of
@@ -400,7 +400,7 @@ def cmd_setup(args) -> int:
     # v0.6.16: an update starts again what it stopped, and nothing the person had turned off. The installer says
     # --watcher-was-stopped when no watcher of this installation ran before it; the watcher is then started only
     # where it would run at the next sign-in anyway. A first installation, and every other repair, starts it as before.
-    # v0.6.24 (the owner, 2026-11-14): and where it ended by itself rather than being stopped (ended_by_itself) - the
+    # v0.6.24 (the maintainer, 2026-11-14): and where it ended by itself rather than being stopped (ended_by_itself) - the
     # person never turned that one off, so it is started again, and said so.
     was_stopped = keep_state and getattr(args, "watcher_was_stopped", False)
     started_again = was_stopped and ended_by_itself(home)

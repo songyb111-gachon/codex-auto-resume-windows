@@ -805,7 +805,7 @@ class ReadOnlyTests(unittest.TestCase):
             self.assertNotIn(write, text)
 
 
-# ------------------------------------------------------------------ the owner, 2026-11-07: a network share may be the folder
+# ------------------------------------------------------------------ the maintainer, 2026-11-07: a network share may be the folder
 SHARES = ("\\\\server\\share\\synced", "//server/share/synced", "\\\\server\\share", "\\\\server\\share\\",
           "\\\\nas-1\\Shared Docs\\pcs")
 DEVICES = ("\\\\?\\C:\\synced", "\\\\.\\C:\\synced", "\\\\?\\UNC\\server\\share\\synced", "//?/C:/synced", "//./C:/synced",

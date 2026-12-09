@@ -149,7 +149,7 @@ namespace CodexAutoResume
             // On History's card, on the soft scroll bar, as the lists in the window are (DialogListCard).
             Control listGround = DialogListCard(followList);
 
-            // v0.6.24-beta.2: nothing to answer, so no Close of its own (the owner, 2026-11-16) - the title row's X closes it,
+            // v0.6.24-beta.2: nothing to answer, so no Close of its own (the maintainer, 2026-11-16) - the title row's X closes it,
             // and Escape does (SoftDialog). The line above the list stands in the list's card (SoftDialog.Gather).
             dialog.Controls.Add(listGround);
             dialog.Controls.Add(top);

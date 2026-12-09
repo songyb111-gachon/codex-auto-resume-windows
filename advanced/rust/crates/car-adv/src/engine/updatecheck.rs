@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use car_config::Paths;
+use car_machine::caught::catch;
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states::{CLAIMED, IN_FLIGHT, OBSERVING, WAITING};
 use car_policy::plug::{Errand, Guards, HookFailed, View};
@@ -24,6 +25,9 @@ use car_policy::plug::{Errand, Guards, HookFailed, View};
 use super::supervise::{Bound, lock, word};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::vocabulary::OptionKey;
+
+mod versions;
+pub use versions::*;
 
 pub const CAPABILITY: &str = "idle_update_check";
 pub const WEEK: i64 = 7 * 86400;
@@ -68,66 +72,6 @@ pub const COULD_NOT: [(&str, &str, &str); 4] = [
     ),
 ];
 pub const LOG_PREFIX: &str = "weekly update check: ";
-
-// ---------------------------------------------------------------------------------------------- versions
-/// `(0|[1-9][0-9]{0,5})` at the start of `text`: the number and the rest.
-fn number_part(text: &str) -> Option<(i64, &str)> {
-    let bytes = text.as_bytes();
-    if bytes.first() == Some(&b'0') {
-        return Some((0, &text[1..]));
-    }
-    let digits = bytes
-        .iter()
-        .take_while(|byte| byte.is_ascii_digit())
-        .count();
-    if digits == 0 || bytes[0] == b'0' {
-        return None;
-    }
-    // `[1-9][0-9]{0,5}` takes at most six digits; a seventh is left for what follows (and fails it).
-    let taken = digits.min(6);
-    Some((text[..taken].parse().ok()?, &text[taken..]))
-}
-
-/// PRODUCT_RELEASE at the start of `text`: the three numbers and the rest.
-fn release_prefix(text: &str) -> Option<([i64; 3], &str)> {
-    let (major, rest) = number_part(text)?;
-    let rest = rest.strip_prefix('.')?;
-    let (minor, rest) = number_part(rest)?;
-    let rest = rest.strip_prefix('.')?;
-    let (patch, rest) = number_part(rest)?;
-    Some(([major, minor, patch], rest))
-}
-
-/// `RELEASE.match(text)`: `PRODUCT_RELEASE\Z`.
-pub fn release(text: &str) -> Option<[i64; 3]> {
-    match release_prefix(text)? {
-        (numbers, "") => Some(numbers),
-        _ => None,
-    }
-}
-
-/// `PRERELEASE.match(text)`: the numbers, the stage, and the stage's number (None for none).
-pub fn prerelease(text: &str) -> Option<([i64; 3], &'static str, Option<i64>)> {
-    let (numbers, rest) = release_prefix(text)?;
-    let rest = rest.strip_prefix('-')?;
-    let (stage, rest) = if let Some(rest) = rest.strip_prefix("alpha") {
-        ("alpha", rest)
-    } else {
-        ("beta", rest.strip_prefix("beta")?)
-    };
-    if rest.is_empty() {
-        return Some((numbers, stage, None));
-    }
-    let digits = rest.strip_prefix('.')?;
-    // `([2-9]|[1-9][0-9]{1,2})\Z`
-    let bytes = digits.as_bytes();
-    let fits = match bytes.len() {
-        1 => (b'2'..=b'9').contains(&bytes[0]),
-        2 | 3 => (b'1'..=b'9').contains(&bytes[0]) && bytes[1..].iter().all(u8::is_ascii_digit),
-        _ => false,
-    };
-    fits.then(|| (numbers, stage, digits.parse().ok()))
-}
 
 /// `_last(printed, name)`: the rest of the last line of `printed` that starts with `name`, or None.
 pub fn last(printed: &str, name: &str) -> Option<String> {
@@ -247,66 +191,6 @@ pub fn said(answered: &Answered, why: Option<&str>) -> String {
     }
 }
 
-/// `_parts(version)`: (major, minor, patch, stage) - 9999 for a release, 1000/2000 and the stage's number otherwise.
-fn parts(version: &str) -> Option<[i64; 4]> {
-    let (numbers, stage) = match release(version) {
-        Some(numbers) => (numbers, 9999),
-        None => {
-            let (numbers, stage, number) = prerelease(version)?;
-            (
-                numbers,
-                if stage == "alpha" { 1000 } else { 2000 } + number.unwrap_or(1),
-            )
-        }
-    };
-    numbers
-        .iter()
-        .all(|number| *number < 1000)
-        .then_some([numbers[0], numbers[1], numbers[2], stage])
-}
-
-/// `encode(version)`: one whole number from 1 that keeps the versions' order, or None.
-pub fn encode(version: &Value) -> Option<i64> {
-    let Value::Str(text) = version else {
-        return None;
-    };
-    let [major, minor, patch, stage] = parts(text.as_str()?)?;
-    Some(((major * 1000 + minor) * 1000 + patch) * 10000 + stage)
-}
-
-/// `decode(value)`: (version, prerelease) of a number `encode` made, or None.
-pub fn decode(value: &Value) -> Option<(String, bool)> {
-    let Value::Int(number) = value else {
-        return None;
-    };
-    let value = number.as_i64()?;
-    if value < 1 {
-        return None;
-    }
-    let (stage, rest) = (value % 10000, value / 10000);
-    let (patch, rest) = (rest % 1000, rest / 1000);
-    let (minor, major) = (rest % 1000, rest / 1000);
-    if major >= 1000 {
-        return None;
-    }
-    let base = format!("{major}.{minor}.{patch}");
-    let (version, prerelease) = if stage == 9999 {
-        (base, false)
-    } else if (1001..=1999).contains(&stage) || (2001..=2999).contains(&stage) {
-        let number = stage % 1000;
-        let name = if stage < 2000 { "-alpha" } else { "-beta" };
-        let tail = if number == 1 {
-            String::new()
-        } else {
-            format!(".{number}")
-        };
-        (format!("{base}{name}{tail}"), true)
-    } else {
-        return None;
-    };
-    (encode(&word(&version)) == Some(value)).then_some((version, prerelease))
-}
-
 /// `script_of(paths)`: `<home>\app\scripts\bootstrap.ps1`.
 pub fn script_of(paths: &Paths) -> PathBuf {
     Path::new(&paths.home)
@@ -331,13 +215,16 @@ pub(crate) fn communicate(mut child: Child, seconds: f64) -> Result<Ended, Box<L
         let writing = kept.clone();
         let handle = stream.map(|mut stream| {
             std::thread::spawn(move || {
-                let mut buffer = [0u8; 8192];
-                while let Ok(count) = stream.read(&mut buffer) {
-                    if count == 0 {
-                        break;
+                // D15: a panic ends the reading, as a read that failed does.
+                let _ = catch(|| {
+                    let mut buffer = [0u8; 8192];
+                    while let Ok(count) = stream.read(&mut buffer) {
+                        if count == 0 {
+                            break;
+                        }
+                        lock(&writing).extend_from_slice(&buffer[..count]);
                     }
-                    lock(&writing).extend_from_slice(&buffer[..count]);
-                }
+                });
             })
         });
         (kept, handle)
@@ -380,8 +267,13 @@ pub(crate) struct ReadBack {
 
 impl Late {
     /// `communicate(timeout=seconds)` again (or the first time): the readers joined with the time left - stdout, then
-    /// stderr - then the exit waited for with what is left; the child back where either has not come in time.
-    pub(crate) fn communicate(mut self, seconds: f64) -> Result<Ended, Box<Late>> {
+    /// stderr - then the exit waited for with what is left; the child back where either has not come in time. Waited
+    /// for outside the runtime's Gil, as `subprocess` waits with the GIL let go (seat advgil).
+    pub(crate) fn communicate(self, seconds: f64) -> Result<Ended, Box<Late>> {
+        crate::runtime::outside_the_gil(move || self.waited(seconds))
+    }
+
+    fn waited(mut self, seconds: f64) -> Result<Ended, Box<Late>> {
         let started = Instant::now();
         let left = || seconds - started.elapsed().as_secs_f64();
         for which in [0, 1] {
@@ -466,9 +358,12 @@ impl Checking for SystemChecking {
                 let Late { child, back } = *late;
                 // Left to finish, as the window leaves a check it calls "running": what it prints is read and dropped.
                 std::thread::spawn(move || {
-                    let mut child = child;
-                    let _ = child.wait();
-                    let _ = back.finish();
+                    // D15: what it prints is dropped anyway; a panic ends the wait.
+                    let _ = catch(move || {
+                        let mut child = child;
+                        let _ = child.wait();
+                        let _ = back.finish();
+                    });
                 });
                 Err(None)
             }
@@ -543,16 +438,16 @@ pub fn run_check_with(
         })
         .collect();
     environment.push((HOME_VARIABLE.into(), home.into()));
-    let argv = [
-        powershell,
-        "-NoProfile".into(),
-        "-NonInteractive".into(),
-        "-ExecutionPolicy".into(),
-        "Bypass".into(),
-        "-File".into(),
-        script.to_string_lossy().into_owned(),
-        "-CheckOnly".into(),
-    ];
+    let switches = car_platform::pwsh::Switches {
+        no_logo: false,
+        non_interactive: true,
+    };
+    let script = script.to_string_lossy();
+    let argv = car_platform::pwsh::argv(
+        &powershell,
+        switches,
+        car_platform::pwsh::Run::File(&script, &["-CheckOnly"]),
+    );
     let mut process = match hands.start(&argv, environment) {
         Ok(process) => process,
         Err(None) => {
@@ -700,22 +595,27 @@ impl IdleUpdateCheck {
         let Ok(bound) = self.bound() else {
             return Ok(Said::Defer);
         };
-        let _ = self.settle(&bound);
-        let Ok(now) = bound.now() else {
-            return Ok(Said::Defer);
-        };
-        let looked = *lock(&self.inner.looked);
-        if let Some(looked) = looked
-            && 0.0 <= now - looked
-            && now - looked < LOOK_EVERY
-        {
-            return Ok(Said::Defer);
-        }
-        *lock(&self.inner.looked) = Some(now);
-        match self.due(&bound, view, now) {
-            Ok(true) => Ok(Said::Errand(Box::new(CheckErrand(self.clone(), now)))),
-            _ => Ok(Said::Defer),
-        }
+        // `try: self._settle() except Exception: pass` - a panic too (D15).
+        let _ = catch(|| self.settle(&bound));
+        // `try: ... except Exception: return DEFER`.
+        catch(|| {
+            let Ok(now) = bound.now() else {
+                return Ok(Said::Defer);
+            };
+            let looked = *lock(&self.inner.looked);
+            if let Some(looked) = looked
+                && 0.0 <= now - looked
+                && now - looked < LOOK_EVERY
+            {
+                return Ok(Said::Defer);
+            }
+            *lock(&self.inner.looked) = Some(now);
+            match self.due(&bound, view, now) {
+                Ok(true) => Ok(Said::Errand(Box::new(CheckErrand(self.clone(), now)))),
+                _ => Ok(Said::Defer),
+            }
+        })
+        .unwrap_or(Ok(Said::Defer))
     }
 
     /// `_due(view, now)`.
@@ -761,7 +661,9 @@ impl IdleUpdateCheck {
             held.running = true;
         }
         let checking = self.clone();
-        if (self.inner.start)(Box::new(move || checking.check())).is_err() {
+        // `except Exception: running = False` - a start that panicked too (D15).
+        let started = catch(|| (self.inner.start)(Box::new(move || checking.check())));
+        if !matches!(started, Ok(Ok(()))) {
             lock(&self.inner.held).running = false;
         }
         Ok(())
@@ -770,19 +672,21 @@ impl IdleUpdateCheck {
     /// `_check()`: the check, on its own thread - what it offers, kept at once, and its word for the next tick.
     pub fn check(&self) {
         let paths = &self.inner.paths;
-        let mut why: Vec<&'static str> = Vec::new();
-        let answered = match (&self.inner.check_with, &self.inner.run) {
-            (Some(check), _) => check(&script_of(paths), &paths.home, &mut why),
-            (None, None) => Ok(run_check(
-                &script_of(paths),
-                &paths.home,
-                CHECK_SECONDS,
-                &mut why,
-            )),
-            (None, Some(run)) => run(&script_of(paths), &paths.home),
-        };
-        let (found, word_said, line) = match answered {
-            Ok(answered) => {
+        // The reference's `try` spans the check and what is read of it; a panic there is its `except Exception` arm
+        // (D15), so `running` is cleared below whatever happened.
+        let ended = catch(|| {
+            let mut why: Vec<&'static str> = Vec::new();
+            let answered = match (&self.inner.check_with, &self.inner.run) {
+                (Some(check), _) => check(&script_of(paths), &paths.home, &mut why),
+                (None, None) => Ok(run_check(
+                    &script_of(paths),
+                    &paths.home,
+                    CHECK_SECONDS,
+                    &mut why,
+                )),
+                (None, Some(run)) => run(&script_of(paths), &paths.home),
+            };
+            answered.map(|answered| {
                 let found = answered
                     .as_ref()
                     .and_then(|(code, printed)| offer(code, printed));
@@ -795,8 +699,11 @@ impl IdleUpdateCheck {
                 };
                 let line = said(&answered, why.first().copied());
                 (found, word_said, line)
-            }
-            Err(_) => (
+            })
+        });
+        let (found, word_said, line) = match ended {
+            Ok(Ok(ended)) => ended,
+            Ok(Err(_)) | Err(_) => (
                 None,
                 "unanswered",
                 format!("{LOG_PREFIX}could not check: {}", english("failed")),
@@ -819,11 +726,12 @@ impl IdleUpdateCheck {
             let mut held = lock(&self.inner.held);
             (held.said.take(), held.found.take(), held.line.take())
         };
+        // Each `except Exception: pass`, a panic too (D15).
         if let Some(line) = line {
-            let _ = (self.inner.log)(&line);
+            let _ = catch(|| (self.inner.log)(&line));
         }
         if let Some(said_word) = said_word {
-            let _ = bound.with(|scoped| scoped.count(&word(said_word)));
+            let _ = catch(|| bound.with(|scoped| scoped.count(&word(said_word))));
         }
         if said_word == Some("offered") {
             if let Some(found) = found {
@@ -928,9 +836,10 @@ fn busy(view: &dyn View) -> bool {
         .chain(OBSERVING)
         .copied()
         .collect();
-    match view.records_in(&wanted) {
-        Ok(rows) => !rows.is_empty(),
-        Err(_) => true,
+    // `except Exception: return True` - a panic too (D15).
+    match catch(|| view.records_in(&wanted)) {
+        Ok(Ok(rows)) => !rows.is_empty(),
+        _ => true,
     }
 }
 

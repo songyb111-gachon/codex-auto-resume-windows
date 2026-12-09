@@ -24,12 +24,23 @@ use crate::system::object;
 use crate::transport::Backend;
 use crate::usage::parse_usage;
 
+mod helper;
+mod oversize;
+mod reader;
+pub use helper::*;
+pub use oversize::*;
+pub use reader::*;
+
 /// The only App Server methods the finite helper may call.
 pub const PROTOCOL_METHODS: [&str; 3] = [
     "initialize",
     "account/rateLimits/read",
     "thread/queue/delete",
 ];
+/// NU11 (NU11-13-DESIGN 1.3): the one method of A2's second way. It is NOT a member of [`PROTOCOL_METHODS`] - the
+/// generic `call("thread/queue/add")` stays `protocol_method_not_allowed` - and is written only by
+/// [`Helper::queue_add`], the typed add core's send makes inside its launch guard.
+pub const ROUTE_METHODS: [&str; 1] = ["thread/queue/add"];
 pub const METHOD_UNKNOWN: &str = "protocol_method_unknown";
 pub const REFUSED: &str = "protocol_request_refused";
 /// The codes that mean Codex answered, and not in a way this version knows.
@@ -168,354 +179,6 @@ pub fn last_result(method: &str, results: Option<&Results>) -> Option<String> {
     own.map(|own| own.0)
 }
 
-// ------------------------------------------------------------------------------------------------ reading lines
-/// A text-mode pipe as Python reads one: UTF-8 with replacement, `\r\n` and `\r` read as `\n`.
-pub struct TextReader<R: Read> {
-    inner: BufReader<R>,
-    pending: Option<char>,
-}
-
-impl<R: Read> TextReader<R> {
-    pub fn new(inner: R) -> TextReader<R> {
-        TextReader {
-            inner: BufReader::new(inner),
-            pending: None,
-        }
-    }
-
-    fn peek_byte(&mut self) -> std::io::Result<Option<u8>> {
-        Ok(self.inner.fill_buf()?.first().copied())
-    }
-
-    /// One character, decoded with replacement (a maximal invalid subpart is one U+FFFD).
-    fn decoded(&mut self) -> std::io::Result<Option<char>> {
-        let Some(lead) = self.peek_byte()? else {
-            return Ok(None);
-        };
-        self.inner.consume(1);
-        let (need, low, high): (usize, u8, u8) = match lead {
-            0x00..=0x7F => return Ok(Some(char::from(lead))),
-            0xC2..=0xDF => (1, 0x80, 0xBF),
-            0xE0 => (2, 0xA0, 0xBF),
-            0xE1..=0xEC | 0xEE..=0xEF => (2, 0x80, 0xBF),
-            0xED => (2, 0x80, 0x9F),
-            0xF0 => (3, 0x90, 0xBF),
-            0xF1..=0xF3 => (3, 0x80, 0xBF),
-            0xF4 => (3, 0x80, 0x8F),
-            _ => return Ok(Some('\u{FFFD}')),
-        };
-        let mut value = u32::from(lead) & (0x7F >> (need + 1));
-        for index in 0..need {
-            let (lo, hi) = if index == 0 {
-                (low, high)
-            } else {
-                (0x80, 0xBF)
-            };
-            match self.peek_byte()? {
-                Some(byte) if (lo..=hi).contains(&byte) => {
-                    self.inner.consume(1);
-                    value = (value << 6) | (u32::from(byte) & 0x3F);
-                }
-                _ => return Ok(Some('\u{FFFD}')),
-            }
-        }
-        Ok(Some(char::from_u32(value).unwrap_or('\u{FFFD}')))
-    }
-
-    /// One character with universal newlines.
-    fn next_char(&mut self) -> std::io::Result<Option<char>> {
-        let found = match self.pending.take() {
-            Some(c) => Some(c),
-            None => self.decoded()?,
-        };
-        if found == Some('\r') {
-            match self.decoded()? {
-                Some('\n') | None => {}
-                Some(other) => self.pending = Some(other),
-            }
-            return Ok(Some('\n'));
-        }
-        Ok(found)
-    }
-
-    /// `readline(limit)`: up to `limit` characters, ending at a newline it keeps.
-    pub fn readline(&mut self, limit: usize) -> std::io::Result<Vec<char>> {
-        let mut line = Vec::new();
-        while line.len() < limit {
-            match self.next_char()? {
-                Some(c) => {
-                    line.push(c);
-                    if c == '\n' {
-                        break;
-                    }
-                }
-                None => break,
-            }
-        }
-        Ok(line)
-    }
-}
-
-/// What `next_message` reads.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Message {
-    /// The stream ended.
-    End,
-    /// A line that is no message this client reads.
-    Skipped,
-    /// A message: a JSON object.
-    Value(Map),
-    /// A line nested past what the reader takes: the reference's RecursionError, which ends its reader thread.
-    TooDeep,
-}
-
-fn text_of(chars: &[char]) -> String {
-    chars.iter().collect()
-}
-
-/// `next_message(stream)`: the next message on a Codex server's stdout. `log` hears the line the reference's logger
-/// is told for a line it drops.
-pub fn next_message<R: Read>(
-    stream: &mut TextReader<R>,
-    log: &mut dyn FnMut(&str),
-) -> std::io::Result<Message> {
-    let line = stream.readline(LINE_LIMIT + 1)?;
-    if line.is_empty() {
-        return Ok(Message::End);
-    }
-    if line.last() == Some(&'\n') || line.len() <= LINE_LIMIT {
-        return Ok(match loads(&text_of(&line)) {
-            Ok(Value::Object(map)) => Message::Value(map),
-            Ok(_) | Err(LoadsError::Value | LoadsError::IntTooLong) => Message::Skipped,
-            Err(LoadsError::Recursion) => Message::TooDeep,
-        });
-    }
-    let head: Vec<char> = line[..KEPT].to_vec();
-    let mut tail: Vec<char> = line[line.len() - KEPT..].to_vec();
-    let mut size = line.len();
-    loop {
-        let piece = stream.readline(LINE_LIMIT)?;
-        if piece.is_empty() {
-            break;
-        }
-        size += piece.len();
-        if piece.len() >= KEPT {
-            tail = piece[piece.len() - KEPT..].to_vec();
-        } else {
-            tail.extend_from_slice(&piece);
-            let extra = tail.len().saturating_sub(KEPT);
-            tail.drain(..extra);
-        }
-        if piece.last() == Some(&'\n') {
-            break;
-        }
-    }
-    Ok(oversize(&head, &tail, size, log))
-}
-
-fn skip_space(text: &[char], mut at: usize) -> usize {
-    while text.get(at).is_some_and(|c| is_space(*c)) {
-        at += 1;
-    }
-    at
-}
-
-/// `_members(head)`: the top-level members of the JSON object `head` begins, and the key whose value runs past it.
-pub fn members(head: &[char]) -> (Map, Option<Str>) {
-    let mut seen = Map::new();
-    let mut position = skip_space(head, 0);
-    if head.get(position) != Some(&'{') {
-        return (seen, None);
-    }
-    position = skip_space(head, position + 1);
-    while position < head.len() {
-        let Ok((key, after)) = raw_decode(head, position) else {
-            return (seen, None);
-        };
-        position = skip_space(head, after);
-        let Value::Str(key) = key else {
-            return (seen, None);
-        };
-        if head.get(position) != Some(&':') {
-            return (seen, None);
-        }
-        position = skip_space(head, position + 1);
-        let Ok((value, after)) = raw_decode(head, position) else {
-            return (seen, Some(key));
-        };
-        position = skip_space(head, after);
-        if position >= head.len() {
-            return (seen, Some(key));
-        }
-        seen.insert(key, value);
-        if head.get(position) != Some(&',') {
-            return (seen, None);
-        }
-        position = skip_space(head, position + 1);
-    }
-    (seen, None)
-}
-
-fn is_digit(c: char) -> bool {
-    decimal_value(c).is_some()
-}
-
-/// `_LAST_ID.search(tail)`: `"id"\s*:\s*(-?\d+|"(?:[^"\\]|\\.)*")\s*\}\s*$`, the id's text.
-fn last_id(tail: &[char]) -> Option<String> {
-    let word: Vec<char> = "\"id\"".chars().collect();
-    for start in 0..tail.len() {
-        if !tail[start..].starts_with(&word) {
-            continue;
-        }
-        let mut at = skip_space(tail, start + word.len());
-        if tail.get(at) != Some(&':') {
-            continue;
-        }
-        at = skip_space(tail, at + 1);
-        let begin = at;
-        if tail.get(at) == Some(&'"') {
-            at += 1;
-            let mut closed = false;
-            while let Some(c) = tail.get(at) {
-                match c {
-                    '"' => {
-                        at += 1;
-                        closed = true;
-                        break;
-                    }
-                    '\\' => {
-                        if tail.get(at + 1).is_none_or(|next| *next == '\n') {
-                            break;
-                        }
-                        at += 2;
-                    }
-                    _ => at += 1,
-                }
-            }
-            if !closed {
-                continue;
-            }
-        } else {
-            if tail.get(at) == Some(&'-') {
-                at += 1;
-            }
-            let digits = at;
-            while tail.get(at).is_some_and(|c| is_digit(*c)) {
-                at += 1;
-            }
-            if at == digits {
-                continue;
-            }
-        }
-        let group = text_of(&tail[begin..at]);
-        let after = skip_space(tail, at);
-        if tail.get(after) != Some(&'}') {
-            continue;
-        }
-        if skip_space(tail, after + 1) == tail.len() {
-            return Some(group);
-        }
-    }
-    None
-}
-
-/// `_ERROR_CODE.match(head)`: `\{\s*"error"\s*:\s*\{\s*"code"\s*:\s*(-?\d+)\s*[,}]`, the code as `int()` reads it.
-fn error_code(head: &[char]) -> Option<Value> {
-    let expect = |at: usize, word: &str| -> Option<usize> {
-        let chars: Vec<char> = word.chars().collect();
-        head[at.min(head.len())..]
-            .starts_with(&chars)
-            .then_some(at + chars.len())
-    };
-    let mut at = expect(0, "{")?;
-    at = expect(skip_space(head, at), "\"error\"")?;
-    at = expect(skip_space(head, at), ":")?;
-    at = expect(skip_space(head, at), "{")?;
-    at = expect(skip_space(head, at), "\"code\"")?;
-    at = expect(skip_space(head, at), ":")?;
-    at = skip_space(head, at);
-    let mut digits = String::new();
-    if head.get(at) == Some(&'-') {
-        digits.push('-');
-        at += 1;
-    }
-    let start = at;
-    while let Some(value) = head.get(at).and_then(|c| decimal_value(*c)) {
-        digits.push(char::from_digit(value, 10)?);
-        at += 1;
-    }
-    if at == start {
-        return None;
-    }
-    at = skip_space(head, at);
-    matches!(head.get(at), Some(',' | '}'))
-        .then(|| Int::parse(&digits).map(Value::Int).unwrap_or(Value::Null))
-}
-
-fn megabytes(size: usize) -> usize {
-    size.div_ceil(LINE_LIMIT)
-}
-
-/// `_oversize(head, tail, size)`: what an oversize line is, from its head and its tail alone.
-pub fn oversize(head: &[char], tail: &[char], size: usize, log: &mut dyn FnMut(&str)) -> Message {
-    let (seen, cut) = members(head);
-    let method = seen.get("method");
-    let mut ident = seen.get("id").cloned().unwrap_or(Value::Null);
-    if let Some(Value::Str(method)) = method {
-        if seen.contains_key("id") && matches!(ident, Value::Int(_) | Value::Str(_)) {
-            let mut out = Map::new();
-            out.insert(Str::from("id"), ident);
-            out.insert(Str::from("method"), Value::Str(method.clone()));
-            return Message::Value(out);
-        }
-        let shown: Vec<u32> = method.code_points().take(80).collect();
-        let shown = Str::from_code_points(shown).unwrap_or_default();
-        log(&format!(
-            "a notification of {} MB was not read: {}",
-            megabytes(size),
-            car_machine::pytext::py_str(&Value::Str(shown))
-        ));
-        return Message::Skipped;
-    }
-    let mut kind = cut
-        .as_ref()
-        .and_then(Str::as_str)
-        .filter(|word| ["result", "error"].contains(word))
-        .map(str::to_owned);
-    if kind.is_none() {
-        kind = ["result", "error"]
-            .iter()
-            .find(|key| seen.contains_key(**key))
-            .map(|key| (*key).to_owned());
-    }
-    if kind.is_some()
-        && !seen.contains_key("id")
-        && let Some(found) = last_id(tail)
-    {
-        ident = loads(&found).unwrap_or(Value::Null);
-    }
-    if let Some(kind) = kind
-        && matches!(ident, Value::Int(_) | Value::Str(_))
-    {
-        let mut payload = Map::new();
-        payload.insert(Str::from(OVERSIZE), Value::Bool(true));
-        if kind == "error"
-            && let Some(code) = error_code(head)
-        {
-            payload.insert(Str::from("code"), code);
-        }
-        let mut out = Map::new();
-        out.insert(Str::from("id"), ident);
-        out.insert(Str::from(kind.as_str()), Value::Object(payload));
-        return Message::Value(out);
-    }
-    log(&format!(
-        "a line of {} MB was not read: unknown",
-        megabytes(size)
-    ));
-    Message::Skipped
-}
-
 // ------------------------------------------------------------------------------------------------ the helper
 /// What a protocol session writes to: the helper's input, shared by the caller and the reader.
 type Input = Arc<Mutex<Option<ChildStdin>>>;
@@ -569,65 +232,6 @@ fn write_line(input: &Input, payload: &Value) -> Result<()> {
 
 /// Lines the reader's logger was told, for whoever asks (the reference logs them at INFO).
 pub static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
-/// The helper's stdout as the reader thread reads it, with the reference's `process.stdout.close()`: once `closed`
-/// is set, the read in progress ends as it would and the next one fails (`ValueError: I/O operation on closed
-/// file`), so the reader returns, as Python's buffered reader lets a close in only between two reads.
-struct Closable {
-    inner: std::process::ChildStdout,
-    closed: Arc<AtomicBool>,
-}
-
-impl Read for Closable {
-    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        if self.closed.load(Ordering::SeqCst) {
-            return Err(std::io::Error::other("I/O operation on closed file"));
-        }
-        self.inner.read(buffer)
-    }
-}
-
-fn reader(stdout: Closable, input: Input, answers: SyncSender<Map>) {
-    let mut stream = TextReader::new(stdout);
-    let mut log = |line: &str| {
-        SAID.lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .push(line.to_owned());
-    };
-    loop {
-        let message = match next_message(&mut stream, &mut log) {
-            Ok(message) => message,
-            Err(_) => return,
-        };
-        let value = match message {
-            Message::End | Message::TooDeep => return,
-            Message::Skipped => continue,
-            Message::Value(value) => value,
-        };
-        if value.contains_key("id") && value.contains_key("method") {
-            let refusal = object(vec![
-                ("id", value["id"].clone()),
-                (
-                    "error",
-                    object(vec![
-                        ("code", Value::from(-32601)),
-                        ("message", Value::from("Client requests unsupported")),
-                    ]),
-                ),
-            ]);
-            if write_line(&input, &refusal).is_err() {
-                return;
-            }
-        } else if value.contains_key("id")
-            && (value.contains_key("result") || value.contains_key("error"))
-        {
-            match answers.try_send(value) {
-                Ok(()) => {}
-                Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) => return,
-            }
-        }
-    }
-}
 
 /// `Protocol`: a finite separate stdio server that reads the usage or deletes one owned queue item.
 pub struct Protocol<'a> {
@@ -697,9 +301,7 @@ impl<'a> Protocol<'a> {
                 inner: stdout,
                 closed: Arc::clone(&self.closed),
             };
-            self.reader = Some(car_machine::stack::spawn_deep(move || {
-                reader(stdout, input, send)
-            }));
+            self.reader = Some(spawn_reader(stdout, input, send));
         }
         let version = self.backend.product_version.clone();
         let params = object(vec![
@@ -849,29 +451,46 @@ impl<'a> Protocol<'a> {
     /// close its stdout: the close waits for the read in progress (a process the helper started can hold the pipe
     /// open after the helper ended), the next read fails, and the reader thread is joined - none is left running.
     pub fn close(&mut self) {
-        let Some(mut process) = self.process.take() else {
-            return;
-        };
-        drop(
-            self.input
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .take(),
+        shut(
+            &mut self.process,
+            &self.input,
+            &mut self.reader,
+            &self.closed,
+            &mut self.answers,
         );
-        if !wait(&mut process, EXIT_SECONDS) {
-            let _ = process.kill(); // only our own finite helper
-            wait(&mut process, EXIT_SECONDS);
-        }
-        if let Some(reader) = self.reader.take() {
-            let until = Instant::now() + Duration::from_secs_f64(JOIN_SECONDS);
-            while !reader.is_finished() && Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            self.closed.store(true, Ordering::SeqCst);
-            let _ = reader.join();
-        }
-        self.answers = None;
     }
+}
+
+/// `__exit__`'s steps on a helper's parts (a [`Protocol`]'s or a [`Helper`]'s).
+fn shut(
+    process: &mut Option<Child>,
+    input: &Input,
+    reader: &mut Option<std::thread::JoinHandle<()>>,
+    closed: &AtomicBool,
+    answers: &mut Option<Receiver<Map>>,
+) {
+    let Some(mut process) = process.take() else {
+        return;
+    };
+    drop(
+        input
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take(),
+    );
+    if !wait(&mut process, EXIT_SECONDS) {
+        let _ = process.kill(); // only our own finite helper
+        wait(&mut process, EXIT_SECONDS);
+    }
+    if let Some(reader) = reader.take() {
+        let until = Instant::now() + Duration::from_secs_f64(JOIN_SECONDS);
+        while !reader.is_finished() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        closed.store(true, Ordering::SeqCst);
+        let _ = reader.join();
+    }
+    *answers = None;
 }
 
 impl Drop for Protocol<'_> {
@@ -899,6 +518,25 @@ fn wait(process: &mut Child, seconds: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D15: a reader whose stream panics ends as a reader at the stream's end does - its sender dropped, so a call
+    /// meets the closed stream - and its thread joins clean.
+    #[test]
+    fn a_reader_whose_stream_panics_ends_as_a_closed_stream() {
+        struct Panicking;
+        impl Read for Panicking {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                panic!("IndexError: a line that fails")
+            }
+        }
+        let (send, receive) = sync_channel(RESPONSES);
+        let reader = spawn_reader(Panicking, Arc::new(Mutex::new(None)), send);
+        assert!(matches!(
+            receive.recv_timeout(Duration::from_secs(10)),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+        ));
+        assert!(reader.join().is_ok(), "the reader's panic was not caught");
+    }
 
     /// F6 (AUDIT-v0628): a call whose reader has ended - the helper exited, or sent a line nested too deep - answers
     /// `protocol_unavailable` at once. v0.6.26 (and this port until now) waited the whole 25 s for an answer that could

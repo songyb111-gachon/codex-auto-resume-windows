@@ -82,7 +82,7 @@ namespace CodexAutoResume
             FlowLayoutPanel buttons = ButtonRow();
             buttons.FlowDirection = FlowDirection.RightToLeft;
             buttons.Padding = Pad(12, 8, 12, 12);
-            // v0.6.24-beta.2: no Close (the owner, 2026-11-16): nothing here is answered - the title row's X closes it, and
+            // v0.6.24-beta.2: no Close (the maintainer, 2026-11-16): nothing here is answered - the title row's X closes it, and
             // Escape does (SoftDialog).
             Button copy = MakeButton(S("ownreport.copy", "Copy report"), true, null);
             Button again = MakeButton(S("ownreport.again", "Write again"), false, null);

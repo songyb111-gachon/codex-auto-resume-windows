@@ -1,6 +1,6 @@
 r"""v0.6.23, the second round of the design and motion audit (plans/v0624-audit/audit-design-motion.md, F6-F13).
 
-The owner's standing rule for the design: one design everywhere, the panel's; every control's press and change of state
+The maintainer's standing rule for the design: one design everywhere, the panel's; every control's press and change of state
 has a motion, smooth, through the shared pieces; lists stay flat hairline rows. What this round closed:
 
 * F6  - choosing a page changes only the weight its tab's name is drawn in: no tab in the strip moves.

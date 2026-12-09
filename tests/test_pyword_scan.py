@@ -1,6 +1,6 @@
 """No word a person reads from the Rust build names a Python it does not have, but the ones rust/PYWORD-AUDIT.md lists.
 
-Owner 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서". From v0.6.27 the
+Maintainer 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서". From v0.6.27 the
 product is the Rust core (codex-auto-resume.exe, car_core.dll), the C# host CodexAutoResume.exe and Settings, and the
 setup, link and MCP launchers; runtime\\python.exe and pythonw.exe are car-legacy's stand-ins. Seat pyword's audit
 (rust/PYWORD-AUDIT.md) classed every hit: (A) true as it stands, (B) unreachable in the Rust build, (C) reachable and
@@ -38,13 +38,13 @@ STANDARD_KEYS = {
     "msg.toast_python_returned_line": "B: python_choice's notice (D8, Q1 (a): registered, never raised)",
 }
 # The one key whose reference sentence (v0.6.26's, kept byte for byte in src/) names Python while the Rust build's copy does
-# not (nopy, owner 2026-12-06 "응"): src/ is the reference and is never edited; what ships is car-words' copy, which is NOT
+# not (nopy, maintainer 2026-12-06 "응"): src/ is the reference and is never edited; what ships is car-words' copy, which is NOT
 # allowed to name Python - a "Python" there fails the scan.
 REFERENCE_ONLY_KEYS = {
     "msg.not_installed_hint": "the tag's sentence, 'no Python', kept in src/ as the reference; the Rust copy drops it (nopy)",
 }
 # python_choice's words (D8, Q1 (a): its definition stays, hidden and waiting, never deleted). rust/PYWORD-AUDIT.md
-# names what holds them back in the Rust build and what is the owner's.
+# names what holds them back in the Rust build and what is the maintainer's.
 PYTHON_CHOICE = re.compile(r"^(name\.python_choice|statement\.python_choice\.\w+|page\.python\.[\w.]+|"
                            r"page\.confirm\.python_(use|back)|page\.refused\.python_busy)$")
 
@@ -194,13 +194,9 @@ class CatalogScanTests(unittest.TestCase):
     def test_the_rust_words_are_the_pythons_copies_but_for_the_hint_without_python(self):
         """car-words' catalogs are copies of the standard ones (tests/rustdiff/diffs_leaves_words.py) in everything but
         two kinds of key. `msg.not_installed_hint` says the same without its Python clause (nopy:
-        tests/rustdiff/gen_catalogs.py NOPY, the intended entry nopy-not-installed-hint). A beta's TRANSLATED word
-        (car-words src/beta.rs): the Python's catalogs carry it and car-words' stay the tag's, so it is left out here once
-        and must be in every Python catalog (test_gui_power_turned_off holds its words to beta.rs's)."""
-        beta = (ROOT / "rust" / "crates" / "car-words" / "src" / "beta.rs").read_text(encoding="utf-8")
-        block = beta[beta.index("pub const TRANSLATED"):]
-        translated = set(re.findall(r'^\s*key: "([^"]+)",', block[:block.index("\n];")], re.M))
-        self.assertTrue(translated, "beta.rs names no TRANSLATED key")
+        tests/rustdiff/gen_catalogs.py NOPY, the intended entry nopy-not-installed-hint). The betas' words that car-words'
+        beta.rs held are keys of both since seat catjson, so nothing else is left out (tests/test_catalog_copies.py holds
+        the two equal in order too)."""
         found = catalogs()
         for locale, catalog in found["src/codex_auto_resume/locales"].items():
             with self.subTest(locale):
@@ -208,9 +204,7 @@ class CatalogScanTests(unittest.TestCase):
                 for key in REFERENCE_ONLY_KEYS:
                     self.assertNotEqual(copy.pop(key), catalog[key], "the copy still says what the tag says")
                     self.assertTrue(catalog[key])
-                self.assertLessEqual(translated, set(catalog))
-                rest = {key: value for key, value in catalog.items()
-                        if key not in translated and key not in REFERENCE_ONLY_KEYS}
+                rest = {key: value for key, value in catalog.items() if key not in REFERENCE_ONLY_KEYS}
                 self.assertEqual(rest, copy)
 
     def test_the_rust_hint_names_no_python_in_any_language_and_is_the_generators(self):

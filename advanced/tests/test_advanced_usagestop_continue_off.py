@@ -1,11 +1,11 @@
-"""review4 V4 (= matrix5 M2), the owner's answer of 2026-11-23: with Continue after the reset off, a stopped conversation
+"""review4 V4 (= matrix5 M2), the maintainer's answer of 2026-11-23: with Continue after the reset off, a stopped conversation
 that has a reset message still gets one turn after the reset - the stop's own, carrying the message - and core never
 queues the message into the paused queue. Without a message nothing goes, as before.
 
 The stop kept no continuation with Continue after the reset off, so reset_message had no stop's turn to leave the message
 to, and core queued it into the queue the stop paused, where it sat until the person pressed Resume. Now the stop keeps
 its turn either way; with the choice off the turn starts only to carry a message - one due at the reset, or (the
-coordinator's call, after the owner's answer) one falling due later while the paused queue still holds because no turn
+coordinator's call, after the maintainer's answer) one falling due later while the paused queue still holds because no turn
 went - and the person's Resume ends it.
 
     CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_continue_off

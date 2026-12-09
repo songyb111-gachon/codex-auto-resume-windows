@@ -247,7 +247,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(self.asked, [], "the plug is asked by the launcher that stays")
 
     def test_the_log_says_how_long_each_step_of_a_chosen_start_took(self):
-        """Fails without the times (v0.6.23-beta.2): 41-48 s from the launcher to its child on the owner's PC, and nothing in
+        """Fails without the times (v0.6.23-beta.2): 41-48 s from the launcher to its child on the maintainer's PC, and nothing in
         launcher.log to say which step took them. The question, the child's start and its coming up each say when."""
         said = []
         with patch.object(self.launcher, "_note", lambda _here, text: said.append(text)), \
@@ -276,7 +276,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(order, ["child", "wait"])
 
     def test_a_watcher_under_the_chosen_python_that_crashes_is_started_again(self):
-        """X1 of the owner's logs of 2026-11-13. Fails with the start question reverted: crash restart, asked only about the
+        """X1 of the maintainer's logs of 2026-11-13. Fails with the start question reverted: crash restart, asked only about the
         runtime, answers the end DEFER and the watcher stays down, with nothing in the log."""
         self.answers = {self.launcher.PHASE_RUNTIME: self.launcher.SUPERVISE, self.launcher.PHASE_START: self.launcher.SUPERVISE,
                         self.launcher.PHASE_ENDED: [self.launcher.RESTART]}

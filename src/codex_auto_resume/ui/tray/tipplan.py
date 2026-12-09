@@ -1,6 +1,6 @@
 """Where everything on the icon's own tooltip card goes (v0.6.24): a plan, in the popup renderer's items.
 
-Hovering over the icon shows a card in the product's design instead of Windows' tooltip (the owner's option 2): the
+Hovering over the icon shows a card in the product's design instead of Windows' tooltip (the maintainer's option 2): the
 status light the popup's header has, the product's name and - in the advanced edition - its edition's chip, the state
 line with its countdown in the accent, and in the advanced edition a row per usage window, its length, a thin bar and
 the share left of it (v0.6.24 final). The same facts the tooltip has said (words.tooltip_parts), no new ones, never cut short.
@@ -15,9 +15,9 @@ from __future__ import annotations
 from ... import brand
 
 
-# The card, in device-independent pixels at 96 DPI (the mockup's Tray board; the owner's O16): as wide as its widest
+# The card, in device-independent pixels at 96 DPI (the mockup's Tray board; the maintainer's O16): as wide as its widest
 # row needs, never wider than this - a longer line wraps, and the card is then as wide as the widest line it wrapped
-# into - and padded 13 above and below, 16 at the sides. No least width: the owner, 2026-11-16, of the card with no
+# into - and padded 13 above and below, 16 at the sides. No least width: the maintainer, 2026-11-16, of the card with no
 # usage rows - "우측이 빈공간이 큰게 아쉬워" (the 280 it had left the right side wider than the left).
 TIP_MOST = 360
 TIP_PAD_Y, TIP_PAD_X = 13, 16
@@ -50,10 +50,10 @@ def tip_layout(parts, light, scale, measure, metrics=None, day=None, ink=None) -
     gaps either side of the name are spaced by (none: by the boxes). The plan is the popup's shape -
     `size`, `card`, `items`, `targets` (none: nothing on the card is pressed), `scale` - so the popup's renderer draws
     its items and its mirror turns it right to left. The card fills the window: nothing is drawn round it, as round the
-    icon's menu (the owner, 2026-11-01 and 11-02: a lift's lit edge and its pale shadow shone as a halo on a dark
+    icon's menu (the maintainer, 2026-11-01 and 11-02: a lift's lit edge and its pale shadow shone as a halo on a dark
     taskbar).
 
-    `day` (W2, the owner's pick of 2026-11-17) is a special day's look, or None: the card is then that much wider at its
+    `day` (W2, the maintainer's pick of 2026-11-17) is a special day's look, or None: the card is then that much wider at its
     outer side that the day stands there, past every word, as the popup's header has it (brand.day_band) - its ground, its
     specks, its scene as tall as the card - with the card's colour fading into it; everything else is where it is on any
     other day."""
@@ -76,7 +76,7 @@ def tip_layout(parts, light, scale, measure, metrics=None, day=None, ink=None) -
         chip_pad = px(brand.LAYOUT["chip_pad_x"])
         chip_w = chip_text_w + 2 * chip_pad
         chip_h = max(px(brand.LAYOUT["chip_height"]), chip_text_h)
-    # v0.6.24 final (the owner, 2026-11-18, of the card's first row: "여기도 정렬이 안 맞아보여"): aligned by what the eye
+    # v0.6.24 final (the maintainer, 2026-11-18, of the card's first row: "여기도 정렬이 안 맞아보여"): aligned by what the eye
     # sees, not by boxes. The name starts a small gap after the light's own edge - not after the box it stands in, which
     # left 2.5 px more there than between the name and the chip - so the two gaps read equal.
     dot = brand.STATUS_DOT["popup"] * scale

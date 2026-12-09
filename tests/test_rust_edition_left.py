@@ -3,7 +3,7 @@
 v0.6.26's uninstall notes the edition it took away, beside the state it keeps (`config\\edition-left.txt`,
 commands/install.py `_note_edition_left`: the RUNNING edition's name, text mode, so `advanced\\r\\n`), and the installer
 reads it: an advanced installation that comes back over its own advanced state is the same edition, and its choices stay
-as an update keeps them (K2, as the owner amended it on 2026-10-18); the standard edition's word, or no note, means the
+as an update keeps them (K2, as the maintainer amended it on 2026-10-18); the standard edition's word, or no note, means the
 advanced edition is entered, and the installer tells setup `--edition-from standard`, which turns every capability
 off. The Rust core wrote `standard\\r\\n` whatever edition ran, so on the advanced edition every capability would have
 started off after such a reinstall.

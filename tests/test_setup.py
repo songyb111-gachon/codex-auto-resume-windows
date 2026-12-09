@@ -701,7 +701,7 @@ class DocsTests(unittest.TestCase):
                                   section, "where the setup program is, and since which release")
 
     def test_the_recommended_route_comes_first(self):
-        """The owner, 2026-10-02: the recommended route belongs at the top. From the v0.6.16 final (owner, 2026-10-16)
+        """The maintainer, 2026-10-02: the recommended route belongs at the top. From the v0.6.16 final (maintainer, 2026-10-16)
         it is the setup program's in the README, and the guide leads with it too (the docs review, 2026-10-22: the
         two listed different routes first); the plugin and the archive routes follow it."""
         for name, ((install, recommended), _) in _install_documents(

@@ -3,7 +3,7 @@
 Both once took `show=notify.show_content` as a default argument, bound when `notifier` was imported. A
 test that patched notify.show_content (tests/test_downgrade.py) therefore patched nothing `deliver` used,
 and the command line's cancel raised a real Windows toast under the product's identity on every run that
-included it - the "automatic recovery cancelled" toasts the owner kept seeing (2026-10-22,
+included it - the "automatic recovery cancelled" toasts the maintainer kept seeing (2026-10-22,
 plans/notif-check.md section 3). A patch of notify.show_content must mean what it says.
 
 Every test here also patches notify.show, the layer below, so that a regression is a failed assertion

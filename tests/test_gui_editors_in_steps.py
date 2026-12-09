@@ -1,4 +1,4 @@
-r"""The Settings editors are built a step a turn, never all in one (v0.6.23, the owner, 2026-11-11).
+r"""The Settings editors are built a step a turn, never all in one (v0.6.23, the maintainer, 2026-11-11).
 
 Built on the first idle turn after the window opened (BuildEditorsLater), the editors held the window's thread for
 570-1080 ms in one turn - the longest the window took after it opened: its light stood still, a hover or a click

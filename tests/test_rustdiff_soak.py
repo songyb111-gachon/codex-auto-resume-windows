@@ -7,8 +7,8 @@
   by name, and its environment keeps the guards (the real-engine switch, the scratch engine path, ProgramW6432 and
   LOCALAPPDATA inside the scratch tree);
 * the Codex stand-in (SoakWorld.cs) compiled by csc answers `--version`, `queue --help` and a request over stdio;
-* the self-check, five minutes: `soak.py --engine rust --hours 0.08` on this tree's built core, every event answered and
-  the verdict passed (skipped where there is no csc, no built `car_core.dll`, or CAR_SOAK_SELFCHECK=0).
+* the self-check, five minutes: `soak.py --engine rust --hours 0.08` on this tree's built core, every event answered,
+  no crash and no second send, and the memory "not judged" (a Rust run alone never is, by the maintainer's parity rule) (skipped where there is no csc, no built `car_core.dll`, or CAR_SOAK_SELFCHECK=0).
 
 Nothing here touches the real install, Codex home, registry or processes: every world is a scratch folder under the
 system's temporary folder, and no window is shown.
@@ -69,43 +69,127 @@ class ScriptTests(unittest.TestCase):
 
 
 class MemoryRuleTests(unittest.TestCase):
-    def test_a_flat_hour_is_flat(self):
-        verdict = soak.memory_verdict(samples(60), 3600.0)
-        self.assertTrue(verdict["flat"], verdict)
-        self.assertEqual(verdict["ratio"], 1.0)
+    """The maintainer's rule (2026-12-01): the Rust run's rise at most v0.6.26's rise on the same script + 1 MiB."""
+
+    MIB = 1 << 20
+
+    def climb(self, rise, base=20 << 20, **counts):
+        return samples(60, private=lambda m: base if m < 31 else base + rise, **counts)
+
+    def judge(self, rust, reference):
+        return soak.parity_verdict(soak.memory_verdict(rust, 3600.0),
+                                   None if reference is None else soak.memory_verdict(reference, 3600.0))
 
     def test_the_windows_of_a_day_are_its_second_and_its_last_hour(self):
         self.assertEqual(soak.windows(24 * 3600.0), (3600.0, 3600.0))
         warmup, width = soak.windows(3600.0)
         self.assertEqual((warmup, width), (300.0, 1100.0))
 
-    def test_noise_inside_the_rule_passes_and_a_leak_fails(self):
-        noisy = soak.memory_verdict(samples(60, private=lambda m: (20 << 20) + (m % 3) * (400 << 10)), 3600.0)
-        self.assertTrue(noisy["flat"], noisy)
-        leak = soak.memory_verdict(samples(60, private=lambda m: (20 << 20) + m * (200 << 10)), 3600.0)
-        self.assertFalse(leak["flat"])
-        self.assertIn("private commit rose", leak["why"])
-        self.assertGreater(leak["slope_bytes_per_day"], 0)
+    def test_a_run_alone_is_never_judged_flat(self):
+        alone = soak.memory_verdict(samples(60), 3600.0)
+        self.assertIsNone(alone["flat"])
+        self.assertEqual(alone["rise"], 0)
+        self.assertIn("not judged", alone["why"])
 
-    def test_a_climb_of_exactly_the_rule_passes_and_a_bit_more_fails(self):
-        base = 20 << 20
-        edge = int(base * (1 + soak.MEMORY_PERCENT / 100.0)) + soak.MEMORY_SLACK_BYTES
-        shape = lambda top: samples(60, private=lambda m: base if m < 31 else top)
-        self.assertTrue(soak.memory_verdict(shape(edge), 3600.0)["flat"])
-        self.assertFalse(soak.memory_verdict(shape(edge + 1), 3600.0)["flat"])
+    def test_at_parity_passes_and_a_rise_past_the_reference_plus_a_mib_fails(self):
+        reference = self.climb(3 * self.MIB, base=30 << 20)
+        self.assertTrue(self.judge(self.climb(3 * self.MIB), reference)["flat"])
+        edge = self.judge(self.climb(4 * self.MIB), reference)
+        self.assertTrue(edge["flat"], edge)
+        self.assertEqual(edge["allowed_rise"], 4 * self.MIB)
+        over = self.judge(self.climb(4 * self.MIB + 1), reference)
+        self.assertFalse(over["flat"])
+        self.assertIn("more than its rise + 1 MiB", over["why"])
 
-    def test_handles_and_threads_that_climb_fail_on_their_own(self):
-        handles = soak.memory_verdict(samples(60, handles=lambda m: 200 if m < 31 else 200 + soak.HANDLE_SLACK + 1), 3600.0)
-        threads = soak.memory_verdict(samples(60, threads=lambda m: 8 if m < 31 else 8 + soak.THREAD_SLACK + 1), 3600.0)
+    def test_a_reference_that_fell_is_floored_at_zero_so_the_room_is_never_under_a_mib(self):
+        fell = self.climb(-int(0.65 * self.MIB), base=30 << 20)
+        edge = self.judge(self.climb(self.MIB), fell)
+        self.assertEqual(edge["reference_rise"], -int(0.65 * self.MIB))
+        self.assertEqual(edge["allowed_rise"], self.MIB)
+        self.assertTrue(edge["flat"], edge)
+        self.assertFalse(self.judge(self.climb(self.MIB + 1), fell)["flat"])
+
+    def test_a_leak_fails_against_a_flat_reference_and_the_reference_s_rise_is_its_own(self):
+        leak = samples(60, private=lambda m: (20 << 20) + m * (200 << 10))
+        self.assertFalse(self.judge(leak, samples(60))["flat"])
+        # the same climb in v0.6.26 makes it parity: the rule judges the difference, not the climb
+        self.assertTrue(self.judge(leak, samples(60, private=lambda m: (30 << 20) + m * (200 << 10)))["flat"])
+
+    def test_a_missing_or_short_reference_is_not_judged_and_never_a_pass(self):
+        for reference in (None, samples(2)):
+            with self.subTest(reference=None if reference is None else len(reference)):
+                verdict = self.judge(samples(60), reference)
+                self.assertIsNone(verdict["flat"])
+                self.assertFalse(verdict["judged"])
+                self.assertIn("not judged", verdict["why"])
+                self.assertFalse(soak.memory_passes(verdict, "rust"))
+
+    def test_handles_and_threads_that_climb_fail_on_their_own_even_at_parity(self):
+        handles = self.judge(samples(60, handles=lambda m: 200 if m < 31 else 200 + soak.HANDLE_SLACK + 1), samples(60))
+        threads = self.judge(samples(60, threads=lambda m: 8 if m < 31 else 8 + soak.THREAD_SLACK + 1), samples(60))
         self.assertFalse(handles["flat"])
         self.assertIn("handles rose", handles["why"])
         self.assertFalse(threads["flat"])
         self.assertIn("threads rose", threads["why"])
 
-    def test_too_few_samples_are_not_flat(self):
-        verdict = soak.memory_verdict(samples(2), 3600.0)
+    def test_too_few_samples_in_the_rust_run_fail(self):
+        verdict = self.judge(samples(2), samples(60))
         self.assertFalse(verdict["flat"])
         self.assertIn("too few samples", verdict["why"])
+
+    def test_the_python_run_is_the_reference_and_is_not_judged(self):
+        verdict = soak.verdict_of([], self.climb(9 * self.MIB), None, 3600.0, [], engine="python")
+        self.assertTrue(verdict["passed"], verdict)
+        self.assertFalse(verdict["memory"]["judged"])
+        self.assertIn("reference run", verdict["memory"]["why"])
+
+    def report(self, rise, engine="rust", hours=1.0):
+        verdict = soak.verdict_of([], self.climb(rise), None, 3600.0, [], engine=engine)
+        return {"engine": engine, "hours": hours, "slot_seconds": 150.0, "samples": self.climb(rise), "verdict": verdict,
+                "started_utc": "x", "child_processes_seen": [], "queue": {"continuations_sent": 0, "deletes": 0}}
+
+    def test_a_finished_report_is_judged_against_the_reference_report_of_the_same_script_only(self):
+        rust = self.report(2 * self.MIB)
+        self.assertFalse(rust["verdict"]["passed"])            # alone: not judged
+        soak.apply_reference(rust, self.report(1 * self.MIB, engine="python"))
+        self.assertTrue(rust["verdict"]["passed"], rust["verdict"]["memory"])
+        self.assertIn("rise 2.00 MiB; v0.6.26's 1.00 MiB", soak.text_report(rust))
+        for other in (self.report(1 * self.MIB, engine="python", hours=2.0), self.report(1 * self.MIB, engine="rust"), None):
+            with self.subTest(other=None if other is None else (other["engine"], other["hours"])):
+                rust = soak.apply_reference(self.report(2 * self.MIB), other)
+                self.assertFalse(rust["verdict"]["passed"])
+                self.assertIsNone(rust["verdict"]["memory"]["flat"])
+                self.assertIn("memory at parity: not judged", soak.text_report(rust))
+        over = soak.apply_reference(self.report(3 * self.MIB), self.report(1 * self.MIB, engine="python"))
+        self.assertFalse(over["verdict"]["passed"])
+
+    def test_paired_starts_the_python_reference_on_the_same_script_in_its_own_world(self):
+        import argparse
+        started = []
+
+        class Fake:
+            def __init__(self, command, **kwargs):
+                started.append((command, kwargs))
+
+        options = argparse.Namespace(hours=24.0, slot_seconds=150.0, sample_seconds=60.0, drain=300.0, reference=None,
+                                     work=None)
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            real = soak.subprocess.Popen
+            soak.subprocess.Popen = Fake
+            try:
+                soak.start_reference(options, Path(folder), "soak-rust-24h-x")
+            finally:
+                soak.subprocess.Popen = real
+            for _, kwargs in started:
+                kwargs["stdout"].close()
+        command, kwargs = started[0]
+        self.assertEqual(command[command.index("--engine") + 1], "python")
+        for flag, value in (("--hours", "24.0"), ("--slot-seconds", "150.0"), ("--drain", "300.0"),
+                            ("--report-name", "soak-rust-24h-x-reference")):
+            self.assertEqual(command[command.index(flag) + 1], value)
+        self.assertNotIn("--paired", command)
+        self.assertNotIn("--probe", command)
+        self.assertEqual(kwargs["creationflags"], NO_WINDOW)
 
 
 class VerdictTests(unittest.TestCase):
@@ -117,42 +201,144 @@ class VerdictTests(unittest.TestCase):
         return out
 
     def test_everything_right_passes(self):
-        verdict = soak.verdict_of(self.events(), samples(60), None, 3600.0, [])
+        verdict = soak.verdict_of(self.events(), samples(60), None, 3600.0, [], reference=samples(60))
         self.assertTrue(verdict["passed"], verdict)
         self.assertEqual(verdict["answers"]["answered"], 2)
 
     def test_a_crash_fails_whatever_else_is_right(self):
-        verdict = soak.verdict_of(self.events(), samples(60), {"at_seconds": 9.0, "exit_code": -1073741819}, 3600.0, [])
+        verdict = soak.verdict_of(self.events(), samples(60), {"at_seconds": 9.0, "exit_code": -1073741819}, 3600.0, [],
+                                 reference=samples(60))
         self.assertFalse(verdict["passed"])
         self.assertFalse(verdict["no_crash"])
 
     def test_an_event_without_its_answer_fails_and_is_named(self):
-        verdict = soak.verdict_of(self.events(answered=False), samples(60), None, 3600.0, [])
+        verdict = soak.verdict_of(self.events(answered=False), samples(60), None, 3600.0, [], reference=samples(60))
         self.assertFalse(verdict["passed"])
         self.assertEqual([entry["kind"] for entry in verdict["answers"]["failed"]], ["usage_limit", "wake"])
 
     def test_an_event_that_failed_its_check_fails_even_with_a_time(self):
         events = self.events()
         events[0].failed = "2 continuations were sent for one failure"
-        verdict = soak.verdict_of(events, samples(60), None, 3600.0, [])
+        verdict = soak.verdict_of(events, samples(60), None, 3600.0, [], reference=samples(60))
         self.assertFalse(verdict["passed"])
         self.assertEqual(verdict["answers"]["answered"], 1)
 
     def test_a_duplicate_send_fails(self):
-        self.assertFalse(soak.verdict_of(self.events(), samples(60), None, 3600.0, [0])["passed"])
+        self.assertFalse(soak.verdict_of(self.events(), samples(60), None, 3600.0, [0], reference=samples(60))["passed"])
 
     def test_a_leak_fails(self):
         leak = samples(60, private=lambda m: (20 << 20) + m * (300 << 10))
-        self.assertFalse(soak.verdict_of(self.events(), leak, None, 3600.0, [])["passed"])
+        self.assertFalse(soak.verdict_of(self.events(), leak, None, 3600.0, [], reference=samples(60))["passed"])
 
     def test_the_text_report_says_the_verdict_and_names_the_rule(self):
-        verdict = soak.verdict_of(self.events(), samples(60), None, 3600.0, [])
+        verdict = soak.verdict_of(self.events(), samples(60), None, 3600.0, [], reference=samples(60))
         report = {"engine": "rust", "hours": 1.0, "verdict": verdict, "samples": samples(60), "child_processes_seen": [],
                   "queue": {"continuations_sent": 3, "deletes": 0}}
         text = soak.text_report(report)
         self.assertIn("PASSED", text)
         self.assertIn("rule:", text)
         self.assertIn("events answered: 2 of 2", text)
+
+
+class ProbeTests(unittest.TestCase):
+    """--probe (seat soakmem): the watcher's CAR_SOAK_PROBE file read back, and the guards every world's watcher gets."""
+
+    def line(self, t, rust, sizes, heaps=((10 << 20, 12 << 20, 16 << 20), (1 << 20, 2 << 20, 4 << 20))):
+        return json.dumps({"t": t, "private": 20 << 20, "rust_live": rust, "rust_blocks": 100, "rust_allocations": 1000,
+                           "sqlite_used": 3 << 20, "sqlite_high": 4 << 20, "store_cache": 1 << 20,
+                           "heaps": [list(each) for each in heaps], "sizes": sizes})
+
+    def test_the_summary_reads_the_first_and_last_line_and_names_what_changed(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            path = Path(folder) / "soak-rust-1h-probe.jsonl"
+            path.write_text("\n".join([self.line(0.0, 5 << 20, {"told": 1, "announced": 4}), "{damaged",
+                                       self.line(60.0, 7 << 20, {"told": 9, "announced": 4})]) + "\n", encoding="utf-8")
+            summary = soak.probe_summary(path)
+        self.assertEqual(summary["file"], "soak-rust-1h-probe.jsonl")
+        self.assertEqual(summary["lines"], 2)
+        self.assertEqual(summary["first"]["rust_live"], 5 << 20)
+        self.assertEqual(summary["last"]["rust_live"], 7 << 20)
+        self.assertEqual(summary["last"]["process_heap_committed"], 12 << 20)
+        self.assertEqual(summary["last"]["heaps_committed"], 14 << 20)
+        self.assertEqual(summary["sizes_changed"], {"told": [1, 9]})
+
+    def test_the_host_lines_are_read_apart_and_summarised(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            path = Path(folder) / "p.jsonl"
+            host = lambda t, before, after, gen2: json.dumps({"host": {"t": t, "managed_before": before,
+                                                                       "managed_after": after, "gen0": 9, "gen1": 3,
+                                                                       "gen2": gen2}})
+            path.write_text("\n".join([self.line(0.0, 5 << 20, {}), host(30.0, 3 << 20, 1 << 20, 0),
+                                       self.line(60.0, 6 << 20, {}), host(60.0, 4 << 20, 1 << 20, 2)]) + "\n",
+                            encoding="utf-8")
+            summary = soak.probe_summary(path)
+        self.assertEqual(summary["lines"], 2)
+        self.assertEqual(summary["last"]["rust_live"], 6 << 20)
+        self.assertEqual(summary["host"]["lines"], 2)
+        self.assertEqual(summary["host"]["managed_after_max"], 1 << 20)
+        self.assertEqual(summary["host"]["freed_by_collection_median"], (2.5 * (1 << 20)))
+        verdict = soak.verdict_of([], samples(60), None, 3600.0, [])
+        report = {"engine": "rust", "hours": 1.0, "verdict": verdict, "samples": samples(60), "child_processes_seen": [],
+                  "queue": {"continuations_sent": 0, "deletes": 0}, "probe": summary}
+        self.assertIn("host probe: 2 lines", soak.text_report(report))
+
+    @unittest.skipUnless(soak.CSC.is_file(), "needs the in-box C# compiler")
+    def test_the_shipped_host_carries_no_host_probe_and_the_probe_host_does(self):
+        """HostMain.cs HostSoakProbe is compiled only with /define:SOAK_PROBE: make_gui.ps1 never passes it, and a host
+        built as it builds carries neither the probe's variable nor its field names (C# literals are UTF-16)."""
+        self.assertNotIn("SOAK_PROBE", (ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8"))
+        wires = [word.encode("utf-16-le") for word in ("CAR_SOAK_PROBE", "managed_after")]
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            for probe in (False, True):
+                built = Path(folder) / ("probe" if probe else "shipped")
+                built.mkdir()
+                data = soak.compile_host(built, probe=probe).read_bytes()
+                for wire in wires:
+                    with self.subTest(probe=probe, wire=wire):
+                        self.assertEqual(wire in data, probe)
+
+    def test_a_core_without_the_probe_is_said_so(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            summary = soak.probe_summary(Path(folder) / "none.jsonl")
+        self.assertEqual(summary, {"file": "none.jsonl", "lines": 0})
+        verdict = soak.verdict_of([], samples(60), None, 3600.0, [])
+        report = {"engine": "rust", "hours": 1.0, "verdict": verdict, "samples": samples(60), "child_processes_seen": [],
+                  "queue": {"continuations_sent": 0, "deletes": 0}, "probe": summary}
+        self.assertIn("probe: no line was written", soak.text_report(report))
+
+    def test_the_console_engine_runs_the_console_core_from_the_core_folder(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            base = soak.long_path(folder)
+            core = base / "core"
+            core.mkdir()
+            (core / "codex-auto-resume.exe").write_bytes(b"MZ")
+            world = soak.World(base, "rust-console", core, None)
+            world.install_console()
+            command = world.watcher_command()
+            self.assertEqual(Path(command[0]), world.home / "app" / "bin" / "codex-auto-resume.exe")
+            self.assertTrue(Path(command[0]).is_file())
+            self.assertEqual(command[1:], ["--home", str(world.home), "run"])
+            self.assertEqual(world.started, [])
+
+    def test_the_watcher_gets_the_probe_only_when_asked_and_always_the_guards(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            base = soak.long_path(folder)
+            world = soak.World(base, "rust", CORE, None)
+            saved = os.environ.get("CAR_SOAK_PROBE")
+            os.environ["CAR_SOAK_PROBE"] = str(base / "inherited.jsonl")
+            try:
+                env = world.environment()
+                self.assertNotIn("CAR_SOAK_PROBE", env)
+                world.probe = base / "asked.jsonl"
+                self.assertEqual(world.environment()["CAR_SOAK_PROBE"], str(base / "asked.jsonl"))
+            finally:
+                if saved is None:
+                    os.environ.pop("CAR_SOAK_PROBE", None)
+                else:
+                    os.environ["CAR_SOAK_PROBE"] = saved
+            for name in ("CAR_NO_REAL_ENGINE", "CAR_NO_REAL_POWER", "CAR_NO_REAL_LAUNCH"):
+                with self.subTest(name):
+                    self.assertEqual(env[name], "1")
 
 
 class CheckTests(unittest.TestCase):
@@ -345,6 +531,54 @@ class SharedWriteTests(unittest.TestCase):
             soak.write_shared(self.path, "new\n", "ascii")
         self.assertEqual(self.path.read_text(encoding="ascii"), "old\n")
 
+    def test_a_database_held_against_writers_is_waited_out_not_opened_read_only(self):
+        """The accelerated soak's end (seat soakmem): SQLite fell back to a read-only open and the driver's write failed."""
+        sqlite3 = soak.sqlite3
+        self.path = self.folder / "state_5.sqlite"
+        with sqlite3.connect(self.path) as made:
+            made.execute("CREATE TABLE threads (id TEXT)")
+        made.close()
+        release = self.hold()
+        # a plain open, as the Codex simulator's own scope makes one: opened read-only, the write is refused
+        plain = sqlite3.connect(self.path)
+        with self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
+            plain.execute("INSERT INTO threads VALUES ('a')")
+        plain.close()
+        # the soak's: still refused while the holder never lets go ...
+        with self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
+            with soak.writable_db(self.folder, "state_5.sqlite", patience=0.3) as db:
+                db.execute("INSERT INTO threads VALUES ('b')")
+        # ... and written once it does
+        import threading
+        timer = threading.Timer(0.5, release)
+        timer.start()
+        with soak.writable_db(self.folder, "state_5.sqlite", patience=10) as db:
+            db.execute("INSERT INTO threads VALUES ('c')")
+        timer.join()
+        with sqlite3.connect(self.path) as read:
+            self.assertEqual(read.execute("SELECT id FROM threads").fetchall(), [("c",)])
+        read.close()
+
+    def test_a_failed_body_writes_nothing(self):
+        sqlite3 = soak.sqlite3
+        with sqlite3.connect(self.folder / "queue_1.sqlite") as made:
+            made.execute("CREATE TABLE q (id TEXT)")
+        made.close()
+        with self.assertRaises(ValueError):
+            with soak.writable_db(self.folder, "queue_1.sqlite") as db:
+                db.execute("INSERT INTO q VALUES ('a')")
+                raise ValueError
+        with sqlite3.connect(self.folder / "queue_1.sqlite") as read:
+            self.assertEqual(read.execute("SELECT count(*) FROM q").fetchone()[0], 0)
+        read.close()
+
+    def test_the_driver_writes_codex_through_it(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            world = soak.World(soak.long_path(folder), "rust", CORE, None)
+            codex = soak.Codex(world)
+            codex.new_conversation("11111111-2222-3333-4444-555555555555")
+            self.assertIn("writable_db", codex.home._db.__code__.co_names)
+
     def test_every_file_another_process_polls_goes_through_it(self):
         text = (RUSTDIFF / "soak.py").read_text(encoding="utf-8")
         for call in ('write_shared(self.world.driver / "loaded.txt"', 'write_shared(self.world.driver / "usage.json"',
@@ -518,7 +752,13 @@ class SelfCheckTests(unittest.TestCase):
     def test_the_five_minute_self_check_passes_on_the_rust_watcher(self):
         """soak.py --engine rust --hours 0.08: the Rust watcher beside the scratch Codex for five minutes, the compact day,
         every event answered, the verdict passed. About 5.5 minutes: run it detached. Sampled every 10 s: the memory rule
-        needs three samples in each window, and the 88-second windows of a 288-second run hold one each at the default 60."""
+        needs three samples in each window, and the 88-second windows of a 288-second run hold one each at the default 60.
+
+        Since the maintainer's parity rule (seat soakmem, 6525b3267) a Rust run with no v0.6.26 run of the same script is
+        "not judged" and its verdict never passes (exit 1), so the self-check holds every other part of the verdict and
+        that the memory is not judged for exactly that reason (seat b3fix). It does not pair: five minutes is the watcher's
+        warm-up (it rose 1.2-1.3 MiB here and on CI, v0.6.26 0.01 MiB, past the rule's 1 MiB), and two worlds at once on
+        one PC left two of seven events unanswered here - the parity verdict is the 24-hour soak's (gate check 6)."""
         with tempfile.TemporaryDirectory(prefix="car-soak-selfcheck-") as folder:
             done = subprocess.run([sys.executable, "-X", "utf8", str(RUSTDIFF / "soak.py"), "--engine", "rust", "--hours",
                                    "0.08", "--sample-seconds", "10", "--drain", "60", "--report-dir", folder,
@@ -528,9 +768,16 @@ class SelfCheckTests(unittest.TestCase):
             reports = sorted(Path(folder).glob("soak-rust-*.json"))
             self.assertEqual(len(reports), 1, output[-3000:])
             report = json.loads(reports[0].read_text(encoding="utf-8"))
-            self.assertEqual(done.returncode, 0, output[-3000:])
             verdict = report["verdict"]
-            self.assertTrue(verdict["passed"], json.dumps(verdict)[:3000])
+            self.assertEqual(done.returncode, 0 if verdict["passed"] else 1, output[-3000:])
+            self.assertTrue(verdict["no_crash"], json.dumps(verdict)[:3000])
+            self.assertEqual(verdict["answers"]["failed"], [], json.dumps(verdict)[:3000])
+            self.assertEqual(verdict["answers"]["duplicate_sends"], [], json.dumps(verdict)[:3000])
+            memory = verdict["memory"]
+            self.assertIsNone(memory["flat"], memory)
+            self.assertEqual(memory["why"], "not judged: no v0.6.26 run of the same script to compare with")
+            self.assertFalse(verdict["passed"], "a Rust run alone is never passed")
+            self.assertIsNone(report["reference_run"])
             self.assertEqual(verdict["answers"]["answered"], len(report["events"]))
             self.assertEqual(verdict["left_running"], [])
             self.assertTrue(verdict["stopped_by_event"])

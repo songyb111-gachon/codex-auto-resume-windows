@@ -1,4 +1,4 @@
-"""Seat S7.2e2's ledger (P7-DESIGN 3.1, owner Q3 (c)): every `advanced/tests` file whose subject is one of this seat's
+"""Seat S7.2e2's ledger (P7-DESIGN 3.1, maintainer Q3 (c)): every `advanced/tests` file whose subject is one of this seat's
 modules, what holds that subject equal now, and what the file waits for before it runs unedited on Rust.
 
 The subjects are ported (car-adv `engine::{supervise, powertasks, wake, analytics, updatecheck, fleet, anchor}`) and

@@ -1,4 +1,4 @@
-"""Seat chainuse (v0.6.27 beta.2; issue #73, the owner's decision of 2026-12-05 "표준판도 바꾸자", both editions; STANDARDS
+"""Seat chainuse (v0.6.27 beta.2; issue #73, the maintainer's decision of 2026-12-05 "표준판도 바꾸자", both editions; STANDARDS
 A21 amended): a usage limit that ends a turn after it made progress spends no continuation of its chain.
 
 The reporter's run, on both sides (v0.6.26 on the bundled 3.14.10 behind refguard, car-engine through car-harness): one

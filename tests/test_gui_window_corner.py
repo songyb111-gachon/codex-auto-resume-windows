@@ -13,9 +13,9 @@ the corner sampled 16 x 16 per pixel, the same hairline, the same shadow (plans/
 * the region GDI makes from the rectangles is exactly the window's own pixels;
 * the fast composition (corner blocks, straight edges repeated) is the per-pixel one, pixel for pixel.
 
-And the switch (5.4): Brand.WindowSquircle is brand.WINDOW_SQUIRCLE, on from v0.6.24-beta (the owner, 2026-11-16), and
+And the switch (5.4): Brand.WindowSquircle is brand.WINDOW_SQUIRCLE, on from v0.6.24-beta (the maintainer, 2026-11-16), and
 every hook into the window's caption is behind the corner it makes; the decision table of 5.2 item 6; and the cost of making
-the companion's picture at 1500 x 1000 device px at 150 %, printed (the budget is 4 ms on the owner's PC).
+the companion's picture at 1500 x 1000 device px at 150 %, printed (the budget is 4 ms on the maintainer's PC).
 
 The live half - the companion following the window in the very message that moves it - is
 tests/test_gui_window_corner_sync.py (a window off every screen, under the GUI lock).
@@ -471,10 +471,10 @@ class StillTests(unittest.TestCase):
 
 @unittest.skipUnless(CSC.is_file(), "needs the in-box C# compiler")
 class SwitchTests(unittest.TestCase):
-    """5.4: the switch, on from v0.6.24-beta (the owner, 2026-11-16), and the decision of 5.2 item 6."""
+    """5.4: the switch, on from v0.6.24-beta (the maintainer, 2026-11-16), and the decision of 5.2 item 6."""
 
     def test_the_switch_is_brand_s_and_on(self):
-        self.assertIs(brand.WINDOW_SQUIRCLE, True, "the owner turned the window's own corner on for v0.6.24-beta")
+        self.assertIs(brand.WINDOW_SQUIRCLE, True, "the maintainer turned the window's own corner on for v0.6.24-beta")
         self.assertIn("internal const bool WindowSquircle = true;", guiscan.read("gui/Brand.cs"))
         answer = ask(["switch"])[0]
         # `wanted` is the switch and this machine (Windows 11, composition, no remote session, no High Contrast): the
@@ -508,8 +508,8 @@ class SwitchTests(unittest.TestCase):
         wanted = guiscan.member_body("WindowShape", "Wanted")
         self.assertIn("Switch && Windows11", wanted)
         self.assertIn("internal static readonly bool Switch = Brand.WindowSquircle;", guiscan.read("gui/SoftWindowShape.cs"))
-        # The Dashboard and the setup window ask (owner 2026-11-16), and from the v0.6.24 final every dialog the Dashboard
-        # opens (owner 2026-11-20: SoftDialog.BuildTitle, tests/test_gui_v0624_dialog_corner.py), each after its caption
+        # The Dashboard and the setup window ask (maintainer 2026-11-16), and from the v0.6.24 final every dialog the Dashboard
+        # opens (maintainer 2026-11-20: SoftDialog.BuildTitle, tests/test_gui_v0624_dialog_corner.py), each after its caption
         # is installed.
         askers = sorted(path.name for path in (ROOT / "gui").glob("*.cs") if ".OwnCorner()" in path.read_text(encoding="utf-8"))
         self.assertEqual(askers, ["InstallerWindow.cs", "SettingsApp.cs", "SoftChrome.cs"])
@@ -530,8 +530,8 @@ class CostTests(unittest.TestCase):
     def test_composing_at_1500_by_1000_at_150_percent(self):
         answer = ask(["bench 1500 1000 1.5 40"])[0]
         print("\n[window corner] compose 1500x1000 at 150 %%: first %.3f ms (corner pieces made), then median %.3f ms;"
-              " region %.3f ms (budget: 4 ms on the owner's PC)" % (answer["first"], answer["median"], answer["region"]))
-        # A tenfold regression guard only: the 4 ms budget is measured on the owner's PC, never judged on a busy runner.
+              " region %.3f ms (budget: 4 ms on the maintainer's PC)" % (answer["first"], answer["median"], answer["region"]))
+        # A tenfold regression guard only: the 4 ms budget is measured on the maintainer's PC, never judged on a busy runner.
         self.assertLess(answer["median"], 40.0)
 
 

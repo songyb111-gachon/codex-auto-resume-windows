@@ -72,7 +72,7 @@ PENDING_MOST = 100000
 IGNORED_EVERY = 60 * 60
 VERSION_MOST = 32
 # How long, in seconds, anything waits on one access to the folder: a file call on a share that stopped answering has no
-# timeout of its own (the owner, 2026-11-07: a network share may be the folder).
+# timeout of its own (the maintainer, 2026-11-07: a network share may be the folder).
 BOUND = 5
 
 # What a pass came to, the word the Dashboard says. Each but OK and UNSET is stamped, by its place + 1. LATE: the shared

@@ -73,7 +73,7 @@ PHASE_RUNTIME, PHASE_RUNTIME_FAILED = "runtime", "runtime_failed"
 # How long a watcher started under the chosen Python has to take its mutex: plugin_setup's WATCHER_WAIT, kept here as
 # NO_REMOTE_DEBUG is, since this file runs before any engine is found. Counted from that child's start, never from this
 # launcher's: what comes before it - the plug's question, on the bundled runtime - is no part of the chosen Python's start
-# (41 and 48 s on the owner's PC on 2026-11-11, before a child that then came up). The Dashboard's own wait for a
+# (41 and 48 s on the maintainer's PC on 2026-11-11, before a child that then came up). The Dashboard's own wait for a
 # restart it asked for, the advanced edition's own, is longer than both together.
 WATCHER_WAIT = 45.0
 # When this process started, on the clock a wait is measured by: the launcher's log says how long each step of a start
@@ -375,7 +375,7 @@ def _on_chosen(here: Path, home: Path, start_answer=None):
     whichever Python the watcher ends up under) is asked before its child starts, with its second asking and its
     unsupervised.txt where it names no supervisor, and the child's end is judged by it - RESTART where crash restart
     says so, the restart counted against its cap. Without that question crash restart never restarted a watcher under
-    the chosen Python (X1 of the owner's logs of 2026-11-13: nine supervised starts, not one restart row).
+    the chosen Python (X1 of the maintainer's logs of 2026-11-13: nine supervised starts, not one restart row).
 
     A launcher started by a program that itself runs under a chosen Python - the Dashboard's Start - starts again under
     the bundled runtime first, so whichever way the watcher is started, the process that can take a bad choice back is
@@ -390,7 +390,7 @@ def _on_chosen(here: Path, home: Path, start_answer=None):
         return None
     answer = _supervise(home, {"phase": PHASE_RUNTIME})
     # How long the question took, in the log: the one step of a start under the chosen Python this process makes before
-    # its child starts (2026-11-11: 41 and 48 s from this launcher to its child on the owner's PC, 7 s the same evening).
+    # its child starts (2026-11-11: 41 and 48 s from this launcher to its child on the maintainer's PC, 7 s the same evening).
     _note(here, "asked which Python to run the watcher under (%s since the launcher started)" % _since())
     if answer != SUPERVISE:
         return None

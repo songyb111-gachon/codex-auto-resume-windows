@@ -1,6 +1,6 @@
 # Seat pyword: every word the Rust build shows or prints that names Python
 
-The owner, 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서", and later the
+The maintainer, 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서", and later the
 same day "apng 설치 장면에 파이썬 언급이 있길래". From v0.6.27 no Python ships: the programs are the Rust core
 (`app\bin\codex-auto-resume.exe`, `car_core.dll`), the C# watcher host `CodexAutoResume.exe` and Settings
 (`CodexAutoResumeSettings.exe`), the setup, link and MCP launchers; `runtime\python.exe` and `pythonw.exe` are car-legacy's
@@ -24,7 +24,7 @@ reads, not a sentence; those are listed once per file, not per occurrence.
 
 | # | file:line | text (before) | why untrue | fix | sha |
 |---|---|---|---|---|---|
-| C1 | build/rust_install/install.ps1:2716 | `Ok 'Bundled Python is not needed any more: runtime\ keeps only the two stand-ins earlier versions start'` | printed on every install and update; a first installation never had a bundled Python, and the owner wants the log to name none | `Ok 'The program files are in place'` | b3797d0ca |
+| C1 | build/rust_install/install.ps1:2716 | `Ok 'Bundled Python is not needed any more: runtime\ keeps only the two stand-ins earlier versions start'` | printed on every install and update; a first installation never had a bundled Python, and the maintainer wants the log to name none | `Ok 'The program files are in place'` | b3797d0ca |
 | C2 | gui/InstallerFlow.cs:775, :800 (Installing 0.60, Updating 0.65) | milestones `"[ok] Bundled Python"` only | the setup window's bar would not move on C1's new line | a second milestone `"[ok] The program files are in place"` at the same place and step ("plugin"); the old one stays for an earlier version's own installer (Install another version...) | b3797d0ca |
 | C3 | build/motion/install-scenes.json:68 | `  [ok] Bundled Python ${python} (no system Python needed)` | the README's install animation showed a Python the Rust installer does not print | `  [ok] The program files are in place` | 0f3bc1a35 |
 | C4 | build/motion/install-scenes.json:16-65 | `progress: files N/333` | 333 was the Python payload's count; the standard Rust payload has 56 files (build/rust_release.py's collect_app 48 + app\bin 5 + app\mcp 1 + runtime 2) | the same 50 lines counting to 56 (`round(56*k/50)`), holds unchanged | 0f3bc1a35 |
@@ -35,13 +35,13 @@ reads, not a sentence; those are listed once per file, not per occurrence.
 | C9 | rust/crates/car-watcher/src/launcher.rs:336 (launcher.log) | "no pythonw.exe to run a supervised watcher under; running it here" | the Rust launcher's child is the host's image, not an interpreter | "no watcher program to start a supervised watcher with; running it here" | 77b85bb2b |
 | C10 | rust/crates/car-watcher/src/launcher.rs:458 (launcher.log) | "the state is newer than this engine, and there is no pythonw.exe to start the installed copy under; not starting again" | as C9 | "... there is no watcher program to start the installed copy with; not starting again" | 77b85bb2b |
 | C11 | rust/crates/car-bin/src/cli.rs:1259 (`doctor`, `status`) | "autostart : registered, but its interpreter is missing" / "its launcher is missing" | for a Rust sign-in value (`CodexAutoResume.exe --home <home> run`) the first word is the host program and the second the home folder | `autostart_missing`: for a value whose program is `CodexAutoResume.exe`, "its program" / "its home folder"; any other value (a Python version's) keeps the reference's words | 77b85bb2b |
-| C12 | car-words' copies of the standard catalogs, `msg.not_installed_hint` (22 languages; shown by car-bin setup.rs `cmd_setup` on a home with no installation) | "Nothing else is needed first: no Python, no administrator rights and no manual download." (A1: true of the Rust build, kept as it stood) | not untrue, but a leftover of the Python era; the owner, 2026-12-06 ("drop 'no Python' from the in-app not-installed hint in the 22 languages too, in beta.2?" - "응") | each language's sentence without its Python clause and with the list joiner mended ("Nothing else is needed first: no administrator rights and no manual download."); src/ keeps the tag's sentence as the reference, so `tests/rustdiff/gen_catalogs.py` (NOPY) writes the copies and the difference is the intended entry nopy-not-installed-hint | 55388e417 |
+| C12 | car-words' copies of the standard catalogs, `msg.not_installed_hint` (22 languages; shown by car-bin setup.rs `cmd_setup` on a home with no installation) | "Nothing else is needed first: no Python, no administrator rights and no manual download." (A1: true of the Rust build, kept as it stood) | not untrue, but a leftover of the Python era; the maintainer, 2026-12-06 ("drop 'no Python' from the in-app not-installed hint in the 22 languages too, in beta.2?" - "응") | each language's sentence without its Python clause and with the list joiner mended ("Nothing else is needed first: no administrator rights and no manual download."); src/ keeps the tag's sentence as the reference, so `tests/rustdiff/gen_catalogs.py` (NOPY) writes the copies and the difference is the intended entry nopy-not-installed-hint | 55388e417 |
 
 ## True as it stands (A)
 
 | # | file:line | text | why |
 |---|---|---|---|
-| A1 | (moved to C12: the owner asked for it gone, 2026-12-06) | | |
+| A1 | (moved to C12: the maintainer asked for it gone, 2026-12-06) | | |
 | A2 | standard catalogs `msg.not_installed` | "The Windows runtime is not installed yet..." | "runtime" is the installed product, not an interpreter |
 | A3 | rust/crates/car-control/src/host.rs:793 | "no pythonw.exe beside {name}: nothing is registered or started with a console interpreter, which would open a window" | `python_launcher`'s refusal, reached only where a Python version's launcher (watcher-launcher.py or auto_resume.py) stands and the host does not; that launcher is what needs pythonw.exe |
 | A4 | rust/crates/car-bin/src/cli.rs (`autostart_missing`) | "its interpreter" / "its launcher" | said only for a value that is not the Rust host's - a Python version's, where they are true (diffs_cli holds them to v0.6.26) |
@@ -70,22 +70,22 @@ P7 Q1 (a) says python_choice keeps its definition and is never offered. car-adv 
 `<home>\runtime\python.exe` as "an installation" - in the Rust build car-legacy's stand-in, always there - so the
 registry the runtime and the hook run held python_choice, `arming.listing()` listed it and the Advanced page drew its row
 ("Run on another Python version", its python.org statement). The main session ruled it a port gap against Q1 (a) and the
-owner's 2026-10-16 "hide what cannot work" (DECISIONS.md "The product's words say what is true of the Rust build (owner,
+maintainer's 2026-10-16 "hide what cannot work" (DECISIONS.md "The product's words say what is true of the Rust build (maintainer,
 2026-12-05)"). Fix: `product::installed()` answers false in the Rust build - its only callers are the two that build
 the shipped registry - while `registry::on_an_installation` and `registry_for` keep the reference's meaning for a caller
 that says there is a runtime (the registry diffs stay equal). Failing first: car-adv
 `product::tests::a_rust_installation_lists_no_python_choice` listed python_choice last before the fix. test_rust_updown
 compares the advanced-list with v0.6.26's through the intended rails (entry pyword-no-python-choice below).
 
-## Intended differences added (the owner approves new ones)
+## Intended differences added (the maintainer approves new ones)
 
 | id | family / test | cases | summary |
 |---|---|---|---|
 | pyword-launcher-no-program | diffs_watcher_launcher / LauncherDiff.test_launcher | "supervised, no program: files", "newer state, no program: files" | launcher.log says "no watcher program to start ... with" where v0.6.26 said "no pythonw.exe to ... under" |
 | pyword-no-python-choice | test_rust_updown / UpAndDown.test_the_advanced_edition_goes_up_repairs_and_comes_back_keeping_everything | "advanced-list: the capabilities listed" | the advanced-list's ids without python_choice, where v0.6.26 listed it last on an installation |
-| nopy-not-installed-hint | diffs_leaves_words / CatalogsDiff.test_not_installed_hint | `msg.not_installed_hint` in each of the 22 languages | the first-run hint without its Python clause where v0.6.26 had it; owner 2026-12-06 ("응"); the bridge's `strings`, `setup`'s output and the catalogs' formats read the reference through this entry (tests/rustdiff/nopy.py) |
+| nopy-not-installed-hint | diffs_leaves_words / CatalogsDiff.test_not_installed_hint | `msg.not_installed_hint` in each of the 22 languages | the first-run hint without its Python clause where v0.6.26 had it; maintainer 2026-12-06 ("응"); the bridge's `strings`, `setup`'s output and the catalogs' formats read the reference through this entry (tests/rustdiff/nopy.py) |
 
-All rest on the DECISIONS.md heading "The product's words say what is true of the Rust build (owner, 2026-12-05)".
+All rest on the DECISIONS.md heading "The product's words say what is true of the Rust build (maintainer, 2026-12-05)".
 
 ## Pictures that change (the main session's)
 

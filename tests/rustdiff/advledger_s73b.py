@@ -1,4 +1,4 @@
-"""S7.3b's ledger of the advanced tests (P7-DESIGN 3.1, the owner's Q3 (c)): every `advanced/tests` file whose subject is
+"""S7.3b's ledger of the advanced tests (P7-DESIGN 3.1, the maintainer's Q3 (c)): every `advanced/tests` file whose subject is
 the courier or the remote reach, the family that holds its rules on Rust now, and what it waits for to run unedited on
 Rust through the advanced proxy.
 

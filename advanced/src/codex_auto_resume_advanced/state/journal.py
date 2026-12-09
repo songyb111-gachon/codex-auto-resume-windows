@@ -30,7 +30,7 @@ EVENT_MAX_AGE = 90 * 86400
 _PRUNE_EVERY = 256
 _DAY = 86400
 # The v0.6.19 stage's bounds (advanced state version 8, plans/v0619-design/D-groundwork.md): the usage readings 90 days
-# and 20,000 rows, the token days and the rollouts read 90 days (the owner may make it 400), the pushed notices 7 days and
+# and 20,000 rows, the token days and the rollouts read 90 days (the maintainer may make it 400), the pushed notices 7 days and
 # 500, the conversations opened 7 days and 1,000, the restarts 7 days, the Stop hook's answers 90 days.
 SAMPLES_MAX_AGE, SAMPLES_LIMIT = 90 * _DAY, 20000
 TOKENS_MAX_AGE = 90 * _DAY

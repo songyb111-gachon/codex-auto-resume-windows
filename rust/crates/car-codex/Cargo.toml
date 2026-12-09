@@ -8,6 +8,10 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+# Seat soakmem: the soak's memory probe (the caches' sizes); never in a shipped build.
+soak-probe = []
+
 [dependencies]
 car-config = { path = "../car-config" }
 car-machine = { path = "../car-machine" }
@@ -28,4 +32,10 @@ harness = false
 [[test]]
 name = "fix7_engine_checks"
 path = "tests/fix7_engine_checks.rs"
+harness = false
+
+# NU11: the second send route's tests; the test binary is also the stand-in engine it starts.
+[[test]]
+name = "nu11_route"
+path = "tests/nu11_route.rs"
 harness = false

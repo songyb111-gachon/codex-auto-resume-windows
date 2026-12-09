@@ -1,4 +1,4 @@
-"""Seat nu-a (v0.6.27 beta; NO-UPKEEP-PLAN NU6, DECISIONS.md "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00,
+"""Seat nu-a (v0.6.27 beta; NO-UPKEEP-PLAN NU6, DECISIONS.md "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00,
 question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)" Q6): an error tag Codex gives that this version does not know counts as a
 usage limit when the usage at the failure's time shows a window spent; the recovery waits for the reset as any other.
 

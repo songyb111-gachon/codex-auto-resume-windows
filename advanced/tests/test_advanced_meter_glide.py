@@ -97,7 +97,7 @@ class MeterGlideTests(unittest.TestCase):
         self.assertFalse(meter["none"])
 
     def test_the_meter_shows_what_is_left_and_warns_where_little_is(self):
-        """v0.6.24 final (the owner, 2026-11-18): the bar's share is 100 minus the share used, never below 0; the words
+        """v0.6.24 final (the maintainer, 2026-11-18): the bar's share is 100 minus the share used, never below 0; the words
         are the whole share left, 0 only where it is used up; the warning starts at 90 used, 10 left, as it did; the
         analytics card says the share left to a tenth, never 0 before it is used up. No reading is none of them."""
         left = self.answer["left"]

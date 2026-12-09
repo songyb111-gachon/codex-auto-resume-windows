@@ -33,6 +33,7 @@ pub mod records;
 pub mod seen;
 pub mod status;
 pub mod tools;
+pub mod worked;
 
 pub use error::{ControlError, Failure};
 pub use layer::Control;

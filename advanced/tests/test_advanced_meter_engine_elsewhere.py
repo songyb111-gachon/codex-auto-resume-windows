@@ -1,6 +1,6 @@
 """v0.6.26 final, live acceptance S5: the usage meter reads while the app serves from another official engine.
 
-On 2026-11-24 the owner's advanced watcher drove the official engine in Codex's bin folder while the ChatGPT app ran its
+On 2026-11-24 the maintainer's advanced watcher drove the official engine in Codex's bin folder while the ChatGPT app ran its
 app server from its own package (signed by OpenAI), and nothing waited for recovery. Core asks the app which engine it
 runs only through its own pairing, which it looks at only while a record waits; so it never looked, never discovered
 again, and kept telling the plug the bin engine. The meter's own look (UsageMeter._running) found the app open and

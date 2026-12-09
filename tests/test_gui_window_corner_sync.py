@@ -3,7 +3,7 @@ r"""v0.6.24 (stage 1, surface E): the window's own outer corner on a live window
 A window of the window's own code - its caption (ChromeHost) installed as the Dashboard's is - shown 30000 px off the
 desktop, never activated, nothing captured:
 
-* the switch as it is (on from v0.6.24-beta, the owner's word): where WindowShape.Wanted() holds (Windows 11, composition,
+* the switch as it is (on from v0.6.24-beta, the maintainer's word): where WindowShape.Wanted() holds (Windows 11, composition,
   no remote session, no High Contrast - a CI runner and this PC alike) ChromeHost.OwnCorner makes the corner - a region, its
   companion owned by the window, the window its own client area; where it does not, it makes nothing - no region, no
   companion, Windows' round corner, its frame as W1 left it (ClientSize inside the left, right and bottom frames);
@@ -299,7 +299,7 @@ class CornerSyncTests(unittest.TestCase):
         return {step["step"]: step for step in self.answer["steps"]}
 
     def test_the_switch_as_it_is_makes_the_corner_exactly_where_it_is_wanted(self):
-        # The switch is on from v0.6.24-beta (brand.WINDOW_SQUIRCLE, the owner's word): OwnCorner makes the corner where
+        # The switch is on from v0.6.24-beta (brand.WINDOW_SQUIRCLE, the maintainer's word): OwnCorner makes the corner where
         # WindowShape.Wanted() holds, and where it does not (Windows 10, no composition, a remote session, High
         # Contrast) the window is as it was. tests/test_gui_window_corner.py holds the decision table itself.
         made = self.answer["off"]

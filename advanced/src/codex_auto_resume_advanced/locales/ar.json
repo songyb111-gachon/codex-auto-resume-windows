@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "لا يمكن قراءة دفتر الميزات المتقدمة، لذا لا يمكن التمييز بين المسارات.",
   "page.report.refused.ledger_unreadable": "لا يمكن قراءة دفتر الميزات المتقدمة، لذا لا يمكن التمييز بين المسارات.",
   "page.report.refused.login_invalid": "هذا ليس اسم دخول على GitHub.",
-  "page.report.refused.login_owner": "يضيف مالك المشروع الأدلة بأداة مسؤول الصيانة، لا كتقرير.",
+  "page.report.refused.login_owner": "يضيف مسؤول صيانة المشروع الأدلة بأداته الخاصة، لا كتقرير.",
   "page.report.refused.login_reserved": "يحجز Windows هذا الاسم لجهاز، لذا لا يمكن لأي مجلد أن يحمله.",
   "page.report.refused.no_engine_version": "لا يُعرف أي إصدار من Codex بعد: شغّل Codex ودع المراقِب يعمل مرة واحدة.",
   "page.report.refused.no_state": "ليس لدى هذا الكمبيوتر سجلات استعادة بعد.",
@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "كانت هذه الميزة متوقفة عند بدء المراقِب، فعاد إلى الإصدار المرفق.",
   "page.confirm.python_use": "هل تنزّل Python {version} من www.python.org وتفحصه وتعيد تشغيل المراقِب عليه؟ إذا لم يبدأ المراقِب عليه، فإنه يعود من تلقاء نفسه.",
   "page.confirm.python_back": "هل تعود إلى Python الذي جاء مع هذا البرنامج وتعيد تشغيل المراقِب عليه؟",
-  "page.refused.python_busy": "إنه يعمل بالفعل. انتظر حتى ينتهي."
+  "page.refused.python_busy": "إنه يعمل بالفعل. انتظر حتى ينتهي.",
+  "page.option.full_email": "إظهار عناوين البريد الإلكتروني كاملة",
+  "page.option.full_email_note": "تظهر في لوحة المعلومات على هذا الكمبيوتر فقط. تبقى مخفية جزئيًا في التقارير والسجلات."
 }

@@ -271,7 +271,7 @@ namespace CodexAutoResume
             body.ColumnCount = 1;
             body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             body.GrowStyle = TableLayoutPanelGrowStyle.AddRows;
-            // v0.6.24-beta.2 (the owner's layout A, 2026-11-16): one card holds it all, the refusal and the buttons at its foot
+            // v0.6.24-beta.2 (the maintainer's layout A, 2026-11-16): one card holds it all, the refusal and the buttons at its foot
             // too, with the ground's room under it.
             body.Padding = Pad(16, 16, 16, 17);
             body.BackColor = Canvas;
@@ -497,7 +497,7 @@ namespace CodexAutoResume
         /// turn, and a refusal once one is said - and never taller than the screen it opens on lets a window be, where
         /// what does not fit is scrolled to. Measured again only when one of those changes, never at a keystroke. Up to
         /// v0.6.19-beta.3 it stood as tall as all of them at once, and what was not showing was an empty band above the
-        /// buttons (the owner, 2026-10-25).
+        /// buttons (the maintainer, 2026-10-25).
         private void FitEditor()
         {
             if (editorDialog == null || editorBody == null || editorButtons == null) return;

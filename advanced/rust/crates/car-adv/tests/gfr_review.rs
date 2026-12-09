@@ -1332,7 +1332,7 @@ fn gfr3_the_seventeenth_try_is_not_made_and_the_first_entry_in_flight_is_kept() 
     );
 }
 
-/// GFR-3 (b): the same cap drops a FELL_BACK entry. With it goes the owner's Q3 (no 10-minute P3 hold after a
+/// GFR-3 (b): the same cap drops a FELL_BACK entry. With it goes the maintainer's Q3 (no 10-minute P3 hold after a
 /// take-back): the goal the try set active makes P3 hold the fallen-back interruption 600 s before core's ordinary
 /// continuation goes (2.3: "P5 and P3 DEFER for this interruption").
 #[test]

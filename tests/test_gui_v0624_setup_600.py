@@ -1,4 +1,4 @@
-"""The setup window is 600 x 600 (v0.6.24, the owner's choice of 2026-11-16: "the setup window exactly as it is, only
+"""The setup window is 600 x 600 (v0.6.24, the maintainer's choice of 2026-11-16: "the setup window exactly as it is, only
 taller"): gui/InstallerWindow.cs opens 600 logical pixels wide and tall at text size 1, as large as that at any
 display scaling, and taller only where its pages need more - a larger text size - never cut.
 

@@ -44,7 +44,7 @@ finish(cases, ops)
                       "key and in order (%d entries)" % keys)
 
     def test_not_installed_hint(self):
-        """nopy (owner, 2026-12-06): the first-run hint is the one text of the 22 catalogs in which Rust differs from the tag -
+        """nopy (maintainer, 2026-12-06): the first-run hint is the one text of the 22 catalogs in which Rust differs from the tag -
         each language's sentence lacks the Python clause. The reference's raw sentences (not read through nopy.approve) and
         Rust's go through the entry `nopy-not-installed-hint`: a drift on either side, or a language whose two sentences
         agree, fails here. Every other key of every catalog stays the tag's, text for text (test_catalogs, FormatDiff)."""

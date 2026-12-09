@@ -1,4 +1,4 @@
-"""A capability that cannot work on any Codex measured so far is hidden (the owner's rule of 2026-10-16): no row on the
+"""A capability that cannot work on any Codex measured so far is hidden (the maintainer's rule of 2026-10-16): no row on the
 Advanced features page, no statement, no switch - its definition and its probe kept - and offered once its
 measurement passes. The one gate: registry.WAITING and registry.offered. Codex's own retry settings wait there - on MB
 until v0.6.22, on MB2 (its new route) since; MB stays the plain route's failed record - (and, from v0.6.19, Continue

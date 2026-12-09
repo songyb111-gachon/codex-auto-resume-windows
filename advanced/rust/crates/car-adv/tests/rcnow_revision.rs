@@ -1,4 +1,4 @@
-//! Seat rcnow (v0.6.27 beta.2; the owner's word of 2026-12-04, "다시 확인받기", DECISIONS.md "The narrowed-capability
+//! Seat rcnow (v0.6.27 beta.2; the maintainer's word of 2026-12-04, "다시 확인받기", DECISIONS.md "The narrowed-capability
 //! questions asked again" Q-D): reset_credit's statement revision is 2 - its statement now says that on a Codex MR was not
 //! measured on the app tries the automatic spend itself and verifies it - so a person who turned it on under revision 1 is
 //! asked again: a stored row of revision 1 comes back `statement_changed` (off until the person says yes to the changed

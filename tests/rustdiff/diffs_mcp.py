@@ -31,7 +31,7 @@ import tempfile
 
 from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
-from rustdiff import core, nopy, reference
+from rustdiff import core, maintainerword, nopy, nu13, reference
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge import TEMPLATES
 from rustdiff.diffs_bridge_acting import ActingBase, first_difference, now, write_file
@@ -120,8 +120,9 @@ def ask_reference(home: Path, world: dict, stdin: bytes):
                  if (folder / "calls.json").is_file() else None)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    # the first-run hint read through nopy's entry, as bridgeworld.ask_reference reads the bridge's (the panel's catalog)
-    return done.returncode, nopy.approve(done.stdout, "mcp"), done.stderr, calls
+    # the first-run hint read through nopy's entry, as bridgeworld.ask_reference reads the bridge's (the panel's catalog);
+    # the panel's CSS and JS comments through maintainerword's (the resources/read streams carry them)
+    return done.returncode, maintainerword.approve(nopy.approve(done.stdout, "mcp")), done.stderr, calls
 
 
 def absent_view() -> dict:
@@ -153,7 +154,7 @@ class McpBase(ActingBase):
             ran.append((code, out, err, files, aw.state_dump(home), calls))
         (code, expected, err, files, state, calls), (code2, actual, _, files2, state2, calls2) = ran
         label = label or "a stream"
-        if actual != expected:
+        if actual != expected and not nu13.settle(self, label, expected, actual):
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),
                       min(len(actual), len(expected)))
             self.fail("%s: the output differs at byte %d (reference exit %d, rust exit %d; reference stderr %r)\n"
@@ -545,10 +546,13 @@ class PanelDiff(McpBase):
             mine = (crate / name).read_bytes()
             self.assertEqual(mine, (shipped / name).read_text(encoding="utf-8").encode("utf-8"),
                              "%s: car-control's copy is not the shipped file read with universal newlines" % name)
-            self.assertEqual(mine, (tag / name).read_text(encoding="utf-8").encode("utf-8"),
-                             "%s: car-control's copy is not the reference tag's" % name)
+            # maintainerword (2026-12-08): the tag's text with exactly rustdiff/maintainerword.py's replacements.
+            reworded = maintainerword.reworded("src/codex_auto_resume/mcp/assets/" + name,
+                                               (tag / name).read_text(encoding="utf-8"))
+            self.assertEqual(mine, reworded.encode("utf-8"),
+                             "%s: car-control's copy is not the reference tag's, maintainerword's words aside" % name)
         RECORD.append("panel assets: car-control/assets/panel.css and panel.js are the shipped and the tag's files, "
-                      "read with universal newlines")
+                      "read with universal newlines (the tag's with maintainerword's comment words)")
 
     def pages(self):
         pages = [{}, {"theme": "light"}, {"theme": "dark"}, {"theme": "Dark"}, {"design": "soft"},
@@ -583,8 +587,9 @@ class PanelDiff(McpBase):
                                                                     "pages": pages}), encoding="utf-8")
                     done = reference.run(PANEL_SCRIPT, spec_dir / "spec.json", profile=spec_dir)
                     self.assertEqual(done.returncode, 0, done.stderr[-3000:].decode("utf-8", "replace"))
-                    # the pages carry the catalog: its first-run hint read through nopy's entry
-                    expected = json.loads(nopy.approve(done.stdout, "panel").decode("utf-8"))
+                    # the pages carry the catalog: its first-run hint read through nopy's entry; the style, the script and
+                    # the pages carry the panel's CSS and JS: their comments read through maintainerword's words
+                    expected = json.loads(maintainerword.approve(nopy.approve(done.stdout, "panel")).decode("utf-8"))
                     _, line = self.harness.call("mcp.panel", world=full, preference=preference, pages=pages)
                     reply = json.loads(line.decode("utf-8"))["reply"]
                     self.assertTrue(reply.get("ok"), line[:500])
@@ -595,6 +600,8 @@ class PanelDiff(McpBase):
                     self.assertEqual(actual[key], expected[key], "%s differs (world %d)" % (key, index))
                 for number, (want, got) in enumerate(zip(expected["pages"], actual["pages"])):
                     if want != got:
+                        if nu13.settle(self, "page %s (world %d)" % (json.dumps(pages[number], sort_keys=True), index), want, got):
+                            continue
                         if isinstance(want, str) and isinstance(got, str):
                             at = next((i for i, (a, b) in enumerate(zip(want, got)) if a != b), min(len(want), len(got)))
                             self.fail("page %r (world %d) differs at %d\nreference ...%s\nrust      ...%s" % (

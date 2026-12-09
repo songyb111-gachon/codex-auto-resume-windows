@@ -1,4 +1,4 @@
-//! The advanced courier's HTTPS (seat S7.3b; the owner's Q4 (a): WinHTTP through `windows`, the system's TLS).
+//! The advanced courier's HTTPS (seat S7.3b; the maintainer's Q4 (a): WinHTTP through `windows`, the system's TLS).
 //!
 //! One synchronous request: the system's certificate store and host-name check (WinHTTP's defaults, never turned
 //! off), TLS 1.2 or later, no redirect followed (a 3xx is answered as it is), no cookie, no authentication, no keep-alive,

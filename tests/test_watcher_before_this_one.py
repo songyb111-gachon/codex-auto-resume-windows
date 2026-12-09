@@ -1,4 +1,4 @@
-"""What a starting watcher says of the one before it, and whose pid a refusal is (v0.6.23 final, M1 and M2 of the owner's
+"""What a starting watcher says of the one before it, and whose pid a refusal is (v0.6.23 final, M1 and M2 of the maintainer's
 logs of 2026-11-13).
 
 M1: the first heartbeat of a new watcher writes over the row the one before it left, and with it the only trace that the

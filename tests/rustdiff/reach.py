@@ -5,7 +5,7 @@ itself. For every test it records
 
 * the Rust core's calls it made, as tests/rustdiff/shim.py routes them (ROUTES): the stub's entry points (shim `run_stub`:
   bridge, mcp, cli), the engine's, the watcher App's and the popup's pure half's proxies (`car-harness serve`: engineproxy,
-  appproxy, surfaceproxy), the advanced proxy (car-adv's `advserve`: advproxy/pipe.py); and a Rust program or DLL of this
+  appproxy, surfaceproxy), the core proxy (coreproxy/: the store's Store, car-store), the advanced proxy (car-adv's `advserve`: advproxy/pipe.py); and a Rust program or DLL of this
   tree's builds the test started or loaded itself (a process start whose program is a Rust build - by its folder, or by its
   bytes where a test copied or installed it - and ctypes' load of a Rust DLL);
 * the functions of the product's Python it executed: every function, method, lambda and generator whose code is in `src/`
@@ -75,6 +75,8 @@ ROUTES = {
     ("appproxy.py", "_Pipe.request"): ("rust", "app", "call"),
     ("surfaceproxy.py", "Pipe.ask"): ("rust", "surface", "case"),
     ("advproxy/pipe.py", "Pipe.request"): ("rust", "adv", "call"),
+    # seat coreproxy-store: the core proxy's pipe (coreproxy/__init__.py), car-store's Store over `car-harness serve`
+    ("coreproxy/__init__.py", "Pipe.request"): ("rust", "core", "call"),
     ("planproxy.py", "Probe.ask"): ("host", "plan", "op"),
     ("surfacehost.py", "Serve.ask"): ("host", "host", "name"),
 }

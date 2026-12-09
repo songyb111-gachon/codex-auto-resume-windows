@@ -1,14 +1,15 @@
-//! The MCP launcher relay starts the core as gui/McpLauncher.cs's `Process.Start` did at v0.6.26: .NET hands the child
-//! every inheritable handle of the launcher (`bInheritHandles` TRUE, no list), so the core held what the launcher held -
-//! Codex's pipes to the launcher among them. Seat spawnfix2 keeps that (THE PORT RULE; the review of seat spawnfix,
-//! MINOR 1): the relay's own start (`launcher::spawn_for`) hands the child an inheritable marker of this process, where
-//! Popen's start of the same program does not.
+//! The MCP launcher relay starts the core with only the core's own three pipes (AUDIT-LEFT W5, row 438). At v0.6.26
+//! gui/McpLauncher.cs's `Process.Start` handed the core every inheritable handle of the launcher (.NET's
+//! `bInheritHandles` TRUE, no list) - Codex's pipes to the launcher among them - so a launcher that ended first left
+//! Codex waiting for the end of its output until the core ended too. The relay's start (`launcher::spawn_for`) now hands
+//! the core nothing of the launcher's, as Popen's start of the same program does: a marker of this process is not
+//! inherited, and Codex reads the end of the launcher's output as soon as the launcher ends.
 //!
-//! The child is this binary again in its `helper` role (an ignored test run by name, the role in a `car-role=` argument);
-//! what it says comes after `MARK`.
+//! The children are this binary again in their `helper` roles (an ignored test run by name, the role in a `car-role=`
+//! argument); what one says comes after `MARK`.
 
 use std::io::{Read, Write};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use car_platform::spawn::marker::{Marker, mark_inherited};
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
@@ -61,7 +62,7 @@ fn said(spawn: &Spawn) -> String {
 }
 
 #[test]
-fn the_relay_hands_the_core_every_inheritable_handle_as_process_start_did() {
+fn the_relay_hands_the_core_nothing_of_the_launchers() {
     let marker = Marker::new().unwrap();
     let argv: Vec<String> = vec![
         std::env::current_exe()
@@ -77,15 +78,78 @@ fn the_relay_hands_the_core_every_inheritable_handle_as_process_start_did() {
     ];
     let home = std::env::temp_dir();
     let relay = car_bin::launcher::spawn_for(argv.clone(), &home.to_string_lossy());
-    assert!(relay.every_handle_inherited());
-    assert_eq!(said(&relay), "inherited");
-    assert!(marker.is_set(), "the core set the launcher's marker");
+    assert!(!relay.every_handle_inherited());
+    assert_eq!(said(&relay), "not inherited");
+    assert!(!marker.is_set(), "the core set the launcher's marker");
 
-    // The control: the same program through Popen's start (the handle list) holds nothing of the launcher's.
+    // The control: the same program through Popen's start holds nothing of the launcher's either.
     let marker = Marker::new().unwrap();
     let mut argv = argv;
     *argv.last_mut().unwrap() = format!("car-marker={}", marker.value());
     let popen = Spawn::new(argv).with_streams(Stream::Piped, Stream::Piped, Stream::Piped);
     assert_eq!(said(&popen), "not inherited");
     assert!(!marker.is_set());
+}
+
+/// How long the core of `launcher_helper` runs on after its launcher has ended.
+const CORE_SECONDS: u64 = 8;
+
+/// A launcher that ended first: the relay's start of a core that runs on and writes nothing (cmd waiting on PING to
+/// loopback, its output to NUL), then this launcher gone at once - as Codex sees a launcher it stopped, or one that
+/// failed, while its core still runs.
+#[test]
+#[ignore = "the child the proof starts, never a test of its own"]
+fn launcher_helper() {
+    if argument("car-role").as_deref() != Some("launcher") {
+        return;
+    }
+    let system = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+    let core: Vec<String> = vec![
+        system.join("cmd.exe").to_string_lossy().into_owned(),
+        "/d".into(),
+        "/c".into(),
+        format!(
+            "{} -n {} 127.0.0.1 >nul",
+            system.join("PING.EXE").to_string_lossy(),
+            CORE_SECONDS + 1
+        ),
+    ];
+    let spawn = car_bin::launcher::spawn_for(core, &std::env::temp_dir().to_string_lossy());
+    let child = SystemStarter.start_listed(&spawn).unwrap();
+    let mut out = std::io::stdout().lock();
+    write!(out, "{MARK}{}{MARK}", child.id()).unwrap();
+    out.flush().unwrap();
+    std::process::exit(0);
+}
+
+#[test]
+fn codex_reads_the_end_of_the_output_when_the_launcher_ends_before_its_core() {
+    let argv: Vec<String> = vec![
+        std::env::current_exe()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned(),
+        "--ignored".into(),
+        "--exact".into(),
+        "launcher_helper".into(),
+        "--quiet".into(),
+        "car-role=launcher".into(),
+    ];
+    // Codex's start of the launcher: its output a pipe Codex reads until every writer has closed it.
+    let codex = Spawn::new(argv).with_streams(Stream::Null, Stream::Piped, Stream::Null);
+    let started = Instant::now();
+    let mut launcher = SystemStarter.start_listed(&codex).unwrap();
+    let mut output = launcher.stdout.take().unwrap();
+    let mut text = String::new();
+    let _ = output.read_to_string(&mut text);
+    let took = started.elapsed();
+    let _ = launcher.wait_timeout(Duration::from_secs(60));
+    assert!(
+        text.contains(MARK),
+        "the launcher started its core: {text:?}"
+    );
+    assert!(
+        took < Duration::from_secs(CORE_SECONDS / 2),
+        "Codex read the end of the launcher's output only after {took:?}: the core held it"
+    );
 }

@@ -1,4 +1,4 @@
-//! "A build of version N", for the advanced proxy (owner Q3 (c), the main session's call): a reference test patches
+//! "A build of version N", for the advanced proxy (maintainer Q3 (c), the main session's call): a reference test patches
 //! `state.session.SCHEMA_VERSION` (and once `session.TABLES`) to open the file as an older or newer build would - or
 //! one of the opening's statements (`UPGRADE_TO_V019`, `FREE_OPTIONS`, `FREE_WORDINGS`, `MARKED`) to cut a run short -
 //! and the advanced proxy hands that patch to car-adv here for the call it is made in. `prepare` reads each through

@@ -862,12 +862,17 @@ class InstallerLockTests(unittest.TestCase):
         A pick (v0.6.12) takes it too, and only once its archive has passed every check and been
         unpacked: from there it converts the state, which nothing may come between and the installer.
         The installer, run on the same thread, takes it again, which a Mutex allows its owner.
+
+        Every other route that runs an archive's installer takes it as well (seat bootfix2): from before
+        a Rust watcher is stopped for an older version to the installer, so a Repair or a start at sign-in
+        cannot start the watcher again in between. A pick already holds it there.
         """
         text = BOOTSTRAP.read_text(encoding="utf-8")
-        self.assertEqual(text.count("New-Object System.Threading.Mutex"), 2,
-                         "two locks: the repair branch's and a pick's")
+        self.assertEqual(text.count("New-Object System.Threading.Mutex"), 3,
+                         "three locks: the repair branch's, a pick's and every other route's before the installer")
         repair = text.index("New-Object System.Threading.Mutex")
         pick = text.index("New-Object System.Threading.Mutex", repair + 1)
+        route = text.index("New-Object System.Threading.Mutex", pick + 1)
         # The repair's sits in the already-installed branch, which ends before the download.
         self.assertLess(repair, text.index("Downloading v"),
                         "the lock belongs to the repair branch, not the download")
@@ -876,7 +881,13 @@ class InstallerLockTests(unittest.TestCase):
         self.assertLess(pick, text.index("Convert-StateForOlder -Home_ $installHome"))
         self.assertLess(pick, text.index("& $installer @arguments"))
         self.assertIn("if ($Pick) {\n        # The install lock", text)
-        self.assertEqual(text.count("AbandonedMutexException]"), 2)
+        # The third, on every route but a pick's: after the archive was unpacked, before the watcher is stopped
+        # for an older version and before the installer runs.
+        self.assertLess(text.index("ExtractToDirectory"), route)
+        self.assertLess(route, text.index("$older = Stop-WatcherBeforeOlder -Home_ $installHome"))
+        self.assertLess(route, text.index("& $installer @arguments"))
+        self.assertIn("if (-not $Pick) {\n        $installLock = New-Object System.Threading.Mutex", text)
+        self.assertEqual(text.count("AbandonedMutexException]"), 3)
 
 
 if __name__ == "__main__":

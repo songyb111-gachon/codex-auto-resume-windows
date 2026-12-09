@@ -113,7 +113,7 @@ The same run, scanned two ways:
   `with/advanced/rust` and `without/rust` (the cargo `build/*/out/*` copies as well): each line `clean ... (looked for 3
   names; no profile paths written: none)`.
 * the check script's own scan, and a second one by hand, over the bytes in UTF-8 and UTF-16LE for the Windows user name, the scratch
-  folder's path and each of its parts, and the owner's real name: none.
+  folder's path and each of its parts, and the maintainer's real name: none.
 
 What made it clean, and what did not:
 
@@ -1416,7 +1416,7 @@ class and `str(exc)`); a launch is `host::Launched` (`pid`, `poll`); Rescan's ju
 | `power_available` | `win/powerdown.available` | real (car-platform `powerdown::available`); nothing here can act - `tests/acting.rs` holds that no source names an acting call |
 | `internet`, `process_context`, `process_there` | `win/network.internet`, `windows.process_context`, `windows.process_identity` | real (car-platform) |
 | `token_hex`, `token_bytes` | `secrets.*` | **std only** (`host::std_random`: SipHash under std's OS-seeded keys over a counter and the clock). **The integration must hand car-platform a `BCryptGenRandom`** |
-| `windows_version`, `system` | `sys.getwindowsversion()`, `diagnostics._system()` | **None, and `python: null`**: car-platform has no version reader (`RtlGetVersion`) yet, and the Rust core runs under no Python. The integration hands a version reader; the owner decides what `python` says |
+| `windows_version`, `system` | `sys.getwindowsversion()`, `diagnostics._system()` | **None, and `python: null`**: car-platform has no version reader (`RtlGetVersion`) yet, and the Rust core runs under no Python. The integration hands a version reader; the maintainer decides what `python` says |
 | `note_turn(&File)` | `codexstart._note_turn` (one byte locked at 2^40) | **no turn**: car-platform has no byte-range lock. A Rust writer appends and never cuts codex-start.log until the integration hands `LockFileEx` in |
 | `compat_live_view`, `compat_import`, `compat_refresh` | `compatio.live_view`, `import_document`, `run_refresh` | **refuse** (S3.3's `compat/*`, car-codex): the integration hands them |
 | `checkup`, `checkup_for_bundle(home, key)` | `checkup.run`, `checkup.for_bundle(control)(redact)` | **refuse** (car-watcher's `checkup.py`); `detection-check` answers the generic refusal and the bundle `{"error": "NotImplementedError"}` |
@@ -2450,7 +2450,7 @@ The long checks (detached, after the reboot; HEAD 100ab5b39..12fd020a3):
 
 ```
 run.py --build --reference v0.6.26 --reference-python bundled -v   Ran 360 in 8,595 s: 10 FAIL, 1 expected failure, no skip.
-    REFERENCE-314 Finding A (json depth, the owner's decision): appserver_lines.test_next_message, codex_homes
+    REFERENCE-314 Finding A (json depth, the maintainer's decision): appserver_lines.test_next_message, codex_homes
     test_cloud_tasks_and_global_state / test_rollout_first_lines, leaves_codex.test_root_version_discovery,
     leaves_domain.test_registry_format, settings_files.test_settings_files (case 232), bridge_commands
     DamagedDiff.test_failure_seen_files [nested 4096]. The final's fresh home, not ported to car-codex yet (both Pythons):
@@ -2472,7 +2472,7 @@ happened. Cause confirmed by the rule set for it (the 7 pass in the full run): a
 ## P6 step 0: the host contracts (seat S6.2, branch `car-v0627-p6abi`, 2026-11-26)
 
 Cut from `car-v0627-rust` `ac3a8d612` (Integration 7). `outputs/plans/v0627-rust/P6-DESIGN.md` 1.2 (the exports), 1.3 (panics), 1.5
-(the closed tables) and 4.1 step 0, under the owner's answers Q1-Q10 (section 6). Nothing is ported: these are the shapes S6.1,
+(the closed tables) and 4.1 step 0, under the maintainer's answers Q1-Q10 (section 6). Nothing is ported: these are the shapes S6.1,
 S6.2a, S6.2b and S6.3 build on. No window was shown, no shipped window source changed (`gui/window.sources` and `build/make_gui.ps1`
 are as they were), nothing was pushed.
 
@@ -2605,7 +2605,7 @@ cargo build --locked --release -p car-host, then CAR_CORE_DLL=<target/release/ca
 
 ## Follow Python 3.14.10: the JSON nesting depth, the drive-like realpath tail, the generators (seat follow314, branch `car-v0627-follow314`, 2026-11-26)
 
-Base: Integration 8's tip `800e89ac4`; reference v0.6.26 on the bundled embeddable 3.14.10 (`--reference-python bundled`). The owner decided on 2026-11-26 (DECISIONS.md, "P7 answers and the JSON nesting depth") that Rust follows 3.14.10's main-thread nesting limits per container kind with an iterative parser; REFERENCE-314.md findings A and C are closed, and D (the advanced diffs and the generators on `sys.executable`) is routed.
+Base: Integration 8's tip `800e89ac4`; reference v0.6.26 on the bundled embeddable 3.14.10 (`--reference-python bundled`). The maintainer decided on 2026-11-26 (DECISIONS.md, "P7 answers and the JSON nesting depth") that Rust follows 3.14.10's main-thread nesting limits per container kind with an iterative parser; REFERENCE-314.md findings A and C are closed, and D (the advanced diffs and the generators on `sys.executable`) is routed.
 
 **A. `json.loads` / `json.dumps` nesting depth.** Measured by this seat on the bundled `python.exe` (25 processes, main thread; `json/depth.rs` carries the table): `json.loads` lists 16,917 (16,909-16,920), objects 14,314 (14,308-14,317), alternating 15,507; `json.dumps` through the C encoder (`indent`, `sort_keys`, `separators` change nothing: 3.14's C encoder takes them) lists 15,506, dicts 9,304, alternating 11,630. Every shape fits one rule: a level costs 1 / (the levels a document of its kind alone reaches) of one stack budget, a mixed document adds its levels up (the alternating limit is the harmonic mean of the two single ones), refused past the whole; ten other patterns (`LLO`, `LOO`, `LLLLO`, ...) land within three levels of the reference. `car-machine::json::depth` holds it as integers (`Budget`: a list costs `OBJECT_LEVELS` units, an object `LIST_LEVELS`, the whole is their product) and the four constants `LOADS_LIST_LEVELS`, `LOADS_OBJECT_LEVELS`, `DUMPS_LIST_LEVELS`, `DUMPS_OBJECT_LEVELS` (re-exported from `compat` and `json`; `MAX_NESTING` and `MAX_DEPTH` are gone). `compat.decode`'s hooks are Python calls made from C at the deepest point and cost room there (measured against the same document without hooks): an object's `object_pairs_hook` 13 object levels (`{}` too), `parse_float` 16 list levels, `parse_constant` 33 (3 without a hook: the plain decoder's table); a document within that room of the limit is `too_deep` in `decode` and taken by `loads`. The empty `[]` and `{}` count as a level in both directions (the C code checks before it looks inside; the old writer returned early). `compat/decode.rs` was iterative already; `json/write.rs` is now (an explicit stack of frames, `Frame::Array` / `Frame::Object`).
   *The part nobody asked for:* the compiler's drop glue for a `Value` recurses (about 150 bytes a level in release): a 17,000-level value needs about 3 MB to drop and `json_edges`' own test aborted at it (measured: 2 MB fails, 4 MB holds). A `Drop` impl on `Value` would end every by-value pattern and every `&Value::Null` of both workspaces (about 200 sites in `rust/`, 650 uses of the variants in car-adv), so the threads that hold a parsed document run on a stack with the room: `car_machine::stack::{DEEP_STACK_BYTES (64 MiB), run_deep, spawn_deep}`, used by `car_bin::main_with`, `core_main`, `setup_main`, the mains of car-harness, car-core-stub, car-core-world and car-fake-codex, car-codex's app-server reader and car-adv's session reader. **A thread that reads documents is made with `spawn_deep` (or its work runs inside `run_deep`); car-host's calls run on the host's thread.**
@@ -2629,7 +2629,7 @@ Base: Integration 8's tip `800e89ac4`; reference v0.6.26 on the bundled embeddab
 
 ## car-watcher (seat S6.1, branch `car-v0627-s61`, 2026-11-26)
 
-Cut from `car-v0627-p6abi` `b1761926b` (Integration 7 and P6 step 0). P6-DESIGN 2.1 and 4.1 row 1a, under the owner's answers Q1-Q10;
+Cut from `car-v0627-p6abi` `b1761926b` (Integration 7 and P6 step 0). P6-DESIGN 2.1 and 4.1 row 1a, under the maintainer's answers Q1-Q10;
 ported from the v0.6.26 final. No window, no tray icon, no real timer, no named object of the product's: every test and diff runs
 the watcher over a world of its own; the one end-to-end test (`tests/watcher_api.rs`) points every home variable at a scratch
 folder first, so the mutex, the stop and wake events and the Codex home lock are named from that folder.
@@ -2789,7 +2789,7 @@ Python guards (standard lane, wait_quiet.sh): test_repo_hygiene test_privacy_cla
 ## Seat S7.2a: the P7 skeleton, the plug's two halves, the shared Windows hands (branch `car-v0627-s72a`, 2026-11-27)
 
 From `car-v0627-cifix` `b5369c05d` (Integration 8). Reference: the v0.6.26 final on the bundled Python 3.14.10.
-`outputs/plans/v0627-rust/P7-DESIGN.md` 2.1, 2.2, S7.2a's row, 3, 6, 7 (the owner's answers: Q1 (a), Q3 (c), Q7 (a)).
+`outputs/plans/v0627-rust/P7-DESIGN.md` 2.1, 2.2, S7.2a's row, 3, 6, 7 (the maintainer's answers: Q1 (a), Q3 (c), Q7 (a)).
 
 ### The skeleton (commit `0a6b752b1`; no later seat edits these lists)
 
@@ -2968,7 +2968,7 @@ Finishing S7.2a in its worktree from `d70ef6bbf`. Reference: the v0.6.26 final o
 * The re-diff: `python -X utf8 tests/rustdiff/rediff_adv72a.py --reference v0.6.26` (scope and families now include
   S7.2a2's files and `EngineRecordsDiff`).
 
-### Not done here (the advanced proxy, owner Q3 (c))
+### Not done here (the advanced proxy, maintainer Q3 (c))
 
 Not built in this seat (the time went to the core side and its proof). What it needs, in order: (1) a serve loop in
 `advtrace` (`examples/advtrace/`), one `Runtime` per test whose capability codes are the test's own Python objects asked
@@ -2990,7 +2990,7 @@ bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary
 Python (standard lane, wait_quiet.sh)                 test_repo_hygiene test_privacy_bare_hosts test_privacy_claims test_no_console_windows: Ran 50, OK
 ```
 
-## Seat S7.2a3: the advanced proxy (owner Q3 (c)) (branch `car-v0627-s72a`, 2026-11-27)
+## Seat S7.2a3: the advanced proxy (maintainer Q3 (c)) (branch `car-v0627-s72a`, 2026-11-27)
 
 From `8e6362cbf` (S7.2a2). Reference: the advanced lane's own Python (the v0.6.26 tree), test by test. P7-DESIGN 3.1 and 7
 (Q3 (c): every advanced test file runs unedited on Rust, module by module, S4.2's method widened).
@@ -3113,7 +3113,7 @@ privacy_scan.py on every file added                   clean
 ## Seat S7.3b: the courier and the remote reach (branch `car-v0627-s73b`, 2026-11-27)
 
 From `car-v0627-s72a` `d70ef6bbf` (the S7.2a skeleton). Reference: the v0.6.26 final on the bundled Python 3.14.10.
-`outputs/plans/v0627-rust/P7-DESIGN.md` S7.3b, 2.2, 3, 4, 6, 7 (the owner's Q4 (a) WinHTTP + `schannel`, Q5 (a) a hand-written
+`outputs/plans/v0627-rust/P7-DESIGN.md` S7.3b, 2.2, 3, 4, 6, 7 (the maintainer's Q4 (a) WinHTTP + `schannel`, Q5 (a) a hand-written
 HTTP/1.1 server, Q3 (c) the proxy).
 
 ### Ported (module -> crate)
@@ -3471,7 +3471,6 @@ diffs (after a62f53fd0)                               AdvTurnsSmallDiff + AdvTur
 Python (standard lane, wait_quiet.sh)                 test_repo_hygiene test_privacy_bare_hosts test_privacy_claims test_no_console_windows: Ran 50, OK
 ```
 
-
 ## Seat S7.2e1b: the other eleven capabilities of sends and turns (branch `car-v0627-s72e1`, 2026-11-27)
 
 Finishes S7.2e1 in the same worktree, from `1cfe007f8`. Reference: the v0.6.26 final through `advref` (the advturns
@@ -3807,7 +3806,7 @@ Python (standard lane, wait_quiet.sh): test_repo_hygiene test_privacy_claims tes
 ## P6 S6.2a: the window's switch from Python to the Rust core (seat S6.2a, branch `car-v0627-s62a`, 2026-11-26)
 
 Cut from `car-v0627-cifix` `6a72bb487` (Integration 8 + P6 step 0 + the CI fixes). P6-DESIGN 1.7 (every row), 1.8, 4.1 row
-1b, the owner's Q4 (a Rust launcher at today's path) and Q6. The wire does not change (D12): `tests/test_consumer_fields.py`
+1b, the maintainer's Q4 (a Rust launcher at today's path) and Q6. The wire does not change (D12): `tests/test_consumer_fields.py`
 and `tests/golden/bridge` are untouched (`test_window_core` checks it against the base). Nothing pushed; no window shown
 outside the GUI lock; no picture made.
 
@@ -3904,7 +3903,7 @@ Nothing was shown, captured or drawn on a screen; no picture was made; nothing w
   asks `SurfaceRender.Run()` and `SurfaceRender.Probe(args)` before any DLL loads.
 
 Cut from `car-v0627-p6abi` `b1761926b` (Integration 7 + P6 step 0). `outputs/plans/v0627-rust/P6-DESIGN.md` 2.3 (the module map),
-3 (the proofs) and 4.1 row 1c, under the owner's Q1 (C# owns layout, motion, stack, shadow and corner), Q8 (the same flat GDI+/GDI
+3 (the proofs) and 4.1 row 1c, under the maintainer's Q1 (C# owns layout, motion, stack, shadow and corner), Q8 (the same flat GDI+/GDI
 calls) and Q9 (pictures byte for byte). No Rust changed. No window was shown, nothing was drawn on the screen or captured, no picture
 was made; `gui/window.sources`, every file it lists and `build/make_gui.ps1` are byte-identical to `b1761926b`, so the window both
 editions build is the one the base built. Nothing was pushed.
@@ -4276,7 +4275,7 @@ tests; only `ui/popup/model.py` differs from the tag, as before).
 ## P6 step 2: the host shell (seat S6.2b, branch `car-v0627-s62b`, 2026-11-27)
 
 Cut from Integration 9 (`cfdabfe59`). P6-DESIGN 1 (exports, panics, threads, the closed tables, start/end, no console
-windows, the mutex handover), 4.1 row 2 and 4.2 risk 3, under the owner's answers (Q3 one host exe, Q6 F10 kept). No
+windows, the mutex handover), 4.1 row 2 and 4.2 risk 3, under the maintainer's answers (Q3 one host exe, Q6 F10 kept). No
 window was shown (every host run has show_tray off; the pump's window is message-only), no picture made, nothing pushed.
 
 ### What is here
@@ -4348,7 +4347,7 @@ src on Python 3.13), each on its own scratch home, five runs each, medians; priv
 | host (CLR + car_core.dll) | 1.02 s | 10.8 MiB (10.7-10.9) | 20.2 MiB |
 | Python watcher | 3.65 s | 27.8 MiB (27.4-28.3) | 39.7 MiB |
 
-memguard's default limit (1024 MiB, off by default, `memguard.py:31`) fits with room; no re-check with the owner is
+memguard's default limit (1024 MiB, off by default, `memguard.py:31`) fits with room; no re-check with the maintainer is
 needed on this. The commit with S6.3's surfaces drawing (GDI+, the popup) is the 24-hour soak's (Integration 10).
 
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `. tools/rustflags.sh`; rustc 1.100.0; code at `858f8d875`)
@@ -5122,7 +5121,7 @@ regions, IsWindowVisible, the opening's alphas, the refusal's plain window. The 
 twin needs PopupWindow.Create's two windows, i.e. windows made, which this seat's no-window rule does not allow - the recorded half
 (the dirty rows of a light frame, a whole frame's source and size, the opening's alphas only rising, the refusal falling back to the
 plain window) can run on `popup_steps`-style message-only windows with CardLayers given one more message-only window and every
-SurfaceScreen.Update recorded; the window-geometry half needs the owner's word or the live-window route), `test_popup_opening_motion` 11,
+SurfaceScreen.Update recorded; the window-geometry half needs the maintainer's word or the live-window route), `test_popup_opening_motion` 11,
 `test_popup_motion_held` 10, `test_menu_opening_motion` 6 (MenuWindow's fade: `menu_messages` with its clock), `test_card_focus` 5,
 `test_notice_click` 3 and `test_notice_stay` 2 (CardStack on message-only windows), `test_tray_menu_drawn.LiveWindowTests` 3 and
 `test_tray.LiveIconTests` 1 (the live icon), `test_tray_open_popup.OpensTests` 6 and `test_surface_properties`' opener test (S6.4e),
@@ -5554,7 +5553,7 @@ The re-diff: `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.
 
 ## Seat S7.4: the measurement harness, `measure.py` + `evidence.py` (branch `car-v0627-s74`, 2026-11-27)
 
-The owner's Q2 (a): ported to car-adv and proved equal to the **v0.6.26 final** over the tests' kind of fakes only.
+The maintainer's Q2 (a): ported to car-adv and proved equal to the **v0.6.26 final** over the tests' kind of fakes only.
 Nothing here was ever run for real: no codex.exe, no Codex app, no turn, no Codex home.
 
 ### Ported (module -> crate)
@@ -5849,7 +5848,7 @@ privacy_scan.py on every file added                  clean
 ## Seat proxy2: the advanced proxy, completion part 1 (branch `car-v0627-proxy2`, 2026-11-27)
 
 From `80c6b29ff` (Integration 10, `ledger.py --run` GREEN 9 of 32). Reference: the v0.6.26 tree's advanced tests,
-both lanes on the bundled 3.14.10 (`ledger.py --run`). Owner Q3 (c): every advanced test file unedited on Rust.
+both lanes on the bundled 3.14.10 (`ledger.py --run`). Maintainer Q3 (c): every advanced test file unedited on Rust.
 
 ### What is built
 
@@ -6323,7 +6322,7 @@ privacy_scan.py on every added or changed file                     clean
 ## Seat proxy3: the advanced proxy, completion part 3 (branch `car-v0627-proxy3`, 2026-11-28)
 
 From `bb82ba73d` (Integration 12, `ledger.py --run` GREEN 33). Reference: the v0.6.26 tag's advanced tests, both lanes on
-the bundled 3.14.10. Owner Q3 (c): every advanced test file unedited on Rust. GREEN after this seat: **51 of 281** (`ledger.py --run`: 51 of 51, none went red; +18).
+the bundled 3.14.10. Maintainer Q3 (c): every advanced test file unedited on Rust. GREEN after this seat: **51 of 281** (`ledger.py --run`: 51 of 51, none went red; +18).
 
 ### Step 1: P11 crosses the pipe (`examples/advserve/claim.rs`)
 
@@ -6531,7 +6530,7 @@ images.py, control/chat.py, control/earlycheck.py, control/sendnow.py and core's
 
 ## Seat S7.4b: the 31 measurement probes S7.4 left (branch `car-v0627-s74b`, 2026-11-27)
 
-The owner's Q2 (a), as S7.4: ported to car-adv's `measure` and proved equal to the **v0.6.26 final** over the tests' kind of
+The maintainer's Q2 (a), as S7.4: ported to car-adv's `measure` and proved equal to the **v0.6.26 final** over the tests' kind of
 fakes only. Nothing was run for real: no codex.exe, no Codex app, no turn, no Codex home of the person's, no wake timer,
 no restart, no signal. Every measurement now has its probe: `measure::ported()` is all 53, `run` answers
 `Raised::Unported` for none (S7.4's brief counted 28; the list it named is 31).
@@ -6783,7 +6782,7 @@ The re-diffs: `rediff_ui_opener.py --reference v0.6.26` (item d), `rediff_ui_tes
 
 ## Seat S7.3d: the advanced edition's entry points (branch `car-v0627-s73d`, 2026-11-28)
 
-P7-DESIGN "S7.3d", table 2.2 (car-adv-bin, car-adv-host, the packaging lines), the owner's Q1 (a), Q3 (c), Q6 (a). Step 0:
+P7-DESIGN "S7.3d", table 2.2 (car-adv-bin, car-adv-host, the packaging lines), the maintainer's Q1 (a), Q3 (c), Q6 (a). Step 0:
 `car-v0627-s74b` (fa6425996) merged with `--no-ff` (`d7ae20276`), both sides kept (GROUNDWORK's S7.4b section after
 Integration 12). The engine-critical parts first, as the brief ordered.
 
@@ -7759,7 +7758,7 @@ http.py, channels.py and launch.py). Audit lines added (AUDIT-v0628.md): none - 
 ## Seat proxy4a: the advanced proxy, completion part 4, the engine families (branch `car-v0627-proxy4a`, 2026-11-28)
 
 From `cdda98f3d` (proxy3, 51 GREEN). Reference: the v0.6.26 tag's advanced tests, both lanes on the bundled 3.14.10
-(`ledger.py --run`). Owner Q3 (c). This seat's families: the files labelled S7.2c, S7.2d, S7.2e1, S7.2e2 (84 at the
+(`ledger.py --run`). Maintainer Q3 (c). This seat's families: the files labelled S7.2c, S7.2d, S7.2e1, S7.2e2 (84 at the
 start). GREEN after this seat: **66 of 281** (+15, every one an engine-family file: capacity, gave_up, sign_in, rules, early_reset, anchor_default, window_anchor_config_read, window_anchor_weekly_looks, window_anchor_quiet, rule_copies (NO_CODE), message_moves, usagestop_carry_restart, usagestop_carry_unconfirmed, usagestop_carry, reset_watch); proxy4b's files
 are its own section.
 
@@ -7956,7 +7955,7 @@ ledger.py names each one's reason. In groups:
   StopFlag's named events), narrowing_parts (UsageAnalytics).
 * **Patched with a function** (hooked.rs would ask the test's function): usagestop_mark_first (UsageStop.tick),
   records_order (`type(code).records`); doubt_legacy and legacy_hold patch an old version's whole UsageStop in - the
-  integrated host or a reference-only answer, the owner's call.
+  integrated host or a reference-only answer, the maintainer's call.
 * **A private method of car-adv's code a test calls** (`pause._remember`): chat_paused_queue; chat_pause (12 differ,
   not traced).
 * **Run and differ** (RUN_WAITS): parallel (PaidTests' three: core's pooled sends), window_anchor_retry (2 of 27),
@@ -8020,7 +8019,7 @@ include_str! scans of refused.rs (`"
 * worlds.py `_inside_run`: a default the reference resolved (inuse.home; inuse.backend's engine and Codex home where the
   test patched neither) outside the temp tree that is there raises PermissionError - the home seams, the
   backend/open/session seams, window_anchor's backend and runtime.py's hookplugin.follow edge. `_not_this_pcs` kept.
-* doubt_legacy and legacy_hold wait for the integrated host (decided, owner Q3 (c)).
+* doubt_legacy and legacy_hold wait for the integrated host (decided, maintainer Q3 (c)).
 * `rediff_advproxy.py --reference v0.6.26 --build` with the guard: GREEN 78 of 78, rc=0; the lane test, test_listing_scan,
   test_repo_hygiene, test_rustdiff_refguard: Ran 32, OK.
 
@@ -8285,7 +8284,7 @@ changelog entry's notes, then runs the workflow-reading modules).
 The CI package job on wip/rust-v0627 (Integration 13) got past make_gui and stopped in the edition audit's (d): 126 findings
 that a standard binary "holds the literal ..." (car_core.dll 69, codex-auto-resume.exe 56, CodexAutoResume.exe 1). Three
 things here: the audit learns what the Rust core declares, the Advanced page's standard-window test gets the launcher the
-release has, and release.yml builds the Rust payload (with car-v0627-privrel merged and the owner's private-run rule).
+release has, and release.yml builds the Rust payload (with car-v0627-privrel merged and the maintainer's private-run rule).
 
 ### 1. The 126 findings, classified (none is a leak)
 
@@ -8349,7 +8348,7 @@ no suite); make_setup.py --check both; the notes and title; the archive check; `
 v0.6.26`. make_release.py, edition_audit.py and legacy_bootstraps.py are no longer run there. privrel's rules are kept: no
 repository named, the tag read against the checkout's own main, attestation only where `ATTEST_PRIVATE` allows.
 
-The owner's decision of 2026-11-28 (DECISIONS.md "Audit draft answers and the private release run"): the `test` job runs
+The maintainer's decision of 2026-11-28 (DECISIONS.md "Audit draft answers and the private release run"): the `test` job runs
 `if: ${{ github.event.repository.private != true }}` (the repository test the attest step uses; no slug), `build` runs
 after every part passed or, in a private repository, with `test` skipped (`!cancelled() && (success || (skipped && private))`),
 and `publish` says `!cancelled() && needs.build.result == 'success' && <tag push>` because the default success() reads every
@@ -8747,7 +8746,7 @@ missing; v0.6.26 on the bundled 3.14.10; code at `261f5d35b` / `9ceddb420`)
 ## Seat proxy3: the advanced proxy, completion part 3 (branch `car-v0627-proxy3`, 2026-11-28)
 
 From `bb82ba73d` (Integration 12, `ledger.py --run` GREEN 33). Reference: the v0.6.26 tag's advanced tests, both lanes on
-the bundled 3.14.10. Owner Q3 (c): every advanced test file unedited on Rust. GREEN after this seat: **51 of 281** (`ledger.py --run`: 51 of 51, none went red; +18).
+the bundled 3.14.10. Maintainer Q3 (c): every advanced test file unedited on Rust. GREEN after this seat: **51 of 281** (`ledger.py --run`: 51 of 51, none went red; +18).
 
 ### Step 1: P11 crosses the pipe (`examples/advserve/claim.rs`)
 
@@ -8879,7 +8878,7 @@ python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26
 
 From `e89c793f8` (Integration 13), with `car-v0627-proxy3` (`cdda98f3d`) merged first (`f7d4ddf1c`, `--no-ff`; the one
 conflict was this file, both sides kept; every gate passed on the merge). Reference: the v0.6.26 tag's advanced tests,
-both lanes on the bundled 3.14.10. Owner Q3 (c). GREEN after this seat: **98 of 281** (+47 page files).
+both lanes on the bundled 3.14.10. Maintainer Q3 (c). GREEN after this seat: **98 of 281** (+47 page files).
 
 ### What the page's tests talk to, on each side
 
@@ -9346,8 +9345,8 @@ fix. Every step is bounded (each process 300-600 s, each watcher's start 120 s, 
 
 ## Seat gate2twin: the tag tests' amendment list and the Rust twins (branch `car-v0627-gate2twin`, from Integration 14 `321f306fd`, 2026-11-29)
 
-Owner 2026-11-29 (DECISIONS.md "Gate check 2 and the tag's edited tests", after plans/v0627-rust/TEST-EDITS.md): a named
-amendment list for the tag test files owner decisions broke, frozen by a test, and a Rust twin for every check a W-d edit
+Maintainer 2026-11-29 (DECISIONS.md "Gate check 2 and the tag's edited tests", after plans/v0627-rust/TEST-EDITS.md): a named
+amendment list for the tag test files maintainer decisions broke, frozen by a test, and a Rust twin for every check a W-d edit
 dropped. No tag test file was edited; nothing in `src/`, `gui/`, `build/` or `.github/` changed; nothing pushed; no window,
 no capture, no real codex.exe.
 
@@ -9424,7 +9423,7 @@ advanced and standard program the same. Every check of the seat has run; nothing
 ## Seat proxy5a: the advanced proxy, completion part 5, the engine families (branch `car-v0627-proxy5a`, 2026-11-29)
 
 From `cb2b4542d` (proxy4b4 resumed, 102 GREEN). Reference: the v0.6.26 tag's advanced tests, both lanes on the bundled
-3.14.10 (`ledger.py --run`). Owner Q3 (c). GREEN after this seat: **116 of 281** (+14, every one an engine-family file:
+3.14.10 (`ledger.py --run`). Maintainer Q3 (c). GREEN after this seat: **116 of 281** (+14, every one an engine-family file:
 window_anchor, tokens_reader, usage_meter_skips, app_running_answers, meter_skip_wait, meter_engine_elsewhere,
 headless, compact_done, compact_continue, off_cleanup, silent_rearm, model_fallback, headless_run,
 silent_continuation). The other proxy5 seat's files are its own section.
@@ -9770,7 +9769,7 @@ From `d347db336` (proxy5a, 116 GREEN). Scope as the main session set it at 13:30
 ## Seat proxy5g: the advanced proxy, completion part 5, the codes advserve withheld (branch `car-v0627-proxy5g`, 2026-11-29)
 
 From `d347db336` (seat proxy5a, 116 GREEN): proxy5a's group 4 moved here. Reference: the v0.6.26 tag's advanced tests,
-both lanes on the bundled 3.14.10 (`ledger.py --run`). Owner Q3 (c). GREEN after this seat: **125** (+9, this seat's
+both lanes on the bundled 3.14.10 (`ledger.py --run`). Maintainer Q3 (c). GREEN after this seat: **125** (+9, this seat's
 eight, all of them: wake, window_anchor_wake_times, window_anchor_weekly_sleep, idle_update_check, update_check_log,
 narrowing_parts, chosen_restart). The other proxy5 seats' files are their own sections.
 
@@ -9977,7 +9976,7 @@ it can be wrong - test_advanced_analytics's row said 17 of 23, and it was 6 of 2
   (a RustCode attribute: car-adv's code stays bound) and wants the log line `a hook raised AttributeError at anchor.py:N
   look...` - the reference's Python frames (`_said_raised`: file:line function of the edition's frames). car-adv's
   `Raised.at` is never set by a code; matching it needs a decision (Rust naming the reference's Python source lines, or
-  the test's words amended by the owner) - not done, and not "fixed" by a stand-in line. A seam that unbinds car-adv's
+  the test's words amended by the maintainer) - not done, and not "fixed" by a stand-in line. A seam that unbinds car-adv's
   code on `_scoped = None` is the easy half.
 * **test_advanced_parallel** (6 of 9; NOT GREEN). PaidTests: car-engine pools a send only where its backend hands a
   worker send (`delivery.rs pooled`: `self.backend.worker_send().is_some()`); the engine proxy's backend is car-harness's
@@ -10231,7 +10230,7 @@ push_events, keep_on_default, network_off). New forwarders in this seat's own mo
   picker"): relabelled `retired`. python_deadlines and python_trickle now "wait for retired"; python_choice also
   imports `plug.AdvancedPlug` by name and shows "waits for S7.2a". No Rust port was written (D8).
 * courier_stream_headers ("ready") ran: both lanes pass with no call to advserve - it tests `courier.http.stream`, whose
-  only caller is courier.pythonorg; car-adv has no stream. In RUN_WAITS as "retired". If the owner wants these six files
+  only caller is courier.pythonorg; car-adv has no stream. In RUN_WAITS as "retired". If the maintainer wants these six files
   green on Rust after all, D8 has to be reopened (a Rust `stream` and the picker's download path).
 
 ### Not done (exactly what is left, in the brief's order)
@@ -10393,7 +10392,7 @@ none - nothing odd of the reference was met; the differences found were the lane
 
 From fddbebbfc (proxy5b2, GREEN 113). Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10, under
 proxy4a2's lane guard. GREEN after this seat: **114 of 281** (+1: resident; network_off moved from the installed 3.14.7
-to the bundled 3.14.10). The owner's D8 decision (DECISIONS.md "Gate check 2 and the tag's edited tests") keeps
+to the bundled 3.14.10). The maintainer's D8 decision (DECISIONS.md "Gate check 2 and the tag's edited tests") keeps
 python_deadlines, python_trickle, python_choice's picker part and courier_stream_headers retired: not worked on.
 
 ### Step 1: the two loaded mail-time misses traced - the proxy's own time, not smtp::Timed (`676b73772`)
@@ -11761,14 +11760,14 @@ rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 
 * `ops_proxy5e_flow::Ask` (a closure over a Side or a world) is the pattern for a car-adv object whose many hands are
   the test's: one Python `_Hands.answer(name, line)` serves both the test's own object and the shipped make's world.
 
-## Seat audit0: the intended-difference rails and the owner's audit answers O3, O1, O4, O2, O5 (branch `car-v0627-audit0`, from Integration 15 part 1 `710599294`, 2026-12-01)
+## Seat audit0: the intended-difference rails and the maintainer's audit answers O3, O1, O4, O2, O5 (branch `car-v0627-audit0`, from Integration 15 part 1 `710599294`, 2026-12-01)
 
 A BETA seat (stages 2-4, merged only after the v0.6.27-alpha). One commit per step; the commits are named in
 `git log car-v0627-int15..car-v0627-audit0`.
 
 ### 1. The rails (tests/rustdiff `intended.json`, `intended.py`, `diffs_intended.py`, README "Intended differences")
-From the first beta a Rust difference from v0.6.26 is allowed only as a named entry resting on the owner's word (an
-AUDIT-v0628.md line under "Intended differences the owner accepted", or a DECISIONS.md heading). `intended.held(test,
+From the first beta a Rust difference from v0.6.26 is allowed only as a named entry resting on the maintainer's word (an
+AUDIT-v0628.md line under "Intended differences the maintainer accepted", or a DECISIONS.md heading). `intended.held(test,
 case, reference, rust)` gives EQUAL / INTENDED / DIFFER / STALE per case; `run.py` prints the tally, each INTENDED entry
 and each STALE one, and exits 1 on any DIFFER or STALE (gate check 1: `0 DIFFER`, `0 STALE`). Routed through it so far:
 diffs_cli `CliBase.run_cli`'s exit code (case `"<argv> [<kind>] <world JSON>"`), diffs_advmeasure `Compare.held` (every
@@ -11787,8 +11786,8 @@ Every other comparison of every other family still asserts equality directly: a 
   read; add rows to the same table (GF5 adds `m2b-try`'s, sharing M2b's row).
 - **O1** (car-adv `compatdata.rs`): `lapsed()` (the newest valid adopted/bundled document that has expired and that no
   fresh higher-sequence document in force supersedes) and `keep_fails()`; `table_for` lays the in-force document, then
-  keeps the lapsed one's FAILs for the exact engine. Future-dated documents keep nothing (the owner's answer names
-  expiry only; G6 also names future-dated data - for the owner if wanted). NOT DONE: the statement saying the fail comes
+  keeps the lapsed one's FAILs for the exact engine. Future-dated documents keep nothing (the maintainer's answer names
+  expiry only; G6 also names future-dated data - for the maintainer if wanted). NOT DONE: the statement saying the fail comes
   from expired data (the draft's suggestion; a words change for GF3/F seats) and test_advanced_compat_data's amendment.
 - **O4** (car-platform `powerdown::turned_off`, `available_here`, `TURNED_OFF = "no_power_action"`; car-control
   host.rs `power_available` and power.rs `REASONS`; car-watcher afterwork.rs `ThisPowerdown::available`, watchloop.rs
@@ -11823,7 +11822,7 @@ Every other comparison of every other family still asserts equality directly: a 
 
 ### For seats F1-F22 / GF
 Add an entry as README "Intended differences" says: the fix with a Rust test that fails before it; the AUDIT-v0628 line
-appended under "Intended differences the owner accepted"; a case routed through `intended.held` (route the family's
+appended under "Intended differences the maintainer accepted"; a case routed through `intended.held` (route the family's
 comparison helper if it is not yet, giving each case a stable name); run it once without an entry and copy both answers
 from the DIFFER message into the entry. `run.py -k Intended` checks the file (needs the plans folder: `CODEX_AR_PLANS`).
 New catalog keys from this seat for the translation seat: none in the core catalogs (the watcher's line is a log line,
@@ -11846,7 +11845,7 @@ English only); the C# key above when the C# part lands.
 
 ## Seat gate2ci: gate check 2 on CI, and the tag tests the workflow and build text keep unedited (branch `car-v0627-gate2ci`, 2026-11-29)
 
-Base `321f306fd` (Integration 14). TEST-EDITS.md and DECISIONS.md "Gate check 2 and the tag's edited tests" (owner 2026-11-29).
+Base `321f306fd` (Integration 14). TEST-EDITS.md and DECISIONS.md "Gate check 2 and the tag's edited tests" (maintainer 2026-11-29).
 Nothing pushed; no GitHub Actions run (the main session pushes and watches CI after Integration 15).
 
 ### The Rust-core lanes (rust.yml)
@@ -12044,7 +12043,7 @@ the brief's CODEX_AUTO_RESUME_CODEX_EXE (passes without it); **PORT** a port dif
 | test_rustdiff_soak | 1 | known | SelfCheckTests (Integration 14: fails on every engine, the self-check's design) | the soak seat's |
 | test_python315_ready | 1 | not Rust | tests/rustdiff/advproxy/pipe.py:156 and proxy4b2_measure.py:240 use `__package__` (deprecated by 3.15): red on the Python lanes too | the advproxy seat's files (not edited here) |
 
-For the amendment list (gate2twin's tests/tag_amendments), by the owner's decision that the core is Rust (the port
+For the amendment list (gate2twin's tests/tag_amendments), by the maintainer's decision that the core is Rust (the port
 itself; PATCH and LEDGER above): a test that injects a failure or a stand-in by patching a reference internal, or reads
 one, cannot pass unedited on any core but the reference's. Each keeps its assertion if the injection goes through a seam
 the Rust core sees (a damaged state file for StoreError, the test's own mutex name through the environment, a plug the
@@ -12223,7 +12222,7 @@ run it should trace it before trusting either way.
 From `f2006eabb` (seat proxy5h, 120 GREEN). GREEN after this seat: **122 of 281** (+2: test_advanced_window_anchor_state,
 test_advanced_parallel). test_advanced_analytics is seat proxy5g's (its UsageAnalytics world) and was not touched.
 
-### test_advanced_window_anchor_state (8 of 8 on both lanes; SaidTests amended by the owner)
+### test_advanced_window_anchor_state (8 of 8 on both lanes; SaidTests amended by the maintainer)
 
 * **Port difference fixed (car-adv)**: car-policy's `HookFailed` carries no class, so car-adv's `_Errands` said every
   errand that raised as `a hook raised Exception` - the reference's names the errand's own class. Now
@@ -12234,7 +12233,7 @@ test_advanced_parallel). test_advanced_analytics is seat proxy5g's (its UsageAna
   (two capabilities' errands raising OSError and KeyError): the watcher's log lines are compared where a scenario sets
   `said` (advplug.py's reference logs through a handler on `LOGGER_NAME`, advtrace writes `"said"` from its LogSink).
 * **Rust's own location**: `Raised::here(class)` (`#[track_caller]`) sets `at` to `file name:line` of its caller,
-  never a folder (the owner, 2026-11-30: Rust has no Python frames). WindowAnchor's `bound()` and `now()` are
+  never a folder (the maintainer, 2026-11-30: Rust has no Python frames). WindowAnchor's `bound()` and `now()` are
   `#[track_caller]`, so its unbound state raises AttributeError at the line of the read in `look`: the log line is
   `advanced window_anchor: a hook raised AttributeError at anchor.rs:1868`.
 * **Test seam** `WindowAnchor::unbind()` (the product never calls it): the reference's `code._scoped = None`. worlds.py
@@ -12248,7 +12247,7 @@ test_advanced_parallel). test_advanced_analytics is seat proxy5g's (its UsageAna
 * **For Integration 15** - the entry for tests/tag_amendments.json (car-v0627-gate2twin), the decision key and its text:
 
 ```json
-"decisions": {"SaidTests": "owner 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)"},
+"decisions": {"SaidTests": "maintainer 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)"},
 "amended": {
   "advanced/tests/test_advanced_window_anchor_state.py": {
     "class": "W-i",
@@ -13074,7 +13073,7 @@ returns `Res<()>` and `run_loop` returns `EXIT_ERROR` at once (the locks release
 tray, the waking and the loop are never reached) after `World::uncaught(&Failed)` (default no-op; car-watcher's `App` writes the
 traceback to stderr). car-harness: `paths.report`'s `owns_home` and `watcher.batch`'s `sweep` carry the error class; the
 scripted watcher world has a `sweeps` list. The limits are car-machine's (`LOADS_LIST_LEVELS` / `LOADS_OBJECT_LEVELS`, the
-owner's per-kind decision); nothing there changed. A depth error is what `loads` says (`LoadsError::Recursion`); its text is
+maintainer's per-kind decision); nothing there changed. A depth error is what `loads` says (`LoadsError::Recursion`); its text is
 `car_machine::compat::RECURSION_TEXT` ("Stack overflow while decoding a JSON document from a unicode string"): CPython adds the C
 stack it used ("(used 2912 kB)") and the kind of container it was in, which the port does not have, so the diffs compare the
 traceback's last line with those two removed from the reference's.
@@ -13664,15 +13663,15 @@ guards (gui_lock.sh) test_host_shell, test_host_contract, test_guiscan, test_sur
                    test_no_console_windows 1 FAIL (below); test_advanced_page_standard (advanced, the tag's text) Ran 2 OK
 ```
 
-### Needs the owner (tag tests; not edited here)
+### Needs the maintainer (tag tests; not edited here)
 
 * **test_tag_amendments**: spawnfix (`5e2d0a08f`) edited two amended tag tests - tests/test_hook_launcher.py (sha256 now
   `cb3a151457c4...`) and tests/test_no_console_windows.py (now `cdb8c582991c...`) - to read `SystemStarter.start_listed(` in
   the two relays where they read `start(`. Each edit needs its entry in tests/tag_amendments.json (commit `5e2d0a08f`, the new
-  sha256, same decision P6 Q4 / D18) by the owner's word.
+  sha256, same decision P6 Q4 / D18) by the maintainer's word.
 * **test_no_console_windows WindowStartTests**: its amended line `assertNotIn("codex-auto-resume-mcp.exe", script)` (D18)
   meets ui4's make_gui.ps1, which places car-bin's launcher at build/codex-auto-resume-mcp.exe again (the tag's line asked
-  for a C# `Build -Name 'codex-auto-resume-mcp.exe' -Target 'exe'`, which neither has): the amended line needs the owner's
+  for a C# `Build -Name 'codex-auto-resume-mcp.exe' -Target 'exe'`, which neither has): the amended line needs the maintainer's
   new wording (for instance: make_gui places the Rust launcher and builds no C# one).
 
 ### Left
@@ -13680,7 +13679,7 @@ guards (gui_lock.sh) test_host_shell, test_host_contract, test_guiscan, test_sur
 * LAST-FILES-DESIGN's seats L1-L5 and the class (B)/(C) files; P1-P3 and spawnfix's kept differences (seat spawnfix2's).
 * A capability `make` answering None (Integration 14's AUDIT line): the main session's P-seat.
 
-## Seat O3: every probe's prerequisites (the owner's audit answer O3, what audit0 left) (branch `car-v0627-o3`, from fixb's `12a65f21b`, 2026-12-01)
+## Seat O3: every probe's prerequisites (the maintainer's audit answer O3, what audit0 left) (branch `car-v0627-o3`, from fixb's `12a65f21b`, 2026-12-01)
 
 A BETA seat. audit0 gave `evidence::prerequisites` rows for M1, M2, M2b, M5, M7, MH, MA, MQ, MT and MW; this seat read
 the asking branch of every other probe at v0.6.26 (`measure.py`) and in car-adv (`measure*.rs`) and gave each of the 53
@@ -13815,8 +13814,8 @@ itself saw the step fail or never reach the point it asks about (for example M2b
 M6B, MIPC, MAWS, MCLOUD) take the person's word as before."
 ## Seat GF1: the core seam for #70's Goal try, verify and fall back - P23 (branch `car-v0627-gf1`, from `car-v0627-int15` `710599294`, 2026-12-01)
 
-A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF1, with the owner's
-answers (DECISIONS.md "Goal continuation on unmeasured engines" and "Owner picks 2026-11-29": try again every time, a 150 s
+A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF1, with the maintainer's
+answers (DECISIONS.md "Goal continuation on unmeasured engines" and "Maintainer picks 2026-11-29": try again every time, a 150 s
 window - the window and the tries are GF2's; core holds no memory and no window of its own). Re-diff:
 `python -X utf8 tests/rustdiff/rediff_gf1.py --reference v0.6.26`.
 
@@ -13889,7 +13888,7 @@ window - the window and the tries are GF2's; core holds no memory and no window 
    `recovery_client_id`, so the ordinary continuation after ANY release is correlated against the old client id - in
    codexsim, where every queue item carries one, it ends `submission_unknown` `ambiguous_receipt` (v0.6.26 alike). The
    design's F2 ("one codex queue ... WORKED") meets it when the fallback send is queued under a client id (P15's
-   CLIENT_ID): GF2/GF4 should check F2 against it and bring it to the owner if the fallback must end recovered.
+   CLIENT_ID): GF2/GF4 should check F2 against it and bring it to the maintainer if the fallback must end recovered.
 
 ### For the beta changelog
 
@@ -13933,7 +13932,7 @@ check_rebuild.sh (CAR_REBUILD_DIR on D:)        rc=0: 12 standard programs the s
 ## Seat GF2: #70's Goal try, verify and fall back in car-adv (branch `car-v0627-gf2`, from `car-v0627-gf1` `c1344341e`, 2026-12-01)
 
 A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF2, with the
-owner's answers (try again every time, a 150 s window, no 10-minute hold after a take-back, the statement's revision
+maintainer's answers (try again every time, a 150 s window, no 10-minute hold after a take-back, the statement's revision
 kept, no separate switch). Re-diff: `python -X utf8 tests/rustdiff/rediff_gf2.py --reference v0.6.26`.
 
 ### The try as built
@@ -13963,7 +13962,7 @@ kept, no separate switch). Re-diff: `python -X utf8 tests/rustdiff/rediff_gf2.py
   `submission_unknown` -> UNKNOWN; a move out of `withdrawn_unconfirmed` with `last_error` `channel_not_taken` to a
   non-terminal state while `taking_back` -> DID_NOT (why `not_taken`) or VOID (goal/engine changed), entry FELL_BACK;
   any other end -> VOID; a FELL_BACK entry is dropped at its record's terminal state. P3's thread_available HOLD is
-  skipped for an interruption whose entry is `taking_back` or `fell_back` (the owner's Q3).
+  skipped for an interruption whose entry is `taking_back` or `fell_back` (the maintainer's Q3).
 * **`capabilities/mod.rs`**: `Code::verify` (default DEFER - a code with no try has nothing to say at P23, so not the
   raise the other points default to), and the optional `Code::moved` and `Code::taking_back`.
 * **`runtime/ask.rs`**: `hook()` routes `Point::Verify` to `Code::verify`; `sending(Verify)` is None (no ceiling, no
@@ -14141,7 +14140,7 @@ advproxy/ledger.py --run (the guard first: test_rust_stub_machine 12 OK, nothing
 | 6 | the digest replaced by the raw goal id | goaltry round trip, caps, real file, keys... |
 | 7 | a recorded did_not makes P5 DEFER (F2, F2c) | f2_and_f2c |
 | 8 | the P23 take-back trips other_sessions (`taken_back_by_a_try` removed) | the_take_back_trips_neither... (first MISSED: the test wrote the gate `pass`; with `PASS` it caught a real bug, now fixed) |
-| 9 | the owner's Q3 hold skip removed | f2_and_f2c, f15, f2-clients |
+| 9 | the maintainer's Q3 hold skip removed | f2_and_f2c, f15, f2-clients |
 | 10 | a restart's take-back move not handed on | f8 |
 | 11 | the goal not compared at P23 | goaltry e3, f4, f5 |
 | 12 | P23 left the trait's DEFER (hook not routed) | f7, f8, f2-clients, ... |
@@ -14153,7 +14152,7 @@ core's (GF1's mutations 2 and 4; car-scheduler tests/channel.rs) - the world reu
 
 | # | fix (one commit each) | test (the reviewer's `finding_*`, renamed, no longer ignored) | mutation, caught by |
 |---|---|---|---|
-| GFR-1 BLOCKER | car-scheduler `watch.rs` `settle`: a withdrawn row whose item is back in Codex's queue is deleted again and ends `submission_unknown` `withdraw_unconfirmed` - never released (the window counts from the FIRST delete, so a release could follow the second by seconds). First scoped to the Goal try's rows (69c1497b6); **core-wide since the owner's answer** (DECISIONS.md "GFR-1's rule goes core-wide (owner, 2026-12-02 ~04:10)"): every withdrawal - a Pause, Observe only, a window ended, queue_for_open, other_sessions, cancel, superseded, expired, the try's - so no second send anywhere. A row whose item does not come back settles exactly as v0.6.26. Intended difference **`GFR1-returned-item-unknown`** (diffs_engine_returned `ReturnedItemDiff`: a Pause and Observe only with Codex saying the first delete worked while the item stays - equal step for step to the pass that finds it back; then v0.6.26 releases and sends twice, Rust ends unknown with one send). AUDIT-v0628's line moved to "Intended differences the owner accepted". The engine corpus (81), walks (60), plug corpus/walks/scripted stay equal: none of them brings an item back in the settle window | gfr_review `gfr1_..._never_released_...`; car-scheduler channel.rs `every_withdrawal_whose_item_comes_back_ends_unknown` (8 reason families), `a_withdrawal_whose_item_does_not_come_back_settles_as_v0626` (the same 8: released at 300 s, or their settled state), `f7b_..._ends_unknown`; world F7 (b) | the rule removed (v0.6.26's way back): channel every_withdrawal..., f7b (and ReturnedItemDiff's entry goes STALE) |
+| GFR-1 BLOCKER | car-scheduler `watch.rs` `settle`: a withdrawn row whose item is back in Codex's queue is deleted again and ends `submission_unknown` `withdraw_unconfirmed` - never released (the window counts from the FIRST delete, so a release could follow the second by seconds). First scoped to the Goal try's rows (69c1497b6); **core-wide since the maintainer's answer** (DECISIONS.md "GFR-1's rule goes core-wide (maintainer, 2026-12-02 ~04:10)"): every withdrawal - a Pause, Observe only, a window ended, queue_for_open, other_sessions, cancel, superseded, expired, the try's - so no second send anywhere. A row whose item does not come back settles exactly as v0.6.26. Intended difference **`GFR1-returned-item-unknown`** (diffs_engine_returned `ReturnedItemDiff`: a Pause and Observe only with Codex saying the first delete worked while the item stays - equal step for step to the pass that finds it back; then v0.6.26 releases and sends twice, Rust ends unknown with one send). AUDIT-v0628's line moved to "Intended differences the maintainer accepted". The engine corpus (81), walks (60), plug corpus/walks/scripted stay equal: none of them brings an item back in the settle window | gfr_review `gfr1_..._never_released_...`; car-scheduler channel.rs `every_withdrawal_whose_item_comes_back_ends_unknown` (8 reason families), `a_withdrawal_whose_item_does_not_come_back_settles_as_v0626` (the same 8: released at 300 s, or their settled state), `f7b_..._ends_unknown`; world F7 (b) | the rule removed (v0.6.26's way back): channel every_withdrawal..., f7b (and ReturnedItemDiff's entry goes STALE) |
 | GFR-2 | `goal.rs` `sender`: an entry still TAKING_BACK when P5 is asked (core released the row; FELL_BACK never reached the file before a restart) is ended as E6 ends it (DID_NOT or VOID, FELL_BACK) before the DEFER, so P23 never takes back core's own ordinary continuation. A world with no tries reads nothing | `gfr2_a_lost_fell_back_write_never_takes_back_cores_own_continuation` | the conversion made `false`: gfr2 |
 | GFR-3 | `goaltry.rs`: `IN_FLIGHT_LIMIT` 16 - `attempt` names no try while 16 are `sent`/`taking_back` (P5 DEFERs: v0.6.26's ordinary continuation); `PENDING_LIMIT` 32 in all, `cap` drops FELL_BACK entries first, oldest first, never one in flight while P5 keeps to the limit (the design's "16 entries" becomes 16 in flight + room for fallen-back ones, so Q3 holds for a whole account's limit) | `gfr3_the_seventeenth_try_is_not_made_and_the_first_entry_in_flight_is_kept` (the 17th goes Ordinary; the first is taken back at 150 s), `gfr3b_a_fell_back_entry_outlives_sixteen_newer_tries_and_is_never_held`; goaltry `caps_keep_eight_engines_and_drop_fallen_back_entries_before_any_in_flight` | in-flight check off: gfr3; cap drops the oldest: the goaltry caps test |
 | GFR-3n | `TriesFile::present` (RealFile: the path exists; MemoryFile: text held); `GoalTries` reads a file that is there but unreadable, not JSON, or damaged as empty (E10) and REFUSES it: no try (`writable` false), never written. That is how v0.6.26 treats its own working state - its store never resets a state file it cannot read (car-store `an_empty_existing_file_is_never_reset`, the refusals diffs_store holds) - where `autocheck.json`, a record of a check, is read as none and rewritten; the tries file holds the tries in flight, so it follows the state. Only a missing file is the empty one | goaltry `the_real_file_...` (damaged bytes: refused, `begin` false, the bytes unchanged; removed: written again); world F10 (damaged and out-of-shape files: the next interruption Ordinary, the file as it was) | refusal off: goaltry real-file test, world f10 |
@@ -14168,7 +14167,7 @@ walks 40 / 3,429 and scripted 63 equal; intended differences 46 EQUAL, 1 INTENDE
 Gates after them: advanced/rust fmt, clippy -D warnings, test --locked --no-fail-fast, deny: rc=0; rust fmt, clippy, test
 --locked --no-fail-fast, deny: rc=0; check_groundwork OK; check_rebuild.sh (on D:) rc=0, 17 programs the same, no profile
 path.
-GFR-1 core-wide (the owner's answer): `run.py --build -k diffs_engine -k diffs_store -k watcher -k ntended`: 56 tests, all
+GFR-1 core-wide (the maintainer's answer): `run.py --build -k diffs_engine -k diffs_store -k watcher -k ntended`: 56 tests, all
 equal but EnginePanicDiff's 6, which error in the Python harness (`engineproxy` asks `_session` inside OptionsMixin's
 __init__) at this branch's base too - none of those files changed here; engine corpus 81 / 1,023 steps, walks 60 / 5,153,
 plug corpus/walks/scripted equal; ReturnedItemDiff INTENDED (2 cases); intended differences 48 EQUAL, 2 INTENDED. Gates:
@@ -14301,7 +14300,7 @@ never counts as M2b."
 ## Seat GF3: #70's Goal try as a person sees it - the statement, the listing, Diagnostics, 22 catalogs and the page (branch `car-v0627-gf3`, from `car-v0627-gf2` `35864ec8e`, 2026-12-01)
 
 A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF3, with the
-owner's answers (DECISIONS.md "Goal continuation on unmeasured engines" and "Owner picks 2026-11-29": try again every
+maintainer's answers (DECISIONS.md "Goal continuation on unmeasured engines" and "Maintainer picks 2026-11-29": try again every
 time, 150 s, revision 2 kept and the capability stays on with the changed card shown, no separate switch). GF2's
 finished tip (ce4934bef) and its newest (de361207b: the release clears a take-back's client id) are merged here. Re-diff:
 `python -X utf8 tests/rustdiff/rediff_gf3.py --reference v0.6.26`.
@@ -14325,7 +14324,7 @@ finished tip (ce4934bef) and its newest (de361207b: the release clears a take-ba
   Where the world can try, goal_continuation's statement and listing warn `unmeasured` where M2b is unsettled and
   `measurement_failed` where it failed (existing ids and words - a v0.6.26 reader parses the stored confirmations); the
   check grade counts M2b; the listing's `measurements` is ["m2b", "m2"]; `standing` still reads the route's measurements
-  only (parts=false), so nothing trips and a capability turned on before the beta stays on (owner's Q4; test
+  only (parts=false), so nothing trips and a capability turned on before the beta stays on (maintainer's Q4; test
   `turned_on_before_the_beta_it_stays_on...`). `Arming::tried` - the statement's and the listing item's `tried` beside
   `check`: no key for any other capability or a world that cannot try; `null` where M2b is settled (PASS here, FAIL
   anywhere) or Codex cannot be told; else `{engine, worked, did_not, unknown, last, last_at, window_seconds: 150}` for
@@ -14406,7 +14405,7 @@ by the mutation of what Arming does call.)
   passed elsewhere, passed here, failed, engine unknown) - `tried`, warning ids and `check`.
 * `GF3-listing-m2b` (`test_the_listing`, the same 6) - `tried`, warnings, `check`, `measurements`.
 * `GF3-diagnostics-goal-tries` (`test_diagnostics`, 1) - `goal_tries`.
-* AUDIT-v0628.md: one line under "Intended differences the owner accepted" (2026-12-01, GF3).
+* AUDIT-v0628.md: one line under "Intended differences the maintainer accepted" (2026-12-01, GF3).
 * No `added_words` strip (auditleft's rail) is needed for the advanced catalogs: every family that reads them (advpolicy
   words and arming, advusage, advcourier, advsurface through advserve) reads the TAG's catalogs on both sides; the new
   words are held by goaltry_surfaces instead.
@@ -14431,9 +14430,9 @@ answers; the advanced statement, listing and Diagnostics are not in them).
   auditleft's `warning.measurement_failed.expired` the same way): `advanced/tests/test_advanced_registry.py`
   `ShippedCatalogTests.test_every_language_has_exactly_the_english_keys_and_none_is_empty` and
   `.test_the_page_s_words_are_every_page_key_every_name_and_the_three_states` (they compare the catalogs with v0.6.26's
-  `statement.PAGE_KEYS` / `WARNING_KEYS`). Each needs an AMENDED entry by the owner's word (tests/tag_amendments.json):
+  `statement.PAGE_KEYS` / `WARNING_KEYS`). Each needs an AMENDED entry by the maintainer's word (tests/tag_amendments.json):
   the set compared gains the beta's keys (the five `page.tried.*`, and auditleft's one), every other assertion kept.
-  Not edited here (no tag test is edited without the owner).
+  Not edited here (no tag test is edited without the maintainer).
 
 ### For GF5 (the M2b-try probe)
 
@@ -14494,10 +14493,10 @@ Result after merging GF2 `de361207b`: `run.py --build --reference v0.6.26 --refe
 0 DIFFER, 0 STALE. F15 (nothing planted - thread, goal, queue ids, words, interruption ids - in `goaltries.json` or the journal)
 is asserted in every scenario's judge.
 
-### The intended differences, for the owner
+### The intended differences, for the maintainer
 
 Each is an entry of tests/rustdiff/intended.json; the sources are DECISIONS.md's "Goal continuation on unmeasured engines" and
-"Owner picks 2026-11-29" (the 150 s window, try every time, no P3 hold after a take-back).
+"Maintainer picks 2026-11-29" (the 150 s window, try every time, no P3 hold after a take-back).
 
 | entry | what a person notices, against v0.6.26 |
 |---|---|
@@ -14505,8 +14504,8 @@ Each is an entry of tests/rustdiff/intended.json; the sources are DECISIONS.md's
 | GF4-route-reads-the-goal-first (1) | on such a Codex the beta reads the conversation's goal before it finds nothing to try (goal not usage_limited); the answer is the same |
 | GF4-route-watched-would-try (2) | watched, the journal says `would_have` for the try and the goal is read; nothing is sent or written |
 | GF4-f1-taken-in-time (9) | taken in time: P23 stays DEFER inside the window, a turn on the same goal counts `worked`; P3 holds while the entry is `sent`, as v0.6.26 holds for the goal; the next interruption tries again |
-| GF4-f2-never-taken (10) | not taken: DEFER at 60 s and 149.9 s, NOT_CONFIRMED at 150 s (v0.6.26 has no P23), `did_not` after the release; the interruption is not tried again; no P3 hold for it (the owner's Q3: v0.6.26 holds) |
-| GF4-f2c-tried-every-time (12) | three untaken tries on one engine: three tries, three take-backs, `did_not` 3; nothing recorded stops the next (the owner's "every time") |
+| GF4-f2-never-taken (10) | not taken: DEFER at 60 s and 149.9 s, NOT_CONFIRMED at 150 s (v0.6.26 has no P23), `did_not` after the release; the interruption is not tried again; no P3 hold for it (the maintainer's Q3: v0.6.26 holds) |
+| GF4-f2c-tried-every-time (12) | three untaken tries on one engine: three tries, three take-backs, `did_not` 3; nothing recorded stops the next (the maintainer's "every time") |
 | GF4-f3-taken-no-turn (6) | taken with no turn: `unknown` 1, never sent again |
 | GF4-f4-goal-ended-while-queued (21) | the goal ended (complete, paused, cleared) while queued: taken back at once, nothing counted; ended after the turn started: `did_not` |
 | GF4-f5-goal-replaced (6) | another goal while queued: taken back (`goal_changed`); only digests are kept |
@@ -14556,7 +14555,7 @@ guard is let go; so car-v0627-fix72 was not merged here.
 | 1 | P5 tries on a FAIL engine (`sender`'s word test) | route_fail_here_defers, route_fail_on_another_codex_defers, route_automatic_check_gone_defers: DIFFER |
 | 2 | the window never fires (`decide`) | f2_never_taken_taken_back_at_150_s: DIFFER (Rust drifted from the entry) |
 | 3 | `moved` records `turn_started` as did_not | f1_taken_in_time_worked: DIFFER |
-| 4 | the owner's Q3 hold skip removed | f2_never_taken_taken_back_at_150_s: the entry's case is now EQUAL on both sides, a failure |
+| 4 | the maintainer's Q3 hold skip removed | f2_never_taken_taken_back_at_150_s: the entry's case is now EQUAL on both sides, a failure |
 | 5 | FELL_BACK not consulted at P5 | f2_never_taken_taken_back_at_150_s: DIFFER (a channel where v0.6.26 answers BACKEND) |
 | 6 | the raw goal id kept in the file | f5_goal_replaced_while_queued: the privacy assertion and DIFFER |
 | 7 | the try's seams left on in the plain world | route_plain_world_tries_nothing: an EQUAL case DIFFERs |
@@ -14602,7 +14601,7 @@ pictures (rule 4), `ledger.py --run` of the whole table.
   line.
 ## Seat fix72: issue #72, window_anchor refused "state" after any recovery claim (branch `car-v0627-fix72`, from `car-v0627-gf1` `c1344341e`, 2026-12-01)
 
-A BETA seat (merged after the v0.6.27-alpha; the owner, DECISIONS.md "#72 and the first beta's scope": no Python hotfix, the fix
+A BETA seat (merged after the v0.6.27-alpha; the maintainer, DECISIONS.md "#72 and the first beta's scope": no Python hotfix, the fix
 ships in the v0.6.27 beta). Re-diff: `python -X utf8 tests/rustdiff/rediff_fix72.py --reference v0.6.26`.
 
 ### The cause (v0.6.26, carried by the port)
@@ -14722,9 +14721,9 @@ carried by a forced stop's own turn is sent after one too (reported by [@godadom
 
 ## Seat beta1: a rehearsal of the first beta's integration (branch `car-v0627-beta1`, from `car-v0627-int15b` `38c5aae7d`, 2026-12-02)
 
-A BETA seat: the first beta as the owner scoped it (DECISIONS.md "#72 and the first beta's scope": #70's Goal try, #72, and
+A BETA seat: the first beta as the maintainer scoped it (DECISIONS.md "#72 and the first beta's scope": #70's Goal try, #72, and
 what #71's data needs), merged on a branch of its own beside Integration 16 - never into dev or main, never pushed. The
-beta's contents, its changelog draft, every intended entry for the owner and the steps after the alpha are in
+beta's contents, its changelog draft, every intended entry for the maintainer and the steps after the alpha are in
 `outputs/plans/v0627-rust/BETA1-PLAN.md`. Re-diff: each merged seat's own (`rediff_gf2.py`, `rediff_gf3.py`,
 `rediff_goal.py`, `rediff_gf5.py`, `rediff_fix72.py`, all `--reference v0.6.26`), then the families of "The end run" below.
 
@@ -14747,7 +14746,7 @@ beta's contents, its changelog draft, every intended entry for the owner and the
   `seam::Edges::goal_tries_refused` (default false: every stand-in world and reference diff unchanged); SystemEdges answers
   it read only; `Arming::goal_tries_view` adds `"unreadable": true` (no engines) even where no try was ever made. Test
   `goaltry_surfaces::diagnostics_say_when_the_tries_file_is_there_but_refused` (None before). Not an intended entry: no
-  reference diff's world has the file; named in BETA1-PLAN for the owner.
+  reference diff's world has the file; named in BETA1-PLAN for the maintainer.
 * **(b) 50f9f59a0** `reason.channel_not_taken` in 22 languages: car-words `beta.rs` `OWN` (each language in the words its
   catalog uses for `event.withdraw` and the continuation), `text()` answers the person's language, `UNTRANSLATED` empty; the
   catalogs in `locales/` stay the tag's. Unit test fails before (English everywhere). **Not shown anywhere yet**: the timeline
@@ -14755,7 +14754,7 @@ beta's contents, its changelog draft, every intended entry for the owner and the
   main session to decide (BETA1-PLAN "Left").
 * **(c) 6bf1ebe28 + b2ca93451** test_advanced_registry's ShippedCatalogTests (2 tests) count `BETA_PAGE_KEYS` (GF3's five
   `page.tried.*`), every assertion kept; tests/tag_amendments.json names the file, class W-i, new decision `beta-features`
-  (the owner's 2026-12-01 scope + the 2026-11-29 Q1 list). auditleft's `warning.measurement_failed.expired` is not in this
+  (the maintainer's 2026-12-01 scope + the 2026-11-29 Q1 list). auditleft's `warning.measurement_failed.expired` is not in this
   tree; if it comes, add it to BETA_PAGE_KEYS's sibling set and re-freeze the digest.
 * **4b28a580c** (found by the ledger run) ledger.py `RUN_INTENDED`: test_advanced_measure's
   `M2bTests.test_it_sets_the_existing_goal_queues_one_turn_and_records_booleans_only` fails on the proxy lane on its
@@ -14874,7 +14873,7 @@ engine's nested call goes to that engine's `_worker_ask` (no test does this).
   Managed's fields) is synced to car-engine each call. This moved two corefix PATCH rows out of the amendment list:
   test_paused_residents and test_plug_record_pause_keeps (`engine.managed` set on the instance) now pass honestly.
 
-test_plug_points' 10 left (8 F, 2 E), none edited, each the owner's amendment decision: PATCH - `engine.presend_problem` on
+test_plug_points' 10 left (8 F, 2 E), none edited, each the maintainer's amendment decision: PATCH - `engine.presend_problem` on
 the instance (SenderTests x3, MovedTests "refused at the launch guard"), `Engine.presend_problem` on the class
 (UnloadedTests pause), `Engine.allowed` patched (TickTests standard edition), `Guarded.moved` patched (MovedTests null),
 `engine.quiet_until` on the instance (ErrandTests quiet_hours subtest); LEDGER - `engine._owner` (ChainTests x2).
@@ -14936,7 +14935,7 @@ core; test_plug_points with only the ten amendment-list ids allowed to fail; the
 
 ### For the next seats
 
-* The amendment list (gate2twin's tests/tag_amendments, the owner's) loses test_paused_residents and
+* The amendment list (gate2twin's tests/tag_amendments, the maintainer's) loses test_paused_residents and
   test_plug_record_pause_keeps; test_plug_points' PATCH/LEDGER rows are the ten above (corefix's "32" was counted before the
   harness rows). Its test_plug_points_2 7, test_plug_records 4, test_postpone_and_tiers 2, test_schema_v4 1, test_power 1 and
   test_single_rules 5 are unchanged here (rerun on this branch: the same ids).
@@ -14980,7 +14979,7 @@ choice of stub, the repository named, and - where both are built - `bridge statu
 from the standard stub and "advanced" from the example. Mutants - the shim ignoring the edition (Python), the example
 handing `Plugs::null` (release rebuild) - caught.
 
-**3. test_compat_surfaces and test_doctor_engine_elsewhere: not planted - PATCH rows for the owner's amendment list.**
+**3. test_compat_surfaces and test_doctor_engine_elsewhere: not planted - PATCH rows for the maintainer's amendment list.**
 Both fixtures' engine is `b"MZ-..."` at the official location, and what it answers is the test's Python stand-in:
 test_compat_characterization's Fixture patches `subprocess.run` with `FakeCodex.run` (`--version` and `queue --help`
 answered from the script, any other command an AssertionError), and test_doctor_engine_elsewhere's SignedEngineCase
@@ -15009,9 +15008,9 @@ clippy -D warnings, test, deny: rc=0; check_groundwork OK after the stub's comme
 (`6cb4ee1c2`); check_rebuild (D:) rc=0, every standard program the same with and without the advanced
 tree, profile-path scan clean. privacy_scan clean on every added file.
 
-## Seat amend: gate check 2's PATCH/LEDGER rows on the owner's amendment list (branch `car-v0627-amend`, from coreharness `6935457f5`, 2026-12-01)
+## Seat amend: gate check 2's PATCH/LEDGER rows on the maintainer's amendment list (branch `car-v0627-amend`, from coreharness `6935457f5`, 2026-12-01)
 
-The owner's decision (DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the amendment list", 2026-12-01): a tag test that
+The maintainer's decision (DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the amendment list", 2026-12-01): a tag test that
 patches or reads a reference internal the Rust core cannot see is AMENDED so its injection goes through a seam the Rust
 core sees, every behavioural assertion kept, each file named in tests/tag_amendments.json (decision `PATCH/LEDGER`, class
 W-i) and frozen by test_tag_amendments. No product code, no harness file (shim, engineproxy, planproxy, rust_lanes, proxy.rs)
@@ -15068,7 +15067,7 @@ section kept; coreharness's "Follow-ups" stay in its section). Release build of 
 the Rust core: 6 failing before the amendment (its FakeCodex), 2 after (the two rows that patch `reported.BUNDLED`, the
 bundled counts file: a forward naming it to the stub). test_doctor_engine_elsewhere (GUI) was not run on the Rust core:
 seat review10's safety note (2026-12-01) - CAR_NO_REAL_LAUNCH does not yet stop every start the core makes, and its
-SetupsLastWordTests runs a real setup's last word; it goes back to the owner as coreharness's follow-up 3 says (Windows'
+SetupsLastWordTests runs a real setup's last word; it goes back to the maintainer as coreharness's follow-up 3 says (Windows'
 signature answer, the process list and the pairing identities have no program that could stand in), its
 SetupsLastWordTests being coreport2's. Also by that note: test_control (its bridge `start-watcher` row) runs on the Rust
 core only after guardfix (rediff_amend `--after-guardfix`); its Rust-core runs here were before the note, and no process of
@@ -15089,20 +15088,20 @@ this seat's was left running (checked).
 * test_cli 11 PATCH rows: the private hive read back by the test (startup Run key, AUMID, protocol handler), notify /
   unregister_aumid, the edition's plug, App.watcher_running, logging handlers, compat_probes.source_checks.
 * test_downgrade 2: the stub's refused toast handed back with its kind and key (not as a failure), and an install-lock name of
-  the test's that the stub honours (a product read of the name: also the owner's).
+  the test's that the stub honours (a product read of the name: also the maintainer's).
 * test_single_rules InstalledHomeTests and test_start_with_codex SurfaceTests: the stub's machine gives a scratch home where
   none is named; a forward needs config.PROJECT_ROOT as CODEX_AR_PROJECT_ROOT and the home the stub chose reported back.
 * GUI files not run here: test_add_remove (hive read-back), test_desktop_shortcut (pwsh.run's exit code), test_bridge_set_aside_sweep
   (controlcli.sweep_soon).
 
-### Back to the owner (the only honest amendment would drop or weaken an assertion; not amended)
+### Back to the maintainer (the only honest amendment would drop or weaken an assertion; not amended)
 
 * test_control `test_a_dashboard_part_that_fails_costs_only_that_part`: no input fails the history part alone - a damaged record
   fails history AND week (statistics reads every record) on both cores; amending means "week" present -> "week_error".
 * test_continuation 2 (`for_settings` / `build` raising): no setting or record makes either continuation builder fail on either
   core (Python's is total over every odd value tried); only a patch reaches the fallback.
 * test_json_writers `test_the_one_shot_form_refuses_what_it_cannot_write`: a reply that is not JSON cannot be built in Rust (as
-  the 2026-11-30 "closed Rust types" decision: counts as passing, if the owner says so).
+  the 2026-11-30 "closed Rust types" decision: counts as passing, if the maintainer says so).
 * test_usage_surfaces: `assertIs` of a value that crossed the pipe; `assertEqual` would be weaker.
 * test_single_rules Utf8Tests (mcp), test_bridge_encoding (GUI): `reconfigure` calls on the test's Python stream objects.
 * test_doctor_engine_elsewhere (GUI): `authenticode.signer`, the process list and the pairing identities (SetupsLastWordTests:
@@ -15113,7 +15112,7 @@ this seat's was left running (checked).
 Counts: 8 files amended (tests now passing on the Rust core: 2 + 1 + 2 + 6 + 8 + 10 + 1 + 4 = 34); left: 5 LEDGER tests of
 amended files and 20 PATCH/LEDGER tests of 6 other windowless files for coreharness (test_cli 11, test_edition 4,
 test_downgrade 2, test_power 1, test_single_rules 1, test_start_with_codex 1); 8 windowless tests of 6 files back to the
-owner (test_control 1, test_continuation 2, test_json_writers 1, test_usage_surfaces 1, test_single_rules 1,
+maintainer (test_control 1, test_continuation 2, test_json_writers 1, test_usage_surfaces 1, test_single_rules 1,
 test_start_with_codex 2) and test_doctor_engine_elsewhere; test_compat_surfaces 2 for coreharness; test_cli's PORT/ENV 3; the GUI rows.
 
 ### The commits field
@@ -15141,9 +15140,9 @@ twice the same, profile-path scan none, rc=0 (a first attempt failed at its scra
 busy, before any build; a fresh folder passed). privacy_scan clean on every file this seat added or edited. Nothing pushed.
 
 
-### Round 2: the owner's Rust twins for the rows that went back (DECISIONS.md "Two owner answers", 2026-12-01)
+### Round 2: the maintainer's Rust twins for the rows that went back (DECISIONS.md "Two maintainer answers", 2026-12-01)
 
-The owner answered the "Back to the owner" list: each of those rows is amended dropping ONLY the check that cannot cross to
+The maintainer answered the "Back to the maintainer" list: each of those rows is amended dropping ONLY the check that cannot cross to
 the Rust core, listed in tests/tag_amendments.json as class W-d (decision `rust twins`) with its Rust twin, as seat
 gate2twin's W-d entries are. Here a dropped check is skipped under CODEX_AR_CORE=rust alone (`self.skipTest(...)` naming the
 twin; test_usage_surfaces' `assertIs` becomes `assertEqual` there): the Python lane keeps every check of the tag. One commit
@@ -15195,7 +15194,7 @@ Not amended, by the coordinator's list (each named in its own words):
   (`sweep_soon`) is the watcher's (setaside.py, P6)"; REVIEW-bridge note 8; GROUNDWORK S5.2 "What P6's host and the
   integration must hand in": "the set-aside sweep of `bridge serve`"). v0.6.24's reason for it (the module docstring: an
   in-app update over a STOPPED watcher starts no watcher, so only the Dashboard's bridge sweeps the `.old-<stamp>` exe)
-  is not met by the watcher's sweep. A port gap for the integration or the owner, never an amendment: a W-d here would hide
+  is not met by the watcher's sweep. A port gap for the integration or the maintainer, never an amendment: a W-d here would hide
   it.
 * **test_desktop_shortcut**: its `pwsh.run` row (`test_uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read`) runs
   `uninstall` on the Rust core - waits for guardfix with the install/uninstall rows.
@@ -15533,7 +15532,7 @@ open pending/settings and chat with and without the Dashboard - code, log, what 
 --once with and without --quiet: stderr's lines equal the log's / none). Not diffed: a paired ("matched") app and an
 app serving from another engine - the planted main cannot start a server child; `pairing_of`'s tests hold that flow,
 and car-codex's pairing is diffed by S3.3's diffs. An OpenAI-signed engine (exit 0) is not diffed: it would read the
-owner's real Codex engine.
+maintainer's real Codex engine.
 
 ### Mutation checks (scratchpad `car-v0627-coreport2-mutate.py`, each alone in a target of its own on D:, restored)
 
@@ -15561,7 +15560,7 @@ on the Python lane, the guard on):
   module plants engines that are not programs and stands in for the process list and `authenticode.signer` in Python,
   so on the Rust core no engine is found and the app reads closed (the guard leaves this PC's app out) - the doctor
   says "codex.exe : not found while the ChatGPT app is closed" and exits 0. The pass is for that reason, not a pairing;
-  both rows stay PATCH (the owner's amendment list). Not edited.
+  both rows stay PATCH (the maintainer's amendment list). Not edited.
 
 ### install.ps1's last word now
 
@@ -15628,7 +15627,7 @@ test_plug_points ChainTests 5 OK; test_plug_points_2 41 OK; test_rust_proxy_harn
 the test's file, the rest the repository's, and taking it away leaves the repository's and the test's files - shutil.rmtree
 does not follow a junction, checked first in a scratch folder).
 
-**Left, each with why (none edited; the owner's amendment list, or after guardfix):**
+**Left, each with why (none edited; the maintainer's amendment list, or after guardfix):**
 
 * test_plug_points `test_null_is_never_told` (Guarded.moved patched to see NULL told): car-engine's NULL Guarded never asks
   the Python side, so a forward could only route the plugged engine's `moved` through the Python Guarded - and then a
@@ -15647,10 +15646,10 @@ does not follow a junction, checked first in a scratch folder).
   RegLoadAppKey of the stub's hive under the machine folder, the product's keys copied into the patched `startup._winreg`
   after each run and seeded from it before - but not built: these rows run install, uninstall and startup on the Rust core,
   held until guardfix. notify / unregister_aumid mocks, App.watcher_running, logging handlers and
-  `compat_probes.source_checks` are Python patches of product internals with no Rust seam: the owner's.
+  `compat_probes.source_checks` are Python patches of product internals with no Rust seam: the maintainer's.
 * test_downgrade 2: the stub's refused toast is recorded as the one word `toast` (car-platform pwsh.rs, beside guardfix's
   area), so its kind and key cannot be handed to the test's patched `notifier.deliver`; recording them is a guard change
-  for guardfix. `homelock.INSTALL_LOCK` renamed by the test is a product read of the name: the owner's.
+  for guardfix. `homelock.INSTALL_LOCK` renamed by the test is a product read of the name: the maintainer's.
 * test_single_rules InstalledHomeTests: config.PROJECT_ROOT could go to the stub as CODEX_AR_PROJECT_ROOT, but the test reads
   the argument the bridge's `Control` mock was called with - the home the Rust bridge chose, which no output of the
   product says; a stub that printed it would be a report the product does not make. Left. test_start_with_codex
@@ -15780,7 +15779,7 @@ What still differs: the host's launcher writes launcher.log lines the Python CLI
   `except (AdapterError, OSError, KeyError, TypeError)` lets out: Sqlite, Python("ValueError"), Source...) reads as no
   identity; v0.6.26's status/doctor end in a traceback (cli.py catches CliError/ConfigError/StoreError/StartupError only).
   And `activate`'s openers end with exit 1 and nothing on stderr where the tag's uncaught OSError prints a traceback.
-  Both would mean printing a Python traceback naming .py files that no longer exist: **for the owner** below.
+  Both would mean printing a Python traceback naming .py files that no longer exist: **for the maintainer** below.
 
 ### Tests and mutations
 
@@ -15831,7 +15830,7 @@ naming scratch files) and the four Python-lane modules.
   run them without it (CI sets none).
 * The advanced example must be rebuilt (release) for the lanes: rust.yml's rust-build job builds it.
 
-### For the owner
+### For the maintainer
 
 Two proposed intended entries (the port cannot print the tag's traceback, whose frames name .py files):
 * `status`/`doctor` where `app_identity` raises a class `_app_paired` does not catch: v0.6.26 ends in a Python traceback
@@ -15912,7 +15911,7 @@ diff run on the mutant's debug stub): the doctor not failing on an unmatched app
 Rust core, test_doctor_engine_elsewhere through gui_lock.sh (every guard set): 9 tests, 9 F + 2 E, as before: only SetupsLastWordTests
 `test_the_app_s_own_official_engine_ends_on_the_ok_line` passes, every other row (`test_an_unofficial_one_still_warns`
 among them) reads "codex.exe : not found while the ChatGPT app is closed" because its stand-ins are Python patches -
-PATCH rows for the owner's amendment list. The module is not edited.
+PATCH rows for the maintainer's amendment list. The module is not edited.
 
 Correction to "Mutation checks" above: the gate run's own car-platform tests (powerdown's unit tests asking `act` for
 sleep/hibernate/shut_down/nonsense, inherit.rs's two starts) ran with this seat's guard variables set and were refused
@@ -16038,7 +16037,7 @@ harness and fails on exactly findings 1 and 2; the tripwire stays unchanged in b
   car-release step 8 always ran; the tag's own build/smoke_archive.py hands both ZIPs to its rust_smoke_archive.py.
 * This branch's commits that the real merge needs: the smoke pair and its test, the (f) rule, and the wording commit
   (drop its test.yml hunk if the tip's test.yml no longer has that comment). Findings 1 and 2 must be fixed on the Rust
-  tip (or the owner decides the alpha ships with them and the step-8 smoke is read with them) before step 8 can say
+  tip (or the maintainer decides the alpha ships with them and the step-8 smoke is read with them) before step 8 can say
   VERIFIED.
 
 ## Integration 16: gate check 2's seats and the alpha's named fixes (branch `car-v0627-int16`, from Integration 15 part 2 `38c5aae7d`, 2026-12-02)
@@ -16242,7 +16241,7 @@ NO-UPKEEP-PLAN row 3, DECISIONS "The no-upkeep plan's questions" Q3. A BETA seat
   `brand.day_look_at(time.time())` meets a special day on that calendar day, a recurring risk, not an expiry) - listed, not changed.
 * For later seats: a new fixture takes an expiry past 2060; the standard bundled data itself still expires about 90 days
   after it is published (never breaks recovery, row 11), and the tests above no longer care. `tests/test_tag_amendments`
-  also reports the two files spawnfix edited (see Integration 15 part 2, "Needs the owner"); that is not this seat's.
+  also reports the two files spawnfix edited (see Integration 15 part 2, "Needs the maintainer"); that is not this seat's.
 ## Seat cov: which Rust code no test or diff reaches (branch `car-v0627-cov`, from int15b `e020f195a`, 2026-12-02)
 
 A measurement seat: no product code changed. The report is `outputs/plans/v0627-rust/COVERAGE.md` (method, what ran, a table per
@@ -16349,13 +16348,11 @@ the tag, the diff family, the edition_load test). One group alone: `CODEX_AR_COV
 warnings`, `test --locked --no-fail-fast`, `deny --locked check`: rc=0; check_groundwork OK; check_rebuild rc=0 (same digests, no
 profile path). `run.py --reference v0.6.26 --reference-python bundled -k CovCasesEngineDiff`: Ran 7, OK.
 
-
-
 ## Seat nu2: the per-engine local evidence store (branch `car-v0627-nu2`, from `car-v0627-gf2` `d3ac16ffb`, 2026-12-02)
 
-A BETA seat (beta.2; NO-UPKEEP-PLAN NU2 and NARROW-TRY-DESIGN section 3's `engine/localproof.rs`), on the owner's answers
+A BETA seat (beta.2; NO-UPKEEP-PLAN NU2 and NARROW-TRY-DESIGN section 3's `engine/localproof.rs`), on the maintainer's answers
 of 2026-12-02 (DECISIONS.md "The product's goal", "The seven narrowed capabilities" Q-A..Q-E, "The no-upkeep plan's
-questions"). Wired into NO capability: a store, the owner's rules as pure functions, a read API and the statement's
+questions"). Wired into NO capability: a store, the maintainer's rules as pure functions, a read API and the statement's
 `local` field. Re-diff: `python -X utf8 tests/rustdiff/rediff_nu2.py --reference v0.6.26`.
 
 ### What is built
@@ -16459,10 +16456,9 @@ write keeps the evidence trusted - 12 of 12 caught.
 * check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
   added or changed.
 
-
 ## Seat nu-a: an unknown Codex error tag corroborated as a usage limit (branch `car-v0627-nu-a`, from `car-v0627-beta1` `4f29b1703`, 2026-12-02)
 
-A BETA.2 seat (NO-UPKEEP-PLAN NU6 and NU5; DECISIONS.md "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, ...)" Q6
+A BETA.2 seat (NO-UPKEEP-PLAN NU6 and NU5; DECISIONS.md "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00, ...)" Q6
 and the main session's Q5). Step 0 merged `car-v0627-nu2` `c5861d59c` (`b60d1c885`; seam.rs and arming.rs keep both GF3's
 `tried` and nu2's `local`, both Edges methods). NU6 is done in STANDARD crates (both editions); NU5 is NOT built (see "Left").
 
@@ -16671,7 +16667,7 @@ statement and `seam.rs`' Edges kept: GF3's `tried` and nu2's `local`). Re-diff:
   `page.analytics.lifetime_only` as for a FAIL), and an MTOK `tokens_used` comparison in the check.
 ## Seat nu-b: NO-UPKEEP NU7 (the advanced data's expiry is a label) and NU9 (on across a Codex update the check found clean) (branch `car-v0627-nu-b`, from `car-v0627-beta1` `4f29b1703` + `car-v0627-nu2` `c5861d59c`, 2026-12-02)
 
-A BETA.2 seat, on the owner's answers of 2026-12-02 (DECISIONS.md "The no-upkeep plan's questions" Q4 and Q7; "The
+A BETA.2 seat, on the maintainer's answers of 2026-12-02 (DECISIONS.md "The no-upkeep plan's questions" Q4 and Q7; "The
 product's goal"). Step 0 merged nu2 (`697200eaf`: GF3's `tried` field and Edges methods kept beside nu2's `local` field
 and `local_proofs`, both additive). Re-diff: `python -X utf8 tests/rustdiff/rediff_nub.py --reference v0.6.26`.
 
@@ -16853,7 +16849,7 @@ additions (GF3's `goal_try`/`goal_tries`/`goal_tries_refused` and `tried` beside
   D:, given as /d/...; a `D:\...` value makes tar read it as a host) rc=0, no profile path.
 ## Seat nt-b: reset_credit, parallel_dispatch and account_switch on an unmeasured Codex (branch `car-v0627-nt-b`, from `car-v0627-beta1` `4f29b1703`, 2026-12-02)
 
-A BETA.2 seat (NARROW-TRY-DESIGN 2.1 RC, 2.2 and 2.7 AS) on the owner's answers of 2026-12-02 (DECISIONS.md "The seven
+A BETA.2 seat (NARROW-TRY-DESIGN 2.1 RC, 2.2 and 2.7 AS) on the maintainer's answers of 2026-12-02 (DECISIONS.md "The seven
 narrowed capabilities": Q-A evidence may open a route, Q-B a FAIL made on another Codex no longer narrows, Q-C reset
 credit learns from the person's own first spend, Q-E the Workers choice at once - no ramp). Step 0 merged seat nu2's
 store (`c5861d59c`, --no-ff `9db50524e`; the statement's `tried` and `local` fields and Edges' goal-try and
@@ -16998,7 +16994,7 @@ them; every later run, the diffs and the gates, used the right names).
 
 ## Seat nt-a: keep_going's and subagent_parent's narrowed routes on an unsettled Codex (branch `car-v0627-nt-a`, from `car-v0627-beta1` `4f29b1703`, 2026-12-02)
 
-A BETA seat (beta.2; NARROW-TRY-DESIGN 2.4 SP and 2.5 KG, seat row NT1), on the owner's answers of 2026-12-02 (DECISIONS.md
+A BETA seat (beta.2; NARROW-TRY-DESIGN 2.4 SP and 2.5 KG, seat row NT1), on the maintainer's answers of 2026-12-02 (DECISIONS.md
 "The seven narrowed capabilities": Q-A evidence may open a wider route, never close one; Q-B a FAIL made on another Codex
 no longer narrows where the capability checks itself; Q-D revisions kept). Step 0 merged seat nu2 (`c5861d59c`,
 `--no-ff`; arming.rs, seam.rs and this file kept both sides beside GF3's). Re-diff:
@@ -17076,7 +17072,6 @@ has been seen twice half a minute apart; a measurement that failed on an older C
   under the PC's load; it passes alone in 0.16 s; nothing of car-adv-bin was touched). rust: fmt, clippy, test, deny rc=0.
 * check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
   added or changed.
-
 
 ## Seat alpha: ALPHA-RELEASE-PLAN steps B and C on the alpha's own branch (branch `car-v0627-alpha`, from origin/dev `312076155`, 2026-12-03)
 
@@ -17213,7 +17208,7 @@ Both reproduced here under an 8.3 TEMP (a long-named scratch folder's short name
 ## Seat nufix: REVIEW-nu's findings fixed (branch `car-v0627-nufix`, from `car-v0627-nur` `e95e0e6f3`, corefix 9baeaf413 in, 2026-12-03)
 
 The main session's picks: DECISIONS.md "REVIEW-nu's findings (main session, 2026-12-03 ~05:20; routine picks under the
-owner's Q7 and the port rule)". One commit per finding; each of seat nur's reproductions runs by default now (no ignore,
+maintainer's Q7 and the port rule)". One commit per finding; each of seat nur's reproductions runs by default now (no ignore,
 no environment gate); each fix was reverted once (a mutation) and its test failed, then restored.
 
 ### NU9 (car-adv `arming.rs`, seat nu-b)
@@ -17321,7 +17316,7 @@ no environment gate); each fix was reverted once (a mutation) and its test faile
 
 ## Seat nu-a2: unknown Codex labels counted, written and said once (branch `car-v0627-nu-a2`, from `car-v0627-nu-a` `dcc1af55e`, 2026-12-03)
 
-A BETA.2 seat: NO-UPKEEP-PLAN NU5 (the label half; DECISIONS.md "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, ...)"
+A BETA.2 seat: NO-UPKEEP-PLAN NU5 (the label half; DECISIONS.md "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00, ...)"
 Q5). Built in STANDARD crates, both editions; the standard edition takes nothing new up. NU6's corroborated failures stay out
 of it (nu-a already leaves them out of the error-tag count; they are never a passed-over label).
 
@@ -17454,9 +17449,9 @@ window are as v0.6.26 shows them.
   tests/test_edition_window.py counts the new point in its two tables; test_advanced_registry's `BETA_PAGE_KEYS` counts the key.
 * **Intended entry: none.** Nothing a reference diff can see differs: the timeline answer is unchanged, and every family that reads the
   advanced catalogs reads the TAG's on both sides (advref.locales), so the key is held by the two tests above instead, as GF3's five
-  `page.tried.*` words are. The owner decisions it follows: BETA1-PLAN "Left" (first item) and DECISIONS "Goal continuation on unmeasured
+  `page.tried.*` words are. The maintainer decisions it follows: BETA1-PLAN "Left" (first item) and DECISIONS "Goal continuation on unmeasured
   engines: try, verify, fall back".
-* **Amendments the owner should know of** (tests/tag_amendments.json, both W-i, the established decision `beta-features`): test_advanced_registry
+* **Amendments the maintainer should know of** (tests/tag_amendments.json, both W-i, the established decision `beta-features`): test_advanced_registry
   (one more key in `BETA_PAGE_KEYS`) and tests/test_edition_window.py (`TimelineLineWritten` in its two point tables, class W-d D18's entry kept
   with its twin; every other assertion is the tag's).
 
@@ -17845,7 +17840,7 @@ release builds and the advanced example stub first); test_surface_parity through
 
 ## Seat rcnow: reset_credit's automatic spend tried on an unmeasured Codex (branch `car-v0627-rcnow`, from the beta.2 rehearsal `9807c7b3a`, 2026-12-04)
 
-A BETA.2 seat: DECISIONS.md "The narrowed-capability questions asked again (owner, 2026-12-04 ~04:30, question tool)", Q-C
+A BETA.2 seat: DECISIONS.md "The narrowed-capability questions asked again (maintainer, 2026-12-04 ~04:30, question tool)", Q-C
 revised to "일단 우리 앱이 바로 시도" (replacing 12-02's "알아서 사용", which waited for the person's own first spend on each
 Codex), and Q-D "다시 확인받기 (추천)": reset_credit's statement revision 1 -> 2.
 
@@ -17910,7 +17905,7 @@ revision 1 in `BETA_REVISIONS` -> both rcnow_revision tests fail; `product()` wi
 `diffs_advnarrow_b`: "due rule, not proven" and "due rule, proven elsewhere" are now the try (verified, PROVEN); new
 "due rule, untried, contradicted" (spent once, NARROWED) and "due rule, untried, window lags" (read again, PROVEN); EQUAL
 "due rule, narrowed" (a planted contradicted record asks as v0.6.26) and "due rule, untried, ask me first". intended.json:
-NTB-rc-due-rule-spends amended by id (source the 12-04 heading, the owner's quote in its summary, 16 cases added to its 8).
+NTB-rc-due-rule-spends amended by id (source the 12-04 heading, the maintainer's quote in its summary, 16 cases added to its 8).
 
 ### Checks (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard = 1, CAR_NO_POWER_ACTION=1, through wait_quiet)
 
@@ -17950,7 +17945,7 @@ NTB-rc-due-rule-spends amended by id (source the 12-04 heading, the owner's quot
 ## Seat chainuse: a usage limit after a turn that made progress spends no continuation, in both editions (branch `car-v0627-chainuse`, from `ee8ce831c`, 2026-12-05)
 
 A BETA.2 seat for issue #73 (reported by @Kdevaulo): DECISIONS.md "Issue #73: a usage limit after a turn that made progress
-spends no continuation, in both editions (owner, 2026-12-05)", the owner's word "표준판도 바꾸자". STANDARDS A21 amended.
+spends no continuation, in both editions (maintainer, 2026-12-05)", the maintainer's word "표준판도 바꾸자". STANDARDS A21 amended.
 
 ### As built
 
@@ -17981,7 +17976,7 @@ spends no continuation, in both editions (owner, 2026-12-05)", the owner's word 
   `cargo test -p car-store` whole green.
 * `tests/test_chain_usage_progress.py` (new module, 12: UsageAfterProgressTests 7 through the World engine,
   ClaimPriceTests 5 on the store): red at the base 3, green 12, in both lanes.
-* Amended (owner word, issue #73): `tests/test_outcomes.py` T18 usage chain now holds its turns to no progress
+* Amended (maintainer word, issue #73): `tests/test_outcomes.py` T18 usage chain now holds its turns to no progress
   (`progress=False`, `max_no_progress=10`), three sends and chain_cap as before; `tests/test_released_calls.py` AMENDED
   names it. `tests/tag_amendments.json`: decision "#73", both files class W-i, commit 6afc06e97, their digests
   (f0572020b). test_tag_amendments 20 OK.
@@ -18008,7 +18003,7 @@ spends no continuation, in both editions (owner, 2026-12-05)", the owner's word 
   the child's claim at step 13 one link (v0.6.26: two). The generated walks stayed equal.
 * `diffs_covcases_engine.py`: `same_source` refused any src file differing from the tag (the Rust side's driver loads the
   checkout's src); `DECIDED` now names the two store files of this decision. Its seven groups ran equal with them.
-* intended.json, one entry per changed family, source the DECISIONS.md #73 heading, the owner's word in each summary:
+* intended.json, one entry per changed family, source the DECISIONS.md #73 heading, the maintainer's word in each summary:
   NU73-chain-usage-progress (diffs_engine_chainuse), NU73-chain-usage-progress-corpus (diffs_engine),
   NU73-chain-usage-progress-plug (diffs_engine_plug). BETA1-PLAN item 69 names all three.
 * First full run (`-k diffs_engine -k diffs_store -k diffs_covcases_engine -k diffs_advhook_claim -k diffs_advturns_runs
@@ -18019,7 +18014,7 @@ spends no continuation, in both editions (owner, 2026-12-05)", the owner's word 
 
 GUIDE (bounded recovery), SUPPORT ("A recovery stopped after a few attempts"), FEATURE_MATRIX (the usage-chain row is
 the no-progress one; a new #73 row), STANDARDS A21 ("... and no continuation when the turn it ended had made progress
-(amended by the owner on 2026-12-05)", tests named), each with its Korean twin and `ko_sync.py --reviewed`. EDITIONS
+(amended by the maintainer on 2026-12-05)", tests named), each with its Korean twin and `ko_sync.py --reviewed`. EDITIONS
 does not describe the chain cap. No changelog entry; the draft lines:
 
 * EN, Both editions: "A usage limit that ends a turn after the turn made progress no longer counts toward the cap on
@@ -18172,7 +18167,7 @@ the merged tree. Not pushed, not tagged, no pictures.
 |---|---|---|
 | e8c8924e4 | origin/dev 97fa85fcf (int16, the alpha's fixes, d721fa411, 97fa85fcf) | tests/rustdiff/run.py: gate check 1's intended report kept, its exit code through dev's `authored()` (the CAR_INTENDED_COLLECT guard); advproxy/proxy4b2_measure.py: both sides imported the reference's measure module when absent - dev's form (importlib at the top), both callers named; tests/tag_amendments.json: decisions `beta-features` (ours) beside dev's `PATCH/LEDGER` and `rust twins` (no key twice); this file: both appended runs of sections |
 | af1d14572 | car-v0627-ciopt 44e4dc1cc | advproxy/ledger.py `run()`: ciopt's per-file seconds and flushed lines (the loop body dedented) with seat beta1's RUN_INTENDED test ids |
-| 6d029a017 | - | intended.json's GF2-release-clears-client-id cites DECISIONS.md "GF2's F2 question answered by the owner (2026-12-03 ~09:30, question tool)" (confirmed 2026-12-04 "복구됨으로 해줘"); behaviour unchanged; diffs_intended `problems()` against the plans folder: none |
+| 6d029a017 | - | intended.json's GF2-release-clears-client-id cites DECISIONS.md "GF2's F2 question answered by the maintainer (2026-12-03 ~09:30, question tool)" (confirmed 2026-12-04 "복구됨으로 해줘"); behaviour unchanged; diffs_intended `problems()` against the plans folder: none |
 | 8bfc2f93d | origin/dev bf997bb92 (6d1578d03 amendment additions, bf997bb92 test.yml's dealt seconds) | none |
 
 ### The bump (12d86a98f)
@@ -18218,7 +18213,7 @@ test_rust_ci_deal + test_rust_lanes   53, 1 FAIL: TheDealTests.test_no_part_is_l
 
 ## Seat popfix: the installed alpha's popup said "needs your attention" with a grey light while its watcher ran (branch `car-v0627-popfix`, from the first beta's candidate `007093f11`, 2026-12-04)
 
-The owner installed the published v0.6.27-alpha (advanced) over v0.6.26 through the product's own flow. The notification-area
+The maintainer installed the published v0.6.27-alpha (advanced) over v0.6.26 through the product's own flow. The notification-area
 popup showed the grey still dot, "확인이 필요합니다" (activity.attention), counts 0 / 0 / "—" and the usage line, while the watcher
 ran (supervisor -> supervised child -> courier, all up); the watcher's log had ten "tray popup message failed (KeyError)" lines
 in eleven seconds. Two causes, both real, both fixed; nothing of the real install was read or touched by this seat.
@@ -18283,13 +18278,12 @@ run.py --build --reference v0.6.26 -k diffs_surface_popup -k diffs_watcher_loop 
                                  7 tests OK, exit 0; intended: 7 EQUAL, 0 INTENDED, 0 DIFFER (no INTENDED entry added)
 ```
 
-Left: nothing of the seat. The live proof is the owner's (an installed candidate's popup green with its watcher running, and the
+Left: nothing of the seat. The live proof is the maintainer's (an installed candidate's popup green with its watcher running, and the
 first click opening it at once); the pictures are unchanged (no drawing changed).
-
 
 ## Seat relrust: the release run tests the Rust core it ships (from the first beta)
 
-Owner, 2026-12-04 (DECISIONS.md "첫베타"): from v0.6.27's first beta the release run's tests are the Rust ones and gate `build`.
+Maintainer, 2026-12-04 (DECISIONS.md "첫베타"): from v0.6.27's first beta the release run's tests are the Rust ones and gate `build`.
 Until the alpha, release.yml's `test` job ran `scripts/test_parts.py --lane release` in six parts on the Python core, which ships in
 no archive any more; the Rust code was tested only by rust.yml on dev.
 
@@ -18352,7 +18346,7 @@ Jobs: 24 from rust.yml + 2 + build + publish = 28; at most about 22 at once.
   test_plugin, test_edition (the lane's suite environments, read in rust_lanes' source). These five are tag files: on
   tests/tag_amendments.json under the new decision key `first-beta-release` (class S, commit 2cf52fda9, digests). test_split_runs
   was one of the files restored to the tag at Integration 15; test_tag_amendments now lets a restored file be amended only under a
-  later owner decision it names (AMENDED_AFTER_RESTORING), every other restored file still off the list.
+  later maintainer decision it names (AMENDED_AFTER_RESTORING), every other restored file still off the list.
 * 17 mutations of release.yml / rust.yml, every one CAUGHT, each restored: M1 build loses `rust` from needs; M1b build's condition
   drops `needs.rust.result == 'success'`; M2 the `uses:` of rust.yml removed; M3 `release: true` dropped; M3b the `ref:` input
   dropped; M3c a checkout of rust.yml loses `ref: ${{ inputs.ref }}`; M3d a Rust job leaves the gate's needs; M4 rust.yml loses
@@ -18541,7 +18535,7 @@ beta1; green above) and the binaries' budget (9.307 over the then 9.3; crtfix's 
 
 GOAL-FALLBACK-DESIGN section 4 gave Diagnostics an advanced row for the Goal channel's tries; the data was in
 `surfaces::diagnostics` (`goal_tries`, beside `auto_check`) but no catalog had the words and no window drew it (seat accbeta,
-2026-12-04). Owner rule: designs must be used.
+2026-12-04). Maintainer rule: designs must be used.
 
 ### How the "auto_check" model reaches a person (step 1's finding)
 
@@ -18583,7 +18577,7 @@ under any name, so they are added here; GF3's keys are left as they are (their s
 
 ### For the main session
 
-* Pictures: none of the committed pictures' worlds has a try, so the Diagnostics stills do not change; if the owner wants the
+* Pictures: none of the committed pictures' worlds has a try, so the Diagnostics stills do not change; if the maintainer wants the
   card in a picture, an Advanced/Diagnostics still with planted tries is the main session's (rule 4).
 * Changelog draft for the beta.2 entry (advanced edition section; b2int writes the entry):
   - en: "Diagnostics now shows goal continuation's tries: where measurement M2b was never made on a version of Codex, one
@@ -18594,7 +18588,7 @@ under any name, so they are added here; GF3's keys are left as they are (their s
 
 ## Seat nopy: the not-installed hint names no Python (branch `car-v0627-nopy`, from origin/dev `5e9700785`, 2026-12-06, beta.2)
 
-Owner, 2026-12-06 ("drop 'no Python' from the in-app not-installed hint in the 22 languages too, in beta.2?" - "응"). The
+Maintainer, 2026-12-06 ("drop 'no Python' from the in-app not-installed hint in the 22 languages too, in beta.2?" - "응"). The
 first-run hint of `setup` on a home with no installation (car-bin setup.rs `cmd_setup`, key `msg.not_installed_hint`) said
 "Nothing else is needed first: no Python, no administrator rights and no manual download."; PYWORD-AUDIT kept it as A1
 ("true"), and is now C12 (fixed).
@@ -18756,7 +18750,7 @@ the product's Python runs hot, nothing where it does not (the Rust lanes' time i
 * Design corrections: plan proxy = C# host, not Rust; R/shim and R/proxy are MIXED by measurement (Python store, source,
   reference modules beside the routes), so Stage 2's core proxy is what turns them RUST.
 
-### Follow-up (dev's rust.yml run 47626865079: test_locale red on the Rust core)
+### Seat nopy's follow-up (dev's rust.yml run 47626865079: test_locale red on the Rust core)
 
 `test_locale.ReachTests.test_one_language_reaches_all_four` compares the bridge's `strings` (served by the Rust core: car-words,
 the new hint) with `interface.STRINGS` (the reference's catalog, the tag's hint); the Python lanes were green. A shim overlay
@@ -18768,9 +18762,160 @@ the reference still holds the tag's and leaves every other key as the reference 
 the Rust lane red without it, green with it; with one other key changed in src/'s en.json (a scratch edit, undone) it is red
 again, so the comparison still catches any other difference.
 
+## Seat coreproxy-store: the core proxy's scaffold, and the store forwarded to car-store (branch `car-v0627-coreproxy`, from origin/dev `1211d243c`, 2026-12-06)
+
+Stage 2, seat 3a of the Rust-centred tests (`plans/v0627-rust/TESTS-RUST-DESIGN.md` sections 3.2, 5, 6, 8 row 3a; maintainer
+2026-12-06, DECISIONS "Tests Rust-centred" T3/T4). Test tooling and the dev-only harness only: no product crate, no `src/`.
+
+### What it is
+
+* `tests/rustdiff/coreproxy/` (loaded by path as `rustdiff_coreproxy`, as advproxy/ is): `__init__.py` - the pipe to one
+  `car-harness serve` per test process (`Pipe.request`, reach.py's route `core`), every CAR_NO_REAL_* guard set on it, the
+  Rust side's questions answered (`asks`), `patch(module)`; `table.py` - THE table (module -> seat, forwards, waits);
+  `store.py` - seat 3a's forwarder; `ledger.py` - `--run` (both lanes, test by test) and `--faults` (the mutation kills);
+  `CORE-LEDGER` - the rows (file, edition, held, differ, seat, forwards), only growing.
+* `tests/rustdiff/shim.py`: ONE hook - `core(name)` (table.py's MODULES, read alone) in the finder, `core_proxy().patch` as the
+  module loads, OPT-IN since 3a2: only `CODEX_AR_COREPROXY=1` forwards (see "3a2: opt-in" below).
+  Also `install()` iterates a copy of sys.modules (reading the table loads a module).
+* `rust/crates/car-harness/src/coreproxy_store.rs` + lib.rs `coreproxy` (the area dispatch) and `coreproxy_line` (the line read
+  as `json.loads` reads it: NaN and the infinities the store's checks are handed); main.rs asks `coreproxy_line` first (one
+  branch: main.rs's own dispatch is not where the areas register). store.rs's `Call`, `claim` and `claimed` are crate-visible
+  (no behaviour change) so the claims can add what `store::call` leaves at its default.
+* `tests/test_core_ledger.py` - every CORE-LEDGER row against the tree (file, seat, forwards, every DIFFER explained, the
+  floors FLOOR_ROWS/FLOOR_HELD never lowered), FORWARDED against the reference's Store and car-harness store.rs's arms, each
+  area's Rust file, its lib.rs arm and its fault switch, the shim's hook.
+* `tests/rustdiff/reach.py`: one ROUTES line (`coreproxy/__init__.py` `Pipe.request` -> `core`): without it a store-only test
+  read CORE-INDEPENDENT on Rust.
+
+### The store: what is forwarded
+
+`codex_auto_resume.store.Store` becomes, as the package loads, a subclass of the reference's (isinstance, name and module
+kept) whose constructor opens a car-store session (`coreproxy.store.open`: migrate, check, the clock asked back as
+`coreproxy.clock` at each read - the store's `clock` attribute at that moment) and whose 64 FORWARDED methods are car-store's
+(`coreproxy.store.call`, answered by store.rs `call`): schema_version, readable_from, the policy (settings ... hold_waiting),
+the records (register ... update), the claims (recent_claims ... release_withdrawn), the journal, the actions, the schedule,
+the watcher, the notices and the counts. Each binds its arguments to the reference's signature first (the reference's
+TypeError), raises car-store's refusal as the reference's class, and never falls back. `reserve`/`reserve_detailed` carry
+`plugged` and `carried` beside their arguments; a plug with its own `claim_ledger` is refused (`Refused`), never decided
+as deferring. `close`, `__enter__`, `__exit__` are the proxy's.
+
+Not forwarded (table.py `waits`): `submission_guard`, `errand_guard`, `reserve_record`, `record_guard` (bodies held across
+requests; P11's ledger), a claim with a plug's own `claim_ledger`, `LegacyStore`, `downgrade_*`, and the private helpers - the
+reference's own, on `_connection`, a plain SQLite connection to the same file made when first read (any thread).
+
+### Proved both ways (ledger.py --run, standard edition, Python 3.13.15, release build of this branch)
+
+15 files, 329 test ids HELD (passed on both lanes, the proxy reached), 14 DIFFER, each in ledger.py DIFFERS:
+test_store 75/6, test_store_guards 19/0, test_schema_golden 7/0, test_still_usage 4/0, test_control_v3 21/0,
+test_diagnostics 9/0, test_failure_seen 38/0, test_postpone_and_tiers 55/0, test_dont_postpone 15/0, test_once_words_race 6/0,
+test_plug_notice 16/0, test_correlation (frozen) 25/0, test_needs_you 27/0, test_launch_pool 1/8, test_homes 11/0.
+test_version_picker_readable reached no forward (0 calls): no row.
+
+* ONE real difference (for the main session; no product code changed here): a column added by another connection after
+  car-store opened. The reference reads `SELECT *` as it is now and raises RecordSchemaMismatch "Invalid record schema"
+  (`src/codex_auto_resume/store/session.py:142` `_row`); car-store takes the column names before the first step
+  (`rust/crates/car-store/src/value.rs:231-232` `rows`) from the statement prepared on its stale schema and returns the row
+  without the new column (test_store StoreTests.test_a_row_with_a_column_this_version_does_not_know_is_a_record_schema_error).
+* 13 limits of the proxy: a test that replaces `store._connection` or patches `store.sqlite3.connect` (3, test_store), and a
+  plug with its own `claim_ledger` (2 test_store ResendClaimTests, 8 test_launch_pool): P11 over the proxy is the next step.
+
+### Reach before/after (rust_lanes.py --reach, the proxy off then on)
+
+test_store_guards 19 PYTHON -> 19 RUST; test_store 76 RUST / 5 MIXED / 11 CORE-IND. (of 92 ids with subtests);
+test_control_v3 21 PYTHON -> 20 MIXED / 1 PYTHON (its config/settings Python is seat 3c's; tests running store Python 20 ->
+2); test_still_usage 1 PYTHON -> 1 MIXED (config); test_correlation 24 MIXED -> 24 MIXED, store.call 3862 of its Rust calls,
+tests running store Python 24 -> 22: what is left is `submission_guard` (the send's launch guard, table.py `waits`) and its
+`_begin`/`_read_settings`/validators, besides codex.history and ids (seat 3b's). So against REACH.md's baseline (dev run
+47626865079: ~1,640 standard-lane tests run store.schema/migrations/validate/session/policy) the store-only files move whole
+(test_store_guards 19 of 19, test_store 76 of 81 to RUST), but the engine scenarios keep store Python through
+`submission_guard` until it is forwarded: the whole-lane count needs a CI run of this branch (reach artifacts), not measured
+here. Next for the store: a session transaction held across requests (submission_guard, errand_guard, record_guard), and P11
+asked back (a plug's own claim_ledger).
+
+### Fault switches (ledger.py --faults: the 9 store files, CAR_COREPROXY_FAULT=<method>)
+
+A faulted method that the reference answers None for is not run (WRITES_ONLY: set_enabled, set_thread_enabled, update,
+record_gates, cancel_thread, usage_not_checked, early_check_taken, heartbeat); any other has its answer changed (a bool
+negated, a number +1, a list shortened, a row emptied, a raise turned into None, None into "fault"). Of the 45 forwarded
+methods these files call, 42 killed at least one test (ledger.py KILLS keeps up to two ids each, test_core_ledger holds them
+to the ledger's files): open and all_records ... watcher_status. NOT KILLED (not counted held): schema_version,
+usage_checks_asked, usage_checks_shown. Not called by these files (not counted held yet): ask_early_check, ask_usage_check,
+cancel_home, cancel_waiting, chain_parent, early_check_asked, early_check_taken, enrol_conversation, hold_changed,
+hold_waiting, home_keys, raise_notice, readable_from, record_would_send, rescan_apply, set_observe_only, usage_check_taken,
+usage_checked, usage_not_checked, watcher_ended. `open`'s fault changes only a failed open (a success's answer is emptied,
+which the proxy does not read): its 3 kills are refusal tests.
+
+### The seam for seats 3b-3d
+
+coreproxy/__init__.py's docstring is the how-to: `car-harness/src/coreproxy_<area>.rs` with `answer(op, request)` and a FAULT
+switch; ONE arm in lib.rs `coreproxy`; `coreproxy/<area>.py` forwarding through `PIPE.request("coreproxy.<area>.<op>")`; a row
+in table.py MODULES and the area in AREAS; `ledger.py --run` and `--faults`, then the rows into CORE-LEDGER and the floors.
+
+### 3a2: opt-in (dev 192e56166 set seat 3a aside)
+
+shim.py's `core()` defaulted CODEX_AR_COREPROXY to on, so under CODEX_AR_CORE=rust every rust-core and rust-proxy lane ran
+the store through the proxy - the files CORE-LEDGER lists as DIFFER or proxy limits, and files it never proved (dev runs
+47640910416/47640910421: test_store, test_state_readable_from, test_core_audit_minors, test_neutral_plug_3, rust-proxy
+parts 2-4). Now the proxy is OPT-IN: `core()` forwards only where `CODEX_AR_COREPROXY == "1"`; unset or anything else
+leaves the core's modules the reference's, the lanes as they were before the proxy. coreproxy/ledger.py's Rust lanes set
+it themselves (the reference lane leaves it unset). Its reference lane on another interpreter starts test_parts' worker
+with `guard=False`, as advproxy/ledger.py does (a test lane: tests/ bring no_real_codex.py and their stand-ins), and
+tests/test_rustdiff_refguard.py names both files. Dev's setting-aside is merged here as seen (`-s ours`), so dev's
+re-merge brings 3a and 3a2 back whole.
+
+### 3a2: the guards, a plug's own ledger, LegacyStore and the downgrades through car-store
+
+* Guards held across requests: `submission_guard`, `errand_guard` and `record_guard` are car-store's (store.py `_Guard`,
+  `GUARDS`). Enter is one request (`coreproxy.store.guard_enter`, kind and arguments): coreproxy_store.rs `guarded` opens
+  car-store's own guard, writes the enter's reply from inside it and serves the lines that follow (`serve_until`, each
+  through lib.rs `coreproxy_line`) - the guard's body is the test's Python, its store calls car-store's in the same write
+  transaction - until `coreproxy.store.guard_exit`. A body that raised exits with `raised`: the closure unwinds with
+  `Rollback` (car-store's `RollbackOnUnwind` rolls back, as the reference's `with` does), caught where the enter was read.
+  The errand's `held` and a record guard's plug ledger are asked back (`coreproxy.errand_held`, `coreproxy.claim_ledger`).
+  A write of the same store inside its own guard fails as the reference's nested BEGIN does (StoreError). lib.rs's one
+  addition: `coreproxy_store::guarded` before the area dispatch.
+* The pipe's gate (`Pipe.hold`/`let_go`): while a guard is held, another thread's store request waits in Python, as it
+  would wait for SQLite's lock, at most BUSY_SECONDS (10, the store's busy timeout); sent at once it would wait inside the
+  one car-harness, where the guard's own exit could not reach it.
+* P11 asked back: a plug with its own `claim_ledger` is no longer refused. car-store's `reserve_ledgered` is handed a
+  `LedgerAsk` whose `claim_ledger` asks `coreproxy.claim_ledger` (the number, the record, now, the carried words); the
+  plug's ledger runs in Python on a `_LedgerConnection` whose statements come back as `coreproxy.store.ledger_execute`, run
+  on car-store's own transaction (`&mut dyn Ledger`), asked through the claim's own Guarded (`claim_ledger_checked`, so a
+  raise is counted in the engine's `failures` and raised back as LedgerBroke: car-store's hook fails as `broke`). A plug on
+  the base hook gets `Deferring`. `reserve_record` is forwarded the same way. test_store ResendClaimTests 2 and
+  test_launch_pool 8 are held (launch_pool 9/0, store 77/4), and test_plug_points LedgerTests.
+* LegacyStore and the downgrades are car-store's (crate-map: car-store `legacy.rs`, `downgrade.rs`): `LegacyStore` (8
+  methods, store.py LEGACY) is a car-store LegacyStore session (`coreproxy.store.legacy_open/call/close`), and
+  `downgrade_state`, `downgrade_to_v3`, `downgrade_to_v2` are `coreproxy.store.downgrade` (store.rs `downgrade`), stamped
+  with the reference module's `time.time()` as the test's process reads it. Nothing of either is reference-only.
+* Proved (ledger.py --run, both editions, Python 3.13.15; the advanced lane with advanced/src on the path and
+  CODEX_AR_EDITION=advanced): 23 files, 563 test ids held in each edition, 1126 in all (CORE-LEDGER 46 rows; FLOOR_ROWS 46,
+  FLOOR_HELD 1126), the same 14 DIFFER ids in both: test_plug_points 4 (three read or trace the store's side
+  `_connection`, one skips itself), test_store 4 (value.rs:231-232's column-added row, seat storecol's, and
+  3 that replace `_connection` or patch `sqlite3.connect`), test_state_readable_from 2 (the same value.rs row; MarkTests
+  patches the private `_read_settings` inside a transaction), test_downgrade 2 and test_single_rules 2 (they skip
+  themselves on a CODEX_AR_CORE=rust lane: the reference passes, Rust skips). Added rows: test_downgrade 30/2,
+  test_schema_v5 13/0, test_single_rules 24/2, test_state_readable_from 10/2, test_app_server_unmatched_older 4/0,
+  test_plug_points 116/4, test_plug_records 20/0, test_paused_residents 7/0; and every row again as `advanced`.
+* Reach (rust_lanes.py --reach, test_control_v3 + test_correlation, CODEX_AR_COREPROXY=1): tests running any
+  `codex_auto_resume.store` module 24 (3a: submission_guard's `_begin`, policy, session, validate, claims 22, legacy 2)
+  -> 0. Classes stay MIXED 44 / PYTHON 1 / CORE-INDEPENDENT 1: what Python is left is codex.*, settings, config and
+  domain ids (seats 3b and 3c).
+* tests/test_core_ledger.py GuardPipeTests (a bare `car-harness serve`): a body is served between enter and exit; the
+  store's own write inside its guard fails; the errand's held is asked back; a plug's own ledger is asked (a hold refuses,
+  DEFER grants); a body that raised rolls back the ledger's write.
+* Faults (ledger.py --faults, CAR_COREPROXY_FAULT; a guard's fault negates its `permitted`): killed - submission_guard 6
+  (test_launch_pool), errand_guard 4 (test_plug_points ErrandTests), record_guard 5 and reserve_record 3
+  (test_plug_records), downgrade_state 3 (test_schema_v5), LegacyStore.settings 2 (test_control_v3 UpgradeWindowTests),
+  LegacyStore.disabled_threads 1 (test_single_rules); NOT KILLED by the files that call them: LegacyStore.set_enabled and
+  .cancel_thread (their answer is None: not run), .status_counts; called by no ledger file: LegacyStore.thread_enabled,
+  .set_thread_enabled, .thread_of (ledger.py KILLS, its comment).
+* Checks of this part: cargo clippy --locked --all-targets -D warnings (workspace), cargo test --locked -p car-harness,
+  cargo deny check, cargo fmt --check, check_groundwork.py, tests.test_core_ledger, privacy_scan on every changed file.
+
 ## Seat ruststruct: the structure rules held on the Rust tree (branch `car-v0627-ruststruct`, from origin/dev `1211d243c`, 2026-12-06)
 
-TESTS-RUST-DESIGN seat 4, the owner's T5 ("예", 2026-12-06): `tests/test_rust_structure.py` is the Rust twin of the Python structure
+TESTS-RUST-DESIGN seat 4, the maintainer's T5 ("예", 2026-12-06): `tests/test_rust_structure.py` is the Rust twin of the Python structure
 tests, named beside them in STANDARDS A1, A2, A3, B17, F6, F13 and I15 (both languages; the Python tests stay while `src/` does).
 
 ### What it is
@@ -18840,6 +18985,578 @@ tests, named beside them in STANDARDS A1, A2, A3, B17, F6, F13 and I15 (both lan
 * A seat that changes a listed function (car-adv's product/measuring.rs `SystemRoleHands::pwsh_run`, engine/goal.rs, measure.rs's
   `m2b_try`, car-bin's `setup`, car-codex's `run_refresh`) changes the table in the same commit; the finding it makes says which.
 
+## Seat cpcodex: the codex area, compatibility and classification forwarded through the core proxy (branch `car-v0627-cpcodex`, from `631c41ac2`, 2026-12-06)
+
+Stage 2, seat 3b of the Rust-centred tests (`plans/v0627-rust/TESTS-RUST-DESIGN.md` 8 row 3b). Test tooling and the dev-only
+harness only: no product crate, no `src/`. Built on seat 3a's seam (section "Seat coreproxy-store" above). Dev reverted 3a's
+merge (192e56166) because the shim turned the proxy on by default; seat 3a2 makes it opt-in (CODEX_AR_COREPROXY == "1", set
+by ledger.py's lanes). Nothing here relies on a default-on proxy, but this branch's ledger.py `_lane` still pops the variable
+(3a's line, 3a2's to change): the re-merge takes 3a2's.
+
+### What is forwarded
+
+* `rust/crates/car-harness/src/coreproxy_codex.rs` (lib.rs arm `codex`): `open` (a LocalSource session on the home, its
+  chain memory), `elsewhere`, `call` (every reader car-harness codex.rs `run` answers; `run` became `pub(crate)`, no other
+  change), `chains_open`/`chains` (ChainMemory get/extend), `fn` (pure functions: car-codex's, car-policy's classify.rs
+  `case`, and `coreproxy_codex_compat.rs` - the registry's format, standing, report and permits read back from the
+  reference's validated dict), `drop`. Fault switch: CAR_COREPROXY_FAULT = `codex.open`, `codex.call.<method>`,
+  `codex.chains.get|extend`, `codex.fn.<case>`.
+* `tests/rustdiff/coreproxy/codex.py` (LocalSource, ChainMemory, codex.values/payload/labels), `classify.py`
+  (`codex_auto_resume.failures`: 12 functions; `takes` asks the test's callable over `_FOLLOWS`' kinds here),
+  `compat.py` (compat.model, standing, report, permits: 20 functions). table.py rows: codex, codex.chains, codex.labels,
+  codex.values, codex.payload, failures, compat.model/standing/report/permits. Each binds the reference's signature,
+  raises the reference's class (DocumentError with its code, the source errors, Refused for not_ported), never falls back.
+* Waits (table.py): LocalSource's private helpers (`_db`, `_connect`, `_composed`, `_schema_ok`, ...), `chains.memory`
+  (the per-file factory), private helpers of forwarded functions, constants and data, `values.taken_thread_source`
+  (no test calls it alone). NOT forwarded (still Python whenever a test calls them directly): codex.history, rollout,
+  eligibility, schema, paths (reached only through the forwarded reader), and codex.pairing, layout, transport, appserver,
+  compat.files, cache, evaluator, probes, reported, views (process, pipe and file I/O: not started here).
+
+### Proved both ways (ledger.py --run, standard edition, Python 3.13.15, release build of this branch)
+
+23 CORE-LEDGER rows, 625 test ids HELD, 2 DIFFER (both limits, in DIFFERS): test_failures 35/0, test_source 77/1,
+test_compat 64/0, test_compat_characterization 11/0, test_compat_io 35/0, test_eligibility 11, test_agent_thread_trigger
+11, test_codex_schema 10, test_prompt_command_line 10, test_turn_trigger_tail 5, test_engine_children 2,
+test_continuation_split 25, test_community_report 33, test_compat_sequence_lead 5, test_reported_isolation 8,
+test_inventory_once 13, test_app_server_check 15, test_wire_types 7, test_windows 54, test_gui_compat 38 (re-run under
+gui_lock.sh), test_compat_surfaces 40, test_checkup 16/1, test_engine 100. test_correlation holds 25/0 with codex calls
+too, but keeps 3a's row (one row a file). No real difference found. Limits: test_source:764 patches `Path.stat` and
+test_checkup:82 patches `values.OWN_THREAD_SOURCES`, neither of which car-codex sees. Weak holds (pass on Rust because
+Python's patch is never consulted): test_source's `test_a_file_outside_the_sessions_folder_is_never_asked_about` and
+`test_the_rollout_is_stated_never_opened` (they patch Path.stat/open).
+
+### Fault switches (ledger.py --faults over 18 of the 23 files, --methods the area's 80 switches, every guard set)
+
+52 killed (ledger.py KILLS, up to two ids each): every switch those files reach. 28 called by none of them, not counted
+held: codex.call `_chain _eligibility _ids _owner _rollout_path newer_than_engine owner_of progress project_key
+rescan_evidence stalled_turns taken task_facts turn_chain written_by`, codex.chains.get/extend (only test_continuation_split
+and the engine files, not in the sweep), codex.fn.codex `admissible epoch queue_has_marker turn_status`, compat
+`product_key`, failures `decision_tag reset_carried reset_verified retry_after unknown_code wait_seconds`. Left out of the
+sweep for time: test_engine, test_correlation, test_compat_surfaces, test_continuation_split, test_reported_isolation;
+test_gui_compat (GUI lock).
+
+### Reach before/after (rust_lanes.py --lane standard --reach, CODEX_AR_COREPROXY=0 then 1, 8 files, 220 tests)
+
+RUST 0 -> 54, MIXED 25 -> 136, PYTHON 172 -> 7, CORE-INDEPENDENT 23 -> 23. test_failures 33 PYTHON -> 25 RUST / 8 MIXED;
+test_source 74 PYTHON -> 64 MIXED / 10 RUST; test_agent_thread_trigger 11 PYTHON -> 11 MIXED; test_codex_schema 6 PYTHON
+-> 6 MIXED; test_community_report 26 PYTHON -> 19 RUST / 3 MIXED / 4 PYTHON; test_compat_io 14 MIXED / 21 PYTHON -> 32
+MIXED / 3 PYTHON; test_wire_types 1 PYTHON -> 1 MIXED; test_compat_characterization 11 MIXED -> 11 MIXED. REACH.md (dev
+run 47626865079) had the same 8 files at 0 RUST. 85 of the 136 MIXED are MIXED only through `codex.chains:memory` (the
+factory in `waits`): forwarding it is the next step and would turn them RUST. The rest run compat.files/cache/probes/
+views/evaluator, config.Paths and the window-side modules (not this seat's forwards).
+
+### Left
+
+`chains.memory`; the codex I/O modules named above; the sweep's five slow files under --faults; a whole-lane reach needs a
+CI run of this branch. Files touched outside the area: ledger.py (FAULT_ALIASES/NO_FAULT/`fault_name` so `--faults` reads
+every area; DIFFERS and KILLS lines), tests/test_core_ledger.py (the kill and waits checks read each area's own module;
+floors not raised), car-harness codex.rs (`run` made `pub(crate)`).
+
+## Seat coreproxy-settings: config, settings, managed, ownvalues and the Control's settings methods forwarded (branch `car-v0627-cpsettings`, from `631c41ac2`, 2026-12-06)
+
+Stage 2, seat 3c of the Rust-centred tests (`plans/v0627-rust/TESTS-RUST-DESIGN.md` section 8 row 3c). Test tooling and the
+dev-only harness only: no product crate, no `src/`. It uses 3a's scaffold (`coreproxy/__init__.py`, table.py, ledger.py, the
+`coreproxy` dispatch of car-harness lib.rs) and adds ONE area, `settings`.
+
+### What it is
+
+* `rust/crates/car-harness/src/coreproxy_settings.rs` (+ `_config.rs`, `_control.rs`): `coreproxy.settings.call {name, args}`,
+  one function named as the Python's (`settings.read`, `managed.clamp`, `own.amount`, `config.paths`, `control.get_settings`),
+  its arguments as `json.loads` reads them, answered by car-policy (`car_policy::settings`, `managed`, `ownvalues`,
+  `classify::ladder`), car-config (`Paths`, the settings loaders, version) and car-control's `Control` over a `WorldHost`. The
+  reply is the value or `{"raised": class, "message": ..}` (`Unreadable` also `reason`, `transient`; `ControlError` also
+  `code`). `CAR_COREPROXY_FAULT=<name>` changes that function's answer (`fault`). One arm in lib.rs, three `mod` lines; policy.rs's
+  `managed_value` and `measured` are `pub(crate)` (visibility only).
+* `tests/rustdiff/coreproxy/settings.py` - the forwarders (one `_Function` each, bound to the reference's signature first;
+  a value JSON cannot carry exactly - a tuple, a set, a Path, a non-str key - is refused, `Refused`, never converted; a Rust
+  raise is the reference's class). The files' own paths and bytes never leave Rust: `settings.read/load/kept/save/update`
+  and `config.load_settings/save_settings/update_settings` get the path and Rust reads and writes the file the test wrote.
+* `config.Paths` keeps the reference's class (isinstance, attributes) and forwards its methods (`confined`, `ensure`, `owns`,
+  `claim_home`, `owned_*`, ...): each call rebuilds a Rust `Paths` from the object's CURRENT attributes, so a test that sets
+  one is seen. `config.version` returns `{version, warning}` (the warning is the reference's module state, reset when asked).
+* The Control's nine settings methods (`SettingsMixin`: get/update/restore/check/describe settings, set_conversation_message,
+  home_suggestion, dismiss_home_suggestion, stored_settings) run in a Rust `Control` built per call over a `WorldHost` that is a
+  Python snapshot of the test's own answers (managed policy keys, clock, version, environ, languages). The language of
+  `describe` is asked back (`coreproxy.language`).
+* ledger.py: `--faults` also collects `coreproxy.settings.call <name>`; `settings_ledger.py` beside it holds this seat's
+  DIFFERS (each `(kind, reason)`) and KILLS; the proxy's Rust lane now sets `CODEX_AR_COREPROXY=1` itself (the coordinator's rule
+  after dev's revert of 3a: the proxy is opt-in, never default). tests/test_core_ledger.py: `test_waits_name_only_what_the_reference_has`
+  imports each row's own module (the 3a version read only the store). `tests/test_core_ledger_settings.py` holds this seat.
+
+### What stays the reference's (table.py `waits`)
+
+`SettingsError`/`Unreadable`/`FIELDS` and the other module constants and classes; `discover_codex_exe` (it starts a process);
+`ConfigError`, `PROJECT_ROOT`; `Managed`/`NONE` (the registry object: its fields are built from the forwarded `parse`);
+the spell/coercer/`Own` objects of ownvalues; `SettingsMixin.settings_path`, `.managed`, `.validated_text` and the private
+helpers; managed_policy; `set_aside`. The rest of `control.policy`, `control.layer`, `control.state` and `openstate` are not
+forwarded: `control.layer`/`state` are other mixins' (the Control's Rust twin is built per call, not held), `openstate` waits.
+
+### Proved both ways (ledger.py --run, standard edition, Python 3.13.15, release build of this branch)
+
+27 files run, 25 with a row (CORE-LEDGER, seat coreproxy-settings): 658 tests held (passed on the reference and on Rust with the
+proxy reached), 39 DIFFER (all explained, below), 247,333 forwarded calls. `test_homes_identity` and `test_fields_off_card_owner`
+reach no forward (0 calls) and have no row. Nothing was fixed with a Python fallback.
+
+The 39 DIFFERs: 21 are the Rust-core lane's own skips (the test is skipped under CODEX_AR_CORE=rust "a check the Rust core cannot
+be asked", with a Rust twin named in the skip: test_cli 11, test_edition 4, test_downgrade 2, test_continuation 2, test_control 2,
+and so on), 17 are LIMITS of the proxy (a test patches something Rust never meets):
+`pathlib.Path.read_text` for a held file (test_settings_unreadable 4, test_settings_edit_unreadable 5: the reference raises
+Unreadable / "try again", Rust reads the file), module constants (`settings.MAX_SETTINGS_BYTES` test_settings_size.py:159;
+`NOT_YET_OFFERED`/`ROW_ACTION_FIELDS`/`DASHBOARD_ONLY` test_settings.py:239), `config.os.replace` (test_cli.py:438),
+`homefind.looks`/`app_homes`/`userenv.codex_home` (test_home_suggestions 3), object identity (`managed.clamp(values, NONE) is
+values`, test_managed.py:133) and a list where the registry's pair is a tuple (test_managed.py:83: refused, not converted).
+ONE is a difference to look at, not a settings forward's: `test_cli.WatcherLoopTests.test_a_row_from_a_newer_version_hands_the_watcher_over`
+(test_cli.py:809, tick `newer_rows`: reference exit 4, Rust 0) passes with `CODEX_AR_COREPROXY=0`; the test adds a column to state.sqlite
+and reads through the 3a Store forward - the Rust store does not raise `StateFromNewerVersion` for it (not traced further;
+seat 3a's area). No difference of a settings forward itself was found.
+
+### Fault switches (ledger.py --faults, 24 files, the 53 names the files call)
+
+50 of 53 killed at least one test (settings_ledger.py KILLS keeps up to two ids each; test_core_ledger_settings holds them to the
+ledger's files). NOT KILLED (not counted held): `config.save_settings`, `config.update_settings` (their answers are not read by a
+caller: a write; the file they wrote is what the tests read), `control.stored_settings`. Forwarded but reached by no ledger file
+(not counted held yet): `settings.tier_of`, `settings.whole_text`, `own.canonical`, `own.pattern`, `config.codex_bin_dir`,
+`config.owned_account_dirs`, `config.owned_account_files`, `config.owns_home`. test_downgrade (1,289 s a lane) was not faulted.
+
+### Reach before/after (rust_lanes.py --reach, 20 of the files, 435 tests, CODEX_AR_COREPROXY=0 then 1)
+
+RUST 3 -> 135, MIXED 44 -> 164, PYTHON 353 -> 103 (CORE-INDEPENDENT 22, SKIPPED 13 both). Tests running the Python module:
+settings 221 -> 11, config 130 -> 11, ownvalues 116 -> 3, managed 81 -> 20, settings_schema 32 -> 0; control.policy 56 -> 57,
+control.layer 66 -> 66, control.state 24 -> 50, openstate 27 -> 22: the Control mixins other than settings stay Python (the 3b seat),
+and a test that now gets past a settings call reaches more of them. The standard lane's whole-lane figure needs a CI run of this
+branch (REACH.md's baseline settings ~2,065, config ~1,400, control.layer ~885, control.policy ~662, ownvalues 790, managed 659,
+settings_schema 540, openstate 478, control.state 467), not measured here: this branch ran the 27 files above, not the lane.
+
+### Left
+
+The other Control mixins (control.layer/state, openstate); a held-file seam (the reference raises where Rust reads the file: a
+Rust side that is told the file is held would let the 9 held-file tests through); `discover_codex_exe`; the spell/coercer
+objects; test_downgrade's faults; the newer-state difference above. The proxy is opt-in (`CODEX_AR_COREPROXY=1`); `test_rustdiff_refguard`'s
+guard=False allow-list for ledger.py belongs to seat 3a2.
+
+## Seat coreproxy-platform: the power action, the keep-awake reads and the toasts' words forwarded to car-policy and car-surface (branch `car-v0627-cpplatform`, from `car-v0627-coreproxy` 631c41ac2, 2026-12-06)
+
+Stage 2, seat 3d of the Rust-centred tests (TESTS-RUST-DESIGN 8 row 3d; maintainer 2026-12-06, DECISIONS "Tests Rust-centred"
+T3/T4). Test tooling and the dev-only harness only: no product crate, no `src/`.
+
+### What it is
+
+* `rust/crates/car-harness/src/coreproxy_platform.rs` + lib.rs's `("platform", op)` arm: `coreproxy.platform.call`
+  {method, family, case, args} runs `[case, *args]` as one case of the batch a diff family already proves
+  (`policy::batch`, `leaves::batch`, `surface::batch`) and answers that case's entry (`{"ok": v}` / `{"error": class}`).
+  No new decision code: every answer is the crate's own, through the cases the rustdiff families hold against the tag.
+  `CAR_COREPROXY_FAULT=<module.function>` changes the named case's answer (`coreproxy_store::fault`; an error becomes
+  `{"ok": null}`).
+* `tests/rustdiff/coreproxy/platform.py`: `Forward(family, case, encode, decode)` - installed over a module function as
+  the module loads (`__coreproxy_install__`): binds to the reference's signature, sends `plain` JSON, raises an error as the
+  reference's class (module's, then builtins'), a case car-harness lacks ("NotPorted") as Refused - never a fallback.
+  Forwards: `codex_auto_resume.poweraction`'s 14 pure steps (read_document ... countdown_holds; `decide` sends Facts'
+  fields and builds the reference's Decision, words back as PowerWait/PowerEnd members), `codex_auto_resume.power`'s 9
+  (keep_awake ... wants_awake).
+* `tests/rustdiff/coreproxy/surface.py`: `codex_auto_resume.notify`'s 23 content and message functions (headline ...
+  power_content), each sent with `l10n.current()` - the locale the reference speaks then - first; `more` back as tuples.
+* table.py: AREAS `platform`, rows for the three modules with their `waits`. ledger.py `--faults` learns another area's
+  `coreproxy.<area>.call <name>` counts (one branch). test_core_ledger: each row's waits checked against its own module
+  (was: the store module for every row), KILLS may name platform.py/surface.py FORWARDED.
+
+### What stays the reference's, and why (the brief's EXTRA SAFETY: no forward reaches a real Windows call)
+
+* win.* (powerdown, kernel, sync, inventory, homelock, folderid ...), startup, shortcut, pwsh, notify.show/show_content,
+  aumid: every one is a Windows or process call a test replaces in Python (`powerdown._call`, `ctypes.WinDLL`,
+  `subprocess.run`, `pwsh.executable`); a forward would bypass the test's fake and could only meet car-platform's guarded
+  stub. test_power_action_windows, test_pwsh, test_pwsh_command_line, test_no_real_toast run no forward (0 calls): no row.
+* windows.py (the codex backend front: pairing/transport/process identity, test_windows) - the same, and its pure halves are
+  car-codex (seat 3b).
+* notifier (Notice dataclasses, deliver/complete with a process and the inbox), notice_kinds (`register` mutates a registry
+  the plug fills in Python: a split registry would differ), continuation (car-policy through classify.rs; its locale and
+  once-words read settings and OS languages a test patches in l10n) - next for this area, each needing its own decode.
+* test_installer_ownership tests build/install/install.ps1's PowerShell helpers (config.Paths only): nothing of the core to
+  forward. homes: test_homes is 3a's row; homes' pure reads (policy.rs `homes.*`) wait with config/settings (3c).
+* runtime.* (the watcher's loop, afterwork, waking): the reference's, now calling the forwarded poweraction/power/notify
+  steps - which is what moves test_power_action_watcher, test_rescan_usage and the frozen test_ladder_and_guards onto Rust.
+
+### Proved both ways
+
+`ledger.py --run`, standard edition, Python 3.13, release car-harness of this branch: 27 files, 464 test ids HELD (passed
+on both lanes, the platform forwards reached), 2 DIFFER - both limits of the proxy, none a Rust difference:
+test_power 39, test_power_action 33/1, test_power_action_watcher 40, test_power_action_boot 9, test_power_action_control 34,
+test_power_action_tasks 29, test_own_values 18, test_rescan_usage 10, test_tray 10, test_notify 44,
+test_notifier_show_lookup 4, test_near_limit_window_name 2, test_rtl_values_kept 7, test_usage_surfaces 10,
+test_progress_then_user_joined 9, test_not_resumed_notice 5, test_notice_stay 18, test_stale_cancel 5,
+test_toast_cancel_busy 2, test_open_codex_flag 3, test_open_codex_click 13, test_notice_click 25, test_notice_click_chat 5,
+test_tray_cards 14/1, test_words_fit 3, test_right_to_left 17, test_ladder_and_guards (frozen) 56.
+* limit: test_power_action DocumentTests.test_anything_else_is_refused - a tuple `carried` (tests/test_power_action.py:123)
+  the reference refuses (poweraction.py:164 `isinstance(carried, list)`); JSON has no tuple, car-policy reads a list.
+* limit: test_tray_cards AppWiringTests.test_with_the_card_hosted_... - patches the private `notify._local_time`
+  (tests/test_tray_cards.py:100); the forwarded content's time is car-surface's clock ("07:03" against the patched "14:05").
+No row (no platform forward reached, 0 calls): test_managed, test_plug_records, test_success_rule (store or constants
+only), test_no_real_toast, test_pwsh, test_pwsh_command_line, test_rule_copies, test_power_action_windows (see above).
+Files with a store row already (test_needs_you, test_postpone_and_tiers, ...) were not run for a second row.
+
+### Fault switches (ledger.py --faults, CAR_COREPROXY_FAULT=<module.function>)
+
+19 of the ledger files (and test_ladder_and_guards for held_message): 39 of the 46 forwards killed at least one test (KILLS).
+NOT KILLED, not counted held: poweraction.newest and notify.headline (called only inside the Rust answers - decide and
+the contents - never from Python), notify.objection_content and restart_gave_up_content (no ledger file calls them),
+objection_message, needs_you_label, needs_you_message (their files never look at the words).
+
+### Reach before/after (rust_lanes.py --lane standard --reach, CODEX_AR_COREPROXY=0 then 1)
+
+test_power_action_watcher, test_notify, test_power_action, test_power, test_rescan_usage (167 ids): RUST 0 -> 31, MIXED
+32 -> 96, PYTHON 127 -> 33, CORE-IND. 8 -> 8. Tests running the module's own Python: poweraction 65 -> 25 (members and the
+dataclasses, the reference's by design), power 24 -> 0, notify 24 -> 17 (show/show_content and the senders, which stay).
+REACH.md's baseline (dev run 47626865079, standard lane): poweraction 235, power 108, notify 237 tests; the whole-lane
+after needs a CI run with the proxy on (reach artifacts), not measured here.
+
+### The proxy is opt-in (main session, 2026-12-06)
+
+dev reverted 3a's merge: the shim's `core()` made the proxy on by default under CODEX_AR_CORE=rust. Seat 3a2 makes it opt-in
+(CODEX_AR_COREPROXY == "1", set by ledger.py's Rust lanes). Nothing in this area relies on a default: its rows are proved
+through ledger.py's lanes, and a plain rust-core run of these files is dev's. This branch keeps 3a's base (631c41ac2);
+its ledger runs were made with the proxy on by 3a's default, which is what ledger.py sets under 3a2's rule.
+
+### Next for this area
+
+notifier (Notice/Activation dataclasses: surface.rs `notifier.*`), continuation (classify.rs `continuation.*`, with the
+locale and once-words the reference resolves), notice_kinds' pure reads (not `register`), homes (policy.rs `homes.*`, with
+3c), and a kill for each NOT KILLED name (a ledger file that reads those words).
+
+## Seat f6one: one PowerShell builder and one lookup (STANDARDS F6 as written), and the long Rust files may only shrink (I15) (branch `car-v0627-f6one`, from origin/dev `192e56166`, 2026-12-07)
+
+The maintainer's word on seat ruststruct's findings (2026-12-07): fix the code so it meets F6 as written (STANDARDS unchanged);
+I15 keeps no Rust module ceiling, but the list of Rust files over 700 lines must not grow.
+
+### What changed
+
+* car-platform `pwsh.rs` has the one builder, `argv(shell, Switches { no_logo, non_interactive }, Run::Command(script) |
+  Run::File(path, arguments))`: the shell by its full path, `-NoLogo` where asked, `-NoProfile`, `-NonInteractive` where
+  asked, then `-Command <script>` or `-ExecutionPolicy Bypass -File <path> <arguments>`; the script or the path goes on as
+  one argument, untouched. `script_argv` is `argv` with `-NonInteractive` and `Run::Command`. The one lookup is `under(root)`:
+  `<root>\System32\WindowsPowerShell\v1.0\powershell.exe`, the only place the path is spelled.
+* The callers moved, each through an edge the crate graph already had (car-platform is rank 1; no edge added, no seam
+  needed): car-platform `addremove.rs` `uninstall_command` (`-NoLogo`, `-File <kept uninstaller> -Uninstall [-Silent]`) and
+  `powershell_under` (`under(pathlib_text(root))`); car-bin `lib.rs` `installer_argv` (the setup program's handover, made a
+  function of its own for its pin) and `powershell` (`under(SystemRoot or windir)`); car-codex `compat/evaluator.rs`
+  `run_refresh` (car-codex -> car-platform: `path_str(under(root))` and `-File <bootstrap.ps1> -Compatibility`); car-adv
+  `engine/updatecheck.rs` `run_check_with` (car-adv -> car-platform: `-File <bootstrap.ps1> -CheckOnly`; its shell was already
+  `pwsh::executable`). Each caller still names its Windows folder as its reference did (SystemRoot only; SystemRoot or
+  windir; SystemRoot, windir or C:\Windows, tidied as pathlib; the handed environment's SystemRoot or C:\Windows): that is
+  the reference's behaviour, not a second lookup of the path.
+* `tests/test_rust_structure.py` F6: the tables are `POWERSHELL_BUILDER = "car-platform pwsh.rs argv"` and
+  `POWERSHELL_LOOKUP = "car-platform pwsh.rs under"`; any of `-NoLogo -NoProfile -NonInteractive -ExecutionPolicy -File
+  -Command` or `WindowsPowerShell` / `powershell.exe` (any case) spelled in a shipped string elsewhere is a finding; the
+  builder and the lookup must exist; `argv` and `script_argv` must not format a value into the line.
+* I15: `tests/data/rust_long_files.json` pins the 82 shipped source files (both workspaces' `crates/*/src`, the dev harness
+  left out) over 700 lines, path -> lines with inline tests. A file not on it over 700 lines, or a listed file past its pin,
+  fails; a listed file that shrank passes, and the test prints that its pin may be lowered (or taken off at 700 or below).
+
+### Proof
+
+* Pinned before the move (commit `4e564b335`, all green on the old code), still green after: car-platform
+  `tests/f6_pins.rs` (script_argv; uninstall_command's three quoted lines; `executable` under SystemRoot), car-codex
+  `tests/f6_pins.rs` (run_refresh's argv over a scratch Windows folder - as given, forward slashes, doubled and trailing
+  separators, a handed script - nothing started; and the new path join against the old ntpath chain over 22 kinds of
+  root), car-bin `installer_argv` and `powershell` (lib tests), car-adv `tests/f6_pins.rs` (run_check_with's argv through
+  stand-in hands).
+* Mutations (ShownToFail): a second builder beside the first (addremove.rs) and inside pwsh.rs, a second lookup (car-bin,
+  and `PowerShell.exe` in car-codex), the builder or the lookup renamed, a value formatted into the `-Command` line; I15 a
+  planted 701-line file (700 passes), a listed file grown one line, a listed file shrunk (passes, told to lower its pin).
+  The pre-seat versions of the four callers, put back in memory, give 23 F6 findings, one per switch or path word.
+* Gates (both workspaces): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo deny check`
+  and `rust/tools/check_groundwork.py` clean; `cargo test --locked -p car-adv` green; `cargo test --locked -p car-platform
+  -p car-codex -p car-bin` green but for seven car-platform tests (credman's real backend, detached, inherit, listed's two
+  stream tests, registry_override, toast_guard) that assume the CAR_NO_REAL_* guards are unset - with car-platform's
+  `src/` put back to `192e56166` and the guards set they fail the same seven ways, so not this seat's. rustdiff against
+  v0.6.26 (`-k CommandLines -k Registries -k EvaluatorDiff -k UpdateCheckDiff -k SetupDiff`, after `--build`): 15 tests,
+  14 EQUAL, 1 INTENDED (nopy-not-installed-hint, not this seat's), 0 DIFFER; rails 46 EQUAL, 3 INTENDED, 0 DIFFER, 0 STALE.
+  `test_rust_structure` green on the Python lane and through `rust_lanes.py --lane standard --files` (53 tests).
+
+### What is left
+
+* The car-bin setup program's handover has no Python reference and no rustdiff family; its line is held by its own pin.
+* The long-file pins are counted with inline tests, so a seat that adds tests to a listed file must move them to `tests/`
+  or split the file; seats writing beside this one (a1b17, cpint, b2int) that grow a listed file will see the finding
+  after their merge, and lower a pin when they shrink one.
+
+## Seat a1b17: every send through Engine::dispatch (A1) and no car_codex in car-engine (B17) (branch `car-v0627-a1b17`, from origin/dev `192e56166`, 2026-12-07)
+
+The maintainer's word on seat ruststruct's findings (2026-12-07, "코드를 고치기"): the code is made to meet A1 and B17 as STANDARDS
+writes them; the STANDARDS text is unchanged. Two refactors, no behaviour change: pinned first, then moved, then proved.
+
+### A1: the measurement's send is a dispatch entry's
+
+* car-engine `measurement.rs` (new) `Engine::dispatch_measurement(plug, record, thread_id, words, client_id, starting)`: a measurement's
+  one send (the advanced edition's m2b-try, v0.6.27 beta, GOAL-FALLBACK). The plug is asked once for its sender (P5) through
+  `Guarded::sender`, and the words go to the channel it names through `plugrecords::guarded_send`, the same hand-over as a
+  record's, under `MeasurementGuard` (no store, no claim: it permits). `starting` runs once the channel is named and before the
+  send (the probe takes its `sent_at` there, as it did between its ask and its send). None where the plug names core's own
+  backend: a measurement is never sent through `codex queue`.
+* car-adv `measure.rs`: `TriedPlug` - a `car_policy::plug::Plug` whose only hook is `sender`, asking the Goal capability
+  (`GoalContinuation`, held in an `Arc<Mutex<..>>` the probe also uses for P14/P23 after the send): `Said::Channel` is the
+  channel, any other answer DEFER, a raised hook a failure (core's guard answers DEFER, which the probe met as its own
+  `let Ok(Said::Channel(..)) = .. else` before). `m2b_try` hands `Guarded::new(TriedPlug)` to `dispatch_measurement` and no
+  longer calls `sender` or `send` itself. A panic inside the capability's `sender` is now caught by Guarded (DEFER, then the
+  probe's "no try" answer) where it unwound through the probe before: the one difference, on a path no test reaches.
+* tests/test_rust_structure.py, A1 only: STANDARD_SEND_SITES / ADVANCED_SEND_SITES are gone. DISPATCH_ENTRIES (Engine::dispatch,
+  dispatch_measurement, dispatch_record - the reference's `dispatch(.., record=True)`) is held equal, both ways, to car-engine's
+  `Engine::dispatch*` functions that ask the plug's sender; `undispatched` reads the call graph by name over both workspaces'
+  shipped code: every send site must be a dispatch entry, a send-family method of a seam (its callers are send sites, held the
+  same way; SEND_DEFINERS holds who may define one), or a function each of whose callers is reached so in turn. Today that
+  proves `Engine::pooled` and `guarded_send` reached only from the entries, and car-watcher's `shared_send` only from its
+  Transport's `send`/`worker_send`. SENDER_ASKED = DISPATCH_ENTRIES + the hook's three delegations (Guarded::sender, the
+  advanced runtime's `hook`, `TriedPlug::sender`); m2b_try left it.
+* I15's long-file pins (seat f6one, merged from dev): `dispatch_measurement` is a file of its own so dispatch.rs stays at its
+  776, and seat GF5's m2b-try tests (with this seat's pin) moved unchanged from measure.rs's inline module to
+  `measure_try_tests.rs` (`#![cfg(test)]`, so no scan reads it as shipped code): measure.rs is 2166 lines, and its pin in
+  tests/data/rust_long_files.json comes down from 2709 to that.
+
+### B17: car-engine reaches Codex through its seam alone
+
+* `car-engine/src/transport.rs` (the engine's Backend over car-codex's `transport::Backend`, with its three tests) and
+  `seam.rs`'s `Codex(LocalSource)` reader moved unchanged to car-watcher `src/join/codex.rs` (`Transport`, `CodexSource`):
+  car-watcher is where the engine is wired (join/store.rs already held its Store adapter). car-watcher's maker.rs and
+  reading.rs, and car-harness's engine.rs and appserver.rs, use them from there.
+* detect.rs read a failure with car-codex's pure `payload::detect` / `payload::admissible`; the engine's `Source` trait has the
+  two now (`detect`, `admissible`), implemented by `CodexSource` and the harness's `AskSource` over car-codex's same functions,
+  and by `Caught` passed straight through (not caught: the reference calls `codex.payload` outside any `try`, as car-engine
+  called car-codex before).
+* car-engine's Cargo.toml has no car-codex (both Cargo.lock files lose the edge); check_groundwork.py STANDARD and the test's
+  STANDARD_GRAPH say `car-engine: {car-machine, car-policy, car-scheduler, car-words}`. ENGINE_CODEX_FILES is the empty set, and a
+  car-codex dependency of any kind (normal, build, dev) is a finding.
+
+### Proof
+
+* Pinned first (commit 194cfee13, before anything moved): car-adv `every_case_is_pinned_call_by_call` runs each of GF5's m2b-try
+  cases against its fake Codex and holds, per case, the calls in order, every written request's parameters, what the probe
+  observed and a digest of the record it wrote (`advanced/rust/crates/car-adv/tests/data/m2b_try_pinned.txt`, read by
+  `include_str!`). The same pins pass unchanged after the move (all 9 m2b-try tests).
+* Gates in both workspaces after the merge of dev: cargo fmt --check, clippy --locked --all-targets -D warnings, cargo deny check,
+  check_groundwork (17 standard, 3 advanced crates), test_rust_structure (58 tests). cargo test: car-engine, car-harness and
+  car-adv all pass; car-watcher passes but for `api::tests::a_refused_start_says_what_pythons_oserror_says`, which wants
+  Windows' own refusal of a fake program (WinError 216) and meets the launch guard's text instead wherever
+  CAR_NO_REAL_LAUNCH is set (api.rs is not touched here; it is the guard, not this change).
+* Mutations (tests/test_rust_structure.py, ShownToFail): a send planted in `Engine::attempt_once` beside the entries; the
+  measurement sending by itself again (a `try_by_itself` in measure.rs called from m2b_try); a fourth `Engine::dispatch_*`
+  the rule does not name; car-engine naming car_codex again; car-engine depending on car-codex again (normal, build or dev).
+  Each is a finding; the unmutated tree has none.
+* rustdiff against v0.6.26 (`run.py --build --reference v0.6.26 -k diffs_engine -k diffs_launch_guard -k goaltry -k
+  diffs_advmeasure -k appserver_transport -k goaltried -k diffs_advturns_cont -k diffs_watcher`, 74 tests, 54 min): OK; tests
+  61 EQUAL, 13 INTENDED, 0 DIFFER; cases through the rails 8806 EQUAL, 207 INTENDED, 0 DIFFER, 0 STALE (the INTENDED ones are
+  the GF/F21/F22/O3 entries already listed, none new).
+* Both lanes on the merged tree after a fresh release build: the Rust-core lane (`rust_lanes.py --lane standard --files`
+  test_engine*.py (8), test_plug_points.py, test_plug_points_2.py, test_neutral_plug*.py (5): 339 tests OK, 1 skipped;
+  `--lane advanced --files` test_advanced_goal.py, _goal_set_race.py, _goal_verified_resets.py,
+  _diagnostics_goal_tries.py: 60 tests OK) and the Python lane of the same files (339 OK; 45 + 3 + 5 + 7 OK).
+* privacy_scan clean on every changed file.
+
+### Left
+
+* plans/v0627-rust/crate-map.md (outside the repository) still draws car-engine -> car-codex: the main session's to redraw.
+* The scan still finds a send by where a call sits and a caller by its name (seat ruststruct's "What it cannot see"): a send
+  through a function pointer, or two functions of one name, can hide a path.
+
+## Seat heldfix: the held ledger's NOT HELD twins run what their Python tests check (branch `car-v0627-heldfix`, from car-v0627-heldrev `0f5c1a69f`, 2026-12-07)
+
+Seat heldrev reproduced the 44 twins of tests/held_ledger.json and found 20 NOT HELD: weaker, on another input, or a
+scan of source text. This seat made the 19 that are not the WMI one run what their Python tests check, on the same input
+or the nearest one the Rust core can be given, through the crates' own seams; what the Rust core cannot have is left out
+and named a RETIRED candidate, never faked.
+
+### What changed
+
+* Product: one behaviour, the port rule's - car-bin `roles::mcp` starts its start-for-Codex on a thread named
+  `start-for-codex`, as the reference names it (`car_machine::stack::try_spawn_deep`; a thread that cannot be had
+  closes the channel, as before). car-platform `WinRegistry::value_names` (RegEnumValueW) reads back every value name of
+  a key, for twins that count what the Run key holds - in its own `registry_names.rs`, since registry.rs is pinned at
+  741 lines (I15; its `handle` and `failure` became `pub(crate)`).
+* Twins that now run the code: car-control `twin_control_dashboard.rs` (a history car-store's validator refuses - a
+  record's thread id, a conversation's tier - costs neither the status, the pending list nor the week),
+  `twin_utf8_streams.rs` (a lone "\r" ends an MCP line, as universal newlines do); car-bin `twin_cli.rs` (exactly one
+  Run value), `twin_edition_from.rs` (the standard edition's NULL told `edition_changed(advanced)` once),
+  `twin_installed_home.rs` (`roles::bridge` and `roles::mcp` run from an installed project root and from a checkout:
+  the state each opens), `twin_start_with_codex.rs` (the thread's name; the finished server waits the grace at most; one
+  start, logged at the resolved home, only for an installation), new `twin_doctor_elsewhere.rs` (doctor and status on
+  tests/twin_machine's host and outside, the pairing's answer stood in for - knobs `paired` and `history` added to its
+  Recording); car-watcher new `twin_pairing_again.rs` (`pairing_of`'s steps: look again on the engine the app serves
+  from only where the engine moved and discovery answers).
+* rustdiff (the reference harness, against v0.6.26): diffs_store `DowngradedUnderTheLockDiff` (a record in every state
+  converted to 3, the cancel's `thread_of` + `cancel_thread` and the pause's `set_enabled` through LegacyStore on both
+  stores, the same file, then v0.6.10's own Store - tests/released.py, test_downgrade._TAGGED_STORE - opens car-store's
+  file: not refused, schema 3, every record); diffs_engine `test_continuation_text_fallback` (a budget of NaN makes the
+  continuation's words fail on both cores - `int(nan)` - while the budget's comparison lets the record through: one send
+  of the standard words, `continuation_text_fallback` logged; enginerun tags a NaN option for car-harness's line);
+  diffs_engine_plug `test_null_is_never_told` (due -> recovered with NULL and with a plug wanting P14: the plug told the
+  moves, no question reaching a plug with NULL); diffs_coreport2 PairingDiff (the Rust doctor's exit 1 and lines fed to
+  build/rust_install/install.ps1's closing block: the "[!]" warning, the problem named in the last word - in
+  `test_the_app_serving_an_unsigned_engine_of_its_package`).
+* tests/held_ledger.json: `by` names the new holders (first paths unchanged, so no Python skip line moved; no
+  `reviewed` - a separate reviewer reproduces them).
+
+### Proof
+
+* Every new or changed twin failed with the change it guards reverted: the Overview's Other failure propagated, the
+  week read as the history, the MCP reader's "\r" translation dropped; a second Run value; NULL told nothing; the
+  installed home dropped from the bridge, from the MCP server; the thread unnamed, the grace unbounded, a checkout
+  started, another home logged; the doctor's ELSEWHERE line, the status's, unmatched not a failure; pairing never looking
+  again, a refused discovery looked at anyway; LegacyStore's cancel leaving the conversation on (car-store, release
+  harness rebuilt): DowngradedUnderTheLockDiff differs at op 5; car-policy (harness rebuilt) the words' attempt count
+  not failing on NaN: test_continuation_text_fallback differs, no `continuation_text_fallback` logged; `Guarded::moved`
+  not handing the move to the plug: test_null_is_never_told differs, the plug's P14 question missing. The Rust installer's block not
+  warning on a failed doctor: PairingDiff's unsigned-engine case fails on the missing "[!]" line.
+* Gates, on the tree with dev's seat a1b17 merged (`c86fba6a9`), every CAR_NO_REAL_* guard set, TEMP on D:: `cargo fmt
+  --check`, `cargo clippy --locked --all-targets -D warnings` (car-control, car-platform, car-bin, car-watcher,
+  car-engine) rc=0; `cargo test --locked --no-fail-fast` of the same five: 11 FAIL, exactly the known guard refusals
+  (launch_detached 2, credman 1, detached 1, inherit 2, listed 2, registry_override 1, toast_guard 1, car-watcher api 1),
+  every other test OK; release build, then rustdiff against v0.6.26 (`-k DowngradedUnderTheLock -k
+  test_continuation_text_fallback -k test_null_is_never_told -k PairingDiff -k DowngradeDiff -k LegacyDiff`): 13 EQUAL,
+  0 DIFFER; `check_groundwork.py` OK; test_split_runs, test_tag_amendments, test_rust_structure UNITTEST; privacy_scan
+  clean on every changed file. No Python skip line moved (every first path kept), so tests/tag_amendments.json is
+  untouched.
+
+### What is left
+
+* RETIRED candidates (the maintainer's): test_continuation `test_the_text_is_decided_before_anything_is_claimed` - the
+  fallback build (the category's standard words, default language and style) cannot fail for any category the store
+  accepts, so no input reaches the both-fail path without a patch; test_single_rules Utf8Tests, its refusal part - no
+  Rust stream lacks or refuses `reconfigure`, and the Rust core sets no console code page whose failure could stand in;
+  test_plug_points `test_null_is_never_told`, its "NULL's Guarded never entered" part - NULL's hooks are the trait's
+  no-op defaults, so entering it has no effect to observe.
+* Discovery's own choice among engines (test_another_official_build_in_bin_is_found_by_discovery_itself) runs on the
+  real Platform with no seam; the twins stand in for the engine found.
+* The rustdiff cases run where run.py runs (no CI job yet - seat diffci's).
+
+### Second pass: the pairing's "engine moved" decision on the tag's inputs
+
+The reviewer's second pass (805267f26) found the seven test_doctor_engine_elsewhere holders standing in for the
+decision itself: no twin ran CommandApp's `named`, `served_elsewhere` or `moved`. They could not be run end to end - every
+guarded run sets CODEX_AUTO_RESUME_CODEX_EXE, which names an engine - so the decision moved, unchanged, out of
+cliengine.rs (pinned at 752 lines; now 730) into car-watcher `enginemoved.rs`: `named(codex_exe, env)`,
+`served_elsewhere(system, served, named, stamp)` (the official filter is car-codex `official_engine` over the System
+given), `moved(now, kept, elsewhere)` (the stamp first, the app asked only where it is the same) and the two lines it
+logs. cliengine's CommandApp calls them with the real environment, Platform and `file_stamp`. New car-watcher
+`tests/twin_engine_moved.rs` runs them on the tag's inputs with a System whose `signer` answers as SignedEngineCase's
+stub, plus car-config `discover_codex_exe` over a scratch LOCALAPPDATA: an official unnamed package moves the engine;
+unsigned, signature_invalid, signature_unreadable, engine_unreadable and another signer do not; a named engine (the
+argument or the environment) is never looked past; a replaced file moves it before the app is asked; discovery itself
+drives the build in bin the app runs (refusing ambiguity where it runs neither); a signed package failing its checks
+leaves the build that passes. Mutations, each alone, each failing its test: the official filter dropped, the named rule
+dropped, the environment's name ignored, the stamp not compared, discovery not driving the served build (car-config),
+the app's engines not checked (car-config). rustdiff (release build) `-k PairingDiff -k DoctorDiff -k StatusDiff -k
+AppRunningNowDiff -k EngineTrustedDiff -k CompatLiveDiff -k WatcherLoop`: 17 EQUAL, 0 DIFFER - no behaviour
+changed. This holds the first pass's "what is left" item on discovery's own choice; the pairing's look again and the
+command lines stay held where they were run (twin_pairing_again.rs, twin_doctor_elsewhere.rs).
+
+## Seat cpint: the core proxy's five seats on one branch from dev, proven together (branch `car-v0627-cpint`, from origin/dev `192e56166`, then dev `ade3b6973` merged, 2026-12-07)
+
+Stage 2 of the Rust-centred tests (TESTS-RUST-DESIGN 8 rows 3a-3d; maintainer T3/T4), for the main session to merge. Test
+tooling, the dev-only car-harness and one car-store fix (storecol's); no `src/`, no `advanced/src/`.
+
+### The merges (as merges, in this order; conflicts resolved as a union, nothing a seat proved dropped)
+
+1. car-v0627-coreproxy `09ef44fd7` (3a + 3a2, the proxy OPT-IN): it held an `-s ours` merge of dev 192e56166, so the result
+   is its tree - every 3a/3a2 file and dev's nopy/reach/ruststruct sections. No conflicts.
+2. car-v0627-storecol `75ac2c5b8` (car-store value.rs reads a row's column names after the step). No conflicts.
+3. car-v0627-cpcodex `73c72105f` (3b). GROUNDWORK, CORE-LEDGER: both sides kept. ledger.py DIFFERS: 3a2's and 3b's, without
+   3a's eight test_launch_pool limits still on 3b's base (3a2 holds test_launch_pool 9 of 9). `fault_name`: ONE function for
+   the store's methods, guards, LegacyStore's, `open` and `downgrade_state` (3a2) and every other area's
+   `<area>.<op>.<method>` (3b's FAULT_ALIASES/NO_FAULT). test_core_ledger: ONE switches set (the store's whole + each area's
+   `FAULTS`).
+4. car-v0627-cpsettings `be1f5e3f6` (3c). lib.rs, table.py AREAS, CORE-LEDGER: union. test_downgrade (standard) was a row of
+   3a2 and of 3c with the same counts: one row naming both seats (the seat cell is a comma-separated list; test_core_ledger
+   and test_core_ledger_settings check each seat). `fault_name` learns NAMED_CALLS: a settings forward's switch is its own
+   function name (`coreproxy.settings.call config.paths` -> `config.paths`, as coreproxy_settings.rs `faulted` matches it).
+5. car-v0627-cpplatform `cf03130cf` (3d). The same union; test_ladder_and_guards, test_notify and test_own_values were rows
+   of 3c and 3d with the same counts: one row each. NAMED_CALLS adds `coreproxy.platform.call`. test_core_ledger's switches
+   add platform.py/surface.py FORWARDED; the waits check reads each row's own module (one general version for 3a2-3d).
+6. origin/dev `ade3b6973` (seats f6one, a1b17, heldfix): GROUNDWORK only, every section kept.
+
+### The proxy removes its registry folders
+
+`Pipe.start` (coreproxy/__init__.py) keeps each CAR_NO_REAL_REGISTRY folder it makes in TEMP; an ended harness's folder goes
+when the next starts, and `Pipe.end` (atexit) closes the harness's stdin, waits for `serve` to end (kills only its own child
+after 10 s) and removes the rest. test_core_ledger.RegistryFolderTests runs one proxied process in a TEMP of its own: it
+fails without the fix (two folders, both left) and passes with it. The ledger's --run of all 117 rows left 0 folders in TEMP
+(3a2 removed 672 by hand). A process killed hard (TerminateProcess: atexit never runs) still leaves its one folder.
+
+### Proved together (ledger.py --run, every row, both editions, Python 3.13, the release car-harness of this branch)
+
+| area (seat) | rows | held | differ |
+|---|---|---|---|
+| store (coreproxy-store), standard | 22 | 526 | 19 |
+| store (coreproxy-store), advanced | 23 | 556 | 21 |
+| codex/compat/classify (cpcodex), standard | 23 | 625 | 2 |
+| settings (coreproxy-settings), standard | 21 | 509 | 37 |
+| platform (coreproxy-platform), standard | 24 | 344 | 4 |
+| shared rows (store+settings 1, settings+platform 3), standard | 4 | 148 | 2 |
+| all | 117 | 2708 | 85 |
+
+Only the store's rows run on the advanced edition (3a2 proved both); codex, settings and platform ran standard only. Every
+DIFFER id is in ledger.py DIFFERS (settings_ledger.py's merged in) with its reason. Against the seats' own rows:
+* storecol closes three: test_store's record-schema error and test_state_readable_from's later-state hand-over (both
+  editions), and test_cli.py:809 `test_a_row_from_a_newer_version_hands_the_watcher_over` - 3c's one 'differ', which was a
+  store difference (the column added after the store opened), not a settings one: it passes now.
+* the merge reaches a file one seat proved with another seat's forwards: 13 new ids, each a limit of a forward, none a Rust
+  difference - test_plug_points 8 (3c's SettingsMixin forward refuses a Control with a plug of its own, settings.py:459),
+  test_notice_stay 2 (a notice kind registered in Python, which car-policy's describe and car-control's update cannot see),
+  test_domain_vectors 1 (the test patches `codex.values.epoch` under the forwarded `detect`), test_single_rules 1 (an int
+  subclass crosses JSON to car-codex's epoch as a plain int).
+FLOOR_ROWS 46 -> 117, FLOOR_HELD 1126 -> 2708 (standard 2152, advanced 556).
+
+### Faults
+
+A whole `ledger.py --faults` over the 94 standard files tries each switch on every file that calls it until one dies: it ran
+ten hours for 53 of about 230 switches (a switch no early file kills is tried on up to 76 files) and was stopped. The
+recorded kills were re-proved instead, each on the merged tree: every KILLS and SETTINGS_KILLS entry's cheapest file, run
+once on the Rust lane with that switch (CAR_COREPROXY_FAULT): all 190 killed (KILLS 140, SETTINGS_KILLS 50), 0 not; the
+switches no ledger file kills stay as each seat named them (not counted held).
+
+### Without the proxy (CODEX_AR_COREPROXY unset)
+
+rust_lanes.py --lane standard and --lane advanced --files test_store test_state_readable_from test_core_audit_minors
+test_neutral_plug_3 test_neutral_plug_4 test_plug_points test_cli (red on dev 3eee73c5f while the proxy was on by default):
+273 tests each, 260 pass, 12 skip, 1 fail - test_cli DiscoveryTests.test_a_refusal_names_the_checks_that_failed_and_no_version,
+which reads CODEX_AUTO_RESUME_CODEX_EXE (config.py:462): the run's own guard pointed it at a missing codex.exe. test_cli
+alone with that one variable unset (every CAR_NO_REAL_* still set): OK. rust_lanes.py --proxy --part 2/4, 3/4, 4/4: GREEN 71
+of 71, 73 of 73, 73 of 73, no coreproxy call in any report. No registry folder left in TEMP by any of these runs.
+
+### Gates
+
+cargo fmt --check, clippy --locked -p car-harness -p car-store --all-targets -D warnings, test --locked -p car-harness -p
+car-store, deny check: rc=0. check_groundwork OK. unittest test_rustdiff_refguard test_rustdiff_reach test_rust_proxy_harness
+test_tag_amendments test_rust_structure test_core_ledger test_core_ledger_settings test_coreproxy_codex: 158 OK (dev's
+test_rust_structure notes car-watcher cliengine.rs shrank to 730 lines under its 752 pin: dev's, not this branch's).
+privacy_scan clean on every changed file.
+
+### Left
+
+The per-area "next" lists of 3b-3d; the 13 merge limits above (a SettingsMixin that asks a Python plug back, as the store's
+claim ledger is asked, would hold test_plug_points' 8); a whole-lane reach with the proxy on needs a CI run.
+
+## Seat sjbump: serde_json 1.0.157 in both workspaces, past RUSTSEC-2026-0649 (branch `car-v0627-sjbump`, from origin/dev `ade3b6973`, 2026-12-07)
+
+cargo deny's advisory check failed in rust/ and advanced/rust/ on RUSTSEC-2026-0649 (serde_json 1.0.154; "Deserializing
+RawValue from Map skips JSON validation", published 2026-12-06, patched from 1.0.157), and the rust workflow's cargo deny is a
+blocking step. `cargo update -p serde_json --precise 1.0.157` in each workspace (1.0.157 is the newest on crates.io): the
+two Cargo.lock files change in two lines each, serde_json's version and checksum, and nothing else; no Cargo.toml changed
+and deny.toml has no ignore entry.
+
+* The advisory does not reach the product: no crate of either workspace enables serde_json's `raw_value` feature (the
+  only feature any of them names beyond `std` is car-machine's `preserve_order` and `arbitrary_precision`), so `RawValue`
+  does not exist in our build, and nothing deserializes a value from a `serde_json::Map`. The bump is for the gate.
+* Proof: cargo deny check passes in both (the `ISC` allowance warning is the old unmatched-licence note); fmt, clippy
+  `--all-targets -D warnings` and `cargo test --workspace` as before (the standard workspace's 11 known local guard
+  refusals only; the advanced one passes whole); check_groundwork; test_rust_release's BudgetTests and ImportTests on the
+  release builds. Packed sizes (build/rust_release.py's deflate, as the budget counts them), 1.0.154 -> 1.0.157: the
+  standard binaries with car-legacy and the link program 10,090,107 -> 10,089,536 bytes (9.623 MiB of 9.7), the advanced
+  ones 6,621,192 -> 6,621,835 over the standard ones (6.315 of 6.4): no budget moved.
+* rustdiff against v0.6.26 on the release build (`-k` nesting, the compatibility files and registry, the MCP and bridge
+  families, the store's values, the settings files, the leaves for config, domain and machine, the advanced compatibility
+  data, readers, courier state and store): 142 EQUAL, 1 INTENDED, 2 DIFFER; the 2 are diffs_mcp.PanelDiff's
+  (`test_pieces_and_pages`, `test_resource_read`, 8 worlds each), which differ in the panel page's catalog line
+  `msg.not_installed_hint` ("no Python, " in the tag's, absent in ours: the maintainer's 2026-12-05 wording, intended entry
+  `nopy-not-installed-hint` which does not yet name the panel's pages). They differ at the same byte offsets with
+  serde_json 1.0.154 locked and rebuilt: the bump did not cause them. Left for whoever owns intended.json.
+
 ## Seat fixa: stage 2 (the audit), the FIX groups of the standard crates (branch `car-v0627-fixa`, from audit0 `579c43e6a` with corefix `9baeaf413` merged in, 2026-12-01)
 
 A BETA seat (stages 2-4, merged only after the v0.6.27-alpha). One commit per group (`git log car-v0627-audit0..car-v0627-fixa`),
@@ -18848,7 +19565,7 @@ after the merge of corefix and one commit for the rails. Corefix's guard (`CAR_N
 car-platform's `private_for_this_process` (seat fixb repaired it the same way: one line each, git takes either).
 Each group below says what the reference does (read at `v0.6.26`), whether the defect stood on Rust, the fix, the Rust test that
 fails without it, the case that shows the reference's old answer and Rust's new one (an INTENDED entry of
-`tests/rustdiff/intended.json`, its source a line of AUDIT-v0628.md under "Intended differences the owner accepted") and the
+`tests/rustdiff/intended.json`, its source a line of AUDIT-v0628.md under "Intended differences the maintainer accepted") and the
 mutation that broke it. Re-diff: `python -X utf8 tests/rustdiff/rediff_fixa.py --reference v0.6.26` (`--no-build` on built binaries).
 
 ### The rails (tests/rustdiff)
@@ -18972,7 +19689,7 @@ raise makes the world's notice fail). Mutation: `warned = true` before the notic
 `checkup.sources_for` built every named home's `LocalSource` outside a `try`; Rescan skips that entry. Fix (car-watcher
 `checkup.rs`): the same skip, its number left unused. Test: `tests/fixa_checkup.rs` (a host whose OS refuses a path: the check-up
 still reads the default home and the good named one). No rustdiff entry: no input makes the reference's `LocalSource.__init__`
-raise (`Path.resolve()` does not on 3.14.10), so no case reaches it on either side; the AUDIT line stands for the owner.
+raise (`Path.resolve()` does not on 3.14.10), so no case reaches it on either side; the AUDIT line stands for the maintainer.
 Mutation: the `?` put back: the test fails.
 
 ### Left in car-adv (fixb owns it)
@@ -19017,7 +19734,7 @@ Mutation: the `?` put back: the test fails.
   --no-fail-fast`, `cargo deny --locked check` all rc=0 (rust and advanced/rust); `check_groundwork.py` OK (17 standard crates,
   3 advanced); `check_rebuild.sh` rc=0 (advanced built twice, every program the same; no profile path in any binary).
 
-## Seat auditleft: what audit0 left of the owner's answers O4, O1 and O2 (branch `car-v0627-auditleft`, from GF1 `c1344341e` + audit0 `579c43e6a` merged as `d6711d1ca`, 2026-12-01)
+## Seat auditleft: what audit0 left of the maintainer's answers O4, O1 and O2 (branch `car-v0627-auditleft`, from GF1 `c1344341e` + audit0 `579c43e6a` merged as `d6711d1ca`, 2026-12-01)
 
 A BETA seat (merged only after the v0.6.27-alpha). The base did not hold audit0's fixes (only its rails, 9a7c0a6ea):
 `d6711d1ca` merges `car-v0627-audit0` first (intended.json: GF1's entry kept beside audit0's).
@@ -19381,7 +20098,7 @@ v0.6.27-alpha). The rule of stage 3: the structure changes, the behaviour does n
   squatted object is closed; an unreadable label gives the handle back, and `sync` leaks it as the reference does
   (AUDIT-v0628, R2 kept). `sync::Mutex`/`StopEvent`/`WakeEvent`/`DemoEvent`/`KeptMutex` hold `Handle`s
   (`KeptMutex` no longer closes a squatted mutex twice: an audit FIX, AUDIT-v0628 under "Intended differences the
-  owner accepted", "2026-12-01, r2 cb0cc61db: KeptMutex closes a squatted mutex once"; commit `2ea641657` adds its
+  maintainer accepted", "2026-12-01, r2 cb0cc61db: KeptMutex closes a squatted mutex once"; commit `2ea641657` adds its
   test and diff, below).
 * `ipc_pipe::Pipe` holds two `Handle`s (event, then pipe: `close()`'s order is the fields' drop order) and lost its
   `unsafe impl Send`; `server_trusted` keeps the token buffers alive while their SIDs are read (AUDIT-v0628, R2
@@ -19404,7 +20121,7 @@ functions, `wake::{TimerKernel, EventKernel}` and `restart::Kernel` raw-handle s
 ctypes-shaped call logs depend on them: they move to `win::Handle` only with car-adv, R8/R9).
 
 ### Numbers
-* Unsafe lines (R0's ratchet rule) in car-platform: **311 -> 166**; car-watcher 3 -> 2. See "For the owner" below.
+* Unsafe lines (R0's ratchet rule) in car-platform: **311 -> 166**; car-watcher 3 -> 2. See "For the maintainer" below.
 * R0's bench (`car-harness bench tick --records 10,100 --samples 20`, release, the PC loaded - not measurements):
   before p50 943.6 / 5047.7 ms, 42,785 / 412,985 allocations per tick; after (`cb0cc61db`, same fixtures, same flags) p50 312.1 / 2885.9 ms, p99 451.8 / 3961.9 ms, 42,785 / 412,985
   allocations per tick - the same allocations (R2 touches no tick code); the time halved only because the PC was less
@@ -19453,7 +20170,7 @@ check_rebuild at `cb0cc61db` (CAR_REBUILD_DIR on D:): rc=0. After `2ea641657` (t
 remainder wait): car-platform fmt, clippy -D warnings, every car-platform test (guarded and unguarded) green;
 `-k platform_ -k diffs_r2` (debug probe rebuilt): 28 tests, 28 EQUAL, 0 DIFFER.
 
-### For the owner: the unsafe-lines goal (<= 80) is missed at 166
+### For the maintainer: the unsafe-lines goal (<= 80) is missed at 166
 Per module (R0's rule): win 31, presence 15, registry 10, kernel 8, ipc_pipe 6; typeface, spawn, restart, powerdown,
 power, paths, handover, acl 5 each; winhttp, wake, network, credman 4; shortcut, realengine, ownprocess, measurehands,
 localclock, files, dpapi, authenticode 3; widepath, registry_reads, links, inventory, homelock, console 2; sync, random,
@@ -19491,7 +20208,7 @@ crate's typed WinRT projection (a new `windows` feature and its code size, about
 
 ## Seat devmerge: the Rust line into dev, rehearsed for the public alpha (branch `car-v0627-devmerge`, from origin/dev `312076155`, 2026-12-01)
 
-A rehearsal of what the owner decided on 2026-12-01 ("dev·main에 먼저": at the v0.6.27-alpha the Rust line is merged into
+A rehearsal of what the maintainer decided on 2026-12-01 ("dev·main에 먼저": at the v0.6.27-alpha the Rust line is merged into
 dev, promoted to main, tagged there and published by the public release.yml). Nothing was pushed, tagged or promoted;
 promote.py was never run. The real merge happens at the alpha from a newer Rust tip; the order for it is
 `outputs/plans/v0627-rust/ALPHA-RELEASE-PLAN.md` (outside the repository), the changelog draft
@@ -19582,9 +20299,9 @@ F15-memory-warning-said-again, O4-power-action-line-words.
 
 | Commit | What |
 |---|---|
-| `d8d74493a` | F2-tag-word-with-no-text-turn-rows holds all 36 collected cases (it held the first); diffs_covcases_engine DECIDED names the 22 `src/codex_auto_resume/locales/<lang>.json` (O4, owner 2026-11-28: the power card's no_power_action line) |
+| `d8d74493a` | F2-tag-word-with-no-text-turn-rows holds all 36 collected cases (it held the first); diffs_covcases_engine DECIDED names the 22 `src/codex_auto_resume/locales/<lang>.json` (O4, maintainer 2026-11-28: the power card's no_power_action line) |
 | `d0500fd24` | test_advanced_registry's shipped-catalog test knows O1's `warning.measurement_failed.expired` (BETA_WARNING_KEYS) |
-| `773a10f6b` | tag_amendments: the registry entry's commit and digest; decision `audit-O` (owner 2026-11-28, O1-O5 as recommended) and `tests/golden/bridge/strings.json` (W-i, 33434e951), which auditleft's O4 regenerated |
+| `773a10f6b` | tag_amendments: the registry entry's commit and digest; decision `audit-O` (maintainer 2026-11-28, O1-O5 as recommended) and `tests/golden/bridge/strings.json` (W-i, 33434e951), which auditleft's O4 regenerated |
 | `9a63fdcbc` | test_listing_scan (red since 418b1b710): localproof's round-trip test names its sample conversation `said`, not `token` |
 | `42c3c27b0` | test_dated_fixtures (red since 4a1d306a3): test_rust_compat_refresh's document expires in 2099; test_neutral_plug (red since f95e2216a, #73): test_chain_usage_progress takes USAGE_ERROR through test_outcomes, so it names no codexsim and stays off the frozen list; test_python315_encoding: five text calls name their encoding (covmeasure, diffs_covadv, diffs_covcases_engine, test_rust_baseline_tools) |
 | `8f310257a` | test_gui_power_turned_off (merges): its beta.rs pattern reads the pairs rustfmt breaks over three lines, so it finds all 22 languages of auditleft's O4 words |
@@ -19680,8 +20397,8 @@ again from the last commit.
 | `1b5b8d829` | merge red | diffs_covadv's SameSource checked the checkout's src against the tag (false on every beta tree); it now checks that both lanes run the tag's extracted trees, file for file - mutation (trees pointed at the checkout) fails it |
 | `8a29263fb` | 8: rcnow `7e480bc94` | reset_credit's tried automatic spend (Gate::Tried), its 22-language note, revision 2 in `registry::product()` only; test_advanced_registry's amendment names ca9e97687 and ced1d3cad with the merged digest |
 | `ee8ce831c` | named fix (coordinator) | docs/EDITIONS.md and .ko.md say rcnow's route (the app's own checked try) in place of 12-02's "waits for your first spend"; ko_sync --reviewed |
-| `66d9e4e94` | 9: chainuse `9bda52474` (the coordinator's merge) | a usage limit after a turn that made progress spends no chain continuation, both editions; STANDARDS A21 amended by the owner on 2026-12-05 |
-| `501250d7f`, `0dd80dbae` | merge red | test_released_calls' AMENDED_MODULES holds test_compat_io (nu1's 2099 fixture expiry) by date, reason and the sha256 of its text; the amendment list's test_released_calls entry names 501250d7f with the new digest; covered by the owner's decision of 2026-12-05 (evening): test_released_calls under no-upkeep Q3 approved, test_compat_io's 2099 fixture edit kept |
+| `66d9e4e94` | 9: chainuse `9bda52474` (the coordinator's merge) | a usage limit after a turn that made progress spends no chain continuation, both editions; STANDARDS A21 amended by the maintainer on 2026-12-05 |
+| `501250d7f`, `0dd80dbae` | merge red | test_released_calls' AMENDED_MODULES holds test_compat_io (nu1's 2099 fixture expiry) by date, reason and the sha256 of its text; the amendment list's test_released_calls entry names 501250d7f with the new digest; covered by the maintainer's decision of 2026-12-05 (evening): test_released_calls under no-upkeep Q3 approved, test_compat_io's 2099 fixture edit kept |
 | `4590a36a5` | merge red | diffs_covinst's remove_kept clears its read-only folder through `rmtree(onexc=)` (test_python315_ready) |
 | `7f7e66586` | merge red | two comments name a Rust module in words, not as `<name>.rs`, which test_privacy_bare_hosts reads as a host |
 | `51bb95273` | 10: origin/dev at `f2d1bef5d` (the first beta's candidate) | tag_amendments as the union, the 7 entries both sides amended with both sides' commits and a recomputed digest; ko_branch ours then `ko_sync --reviewed`; durations, plugin.json, release.json and CHANGELOG dev's; intended.json by id (74, base 4f29b1703); dev's groundwork sections kept |
@@ -19941,7 +20658,7 @@ source `latest_failures(since, kinds + ["unknown"], asking, true)` where the mer
 `latest_failures(since, &kinds, asking, asking)`. The engine proxy hands that to the test's Python source as
 `needs_you=frozenset({'unknown'})`: the read at the defaults is no longer v0.6.26's (reds 1 and 2), and test_06's stand-in
 `lambda since: ...` cannot take the keyword, so the read fails and nothing is registered (red 3). A PORT DIFFERENCE, not an
-approved change: the owner's Q6 approves NU6's behaviour, and nu-a's own design (seam.rs `failure_snapshot`) says a source
+approved change: the maintainer's Q6 approves NU6's behaviour, and nu-a's own design (seam.rs `failure_snapshot`) says a source
 that keeps no rollouts answers the unknown hint "so nothing is ever corroborated there and its traces stay v0.6.26's" -
 the extra ask bought nothing there and changed the read. test_engine is a frozen scenario module (tests/neutral.py
 MODULES), so no amendment could take the change either.
@@ -19955,7 +20672,7 @@ MODULES), so no amendment could take the change either.
   product's reader is asked as NU6 built it, so NU6 is unchanged in the product.
 * Unit tests (detect.rs): `a_source_that_cannot_corroborate_is_asked_v0_6_26s_kinds`,
   `the_products_reader_is_asked_for_unknown_failures_once`.
-* tests/test_needs_you.py is left byte-equal to the tag: renaming its `fail` helper needs an owner-decided entry in
+* tests/test_needs_you.py is left byte-equal to the tag: renaming its `fail` helper needs a maintainer-decided entry in
   tests/tag_amendments.json (none covers it). With the read fixed the shadowing shows only when that assertion fails.
 
 ### Proof
@@ -19972,11 +20689,11 @@ MODULES), so no amendment could take the change either.
 * rust/ and advanced/rust/: cargo fmt --check, clippy --all-targets -D warnings rc=0; rust/ cargo deny check ok;
   cargo test car-engine (7 + the two new) and car-harness OK; car-watcher's `a_refused_start_says_what_pythons_oserror_says`
   gets CAR_NO_REAL_LAUNCH's refusal here (a local guard refusal; car-watcher untouched). check_groundwork OK;
-  test_rust_structure 44 tests, the one known red (LayerTests: car-machine's serde, B17, the owner's). privacy_scan clean.
+  test_rust_structure 44 tests, the one known red (LayerTests: car-machine's serde, B17, the maintainer's). privacy_scan clean.
 
 ### Left
 
-* test_needs_you's `fail` helper still shadows TestCase.fail (owner's to decide: an amendment entry would be needed).
+* test_needs_you's `fail` helper still shadows TestCase.fail (maintainer's to decide: an amendment entry would be needed).
 * The other reds of run 47729023097 (pictures' recorded version, the panel's version, the parts deal, the crate graph) are
   not this seat's.
 
@@ -19995,7 +20712,7 @@ went red (66 failures); with them, EQUAL.
 | leaves_config PathsDiff case 24, leaves_codex CodexDiff case 30 | harness | the reference ran in its scratch profile, car-harness in run.py's working folder; a drive-relative `d:x` resolves against each process's own D: folder | `core.Harness(..., cwd=)`: both sides start in the same folder; the scratch folder is written `@@` in both spellings | EQUAL with run.py's folder on D: |
 | portfixc NoProfile x8, NoProfileMutex x2; coreport StatusDiff; coreport2 PairingDiff, RunConsoleDiff; advreport FlowDiff; advhook PluginDiff | harness | the normalizer replaced one spelling of the scratch folder; Python's answer holds the long one, the TEMP it was given is short | `diffs.spellings(folder)` (as given and `os.path.realpath`, longest first) in every normalizer named; the two advanced examples replace both spellings too | EQUAL under the 8.3 TEMP and under a plain one |
 | advtime fleet junction INSIDE | harness | the test built its home under the short TEMP and asserted the reference's INSIDE: v0.6.26 compares resolved paths, so a short-spelled home is the tag's own answer | the asserted case is the long spelling; a second case under the short spelling is held equal to the tag only | EQUAL both ways |
-| mcp PanelDiff pages/resource_read x16 | harness (nopy) | the reference's panel and MCP pages carry the old msg.not_installed_hint sentence | nopy's owner-approved entry nopy-not-installed-hint read on the panel and MCP pages | INTENDED nopy, 0 DIFFER |
+| mcp PanelDiff pages/resource_read x16 | harness (nopy) | the reference's panel and MCP pages carry the old msg.not_installed_hint sentence | nopy's maintainer-approved entry nopy-not-installed-hint read on the panel and MCP pages | INTENDED nopy, 0 DIFFER |
 | car-bin setup_link_programs given.txt (also run 47760898107, line 171) | harness | install.ps1's `Get-Location` gives the archive's folder long, the test made it under the short TEMP | the folder compares equal to the scratch folder or its long spelling | 4 tests green under the 8.3 TEMP |
 
 Not reproduced on this line: LegacyShapesDiff (held already by O2-watcher-running-not-running-legacy), AdvSurfaceDiff
@@ -20017,7 +20734,7 @@ R0 bench edge, not in the test's decided graph) are the beta.2 line's too.
 
 ## Seat skel: no black list body on a page switch, and the skeleton while data is on its way (branch `car-v0627-skel`, from the beta.2 line `280b19eec`, 2026-12-07)
 
-Window C# only (gui/); src/, advanced/src/ and rust/ untouched. The owner's report, 2026-12-07: every switch between
+Window C# only (gui/); src/, advanced/src/ and rust/ untouched. The maintainer's report, 2026-12-07: every switch between
 History and Pending showed the list's body solid black for 1-2 frames.
 
 The cause, traced message by message (WH_CALLWNDPROC/WH_CALLWNDPROCRET hooks in the probe, no pixels): a page switch
@@ -20067,7 +20784,7 @@ pictures are stale (window C# changed; test_screenshots' window-sources input) -
 
 ## Seat oldup: updates to the Rust core from versions older than v0.6.26 (branch `car-v0627-oldup`, from `car-v0627-b2int` `280b19eec`, 2026-12-07)
 
-The owner asked on 2026-12-07 whether versions below v0.6.26 can update too. The inventory below comes from git tags
+The maintainer asked on 2026-12-07 whether versions below v0.6.26 can update too. The inventory below comes from git tags
 and `gh release list/view` metadata only (74 published releases, v0.5.0 to v0.6.27-beta; nothing downloaded). Each group
 was then traced against the Rust archive (build/rust_release.py) and car-legacy, and run whole in scratch
 (tests/test_rust_oldup.py).
@@ -20095,7 +20812,7 @@ diffs_advstore).
 |---|---|---|---|
 | 1 | v0.5.0-v0.5.7 | Undo-Migration (a failed Rust setup) and Start-StoppedWatcher (an update stopped after the watcher was) ran `setup --keep-state` on the put-back version. v0.5.x's plugin_setup.py `setup` takes only `--no-startup` and `--replace-existing`, so argparse refused with 2. That is plugin_setup.py's EXIT_UNCONFIRMED, so the refusal read as done: "restored", while the Run value and the link handler stayed on the removed Rust programs and no watcher ran | **fixed**: install.ps1 `Get-KeepStateSetup` gives plain `setup` below v0.6.0 (the line v0.5.x's own repair ran; it also runs v0.5.x's `enable`, as that repair did) |
 | 1b | v0.5.0-v0.6.16 | a put-back of a version that kept no uninstaller removed the uninstaller the migration added, but left an empty `uninstall\` folder that version never had | **fixed**: Save-MigratedFile also writes down the folder when it was not there, and Undo-Migration removes it after the file |
-| 2 | v0.6.16-v0.6.26-beta.2 (windows that stay) | a Dashboard of an earlier version that stays open through the update (unsaved Settings) runs its bridge as `runtime\python.exe -c <controlcli code> ...`. car-legacy refuses that line (kept out as never taken), so that window's buttons fail until it is opened again. Python to Python, it kept working | **owner decision**: widen car-legacy's table by that one line (to `codex-auto-resume.exe bridge`), or say it in the notes |
+| 2 | v0.6.16-v0.6.26-beta.2 (windows that stay) | a Dashboard of an earlier version that stays open through the update (unsaved Settings) runs its bridge as `runtime\python.exe -c <controlcli code> ...`. car-legacy refuses that line (kept out as never taken), so that window's buttons fail until it is opened again. Python to Python, it kept working | **maintainer decision**: widen car-legacy's table by that one line (to `codex-auto-resume.exe bridge`), or say it in the notes |
 | 3 | G2, G3 | finals only: these versions are offered Rust only once v0.6.27 final is published. The beta reaches them only through Install another version... from a later version | by design; noted in the live checklist |
 | 4 | v0.6.6-alpha, v0.6.6-beta, v0.6.9-alpha | their update check cannot read their own version (finals-only Get-VersionParts), so it says unavailable | pre-existing, not Rust's; the Setup exe or a later version's picker |
 
@@ -20124,7 +20841,7 @@ tests/test_rust_install.py.
 
 ### Left
 
-* Gap 2 is the owner's call. The live checklist is outputs/plans/v0627-oldup-live.md (rounds A1-A3 now against the
+* Gap 2 is the maintainer's call. The live checklist is outputs/plans/v0627-oldup-live.md (rounds A1-A3 now against the
   beta; round B after the final).
 * Live only: real GitHub, the real Dashboards' windows (C7), the real Apps entry and a real sign-in.
 * Red before this seat, not changed by it: test_rust_updown's advanced round trip (an advanced document's `version` 2
@@ -20164,7 +20881,7 @@ worlds patch `python_launcher` over Python-shaped homes.
   test red: the Python line on a Rust home (a, b); the installed check without runtime.json (c); runtime.json without
   the host (c); python_launcher asked before the host check (a, b, d).
 * **Intended difference `cxstart-rust-home-start`** (intended.json; its source line appended under AUDIT-v0628.md's
-  "Intended differences the owner accepted", a port fix, no owner decision): diffs_bridge_acting
+  "Intended differences the maintainer accepted", a port fix, no maintainer decision): diffs_bridge_acting
   `ControlCallDiff.test_start_for_codex` runs three Rust-shaped homes in Codex's kill-on-close job with a recording route
   (actworld `_StartRoute` and car-harness `ToldRoute` write `route.log` with `record`); `run_both(held=(files...))` judges
   the answer, those files (workspace as `<ws>`, a log line's time left out) and whether python_launcher was asked as one
@@ -20191,7 +20908,7 @@ Install another version... goes down to v0.6.2. A drafting seat found three hole
 |---|---|---|
 | v0.5.x -> Rust through the Setup exe | only put-backs after a failed Rust setup (test_rust_oldup) | **tests/test_rust_oldproof.py**, v0.5.7 succeeding: the tag's own installer installs it, the tag's own code fills it (schema 2), the Rust archive's installer updates it; it ends 0, config\ and logs\ byte for byte, and the Rust core reads the home as v0.6.26 reads a copy taken before |
 | down from Rust below v0.6.26 | the state conversion for v0.6.14/v0.6.10 alone (test_rust_updown), nothing installed | **test_rust_oldproof.py**, the installed bootstrap as the Dashboard runs it: `-Versions` offers v0.6.15 `older,release,convert3`, `-Pick 0.6.15 -Edition Standard -Force` converts the state through the built core, removes the Apps entry and its kept uninstaller, runs the v0.6.15 tag's installer; v0.6.15's own store reads every record (waiting ones waiting) as it reads v0.6.26's own conversion, its watcher runs, the settings file is the person's |
-| test_rust_updown's advanced round trip red | red since seat rcnow | **test wrong, fixed**: the product's registry lists reset_credit at revision 2 (car-adv registry.rs `BETA_REVISIONS`, the owner's word of 2026-12-04), v0.6.26 revision 1; the listing comparison now reads BETA_REVISIONS and holds each raised revision to it. No product change |
+| test_rust_updown's advanced round trip red | red since seat rcnow | **test wrong, fixed**: the product's registry lists reset_credit at revision 2 (car-adv registry.rs `BETA_REVISIONS`, the maintainer's word of 2026-12-04), v0.6.26 revision 1; the listing comparison now reads BETA_REVISIONS and holds each raised revision to it. No product change |
 
 Updating in the app from v0.6.0 on is test_rust_oldup's (v0.6.10, v0.6.11, v0.6.15, v0.6.25). The picker's floor v0.6.2 is
 the bootstrap's `$PickFloor`; the lowest version installed whole here is v0.6.15 (schema 4); a version on schema 3
@@ -20214,3 +20931,1586 @@ the installed release.json loses v0.6.15's pinned digest (this archive is not th
 Mutations, each on the scratch copy (a scratch runner outside the repository), each red: MA1 the update
 no longer stops v0.5.7's watcher; MA2 the update drops config\state.sqlite; MB1 the pick no longer converts the state;
 MB2 the pick no longer removes the Apps entry.
+
+## intodev: main (v0.6.27-beta.2, `257ff2476`) into dev (`a4550f83f`), its additions placed under B17 (branch `car-v0627-intodev`, 2026-12-08)
+
+Dev's seat a1b17 had moved car-engine's Codex adapters (seam.rs's `Codex`, transport.rs's `Transport`) to car-watcher's
+`join/codex.rs` and left car-engine naming no car_codex (test_rust_structure: `ENGINE_CODEX_FILES` empty). The beta.2
+line added to the OLD layout; each addition now lives here:
+
+* seam.rs `Source::passed_over_remembered` (default `passed_over`) and `corroborates` (default false): kept on the trait
+  as main has them; their `Codex` bodies (`LocalSource::passed_over_remembered`, `true`) are `CodexSource`'s in
+  car-watcher `join/codex.rs`. `Caught` forwards both, as main's caught.rs does.
+* seam.rs `Source::failure_snapshot`: main's default answered `car_codex::payload::unknown_reset()`. A default cannot name
+  car_codex, and a copy of that Map built in car-engine would be a second definition of one value, so the trait method
+  has NO default and each source answers it: `CodexSource` with `LocalSource::failure_snapshot` (main's `Codex` body),
+  the harness's `AskSource` (proxy.rs) with `car_codex::payload::unknown_reset()` - what the default gave it on main -
+  and `Caught` forwards (caught). No other implementor exists in either workspace (`impl Source for` / `car_engine::Source`
+  greps; the car-scheduler and car-adv `Source` impls are other traits).
+* detect.rs's NU6 additions: main read rows with `car_codex::payload::{admissible, detect, needing}`; they ask the source,
+  as a1b17 did for detect/admissible - `self.source.admissible/detect(..)`, and a new pure reader `Source::needing(row,
+  kinds)` that `CodexSource` and `AskSource` answer with `car_codex::payload::needing`, `Caught` straight through
+  (uncaught, as the reference calls `codex.payload` outside any `try`). The diff against main's detect.rs is those calls.
+* transport.rs's REVRACE F2 change was its words only (the send's ordering is car-codex `send_shared`'s, merged clean):
+  its module text now heads `join/codex.rs`; `shared_send`'s doc arrived there by git's rename. `shared_send` is byte
+  for byte main's.
+* Two files main added name the moved paths: car-harness `bench/tick.rs` (`seam::Codex` -> `join::codex::CodexSource`)
+  and car-watcher `tests/f2_backend_outside_guard.rs` (`car_engine::transport::Transport` -> `join::codex::Transport`).
+
+The Korean documents stay dev's (main carries none); `src/` and `advanced/src/` are main's: the beta.2 line changed the
+Python reference's locales and store (claims.py, validate.py) and dev had not touched them since `4be7d1a77`.
+
+## Seat nu11a: NU11's second send route, the core (branch `car-v0627-nu11a`, from the beta.2 rehearsal's `9807c7b3a`, 2026-12-04)
+
+A BETA.3 seat, wave A of NU11-13-DESIGN section 4: the route core, compiled in and OFF (DECISIONS.md "NU11-NU13's design
+questions", 2026-12-04: `SECOND_ROUTE` on only after MQR passes and the maintainer's yes; the STANDARDS amendment of 1.9 is applied by
+nu11e then, never here). While it is off nothing new runs and every answer is v0.6.26's.
+
+### As built
+
+* **car-codex `schema.rs` (new)**: the pure schema judging MOVED here from car-adv `autocheck.rs` unchanged (`items`,
+  `definition`, `reference`, `properties`, `variants`, `offered`, `split_lines`, `feature_words`; `judge_row`'s body as
+  `judge_asks` over an `Asks` - car-adv's `Row` without its reach; `whole` = judge's sanity check; `schema_of`, `mkdtemp`).
+  New: `queue_add_verdict(document)` (PASS: ClientRequest offers `thread/queue/add` with `threadId` and `input`, and
+  `thread/queue/delete`; FAIL: Codex's whole schema without one; UNAVAILABLE: not the whole schema, a shape unread) and
+  `ask_schema(backend)`: `argv() + app-server generate-json-schema --experimental --out <dir>`, once more without
+  `--experimental` where that form exits non-zero, on an EMPTY `codex-home` inside a `mkdtemp("car-schema-")` folder under
+  TMPDIR/TEMP/TMP (never the backend's home), `environment()` with CODEX_HOME replaced (C10: OTEL_SDK_DISABLED, the `-c`
+  overrides), car-platform's guarded start (CREATE_NO_WINDOW), all three streams null, 60 s then killed, the file read up to
+  16 MiB, the folder removed after.
+* **car-adv `autocheck.rs`**: the call site only - `judge_row` wraps `car_codex::schema::judge_asks`, `judge` asks `whole`,
+  `schema_of`/`mkdtemp`/`feature_words` and the schema constants are car-codex's. No behaviour change.
+* **car-codex `transport.rs`**: `SECOND_ROUTE` (const, false), `set_second_route`/`second_route()` (the default a new Backend
+  takes; tests and the harness only), `Backend.second_route` (pub field), `Route {Cli, AppServer}` (`word()`: `queue` /
+  `app_server`), `last_route()`, `queue_add_check()`. `engine_checks`: on a help that RAN and lacks the flags (exit != 0 or
+  flags gone) and the route on, the schema verdict is asked - kept per (engine path, file stamp) process-wide (`SCHEMAS`): PASS
+  and FAIL for the stamp, UNAVAILABLE for 6 h (`SCHEMA_RETRY_AFTER`); a PASS sets `version_signature` with `route = AppServer`,
+  `engine_version` (and `engine_verified = false`: capped). The returned map keeps the tag's five keys (queue_flags FAIL on
+  the route). `compatible()`: Ok also where `queue_add_check == PASS`. `reset()` forgets the schema verdicts
+  (`forget_schemas`).
+  The send: `send_preflight` returns `Prepared::{Cli, AppServer}`; on AppServer it skips the daemon look and the command-line
+  length (no command line carries the words) and OPENS the helper before the guard (`Protocol::open_helper`; a failure is
+  `not_started queue_spawn_failed`, nothing written). Inside the guard `start_prepared` writes the ONE add
+  (`Helper::queue_add`, a fresh `ipc_pipe::uuid4()` client id, never stored); after the guard (and, in `send_shared`, outside
+  the backend's lock) `add_receipt(PendingAdd::answer())`: a canonical uuid in `queuedSubmissionId` / `id` /
+  `queuedSubmission.id` / `item.id` (`added_queue_id`, markerfree's shapes) -> `accepted` + `queue_id`; a result without one
+  or `_oversize` -> `unknown queue_response_unconfirmed` (`receipt_detail: unrecognized_result`); an error whose code is
+  -32600/-32601/-32602 (not oversize) -> `not_started queue_add_refused`; any other error or the helper's end ->
+  `unknown queue_result_unknown`; nothing in 25 s -> `unknown queue_timeout`; a write that failed -> `unknown
+  queue_result_unknown`. The engine treats `queue_add_refused` as any not-started code (`delivery.rs` `after_send`:
+  waiting_retry `queue_process_not_started`); the code itself is not recorded, so no word is new.
+* **car-codex `appserver.rs`**: `ROUTE_METHODS = ["thread/queue/add"]` (NOT in `PROTOCOL_METHODS`; `call` still refuses it),
+  `Protocol::open_helper` (open, initialize, codexHome/platformOs checked, then the parts handed over), `Helper`,
+  `PendingAdd`, `AddAnswer {Result, Error, Timeout, Ended}`; `close` is now `shut(...)` over a Protocol's or a Helper's parts
+  (the same steps).
+* **car-codex `compat/`**: `standing.rs` `QUEUE_ADD_CHECK = "protocol_queue_add_method"`, `BETA_CHECKS`, `second_way(checks)`
+  (queue_flags FAIL + the check PASS); `evaluate` proves `exact_thread_recovery` there with the check standing for
+  queue_flags and drops VERIFIED/CHECKED evidence (INCOMPATIBLE still wins); `accepted_word_on(version, sources, second)`
+  (`accepted_word` = `_on(.., false)`). `probes.rs` `engine_from_backend` adds the check only beside queue_flags FAIL.
+  `evaluator.rs` `acting_for` passes the route. `report.rs` `beta_checks`: `build_report` and `validate_report` keep the
+  beta checks only where given with a RESULTS word AND queue_flags is FAIL - a report on a PASS engine is the tag's, byte for
+  byte; vocab_gen's CHECKS are untouched.
+* **car-engine `transport.rs`**: nothing - `shared_send` already calls `send_shared`, which routes.
+* **car-harness**: `car-fake-codex` answers `app-server generate-json-schema [--experimental] --out <dir>` from the script's
+  `schema` entry (`code`, `sleep`, `document` | `text`, `plain` for the form without `--experimental`; none: exit 2), and the
+  add through the server's `answers` like any method. `appserver.rs` ops: `transport.second_route <bool>`, `backend.set
+  {"second_route": bool}`, `backend.route` (`{route, queue_add_check}`); `reset()` puts the switch back to `SECOND_ROUTE`.
+
+### Tests (`rust/crates/car-codex/tests/nu11_route.rs`, harness = false, the test binary is the stand-in engine)
+
+58 checks, `cargo test --locked -p car-codex --test nu11_route` (about 3 min: one 25 s add timeout, one 25 s failed open, one
+20 s help timeout), plus `schema.rs`'s unit test `the_queue_add_check_judges_a_schema`:
+
+* T1 the schema check: listed -> PASS (`--experimental` form); add, delete or `input` missing -> FAIL; no command, garbage ->
+  UNAVAILABLE; a refused `--experimental` form asked again without it (two children); the scratch home is under the
+  temporary folder, not the backend's home, named `codex-home`, removed after; the child's environment and options are C10's.
+* T2 the route table: help PASS -> Cli, no schema child; help FAIL (flags gone, or exit 1) + PASS -> AppServer (the map keeps
+  its five keys, queue_flags FAIL); FAIL + FAIL / UNAVAILABLE -> `unsupported_codex_version`, and an UNAVAILABLE asked again on
+  the same backend still no route; a FAIL kept per stamp (one child for ten Backends); a new stamp asks again; a help that
+  timed out -> `codex_binary_unavailable`, no schema child; `SECOND_ROUTE` false, a new Backend off, off = v0.6.26.
+* T3 every 1.3 row (accept, nested id, no id, oversize, -32600/-32601/-32602, -32000, helper dies, 25 s silence), each with
+  exactly one add; a guard that refuses writes nothing; a guard raising after the write still reads the answer; a helper that
+  cannot open is `queue_spawn_failed` with no add.
+* T4 the add's bytes (keys exactly threadId/input/clientUserMessageId, the words with the marker verbatim, a uuid4 client id,
+  an integer id, nothing else); `PROTOCOL_METHODS` unchanged and `ROUTE_METHODS` the add alone; `call("thread/queue/add")` is
+  `protocol_method_not_allowed`.
+* T5 (backend level) one add and no `codex queue --message` process on the route. T6 `delete_queue` true on the route, false
+  where Codex refuses; `usage()` reads. T7 (backend level, `send_shared`) an add whose helper ends after the write is unknown
+  and never written again. T9 (part) the helper the advanced channels open passes `compatible()` on the route.
+* T8 no new key on a PASS engine's report (14 checks), the key + COMPATIBLE + `structurally_compatible` on the route, FAIL +
+  FAIL INCOMPATIBLE as v0.6.26; the bundled data VERIFIED does not lift the route (and still verifies a PASS engine), the
+  same data made INCOMPATIBLE still blocks; `accepted_word_on` at most `structurally_compatible`; `engine_from_backend` adds
+  the check only beside queue_flags FAIL.
+* T10 (source scan of car-codex/src) only transport.rs builds `--thread`; only appserver.rs and schema.rs name
+  `thread/queue/add`; only schema.rs names `generate-json-schema`; no `std::process::Command` (every child through
+  car-platform's guarded start, CREATE_NO_WINDOW).
+
+Mutations (`scratchpad/car-v0627-nu11a-mutate.py`, each applied, the test run, the file checked out again), 11 of 11 killed:
+route chosen on UNAVAILABLE (killed by the second-check row added for it: it first SURVIVED), schema check always PASS, the
+add written whatever the guard says, every error answer `not_started`, timeout `not_started`, the report key written on PASS
+engines, the add allowed through `call()`, the marker dropped from the words, data INCOMPATIBLE ignored on the route, the
+COMPATIBLE cap removed, the stamp cache never invalidated. "The client id stored in recovery_client_id" has nothing to
+mutate: core never stores it (`start_prepared` makes it and hands it to the write alone).
+
+"Failing with the change reverted": the file does not build without this seat's API (`Route`, `queue_add_check`,
+`ROUTE_METHODS`, `schema::`), and the mutations above are the per-row proof.
+
+### Gates (tip `1104dd0d1`, every guard set, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+* rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. test --no-fail-fast: 419 passed, 4 ignored, and only the guards'
+  known 11 refusals (the list after covhost/covadv/core5 above: car-control launch_detached x2, car-platform credman x1,
+  detached x1, inherit x2, listed x2, registry_override x1, toast_guard x1, car-watcher `api::tests` x1); `nu11_route`: every
+  check holds.
+* advanced/rust/: fmt, clippy, deny, test: rc=0 (322 passed, 1 ignored). check_groundwork: OK (17 standard crates, 3
+  advanced) after `1104dd0d1` (schema.rs first named the advanced crate in three comments).
+* rustdiff `-k codex` against v0.6.26 on the bundled Python 3.14.10: Ran 88 tests, OK; tests 85 EQUAL, 3 INTENDED (GF5 and
+  NU8's, none of this seat's), 0 DIFFER; cases 1150609 EQUAL, 15 INTENDED, 0 DIFFER, 0 STALE - diffs_advcodex_autocheck
+  (judge over 603 schemas, CHECKS row by row) and diffs_codex_transport (52 sends, 16 engines) included. The route is off, so
+  nothing differs; the route-on differences are nud's (below).
+* check_rebuild: started after the rustdiff (log `outputs/car-v0627-nu11a-rebuild.txt`); its result is in the seat's return.
+
+### For the later seats
+
+* **nud** (`tests/rustdiff/diffs_codex_nu11.py` + intended entries): what DIFFERS, only with the route on
+  (`transport.second_route true` or `backend.set {"second_route": true}`) and a fake whose `help` lacks the flags and whose
+  `schema` lists the add and the delete: `backend.compatible` (Ok vs `unsupported_codex_version`); a discovery whose only
+  candidate is that engine (`probes::discover` / car-config's `discover_codex_exe` through `Backend::compatible`: the engine vs
+  none); `backend.send` / `backend.send_scoped` (`accepted` + queue id, and each 1.3 row: the fake's `answers` for
+  `thread/queue/add`); `backend.usage`, `backend.delete_queue` (read, true vs `usage_probe_unavailable`, false);
+  `backend.state` after the check (`engine_version` set on the route engine vs null); the compat report
+  (`protocol_queue_add_method` PASS, exact_thread_recovery COMPATIBLE, overall `structurally_compatible`, acting
+  `structurally_compatible` or less); `fake.log.jsonl` (one `generate-json-schema` child with CODEX_HOME a scratch
+  `codex-home`; after acceptance `--version`/`queue --help` are not re-run for the same stamp, as a PASS engine's are not); the
+  advanced automatic check on that engine (runs). EQUAL and to assert: flags PASS (no schema child, report bytes equal), help
+  UNAVAILABLE, FAIL + FAIL/UNAVAILABLE (`engine_checks` maps equal; with the route on Rust runs one schema child the reference
+  does not: count it, do not compare fake logs blindly), data INCOMPATIBLE, and the route off (fake logs equal). Still open for
+  nud: T5 end to end in the engine's scenario world (claim -> one add -> queued -> marker -> recovered), T6's five refused
+  deletes -> `submission_unknown` and GFR-1, T7's restart with a `submitting` row, and T8's downgrade (a v0.6.26 reader of a
+  beta report) - each needs the engine/scenario harness, not car-codex alone.
+* **nusurf**: the words of 1.8 in car-words' 22 locales - keys `compat.route` ("Send route"), `compat.route.queue` ("codex
+  queue"), `compat.route.app_server` ("Codex's app server (codex queue changed)"), `compat.route.meaning` (the sentence in
+  1.8); the engine log/status sentences (both forms of 1.8) in car-watcher `join/maker.rs` (:26-46 and the `engine_verified`
+  word at :436 - false on the route), `cliengine.rs` (:26-34) and car-bin `cli.rs` (:1020-1032), chosen by
+  `Backend::last_route() == Some(Route::AppServer)` (or the report's `checks.protocol_queue_add_method == "PASS"` beside
+  `queue_flags == "FAIL"`); the new sentence in car-control `ownreport/evidence.rs` `ENGINE_LOG_PASSES`; gui/DashboardCompat.cs
+  one "Send route" line derived from the view's `checks` (`protocol_queue_add_method` present and PASS with `queue_flags` FAIL
+  -> app server, else codex queue; the key is absent on every PASS engine). `queue_add_refused` needs no word: the engine
+  records any not-started send (but consent) as `queue_process_not_started`.
+* **nu11p** (MQR): the probe drives `Backend::send_within` on a backend with `second_route = true` (the route a probe forces is
+  the field, not the switch) and `delete_queue`; `transport::added_queue_id`, `add_receipt` and `ADD_REFUSALS` are public.
+* **nu11e**: switching on is `SECOND_ROUTE = true` in transport.rs (one line) and the STANDARDS text of 1.9; the T2 row
+  "SECOND_ROUTE is off in this build" then flips (it names the const).
+
+## Seat nu13: the "worked here" grade, core part (branch `car-v0627-nu13`, from `9807c7b3a`, 2026-12-04)
+
+NU13 of plans/v0627-rust/NU11-13-DESIGN.md section 3, beta.3 wave A, core part only (words, the C# line and the pictures are nusurf's).
+
+* `car-control/src/worked.rs` (new): `Worked {state, recovered, failed, neither, last_day}`, `usable_version(view)`, and on `Control`
+  `worked_here(&view)` and `with_local(view)`. It counts the recoveries this product made on this computer with the exact Codex version a
+  view names, from what the own report already reads: `ownreport::reading::state` (read only) and the logs, then `evidence::by_route`
+  (standard route only), `evidence::place` (the log's engine lines before and after), the newest `evidence::MAX_RECORDS` (500) placed
+  records, `evidence::body` and `evidence::graded` per record (the reporter's own rule). Nothing is stored; the answer is kept in memory
+  by the stamps of the state, its write-ahead log and every log. It is not an input of any gate, state or word; it lifts nothing.
+* Where `local` is attached: in the Control layer, as the LAST key of the view (after `reported`), in `compat.rs` (`compatibility`, both
+  the live and the normal view, and `compat_refresh`'s fallback), `diagnostics.rs` (`bundle_compatibility`) and `mcp/server.rs`
+  (`status()`: under the registry's summary, beside `live`/`reported`, only there). `host.rs` is NOT changed: the Host trait's
+  `compat_view` is untouched, so the twin hosts and every other caller get the view they always did.
+* `local.state`: `counted`, `none_yet` (no record on this engine, or no state yet), `unavailable` (a view that cannot be used - status not
+  `ok` or no engine found - or a state that cannot be read). `last_day` is the UTC day of the newest recovery (the outcome's time, else
+  the finding's), `null` when there is none. No conversation id, name, path or word of a record is in it.
+* `tests/twin_common/mod.rs`: `Scratch` gained `view: Mutex<Value>` (default Null) so a test can hand `compat_view` a view; additive.
+* `tests/nu13_worked.rs` (13 tests): counts equal the own report's (read through `reading::read_all`) on a standard mix; the three-way
+  counting; another engine's and another route's records not counted; the cap of the newest 500; the day is the newest recovery's;
+  none_yet / unavailable (damaged state); an unusable view has no grade; a home with the advanced edition's files; the five keys and
+  nothing else; the view is the same view with one more key (overall unchanged, `local` last); the bridge and diagnostics carry it and
+  no deciding crate reads it; the MCP status says it under the summary and nowhere else; the grade is kept until a record or log changes;
+  reading the grade leaves the own report as it was.
+* Mutations (scratch script, 14, each reverted): M1 route not excluded, M2 every engine counted, M3 no cap, M4 `local` changes `overall`,
+  M5 cache never invalidated, M6 stale views graded, M7 failed counted as neither, M8 `local` first, M9 oldest day, M10 a conversation
+  id in `local`, M11 no placed record = counted, M12 damaged state = none yet, M13 advanced reach ignored, M14 recovered not counted:
+  all caught by the tests above.
+* The advanced-home limit: with an advanced edition's files in the home the own report cannot tell a claim's route (it reads no spend
+  ledger), so `reach` is infinite and the grade there is `none_yet`. A finer count needs the advanced spend ledger (car-adv); left.
+* Goldens: `tests/wiregolden.py` runs the PYTHON core in-process, so it can neither carry `local` nor be regenerated for the Rust port
+  (D12; the NU5 precedent): `tests/golden` is unchanged. `local` is an INTENDED Rust-only difference for nud (entry `NU13-status-local`,
+  families `diffs_bridge_acting` + `diffs_mcp`). The golden compat views are "absent", so `local` there is `unavailable`.
+* rustdiff re-run against v0.6.26: the only differences are the added `local` key (byte offsets of the compat view's end, the status's
+  summary): `compatibility`, `compat-refresh`, `registry` x4, `get_status`, `open_settings`, the 600-request run, `tools 160-200` and
+  `view 0..5` and the like; every other family is EQUAL (the `host checks`, MCP framing, panel, resources/read lines above).
+* Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard and CAR_NO_POWER_ACTION=1): fmt, clippy (--all-targets -D warnings)
+  and deny rc=0 in rust/ and advanced/rust/; `cargo test` advanced 322 passed 0 failed; standard 431 passed, 11 failed - the 11 are
+  guard-refusal tests that need a guard unset (not unset here, none touches `local`). check_groundwork OK. The bridge-set Python modules
+  under `CODEX_AR_CORE=rust`: 752 tests OK (6 skipped).
+
+### What nusurf and nud add
+
+* nusurf: car-words keys `compat.local` ("Worked here"), `compat.local.counts` ("recovered {recovered} · failed {failed} · neither
+  {neither}"), `compat.local.none_yet` ("none yet"), `compat.local.meaning`; one sentence on `compat.meaning.COMPATIBLE`; the C# line
+  under `ReportedLine` in `gui/DashboardCompat.cs` ("-" for unavailable); a KNOWN_DRIFT line for `test_consumer_fields` if needed; the
+  GUI test module; the pictures (main session).
+* nud: the intended entry `NU13-status-local` and `NU13-meaning-compatible` for the catalog sentence (nusurf's change).
+
+## Seat nu12a: a hint-only history column stops being required (branch `car-v0627-nu12a`, from `fbf5b463d` = the beta.2 rehearsal + nu11a + nu13, 2026-12-04)
+
+NU12a of plans/v0627-rust/NU11-13-DESIGN.md 2.3, beta.3 wave B. B5 ("only if every column it reads exists") already covers a column read only
+where it exists: no STANDARDS change, nothing in docs/STANDARDS*.md touched. nu12b (the documented second source) is beta.4 and not here.
+
+### What changed (car-codex only: `paths.rs`, `source.rs`; `compat/probes.rs` needed no edit)
+
+* `paths::Kind` gained `optional` (the columns this product reads only for a hint, a label or a diagnostic, and only where `PRAGMA table_info`
+  lists them). `DB_KINDS` history lists `thread_turns.rollout_end_byte_offset` there and no longer in `tables`; every other kind has `optional: &[]`.
+* `source.rs` `hint` (the one reader, behind `reset_hint` and `failure_snapshot`): asks `PRAGMA table_info(thread_turns)` and selects the column where
+  it is listed, else `NULL AS rollout_end_byte_offset`. A NULL bound is `rollout::scan`'s existing "no bound" answer, so a turn of a database without the
+  column answers `unknown_reset()` exactly as a turn whose column holds none; the usage-limit policy then reads the usage or polls, as for any record
+  without a hint (`car-engine/detect.rs` registers `reset_at: None, uncertain: true`). `resolve`/`schema_ok` and the compat probe
+  (`probes::source_checks`) read `tables` only, so history_schema, usage_limit_detection, usage_reset_hint, recovery_turn_tracking,
+  outcome_observation, transient_classification now stand on the eight decision columns.
+* Not touched: car-adv's own readers (`measure_history.rs` MGAVE, `codex/*.rs` TURN_COLUMNS) are the advanced edition's measurement and channel
+  reads with their own column lists; they are not `paths.rs`'s and still name the column where they read it.
+
+### The column table (design 2.3's "list each required column with every reader")
+
+Readers are `LocalSource` methods in `source.rs` (line numbers at this seat's tip); "decides" = what it decides; every column below that decides
+anything stays required. 23 required columns before, 22 after.
+
+| table.column | readers (source.rs) | what it decides | verdict |
+|---|---|---|---|
+| threads.id | `eligibility` 435, `chain`/`ids` 537-619, `owner` 673-750 (`WHERE id=?`), `composed` 388 | which conversation a turn belongs to | required |
+| threads.rollout_path | `written_by` 364, `composed` 388, `eligibility` 435, `chain` 537, `owner` 673, `rollout_path` 759, `activity` 2001 | the file read and confined to the sessions folder | required |
+| threads.source / thread_source / archived / history_mode | `eligibility` 435-470 (ThreadRow), `composed` 388 (thread_source) | eligibility (eligibility.rs 129-169) | required |
+| thread_turns.thread_id / turn_id | every turn read (keys) | identity of the turn | required |
+| thread_turns.status | `latest_failures` 811, `passed_over` 863, `stalled_turns` 1008, `progress` 1289, `later_turns` 1583, `turn_observation` 1644, `activity` 2001 | failed / inProgress / settled | required |
+| thread_turns.error_json | `latest` 779, `latest_failures`, `passed_over`, `hint` (eligibility only) | the failure's category (usage limit, transient, unknown) | required |
+| thread_turns.started_at | `latest_failures`, `passed_over`, `stalled_turns` 1036-1050, `activity` 2139-2147 | detection window, a stalled turn, ended-by-boot | required |
+| thread_turns.completed_at | `latest_failures` 827, `progress` 1309-1328, `later_turns`, `turn_observation` 1746-1751, `hint`'s reset-window argument | the settle, the detection window | required |
+| thread_turns.rollout_ordinal | `latest_row` 649, `latest_failures`, `passed_over`, `stalled_turns`, `later_turns`, `turn_observation`, `activity` | the latest turn and "a later turn exists" | required |
+| thread_turns.first_user_item_id | `marker_rows` 1481-1482, `later_turns` 1601-1603 | which turn our continuation started (the marker turn) | required |
+| **thread_turns.rollout_end_byte_offset** | **`hint` only** (select 1375, bound 1434) -> `rollout::reset_scan` / `failure_scan` | **the byte where the reset hint's scan ends; nothing else** | **optional** |
+| thread_items.thread_id / turn_id / item_id | `marker_rows` 1480-1482, `later_turns` 1601, `turn_item_counts` 1806, `turn_markers` 1863, `marker_presence` 1904 | the marker proof's join to its turn | required |
+| thread_items.item_type | `marker_rows` 1485, `later_turns` 1603, `turn_observation` 1708-1712, `turn_progress` 1786, `turn_item_counts` 1827, `marker_presence` 1887 | progress evidence, the marker's user message | required |
+| thread_items.item_json | `marker_rows` 1480-1485, `later_turns` 1604, `turn_observation` 1711, `marker_presence` 1887-1912 (`instr(item_json, marker)`) | the marker proof | required |
+| queued_items.id / thread_id / payload_json | `queued_rows` 1507, `queue_row` 1539, `foreign_queued` 1564, `marker_presence` 1922 | our queued row, its withdrawal, the queue marker proof | required |
+
+Verdict: exactly one column is a hint, and it moves - the design's `rollout_end_byte_offset`. No other required column is read only for a hint, a
+label or a diagnostic (the labels - name, cwd, project_id - and `final_agent_item_id`, `created_at_ms` were already optional).
+
+### Tests (`rust/crates/car-codex/tests/nu12a_hint_column.rs`, 7 tests, `cargo test --locked -p car-codex --test nu12a_hint_column`)
+
+* `the_required_columns_are_the_decision_columns_and_the_hint_column_is_optional`: the required lists written out in the test (6 + 8 + 5 + 3), the
+  byte bound the one entry of `optional`, no column both.
+* `a_history_without_the_hint_column_is_supported_and_compat_passes`: `source_checks` history_schema / projection_table / state / queue PASS and
+  `resolve("history")` Ok, with and without the column.
+* `a_history_without_a_decision_column_is_still_refused`: every one of the 22 required columns taken away in turn (with and without the byte bound
+  beside it): `resolve` is an error and the probe says FAIL.
+* `a_usage_limit_without_the_column_is_found_and_its_hint_is_none`: `latest_failures` finds the usage-limit record; `reset_hint` and `failure_snapshot`
+  answer Ok with `reset_at` null, `limit_type` unknown, `uncertain` true (v0.6.26 refuses the whole history there).
+* `the_hint_without_the_column_is_the_hint_of_a_turn_whose_column_holds_none`: the two answers are the same map.
+* `a_history_with_the_column_reads_its_hint_as_before`: with the column the hint is the scan's (`reset_at` = the snapshot's reset, `codex:primary`).
+* `only_the_hint_reads_the_column`: the column is named only in paths.rs and source.rs, and in source.rs only inside `hint`.
+
+Mutations (`scratchpad/car-v0627-nu12a-mutate.py`, each applied, the test run, the file written back), 15 of 15 killed: M1 the column required again (= the
+change reverted: 4 tests fail), first_user_item_id / completed_at / error_json / rollout_ordinal / status / started_at moved to optional (M2-M7), threads.archived
+and queued_items.payload_json dropped from the required lists (M8, M9), `hint` always selects the column (M10), `hint` never reads it (M11), a second reader
+names it (M12), the reader's `schema_ok` requires the optional list too (M13), the probe requires it too (M14), a decision column listed in `optional` beside
+`tables` (M15). "Each test fails with the change reverted": the file does not build without `Kind.optional`, and M1 is the same revert at the list level.
+
+### Checks
+
+(every run with every CAR_NO_REAL_* guard and CAR_NO_POWER_ACTION=1 set, CODEX_AUTO_RESUME_CODEX_EXE at a missing path)
+
+* rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. `cargo test --locked --no-fail-fast`: 439 passed, 11 failed, 4 ignored; the 11 are the guards'
+  known refusals only (car-control launch_detached x2, car-platform credman x1, detached x1, inherit x2, listed x2, registry_override x1, toast_guard x1,
+  car-watcher `api::tests` x1; none unset); `nu11_route`: every check holds; `nu12a_hint_column`: 7 of 7.
+* advanced/rust/: fmt, clippy, deny: rc=0; test 322 passed, 1 ignored. check_groundwork: OK (17 standard crates, 3 advanced).
+* rustdiff `run.py --build -v -k codex --reference v0.6.26 --reference-python bundled` (bundled 3.14.10): Ran 88 tests; tests 84 EQUAL, 3 INTENDED (GF5 and
+  NU8's, none of this seat's), 1 DIFFER = `diffs_codex_homes.HomeDiff.test_schema_variants`; cases through the rails 1150609 EQUAL, 15 INTENDED, 0 DIFFER, 0 STALE.
+  Every family that reads a home WITH the column is EQUAL (reset hints 42 homes 6384 calls, odd rows, splits, items and markers, superseded, stalled, eligibility,
+  the compat source checks over 19 homes, the advanced readers, autocheck, transport, pairing ... as the nu11a section's list). The one difference is
+  the case the design names: the schema variant `schema-no-turn-rollout_end_byte_offset`. The diff stops at its first mismatch, so a scratch run
+  (`scratchpad/car-v0627-nu12a-collect.py`, `CodexBase.report` made to record instead of fail, nothing in the worktree changed) listed them all: of the 69
+  homes of that test exactly one differs, in 66 calls, all of them reads of the history database, and nothing else (the other 68 homes: every call equal,
+  including the 8 other missing-turn-column homes, each of which the reader still refuses as the tag does).
+* A second scratch diff (`scratchpad/car-v0627-nu12a-dropdiff.py`): every home of 13 of the homes diffs' tests (codexsim x3, splits, reset hints, superseded and
+  trigger, odd rows, items and markers, stalled and activity, eligibility x2, rollout first lines, rollout paths) was run twice - the REFERENCE on the home with
+  `rollout_end_byte_offset` NULL in every row, RUST on the same home with the column DROPPED (`ALTER TABLE ... DROP COLUMN`) - 97 homes, 50693 calls
+  (the 97 `written` reads left out: the rewrite changes mtimes), 0 differences. So Rust without the column answers what v0.6.26 answers with the column
+  holding none: the only difference to the tag is where the tag refuses.
+* check_rebuild (`CAR_REBUILD_DIR=D:/car-v0627-nu12a-rebuild bash advanced/rust/tools/check_rebuild.sh HEAD`, HEAD `9e7bed28a`): rc=0 - the 12 standard binaries `same` with and without
+  the advanced tree, the 5 advanced ones `same` built twice, "profile-path scan: none in any .exe, .dll or .pdb"; the script removed what it made (the empty named folder is left).
+
+### For nud (`tests/rustdiff/diffs_codex_nu11.py` and `tests/rustdiff/intended.json`; this seat adds neither)
+
+Intended entry `NU12a-hint-column-optional` (design 2.3), families and cases:
+
+* `diffs_codex_homes` (`test_schema_variants`, label `schemas`): case 15, home `schema-no-turn-rollout_end_byte_offset`: 66 calls - `resolve ["history"]`
+  x1 (reference `SourceError`, Rust `"thread_history_1.sqlite"`), `latest_failures` x19, `stalled_turns` x4, `marker_rows` x3, `later_turns` x9, `turn_markers` x1 and
+  `marker_presence` x3 (reference `SourceError`, Rust the empty read: `[]`, `{"history": 0, "queue": 0}`), `passed_over` x13 (Rust `{"seen": 0, ...}`),
+  `activity` x12 (reference all null, Rust `history: true`, `running`/`queued` 0 or null), `projection` x1 (`table` null -> true); 66 in all. The home holds no rows
+  (`raw_home` makes the schema only), so Rust's answers are the empty ones. The test stops at its first mismatch: the entry must name the home's case so the
+  other calls pass as intended and the other 68 homes are asserted EQUAL.
+* the compat probe: `source_checks` on that home: reference `history_schema` FAIL (`projection_table` unchanged), Rust PASS -
+  `diffs_codex_compat_io` "source checks over 19 homes" holds no home without the column, so nothing there differs; a new case with the column dropped gives
+  `history_schema` FAIL -> PASS, and the capabilities that stand on it (`usage_limit_detection`, `usage_reset_hint`, `recovery_turn_tracking`,
+  `outcome_observation`, `transient_classification`) follow it in the evaluator (not run here: nud's case).
+* `reset_hint` / `failure_snapshot` on a home with a usage-limit turn and no column (nud builds it: `ALTER TABLE thread_turns DROP COLUMN
+  rollout_end_byte_offset` on the `reset hints` homes): reference `SourceError`, Rust `{"reset_at": null, "limit_type": "unknown", "uncertain": true}`, equal to what the
+  reference answers on the same home with the column NULL (`dropdiff` above: 0 differences over 97 homes). `latest_failures` there: `SourceError` ->
+  the usage-limit record; `detect`/registration in the engine: a record with `reset_at` None, `uncertain` true.
+* EQUAL and to assert: every home WITH the column (the whole of `diffs_codex_homes`, `diffs_codex_compat_io`, `diffs_advcodex_*`), a home without a decision
+  column (the 8 turn columns, the 6 thread columns, the 5 item columns, the 3 queue columns: reference FAIL and Rust FAIL, `resolve` refuses on both).
+
+## Seat nu11p: NU11's MQR probe, the queue route's one proof (branch `car-v0627-nu11p`, from `fbf5b463d`, 2026-12-04)
+
+`measure mqr --thread <throwaway>`, built and proven on fakes only (car-fake-codex-style stand-in engine, scratch homes). It is
+release evidence made once on core's own App Server send; nothing reads it at run time. Never run against the real Codex here.
+
+### What changed
+
+* car-codex (standard workspace, two small seams, both default to the product's behaviour):
+  * `transport.rs`: `Backend.force_app_server` (pub, false in `Backend::new`, probe only). With `second_route && force_app_server`
+    `engine_checks` runs the schema verdict even where `codex queue` still has its flags, and the route becomes `AppServer` on a PASS.
+    The queue CLI is never started through it (the help is still asked, as on the route).
+  * `schema.rs`: `ask_schema_with(backend, read)` runs `read` on the schema document before its scratch folder goes (R5 needs the
+    parameters); `ask_schema` delegates to it, its verdict unchanged.
+* car-adv: `measure_route.rs` (new; `measure::route`), `Measurement::Mqr` (`mqr`, after `m2b-try`; `BETA` = `[M2bTry, Mqr]`),
+  `MEASUREMENT_METHODS` row (`thread/queue/add`, `thread/queue/list`, `thread/queue/delete`), the O3 rows (`schema_ok`, `r1_ok`,
+  `r2_ok`, `r3_ok` must be true), `Seams.route` / `Live::route` / `SystemLive::route` (the backend the probe drives, made by the
+  product's own engine), `Context.directory`, `MQR_ABSENT_THREAD`. Cargo.toml: `[[test]] nu11p_mqr` (harness = false).
+* The record is content-free: booleans, counts, a bucket, R4's number; `thread_given: true` only. The route is forced by the
+  probe-only argument inside a stub launch guard (`body(true)`); reads use core's own `LocalSource` readers (`queue_row`,
+  `queued_rows`, `marker_rows`).
+* `rust/MQR-RUNBOOK.md` (new; Pre/Run/App/See/Record and the hand-off checklist). `advanced/ko_branch.json`: the runbook is
+  `intentionally_english`.
+
+### Where it departs from the design text (decided here, each for a stated reason)
+
+* One conversation step per run (R2, R1 or R3, chosen by who holds the thread), the other steps' passes carried from the record of
+  the SAME `codex_version`; the PASS is the run that completes the three. The three steps need three states of the app that no
+  single run can have. A step that held but leaves the set incomplete ends `blocked` with "this step held; still to run: ...".
+* R1's `queue_row_found` is recorded but not required (the app takes the item at once); a wrong id is still FAIL in R1 when another
+  queued row of ours exists. R4 decides only `error_row_holds` (design 1.3's error row) and never the verdict; `accepted_for_absent`
+  is withdrawn again.
+* The maintainer's yes is the existing `may_spend` (recorded `owner_yes`): a home that is not under the temporary folder is refused
+  without it. It means the throwaway's small turns, never a credit.
+* FAIL is only the design's five conditions; everything else is `blocked` with a note saying what to do.
+
+### Tests
+
+* `crates/car-adv/tests/nu11p_mqr.rs` (harness = false; the test binary is the stand-in `codex.exe`; simulated clock; 46 checks in 10
+  functions; `cargo test -p car-adv --test nu11p_mqr -- <prefix>` runs one): `pass_after_each_step_held` (a well-behaved fake: R2, R1,
+  R3 each held, the carry, PASS by the completing run), `fails_for_each_condition` (double delivery, missing marker both ways, wrong
+  queue id on a not-held and a holding app, delete not confirmed, delete confirmed but still queued, item ran after its delete, an
+  item taken before its delete answers = blocked, an item never taken = blocked, an add refused = blocked), `r5_decides_before_anything_is_sent`,
+  `the_route_is_forced`, `r4_touches_only_the_error_row`, `a_real_looking_home_needs_the_yes`, `nothing_without_a_thread_or_a_route`,
+  `the_carry_is_of_the_same_codex_only`, `no_capability_rests_on_it` (every capability x parts x beta: a table with MQR absent, FAIL or
+  PASS gives identical warnings, none UNMEASURED/MEASUREMENT_FAILED; autocheck, the tag's measured table, `waiting` and
+  `BETA_NARROWED_BY` name none; a source scan limits the files that name `Mqr`), `the_methods_row`.
+* Lib: `evidence_o3::mqr_rows` (row contradictions; R4 never contradicts a pass), the GF5 test updated for `[M2bTry, Mqr]`.
+* Mutations (scratch runner, 19, each applied, the named check run, the file restored): M01 route not forced, M02 core ignores the
+  force, M03 double delivery unseen, M04 missing marker not FAIL, M05 wrong queue id unseen, M06 delete not confirmed not FAIL, M07 item
+  ran after delete passed, M08 R5 skips the add's parameters, M09 R4's row ignores a queued row, M10 real-looking home without the yes,
+  M11 one step passes the set, M12 other Codex's passes carried, M13 stub guard not permitting, M14 `ask_schema_with` hands nothing,
+  M15 a capability rests on MQR, M16 MQR not a beta measurement, M17 methods row lacks the list, M18 O3 does not want R3: all 18 KILLED
+  by a named failing check. M05 first SURVIVED (redundant in R2); the R1 wrong-id check was added and then killed it. M19 (the queue
+  id's shape not asked) is an equivalent mutant: core refuses a non-canonical id before the probe sees it; left as is.
+
+### Gates (tip = the commit before this section, every guard set, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+* advanced/rust: fmt, clippy `--all-targets -D warnings`, deny rc=0; `cargo test --workspace` 323 passed 0 failed, `nu11p_mqr` 46 checks.
+* rust/: fmt, clippy, deny rc=0; `cargo test --workspace --no-fail-fast` 432 passed, 11 failed: the known guard refusals (they need a
+  guard unset; none touches this seat). check_groundwork OK (17 standard crates, 3 advanced). `tests/test_korean.py` OK (34, 1 skipped).
+* rustdiff (`--build --reference v0.6.26 --reference-python bundled`, `-k VocabularyDiff -k test_protocol -k diffs_advmeasure -k
+  O3Diff -k diffs_intended`): Ran 38; tests 33 EQUAL, 3 INTENDED, 2 DIFFER; cases 8688 EQUAL, 85 INTENDED, 2 DIFFER, 0 STALE. The two
+  are the cases the GF5 entries already name, now also holding the new id: `vocab#59ffd67e3289` (Measurement lists `mqr` after
+  `m2b-try`; entry `GF5-m2b-try-listed`) and `protocol#ec5c783653bd` (`MEASUREMENT_METHODS` has the `mqr` row; entry
+  `GF5-m2b-try-methods`). diffs_advmeasure, O3Diff and the intended-entries check are unchanged. `intended.json` was NOT edited.
+* check_rebuild (`CAR_REBUILD_DIR` on D:, on the committed tip `891cc9eec`, my scratch folder removed after): rc=0, every standard program the same with and
+  without the advanced folder, the advanced programs the same built twice, no profile path in any .exe, .dll or .pdb.
+
+### For nud and the main session
+
+* nud: the intended entry `NU11-mqr-probe` (the two cases above, the same two the GF5 entries hold: either extend those entries'
+  allowed answers by the new id or give the two cases to the new entry). Reason: the beta lists one more measurement and one more
+  methods row; nothing else differs.
+* Main session (skills, outside the repo): car-measure `bridge.ps1` `$script:CarIds` gets `'mqr'` (one throwaway thread, not a list)
+  and `-MaySpend` is allowed for `mqr` beside `mr` (as the maintainer's yes for the throwaway's turns, never a credit; keep
+  `-OwnerSaidYes`; pass `may_spend`); car-advanced-compat `catalog.json` gets the `mqr` row (release evidence made once, not compat
+  data; run by the measurement session in three states); `measure_runbook.md` gets the MQR section copied from `rust/MQR-RUNBOOK.md`.
+* Maintainer: a FAIL (the second route stays off), the three-state live run, nu11e's STANDARDS amendment after a PASS. R6 (an add while a
+  TUI or IDE server holds the thread) is not measured here.
+
+## Seat nusurf: the surfaces of NU11 and NU13 (branch `car-v0627-nusurf`, from `fbf5b463d`, 2026-12-04)
+
+A BETA.3 seat, wave B of NU11-13-DESIGN section 4: the words, the Compatibility card's two lines, and the engine log, status and own-report
+sentences. The second route stays compiled OFF (`SECOND_ROUTE`); every surface below is chosen by `Backend::last_route() == Some(Route::AppServer)`
+(or, in the window, by the report's own `checks`), so with the route off every byte equals v0.6.26 except the catalog and the `local` key.
+
+### Words (`6de56802b`)
+
+* Eight keys in all 22 locales: `compat.local` ("Worked here"), `.counts` ("recovered {recovered} · failed {failed} · neither {neither}"),
+  `.none_yet`, `.meaning`; `compat.route` ("Send route"), `.queue` ("codex queue", the command's name: the same in every language),
+  `.app_server` ("Codex's app server (codex queue changed)"), `.meaning` - and one sentence added to `compat.meaning.COMPATIBLE`.
+  22 locales x 9 = 198 values: the Python catalogs (`src/codex_auto_resume/locales`, canonical), their digests (`build/l10n/*.basis.json`, 21)
+  and the LF copies in `rust/crates/car-words/locales`. The text of all 22 came from one script kept out of the tree, which also checks the
+  three copies against each other. `tests/golden/bridge/strings.json` was regenerated with `tests/wiregolden.py --write` (the Python catalogs
+  changed, so the golden follows) and is on the amendment list (W-i, beta-features).
+* Held by: `test_l10n`, `test_locale`, `test_gui_compat_local.test_every_language_says_both_lines_in_its_own_words` (the seven new words are a
+  language's own in each of the 21 others) and car-words' catalog tests.
+
+### Engine log, status, own report (`26086375c`, `3da2cbd1b`)
+
+* car-watcher `cliengine.rs`: `ENGINE_LOG_ROUTE_COMPATIBLE` / `ENGINE_LOG_ROUTE_CHECKS_ONLY` are the 1.8 sentences; `engine_log_words(word, app_server)`
+  (route off: the reference's words, route on: only `structurally_compatible` and the checks-only form change); `word_on(.., app_server)` (the
+  route is capped at COMPATIBLE: the bundled data's "verified" for a build is "structurally_compatible" on the route); `kept_on_app_server()`.
+  `join/maker.rs` no longer holds its own copy of the table and calls these (its `engine_state` is unchanged: the route already sets
+  `engine_verified = false`).
+* car-bin `cli.rs`: `engine_words(word, app_server)` (short and long form), `engine_words_on_queue` = the reference table; both callers pass
+  `Outside::engine_on_app_server()` (a defaulted trait method, false; `SystemOutside` asks `kept_on_app_server()`), so every test double is as it was.
+* car-control `ownreport/evidence.rs` `ENGINE_LOG_PASSES`: the two route sentences after the tag's four, so the own report places an engine under
+  them as under any engine that passed its checks.
+* Tests: `car-watcher/tests/nusurf_route_words.rs` (7: the design's words and only there; off = the reference word by word; a word the route
+  cannot have is said as it was; the own report places an engine under each of the six sentences and not under a near sentence or another
+  engine's line; the registry cannot lift the route above compatible; nothing kept is not the route) and car-bin `cli::engine_route_words_tests`
+  (1: the route changes the two forms and nothing else, and keeps the compatible word's opening and caveat).
+
+### The card (`2918e50f7`, `8c5539850`)
+
+* `gui/DashboardCompat.cs` (+55 -1): a "Worked here" line directly under Reported (secondary ink, never a state colour; "-" for an unusable view,
+  an unreadable state, `unavailable`; "none yet"; the counts) with its legend after Reported's, and a "Send route" line after the server line
+  ("codex queue", or "Codex's app server (codex queue changed)" where `checks.protocol_queue_add_method` is PASS beside `queue_flags` FAIL), with
+  its legend only on that route. Neither is an input of the overall word or a notice. `tests/test_gui_compat_local.py` (15 tests) drives it.
+* `test_consumer_fields`: receivers `local` and `checks` placed; KNOWN_DRIFT names the reads the Python goldens cannot carry (the Rust view's
+  `local` and its four keys, `checks.protocol_queue_add_method`) and a read named there is not asked of the typed contract the goldens bind (the
+  contract may not declare a key no golden carries). `tests/test_locale.py` lists `compat.route.queue` among the strings both languages spell alike.
+  Amendment list: `test_consumer_fields` (also nu5's `5b583edb0`, which had left its digest stale), `test_locale`, the strings golden.
+
+### Mutations (scratch driver, 15, each reverted by `git checkout`; the tree is clean after)
+
+R1 the route says nothing of its own for the compatible word, R2 the checks-only form ignores the route, R3 verified is said as compatible on the
+route, R4 `word_on` is not capped, R5/R6 the own report misses a route sentence, R7 the status ignores the route, R8 the status changes a verified
+engine; C1 the route needs only the add, C2 Worked here's legend for an unusable view, C3 the route legend on the usual route, C4 Worked here in a
+colour, C5 a counts key renamed, C6 Worked here made after the server line, C7 a German legend replaced by the English one: all caught (R7 and C7 only after the
+tests were made stricter, the two commits after the first run).
+
+### Gates (tip `0e456818c`, every guard set, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+* rust/: fmt, clippy `--all-targets -D warnings`, deny rc=0; test `--no-fail-fast`: 440 passed, 4 ignored, 11 failed - the guards' known 11
+  refusals (launch_detached x2, credman, detached, inherit x2, listed x2, registry_override, toast_guard, `api::tests`), unchanged. advanced/rust/:
+  fmt, clippy, deny, test rc=0 (322 passed, 1 ignored). check_groundwork OK.
+* Python (standard lane, 119 modules: docs, bridge, split, core sets minus the window modules, the shape tests, test_tag_amendments, test_app_server_surfaces):
+  3064 tests, 4 failures: `test_locale` (fixed in `1486dc0b1`), `test_screenshots` (expected: the window sources, bridge envelope and panel
+  render inputs moved - the main session remakes the pictures), and two that are not this seat's: `test_privacy_bare_hosts`
+  (`scripts/bootstrap.ps1` names `compatdata.rs` since the no-upkeep commit) and `test_released_calls` (`test_compat_io` differs from v0.6.10 since
+  `623ef607c`); neither file is in this seat's diff. GUI modules through gui_lock, one at a time: test_gui_compat (38), _compat_local (15),
+  first_switch_whole (6), pages_ready_ahead (9), layout (71), one_line (7), cleared_disposed (4), v0617_diagnostics (7), layout_codex_changed (5),
+  v065_words (8), gui_json (5): all OK.
+* rustdiff against v0.6.26 (`--reference-python bundled`, `-k codex -k diffs_leaves_words -k diffs_bridge -k diffs_cli -k diffs_mcp -k
+  diffs_advreport_records -k diffs_coreport -k diffs_watcher -k diffs_languages -k diffs_config_text`): Ran 199, 109 sub-failures in 21 tests,
+  every one the catalog or the `local` key and nothing else (checked by the first differing bytes of each: 64 name `compat.local*`/`compat.route*`/the
+  COMPATIBLE sentence, 43 are nu13's `"local"` key, 1 is `test_catalogs`' whole text); cases through the rails 1153211 EQUAL, 22 INTENDED, 0 DIFFER;
+  the engine, transport, pairing, autocheck, registry, compat_io, own-report and cli families are EQUAL (the route is off).
+
+* check_rebuild (`bash advanced/rust/tools/check_rebuild.sh`, tip `0e456818c`, `CAR_REBUILD_DIR` on D:): rc=0 - every standard and advanced exe and dll
+  `same` with and without the advanced folder and across the advanced second build, profile-path scan none. (A first run was cut off by a
+  fork-resource failure and the reboot; this is the rerun.)
+
+### For nud (`tests/rustdiff/intended.json`, `diffs_codex_nu11.py`; none added here)
+
+* `NU13-meaning-compatible`: the catalog text - `diffs_leaves_words` (`test_catalogs`, `test_every_key_in_every_language`: the new keys and the
+  extended `compat.meaning.COMPATIBLE`), the bridge `strings` (`diffs_bridge_commands` one-shot `strings`, the golden `strings` cases and every stream
+  that carries a catalog: `settings_files`, `languages_and_environment`, `states_*`), the MCP panel pages and `resources/read` (`diffs_mcp`
+  `pieces_and_pages`, `resource_read`, `long_stream`, `arguments_of_every_shape`), the compat views' `strings`.
+* `NU11-route-log`: the route's log/status sentences (cliengine, maker, cli) - differ only with the route on; the families to add are in
+  `diffs_codex_nu11.py` (a fake whose `help` lacks the flags): the watcher's engine log line, `status` and `doctor` words.
+* `NU11-route-ownreport`: the own report's `ENGINE_LOG_PASSES` places a route line (`diffs_advreport_records`, `diffs_bridge_acting` own-report
+  streams carrying a route sentence): the reference does not place it.
+* `NU13-status-local` (nu13's) covers the `"local"` rows above; this seat adds nothing to it.
+* `tests/rustdiff/gen_catalogs.py` copies the TAG's catalogs into the diff's world: with the car-words catalogs changed, that copy and the Rust
+  catalogs differ by the nine values above.
+
+### Pictures that change (the main session remakes them; none made here)
+
+Every Diagnostics still that shows the Codex compatibility card (two new rows, Worked here and Send route, and the legend lines for them where a
+view is usable), the bridge-envelope and panel-render inputs (the catalog), and `<window sources>`; `test_screenshots` names 15 stale inputs.
+
+### Left, or for the maintainer
+
+* The MCP panel's compat card (`panel.js`) is unchanged: it shows neither line. `docs/STANDARDS*.md` untouched (nu11e's).
+* Scratch this seat could not delete (the safety check refused `rm`): `D:\car-v0627-nusurf-rebuild` (with/, without/, twice/ left by the cut-off
+  check_rebuild), the empty `D:\car-v0627-nusurf-rebuild2` and `%TEMP%\car-v0627-nusurf-csc`. Safe to delete; nothing else of the seat's is outside the worktree
+  except `%TEMP%\car-v0627-nusurf-*` logs and scripts.
+* The 21 non-English texts of the nine values are this seat's own wording, like every catalog text before; no document (`*.md`) was touched.
+
+## Seat nufix2: REVIEW-nu11's findings fixed (branch `car-v0627-nufix2`, from `car-v0627-nu11r` `98432bf4a`, 2026-12-05)
+
+Read: plans/v0627-rust/REVIEW-nu11.md, NU11-13-DESIGN 1.2, 1.3, 1.10, 1.11, 2.3, 3.1-3.4, DECISIONS "NU11-NU13". One commit per
+finding; each reproducing test of seat nu11r is green now and was red again under the named mutation (reverse-applied, then
+restored). No STANDARDS change, the second route still compiled OFF, no new store, nothing under tests/rustdiff touched.
+
+* **NU11R-1** (4df505755, car-control `worked.rs`): on an advanced home the grade no longer says `none_yet` for claims it cannot
+  route. The records no advanced route carried are placed before the reach is applied as well; where one of them lands on the
+  view's version but is beyond the reach, the grade is `unavailable` ("-"). Beyond-reach claims on another version leave this
+  version's grade as it was. Choice: "unavailable", not "take the advanced ledger's reach" - 3.1 counts as the Dashboard's own
+  report counts (it reads no spend ledger and leaves those claims out), Q9 counts the standard route only, 3.3 never claims what
+  it cannot know, and 3.4 gives NU13 no plug into the advanced edition (core cannot read car-adv's ledger). Tests: nu11r_1, nu13's
+  `a_home_with_the_advanced_editions_files_...` (now asserts UNAVAILABLE), new `an_advanced_home_s_unroutable_claims_on_another_
+  version_leave_this_one_s_grade_alone`. Mutation: the fix reverse-applied - nu11r_1 fails.
+* **NU11R-3** (5eda1a3e0, car-codex `schema.rs`): one CHILD_SECONDS deadline for the whole schema request; the plain form is asked
+  only where the `--experimental` one ENDED with a non-zero exit (`Ran::Refused`); killed at the deadline, not started or not
+  watchable is `Ran::Lost` = UNAVAILABLE. nu11_route "NU11R-3": 60 s, 1 form. Mutation: schema.rs of 6e0f51082 - 121 s, 2 forms, FAIL.
+* **NU11R-6** (5afb7c64c, car-codex `tests/nu11_route.rs`): `World::fresh` = `Backend::new` alone; two checks: `second_route` and
+  `force_app_server` false, and on a flags-gone engine whose schema offers the add `unsupported_codex_version` with no schema
+  child. Mutation: `second_route: true` in `Backend::new` - both FAIL (nothing else in nu11_route noticed it, as nu11r said).
+* **NU11R-2** (ad053f7fd, car-codex `source.rs` `hint`, `rollout.rs` `turn_end`): where `thread_turns` has no
+  byte-bound column at all, NU6's `failure_snapshot` reads up to the byte after the line holding the turn's own task_complete,
+  found in the rollout's last RESCAN_BYTES - the bytes the column names - so `corroborated` decides from the same input with and
+  without the column; never past that line. A row whose column holds NULL is unchanged (unknown), and the usage-limit
+  `reset_hint` keeps 2.3's None. Tests (car-codex `tests/nu11r_review.rs`): nu11r_2; a later turn's spent window never speaks
+  (with or without the column); a turn followed by more than MAX_SCAN_BYTES decides the same without the column; the reset hint
+  stays None. Mutations: the source.rs change reverse-applied - nu11r_2 fails; `turn_end` answering the file's end - the
+  far-turn test fails (the later-window test cannot fail that way: the scan stops at the turn's own task_complete). nu12a's
+  `only_the_hint_reads_the_column` still holds (rollout.rs names no column).
+* **NU11R-4** (8ace0e44a, tests only): the watch is left as it is - the stored copy IS read: `correlate` (watch.rs:664,
+  `ambiguous_receipt` where the delivered item's id differs), `delivery.rs` resend proof (:55-80), `resend_candidate`, and GF2's
+  `release_clears_client_id` exists because of it; not storing would change v0.6.26 for every item Codex tags. Pinned instead
+  (car-engine `tests/nufix2_route_client_id.rs`, car-control nu13_worked `a_record_carrying_a_fresh_client_id_...`): a
+  non-derived id is never `proof_of`, only refuses `resend_candidate`, and stays on the standard route in the own report and the
+  grade. Mutation: `proof_of` taking any client id - FAIL. Design 1.3's sentence needs nu11r's amendment (main session).
+  **For nu11e**: on the route a released row (T6 delete -> released) keeps the fresh id; the next add carries a new uuid4, so
+  `correlate` ends that retry `ambiguous_receipt` (fail-closed, a recovery lost) - the GF2 shape. Before the route is switched
+  on: clear a non-derived `recovery_client_id` on such a release, or let the watch skip a route item's id.
+* **NU11R-5** (no commit): no harness here can express T5-T7 at the engine on the route. rustdiff's engine harness (car-harness
+  `engine.rs`) answers the backend from the Python reference (`AskBackend`), which has no second route; car-harness `appserver.rs`
+  drives car-codex's Backend without an engine. Missing: an engine built over car-codex's real Backend in a Rust test (car-engine
+  `transport::Transport`, as car-watcher `join/maker.rs` builds it, with its engine-state, compat and settings world) and a Rust
+  Codex-home simulator playing Codex's part (a failed turn and its rollout; an accepted add turned into a queued row, then into a
+  history turn and item carrying the marker) - codexsim's twin. car-fake-codex already answers the schema and the add.
+* **MGAVE** (602a6509f, car-adv `measure_history.rs`): `MGAVE_COLUMNS` loses `rollout_end_byte_offset` (`MGAVE_END` names it);
+  where table_info lacks it the query selects `NULL AS rollout_end_byte_offset`, so every row counts under `offsets_missing` and is
+  read to its file's end. Test: car-adv `tests/nufix2_mgave.rs` (same verdict and counts with and without the column; a missing
+  `status` still BLOCKED). Mutation: the change reverse-applied - the first test fails.
+
+rustdiff cases that may change (nud's): `diffs_codex_homes` `test_schema_variants` home `schema-no-turn-rollout_end_byte_offset`
+(entry `NU12a-hint-column-optional`) only where a probe asks `failure_snapshot` of an unknown-tag failed turn whose rollout holds
+its task_complete - that home's turns are `serverOverloaded` with no task_complete, so expected unchanged; `diffs_advmeasure_s74b`
+`test_mgave` has no home without the column (reference BLOCKED vs Rust read would differ only there). `diffs_codex_nu11` schema
+cases with a hanging first form would now be UNAVAILABLE in one cap.
+
+## Seat nud: the differential diffs of NU11, NU12a and NU13, and the three wave-B Python reds (branch `car-v0627-nud`, from `6e0f51082`, 2026-12-05)
+
+A BETA.3 seat, wave C of NU11-13-DESIGN section 4. It changes no product code: the harness (`car-harness`, the `advcodex` example), the rustdiff
+tests and `intended.json`, and three Python tests/comments that wave B left red. The second route stays compiled OFF (`SECOND_ROUTE`); the diffs
+turn it on per case with `backend.set {"second_route": true}` (standard) or the world key `second_route` (`advcodex`), which the reference ignores.
+
+### Intended entries (31 new, 2 amended; `tests/rustdiff/intended.json`, 99 entries, source `DECISIONS.md` "NU11-NU13 move into v0.6.27")
+
+Each entry says what differs and why; none covers a difference the design does not name.
+
+* NU11, `diffs_codex_nu11.py` (new; 9 test methods over the fake engine `car-fake-codex`/`advfake`): `NU11-route-compatible` (15: help ran and lost the
+  flags, the engine's own schema lists thread/queue/add and /delete -> compatible, version and file stamp kept, `--version`/`queue --help` not asked
+  again), `NU11-route-send` (175: the send goes through the app server and answers by the table of 1.3 - accepted, `queue_add_refused`,
+  `queue_result_unknown`, `queue_response_unconfirmed`, `queue_spawn_failed`, `queue_consent_refused` - where the tag says `not_started`
+  `queue_preflight_failed`), `NU11-route-helper` (25: usage read and queue delete reach the app server), `NU11-route-report` (14:
+  `protocol_queue_add_method` PASS/FAIL/UNAVAILABLE beside `queue_flags` FAIL, `exact_thread_recovery` COMPATIBLE), `NU11-route-log` (6: the
+  watcher's engine sentences of 1.8), `NU11-route-ownreport` (44: the own report places a record on the engine a route sentence names),
+  `NU11-autocheck-on-route` (18: the advanced automatic check and discovery take a route engine; the schema is asked once more, `--version` and
+  `queue --help` once less), `NU11-mqr-probe` (1: the `mqr` measurement word) and `NU11-mqr-probe-methods` (1: its methods row).
+* GF5 and the MQR probe: the two GF5 entries (`GF5-m2b-try-listed` `vocab#59ffd67e3289`, `GF5-m2b-try-methods` `protocol#ec5c783653bd`) are
+  AMENDED in place - the rust value now carries `mqr` / its row beside `m2b-try`, the summary says so - and the new `NU11-mqr-probe*` entries cover
+  the probe's own cases (`mqr`, `MQR`, `mqr `, `m2b`, `mq`, `mr`), which have no `m2b-try` in them.
+* NU12a: `NU12a-hint-column-optional` (66 calls of `diffs_codex_homes` `test_schema_variants`: a turn table without
+  `rollout_end_byte_offset` is read; the compat schema check passes and the hint is absent, where the tag refuses the database).
+* NU13: 21 entries, `NU13-status-local-*` (the `local` object beside `reported`: bridge acting, MCP tools) and `NU13-meaning-compatible-*` (the
+  eight `compat.local*`/`compat.route*` catalog keys and the extended `compat.meaning.COMPATIBLE`: bridge commands, MCP pieces and pages, the
+  words diff, the catalogs diff). See the mechanism below.
+
+### The NU13 mechanism (`tests/rustdiff/nu13.py`)
+
+A stream (a session of bridge replies, a panel page, a catalog text) is far too long to hold both sides' bytes in an entry. `nu13.explain` takes
+Rust's text, removes exactly NU13's pieces as they stand in this checkout's 22 catalogs (the `local` objects by shape, the eight added keys with
+their separators at every JSON nesting level and both ASCII spellings, the extended sentence put back to the tag's value) and holds the rest to
+the reference's text to the byte; what is left over is not explained and the caller's own failure follows. `settle` sends an explained difference
+through `intended.held` as `<case> [nu13]`, whose reference value is "nothing taken out" and whose rust value counts what was taken out, so
+an entry fixes the number of objects/keys per case. Hooked at `diffs_bridge`, `diffs_bridge_acting`, `diffs_mcp`, `leaves` (words/catalogs) and
+`codexdiff.report`.
+
+### Harness and diff changes
+
+* `car-harness` `appserver.rs`: op `engine.log_words(word, app_server)` -> `cliengine::engine_log_words`; `appserverdiff.py` its reference
+  (`runtime.app.ENGINE_LOG_WORDS`). `advcodex` reads the world key `second_route` into `transport::set_second_route`.
+* `codexdiff.report` collects every differing call of a report and goes through `intended.held` per call.
+* Normalisation in `diffs_codex_nu11` (never hides a difference): the run's random folders as `<profile>`/`<root>`, the schema check's
+  `car-schema-*` scratch folder, the engine's file stamp (held equal on both sides, written `<key>`), `path_digest` (held equal, written
+  `<path digest>`); each own-report shape reads at its own second so no two cases carry one name.
+* `gen_catalogs.py` now copies this checkout's catalogs (the Python ones are canonical) into `car-words` and holds them to the tag's apart from
+  the nine amended keys (`--check`, values and key order); the car-words copies were already the checkout's.
+
+### The three Python reds
+
+* `test_privacy_bare_hosts`: `scripts/bootstrap.ps1`'s comment wrote `compatdata.rs`; `.rs` read as a host. Reworded to "the compat-data module".
+* `test_released_calls`: 623ef607c (no-upkeep Q3) moved two expiry dates in `test_compat_io`, a module held byte for byte to v0.6.10. The test
+  now has `AMENDED_LINES` (the two lines as the tag has them and as they are; the module must equal the tag's apart from exactly those; a new
+  test holds that one more line, one changed word or a missing line is not forgiven) and nothing was weakened. Because that edits a tag file,
+  `tests/tag_amendments.json` names `tests/test_released_calls.py` (W-i, decision "no-upkeep Q3", commit ab61b3c65): the maintainer should
+  confirm that Q3 covers this file.
+* `advanced/tests/test_advanced_rust_placement.py`: `arming_nur_tests` (policy items, the NU9 tests beside arming) and `measure_route`
+  (tooling, beside the other `measure_*`) placed, with the edges the MQR probe's imports add.
+
+### Left for the main session and the maintainer
+
+* The beta's catalogs, `local` and the Compatible sentence are the intended differences above; a change to any catalog or to the `local` shape
+  fails `nu13` until the entries are taken again (`CAR_INTENDED_COLLECT`, `--authoring`).
+
+### Gates (this seat's tip)
+
+* rustdiff `run.py --build -k codex -k diffs_leaves_words -k diffs_bridge -k diffs_cli -k diffs_mcp -k diffs_advreport_records -k diffs_coreport
+  -k diffs_watcher -k diffs_languages -k diffs_config_text -k diffs_advpolicy_words -k diffs_intended -k advcodex -k diffs_nub -k diffs_nur_review`
+  (222 tests, reference v0.6.26 on bundled 3.14.10): cases through the rails 1168535 EQUAL, 1075 INTENDED, 0 DIFFER, 0 STALE; one test failed
+  on its own over-strict assertion (`RouteReportDiff` held the schema-lacks-the-add rows EQUAL), fixed, and `-k RouteReportDiff -k RouteRuleDiff
+  -k diffs_intended` re-run: 6 tests OK. Per-test: 181 EQUAL, 41 INTENDED, 0 DIFFER.
+* Python (standard lane): `test_privacy_bare_hosts`, `test_released_calls`, `test_dated_fixtures`, `test_tag_amendments`, `test_compat_io`,
+  `test_bootstrap_advanced_old_label`, `test_legacy_bootstraps` 85 tests OK (1 skipped); `test_released_calls_3` (test_compat_io's share) OK.
+  Advanced lane: `test_advanced_rust_placement` 5 OK. Revert proofs: the HEAD text of `bootstrap.ps1` -> `test_privacy_bare_hosts` red, of
+  `test_released_calls.py` -> its test red, of the placement test -> 2 of 5 red; each put back, green.
+* `gen_catalogs.py --check` rc 0. `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` rc 0 in `rust/` and `advanced/rust/`;
+  `cargo test --workspace --no-fail-fast` with every `CAR_NO_REAL_*` guard set: `advanced/rust` 323 passed, 0 failed; `rust/` 447 passed, 11 failed
+  - the 11 known guard-refusal tests of car-control, car-platform and car-watcher (launch_detached 2, credman 1, detached 1, inherit 2, listed 2,
+  registry_override 1, toast_guard 1, api 1), none in car-harness. `check_groundwork`: OK (17 standard crates, 3 advanced crates).
+
+## Seat advtemp: the temporary folder chosen as Python's `gettempdir` does (branch `car-v0627-advtemp`, from `818e7dd24`, 2026-12-06)
+
+AUDIT-LEFT W1, row 364 (P2). Rust moves TOWARD v0.6.26 here, so there is no intended entry: the case is EQUAL.
+
+* Where it is: the audit named `autocheck.rs` `mkdtemp` and `product/measuring.rs` `gettempdir`; on this line `autocheck::mkdtemp` is car-codex's
+  (`schema::mkdtemp`, NU11 moved it), and car-codex cannot call car-adv, so the one helper lives in car-codex `schema.rs` and car-adv's two sites reach it:
+  `autocheck::mkdtemp` (re-export, as before) and `product::measuring::gettempdir` (now `pub use car_codex::schema::gettempdir`, an `io::Result`).
+  The standard core's schema scratch folder (`ask_schema`) is the same `mkdtemp`, so it follows Python too. `car-platform` is untouched.
+* The helper: `tempdir_candidates(var, cwd)` is Python's `_candidate_tempdir_list` for Windows: TMPDIR, TEMP, TMP (an empty one skipped), then
+  `expanduser(r"~\AppData\Local\Temp")` (USERPROFILE, else HOMEDRIVE + HOMEPATH, else the text as written), `expandvars(r"%SYSTEMROOT%\Temp")`
+  (as written where SYSTEMROOT is unset), `c:	emp`, `c:	mp`, `	emp`, `	mp`, and the working folder (`.` where there is none).
+  `gettempdir_in(var, cwd)` probes each in that order (made absolute and normalised like `os.path.abspath`, `.` as it is): a file made new with
+  `create_new`, 4 bytes written, removed; a taken name, or a refusal on a folder that exists, is tried again with another name (up to 10,000, Python's
+  `TMP_MAX`), any other failure ends the folder; none usable is `NotFound`. `gettempdir()` calls it on the process's variables and remembers the first
+  answer in a `OnceLock` (a failure is not remembered, as Python raises each time). `mkdtemp` makes its folder under `gettempdir()?`.
+  Only `std::fs` and `std::path::absolute` are used: no Windows call was added.
+* The measuring hand `m4_hook_note` treats "no usable temporary folder" as Python does (`FileNotFoundError` is an `OSError`: no notes).
+* Tests: car-codex `schema::tests` (written failing first, commit `a825d94c0`: 4 of its 5 new tests red; then green): a missing TEMP with a writable TMP gives TMP;
+  the order and the skipped empty or file; no variables gives the profile's `AppData\Local\Temp` (USERPROFILE, HOMEDRIVE+HOMEPATH) then
+  `%SYSTEMROOT%\Temp`; the candidate list; `abspath`'s trailing separator and `..`; the remembered answer. The tests hand the environment as a table
+  (`Vars`), so no test changes the process's variables, and every folder is under the scratch temp. `nu11_route` T1 asks the temporary folder as
+  `gettempdir` names it (it used `std::env::temp_dir`, which prefers TMP over TEMP).
+* rustdiff: `diffs_advcodex_autocheck.AutocheckDiff.test_the_temporary_folder`: `ac.tempdir` and `ac.mkdtemp_in` (the folder `mkdtemp` makes its
+  folder in) over 14 environments, each a process on each side with the variables set by the case (`advcodex.ask_*(..., changes)`); SYSTEMROOT
+  and USERPROFILE point into the scratch tree, so neither side probes a real system folder. The family `-k advcodex -k advmeasure -k advmw
+  -k Autocheck` (73 tests, 1 skipped): tests 68 EQUAL, 4 INTENDED, 0 DIFFER; cases through the rails 1160496 EQUAL, 70 INTENDED, 0 DIFFER, 0 STALE.
+* For W2 (advgil) and W3 (advhost), same crate: the car-adv files changed here are `product/measuring.rs` (the old `gettempdir` fn is gone, its one caller is `m4_hook_note`) and `examples/advcodex/ops_check.rs` (two ops). Neither
+  touches `runtime/mod.rs`, `courier/api.rs` or `codex/session.rs`.
+
+## Seat auditfix2: AUDIT-LEFT W2, W3, W5 and car-host's project root (branch `car-v0627-auditfix`, from the beta.3 line `bc5b118bf`, 2026-12-08)
+
+* W2, row 394 (advgil). car-adv's own I/O helpers wait outside the runtime's Gil (`runtime::outside_the_gil`), as CPython lets the GIL go in a
+  socket or pipe read and in `subprocess` waits: `codex/session.rs` (the version check and start in `enter`, every write, `receive_within`'s
+  wait, `close`'s waits), `courier/http.rs` (`opened`: the opener's call), `engine/updatecheck.rs` (`Late::communicate`, so the anchor's
+  `finish_request` and the weekly check), `courier/api.rs` (`Running::close`, the own-name lookup). `outside_the_gil` now takes HELD while it
+  waits and gives it back after, so a wait reached inside another (a session's close calls its own receive) just waits. `codex/sessions.rs`
+  (local rollout file reads) is left as it was. Tests: `tests/advgil_waits.rs` (red before 2 of 3; the mutation "HELD cloned, not taken"
+  hangs the nested-wait test); rustdiff `diffs_portfixa.PortFixABesideDiff` (two 2 s requests on two threads of one runtime end together on
+  both sides; advportfix `beside`). No intended entry.
+* W3, row 396 (advhost). `courier::idna::encode` is the `idna` codec's encode (IDNA 2003: nameprep with Unicode 3.2 NFKC, the prohibited and
+  bidi checks, punycode); `lan_addresses` hands Windows the encoded name, through the seam `lan_addresses_with(name, lookup)`. Nameprep's
+  data is `courier/nameprep_gen.rs`, written by `tests/rustdiff/gen_nameprep.py` from the bundled 3.14.10 (`--check`). car-platform is
+  untouched. Tests: `tests/advhost_idna.rs` (41 answers of the reference's codec; red before, 3 of 3; mutations: no canonical reorder, an
+  equal-class mark not blocking); rustdiff `PortFixAIdnaDiff` (all 1,112,064 code points and 30,000 seeded mixed names equal; the tables
+  current) and `PortFixALanNamedDiff` (gethostname patched, getaddrinfo standing in: nothing is resolved). No intended entry.
+* W5, row 438 (relay). car-bin `launcher::spawn_for` and car-adv-bin `hook_launcher::spawn_for` no longer ask `with_every_handle_inherited`:
+  the core gets only its own three pipes, so Codex reads the end of a launcher's output when the launcher ends. car-platform's `spawn.rs` is
+  untouched (`with_every_handle_inherited` has no product caller left). Tests: car-bin `tests/relay_handles.rs` (the marker, and a launcher
+  that ends while its core - cmd waiting on PING, writing nothing - runs on: EOF at once, ~10 s before the fix) and the hook launcher's marker
+  test. It differs from v0.6.26 on purpose: intended entry `W5-relay-hands-the-core-only-its-pipes` on rustdiff
+  `diffs_stdfix_launcher.McpRelayEndDiff` (the tag's McpLauncher.cs compiled, both launchers ended 2 s after start: reference "when the core
+  ended", Rust "at once"), and a sentence in the v0.6.27-alpha entry of docs/CHANGELOG.md (this line's newest) and its Korean twin.
+* car-host `abi.rs` `project_root()` (the line HANDOFF's ci83 entry names): a real defect of ci83's class. HostMain.cs hands its path as it was
+  started; v0.6.26 found PROJECT_ROOT from `Path(__file__).resolve()`. The image is now resolved (`car_watcher::api::resolved`, car-platform's
+  non-strict realpath) before its grandparent is taken. Test `abi::tests::the_project_root_is_spelled_as_the_resolved_image_spells_it` (red
+  before with the image upper-cased; the 8.3 half runs where the volume keeps 8.3 names). No diff reaches it; no intended entry.
+
+## Seat d15a: D15 panics in the advanced engine (branch `car-v0627-d15a`, from `car-v0627-auditfix` `11b61e6e9`, 2026-12-08)
+
+* What: D15-PANIC-PLAN 3.2's three starred rows and REVRACE-FINDINGS F4. A panic stands for the exception v0.6.26 would have raised there, so
+  in car-adv `engine/updatecheck.rs`, `engine/wake.rs` and `engine/anchor.rs` every span an `except Exception` of `updatecheck.py`,
+  `wake.py` and `anchor.py` covers now catches a panic too (`car_machine::caught::catch`, inline, no new helper) and takes that arm. The
+  ones a person could notice: the update check's thread (`check`: a panic is the "unanswered" word and the line "could not check: ..."),
+  the anchor's waiting thread (`finish`: a request whose wait raised or panicked is recorded as one that exited with no code, as `_wait`'s
+  `except` records it - this also closes F4's `Process::Asked` early return), and the check's `start`, the anchor's `begin` and the wake
+  watch's `start` (a panic is the reference's raise there: the flag back, or the request waited for in place). So `running` (update check,
+  anchor) is cleared after a panic and the capability runs again at its next time, where before it stayed off until the watcher restarted.
+  Also each smaller arm: the update check's tick, settle (log, count) and `_busy`; wake's `learn_poll`, `earliest`, `_anchor_due` and the
+  look's reads and count; the anchor's tick, `_account_changed`, look, `_before`'s three reads, `_start` (backend, guard, start,
+  `_unread_config`), `_again`, `_remember`, `_ceiling_frees`, `_stamp`/`_unstamp`/`_count`/`_say`, `_read` and `view`. The helper threads
+  the plan gave this seat (updatecheck's pipe readers and its left-to-finish wait, the anchor's reaper) catch at their top and drop it.
+* The wake watch's thread: v0.6.26's `_loop` has no `finally`, so a raise from `look` (a timer's cancel) leaves `watching` set; the Rust
+  keeps that for an `Err` (REVRACE "inherited", rustdiff `wk` holds it). A panic there is caught at the thread top and, as the plan's row
+  says, lets go of the watch (`watching = false`), so the next tick starts one; the timer is still set, moved or cancelled at every tick.
+* No new log line (plan section 7.1): every line written is the reference's own arm's. No wire, no golden, no intended entry; no diff
+  family reaches a panic. `Process::Asked` is a Rust harness's seam only (the reference's diffs never set it).
+* Tests: car-adv `tests/d15_engine.rs`, 7 cases, each forcing the panic through a seam the code takes (`run`, `start`, `begin`, `Timer`, a
+  harness's `Communicate`) with the code's thread a real one, joined: red before 7 of 7 (a thread's panic, a start's panic out of the
+  errand, or no errand at the next time), green after. Mutations, each the one catch removed: `check`'s -> the update check case red;
+  the watch thread's -> the wake case red; `finish`'s -> the anchor panic case red. `cargo test --locked -p car-adv` 318 passed, 0 failed;
+  `cargo clippy --locked -p car-adv --all-targets -- -D warnings` and `cargo fmt --all --check` clean (CODEX_AUTO_RESUME_CODEX_EXE a
+  missing path, every CAR_NO_REAL_* set, target and temp on D:).
+
+## Seat d15b: D15 on the advanced courier, Codex-session, self-check and hook threads (branch `car-v0627-d15b`, from `11b61e6e9`, 2026-12-08)
+
+D15-PANIC-PLAN.md sections 1, 3 and 6 "d15b". Each site catches the panic in the span where v0.6.26 caught the exception and does what its
+`except` or `finally` did; a thread whose exception escaped in Python ends quietly, with no new log line (plan 7.1).
+
+* `courier/api.rs`. The accept loop is `serve_until(stop, once)`: each look for a connection runs in `caught::catch`, so one request's
+  panic never ends the local API (`serve_forever` goes on after `handle_error`). A request's slot is a `Slot` drop guard, freed however its
+  thread ends (`process_request_thread`'s `finally: release`); a handler that panicked has its connection shut both ways
+  (`shutdown_request`). The deadline timer's thread is caught at its top. Before: eight requests whose setup panicked held all eight slots
+  for good, and every later connection was refused.
+* `codex/headless.rs` `follow`: the way out is the reference's `finally`, each step caught as it catches it - `restore` (`_restore`'s
+  `except Exception: return False`), the unsubscribe and the session's exit - so `run = None` and `told` are always reached. What escapes
+  `told` (called unguarded, as in Python) ends the thread quietly. Before: a session whose exit panicked left the run "running" for good.
+* `codex/session.rs`: the reader thread is `reading`, `read` in `caught::catch` (`read` now takes any `Read`); a panic ends it as a
+  closed stream (the answers' sender dropped), as `_read` ends.
+* `autocheck.rs` `run_once`: a panic in the engine run is "no answer" (`except Exception: found = None`) and the scratch folder is removed
+  after it (the `finally`); the run's thread and `run_child`'s output reader (`read_out`) are caught at their tops.
+* `report/github.rs` `drained`, car-adv-bin `hook_launcher.rs` `pumped`: a reader or relay that panics ends where it was. car-adv-bin has
+  car-machine only as a dev-dependency, so the launcher uses `std::panic::catch_unwind` inline (its Cargo.toml is not this seat's).
+* `surfaces.rs` `World::bare().spawn`: the account-switch thread runs its job in `caught::catch`.
+
+Tests: `car-adv/tests/d15_courier.rs` - the local API answers after `THREADS` requests whose `Replaced::deadline` panicked; a headless
+session whose exit panics is let go and told; a restore that panics is `model_restored: Some(false)`; a self-check whose engine check
+(`autocheck::Hands::compatible`) panics returns `Ok` and leaves no scratch folder. All four red on `11b61e6e9`. Unit tests:
+`courier::api` (`serve_until`), `codex::session` (`reading`), `autocheck` (`read_out`), `report::github` (`drained`), `hook_launcher`
+(`pumped`). Mutation, every new catch removed and `Slot`'s drop made empty at once: all nine tests red.
+
+Left: the account-switch and restart jobs' bodies live in `control/account.rs` and `control/autoswitch.rs` (not this seat's files). v0.6.26
+maps a raise in `work(paths)` to `account.FAILED` (`restarts.FAILED`) and one in the read to `_shown(account.parse(None))`; on this line a
+panic there now ends the thread quietly, but the home's switch stays `waiting` (or `restarting`) until the watcher restarts. The fix is a
+`caught::catch` around `(job_world.account_switch)(&paths)`, `(job_world.account_read)(&paths)` and `(job_world.restart_run)(&paths)` in
+those jobs. The quiet thread tops (headless `told`, autocheck's thread, the account-switch thread, the deadline timer) have no effect a test
+can see beyond the catch itself, so they are held by inspection and by d15d's coverage guard. No intended entry: nothing differs from v0.6.26.
+
+## Seat acctmask: saved accounts told apart, and Show full email addresses (branch `car-v0627-acctmask`, from `bc5b118bf`, 2026-12-08)
+
+Issue #74 (reported by @umeyir061), the maintainer's decision of 2026-12-08. Two saved Gmail addresses that start with the same letter both
+read `u•••@g•••.com` in the advanced edition. An intended difference from v0.6.26, written down in `tests/rustdiff/intended.json`
+(`acctmask-*` entries).
+
+* The rule (`state/seam/accounts.rs` `masks`, its doc comment is the specification): over the different addresses shown together (the
+  white space around one ignored, letters compared as code points, so `ı`/`i` and `U`/`u` differ), group by v0.6.26's mask; a group of
+  one address keeps its mask, so a list with no collision is v0.6.26's entry by entry. In a group whose parts before @ differ every
+  member shows the same count of letters before @: the fewest in all (k = 2, 3, ...) that give each part its own string, and for one k
+  the start first (k from the start, then k-1 and the last 1, ... down to 1 and k-1); a shorter part shows what it has and the hidden
+  mark stays, so its length never shows. Members whose part before @ is the same widen the domain, they alone: the fewest letters of the
+  first label, else the whole domain. The rule reads only the set, never the order. `mask` (one address) is unchanged and is what
+  `codex::account::mask`, `shown_of` and the restart's before/after compare still use.
+* Where it shows: `Profiles::view` masks every saved address among the others (`view_shown(full)` for the Dashboard);
+  `control::autoswitch::meters` and the switch rows read `view_shown(full_email(runtime))`, so the rows, the candidate and
+  `switch_mask` agree; the account card (`control/account.rs` `view`) replaces the answer's `mask` with
+  `autoswitch::shown_address(runtime, email)` - masked among the saved accounts' addresses plus its own, so a saved account's card and
+  row read the same, and an unsaved account in use is told from the saved ones. The card kept after a switch signs in keeps the address it
+  was read with in memory (`Held::addresses`), never on disk. The edits in `control/account.rs` stay off the restart compare (lines
+  340-370, seat b2fix).
+* The setting: `account_auto_switch` gains `full_email` (registry SWITCH: 1 on, 2 off; default 2, off). The registry, the vocabulary and
+  PAGE_KEYS are generated from the tag, so `tests/rustdiff/gen_advpolicy.py` gained `AMENDED`, laid over the tag's dump before the files
+  are written (`--check` holds tag + amendment): `OptionKey::FullEmail`, the option, and `page.option.full_email` /
+  `page.option.full_email_note`. Storage, default, validation (a value it does not list refused, as every option's), the `advanced-list` read and
+  the `advanced-option` write are the options table's own; the `options` table has no CHECK on its keys, so no migration. On, the rows'
+  and the card's `mask` field carries the whole address (white space around it gone; None stays None), in the Dashboard's bridge answers
+  alone (`advanced-account`, `advanced-accounts`; no MCP tool and no API carries them).
+* The window: `AdvancedPage.cs` `IsSwitchChoice` takes `full_email` (drawn as the Dashboard's switch); `AdvancedAccounts.cs`
+  `WithoutAccountsChoice` hides it where no saved account is kept, `BuildFullEmailNote` draws its note under it. The 22 catalogs carry the
+  label and the note (appended, `build/l10n/advanced/*.basis.json` recorded; `l10n.py --advanced check` clean).
+* Display only: no log line, journal entry, diagnostics bundle or state file gets an address or a mask's extra letters
+  (`acctmask_card` test 3 scans every file the scratch home has but the sealed accounts and the diagnostics map, with the switch on).
+* rustdiff: the single-address mask is unchanged, so `ac.mask` (diffs_advaccount_pure) and `fn.mask` (diffs_advstore) stay EQUAL;
+  `Profiles.view` over saved addresses whose masks collide (diffs_advstore's damaged-files home: `a\ud800b@ex\udc00ample.com` and
+  `auth-nan@example.com`) is the intended difference. `diffs_advstore.Base.same` now hands each op's answers to
+  `intended.held_where_named` (an equal answer no entry names passes as before; the file dumps stay strict).
+  `gen_advpolicy.py --check` holds the tag plus AMENDED.
+* Tests: `tests/acctmask.rs` (written failing first: 7 of 9 red on a stub that was v0.6.26's mask; mutations - domain widening off, the
+  suffix tried first - each caught) and `tests/acctmask_card.rs` (nt-b's harness; the option's default, round trip and refusals; the card
+  and its row, masked and whole, an unsaved account in use, the card kept after a switch; the redaction; mutations - the card's override
+  off, the option read inverted, diagnostics given the list - each caught).
+
+* Seat acctmask's second pass (2026-12-08): the run of `-k diffs_advstore -k diffs_advpolicy -k diffs_advaccount -k diffs_intended`
+  (51 tests, 4964 s) failed 7, each #74's alone, read case by case: ArmingScenarioDiff's three tests (account_auto_switch lists
+  `full_email`; the state's options hold its default 2; each listing's call log gains one `["options", "account_auto_switch"]`,
+  the read every capability with options costs), RegistryDiff (the option on the definition), StatementDiff (PAGE_KEYS + the two
+  keys), VocabularyDiff (OptionKey + `full_email`, a case GF5-m2b-try-listed already held: its Rust answer amended) and
+  LenientProfilesDiff (`a\ud800b@ex\udc00ample.com` and `auth-nan@example.com`, both `a•••@e•••.com` in v0.6.26, now
+  `a\ud800•••@e•••.com` and `au•••@e•••.com`; the rest of the list equal). Six entries `acctmask-*` (source: DECISIONS.md "Issue #74:
+  saved accounts told apart under the mask, and a switch that shows full addresses (maintainer, 2026-12-08 ~05:50)"), 148 cases recorded
+  by `CAR_RUSTDIFF_RECORD=<file>` (new: `intended.held` appends each DIFFER's whole answers as a JSON line and lets the test go on;
+  a recording run is no verdict). Rerun of the seven tests + diffs_intended: OK, 338 cases INTENDED, 0 DIFFER, 0 STALE.
+* The tag tests `test_advanced_registry` (BETA_PAGE_KEYS) and `test_advanced_page_accounts` (its page-key check) count the two keys,
+  every assertion kept (`tests/tag_amendments.json`, decision beta-features). Advanced lane: test_advanced_word_keys,
+  test_advanced_registry, test_advanced_korean_words, test_advanced_page_accounts, test_advanced_rust_placement, test_l10n,
+  test_unread_keys_removed, test_tag_amendments: 153 OK. `cargo clippy -p car-adv --all-targets -D warnings`: clean.
+
+CHANGELOG (advanced edition, for the main session to place):
+
+* Saved accounts whose addresses start alike are told apart: where two of them (or the account in use) would read the same, the
+  Dashboard shows just enough more letters to tell them apart (`um•••@g•••.com`, `ug•••@g•••.com`); a list with no such pair looks as
+  before (reported by [@umeyir061](https://github.com/umeyir061), [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+* New switch in Saved accounts: Show full email addresses (off by default) shows each saved account's whole address in this PC's
+  Dashboard; reports, diagnostics and logs keep them masked (reported by [@umeyir061](https://github.com/umeyir061), [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+
+## Seat d15e: a panic in the account jobs settles the card (branch `car-v0627-d15e`, from `87a1c88f8`, 2026-12-08)
+
+D15-PANIC-PLAN 3.2, the `surfaces.rs:289` "account-switch" row, for beta.3. Seat d15b wraps the job thread's top so a panic
+ends only that thread; without more, the job's outcome is never written and the card keeps `waiting` (switch), `restarting`,
+`reading` (Read usage), Add an account's `waiting` or `switching` (Switch to this account) until the watcher restarts, and a
+second switch is refused as running. v0.6.26 caught `Exception` inside each job and wrote the failed word. Each catch is
+`car_machine::caught::catch` over exactly the span Python's `try` covered, the panic taken as the existing `Err` arm's answer;
+no log line (plan 7.1). surfaces.rs, courier/, codex/, engine/ and #74's mask code are untouched.
+
+Every except/finally of v0.6.26's `control/account.py` and `control/autoswitch.py`, read against the Rust:
+
+* Changed (the job threads): account.py:153-156 the sign-in (`account.FAILED`); 159-163 its read (`_shown(account.parse(None))`:
+  signed in, restart asked, the account unknown); 211-214 the restart (`restarts.FAILED, None`). Seat nt-b's read-back after a
+  restart (no v0.6.26 twin) takes a panic as a read that failed: the restart stays `restarted` (NTR-4). autoswitch.py:207-211
+  Read usage (`UNKNOWN`); 238-241 read_all's `identity(read_real())` (`None` -> `UNKNOWN`; the outer catch gives the same
+  word, the span is kept as Python's); 288-292 Add an account (`added = False` -> `not_added`); 416-419 a person's put-in
+  (`"failed"`); 423-428 its stamp (`pass`); 359-363 `_journal`, each capability's line (`pass`). Each Rust `Err` arm already
+  answered as these; only the panic was new.
+* Already matched, unchanged: account.py:170-175 and 221-226, autoswitch.py:214-219, 295-300, 436-440 (`start` failing:
+  the World's `spawn` returning false writes FAILED / UNKNOWN / NOT_ADDED / drops the switching entry); autoswitch.py:200-203
+  (`OSError` only -> STATE_UNAVAILABLE), 247-250 (`ProfileError` -> skip), 259-266, 325-334, 408-412 (`Locked`), 320-323
+  (`codex_home` -> None, `.ok()`); save's `read_real` (autoswitch.rs `save`) is outside any try in v0.6.26 too
+  (`swap.save_current`, swap.py:149), so it gets none; account.py's view read (l.116) has no try, so none.
+* Matched by the `Err` arm only, not changed (request thread; a panic ends at the bridge's guard, plan 2.1): account.py:78-82
+  `offered`, 88-91 `failed`, 127-130 `_count` (in the jobs it runs after the outcome is written, so a panic there no longer
+  keeps a card busy); autoswitch.py:92-96 `_sweep`, 109-112 and 392-395 `usable`, 114-117 `stamped`, 126-129 and 376-379
+  `registry.get` (cannot fail in Rust), 141-145 `_watcher_usage`. No seam reaches a panic in them; a later seat may wrap them.
+
+Tests: `advanced/rust/crates/car-adv/tests/d15_account.rs` (nt-b's harness; one World installed per process whose slots
+`account_switch`, `account_read`, `restart_run`, `accounts_add`, `accounts_read_one`, `accounts_put_in` and the runtime's clock
+on the job thread panic on demand; seals a stand-in, the Codex home a scratch one through `supervise::install_codex_home`).
+Nine tests, all red before (reverse-applied fix: "still waiting/restarting/reading/switching: the job ended without settling
+the card"), green after. Mutations, one at a time (`nocatch` in place of the catch on that line): each of the ten catches
+turns its test red, except read_all's inner identity catch, whose removal the outer catch answers with the same `unknown`.
+`cargo test -p car-adv --no-fail-fast` 326 passed, 0 failed (27 binaries); `cargo clippy -p car-adv --all-targets -- -D
+warnings` clean; `cargo fmt --check` clean. rustdiff: the families that drive these commands (`advsurface.py`'s bridge
+lines for advanced-accounts-read/add/switch, `diffs_advnarrow_b` NarrowAccountDiff's switch and restart) never make a job raise,
+so no difference was expected: `run.py -k diffs_advsurface -k NarrowAccountDiff` after a release build of the standard workspace
+and of `advserve` and `advprobe`: 6 tests OK (68.8 s), no new DIFFER and no intended.json entry.
+
+CHANGELOG (advanced edition, for the main session to place): A fault while switching or restarting Codex's account, reading the
+saved accounts' usage, adding a saved account or switching to one no longer leaves that card busy until the watcher restarts; it
+shows how the step ended, as before.
+
+### Seat d15f: the request-thread excepts (same branch, after `6125e4952`, 2026-12-08)
+
+Where a panic in these spans goes today: out of `surfaces::answer` (`plug.rs` `surface`), caught by car-policy's
+`PlugHolder::ask` (`plug/mod.rs:534`), which counts a failed hook and answers NULL's DEFER, so `car-control`
+`bridge.rs` `plugged` says `{"ok": false, "error": "unknown command"}`. v0.6.26 answered the card or the refusal there,
+and where the switch, restart, read, add or switch-to had already been marked running, the card stayed busy and every
+later ask was refused as running until the watcher restarted. So every span below differed and is now caught over
+exactly Python's try, doing what its except did (no log line):
+
+* Through the harness's seams (`tests/d15_request.rs`, 10 tests; all red before, green after; 11 catches, each removal
+  red): account.py:78-82 `offered` -> False (a one-shot raise in the measurements' read: SWITCH_UNMEASURED); the card's
+  button, which inlines `offered`, and 88-91 `failed` -> False (the read armed by the card's own account read); 126-130
+  `_count` -> pass (the clock armed by the restart's busy check: the restart still starts); 170-175 and 221-226 the
+  thread start -> FAILED / restarts.FAILED + STATE_UNAVAILABLE (the World's `spawn`); autoswitch.py:108-112 the card's
+  sign-in word with `_codex_home` -> UNREADABLE and 319-323 Delete all's `_codex_home` -> None (the Codex-home seam);
+  214-219, 295-300, 436-440 the start of Read usage, Add an account, Switch to this account -> UNKNOWN, NOT_ADDED, the
+  switching entry dropped, STATE_UNAVAILABLE.
+* Through plan 1.6's smallest seam (no seam of the card reaches SQLite, the file system or the named mutex), unit tests
+  in `autoswitch.rs` `mod d15f`, each catch's removal red: 92-96 `_sweep` (`quietly`), 114-117 `stamped` and 141-145
+  `_watcher_usage` (`or_none`), 392-395 the switch's `authfile.usable` (`usable_by`, which the card's word uses too).
+* Already equal, unchanged: 126-129 and 376-379 `registry.get` (a lookup in the runtime's own `Registry`, nothing it
+  calls can panic); 200-203 `except OSError` only (a panic is another exception in v0.6.26 too, so both raise); the
+  switch's `_codex_home` (Python l.390, outside the try: both raise). A persistent fault in the measurements' read also
+  raises in both editions: v0.6.26's `_standing` and its second `states(fresh=True)` call are unguarded.
+
+`cargo test -p car-adv --no-fail-fast` 339 passed, 0 failed (28 binaries); clippy `-D warnings` clean; `cargo fmt
+--check` clean; `run.py -k diffs_advsurface -k NarrowAccountDiff` after a release build of `advserve` and `advprobe`:
+6 tests OK (77.3 s). No person sees these unless something panics; the d15e changelog sentence covers them.
+
+## Seat soakmem: the 24-hour soak's memory finding (branch `car-v0627-soakmem`, from coreport2 `88c10ed11`, 2026-12-01)
+
+The first full 24-hour soak (`soak-pre-20261130b/soak-rust-24h-20261201-134439`) failed only on "memory flat". Its private
+commit median went from 17.3 MiB (hour 1-2) to 23.6 MiB (hour 23-24). The task was to say, with evidence, whether that is a
+leak (a) or growth that is bounded (b).
+
+**Finding: (b).** Nothing in the Rust core grows without a cap. The growth has three sources:
+
+1. data the soak's world keeps adding, held up to caps that are the same in Rust and Python;
+2. the process heap's committed high-water mark;
+3. a .NET runtime reservation in the C# host, which is bounded or unbounded: not settled here.
+
+The v0.6.26 Python watcher grows the same way on the same script: +2.4 MiB against Rust's +3.1 MiB over 263 events.
+No product code was changed, and the soak's rule was not changed: see "For the maintainer".
+
+### Step 0 and what was built to look
+
+* `f802fd0f6`: car-v0627-soakfix `7b73792b0` merged, keeping both sides.
+* `1db661f9b`, `f297fdb1d`, `1dd1f9f8b`: the probe core. car-host has a new feature `soak-probe` that turns on
+  car-watcher's `probe.rs`, car-store's and car-platform's `memprobe`, `Engine::probe_sizes` and car-codex's cache sizes.
+  * After a tick, at most every 30 s, the probe appends one JSON line to the file `CAR_SOAK_PROBE` names. A line holds:
+    * Rust's live bytes, from a counting global allocator over `System`, with its blocks, its peak and its largest block
+      since the last line;
+    * SQLite's memory and its per-interval high-water mark, and the state connection's page cache
+      (`SQLITE_DBSTATUS_CACHE_USED`);
+    * every heap's `HeapSummary`, the process heap first;
+    * the address space by kind (private, mapped, image: allocations, committed, writable-committed) and the ten private or
+      mapped allocations with the most writable commit;
+    * the size of every long-lived Engine collection and of car-codex's caches.
+  * Numbers only: no id, no text, no path.
+  * The feature is never in a shipped build. car-host abi_exports `the_release_dll_has_no_soak_probe` reads the release
+    DLL for `CAR_SOAK_PROBE` and `rust_live`, and passed on this tree's release `car_core.dll`. check_rebuild was unchanged.
+* `soak.py` changes:
+  * `--probe`, with a probe summary in the report.
+  * `--engine rust-console` (`c19a9129a`): the same Rust watcher loop through `codex-auto-resume.exe --home H run`, with
+    no C# host and no .NET. This is the control.
+  * Every world's watcher now gets `CAR_NO_REAL_POWER` and `CAR_NO_REAL_LAUNCH`, and never an inherited
+    `CAR_SOAK_PROBE`.
+  * `writable_db` (`4724b99db`): the first accelerated run ended at 3480 s on the driver's own "attempt to write a
+    readonly database". SQLite silently opens read-only when its read-write open is refused by another handle, so every
+    driver write now first writes the file's user_version back unchanged, and reopens until it can.
+* How to build the probe cores:
+  * `cargo build --release --locked -p car-host --features soak-probe --target-dir target/soakprobe`
+  * `cargo build --release --locked -p car-bin --bin codex-auto-resume --features car-watcher/soak-probe --target-dir target/soakprobe`
+
+### The runs (scratchpad `car-v0627-soakmem-reports/`, logs `car-v0627-soakmem-accel-*.log`)
+
+All runs used `--slot-seconds 40`: one event every 40 s, 3.75 times the 24-hour soak's rate.
+
+**The PC during the runs.** The three runs in the table ran at the same time, each in its own `%TEMP%\car-soak-*` world:
+its own profile, so the named events, mutexes and home locks are separate; its own driver; its own stand-in under its own
+ProgramW6432 and LOCALAPPDATA; its own probe file. This seat's gates (cargo test and check_rebuild in both workspaces) ran
+beside them for the first 2.5 h, and other seats' builds were running too. Under that load all three answered only about
+72 % of their events: Rust host 194 of 263, rust-console 112 of 173, Python 189 of 263, mostly "no answer" in 300 s. The
+answers in these runs are therefore not evidence either way. The 24-hour soak answered 574 of 574. Private commit does not
+follow CPU load.
+
+Median private commit per half hour, in MiB:
+
+```
+events by then:   45     90    135    180    225    263
+rust host       15.77  16.65  17.02  17.60  18.49  18.87   (+3.1 MiB; probe core probe3, car_core.dll in scratchpad car-v0627-soakmem-core-probe3)
+rust-console     4.88   5.91   6.17   6.90 (2 h, 173 events; +2.0 MiB)
+python v0.6.26  30.13  30.78  31.80  32.00  32.00  32.57   (+2.4 MiB; this tree's src = the tag's, bundled 3.14.10)
+```
+
+Where the Rust host's private commit is, as half-hour medians in MiB (first half hour, then the last; the probe's own
+lines):
+
+```
+                          first   last    note
+rust live bytes           0.32    0.45    Engine collections filling toward their caps (below)
+sqlite (all)              0.29    0.83    the state connection's page cache 0.13 -> 0.67: follows state.sqlite, capped at 2 MiB (cache_size -2000)
+process heap allocated    2.34    2.99    = Rust + SQLite + the C runtime's and Windows' own
+process heap committed    6.83    8.40    the heap's high-water mark: committed is 3x what is allocated; it steps up and seldom down
+MEM_PRIVATE committed     6.06    9.22    the heap segments + one 384 MiB reservation (below)
+image writable            8.69    8.70    the loaded DLLs' write-copy pages (the .NET runtime's mostly): constant
+mapped writable           0.14    0.14    constant
+```
+
+* **The .NET host's part.** The rust-console process has no 384 MiB reservation, and its private commit is 2.9-6.9 MiB
+  against the host's 13.6-18.9. The host's image pages (8.7 MiB, constant) are the .NET runtime.
+  * One private allocation that only the host has (span 384 MiB, so most likely the CLR's GC heap) went from 0.14 to
+    1.70 MiB in steps and never dropped in 3 h.
+  * That is the difference between the host's growth (+3.1 MiB) and the console's (+2.0 MiB).
+  * Whether it is gen2 garbage that a full GC would free or C# objects that are kept is not settled: there is no
+    managed-side probe, because gui/*.cs was not touched in this seat. It needs `GC.GetTotalMemory` and
+    `GC.CollectionCount(2)` in a soak-only host build (below).
+* **The Rust core's part** (the console run, and the host's heap):
+  * Rust's live bytes grow about 1.5-3 KB an event.
+  * The probe's sizes say where: `announced` 0 -> 528, `passed_known` 209, `skips_told` 33, `loaded_cache` 37. Every other
+    collection, and car-codex's caches, stayed at 0 or constant.
+  * Each has the reference's own cap, and the caps were checked against the tag:
+
+    | collection | cap |
+    |---|---|
+    | `announced` | cleared past 4096 |
+    | `loaded_cache` | cleared past 512 |
+    | `passed_known`, `skips_told` | 20000, the oldest let go first |
+    | `declined`, `stale_since` | 512 |
+  * At the 24-hour soak's ~1.3 announced keys an event, `announced` reaches its cap after about 3000 events: beyond the
+    24 hours' 574.
+* **What the 24-hour curve is.** The fast rise in the first 3 h is the process heap's committed high-water (2.7 -> about
+  8 MiB within the first ~100 events in every probe run) plus the .NET runtime's warm-up. The slow creep after it (about
+  3 MiB a day) has three parts:
+  * the state page cache, about 2.7 KB an event: ~1.5 MiB at 574 events, capped at 2 MiB;
+  * Rust's capped collections filling;
+  * the host's 384 MiB reservation stepping up.
+
+  The reference does the same: it ran the same script with the same caps and grew +2.4 MiB (+8 %) over 263 events.
+
+### Mutations (scratchpad `car-v0627-soakmem-mutate.py`, each alone in soak.py, test_rustdiff_soak run, restored): 6 of 6 caught
+
+| mutation | caught as |
+|---|---|
+| probe summary keeps unchanged sizes | FAIL |
+| `CAR_NO_REAL_POWER` dropped from the environment | ERROR |
+| rust-console runs the host program | FAIL |
+| an inherited `CAR_SOAK_PROBE` passes through | FAIL |
+| writable_db without its write proof | ERROR (the held-database test) |
+| the driver back on codexsim's plain scope | FAIL |
+
+The Rust probe's own unit tests:
+
+* car-watcher `probe::tests::the_allocator_counts_what_is_held`
+* car-platform `memprobe` (2: a heap allocation shows in HeapSummary; a private allocation and an image's writable pages
+  show in the walk)
+* car-store `memprobe::tests::the_counters_answer`
+
+### For the maintainer (the rule; not changed here)
+
+Gate check 6's "memory flat" compares hour 23-24 with hour 2. The soak's world grows without end: every event adds a
+conversation, its rows in Codex's databases and a record in state.sqlite. So the rule measures capped caches filling
+and the heap's high-water mark, not a leak, and the v0.6.26 watcher grows the same way. Proposed (pick one):
+
+1. **Parity:** Rust's rise from the reference window to the last is at most v0.6.26's rise on the same script plus
+   1 MiB. This needs a 24-hour Python run beside the Rust one (or the same script, at a different time), with the
+   reference's numbers in the report.
+2. **The window past warm-up plus a cap:** the reference window is hours 12-13 instead of 2, keeping +10 % and +1 MiB.
+   The 24-hour run had about 21.6 MiB at hour 12-13 against 22.8-23.6 MiB at hour 23-24, which is borderline. Add an
+   absolute cap: the Rust watcher's private commit never over half of v0.6.26's at the same events, which was 30-33 MiB in
+   every run here.
+3. **Both:** parity as the gate, and the absolute cap as a guard.
+
+Before either, settle the .NET host's 384 MiB reservation: a soak-only host build that logs `GC.GetTotalMemory(false)`,
+the same after `GC.Collect()`, and `GC.CollectionCount(2)` every 30 s. If it drops after a collection, it is GC timing and
+(b) holds whole. If it does not, it is a C# leak, which is the host seat's to fix.
+
+### For the integration
+
+* Take `1db661f9b`..`1dd1f9f8b` and this section. The probe is feature-gated and changes no release program:
+  check_rebuild was the same with and without the advanced tree, and the release DLL test passed.
+* `soak.py` has new options and `writable_db`; `test_rustdiff_soak` 46 tests OK (1 skip: the self-check, whose design
+  fault from Integration 14 is unchanged: run with `--probe` it answered 5 of 7 events).
+* To look again:
+  * `soak.py --engine rust --hours 3 --slot-seconds 40 --probe --core-dir <probe build>`
+  * `--engine rust-console` the same
+  * `--engine python`
+  * Viewer: scratchpad `car-v0627-soakmem-windows.py <probe.jsonl>` (half-hour medians).
+
+### Gates (at `1dd1f9f8b`; scratchpad `car-v0627-soakmem-gates.log`)
+
+* **rust:** fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0.
+* **rust test --locked --no-fail-fast:** everything ok except car-platform `registry_override` and `toast_guard`, which
+  failed only because the gate's environment set `CAR_NO_REAL_REGISTRY` and `CAR_NO_REAL_TOAST` themselves. Rerun
+  without them: 2 of 2 ok.
+* **advanced/rust:** fmt, clippy, test, deny all rc=0.
+* **The feature build:** clippy -D warnings rc=0.
+* **check_groundwork:** OK. **check_rebuild** (CAR_REBUILD_DIR on D:): every standard and advanced program the same;
+  profile-path scan clean.
+* **privacy_scan:** clean on every added file.
+* No new dependency: `windows/Win32_System_Memory` is only a feature of the locked crate. Cargo.lock is unchanged.
+
+### Re-run command
+
+`python -X utf8 tests/rustdiff/rediff_soak.py --reference v0.6.26` (the soak seat's) still runs the self-checks. Then the
+three accelerated runs above. No new re-diff: this seat changed no ported behaviour.
+
+### The .NET host's reservation, settled (b234d4bec, 2026-12-01 evening)
+
+The question was whether the C# host keeps managed objects alive, which would make its growth a leak. It does not.
+
+A probe host (HostMain.cs `HostSoakProbe`) is compiled only with `/define:SOAK_PROBE`, and only by `soak.py --probe`.
+make_gui.ps1 never defines it: test_rustdiff_soak builds the host both ways and checks that the shipped one carries neither
+`CAR_SOAK_PROBE` nor the field names. A make_gui.ps1 build was also checked by hand. Every 30 s the probe host writes:
+
+* `GC.GetTotalMemory(false)`;
+* the same after `GC.Collect()`, `GC.WaitForPendingFinalizers()` and `GC.Collect()` (`GetTotalMemory(true)`);
+* the three generations' collection counts.
+
+The run was accelerated, Rust host, `--slot-seconds 40`, scratchpad `car-v0627-soakmem-accel-hostgc-killed.log`. Its probe
+file is `soak-rust-2h-20261201-191643-probe.jsonl`, 213 host lines to 6410 s. The maintainer's safe stop at 21:00 ended it at
+6410 s of 7200; a full rerun was started at 22:36 (`car-v0627-soakmem-accel-hostgc.log`).
+
+* **The managed heap after a full collection is 0.061-0.062 MiB, from the first line to the last.** Before the forced
+  collection it is 0.08-0.14 MiB.
+* **The CLR collects almost never on its own:** 0 collections in the first 30 s. Over 6400 s the gen0 count exceeds the
+  forced ones by about 2.
+* **The host's 384 MiB reservation is the GC's initial segments.** .NET 4.x reserves the small-object and large-object
+  segments, 256 + 128 MiB, in one block.
+  * With a full collection every 30 s it held 0.39 MiB from 1745 s to 6410 s.
+  * In the earlier run with no forced collections (host3) it grew 0.39 -> 1.70 MiB over the same span.
+* So the growth was garbage between the CLR's rare gen0 collections, bounded by the gen0 budget. Nothing is kept alive.
+
+**The full 2-hour rerun** (22:36-00:42; scratchpad `car-v0627-soakmem-accel-hostgc.log`, probe file
+`soak-rust-2h-20261201-223629-probe.jsonl`, 173 events, 239 host lines) says the same:
+
+* the managed heap after a full collection was 0.061-0.063 MiB for the whole run;
+* the CLR made no collection of its own: 716 gen0 collections against 717 forced (239 lines times 3);
+* the 384 MiB reservation held 0.33-0.39 MiB from 824 s to 7200 s;
+* the rest grew as before: Rust 0.10 -> 0.40 MiB (the capped collections), SQLite 0.25 -> 0.66 MiB, the process heap
+  committed 2.8 -> 8.8 MiB against 2.0 -> 2.8 MiB allocated;
+* private commit's median rose 16.4 -> 17.7 MiB (8 %). The run was not judged: it had no v0.6.26 run beside it.
+
+The run answered 155 of 173 events, on a loaded PC.
+
+**The finding is (b) whole:** the Rust core's capped collections and SQLite cache, the process heap's high-water mark, and
+the CLR's collection timing. No leak for a host seat.
+
+### The maintainer's rule, implemented (6525b3267)
+
+PARITY, per DECISIONS.md "Two maintainer answers (2026-12-01 ~19:35)": the Rust rise must be at most the v0.6.26 rise on the
+same script plus 1 MiB. Handles stay within +25 and threads within +8.
+
+* `soak.py --paired` runs the v0.6.26 Python watcher beside the Rust one, in its own world, and writes
+  `<report>-reference.json`. `--reference-report` names an earlier reference run instead.
+* A run is "not judged", and never passes, when there is no reference, when the reference ran another script, or when it
+  has too few samples.
+* Mutations: 4 of 4 caught (scratchpad `car-v0627-soakmem-mutate2.py`): the allowed rise widened to 10 MiB; "not judged"
+  passing; a reference of another script accepted; the reference started on another slot.
+* `test_rustdiff_soak`: 52 tests OK, 1 skipped (the self-check). One run showed a transient StandIn PermissionError while
+  the PC was loaded; it passed on the rerun.
+* A 0.08 h `--paired` check worked end to end: the reference report was loaded and both rises were reported.
+* The reference's rise is floored at 0 before the 1 MiB (`7c3ae276f`, the main session's reading of the maintainer's rule,
+  DECISIONS.md). A reference that fell by noise, such as the -0.65 MiB of the 0.08 h check, which had allowed only
+  0.35 MiB, now allows exactly 1 MiB. Test: `test_a_reference_that_fell_is_floored_at_zero_so_the_room_is_never_under_a_mib`.
+  Mutation (scratchpad `car-v0627-soakmem-mutate3.py`): without the floor, 3 tests fail.
+
+**Gate check 6's command, in this order** (not started here; on a quiet PC, nothing else running; each detached with
+CAR_NO_REAL_ENGINE=1, CAR_NO_REAL_POWER=1, CAR_NO_REAL_LAUNCH=1 and CODEX_AUTO_RESUME_CODEX_EXE at a missing path):
+
+```
+cargo build --release --locked -p car-host                         (in rust/)
+# 1. the one-hour pair at the default slot (150 s): are two worlds at once sound?
+python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 1 --report-dir <folder outside the repository>
+# 2a. both reports answer every event: the 24-hour pair
+python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 24 --report-dir <folder outside the repository>
+# 2b. otherwise: the two 24-hour runs one after the other, the Rust one judged against the Python one's report
+python -X utf8 tests/rustdiff/soak.py --engine python --hours 24 --report-dir <folder>
+python -X utf8 tests/rustdiff/soak.py --engine rust --hours 24 --reference-report <folder>/soak-python-24h-<stamp>.json --report-dir <folder>
+```
+
+Why step 1 comes first. In every accelerated run here with several worlds at once on a loaded PC, the Rust and the Python
+worlds alike left about 28 % of their events unanswered, many as "waiting_for_app". The 24-hour run alone answered 574 of
+574. In step 1, "waiting_for_app" in both reports means the worlds see each other's app processes (or the PC is not
+quiet); then take 2b. The Rust verdict passes only with every event answered AND its memory at parity.
+
+### GUI checks for the HostMain.cs change
+
+* make_gui.ps1 builds, and its host carries no probe.
+* 38 modules that read the host's sources, or are host guards, were run through gui_lock.sh one at a time:
+  * 36 passed.
+  * test_gui_first_frame (2: the first-frame budget, the first font's wait) failed under load. These are timing tests of
+    the settings window, not the host.
+  * test_gui_reopen_behind_finish (1) also failed under load.
+* Each of the two alone under quiet.sh (scratchpad `car-v0627-soakmem-quiet.log`):
+  * test_gui_reopen_behind_finish: OK (7 tests).
+  * test_gui_first_frame: failed again (first frame 4267 ms against 2500; first font 726 ms against 250).
+* Revert proof (`car-v0627-soakmem-quiet2.log`): this seat's HostMain.cs diff reverse-applied, test_gui_first_frame
+  under quiet.sh fails the same way (2812 ms; 683 ms); the patch was then restored.
+* So that failure is the PC's load (this seat's soak and other seats' work), not this change. The change is compiled out
+  without SOAK_PROBE, and HostMain.cs is not in gui/window.sources, which is what that test builds and times. It needs a
+  rerun on a quiet PC.
+
+## Seat advheadless: audit row 174 (F12), the launch guard around a headless resume - KEEP (branch `car-v0627-advheadless`, from `50816756e`, 2026-12-05)
+
+The audit (AUDIT-v0628 line 174, classified F12) says the headless route's launch guard covers only the permission check,
+and the session open and the `turn/start` run after the guard is let go. Both are true, in v0.6.26 and in the Rust build alike,
+and v0.6.26 did it on purpose: the row is **KEEP**, nothing in the code changes, and there is no intended entry.
+
+### What v0.6.26 did (the tag, read with `git show v0.6.26:<path>`)
+
+* `src/codex_auto_resume/domain/plughands.py:170-172` (class `Route`'s docstring): "Consent is read under the store's write lock,
+  and the route is called only if it held, with a guard already decided and the lock let go - the route is the plug's code, and
+  a transport core cannot see into, and a Pause or a disarm must never wait behind it." `Route.resume` (`:192-200`) enters the
+  guard, leaves it, and calls the route with `launch_guard=nullcontext(True)`.
+* `src/codex_auto_resume/store/claims.py:64-79`: `submission_guard` is a SQLite write transaction; holding it over a session
+  that spawns `codex app-server`, resumes the thread and lists models (seconds) would make a Pause, a Cancel or an
+  observe-only switch wait behind the route - the thing the docstring forbids.
+* `advanced/src/codex_auto_resume_advanced/codex/headless.py:344-347`: the guard's `with` covers the permission check; the
+  session opens after it (line 347).
+* What stands in for the guard at the send: `src/codex_auto_resume/engine/routes.py:156-169`, `still_unloaded`, asks consent
+  again through a fresh `submission_guard(key)` (Cancel, Pause, hold, observe-only, conversation switched off) together with the
+  app's look, and `headless.py:372` asks it as the last thing before the owed-model write and `_start` (line 380, the
+  `turn/start`). A no there is "not started", settled as `queue_consent_refused` (routes.py, `refused`).
+* K5 (standards-2026-09-23.md line 200) asks that "a pause that commits after the pre-send look stops a route or channel at the
+  launch guard": `tests/test_plug_points.py:804` holds that (the route is never called), and
+  `tests/test_route_unheld.py:242` holds the later window (a Cancel, Pause or observe-only set while the route starts stops it
+  at the last look).
+
+### What the Rust build does (this branch)
+
+* `rust/crates/car-engine/src/routes.rs:271-280`: core enters `submission_guard(&key, &mut Value::Bool)` and leaves it, and calls
+  `route.resume` only where it permitted - `plughands.Route.resume`'s shape.
+* `rust/crates/car-engine/src/routes.rs:235-258`: `still_unloaded` enters a fresh `submission_guard` (consent read again, a no
+  marks `refused`), then the app's look - `routes.py:156-169`.
+* `rust/crates/car-store/src/claims.rs:337-363`: `submission_guard` is the same write transaction with the same conditions.
+* `advanced/rust/crates/car-adv/src/engine/headless.rs:184-204`: the route is handed no guard (`None`), as the tag's
+  `nullcontext(True)`.
+* `advanced/rust/crates/car-adv/src/codex/headless.rs:653-668`: a guard handed in is answered (enter and exit together) before
+  the session opens (line 665); `:747-751` asks `still_unloaded` after `thread/resume`, the settings check and `model/list`, and
+  `:765` starts the turn - the tag's lines 344-380 step for step.
+
+### Why not hold the guard over the open and the `turn/start` (the audit's option)
+
+It would make Rust differ from v0.6.26 in the direction the tag rules out: a Pause would wait seconds behind Codex's own process
+start, and an app-server that hangs would hold the store's write lock (every other write to the store, a Pause included)
+until its own timeouts. The race the audit names is already closed down to the gap between the last look
+and the `turn/start` write on an open pipe (no process start, no Codex wait), exactly as v0.6.26 leaves it.
+
+### Checks
+
+No code changed. `python -X utf8 rust/tools/check_groundwork.py` OK (17 standard crates, 3 advanced crates); privacy_scan clean; the
+cargo gates were not run (nothing under
+`rust/` or `advanced/rust/` but this file changed).
+
+## Seat sk1: no list body left out of a page switch's composited pass (branch `car-v0627-sk1`, from dev `28ada3dce`, 2026-12-08)
+
+**What was seen.** The beta.2 live check, V8b SK1 (once): the first switch to History on the Dashboard that V3, the update
+into beta.2, had opened showed the column header whole, the list body solid black (exactly the list's clip below the
+header, the soft scroll bar's thumb drawn) and the buttons under it whole. Two later fresh opens and nine other switches
+were clean. The run order shows that sitting's V8 had visited every page about three minutes earlier, so it was not the
+page's first build.
+
+**Hypotheses traced** (message hooks on the real window and reads of PaintOwn's own offscreen buffer; no screen capture):
+
+* (a) the first snapshot pending, the skeleton inside its 150 ms hold: refuted. Every in-pass list WM_PAINT (wParam 0,
+  composited ancestor) was answered by `SoftList.PaintOwn`, which fills the ground before WM_PRINTCLIENT; its buffer had
+  no black sample (0 of ~8000) with the snapshot held, the skeleton waiting or on screen.
+* (b) the handle or `PaintsItself` (gui/SoftList.cs:1419) not yet true on a cold first switch: refuted under the probe in
+  every state tried - held, fresh, ready, prepared ahead, mid-preparation (PrepareNext steps 1, 2, 3, 6), 8 and 200 rows,
+  standard and advanced. The client sizes matched; the update rect of a list built in the click was 26 px short, which is
+  the h-scroll-bar height ListClip hides, so not visible.
+* (c) the reopen-after-update path: it opens the same form through the same ShowPage/PaintAtOnce; nothing in it was found
+  to differ for the pass. Not reproducible here (it needs the real update).
+
+**The gap found.** `PaintAtOnce` (gui/Dashboard.cs:1799) turns the page host composited and calls PaintNow
+(RDW_UPDATENOW | RDW_ALLCHILDREN), which paints only what waits to be painted. Nothing made a shown list wait whole. With
+each shown list validated as the pass began (its header, a window of its own, still waiting), the Pending switch got no
+list paint in the pass at all and the History switch got one with an empty update rect: the header drawn, the body
+whatever the pass's buffer held - black. That is the shot's exact shape. What validated the list in the live Dashboard
+(ShowPage's Redraw(pageHost, true) normally invalidates everything) was not reproduced; any path that does it - a list
+painted between the redraw hold and the pass, a BeginInvoked layout, the update's reopen - is closed by the fix.
+
+**The fix** (`bf04315f9`). `ListsWaitWhole(host)` (gui/Dashboard.cs:1820), called in PaintAtOnce between setting
+WS_EX_COMPOSITED and PaintNow: every list shown in the host (recursing only into shown controls) gets RDW_INVALIDATE |
+RDW_ERASE | RDW_ALLCHILDREN, so the pass paints its body through PaintOwn whatever it holds - no data, skeleton waiting,
+skeleton showing, rows. Nothing else changes: the skeleton's hold and look, one composited pass, no extra paint outside
+it (the list was being painted in that pass anyway whenever ShowPage's invalidation reached it).
+
+**The proof.** tests/test_gui_list_composited_paint.py `ListWholeTests` (the same probe exe, mode `whole`): the real
+window, cloaked; the first snapshot held back on the bridge's worker; History pressed (built in the click, skeleton
+waiting), the snapshot let in, Pending, History. A WH_CALLWNDPROC hook validates every natively visible SoftList on the
+page host's WM_STYLECHANGED that turns WS_EX_COMPOSITED on, then reads each list WM_PAINT: composited, its update rect
+against what it shows (its client inside ListClip), and (WH_CALLWNDPROCRET) whether PaintOwn answered it. The fix
+reverse-applied (`git apply -R`): 3 failures, "History painted inside the pass of the switch to history ... black: []"
+for all three presses; restored: 9 tests OK. SourceTests pins ListsWaitWhole between the style and PaintNow.
+
+**Left.** The natural trigger in the live V3 Dashboard is not known; the beta.3 live sitting should repeat V8b SK1 (the
+first switch after the update's reopen, and after a fresh open). test_screenshots: see the seat's report.
+
+## Seat goalback: a goal Codex runs after the Goal try's take-back gets no ordinary continuation on top (branch `car-v0627-goalback`, from dev `28ada3dce`, 2026-12-08)
+
+The v0.6.27-beta.2 live check L2 (`outputs/plans/v0627-beta2-live-acceptance-result-2.md`, finding A; engine
+codex-cli 0.174.0-alpha.17): m2b-try's try was not taken, the item was taken back at 150 s (one delete, confirmed),
+the goal the try had set active stayed active, and when the person's long turn ended Codex ran it by itself (about 18
+goal turns, no user message). The probe still recorded `came_did_not` and sent its ordinary continuation in the middle
+of the goal's turns: the stopped work was continued twice.
+
+### Does the product do the same? No - core never releases where a turn ran since
+
+* The take-back never puts the goal back: `engine/goal.rs` asks Codex for `thread/goal/set` (active) and
+  `thread/queue/add` only (`send`, :349-436); P23 (`verify`, :645-666) only answers NOT_CONFIRMED and P14 (`moved`,
+  :677-725) only records. GOAL-FALLBACK-DESIGN 4's risks text says so ("the goal stays active: pause it in Codex").
+* What stops the double is core's, unchanged since v0.6.26: settle passes `later_turn` (any turn after the
+  interruption's, the goal's own included - car-codex `later_turn` reads a turn with no user item as foreign) to the
+  release (`car-scheduler/src/watch.rs:604-631`), and `release_withdrawn` refuses it (`car-store/src/claims.rs:817`):
+  the row ends `submission_unknown` `withdraw_unconfirmed`, P14 records UNKNOWN (`goal.rs:702`). A goal that runs after
+  the release supersedes the record before anything is claimed or sent (`car-engine/src/dispatch.rs:240-242`, `:457-461`,
+  `delivery.rs:126-128`, `detect.rs:98-106` `later_turn_exists`). A goal that starts after core queued its ordinary
+  item takes that item back (`watch.rs:374-383`, `superseded_by_user`).
+* The probe differed: its release looked only at the queue (the item gone after core's window) and then sent the
+  ordinary continuation (`measure.rs` at `28ada3dce`, the `if withdrawal.confirmed` branch of `m2b_try`). It is the
+  probe that was fixed; the product's behaviour and every intended-difference entry are unchanged.
+
+### The choice: option (b), the look before the ordinary continuation - no restore
+
+Option (a), putting the goal back to paused at the take-back, is not safe alone: the restore can fail, and Codex can
+start the goal between the take-back and the restore - then the work came and a release would still send. (b) holds
+whatever the goal does, and core already has it, so the probe now does what core does. (a) was left out: the product
+found the goal `usage_limited`, which no `thread/goal/set` writes back, and a goal set `paused` instead would no longer
+be one P16 and P5 take up - a change of the design's, not this seat's. The goal staying active after a take-back is
+the design's (section 4), now with proof that it never costs a second continuation.
+
+### The probe (`ab36ec5bc`)
+
+* `measure_looks.rs`: `latest_turn(ctx)` - the throwaway's latest turn in the Codex home's history (`Turns.latest`, read
+  only; None where it cannot be read) - and `same_turn(before, after)`, true only where both looks read one and the
+  same turn (unreadable or no turn at all: not the same). `ordinary_continuation` moved here from measure.rs unchanged.
+* `measure.rs` `m2b_try`: the latest turn is read before the try is sent; after a confirmed take-back (core's delivery
+  window passed) it is read again, and only the same turn releases (P14 `waiting`) and sends the ordinary continuation.
+  Otherwise P14 `submission_unknown` (UNKNOWN, as core's settle ends it) and nothing more is sent. New observation
+  `turn_after_try` on every confirmed take-back. measure.rs shrank by 18 lines (I15 pin 2166 -> 2148).
+* Tests (`measure::gf5_m2b_try_tests::goalback`, `measure_try_goalback_tests.rs`, placed on the tooling item): L2's
+  shape (goal turns at +305 s and +330 s: no ordinary, `came_unknown`, one add, O3 PASS refused); the race (a goal turn
+  at +450 s, the moment of the look); a history unreadable at the release; no turn since (the ordinary still goes once;
+  taken in time: no look); `same_turn` over every input. With the fix reverted (the release on `withdrawal.confirmed`
+  alone) the first three fail. `m2b_try_pinned.txt` changed on purpose: `turn_after_try` on the four confirmed
+  take-backs, the completion's note, the record digests; no call moved.
+
+### The product's world (`f18ced821`)
+
+`tests/goaltry_world.rs` gains goal-driven turns (foreign later turns; `valid_interruption` false after one; `foreign`
+as car-engine's) and the tick asks the dispatch's `valid_interruption` before it claims. Three cases: goal turns inside
+the settle window (unknown, never released, no ordinary, one add); after the release (`Superseded` at the next tick, no
+ordinary; DID_NOT already counted at the release); after the ordinary send (the ordinary item taken back
+`superseded_by_user`, no turn of ours). Reds: with `watch.rs`'s `later` forced false and its foreign check skipped, the
+first and third fail; without the tick's `valid_interruption` look (the stand-in for dispatch.rs:240), the second.
+
+### Runs
+
+`cargo build`, `cargo fmt --check`, `cargo clippy --locked -p car-adv --all-targets -- -D warnings`, `cargo test -p
+car-adv` (all green); advanced lane test_advanced_rust_placement, test_advanced_diagnostics_goal_tries,
+test_advanced_registry; standard lane test_rust_structure: OK.
+
+### Left (for the main session)
+
+* L2's expected list (`v0627-m2btry-live-checklist.md`): where the goal runs by itself after the take-back (it does on
+  0.174.0-alpha.17 once the conversation is free), expect `withdrawal_confirmed` true, `turn_after_try` true,
+  `ordinary_sent` false (no `ordinary_taken`), `came_unknown` true, `came_did_not` false, `goal_active_after` true, and
+  NO turn "Reply with the single word: ok." - complete `fail not_as_expected`. Where no turn runs after the try before
+  the look: `turn_after_try` false and the old list (one ordinary turn, `came_did_not`).
+* GOAL-FALLBACK-DESIGN (plans/, the main session's): a note under 2.3 "Why no double send is possible" that a goal the
+  try set active and Codex runs by itself after the take-back is someone else's later turn to core (settle's
+  `later_turn`, the dispatch's `valid_interruption`), so the record ends UNKNOWN or superseded and no ordinary
+  continuation follows; and that m2b-try mirrors it since this seat.
+* A product question, not changed here: where the goal carries the work on inside the settle window, the try is counted
+  UNKNOWN and, as E7 says, core's tripwire for a paid send gone unknown may turn goal_continuation off, although the
+  work did continue (by the goal). Counting it WORKED would need core to say that the later turn was not ours, which
+  P14's record does not carry. For the maintainer's word.
+
+## Seat b3int: the beta.3 merges and the I15 splits (branch `car-v0627-b3int`, from dev `28ada3dce`, 2026-12-09)
+
+The beta.3 integration seat. After the merges (last `d89f8a31a`), the coordinator's Q1 (b): every Rust file over 700 lines
+that the merges made or grew is split by MOVES only - no byte of a function body changes; only `mod`/`use`/`pub use`
+lines, `pub(super)`/`pub(crate)` where a moved item is reached across files (nothing becomes `pub`), a one-line `//!`
+header, `#[path]`/`#![cfg(test)]` for car-adv's flat files, tests moving with their code. One file per commit, each
+checked by the multiset of removed and added lines and by `git diff --color-moved=plain`. Pins of shrunk files lowered,
+entries at 700 or less dropped; none added or raised.
+
+### The moves (old -> new, lines at the commit)
+
+* `cb6d661b4` car-codex `source.rs` 2405 -> `source/mod.rs` 443, `written.rs` 250, `chain.rs` 290, `failed.rs` 637,
+  `queue.rs` 188, `turns.rs` 628 (`failed`, not `failures`: car-policy's `classify::failures` is imported). Pin dropped.
+* `9d82ffa91` car-codex `transport.rs` 1413 -> `transport/mod.rs` 1036, `output.rs` 176, `route.rs` 214. Pin moved, 1036.
+* `7a2a13fe3` car-codex `appserver.rs` 1144 -> `appserver/mod.rs` 602, `reader.rs` 220, `oversize.rs` 206, `helper.rs` 134.
+* `1f326041e` car-codex `rollout.rs` 927 -> `rollout/mod.rs` 425, `scan.rs` 508.
+* `669b84ca8` car-codex `schema.rs` 899 -> `schema/mod.rs` 632, `ask.rs` 132, `tempdir.rs` 146.
+* `d6b2cbc8d` car-store `claims.rs` 861 -> `claims/mod.rs` 735, `release.rs` 134. Pin moved, 735.
+* `491b3ed6c` car-policy `settings/mod.rs` 1002 -> 573, `settings/fields.rs` 436.
+* `018ac58f2` car-adv `control/autoswitch.rs` 914 -> 681, `autoswitch/commands.rs` 239.
+* `69202e5ce` car-adv `courier/api.rs` 1058 -> 701, `api/wire.rs` 363.
+* `47938da11` car-adv `codex/headless.rs` 928 -> 788, `headless/allowlist.rs` 146.
+* `9512e2984` car-adv `engine/updatecheck.rs` 1001 -> 884, `updatecheck/versions.rs` 123.
+* `d8ad08e05` car-adv `evidence.rs` 1097 -> 1000, `evidence/content.rs` 103.
+* `4f0167a7e` car-adv `evidence_o3.rs` 970 -> 874, `evidence_o3_accounts.rs` 102 (test-only child, `#[path] mod`).
+* `050f124c5` car-adv `measure.rs` 2164 -> 1918, `measure_audit_m2b_tests.rs` 249 (test-only, `#![cfg(test)]`).
+* `b86133937` car-adv `measure_history.rs` 1234 -> 1135, `measure_history_tokens.rs` 106 (+1 `include_str!` line in
+  evidence_o3.rs, whose field check reads every measure file).
+* `b489e89fa` car-adv `measure_route.rs` 831 -> 694, `measure_route_refusals.rs` 144 (+1 `include_str!` line, as above).
+* `073f0f878` car-adv `product/measuring.rs` 2013 -> 1854, `measuring/mswap.rs` 165.
+* `0932c0a37` car-adv `profiles.rs` 798 -> 726, `profiles/bytes.rs` 78.
+* `33d3be36b` car-adv `report/github.rs` 1032 -> 831, `github/writes.rs` 207.
+* `345883e8b` car-adv `runtime/mod.rs` 935 -> 863, `runtime/values.rs` 78.
+* `f78fd1699` car-adv `surfaces.rs` 1763 -> 1535, `surfaces/model.rs` 234.
+* `255dd5c7f` car-adv `engine/anchor.rs` 2764 -> 2644, `anchor/printed.rs` 126.
+* `94d83ea9d` car-adv `evidence_o3.rs` 876 -> 753, `evidence_o3_held.rs` 129 (the two include lines had passed its pin).
+* `504d797ba` car-bin `cli.rs` 2414 -> 2320, `cli/compat.rs` 105 (rustfmt re-wrapped `cmd_compat`'s signature: same
+  tokens, so the line check is not a pure match there).
+* `e7d25888d` car-control `mcp/server.rs` 1060 -> 735, `server/tool.rs` 332.
+* `1a2387eaa` car-control `ownreport/evidence.rs` 951 -> 807, `evidence/log.rs` 150.
+* `058a83994` car-host `abi.rs` 1241 -> 957, `abi/calls.rs` 290.
+* `915cd850c` car-watcher `api.rs` 1055 -> 857, `api/system.rs` 204.
+* `4a47a88da` car-watcher `cliengine.rs` 785 -> 612, `cliengine/pairing.rs` 179.
+* `5f96b1af5` car-watcher `watchloop.rs` 1237 -> 1099, `watchloop/selfcheck.rs` 144.
+* `55b7896dc` pins only: car-adv `autocheck.rs` 1643 -> 1381, car-watcher `join/maker.rs` 819 -> 801.
+
+The scanners that name a file follow it: test_rust_structure's A1-A3 sites (`transport/mod.rs`, `appserver/mod.rs`),
+test_rust_deep_threads' ORDINARY (`transport/output.rs`), car-codex `tests/twin_stat_unknown.rs` (`source/turns.rs`),
+test_advanced_rust_placement's PLACED (each new car-adv flat file, beside its parent's item).
+
+### Reds the merges made, fixed (none is red on dev `28ada3dce`)
+
+* `8bacc8595` test_rust_structure: b3w's NU11 line against dev's ruststruct and REVRACE F2 - SEND_CHAIN (send_start <-
+  ready_start <- start_prepared/send_shared), schema/mod.rs in DELETE_SITES, CORE_MAY_SPELL for the route's five core sites
+  (compiled in, OFF; DECISIONS "NU11-NU13's design questions"), UNDISPATCHED_BY_DESIGN for MQR's add. Shrink-only tables.
+* `8e940e977` test_advanced_rust_placement: auditfix's `codex::session -> runtime` (outside_the_gil) as a PORT_EDGE.
+* `07ac4c411` check_groundwork: diff85's car-control `tests/twin_kept_kinds.rs` named car-adv in a comment (standard never
+  names advanced); it says the advanced edition's plug.
+
+### After the report (main session's decisions, 2026-12-09)
+
+* `116999633` nameprep_gen.rs pinned at 1845 as a generated table (gen_nameprep.py `--check` holds it; shrink-only).
+* MQR's add stays as UNDISPATCHED_BY_DESIGN's one entry; Engine::dispatch_measurement for it is beta.4's.
+* Reds the proof found: car-codex `tests/nu11_route.rs` T10 named the pre-split files (fixed); car-adv
+  `tests/nu11p_mqr.rs` did not know measure_try_tests.rs (fixed); car-control `tests/launch_detached.rs` skipped under
+  CAR_NO_REAL_LAUNCH (CI sets none).
+
+### Left (for the main session)
+
+* car-adv `courier/nameprep_gen.rs` (1845 lines, auditfix's generated nameprep tables; PREP alone is ~1370) is not on the
+  long-file list and no move brings it under 700: a pin (the coordinator allowed none here) or gen_nameprep.py writing
+  several files. test_rust_structure's four I15 tests stay red on it until then.
+* MQR's add could go through `Engine::dispatch_measurement` as m2b-try does (then UNDISPATCHED_BY_DESIGN empties) - a
+  product change to the probe, not a move.
+
+### After the catjson and b3docs merges (`1ef6fc811`, `32f31de61`)
+
+* The nameprep_gen.rs bullet above is done (`116999633`). Ratchet rebased at `9e5c81382`; car-host's 8.3 test asks the
+  starter (`aa4a04a9a`, then `545f35ffb` under abi.rs's pin, now 954).
+* F4's "nested 100000: stream" digest: NU13's pieces and the moved words come out of a named stream first
+  (`nu13.settle_stream`, judged as `[nu13]`/`[catjson]` cases, `bf0c3b2a0`) and the heartbeat's code_version is a
+  placeholder (`c35757eb0`); what is left is seat nopy's hint sentence.
+* Two tests from separate lines met in the merge: nu12a's column test now reads source/ (`7dfa862fd`), and
+  twin_start_route expects the host's line in a Rust installation (`c91eded05`).
+* test_convergence counts bootfix2's third install lock (`b2765ccca`, amendment `588d5ef55`); test_private_release's
+  AMENDED holds maintainerword's four test.yml comments (`ec35f3131`).
+* Left: tests/rustdiff/reference.py's STAND_IN is still v0.6.26-beta.2 though v0.6.26 is tagged; diffs_codex_ is red
+  on it (NU11 entries hold the final's clientInfo version; ProbesDiff, HomeDiff) and green with
+  CODEX_AR_REFERENCE=v0.6.26.
+
+## Seat catjson: one source per language, the JSON catalogs - car-words' beta.rs words moved into both (branch `car-v0627-catjson`, from `d89f8a31a`, 2026-12-09)
+
+DECISIONS "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)". The brief spoke of 24
+keys; beta.rs held four. EN/OWN (English and the Dashboard's own spelling, laid into the bridge's `strings` by
+`lay_in`): `reason.channel_not_taken`, `selfcheck.unknown_label`, `selfcheck.unknown_label.pointer`. TRANSLATED:
+`power.unavailable.no_power_action`, which the Python catalogs already had and the Rust copies lacked.
+
+### What moved where
+
+* Every language's catalog, `src/codex_auto_resume/locales` and `rust/crates/car-words/locales`, in the same place and
+  words: `reason.channel_not_taken` after `reason.usage_limit`; the two `selfcheck.unknown_label*` after
+  `selfcheck.unpaired_after_update`; the power line after
+  `power.unavailable.privilege` (as Python had it). `build/l10n/*.basis.json` marks the three in 21 locales.
+* `beta.rs` keeps only `label_text` (the unknown-label line), read through `l10n::text`; its module doc says an
+  untranslated key falls back to English. `interface::catalog` is `l10n::catalog` and nothing else; `lay_in` is gone.
+* No key belongs to the advanced catalog: core reads all four (car-words, car-control, car-surface, the advanced
+  pointer). The advanced `page.timeline.channel_not_taken` was already core's sentence; test_gui_timeline_reason now
+  holds that in every language.
+* b3w's mechanism, extended rather than doubled: `gen_catalogs.MOVED` (in `AMENDED`), `nu13.MOVED` (explain counts
+  `moved_words`, settle judges them under `<label> [catjson]`), intended.json `catjson-moved-words-*` (13 entries), and
+  `tests/tag_amendments.json` decision `catjson` for `tests/golden/bridge/strings.json` (regenerated, +3 keys).
+
+### Proof that no shown word changed
+
+`examples/words_table.rs` + `tests/rustdiff/words_table.py` dump every word car-words shows (every key through
+`l10n::text`, the bridge's `strings`, the unknown-label lines) before and after. 22 locales: text 1362/1362 the same,
+label 4/4 the same, strings 1359 -> 1362 - the three EN/OWN keys, which the Dashboard's strings now carry from the
+catalog with the words `lay_in` gave them (the intended difference). `tests/test_catalog_copies.py` holds both catalogs
+equal in keys, order and text, both ways (the nopy first-run hint the one exception).
+
+### Reds found on the way (red before this seat)
+
+* diffs_auditleft O4WordsDiff, 22 locales: NU13's keys were never taken out; it now uses nu13 and settles, with the
+  entry `NU13-meaning-compatible-auditleft-the-strings-answer-in-every-language`.
+* PanelDiff (16): the reference's panel.css/panel.js comments carry the tag-era words maintainerword rewrote;
+  `maintainerword.approve` reads the reference side through them.
+
+### Runs
+
+Language set (typeface, language_faces, l10n, locale, words_fit, pyword_scan, catalog_copies, glyph_coverage,
+unread_keys_removed): 122 OK, none red, no word fixed. test_gui_power_turned_off 6, test_gui_timeline_reason 8 (both
+under gui_lock), test_tag_amendments + test_wire_goldens 31, advanced korean_words + registry 67: OK. rustdiff
+intended/leaves_words/auditleft/engine_channel 14 OK, 0 DIFFER; gen_catalogs and gen_vocab `--check` 0.
+
+Cargo, both workspaces under the seat's CAR_NO_REAL_* guards: fmt 0 and build 0 in each; test 1053 passed, 15 failed,
+6 ignored, none in a crate this branch touched (car-words 11+3 OK). Eleven are the guards' own refusals (car-platform
+registry_override, toast_guard, credman, detached, inherit x2, listed x2; car-control launch_detached x2 and
+twin_start_route; car-watcher api's refused start), and three are the base's: car-harness ratchet (car-bin/car-codex
+TypeError and Py<, car-platform/car-store/car-watcher unsafe, car-adv Raised past the baseline), car-platform golden
+`only_the_starter_makes_a_command` (car-host abi.rs), car-adv nu11p_mqr (measure_try_tests.rs names Mqr outside the
+allowed list).
+
+### Left (for the main session)
+
+* `F4-settings-nested-too-deep-bridge` (diffs_bridge_commands DamagedDiff.test_settings_files, "nested 100000:
+  stream") records a DIFFER: its rust digest was set at `6851269c9`, before the NU13, nopy and dev merges, and taking
+  out this seat's words, NU13's and nopy's does not give it back - stale at the base already, left untouched.
+* A full non-record run of the diffs_bridge* families and PanelDiff after the entries, the whole suites and the GUI set.
+* The base's three cargo reds above (ratchet baseline, car-host abi.rs's start, nu11p_mqr's allowed list) - not this seat's.
+
+## Seat b3fix: dev CI's reds on the beta.3 tip (branch `car-v0627-b3fix`, from dev `f3ad1dbe0`, 2026-12-09)
+
+rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red, each fixed at its cause.
+
+* car-adv `tests/d15_account.rs` (two Read usage tests, `left: ""`) and `tests/d15_request.rs`'s
+  `a_read_usage_whose_start_panics_is_unknown` (never reached on CI: cargo stopped at the first red binary). Neither
+  d15e's guard nor acctmask's change: the tests read `reading_of(&base)`, the scratch folder as `temp_dir()` spells it,
+  while the job keys `_READING` by `runtime.paths.home`, which `Paths::new` resolves (`Path.resolve()`). The runner's
+  TEMP spells the runner's home folder by its 8.3 name (`RUNNER~1`, as above), so the two keys differ there and nowhere here. The tests now read under the runtime's
+  own home. Reproduced and proved here with TMP/TEMP set to an 8.3 spelling of a scratch folder: 2 red before, 19 green
+  after (d15_account 9, d15_request 10).
+* cargo-deny `error[yanked]`: serde, serde_core and serde_derive 1.0.229 were yanked on crates.io after beta.2.
+  `cargo update -p serde` in each workspace moved all three to 1.0.230 (no manifest pins a serde version; no other
+  file names 1.0.229). `cargo deny --locked check` (0.22.0, rust.yml's line and version): advisories, bans, licenses,
+  sources ok in both workspaces; `rust/tools/check_groundwork.py` OK.
+* test_neutral_plug ScenarioListTests: `tests/test_rustdiff_soak.py` gained the word codexsim in seat soakmem's
+  read-only-open test (4724b99db), in a comment alone; the module builds no engine. First listed in NOT_SCENARIOS
+  (2751c2425), but `tests/neutral.py` is a tag file frozen by `tests/tag_amendments.json` (class H, maintainerword), so
+  that would have needed a new amendment decision: the listing is taken back and the comment names "the Codex
+  simulator" instead. MODULES and NOT_SCENARIOS stay as they were. test_neutral_plug.ScenarioListTests,
+  test_released_calls, test_tag_amendments, test_rustdiff_soak's read-only test: OK.
+* test_gui_v066_dialog DialogTests setUpClass ("Parameter count mismatch", window lanes): the probe took the first
+  method reflection lists named `Dialog`; SettingsForm has three overloads (3, 4, 5 arguments) and `GetMethods` keeps no
+  declaration order. Proved by compiling each beta.3 merge's window here and listing the overloads (no window made):
+  beta.2 (4f3b50e71) lists Dialog(3) first; from b3w's merge (119b72973, whose only gui change is 2918e50f7, the
+  Compatibility card's Worked here and Send route lines in DashboardCompat.cs) Dialog(5) comes first. Not sk1, not
+  acctmask; the product is right. The probe picks Dialog by its three parameters (86117fb12); the tag file's
+  amendment entry names the new decision `dialog-overload` (for the maintainer's look, as rtl-wrap was), every
+  assertion kept. The module is never run here (it hangs on this PC; CI judges it); test_tag_amendments OK.
+* test_window_core `test_the_wire_the_window_reads_is_untouched`: `tests/test_consumer_fields.py` changed in seat
+  nusurf's 8c5539850 (NU13's `local` and NU11's `checks.protocol_queue_add_method` placed in KNOWN_DRIFT: the Rust
+  core's view carries them, the tag's goldens do not; tag_amendments class S, repository-shape) and maintword's
+  d0da80e95. The second half, hidden behind the first on CI, was red too: `tests/golden/bridge/strings.json` gained
+  nusurf's eight words and the longer Compatible meaning (6de56802b, beta-features) and catjson's three (44fa089e3).
+  Both are deliberate and on the amendment list; following the test's own rule (f83de8fea), its bases move to
+  109b2b939 and 44fa089e3 with the reasons in its comment. SourceTests: 10 OK.
+* test_advanced_measured `test_the_table_is_what_the_records_settle` (`'m2b-try' is not a valid Measurement`, every
+  advanced lane and rust-proxy part 1): b3int brought the live record `docs/evidence/live/measurement-m2b-try.json`
+  (L1-L3, completed fail on codex-cli 0.174.0-alpha.17). By seat GF5's design a try is never a row of the table
+  (`measured_gen.rs` gets no m2b-try row; car-adv's `Measurement` has `M2bTry` for the probe alone) and the probe
+  itself writes its record there (`evidence.rs`, `measurement-{step}.json`), so the record keeps its place and the
+  tag's table test leaves TRIES out by step, holding that no try is a member of the table's Measurement (29210c8bb);
+  amendment decision `try-records` (206975c0e, for the maintainer's look). Advanced test_advanced_measured: 9 OK.
+* test_advanced_page_account_meters `test_every_word_is_a_page_key_in_every_catalog` (every advanced lane, rust-proxy
+  part 4): every catalog has `page.option.full_email_note` (22 of 22); what lacked it is the frozen Python
+  `statement.PAGE_KEYS`. Seat acctmask counted the key in test_advanced_page_accounts (86d9012f2) and missed this
+  module, which reads AdvancedAccounts.cs too: the same one-key allowance (894125ff7), decision beta-features
+  (d376c2a50). test_advanced_page_account_meters + test_tag_amendments: 27 OK.
+* test_rust_release BudgetTests (10240703 > 9.7 MiB, package job and two rust-core parts): the standard binaries with
+  car-legacy and the link program. Weighed here, both release builds as rust_release builds them (the beta.2 tree
+  exported to a folder of its own, `--offline`): 10179333 bytes at 257ff2476, 10252710 at the tip. The core +31853,
+  car_core.dll +40363, the setup program +1153; car-legacy and the link program unchanged. The standard crates' new
+  non-test source since beta.2 by merge: cpint 2197 net lines, b3w's wave A-C 1981 (NU11's second route compiled off,
+  NU12a, NU13), soakmem 510 (its probe compiled out), d15c 279, heldfix 118, a1b17 91, auditfix 73 (not weighed one by
+  one). The file's own margin rule, as Integration b2 raised the advanced figure: 9.778 + 0.03, the next 0.1 above:
+  `standard_binaries_mib` 9.9, the reason in its `about` (5e3581096).
+* rust-proxy parts 1, 3 and 4 ("GREEN 54 of 55"): part 1's file is test_advanced_measured and part 4's
+  test_advanced_page_account_meters (both fixed above). Part 3's is a red not in the brief:
+  test_advanced_account_meters CandidateTests.test_the_next_candidate_is_the_one_choose_picks differs - on Rust the
+  candidate reads `th...@e...` where the tag asks account.mask's `t...@e...` (two@ and three@example.com collide; the id
+  and state equal). #74's intended difference, which acctmask recorded for the rustdiff families but not for the
+  proxy: `advproxy/ledger.py` RUN_INTENDED names it under `acctmask-saved-accounts-told-apart`. `ledger.py --run` of the
+  three files here (release advserve, bundled 3.14.10): GREEN 3 of 3 (the meters file "intended"); before: 2 of 3.
+  test_rust_lanes, test_rustdiff_advproxy_lane, test_rustdiff_advproxy_retired, test_rust_ci_deal: 72 OK.
+* The budget test's second assertion, never reached on CI behind the first, fails too once the first passes: the
+  advanced binaries weigh 6.6556 MiB over the standard ones at the tip (6978908 bytes; 6.4146 at beta.2, both built
+  here). The advanced core +159662 packed bytes, its car_core.dll +165259 (the standard growth included). car-adv's new
+  non-test source since beta.2 by merge: auditfix 2152, b3w 466, d15e/d15f/acctmask 381, d15b 183, mqrfix 177, d15a
+  122, goalback 37. Same rule: 6.6556 + 0.05, the next 0.1 above: `advanced_binaries_extra_mib` 6.8. BudgetTests with
+  both workspaces built: 2 OK.
+* test_rustdiff_soak SelfCheckTests (exit 1, two rust-core lanes): soakmem's parity rule (6525b3267, the maintainer's)
+  makes a Rust run with no v0.6.26 run beside it "not judged", never passed; the five-minute self-check still asked
+  for a passed verdict, and every event was answered on CI (7 of 7). Tried first: `--paired`. Here it failed twice
+  over: the memory (Rust rose 1.16 MiB over the five minutes, CI 1.3, v0.6.26 0.01; allowed 1.01) and two of seven
+  events unanswered with two worlds on one PC (soakmem's own finding). Five minutes is the watcher's warm-up; parity is
+  the 24-hour soak's verdict (gate check 6). So the self-check holds every other part of the verdict (no crash, every
+  event answered, no second send, the stop, the content-free report) and that the memory is "not judged" for exactly
+  that reason, the exit code following the verdict. test_rustdiff_soak with a release core built here: 53 OK (the
+  self-check ran and passed). For the main session: whether the 1.2 MiB warm-up rise is
+  worth a look before the 24-hour pair.

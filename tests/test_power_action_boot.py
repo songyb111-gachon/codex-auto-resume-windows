@@ -1,6 +1,6 @@
 """The power action counts only what Windows' current start can still run (v0.6.20 final).
 
-Measured 2026-11-01 on the owner's PC: two conversations whose latest turn still said inProgress, begun 18 and 30 days
+Measured 2026-11-01 on the maintainer's PC: two conversations whose latest turn still said inProgress, begun 18 and 30 days
 before (a crash's leftovers; nothing ran), and two items in Codex's queue, made 6 and 36 days before, held the power
 action - and the account switch's restart, which asks the same - for good. LocalSource.activity now reads with the boot
 time the watcher's heartbeat records: a latest turn that began before it says inProgress for good, by the rule a cut-off

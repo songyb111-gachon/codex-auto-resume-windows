@@ -1,10 +1,16 @@
-//! Seat O3: every probe's prerequisites, row family by row family (the owner's audit answer O3; audit0 wrote the
+//! Seat O3: every probe's prerequisites, row family by row family (the maintainer's audit answer O3; audit0 wrote the
 //! table and its first rows). For each measurement: a blocked record the probe's asking branch writes is completed with
 //! a PASS (taken), then each observation it must hold is made to contradict a pass - changed, or left out - and the PASS
 //! is refused with `PASS_CONTRADICTED`, the file byte for byte as it was, while a FAIL is taken; `outcome` of the
 //! contradicted completion settles nothing, of the allowed one the pass.
 
 use super::*;
+
+#[path = "evidence_o3_accounts.rs"]
+mod accounts;
+
+#[path = "evidence_o3_held.rs"]
+mod held;
 
 const CODEX: &str = "0.155.0";
 
@@ -357,130 +363,38 @@ fn m6b_is_the_persons_alone() {
     );
 }
 
-// ------------------------------------------------------------------------------------------------ measure_held.rs
+// ------------------------------------------------------------------------------------------------ measure_route.rs
+/// MQR (seat nu11p): the schema listing the route and each of R1, R2 and R3 holding; R4 (the refused add) is no row.
 #[test]
-fn held_rows() {
+fn mqr_rows() {
     rows(
-        "m4",
-        Measurement::M4,
-        r#"{"holders_read": true, "held_before": false, "plugin_stop_hooks": 1, "plugin_stop_hooks_trusted": 1,
-            "turn_started": true, "turn_status": "failed", "stop_hook_started": 1, "stop_hook_completed": 1,
-            "stop_hook_status": "completed", "hook_noted": true, "history_status_when_hook_ran": "failed",
-            "thread_given": true}"#,
+        "mqr",
+        Measurement::Mqr,
+        r#"{"schema_ok": true, "r1_ok": true, "r2_ok": true, "r3_ok": true, "ran_step": 3,
+            "refusal_code": -32600, "error_row_holds": true, "thread_given": true}"#,
         &[
-            ("holders_read", Some("false")),
-            ("held_before", Some("true")),
-            ("plugin_stop_hooks_trusted", Some("0")),
-            ("turn_status", Some(r#""completed""#)),
-            ("turn_status", Some(r#""none""#)),
-            ("hook_noted", Some("false")),
-            ("history_status_when_hook_ran", Some(r#""inProgress""#)),
+            ("schema_ok", Some("false")),
+            ("schema_ok", None),
+            ("r1_ok", Some("false")),
+            ("r1_ok", None),
+            ("r2_ok", Some("false")),
+            ("r3_ok", Some("false")),
+            ("r3_ok", None),
         ],
     );
-    rows(
-        "mqo",
-        Measurement::Mqo,
-        r#"{"holders_read": true, "held_before": false, "holders": 0, "add_accepted": true,
-            "queued_while_not_held": true, "taken": true, "taken_seconds": "under_60s",
-            "client_id_on_user_item": false, "thread_given": true}"#,
-        &[
-            ("holders_read", Some("false")),
-            ("held_before", Some("true")),
-            ("add_accepted", Some("false")),
-            ("queued_while_not_held", Some("false")),
-            ("taken", Some("false")),
-            ("taken", None),
-        ],
-    );
-    rows(
-        "mqg",
-        Measurement::Mqg,
-        r#"{"holders_read": true, "held_before": false, "goal_found": true, "goal_set_active": true,
-            "add_accepted": true, "queued_while_not_held": true, "taken": true, "turns_after_open": 0,
-            "client_id_on_user_item": false, "goal_active_after": false, "thread_given": true}"#,
-        &[
-            ("held_before", Some("true")),
-            ("goal_found", Some("false")),
-            ("goal_set_active", Some("false")),
-            ("add_accepted", Some("false")),
-            ("queued_while_not_held", Some("false")),
-            ("taken", Some("false")),
-        ],
-    );
-    // The shipped PASS found one client id elsewhere in the history: only the queues say where an item went.
-    rows(
-        "mqp",
-        Measurement::Mqp,
-        r#"{"conversations": 2, "held_before": 0, "accepted": 2, "queued_in_own": 2, "queued_elsewhere": 0,
-            "taken": 2, "found_in_own": 2, "found_elsewhere": 1, "thread_given": true}"#,
-        &[
-            ("conversations", Some("1")),
-            ("held_before", Some("1")),
-            ("accepted", Some("1")),
-            ("queued_in_own", Some("1")),
-            ("queued_elsewhere", Some("1")),
-            ("taken", Some("1")),
-            ("taken", Some("3")),
-            ("held_before", None),
-        ],
-    );
-    rows(
-        "mc1",
-        Measurement::Mc1,
-        r#"{"add_accepted": true, "taken": true, "taken_seconds": "under_10s", "turn_started": true,
-            "client_id_on_user_item": false, "thread_given": true}"#,
-        &[
-            ("add_accepted", Some("false")),
-            ("taken", Some("false")),
-            ("turn_started", Some("false")),
-        ],
-    );
-    // Held by a process core's check does not find to be the app: still the person's to look at.
-    rows(
-        "mopen",
-        Measurement::Mopen,
-        r#"{"holders_read": true, "held_before": false, "codex_running": false, "link_opened": true,
-            "loaded_by_app": false, "holders": 1, "loaded_seconds": "s10_to_20", "thread_given": true}"#,
-        &[
-            ("holders_read", Some("false")),
-            ("held_before", Some("true")),
-            ("link_opened", Some("false")),
-            ("holders", Some("0")),
-        ],
-    );
-    for (name, measurement) in [
-        ("msteer", Measurement::Msteer),
-        ("msteer2", Measurement::Msteer2),
+    // R4 decides only design 1.3's error row: whatever it saw, a person's PASS is not contradicted by it.
+    let here = folder("mqr-r4");
+    for observed in [
+        r#"{"schema_ok": true, "r1_ok": true, "r2_ok": true, "r3_ok": true, "refusal_code": -32000, "error_row_holds": false}"#,
+        r#"{"schema_ok": true, "r1_ok": true, "r2_ok": true, "r3_ok": true, "queued_after_refusal": true, "error_row_holds": false}"#,
     ] {
-        rows(
-            name,
-            measurement,
-            r#"{"history_read": true, "turn_in_progress": true, "steer_calls": 1, "held_by_app": true, "holders": 1,
-                "steer_accepted": true, "answer_uncertain": false, "app_refused": false,
-                "client_id_on_user_item": false, "latest_turn_unchanged": false, "thread_given": true}"#,
-            &[
-                ("history_read", Some("false")),
-                ("turn_in_progress", Some("false")),
-                ("steer_calls", Some("0")),
-                ("steer_accepted", Some("false")),
-            ],
-        );
-        // The answer did not come: the person looks whether the line showed.
-        rows(
-            &format!("{name}-uncertain"),
-            measurement,
-            r#"{"history_read": true, "turn_in_progress": true, "steer_calls": 1, "steer_accepted": false,
-                "answer_uncertain": true, "app_refused": false, "thread_given": true}"#,
-            &[("answer_uncertain", Some("false")), ("steer_calls", None)],
+        seed(&here, Measurement::Mqr, &parse(observed));
+        assert!(
+            finish(&here, Measurement::Mqr, Verdict::Pass).is_ok(),
+            "{observed}"
         );
     }
-    rows(
-        "msteer2-refused",
-        Measurement::Msteer2,
-        r#"{"history_read": true, "turn_in_progress": true, "steer_calls": 1, "steer_accepted": true,
-            "answer_uncertain": false, "app_refused": false, "thread_given": true}"#,
-        &[("app_refused", Some("true"))],
-    );
+    let _ = std::fs::remove_dir_all(&here);
 }
 
 // ------------------------------------------------------------------------------------------------ measure_history.rs
@@ -705,105 +619,6 @@ fn scratch_rows() {
     );
 }
 
-// ------------------------------------------------------------------------------------------------ measure_accounts.rs
-#[test]
-fn accounts_rows() {
-    rows(
-        "mal",
-        Measurement::Mal,
-        r#"{"account_read": true, "signed_in_before": true, "plan_before": "plus", "signed_out_seen": true,
-            "signed_in_again_seen": true, "plan_after": "plus", "fresh_session_each_read": true, "reads": 34,
-            "reads_failed": 1, "thread_given": false}"#,
-        &[
-            ("account_read", Some("false")),
-            ("signed_in_before", Some("false")),
-            ("signed_out_seen", Some("false")),
-            ("signed_in_again_seen", Some("false")),
-        ],
-    );
-    rows(
-        "malr",
-        Measurement::Malr,
-        r#"{"account_read": true, "signed_in_before": true, "plan_before": "plus", "signed_out_seen": true,
-            "signed_in_again_seen": true, "plan_after": "plus", "fresh_session_each_read": true, "reads": 15,
-            "reads_failed": 0, "busy_turn_running": false, "busy_queued": false, "busy_unknown": false,
-            "restart_outcome": "restarted_signed_out", "codex_ended_by": "ended", "signed_in_after_restart": false,
-            "plan_after_restart": null, "thread_given": false}"#,
-        &[
-            ("signed_in_again_seen", Some("false")),
-            ("busy_turn_running", Some("true")),
-            ("busy_queued", Some("true")),
-            ("busy_unknown", Some("true")),
-            ("busy_unknown", Some("null")),
-            ("restart_outcome", Some(r#""not_running""#)),
-            ("restart_outcome", Some("null")),
-            ("signed_out_seen", None),
-        ],
-    );
-    rows(
-        "mprofile",
-        Measurement::Mprofile,
-        r#"{"profile_given": true, "added_by_login": null, "account_read": true, "own_account": true,
-            "usage_read": true, "real_file_unchanged": null, "app_unchanged": true, "real_still_signed_in": null,
-            "store_word": null, "thread_given": false}"#,
-        &[
-            ("store_word", Some(r#""not_file""#)),
-            ("profile_given", Some("null")),
-            ("app_unchanged", Some("null")),
-            ("real_file_unchanged", Some("false")),
-            ("real_still_signed_in", Some("false")),
-            ("account_read", Some("false")),
-            ("own_account", Some("false")),
-            ("usage_read", Some("null")),
-        ],
-    );
-    rows(
-        "mauto",
-        Measurement::Mauto,
-        r#"{"official": null, "engine_accepted": true, "schema_answered": true, "experimental_taken": true,
-            "schema_written": true, "schema_whole": true, "features_answered": true, "scratch_home_files": 3,
-            "thread_given": false}"#,
-        &[
-            ("engine_accepted", Some("null")),
-            ("experimental_taken", Some("false")),
-            ("schema_whole", Some("false")),
-            ("features_answered", Some("false")),
-        ],
-    );
-    rows(
-        "mswap",
-        Measurement::Mswap,
-        r#"{"profiles_given": true, "app_was_running": true, "swapped": true, "signed_in_as_target": true,
-            "swapped_back": true, "signed_in_as_first": true, "first_usage_read": true, "target_usage_read": true,
-            "other_engine_alive": false, "other_engine_alive_open": false, "looked": true, "store_word": "usable",
-            "thread_given": false}"#,
-        &[
-            ("store_word", Some(r#""unreadable""#)),
-            ("profiles_given", Some("false")),
-            ("swapped", Some("null")),
-            ("signed_in_as_target", Some("false")),
-            ("signed_in_as_first", Some("false")),
-            ("first_usage_read", Some("false")),
-            ("swapped_back", Some("false")),
-            ("swapped_back", Some("null")),
-            ("looked", Some("null")),
-        ],
-    );
-    // Where neither sign-in could be told, the person is still asked: no switch back is wanted of the probe.
-    rows(
-        "mswap-untold",
-        Measurement::Mswap,
-        r#"{"profiles_given": true, "app_was_running": true, "swapped": true, "signed_in_as_target": null,
-            "swapped_back": null, "signed_in_as_first": null, "first_usage_read": null, "target_usage_read": null,
-            "other_engine_alive": null, "other_engine_alive_open": null, "looked": true, "store_word": null,
-            "thread_given": false}"#,
-        &[
-            ("looked", Some("false")),
-            ("signed_in_as_target", Some("false")),
-        ],
-    );
-}
-
 // ------------------------------------------------------------------------------------------------ the table as a whole
 /// Every field a row names, and every field a want names beside it.
 fn named(measurement: Measurement) -> Vec<&'static str> {
@@ -842,7 +657,10 @@ fn every_field_a_row_names_is_one_its_probe_writes() {
         include_str!("measure_looks.rs"),
         include_str!("measure_stage4.rs"),
         include_str!("measure_held.rs"),
+        include_str!("measure_route.rs"),
+        include_str!("measure_route_refusals.rs"),
         include_str!("measure_history.rs"),
+        include_str!("measure_history_tokens.rs"),
         include_str!("measure_scratch.rs"),
         include_str!("measure_accounts.rs"),
     ]

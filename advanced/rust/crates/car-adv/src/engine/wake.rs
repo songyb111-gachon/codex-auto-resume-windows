@@ -14,6 +14,7 @@
 use std::sync::{Arc, Mutex};
 
 use car_config::Paths;
+use car_machine::caught::catch;
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states::WAITING as CORE_WAITING;
 use car_policy::plug::{Errand, Guards, HookFailed, View};
@@ -170,13 +171,18 @@ impl WakeForReset {
     /// The errand's run: `learn_poll`, `earliest` (what cannot be read wakes nothing), `apply`.
     pub fn run(&self, view: &dyn View) -> Answer<()> {
         self.learn_poll(view);
-        let due = self.earliest(view).ok().flatten();
+        // `except Exception: due = None` - a panic too (D15).
+        let due = catch(|| self.earliest(view))
+            .ok()
+            .and_then(Result::ok)
+            .flatten();
         self.apply(due)
     }
 
     /// `learn_poll(view)`: STALE, or two of the watcher's tick intervals and a look where those are longer.
     pub fn learn_poll(&self, view: &dyn View) {
-        let poll = match view.settings() {
+        // `except Exception: poll = None` - a view that panicked too (D15).
+        let poll = match catch(|| view.settings()).unwrap_or(Ok(Value::Null)) {
             Ok(settings) if !sql::truthy(&settings) => Value::Null,
             Ok(settings @ Value::Object(_)) => field(&settings, "poll_seconds").clone(),
             // `.get` of a value that is not a dict raises: caught.
@@ -249,36 +255,41 @@ impl WakeForReset {
     fn anchor_found(&self, bound: &Bound, now: f64) -> Option<(f64, Value)> {
         let anchor = word(ANCHOR);
         let stamp = |key: OptionKey| word(key.as_str());
-        let first = bound.with(|scoped| -> Result<Option<Value>, Raised> {
-            if !scoped.armed(&anchor) {
-                return Ok(None);
-            }
-            let read = |key: OptionKey| {
-                scoped
-                    .stamped_of(&anchor, &stamp(key))
-                    .map_err(|error| super::supervise::raised(&error))
-            };
-            let options = scoped
-                .options_of(&anchor)
-                .map_err(|error| super::supervise::raised(&error))?;
-            let next = super::anchor::next_due(
-                &Value::Object(options),
-                now,
-                &read(OptionKey::AnchorSlotDone)?,
-                &read(OptionKey::AnchorSeenReset)?,
-                &read(OptionKey::AnchorResetDone)?,
-                &car_platform::localclock::Crt,
-            )
-            .map_err(Raised::new)?;
-            Ok(Some(next.map_or(Value::Null, |at| Value::Int(at.into()))))
-        })?;
+        // `try: ... except Exception: return None` - a panic too (D15).
+        let first = catch(|| {
+            bound.with(|scoped| -> Result<Option<Value>, Raised> {
+                if !scoped.armed(&anchor) {
+                    return Ok(None);
+                }
+                let read = |key: OptionKey| {
+                    scoped
+                        .stamped_of(&anchor, &stamp(key))
+                        .map_err(|error| super::supervise::raised(&error))
+                };
+                let options = scoped
+                    .options_of(&anchor)
+                    .map_err(|error| super::supervise::raised(&error))?;
+                let next = super::anchor::next_due(
+                    &Value::Object(options),
+                    now,
+                    &read(OptionKey::AnchorSlotDone)?,
+                    &read(OptionKey::AnchorSeenReset)?,
+                    &read(OptionKey::AnchorResetDone)?,
+                    &car_platform::localclock::Crt,
+                )
+                .map_err(Raised::new)?;
+                Ok(Some(next.map_or(Value::Null, |at| Value::Int(at.into()))))
+            })
+        })
+        .ok()??;
         let Ok(Some(first)) = first else {
             return None;
         };
         let mut found = vec![first];
-        if let Some(Ok(next)) =
+        // `try: ... except Exception: pass`.
+        if let Ok(Some(Ok(next))) = catch(|| {
             bound.with(|scoped| scoped.stamped_of(&anchor, &stamp(OptionKey::AnchorNextLook)))
-        {
+        }) {
             found.push(next);
         }
         found
@@ -400,12 +411,20 @@ impl WakeForReset {
         }
         let looking = self.clone();
         let target: Box<dyn FnOnce() + Send> = Box::new(move || {
-            // A look that raised ends the thread where it stood, as the reference's uncaught raise does.
-            while matches!(looking.look(), Ok(true)) {
-                std::thread::sleep(std::time::Duration::from_secs_f64(WATCH_EVERY));
+            // A look that raised ends the thread where it stood, as the reference's uncaught raise does. A look that
+            // panicked ends it too, and lets go of the watch so the next tick starts one again (D15-PANIC-PLAN 3.2):
+            // the timer it holds is still set, moved or cancelled at every tick.
+            let looked = catch(|| {
+                while matches!(looking.look(), Ok(true)) {
+                    std::thread::sleep(std::time::Duration::from_secs_f64(WATCH_EVERY));
+                }
+            });
+            if looked.is_err() {
+                lock(&looking.inner.watch).watching = false;
             }
         });
-        if (self.inner.start)(target).is_err() {
+        // `except Exception: watching = False` - a start that panicked too (D15).
+        if !matches!(catch(|| (self.inner.start)(target)), Ok(Ok(()))) {
             lock(&self.inner.watch).watching = false;
         }
     }
@@ -422,24 +441,27 @@ impl WakeForReset {
             (watch.ticked, watch.stale)
         };
         let bound = lock(&self.inner.bound).clone();
-        let looked = bound.as_ref().and_then(|bound| {
-            bound.with(|scoped| -> Option<(bool, bool)> {
-                let capability = word(CAPABILITY);
-                let standing = scoped.armed(&capability) && scoped.stored_on().ok()?;
-                let now = scoped.now();
-                let fresh =
-                    ticked.is_some_and(|ticked| 0.0 <= now - ticked && now - ticked < stale);
-                Some((standing, fresh))
+        // `except Exception: standing = fresh = False` - a panic too (D15).
+        let looked = catch(|| {
+            bound.as_ref().and_then(|bound| {
+                bound.with(|scoped| -> Option<(bool, bool)> {
+                    let capability = word(CAPABILITY);
+                    let standing = scoped.armed(&capability) && scoped.stored_on().ok()?;
+                    let now = scoped.now();
+                    let fresh =
+                        ticked.is_some_and(|ticked| 0.0 <= now - ticked && now - ticked < stale);
+                    Some((standing, fresh))
+                })
             })
         });
-        let (standing, fresh) = looked.flatten().unwrap_or((false, false));
+        let (standing, fresh) = looked.ok().flatten().flatten().unwrap_or((false, false));
         if standing && fresh {
             return Ok(true);
         }
         self.with_timer(|timer| timer.cancel())?;
         if let Some(bound) = bound {
-            // Counted only while on.
-            let _ = self.count(&bound, "cancelled");
+            // Counted only while on (`except Exception: pass`, a panic too).
+            let _ = catch(|| self.count(&bound, "cancelled"));
         }
         lock(&self.inner.watch).watching = false;
         Ok(false)

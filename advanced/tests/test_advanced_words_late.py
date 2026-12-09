@@ -2,7 +2,7 @@
 """The edition's own Pending buttons are said again when the bridge's words come (v0.6.19's live acceptance).
 
 Pending can be built before the words arrive; Schedule..., Edit..., Go on and Cancel were then made in English and never
-said again, so the Korean Dashboard showed "Schedule..." (the owner: "왜 스케쥴이라고 뜨지, 영어로?"). The page tests
+said again, so the Korean Dashboard showed "Schedule..." (the maintainer: "왜 스케쥴이라고 뜨지, 영어로?"). The page tests
 adopt the words before Pending is built, so this holds the wiring itself: adopting the words rewords the four buttons.
 """
 from __future__ import annotations

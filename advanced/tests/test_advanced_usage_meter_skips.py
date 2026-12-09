@@ -1,6 +1,6 @@
-"""v0.6.26 third round O1 (the owner's logs): a usage meter look that does not read says why, in its journal.
+"""v0.6.26 third round O1 (the maintainer's logs): a usage meter look that does not read says why, in its journal.
 
-From 2026-11-20 18:12 the owner's meter read nothing for 45 hours with the Codex app running at four sittings, and left
+From 2026-11-20 18:12 the maintainer's meter read nothing for 45 hours with the Codex app running at four sittings, and left
 no trace: `look` returned before reading wherever `_running()` was false, journalling nothing, so a meter that never read
 looked like a meter with nothing to do. Now each look that does not read journals why - app_closed, unmatched (the app
 runs, and no Codex server of the engine the watcher drives was paired with it) or no_engine (no backend for that engine)
@@ -61,7 +61,7 @@ class SkipTests(unittest.TestCase):
                     self.meter.look()
 
     def test_the_app_running_unpaired_is_said_once(self):
-        """Fails with the old look: nothing journalled at all (the owner's 45 hours)."""
+        """Fails with the old look: nothing journalled at all (the maintainer's 45 hours)."""
         self.looks(Backend(None, "unmatched"), times=3)
         self.assertEqual(self.scoped.counted, ["unmatched"])
 

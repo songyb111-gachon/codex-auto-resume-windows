@@ -1,6 +1,6 @@
 """window_anchor: a passing failure does not use the occasion up (v0.6.23).
 
-On the owner's PC a usage read that failed once (2026-11-07 01:05:15, `anchor.skip_unreadable`) stamped the reset it was
+On the maintainer's PC a usage read that failed once (2026-11-07 01:05:15, `anchor.skip_unreadable`) stamped the reset it was
 acting on as handled. An idle window teaches no new reset, so with no time picked nothing started again for 29 hours,
 until someone used Codex. A passing failure now leaves the occasion open: looked at again every RETRY_EVERY, for a time
 picked within SLOT_GRACE, for a reset seen five hours after it. The span's end is its one journal line.
@@ -34,7 +34,7 @@ class RetryCase(AnchorCase):
         self.on(anchor_at_1=SEVEN, anchor_after_reset=2)
 
     def reset(self):
-        """No time picked and a reset seen a minute and more ago: the owner's case."""
+        """No time picked and a reset seen a minute and more ago: the maintainer's case."""
         self.on()
         self.seen = int(self.now) - anchor.AFTER_RESET - 5
         self.rt.state.stamp(CAP, OptionKey.ANCHOR_SEEN_RESET, self.seen)
@@ -55,7 +55,7 @@ class RetryCase(AnchorCase):
 
 class AFailedReadTests(RetryCase):
     def test_a_failed_read_stamps_nothing_and_journals_nothing(self):
-        """Fails with `_skip` stamping every reason: the owner's 01:05."""
+        """Fails with `_skip` stamping every reason: the maintainer's 01:05."""
         self.reset()
         self.world.broken = True
         self.look()
@@ -247,7 +247,7 @@ class HeldToTheWeeklyResetTests(RetryCase):
         self.world.reply = answered
 
     def test_a_reset_under_a_full_weekly_window_is_held_past_five_hours_and_starts_once_it_is_free(self):
-        """Fails with `weekly` ending the occasion at once: the chain's end the owner's first report asked about."""
+        """Fails with `weekly` ending the occasion at once: the chain's end the maintainer's first report asked about."""
         self.reset()
         self.full()
         self.look()

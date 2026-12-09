@@ -21,7 +21,7 @@ name: release
 # archives `build` produced, checks them again, attests them and publishes them.
 #
 # `test` was the suite in parts, one job each (2026-09-28): the suite took about 80 minutes as one
-# step of `build`, and `build` started only once every part had passed. From the v0.6.27 first beta (owner, 2026-12-04,
+# step of `build`, and `build` started only once every part had passed. From the v0.6.27 first beta (maintainer, 2026-12-04,
 # DECISIONS.md "첫베타") the release's tests are the Rust core's: `rust` calls rust.yml, the same jobs dev runs, and `test`
 # keeps, in two parts, only the files of the old release lane that no Rust job runs (rust/RELEASE-TESTS.md). `build`
 # starts only once both have passed; neither runs repository code with more than a read-only token.
@@ -47,9 +47,9 @@ name: release
 # (e)'s rebuild and (h); every published bootstrap is held to them by build/rust_legacy_bootstraps.py; both archives are
 # held to tests/data/rust_release_budget.json. The Python archive (make_release.py without --rust) is no longer built here.
 #
-# Every release of v0.6.27, the pre-releases too, is built and published here in the public repository (owner, 2026-12-01,
+# Every release of v0.6.27, the pre-releases too, is built and published here in the public repository (maintainer, 2026-12-01,
 # DECISIONS.md "v0.6.27's pre-releases go to the PUBLIC repository"), and its run runs every test job first, as
-# before. The file still runs in a private copy of the repository (owner, 2026-11-28, DECISIONS.md "Audit draft answers
+# before. The file still runs in a private copy of the repository (maintainer, 2026-11-28, DECISIONS.md "Audit draft answers
 # and the private release run"), where it builds and checks only: the Rust build, both archives and setup programs, the
 # edition audit, the size budget and the digests, without the Rust jobs and the rest of the suite. The repository is told the way the
 # attestation step tells it: github.event.repository.private, which is false here, so every guard below takes the public
@@ -99,7 +99,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The release's tests are the Rust core's (owner, 2026-12-04, DECISIONS.md "첫베타"): rust.yml's jobs, called here, so dev
+  # The release's tests are the Rust core's (maintainer, 2026-12-04, DECISIONS.md "첫베타"): rust.yml's jobs, called here, so dev
   # and the release run one definition of each check - cargo fmt, clippy, test and deny in both workspaces, the rebuild
   # without the advanced folder, the package proofs, and the suite on the Rust core in each edition's lane and through the
   # advanced proxy (rust/RELEASE-TESTS.md lists which file each runs). Until v0.6.27-alpha this job ran the Python suite

@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "A bővített funkciók főkönyve nem olvasható, így az útvonalak nem különböztethetők meg.",
   "page.report.refused.ledger_unreadable": "A bővített funkciók főkönyve nem olvasható, így az útvonalak nem különböztethetők meg.",
   "page.report.refused.login_invalid": "Ez nem GitHub-bejelentkezés.",
-  "page.report.refused.login_owner": "A projekt tulajdonosa a karbantartói eszközzel ad hozzá bizonyítékot, nem jelentésként.",
+  "page.report.refused.login_owner": "A projekt karbantartója a saját eszközével ad hozzá bizonyítékot, nem jelentésként.",
   "page.report.refused.login_reserved": "A Windows ezt a nevet egy eszköznek tartja fenn, így egyetlen mappa sem kaphatja meg.",
   "page.report.refused.no_engine_version": "Még nem ismert Codex-verzió: indítsa el a Codexet, és hagyja egyszer lefutni a figyelőt.",
   "page.report.refused.no_state": "Ezen a számítógépen még nincsenek helyreállítási rekordok.",
@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "Ez a funkció ki volt kapcsolva, amikor a figyelő elindult, ezért visszatért a mellékelt verzióhoz.",
   "page.confirm.python_use": "Letölti a Python {version} verziót a www.python.org címről, ellenőrzi, és újraindítja rajta a figyelőt? Ha a figyelő nem indul el rajta, magától visszatér.",
   "page.confirm.python_back": "Visszatér a programmal szállított Pythonhoz, és újraindítja rajta a figyelőt?",
-  "page.refused.python_busy": "Már dolgozik. Várja meg, amíg befejezi."
+  "page.refused.python_busy": "Már dolgozik. Várja meg, amíg befejezi.",
+  "page.option.full_email": "Teljes e-mail-címek megjelenítése",
+  "page.option.full_email_note": "Csak ennek a gépnek a Dashboardja mutatja őket. A jelentésekben és naplókban továbbra is rejtve maradnak."
 }

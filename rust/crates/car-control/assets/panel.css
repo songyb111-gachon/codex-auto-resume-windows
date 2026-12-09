@@ -124,13 +124,13 @@ button, select, input { font: inherit; }
 .aside-in { animation: aside-in 450ms var(--transition-ease); }
 @keyframes aside-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 .eyebrow { font-size: var(--type-small); color: var(--muted); }
-/* The edition after the version (v0.6.11; the owner's decision of 2026-10-02): quiet secondary text, a space after
-   the version and no separator, .5625 of its size - 9px beside 16, a pixel under the 10 of the mock he approved,
-   since he asked for it smaller again on 2026-10-15 - but never under those 9px, muted whichever edition it is, and
+/* The edition after the version (v0.6.11; the maintainer's decision of 2026-10-02): quiet secondary text, a space after
+   the version and no separator, .5625 of its size - 9px beside 16, a pixel under the 10 of the mock they approved,
+   since they asked for it smaller again on 2026-10-15 - but never under those 9px, muted whichever edition it is, and
    on the version's baseline. The window's VersionLabel takes the same two numbers (Soft.AsideShare, Soft.AsideLeast). */
 .edition { font-size: var(--type-edition); color: var(--muted); vertical-align: baseline; }
 .hero-state { display: flex; align-items: baseline; gap: 18px; padding-block: 8px 4px; padding-inline: 9px 0; position: relative; }
-/* v0.6.24 final (the owner, 2026-11-18, of the headers' lights: "정렬이 안 맞아보여"): the light is centred on the state
+/* v0.6.24 final (the maintainer, 2026-11-18, of the headers' lights: "정렬이 안 맞아보여"): the light is centred on the state
    word's x-height middle, not its line box, which put it 3.4 CSS px above. Its bottom edge stands on the word's baseline
    (the row aligns by baselines), and it moves down by half its height less half the word's x-height - `ex` in the word's
    own size, so the font says how tall its x is. */
@@ -665,7 +665,7 @@ details.inner > .fold-body > .setting { border-top: 1px solid var(--line); }
   .segment input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText;
                                   border-color: Highlight; box-shadow: none; }
 }
-/* v0.6.24 (owner, O11): Soft's corners as a superellipse where the engine draws `corner-shape`, the nearest it comes to
+/* v0.6.24 (maintainer, O11): Soft's corners as a superellipse where the engine draws `corner-shape`, the nearest it comes to
    the window's and the popup's squircle (brand/shape.py's CSS_CORNER), and plain border-radius everywhere else. Each
    role's radius is pointed at the one the superellipse takes (--squircle-*, brand.css_corner); a design with circular
    corners keeps its own radii, which its block declares above this one's reach, and says --corner-shape: round. The

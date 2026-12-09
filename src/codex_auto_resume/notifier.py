@@ -163,7 +163,7 @@ def _notice(kind, content, *, key, chip=None, chip_tone=None, line=None) -> Noti
 
 
 # ------------------------------------------------------------- a click on the notice itself
-# v0.6.16 (the owner: "팝업을 클릭하면 무언가가 이미 있나? 없다면 만들어줘"). Until then a click on a card's face only put it
+# v0.6.16 (the maintainer: "팝업을 클릭하면 무언가가 이미 있나? 없다면 만들어줘"). Until then a click on a card's face only put it
 # away, and a click on a toast's body did nothing of ours. Now both go where the notice is about, and click_uri below is
 # the one place that says where. Three destinations, the setting's values: the notice's own Dashboard page (the
 # default, and the only one while the in-app chat is off); the conversation's chat here (v0.6.19's in-app chat,
@@ -379,7 +379,7 @@ def build_cancelled(thread_id, stay=()) -> Notice:
 # The standard edition's buttons cancel one interruption or open one page of the Dashboard (A28). An edition may ask
 # that a notice about one conversation open Codex at it - the Codex app's own link to it (notify.codex_thread_uri), which
 # only shows a conversation - through what its plug adds to the icon's surface (runtime/app.py reads it); the standard
-# edition never asks, so its notices are exactly as before. Since v0.6.20 that is not a button of its own (the owner,
+# edition never asks, so its notices are exactly as before. Since v0.6.20 that is not a button of its own (the maintainer,
 # 2026-10-28: a white button under the text was awkward): the notice itself is the target - the card's face, the
 # toast's body - which is where a click on a notice has always gone (click_uri), now sent to Codex.
 def with_open_codex(notice, on=False):

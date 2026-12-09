@@ -276,18 +276,21 @@ pub fn sweep_soon<M: Machine + Send + 'static>(
 ) -> Option<std::thread::JoinHandle<()>> {
     // A deep stack (car_machine::stack, AUDIT-v0628 :195): the sweep reads the installation's files.
     car_machine::stack::try_spawn_deep("set-aside sweep", move || {
-        for delay in SWEEP_AFTER {
-            wait(delay);
-            // A sweep that raises (seat portfixc's RecursionError, Integration 16's merge) ends the sweep, as the
-            // reference's `except Exception: return` does; so does a look that leaves nothing set aside.
-            let looked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                sweep(&paths, None, &machine).is_err() || candidates(&paths.home).is_empty()
-            }));
-            match looked {
-                Ok(false) => {}
-                Ok(true) | Err(_) => return,
+        // D15: a wait that raises ends the thread, as it escaped the reference's thread; quietly, with no line.
+        crate::fail::quietly(|| {
+            for delay in SWEEP_AFTER {
+                wait(delay);
+                // A sweep that raises (seat portfixc's RecursionError, Integration 16's merge) ends the sweep, as the
+                // reference's `except Exception: return` does; so does a look that leaves nothing set aside.
+                let looked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    sweep(&paths, None, &machine).is_err() || candidates(&paths.home).is_empty()
+                }));
+                match looked {
+                    Ok(false) => {}
+                    Ok(true) | Err(_) => return,
+                }
             }
-        }
+        })
     })
     .ok()
 }
@@ -347,6 +350,20 @@ mod tests {
         assert!(old.exists(), "swept while an install runs");
         assert_eq!(waits(paths, Some(false)), vec![SWEEP_AFTER[0]]);
         assert!(!old.exists(), "the set-aside window is left");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// D15: a wait that panics ends the sweep's thread quietly: it joins clean, having looked at nothing.
+    #[test]
+    fn a_wait_that_panics_ends_the_sweep_quietly() {
+        let (home, paths) = owned_home("waitpanic");
+        let old = home.join("CodexAutoResumeSettings.exe.old-20261201010203");
+        std::fs::write(&old, b"old window").unwrap();
+        let ended = sweep_soon(paths, Gate(Some(false)), |_| panic!("OSError: the wait"))
+            .unwrap()
+            .join();
+        assert!(ended.is_ok(), "the wait's panic was not caught");
+        assert!(old.exists(), "swept after a wait that raised");
         let _ = std::fs::remove_dir_all(&home);
     }
 

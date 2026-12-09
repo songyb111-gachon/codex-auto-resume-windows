@@ -22,11 +22,11 @@
 //
 // Windows' round corner is kept - the region removed, the companion hidden, DWMWCP_ROUND - while the window is maximised
 // or arranged (snapped), in High Contrast, in a remote session, without desktop composition, on Windows 10 (square), and
-// whenever the switch is off: Brand.WindowSquircle, on from v0.6.24-beta at the owner's word (M-CORNER still runs on real
+// whenever the switch is off: Brand.WindowSquircle, on from v0.6.24-beta at the maintainer's word (M-CORNER still runs on real
 // screens before the final). With it
 // off, nothing here is made at all (ChromeHost.OwnCorner) and the window is exactly what it was.
 //
-// v0.6.24 final (the owner, 2026-11-20): the windows that ask are the Dashboard, the setup window and every dialog the
+// v0.6.24 final (the maintainer, 2026-11-20): the windows that ask are the Dashboard, the setup window and every dialog the
 // Dashboard opens (SoftDialog, as its title row is made) - the card's corner, as the Dashboard's, under the same switch and
 // the same exceptions. A dialog holds itself off the screen and fades itself in (SoftDialog): its corner leaves the cloak
 // to it (HostCloaks), holds the companion off while it is held (Held) and fades the companion with it (Opacity).
@@ -442,7 +442,7 @@ namespace CodexAutoResume
                 }
         }
 
-        /// v0.6.24 final (the owner, 2026-11-20: the README motion drew the Timeline as a sharp-cornered rectangle): a window
+        /// v0.6.24 final (the maintainer, 2026-11-20: the README motion drew the Timeline as a sharp-cornered rectangle): a window
         /// with its own corner - a dialog - laid over `picture` as the screen composes it over what is behind it: its own
         /// pixels (Edge.Own: inside its region) from `body`, everything else what was there, and over both the companion's
         /// picture (Edge.Pixel: the hairline, the anti-aliased edge and the shadow, premultiplied) - so a picture of a
@@ -758,7 +758,7 @@ namespace CodexAutoResume
         /// The corner the window has now.
         internal WindowShape.Corner Now { get { return now; } }
 
-        /// v0.6.24 final (the owner, 2026-11-20: the Dashboard's dialogs had Windows' corner): the window holds itself off the
+        /// v0.6.24 final (the maintainer, 2026-11-20: the Dashboard's dialogs had Windows' corner): the window holds itself off the
         /// screen until it has painted (SoftDialog: its own cloak, then its own fade), so this corner does not cloak it
         /// (Cloak) - two cloaks of one window, and the first paint taken by this one, left the dialog's own uncloak to its
         /// half-second fallback. Set before the window is made.
@@ -883,7 +883,7 @@ namespace CodexAutoResume
         /// And nothing of Windows' frame is ever painted while the corner is ours. A window with a region has no frame from
         /// DWM (DWMWA_NCRENDERING_ENABLED reads 0), so Windows' own handling paints the classic one - a light-blue caption
         /// with its title, icon and buttons, a thick grey frame - straight over the window, whatever its client area: as it
-        /// is activated (the owner's resize, M-CORNER 2026-11-16), as its frame is asked to paint (each region set while it
+        /// is activated (the maintainer's resize, M-CORNER 2026-11-16), as its frame is asked to paint (each region set while it
         /// is resized), and as its title or icon changes (ChromeHost.Unframed). WM_NCPAINT and the theme's own caption and
         /// frame messages are answered with nothing; WM_NCACTIVATE goes on with -1, which tells Windows to keep its
         /// activation and repaint no frame for it.

@@ -128,7 +128,7 @@ class WhenTests(EngineCase):
                          profiles.NEEDS_SIGN_IN)
 
     def test_at_most_ten_a_day(self):
-        """The owner, 2026-11-05: ten switches in 24 hours."""
+        """The maintainer, 2026-11-05: ten switches in 24 hours."""
         self.assertEqual(autoswitch.PER_DAY, 10)
         self.scoped.stamps.update({str(OptionKey.AUTO_SWITCH_DAY): int(NOW // autoswitch.DAY) + 1,
                                    str(OptionKey.AUTO_SWITCH_COUNT): autoswitch.PER_DAY})
@@ -267,7 +267,7 @@ class ProbeTests(unittest.TestCase):
 
 class RecordTests(unittest.TestCase):
     """Both probes' records can be written with every word their hands answer (2026-11-06: MPROFILE passed on the
-    owner's PC and its record was refused, since evidence did not know authfile's "usable")."""
+    maintainer's PC and its record was refused, since evidence did not know authfile's "usable")."""
 
     def setUp(self):
         import shutil

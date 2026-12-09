@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "No se puede leer el registro de las funciones avanzadas, así que no se pueden distinguir las vías.",
   "page.report.refused.ledger_unreadable": "No se puede leer el registro de las funciones avanzadas, así que no se pueden distinguir las vías.",
   "page.report.refused.login_invalid": "Eso no es un usuario de GitHub.",
-  "page.report.refused.login_owner": "El propietario del proyecto añade pruebas con la herramienta del mantenedor, no como informe.",
+  "page.report.refused.login_owner": "Quien mantiene el proyecto añade pruebas con su propia herramienta, no como informe.",
   "page.report.refused.login_reserved": "Windows reserva ese nombre para un dispositivo, así que ninguna carpeta puede llamarse así.",
   "page.report.refused.no_engine_version": "Aún no se conoce ninguna versión de Codex: inicia Codex y deja que el monitor se ejecute una vez.",
   "page.report.refused.no_state": "Este PC aún no tiene registros de recuperación.",
@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "Esta función estaba desactivada cuando se inició el monitor, así que volvió a la versión incluida.",
   "page.confirm.python_use": "¿Descargar Python {version} desde www.python.org, comprobarlo y reiniciar el monitor con él? Si el monitor no se inicia con él, vuelve por sí solo.",
   "page.confirm.python_back": "¿Volver al Python que venía con este programa y reiniciar el monitor con él?",
-  "page.refused.python_busy": "Ya está trabajando. Espera a que termine."
+  "page.refused.python_busy": "Ya está trabajando. Espera a que termine.",
+  "page.option.full_email": "Mostrar las direcciones de correo completas",
+  "page.option.full_email_note": "Solo el Dashboard de este PC las muestra. Los informes y los registros las siguen ocultando."
 }

@@ -391,7 +391,7 @@ def framed_still(still: tuple, caption: int, client: tuple) -> tuple:
     if not caption:
         # v0.6.24: no title bar above the client area - the window's caption is its own - so the still's top rows are
         # the window's own too, its top corners cut as its bottom ones are. Before, they came with the caption rows;
-        # without this the motion's window had square top corners (the owner saw it on the README, 2026-11-16).
+        # without this the motion's window had square top corners (the maintainer saw it on the README, 2026-11-16).
         top = min(corner_rows(still, top=True), client_h)
         if top:
             out_alpha[:top * width] = alpha[:top * width]

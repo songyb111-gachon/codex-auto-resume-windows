@@ -1,4 +1,4 @@
-"""Re-diff the advanced proxy (seat S7.2a3, owner Q3 (c)) against a tag: the final's one command.
+"""Re-diff the advanced proxy (seat S7.2a3, maintainer Q3 (c)) against a tag: the final's one command.
 
     python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 [--build]
 

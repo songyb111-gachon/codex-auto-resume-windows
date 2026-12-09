@@ -1,6 +1,6 @@
-r"""v0.6.24: focus rings for the keyboard only - none after the mouse (the owner, 2026-11-16).
+r"""v0.6.24: focus rings for the keyboard only - none after the mouse (the maintainer, 2026-11-16).
 
-The owner's screenshot of the v0.6.24-beta Dashboard: a page tab clicked with the mouse kept its blue keyboard ring. Every
+The maintainer's screenshot of the v0.6.24-beta Dashboard: a page tab clicked with the mouse kept its blue keyboard ring. Every
 control draws its ring only as `Focused && ShowFocusCues`, which follows the window's UISF_HIDEFOCUS; Windows and WinForms
 clear that on keyboard input (Tab, Alt, F10) and nothing set it again, so after any keyboard use a click left a ring.
 FocusCues (gui/SoftChrome.cs), one message filter for every window with the chrome and every SoftDialog, now:
@@ -222,7 +222,7 @@ namespace CodexAutoResume
                 CueNative.Pump();
             }
 
-            // The owner's case: the keyboard was used once (Windows cleared the bit), then the mouse.
+            // The maintainer's case: the keyboard was used once (Windows cleared the bit), then the mouse.
             first.Focus();
             CueNative.Clear(form);
             said["cleared"] = CueNative.State(form);

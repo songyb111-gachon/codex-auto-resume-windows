@@ -24,6 +24,9 @@ from codex_auto_resume_advanced import evidence, measured  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import Measurement, Verdict  # noqa: E402
 
 RECORDS = ac.ROOT / "docs" / "evidence" / "live"
+# The beta's tries (v0.6.27-beta, #70's GF5): `m2b-try` checks the Goal try on an engine M2b was not made on, and its
+# probe writes its record beside the measurements; a try is never a row of the table (rust/GROUNDWORK.md "Seat GF5").
+TRIES = frozenset({"m2b-try"})
 
 
 def record(verdict, completion=None, **changes) -> dict:
@@ -98,11 +101,16 @@ class TableTests(unittest.TestCase):
     def test_the_table_is_what_the_records_settle(self):
         if not RECORDS.is_dir():
             self.skipTest("the records are the source tree's, and this is not one")
-        found = {}
+        found, tries = {}, set()
         for path in sorted(RECORDS.glob("measurement-*.json")):
+            step = path.stem.split("-", 1)[1]
+            if step in TRIES:
+                tries.add(step)
+                continue
             settled = evidence.outcome(json.loads(path.read_text(encoding="utf-8")))
             if settled is not None:
-                found[Measurement(path.stem.split("-", 1)[1])] = settled
+                found[Measurement(step)] = settled
+        self.assertFalse(tries & {member.value for member in Measurement}, "a try is no measurement of the table")
         self.assertTrue(found, "no settled measurement read; the records moved")
         self.assertEqual(measured.MEASURED, found)
 
@@ -124,11 +132,11 @@ class TableTests(unittest.TestCase):
 
     def test_the_readings_the_owner_recorded(self):
         """2026-10-10, everything made again on codex-cli 0.162.0-alpha.17.2 by the main session at the
-        owner's word, the owner signing in where MA and MH needed it: MW, M1, M2b, M5 (TUI with --no-daemon,
+        maintainer's word, the maintainer signing in where MA and MH needed it: MW, M1, M2b, M5 (TUI with --no-daemon,
         as the app's bundled engine runs it, and the VS Code extension), M6, M7, MA, MH and MP1-MP3 passed;
         M2 (a goal set elsewhere is not seen while the app holds the thread), M3 and M4 (no Stop-hook plugin
         yet) failed. MU was probed but waits for a 5-hour reset with no Codex use, MN needs an account with
-        no reset credit (this one has some): neither is settled. 2026-10-11, the owner allowed one credit: MR
+        no reset credit (this one has some): neither is settled. 2026-10-11, the maintainer allowed one credit: MR
         passed - at a real limit one consume said reset, spent exactly one credit, spent none on the retry
         with its key, and the app ran a message afterwards (the usage read right after still showed the
         limit and no window changed). With none left, MN passed: both consumes said no_credit and the count
@@ -162,7 +170,7 @@ class TableTests(unittest.TestCase):
         the front in about 7 s but was held by the app only after about 13 s, over the ten allowed; MSTEER2 failed - a
         steer over the Desktop's IPC pipe was accepted and reached the running turn once, with no new turn, and the reply
         followed it, but the app never showed the line as the person's message. That night MOPEN was made again against
-        the owner's limit of thirty seconds, its load timed by the lock's holder count alone: the window came to the
+        the maintainer's limit of thirty seconds, its load timed by the lock's holder count alone: the window came to the
         front and the app held the conversation within 2-10 s, so it passed.
         2026-10-31, on codex-cli 0.166.0-alpha.5.1, before the v0.6.20 final: MB failed again (Codex refuses the write) and
         MHK passed (plugin hooks a listed feature, Stop one of their events), both on scratch Codex homes; M4 failed - the
@@ -177,10 +185,10 @@ class TableTests(unittest.TestCase):
         2026-11-06, the same engine: MAUTO passed - the automatic check's own commands answered on a scratch home. MB2
         failed: Codex refused thread/resume (-32600) of a conversation made under the built-in openai provider under a
         provider of our own (modelProviderMismatch). MPROFILE passed - a second saved account read on a scratch home, the
-        real sign-in left as it was - and MSWAP passed by the owner's word: the app came up as the other saved account and
+        real sign-in left as it was - and MSWAP passed by the maintainer's word: the app came up as the other saved account and
         back, each with no sign-in page and no other Codex engine running.
         2026-11-08, on codex-cli 0.167.0-alpha.3.2 (the app's own engine), the measurement session made the advanced
-        re-measure in eight sittings, the owner having said to go on without asking and to skip passwords, credits and
+        re-measure in eight sittings, the maintainer having said to go on without asking and to skip passwords, credits and
         typing into an IDE. Passed again: MW, M1, M2b, M3B, M6, M6B, M7, MF, MHK, MX, MXA, MC1, MIMG (ten pictures, the
         add's answer over a megabyte read), MIPC, MOPEN, MP1-MP3, MQO, MQP, MQG, MAUTO, MPROFILE and MSWAP (the app came up
         as the other saved account and back; the other account's first start shows its welcome and onboarding questions).

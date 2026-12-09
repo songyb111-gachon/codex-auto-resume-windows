@@ -72,7 +72,7 @@ jobs:
     # standard lane's 3 are 1921 s. A dev run is 12 + 20 + 5 = 37 jobs: 3 standard parts and 5 advanced parts
     # for each of 3 Pythons and the next one, and the 5 of the main-tree job.
     #
-    # Four standard parts and six advanced (2026-10-24). The owner dropped Python 3.12 from CI and kept 3.13 and
+    # Four standard parts and six advanced (2026-10-24). The maintainer dropped Python 3.12 from CI and kept 3.13 and
     # 3.14 blocking and 3.15 advisory, which frees the 8 jobs of 3.12's lanes; the jobs freed went to more
     # parts. By tests/data/durations.json as CI run 40084551770 left it, the standard lane is 5465 s (3 parts
     # 1822 s each, 4 parts 1366 s), the advanced lane 8296 s (5 parts 1659 s, 6 parts 1383 s, its floor one file,
@@ -83,25 +83,38 @@ jobs:
     # and the next one, and the 6 of the main-tree job - under the 37 a run may take, so a dev run and part of another
     # still fit GitHub's 40 jobs at once.
     #
-    # Python 3.15 is a blocking lane (2026-10-31, the owner: the CI for source runs must run the newest Python;
+    # Python 3.15 is a blocking lane (2026-10-31, the maintainer: the CI for source runs must run the newest Python;
     # asked how, "only the newest line required"), no longer the advisory one. The job count stays 36: 4 standard
     # parts and 6 advanced parts for each of 3 Pythons (30) and the 6 of the main-tree job - the 10 jobs of the
     # advisory lane are the 10 of the third blocking Python. No 3.16 lane for now: it would add 10 jobs and break
     # the 37 a run may take.
+    #
+    # The window modules on Python 3.13 alone (2026-12-08, the maintainer: "하나로 줄이자" - one Python per edition for them).
+    # A window module is a test file every test of which needs the settings window compiled (tests/data/window_modules.json,
+    # held exact by tests/test_window_modules.py through tests/windowscan.py): the window is C#, compiled by the in-box csc
+    # into the same bytes whichever Python runs the test, and the product has no Python since the Rust core. So 3.13, the
+    # quick run's Python, runs each edition's whole lane (`--window-modules with`), and 3.14 and 3.15 deal only the rest
+    # (`--window-modules without`); every test id still runs at least once in each edition, and every module with a test
+    # that does not need the window still runs on all three (scripts/test_parts.py --check proves both shapes). By
+    # tests/data/durations.json as run 47821199258 left it, the window modules are 1833 s of the standard lane's 10172 s and
+    # 2715 s of the advanced lane's 13053 s. The longest part of a run stays the standard lane's on 3.13 (4 parts, 2544 s):
+    # without its window modules the standard lane in 4 parts is 2086 s (in 3, 2781 s - longer than that, so it keeps 4),
+    # and the advanced lane in 5 parts is 2068 s (in 4, 2586 s), so 3.14 and 3.15 run the advanced lane in 5 parts, not 6.
+    # A dev run is 10 + 9 + 9 + 6 = 34 jobs, and about 9100 suite-seconds (152 job-minutes) fewer.
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.13", "3.14", "3.15"]
         experimental: [false]
         edition: [standard, advanced]
-        # The longest lane's parts; PARTS below is this list for the advanced lane and two fewer for the
-        # standard, whose parts 5 and 6 are excluded. tests/test_split_runs.py holds each lane's list (this one
-        # without what is excluded) to 1..its PARTS, so no part of a lane can be dropped by changing one of them.
+        # The longest lane's parts; PARTS below is this list for the advanced lane on 3.13 and fewer for the others,
+        # whose parts above their PARTS are excluded. tests/test_split_runs.py holds each lane's list on each Python (this
+        # one without what is excluded) to 1..its PARTS, so no part of a lane can be dropped by changing one of them.
         part: [1, 2, 3, 4, 5, 6]
-        # The standard lane has no parts 5 and 6 (see its four parts above). A quick run (workflow_dispatch input
-        # `quick`) keeps 3.13 alone: 3.14 and 3.15 are excluded as well. Without the input only the standard
-        # parts 5 and 6 are.
-        exclude: '${{ fromJSON(inputs.quick && ''[{"python-version":"3.14"},{"python-version":"3.15"},{"edition":"standard","part":5},{"edition":"standard","part":6}]'' || ''[{"edition":"standard","part":5},{"edition":"standard","part":6}]'') }}'
+        # The standard lane has no parts 5 and 6 (see its four parts above), and the advanced lane on 3.14 and 3.15 no
+        # part 6 (its five parts without the window modules, above). A quick run (workflow_dispatch input `quick`) keeps
+        # 3.13 alone: 3.14 and 3.15 are excluded as well. Without the input only those parts are.
+        exclude: '${{ fromJSON(inputs.quick && ''[{"python-version":"3.14"},{"python-version":"3.15"},{"edition":"standard","part":5},{"edition":"standard","part":6}]'' || ''[{"edition":"standard","part":5},{"edition":"standard","part":6},{"python-version":"3.14","edition":"advanced","part":6},{"python-version":"3.15","edition":"advanced","part":6}]'') }}'
         # There is no `include` block and no experimental lane: the newest Python released is a blocking lane
         # (2026-10-31) and the next one is not out as a release candidate. When scripts/python_support.json sets a
         # `future_prerelease`, its lane comes back here as ten `include` entries, once per edition and part, each
@@ -123,7 +136,7 @@ jobs:
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          # Every lane runs the newest release of its line (the owner, 2026-10-31: the CI always on the newest, the
+          # Every lane runs the newest release of its line (the maintainer, 2026-10-31: the CI always on the newest, the
           # bundle pinned until we move it): check-latest looks past whatever the runner image cached. The Python a
           # release bundles stays pinned until it is moved on purpose, and release.yml tests and builds on that exact
           # patch (tests/test_python_support.py holds both).
@@ -198,6 +211,10 @@ jobs:
         #
         # --seconds writes what each of the part's files took, as the runner measured it, for the
         # next step to keep.
+        #
+        # --window-modules: 3.13 runs the whole lane (with), 3.14 and 3.15 the lane less its window modules (without) -
+        # the matrix's comment says why. So a window module's seconds come from the 3.13 jobs alone; --merge-seconds takes
+        # each file's median over the jobs that timed it, and keeps the figure of a file no job timed.
         shell: pwsh
         env:
           CODEX_AR_EDITION: ${{ matrix.edition }}
@@ -211,9 +228,12 @@ jobs:
           # RefusalTests.test_the_refusals_match_a_generated_schema).
           CODEX_AR_SCHEMA_DIR: ${{ matrix.edition == 'advanced' && format('{0}/advanced/tests/data/app-server-schema', github.workspace) || '' }}
           PART: ${{ matrix.part }}
-          # The standard lane's four parts and the advanced lane's six (the matrix's `exclude`).
-          PARTS: ${{ matrix.edition == 'standard' && '4' || '6' }}
-        run: python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS" -v --annotate --seconds "$env:RUNNER_TEMP\seconds.json"
+          # On 3.13 the standard lane's four parts and the advanced lane's six; on 3.14 and 3.15, without the window
+          # modules, four and five (the matrix's `exclude`).
+          PARTS: ${{ matrix.python-version == '3.13' && (matrix.edition == 'standard' && '4' || '6') || (matrix.edition == 'standard' && '4' || '5') }}
+          # The window modules on the quick run's Python alone (the matrix's comment).
+          WINDOW_MODULES: ${{ matrix.python-version == '3.13' && 'with' || 'without' }}
+        run: python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS" --window-modules $env:WINDOW_MODULES -v --annotate --seconds "$env:RUNNER_TEMP\seconds.json"
 
       - name: Keep this part's seconds per file
         # tests/data/durations.json is what the parts are dealt by, and it is refreshed from these
@@ -279,7 +299,7 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           # The release's own Python, to the patch: this job is the release lane on main's tree, so it runs what
-          # release.yml runs (the owner, 2026-10-31: main the same as the release); the test job's lanes take the newest.
+          # release.yml runs (the maintainer, 2026-10-31: main the same as the release); the test job's lanes take the newest.
           python-version: "3.14.10"
 
       - name: Take every Korean source off, as a promotion to main does

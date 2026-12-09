@@ -1,8 +1,10 @@
 //! Rust twin of what seat amend dropped from tests/test_edition.py on the Rust core (tests/tag_amendments.json class W-d;
-//! DECISIONS.md "Two owner answers", 2026-12-01): EditionFromTests hand `install --edition-from` a Python Plug of the
+//! DECISIONS.md "Two maintainer answers", 2026-12-01): EditionFromTests hand `install --edition-from` a Python Plug of the
 //! test's own through a patch of `edition.plug`, which car-core-stub cannot see (it has no pipe to the test; seat
 //! coreharness round 3). Here car-bin's command line runs in process with plugs of this file's own, through the
-//! factory an edition hands car-bin: the standard edition notes the change and does nothing; the new edition's plug is
+//! factory an edition hands car-bin: the standard edition notes the change and does nothing - its NULL told once with the
+//! edition it replaced, seen through a plug whose answers are all NULL's and whose `edition_changed` is written down,
+//! the tag's patch of `Plug.edition_changed` (seat heldfix); the new edition's plug is
 //! told which edition it replaced, once; a package that cannot be loaded refuses the change; a plug that fails to set
 //! itself up fails the install without saying why. One test in a file of its own: it sets this process's guards first
 //! (a private registry, scratch homes, every refusal recorded), as tests/bridge_set_aside.rs does.
@@ -35,6 +37,24 @@ impl Plug for Entered {
         TOLD.lock().unwrap().push(previous);
         Ok(())
     }
+}
+
+/// NULL with its `edition_changed` written down - the tag test's `patch.object(Plug, "edition_changed")` over the
+/// standard edition's NULL: every other answer is the trait's default, which is NULL's own (car-policy `NullPlug` is
+/// `impl Plug for NullPlug {}`), its edition the standard one.
+struct NullNoted;
+
+static NULL_TOLD: Mutex<Vec<Edition>> = Mutex::new(Vec::new());
+
+impl Plug for NullNoted {
+    fn edition_changed(&self, previous: Edition) -> Result<(), HookFailed> {
+        NULL_TOLD.lock().unwrap().push(previous);
+        Ok(())
+    }
+}
+
+fn null_noted(_paths: &car_config::Paths) -> Guarded {
+    Guarded::new(Box::new(NullNoted))
 }
 
 fn entered(_paths: &car_config::Paths) -> Guarded {
@@ -144,6 +164,19 @@ fn install_edition_from_tells_the_new_editions_plug_and_refuses_what_it_cannot_s
         out.contains("edition               : standard (was advanced)"),
         "{out}"
     );
+    // NULL is told, like any plug, once, with the edition it replaced, and has nothing to do (seat heldfix).
+    NULL_TOLD.lock().unwrap().clear();
+    let (code, out, _) = install(
+        null_noted,
+        &home("standard-noted"),
+        &["--edition-from", "advanced"],
+    );
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.contains("edition               : standard (was advanced)"),
+        "{out}"
+    );
+    assert_eq!(*NULL_TOLD.lock().unwrap(), vec![Edition::Advanced]);
     let (code, out, _) = install(
         car_watcher::api::null,
         &home("same"),

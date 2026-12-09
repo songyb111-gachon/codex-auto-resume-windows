@@ -539,11 +539,11 @@ namespace CodexAutoResume
 
         /// The most space, in logical pixels, an Overview at the opening size may leave under its last row past the page's
         /// own padding when its rows already have all the room OverviewComfort gives them: the 30 px the opening height adds
-        /// to v0.6.24-beta.2's 588 (OpeningHeight 618, the owner's decision of 2026-11-18), which the cards do not take,
+        /// to v0.6.24-beta.2's 588 (OpeningHeight 618, the maintainer's decision of 2026-11-18), which the cards do not take,
         /// and 6 px for a font whose lines are shorter than the ones measured. At 588 the rows left no band under them; so
         /// at 618 the band is what those 30 px have left once the rows are at comfort - measured in every language at 100
         /// to 200 % and at text sizes to 225 %: 12 px at 100 % in English and Korean, 28 px at 200 %, and at most 33 px in
-        /// Traditional Chinese, whose lines are the shortest (200 % at text size 225 %). It is the owner's choice (the cards
+        /// Traditional Chinese, whose lines are the shortest (200 % at text size 225 %). It is the maintainer's choice (the cards
         /// keep their comfortable height), not a defect, so it is not reported up to this number; past it, with the rows
         /// as FitOverview laid them out, the page has a dead band, as before. A card floating, or rows short of what they
         /// hold, are reported on their own (AuditRows).
@@ -863,7 +863,7 @@ namespace CodexAutoResume
 
         /// v0.6.24-beta.2: the version's pill (VersionPill) clear of every page tab and inside the tab strip's row, its words
         /// whole in it, centred on the tabs within a pixel, at the strip's outer end (the left, mirrored); or (v0.6.24, the
-        /// owner, 2026-11-18) in the header card, inside it, clear of its two lines and Brand.PillInset from its outer edge.
+        /// maintainer, 2026-11-18) in the header card, inside it, clear of its two lines and Brand.PillInset from its outer edge.
         /// Never hidden while there is a version to show.
         private void AuditPill(List<string> findings)
         {
@@ -908,7 +908,7 @@ namespace CodexAutoResume
             AuditPillInset(findings);
         }
 
-        /// v0.6.24-beta.2 (the owner, 2026-11-17, row 18): the tab row's ends Brand.PillInset inside the header card's edges -
+        /// v0.6.24-beta.2 (the maintainer, 2026-11-17, row 18): the tab row's ends Brand.PillInset inside the header card's edges -
         /// the version's pill at its outer end and the first tab's face at its start - within a pixel; mirrored, the other way.
         private void AuditPillInset(List<string> findings)
         {
@@ -937,7 +937,7 @@ namespace CodexAutoResume
         /// How the last LayoutAudit found the room round the tab row, `page:above/below;` for each page (for the tests).
         internal static string AuditedTabRow = "";
 
-        /// v0.6.24-beta.2 (the owner, 2026-11-17, "촘촘하게"): on every page, from the header card's foot to the chosen tab's
+        /// v0.6.24-beta.2 (the maintainer, 2026-11-17, "촘촘하게"): on every page, from the header card's foot to the chosen tab's
         /// face and from the face to the top of the page's first card, TabRowGap each, within a pixel - so the same above
         /// and below. The page shown before is shown again after.
         private void AuditTabRow(List<string> findings)
@@ -1011,7 +1011,7 @@ namespace CodexAutoResume
             return at;
         }
 
-        /// v0.6.24-beta.2 (the owner, 2026-11-17, row 17, option C): with the watcher off, Start watcher in the Right now
+        /// v0.6.24-beta.2 (the maintainer, 2026-11-17, row 17, option C): with the watcher off, Start watcher in the Right now
         /// card where Pause stands - and Pause not shown - and nothing in the header but the state.
         private void AuditWatcherAction(List<string> findings)
         {
@@ -1142,7 +1142,7 @@ namespace CodexAutoResume
             if (group.Top - row.Top != (row.Height - group.Height) / 2)
                 findings.Add(where + " :: the caption buttons stand at " + group + " in the title row at " + row.Bounds);
             Rectangle shown = new Rectangle(row.Left + words.Left, row.Top + words.Top, words.Width, words.Height);
-            // v0.6.24-beta.2 (the owner, 2026-11-16; live re-check 7: by ink, as the eye reads it): the title row drawn,
+            // v0.6.24-beta.2 (the maintainer, 2026-11-16; live re-check 7: by ink, as the eye reads it): the title row drawn,
             // the ground before its first inked column and after its last within a pixel - the title's first letter from
             // its start edge, the Close cross's last ink from the other (mirrored, the cross first and the title last).
             if (Soft.OwnVisible(caption.CloseButton) && strip.Width > 0 && strip.Height > 0)
@@ -1167,7 +1167,7 @@ namespace CodexAutoResume
                 findings.Add(where + " :: the title's strip is not the last control the dialog holds");
         }
 
-        /// v0.6.24-beta.2, layout A (the owner, 2026-11-16, "한 카드에 모두"): under a dialog's title row, ONE card holding its
+        /// v0.6.24-beta.2, layout A (the maintainer, 2026-11-16, "한 카드에 모두"): under a dialog's title row, ONE card holding its
         /// content and its buttons (SoftDialog.Gather). Under the title the dialog holds the card's ground alone, which
         /// reaches the dialog's foot with nothing below the card but its own padding; every button of the dialog's own is
         /// inside the card, and they stand at its foot. A dialog the screen holds smaller than it was laid out for keeps

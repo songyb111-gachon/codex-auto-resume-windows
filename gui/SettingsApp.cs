@@ -432,7 +432,7 @@ namespace CodexAutoResume
         private readonly HaloDot stateDot = new HaloDot();
         private readonly SoftDayScene dayScene = new SoftDayScene();
         private string dayLook;
-        // v0.6.24-beta.2 (the owner, 2026-11-16): the run of presses on the version that plays a special egg at the sixth, which
+        // v0.6.24-beta.2 (the maintainer, 2026-11-16): the run of presses on the version that plays a special egg at the sixth, which
         // one (SpecialEggs), what each press played (for the tests), the confetti on the screen and the count read last asked.
         private readonly System.Diagnostics.Stopwatch versionClock = System.Diagnostics.Stopwatch.StartNew();
         private readonly PressRun versionPresses = new PressRun();
@@ -458,7 +458,7 @@ namespace CodexAutoResume
         // The sentence comes in as the sweep ends, and goes 4 s after it has come in.
         internal const int AsideAfterMs = 850, AsideMs = 4150;
 
-        // v0.6.24-beta.2 (the owner, 2026-11-16): the egg's light, without its sentence, as the window opens and as the light
+        // v0.6.24-beta.2 (the maintainer, 2026-11-16): the egg's light, without its sentence, as the window opens and as the light
         // turns on. The light the watcher's state last gave (Hero, before an action's working light: BusyLight) - null until
         // the first read; whether the window's opening sweep has been decided; and whether it waits for the window to show.
         private string lightBefore;
@@ -525,16 +525,16 @@ namespace CodexAutoResume
             if (stateDot.Sweeping) detail.Arrive(AsideAfterMs);
         }
 
-        /// The easter egg: the light's sweep and the sentence coming in as it ends. v0.6.24-beta.2 (the owner, 2026-11-16,
+        /// The easter egg: the light's sweep and the sentence coming in as it ends. v0.6.24-beta.2 (the maintainer, 2026-11-16,
         /// "이스터에그 버전 알약 한번만 눌러도 뜨게 하자" - let one press on the version pill show the easter egg): one press, where
         /// seven within 1.8 s each were asked before (v0.6.23); a new run's first press starts it again from its start - the
         /// sweep from the top (HaloDot.Sweep), the sentence again as that ends (AsideLabel.Aside) - and nothing stacks.
         ///
-        /// And the sixth press in a row, each within 1.8 s of the last (PressRun; the owner, the same day, "여러번 누를때의
+        /// And the sixth press in a row, each within 1.8 s of the last (PressRun; the maintainer, the same day, "여러번 누를때의
         /// 이스터에그도 별도로 만들자", "6번"), plays one of three special eggs instead, at random and never the same twice in a
         /// row (EggPick) - never in a picture or the layout audit (LightSweepsShown).
         ///
-        /// v0.6.24-beta.2 (the owner, 2026-11-17, "6번 눌러야 뜨는 이스터에그를 보기 위해 여러번 클릭할 때, 1번 누르면 뜨는
+        /// v0.6.24-beta.2 (the maintainer, 2026-11-17, "6번 눌러야 뜨는 이스터에그를 보기 위해 여러번 클릭할 때, 1번 누르면 뜨는
         /// 이스터에그 시작이 계속 반복해 / 둘이 중첩되어있네" - pressing towards the sixth restarted the one-press egg at every
         /// press, and the two overlapped): within a run only its first press plays the one-press egg, at once; the next four
         /// play nothing new; the sixth clears it - no sweep, no sentence, no fade - and plays the special one alone. A press
@@ -549,7 +549,7 @@ namespace CodexAutoResume
             if (now < specialUntil) return;
             countAsked++;
             bool sixth = versionPresses.Press(now);
-            // v0.6.24 (the owner, 2026-11-17/18): a special day's own egg and sentences, the date the window's (EggDay).
+            // v0.6.24 (the maintainer, 2026-11-17/18): a special day's own egg and sentences, the date the window's (EggDay).
             string day = EggDay();
             if (sixth && LightSweepsShown)
             {
@@ -582,7 +582,7 @@ namespace CodexAutoResume
             return Brand.DayLook(now.Year, now.Month, now.Day, out look, out top, out bottom) ? look : null;
         }
 
-        /// v0.6.24 (the owner, 2026-11-17/18, the Special board): the sixth press on a special day plays that day's own egg in
+        /// v0.6.24 (the maintainer, 2026-11-17/18, the Special board): the sixth press on a special day plays that day's own egg in
         /// place of the three ordinary ones - from the pill, in a layer over the window (DayEggPlay) - and says its sentence,
         /// as the confetti egg does. With motion reduced, Windows' animations off or in High Contrast, the sentence alone.
         private void PlayDayEgg(string day)
@@ -612,7 +612,7 @@ namespace CodexAutoResume
             return true;
         }
 
-        /// v0.6.24 (the owner, 2026-11-18, the Hint board's H2 and H3): the pill's hint on a special day (PillHint) and a hand
+        /// v0.6.24 (the maintainer, 2026-11-18, the Hint board's H2 and H3): the pill's hint on a special day (PillHint) and a hand
         /// over it - none in a picture or the layout audit (LightSweepsShown). Asked by the window's clock every second
         /// (FollowDayScene), as the window shows, and as the pill shows or goes.
         internal void FollowPillHint()
@@ -848,11 +848,11 @@ namespace CodexAutoResume
 
         /// The window's opening client size, in logical pixels.
         ///
-        /// v0.6.24 (the owner's decision of 2026-11-18, from real renders): 1000 by 618 at text size 1, 30 px past
-        /// beta.2's 588, which the owner found too short. They compared the window at 588, 612, 625 and 645, then at 612,
+        /// v0.6.24 (the maintainer's decision of 2026-11-18, from real renders): 1000 by 618 at text size 1, 30 px past
+        /// beta.2's 588, which the maintainer found too short. They compared the window at 588, 612, 625 and 645, then at 612,
         /// 615, 618, 621 and 625 with the Overview's cards not growing, and chose 618 (1000:618): "better not to grow
         /// the cards". So the cards keep their comfortable height (OverviewComfort, unchanged) and the page has a little
-        /// more than its own padding under the Overview's last row - the owner's choice, not a defect (WindowAudit's
+        /// more than its own padding under the Overview's last row - the maintainer's choice, not a defect (WindowAudit's
         /// OpeningBandMax holds it to what 618 adds past the rows' comfort). The header card is two lines in 76 px
         /// (HeroHeight), the page tabs under it, and the pages below them: the four Overview cards are about 205 px at
         /// 100 %. Only Settings has a footer, its save bar, inside that height; the version is a pill at the end of the
@@ -1377,7 +1377,7 @@ namespace CodexAutoResume
         }
 
         /// The headline ends at least 8 px before the caption buttons (Brand.CaptionInsetEnd from the card's edge), by its own
-        /// margin. The line under the headline starts below the caption buttons (BuildHeader's fit). v0.6.24-beta.2 (the owner,
+        /// margin. The line under the headline starts below the caption buttons (BuildHeader's fit). v0.6.24-beta.2 (the maintainer,
         /// 2026-11-17, the design canvas's row 17, option C): the header holds no button - Start watcher is the Overview's
         /// Right now card's, in place of Pause (PlaceStartButton).
         private void KeepHeadlineClear()
@@ -1509,14 +1509,14 @@ namespace CodexAutoResume
             return Pad(16, 16, 17, 17);
         }
 
-        /// v0.6.24-beta.2 (the owner, 2026-11-17, the design canvas's row 15, "촘촘하게"): as much room above the tab row as
+        /// v0.6.24-beta.2 (the maintainer, 2026-11-17, the design canvas's row 15, "촘촘하게"): as much room above the tab row as
         /// below it - TabRowGap from the header card's foot to the tabs' faces, and TabRowGap from the faces to the top of the
         /// page's cards (AuditTabRow). Above: the header's own padding (2), the tab strip's (NavTop) and the room a tab keeps
         /// round its face for its focus ring (TabRing); below: the ring's room again and the page's top (PageTop).
         internal const int TabRowGap = 10, HeaderBelow = 2;
         /// The header's ground at either side of its card: the header card's outer edges, which the tab row lines up with.
         internal const int HeaderSide = 14;
-        /// v0.6.24-beta.2 (the owner, 2026-11-17, row 18): the tab row's ends Brand.PillInset inside the header card's edges -
+        /// v0.6.24-beta.2 (the maintainer, 2026-11-17, row 18): the tab row's ends Brand.PillInset inside the header card's edges -
         /// the first tab's face at its start, the version's pill at its end (mirrored, the other way round); a tab keeps its
         /// ring's room round its face, so the strip starts that much sooner.
         internal const int NavStart = HeaderSide + Brand.PillInset - TabRing, NavEnd = HeaderSide + Brand.PillInset;
@@ -1664,7 +1664,7 @@ namespace CodexAutoResume
 
             // Shown only while the watcher is stopped. Nothing is recovered then, so a window that reports the fact and offers
             // no way out is a dead end - and the watcher is the part nobody should have to think about. v0.6.24-beta.2 (the
-            // owner, 2026-11-17, the design canvas's row 17, option C): no longer in the header, which shows the state only, but
+            // maintainer, 2026-11-17, the design canvas's row 17, option C): no longer in the header, which shows the state only, but
             // in the Overview's Right now card in place of Pause recovery - the two never stand together (PlaceStartButton).
             startButton = MakeButton(S("action.start", "Start watcher"), true, delegate { StartWatcher(); });
             startButton.Visible = false;
@@ -1756,7 +1756,7 @@ namespace CodexAutoResume
             return (mirrored ? width - label.Right : label.Left) + Math.Min(words.Width, label.Width);
         }
 
-        /// The day in what the header's words leave of the card (W2, the owner's pick of 2026-11-17): from past the last word to
+        /// The day in what the header's words leave of the card (W2, the maintainer's pick of 2026-11-17): from past the last word to
         /// the card's outer edge, under the caption buttons too, its scene as tall as the card left of them (DayArt.Fit, Band).
         /// No word on it; where the words leave it no room, none of it - and so no slice behind the buttons either. This is the
         /// one place that decides its rectangle; the buttons paint what it puts under them (ChromeHost.Scene).
@@ -1802,7 +1802,7 @@ namespace CodexAutoResume
         private void BuildFooter()
         {
             // The save bar: a card on the canvas at the foot of the window, as the panel's is. The
-            // card is the grid. v0.6.24-beta.2 (the owner's decision of 2026-11-16): on the Settings page only (ShowPage),
+            // card is the grid. v0.6.24-beta.2 (the maintainer's decision of 2026-11-16): on the Settings page only (ShowPage),
             // the one page with anything to save, inside the height the other pages give their cards; no Close (the
             // header's X closes the window) and no version (its pill is at the end of the page tabs, BuildVersionPill).
             footer.Dock = DockStyle.Bottom;
@@ -1901,7 +1901,7 @@ namespace CodexAutoResume
             Resize += follow;
         }
 
-        /// v0.6.24-beta.2 (the owner's decision of 2026-11-16): the version and the edition's word in a raised pill at the outer
+        /// v0.6.24-beta.2 (the maintainer's decision of 2026-11-16): the version and the edition's word in a raised pill at the outer
         /// end of the page tabs, centred on them (VersionPill) - in a slot of ground docked there, mirrored to the left end
         /// for a language written right to left. It never lies over a tab: where the tabs need the width (FitVersionPill),
         /// it shows the version alone, and where even that does not fit, it is not shown - the version is still on
@@ -1975,7 +1975,7 @@ namespace CodexAutoResume
 
         private bool fittingPill;
 
-        /// v0.6.24 (the owner, 2026-11-18, the advanced edition's eight tabs in English, where the pill had gone): the room
+        /// v0.6.24 (the maintainer, 2026-11-18, the advanced edition's eight tabs in English, where the pill had gone): the room
         /// a tab keeps at either side of its name - today's, and the least the tabs are drawn closer to so the pill stays,
         /// half of it, where the names still read as separate tabs. Every tab alike, so the gaps stay equal; the chosen
         /// tab's raised look is its face, which the ring's room (TabRing) and the margin keep off its neighbours whatever
@@ -1986,7 +1986,7 @@ namespace CodexAutoResume
         /// tabs drawn closer, every one alike and no closer than needed (TabPadX down to TabPadXLeast), so it still fits
         /// whole; else the version alone, the tabs as close as that needs; and where even the closest tabs leave no room,
         /// the pill at the end of the header card's second line, under the caption buttons (PillToHeader) - never hidden
-        /// (the owner, 2026-11-18). The room is the strip's less the tabs' own width, at every text size and in every
+        /// (the maintainer, 2026-11-18). The room is the strip's less the tabs' own width, at every text size and in every
         /// language, and again whenever the strip lays its tabs out (test_gui_v0624_dashboard, test_gui_pill_room). Whether
         /// the slot was shown, hidden or resized, or the tabs' padding changed, which changes the strip's room.
         private bool FitVersionPill(Control strip)
@@ -2014,7 +2014,7 @@ namespace CodexAutoResume
                 // Two rows of tabs (the advanced edition's on a screen too narrow for one, HoldTabs) leave the row no end.
                 var flow = strip as FlowLayoutPanel;
                 bool oneRow = flow == null || !flow.WrapContents;
-                // v0.6.24 (the owner, 2026-11-18): the version alone in both editions, never the edition's word - a screen
+                // v0.6.24 (the maintainer, 2026-11-18): the version alone in both editions, never the edition's word - a screen
                 // reader is still told both (VersionPill.Tell), and the advanced edition is told by its ink (VersionInk).
                 versionText.Shortened = true;
                 VersionInk();
@@ -2114,7 +2114,7 @@ namespace CodexAutoResume
         // The header card's padding as it was built, which the pill's room at its outer side replaces while it is there.
         private Padding heroPadding;
 
-        /// v0.6.24 (the owner, 2026-11-18): the pill in the header card where even the closest tabs leave it no room - the
+        /// v0.6.24 (the maintainer, 2026-11-18): the pill in the header card where even the closest tabs leave it no room - the
         /// card's third column, on its second line, at its outer end under the caption buttons, Brand.PillInset from the
         /// card's edge as at the tab row's end (the card's padding at that side is the inset while it is there; the headline
         /// keeps clear of the caption buttons by its own margin, KeepHeadlineClear); the line under the headline ends a gap
@@ -2153,7 +2153,7 @@ namespace CodexAutoResume
             PlaceDayScene();
         }
 
-        /// v0.6.24 (the owner, 2026-11-18, from real renders): the advanced edition is told on the pill by its ink alone -
+        /// v0.6.24 (the maintainer, 2026-11-18, from real renders): the advanced edition is told on the pill by its ink alone -
         /// Brand.EditionInk, its own blue in light and in dark - while the pill's fill and edge are the standard ones; the
         /// standard edition keeps the secondary ink, and High Contrast the system's (Secondary there).
         private void VersionInk()
@@ -2322,7 +2322,7 @@ namespace CodexAutoResume
 
         /// v0.6.24 final (the live re-check's L3: the Start menu's Dashboard showed its first frame 6-7 s after the click): the
         /// first font this process makes, made on a thread of its own as the process starts. GDI+ builds the collection of
-        /// every font installed on the machine for the first font any thread asks for - measured on the owner's PC 225-260 ms
+        /// every font installed on the machine for the first font any thread asks for - measured on the maintainer's PC 225-260 ms
         /// in a bare program, 230-525 ms inside the window's start, on the window's own thread, before anything of it could
         /// be painted (SettingsForm's constructor: SystemFonts.MessageBoxFont). Asked here, it is built while that thread
         /// does everything Main does before the window is made, and the constructor's font finds it built, or waits only

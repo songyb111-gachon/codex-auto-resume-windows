@@ -395,7 +395,7 @@ class _Canvas:
         self.bits = C.c_void_p()
         self.info = BITMAPINFO()
         self.width = self.height = 0
-        # v0.6.24: the corners its painters round (brand/shape.py's smoothing): None is Soft's. The owner of a
+        # v0.6.24: the corners its painters round (brand/shape.py's smoothing): None is Soft's. The maintainer of a
         # canvas drawn in another design sets the design's (shape.design_smoothing) before it paints.
         self.smoothing = None
 

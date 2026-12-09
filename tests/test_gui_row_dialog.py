@@ -1,4 +1,4 @@
-r"""The Dashboard opens a Pending row's own dialog when the popup's row menu asks (v0.6.23; the owner, 2026-11-11:
+r"""The Dashboard opens a Pending row's own dialog when the popup's row menu asks (v0.6.23; the maintainer, 2026-11-11:
 "대시보드 창 띄우기").
 
 The popup's Message for this conversation... and Add (or Change) words for this time... open the Dashboard on Pending

@@ -1,6 +1,6 @@
 //! The real-engine guard: no test reaches this PC's installed Codex.
 //!
-//! Twice (2026-11-27) a test reached real engine discovery and started the codex.exe of the owner's running Codex
+//! Twice (2026-11-27) a test reached real engine discovery and started the codex.exe of the maintainer's running Codex
 //! app. As `ipc_pipe` refuses the Desktop's real pipe, this module names what is this PC's real engine, and the places
 //! that find, list or start an engine refuse it where the guard is on: in a crate's own tests (`cfg!(test)`, each
 //! caller's), and in every process where [`SWITCH`] (`CAR_NO_REAL_ENGINE`) is set (car-harness, every rustdiff run and

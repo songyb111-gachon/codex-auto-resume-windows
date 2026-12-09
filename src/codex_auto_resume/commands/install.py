@@ -126,7 +126,7 @@ def _note_edition_left(paths) -> None:
     The program goes and config/ stays, so nothing else says which edition ran here last. The installer reads this
     (build/install/install.ps1) when it installs the advanced edition over advanced state with no program in the
     home: the advanced edition here means the same edition is coming back, and its choices stay as an update keeps
-    them (K2, as the owner amended it on 2026-10-18); the standard edition, or nothing written - an uninstall by an
+    them (K2, as the maintainer amended it on 2026-10-18); the standard edition, or nothing written - an uninstall by an
     older version - means the advanced edition is entered, and every capability starts off. A failed write is said
     and leaves the cautious reading."""
     target = paths.edition_left_file

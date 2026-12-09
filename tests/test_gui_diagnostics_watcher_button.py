@@ -4,7 +4,7 @@ With the watcher stopped, Diagnostics still offered "Stop watcher" while the hea
 worked). The one button there is the header's twin now: from the status the header's Start reads (ApplyStatus), it says
 Stop watcher while the watcher runs - or is not known to - and Start watcher while it is stopped, and it is greyed while an
 action or the start is in flight, as the header's is, with the header's light the working one for whatever is in flight
-(the owner's rule of v0.6.20: every in-progress state shows as in progress; BusyLight, StartWatcher).
+(the maintainer's rule of v0.6.20: every in-progress state shows as in progress; BusyLight, StartWatcher).
 
 The real compiled window is built in the probe's own process as test_gui_v065_rows builds it - a bridge rooted where nothing
 is, a window far off the screen that is never shown on anyone's desktop. Nothing here presses the button: Start watcher
@@ -243,7 +243,7 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("delegate { StopWatcher(); }", page)
 
     def test_it_is_set_where_the_header_s_start_is(self):
-        # v0.6.24-beta.2 (the owner, 2026-11-17, row 17): Start watcher is the Right now card's, shown in Pause's place by
+        # v0.6.24-beta.2 (the maintainer, 2026-11-17, row 17): Start watcher is the Right now card's, shown in Pause's place by
         # ShowWatcherAction from the state ApplyStatus reads - still before FollowWatcher.
         body = guiscan.member_body("SettingsForm", "ApplyStatus")
         self.assertLess(body.index("watcherOff = Equals(running, false);"), body.index("ShowWatcherAction();"))

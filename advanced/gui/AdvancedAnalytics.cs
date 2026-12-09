@@ -71,7 +71,7 @@ namespace CodexAutoResume
             return ((long)Math.Round(value is double ? (double)value : 0)).ToString("N0", CultureInfo.CurrentCulture);
         }
 
-        /// v0.6.24 final (the owner, 2026-11-18): what is LEFT of a window for its share used - 100 minus it, to a tenth, 0 only
+        /// v0.6.24 final (the maintainer, 2026-11-18): what is LEFT of a window for its share used - 100 minus it, to a tenth, 0 only
         /// where it is used up (99.96 used leaves 0.1, not a "0" that says used up), and 0 above 100.
         internal static double AnalyticsLeft(double used)
         {
@@ -101,7 +101,7 @@ namespace CodexAutoResume
                 string line = Word("page.analytics.left", "{window}: {percent}% left", "window", WindowName(Get(window, "minutes")))
                               .Replace("{percent}", AnalyticsShare(AnalyticsLeft((double)Get(window, "used"))));
                 if (Get(window, "change_hour") is double)
-                    // The owner's refinement of 2026-11-18: the pace is history, so the hour's change is the share USED in it,
+                    // The maintainer's refinement of 2026-11-18: the pace is history, so the hour's change is the share USED in it,
                     // said with the word, beside the reading of what is left: "8% used in the last hour".
                     line += " · " + Word("page.analytics.change", "{change}% used in the last hour", "change",
                                          AnalyticsShare(Get(window, "change_hour")));

@@ -5,7 +5,7 @@ Codex updates often, and a capability whose measurement passed on the build befo
 until a person sits through that measurement again. Much of what a measurement asks only the app, a usage limit, a
 sign-in, a real conversation or a person's eyes can answer. But Codex's own generated schema says, of any build and on a
 scratch Codex home, which calls it still offers. So when the Codex in force changes, the watcher asks it - once, on a
-thread of its own - and this module records what that showed, as a grade of its own (the owner, 2026-11-02; design in
+thread of its own - and this module records what that showed, as a grade of its own (the maintainer, 2026-11-02; design in
 plans/v0622-autocheck-design.md, which has the table of every measurement). It claims no more than it proved:
 
 * WHOLE: what the measurement asks is what the check asks (MHK). A pass needs no person.

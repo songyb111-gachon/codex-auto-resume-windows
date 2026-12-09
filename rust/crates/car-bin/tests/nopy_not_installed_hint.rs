@@ -1,8 +1,8 @@
-//! Seat nopy (owner, 2026-12-06, "응"): the first-run hint of `setup` on a home with no installation names no Python.
+//! Seat nopy (maintainer, 2026-12-06, "응"): the first-run hint of `setup` on a home with no installation names no Python.
 //!
 //! The Rust build has no Python, so "Nothing else is needed first: no Python, ..." (v0.6.26's sentence, true then only of
 //! the bundled runtime it brought itself) is a leftover of the Python era; rust/PYWORD-AUDIT.md kept it as row A1 and the
-//! owner asked for it gone, in every language. `setup` on an empty scratch home answers the not-installed message, the
+//! maintainer asked for it gone, in every language. `setup` on an empty scratch home answers the not-installed message, the
 //! bootstrap command and, last, this hint (setup.rs `cmd_setup`); here it is asked in process, in each of the 22 languages,
 //! and what it says is held: no word of Python, and the other two clauses (no administrator rights, no manual download)
 //! kept, exactly in English and in Korean. The intended difference from v0.6.26 is tests/rustdiff/intended.json's

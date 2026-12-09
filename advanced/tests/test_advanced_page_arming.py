@@ -6,7 +6,7 @@ The window is compiled once for this module and every scenario_* below runs in o
 (pagecase.PageCase); each makes its replies with this edition's real bridge in a home of its own, so nothing
 here reads the real installation, the real Software\\Policies keys or a real Codex.
 
-Held here: the page's rows are every capability in the owner's order (registry.SHOWN_ORDER), by name and state in
+Held here: the page's rows are every capability in the maintainer's order (registry.SHOWN_ORDER), by name and state in
 the person's language; the open one shows its statement's five fields, its warnings, what a policy refuses
 and its limits; Turn on and Watch first ask in the dialog with the statement and every warning, send
 exactly what the page showed - which the real bridge then accepts - and ask again, with what holds now,
@@ -352,7 +352,7 @@ class PageTests(PageCase):
         self.assertEqual(sent(result, "advanced-words")[0], {"locale": "ko"})
 
     def test_every_capability_is_a_row_in_the_owner_s_order_by_name_and_state(self):
-        """Fails with the list in the registry's order again (arming.listing walking the registry): the owner's order
+        """Fails with the list in the registry's order again (arming.listing walking the registry): the maintainer's order
         of 2026-10-10, the compatibility report first, and every capability once."""
         result, expected = self.of("scenario_reading")
         words = expected["words"]
@@ -473,7 +473,7 @@ class PageTests(PageCase):
                 bridge.close()
 
     def test_keep_it_on_is_a_check_box_never_a_switch(self):
-        """v0.6.22, the owner's 2026-11-08: Turn on's Keep it on is a check box, as the power-tasks rows and the Settings
+        """v0.6.22, the maintainer's 2026-11-08: Turn on's Keep it on is a check box, as the power-tasks rows and the Settings
         day boxes are - the call that makes it asks for a box (NewCheck's last argument), and the dialog it is shown in
         says so for every question: shown, not moved, and where it cannot be moved."""
         source = (Path(__file__).resolve().parents[2] / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")

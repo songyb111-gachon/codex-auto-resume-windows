@@ -2,16 +2,16 @@
 //! seen of each narrowed route on each Codex engine, kept in `localproof.json` beside `autocheck.json` and `goaltries.json`.
 //!
 //! No reference: v0.6.26 has no such file and narrows every part a measurement has not passed on the engine in force.
-//! This module is the store and the owner's rules over it; it is wired into no capability (seats NT0-NT4 do that) beyond
+//! This module is the store and the maintainer's rules over it; it is wired into no capability (seats NT0-NT4 do that) beyond
 //! the read API here and the statement's `local` field (`arming.rs`, through `seam::Edges::local_proofs`).
 //!
-//! The owner's rules (DECISIONS.md "The seven narrowed capabilities", 2026-12-02, Q-A and Q-B; "The product's goal"):
+//! The maintainer's rules (DECISIONS.md "The seven narrowed capabilities", 2026-12-02, Q-A and Q-B; "The product's goal"):
 //!
 //! * **Evidence may OPEN a wider route, never close one the tag opens.** A route gated by evidence ([`Gate::Evidence`])
 //!   opens on an engine after `k` verified outcomes in a row there with none unknown ([`Record::streak`]); one
 //!   contradiction or one unknown puts it back to the narrow route (the streak starts again from nought); a file that is
 //!   there but cannot be read, or one write that failed, puts every evidence-gated route back for the process.
-//! * **A tried route (owner 2026-12-04, Q-C revised: reset_credit's automatic spend, [`Gate::Tried`]) is wide on an engine
+//! * **A tried route (maintainer 2026-12-04, Q-C revised: reset_credit's automatic spend, [`Gate::Tried`]) is wide on an engine
 //!   with nothing recorded** - its first use there is the try, begun here before it acts and verified as it goes - and
 //!   after one verified outcome in a row; a contradiction or an unknown narrows it until the next verified one. The
 //!   unreadable file, a failed write and every FAIL here still narrow it, as every evidence-gated route.
@@ -63,7 +63,7 @@ pub const ENTRY_LIFE_SECONDS: f64 = 86_400.0;
 /// A file larger than this is read as damaged.
 pub const MAX_BYTES: u64 = 131_072;
 /// The verified outcomes in a row an evidence-gated route needs where the design names no other number (NO-UPKEEP-PLAN
-/// question 1's recommendation, K = 3 per route per engine, taken by the owner's Q-A).
+/// question 1's recommendation, K = 3 per route per engine, taken by the maintainer's Q-A).
 pub const K: u32 = 3;
 
 /// How a narrowed route widens on an engine its measurement did not pass on.
@@ -71,7 +71,7 @@ pub const K: u32 = 3;
 pub enum Gate {
     /// After `k` verified outcomes in a row on the engine, none unknown, none contradicted (Q-A).
     Evidence { k: u32 },
-    /// Seat rcnow (owner 2026-12-04, Q-C revised "일단 우리 앱이 바로 시도"): wide on an engine with nothing recorded
+    /// Seat rcnow (maintainer 2026-12-04, Q-C revised "일단 우리 앱이 바로 시도"): wide on an engine with nothing recorded
     /// (UNTRIED - the route's first use there is the try, verified as it goes), wide after one verified outcome in a row
     /// (PROVEN), narrow after a contradiction or an unknown until the next verified one (NARROWED).
     Tried,
@@ -119,7 +119,7 @@ pub const ROUTES: &[RouteDef] = &[
         name: "reset_credit.auto_spend",
         capability: "reset_credit",
         measurement: Measurement::Mr,
-        // Q-C revised (owner 2026-12-04, "일단 우리 앱이 바로 시도"): the app tries the automatic spend itself on a Codex
+        // Q-C revised (maintainer 2026-12-04, "일단 우리 앱이 바로 시도"): the app tries the automatic spend itself on a Codex
         // where nothing is recorded, and that spend is verified as a person's is (seat rcnow; 12-02's "after the person's
         // own first spend" replaced).
         gate: Gate::Tried,
@@ -570,7 +570,7 @@ impl Proofs {
     }
 }
 
-// ------------------------------------------------------------------------------------------------- the owner's rules
+// ------------------------------------------------------------------------------------------------- the maintainer's rules
 
 /// How the measurement that narrows a route stands for the engine in force, as the narrowing reads it (Q-B).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -664,7 +664,7 @@ pub struct Decision {
     pub because: Because,
 }
 
-/// The owner's rules as a pure function: whether `route` takes its wider route on `engine`, given how its measurement
+/// The maintainer's rules as a pure function: whether `route` takes its wider route on `engine`, given how its measurement
 /// stands there ([`standing`]), its record on that engine, and whether the evidence can be trusted at all (`readable`:
 /// the file not refused, no write failed).
 pub fn decide(
@@ -915,7 +915,7 @@ impl LocalProof {
             .0
     }
 
-    /// The owner's rules over the store ([`decide`]): whether `route` takes its wider route on `engine` now.
+    /// The maintainer's rules over the store ([`decide`]): whether `route` takes its wider route on `engine` now.
     pub fn decide(
         &self,
         route: Route,

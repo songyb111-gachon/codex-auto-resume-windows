@@ -103,7 +103,7 @@ class PageTests(PageCase):
         self.assertIsNotNone(pace, "the pace card is shown while the capability is on")
         text = "\n".join(pace)
         # v0.6.24 final: 87.5% used is said as 12.5% left at a glance; the hour's change, history, as the share used in it
-        # (the owner's refinement of 2026-11-18): "12.5% used in the last hour", never a fall in what is left.
+        # (the maintainer's refinement of 2026-11-18): "12.5% used in the last hour", never a fall in what is left.
         self.assertIn(words["page.analytics.left"].replace("{window}: ", "").replace("{percent}", "12.5"), text)
         self.assertIn(words["page.analytics.change"].replace("{change}", "12.5"), text)
         self.assertNotIn("-12.5", text)

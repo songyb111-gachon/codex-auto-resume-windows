@@ -1,4 +1,4 @@
-//! Seat S7.4: `runtime.py`'s `run_measurement` and `complete_measurement` (the owner's Q2 (a)), over `crate::measure`.
+//! Seat S7.4: `runtime.py`'s `run_measurement` and `complete_measurement` (the maintainer's Q2 (a)), over `crate::measure`.
 //!
 //! The reference keeps the measurement's seams on the runtime (`measure_session_factory=`, `measure_backend=`,
 //! `measure_launcher=`, `measure_cli=`, `measure_ipc=`, `measure_hands=`, `evidence_dir=`) and, where one is not given,
@@ -37,6 +37,14 @@ pub trait Live {
     fn hands(&mut self, backend: Option<&BackendView>, paths: &Paths) -> BTreeMap<String, Hand>;
     /// `live_hands`' `codex_restart` (MALR), the one hand handed a callable; None: MALR finds no hand.
     fn restart(&mut self, _backend: Option<&BackendView>, _paths: &Paths) -> Option<RestartHand> {
+        None
+    }
+    /// MQR's maker of core's own Backend (v0.6.27 beta.3, seat nu11p); None: `mqr` finds no route to drive.
+    fn route(
+        &mut self,
+        _backend: Option<&BackendView>,
+        _paths: &Paths,
+    ) -> Option<measure::RouteMaker> {
         None
     }
     /// `config.version()`.
@@ -155,6 +163,7 @@ impl Runtime {
                 seams.hands = live.hands(backend.as_ref(), paths);
                 seams.restart = live.restart(backend.as_ref(), paths);
             }
+            seams.route = live.route(backend.as_ref(), paths);
         }
         seams.backend = backend;
         let (product, windows) = measuring.product();

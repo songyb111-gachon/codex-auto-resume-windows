@@ -7,7 +7,7 @@
 // DestroyMenu: MenuChoice answers what is chosen) and the tip card's word to a screen reader (Tell). On a live host
 // `Probe` is null and every one is Windows' own call, made as the Python makes it. In the probe mode (P6-DESIGN 3.2)
 // `Probe` is a list: each call is written to it in the reference's words and NOT made - the windows
-// are made but never shown, never placed and never given a picture, so nothing reaches the owner's screen - and what a
+// are made but never shown, never placed and never given a picture, so nothing reaches the maintainer's screen - and what a
 // window posts itself is queued in `Posted` for the script to deliver. The reference is driven with the same calls stood
 // in (tests/test_surface_windows.py), so the two records are compared call for call.
 using System;

@@ -1,4 +1,4 @@
-"""Issue #73 (owner, 2026-12-05, both editions): a usage limit that ends a turn after it made progress spends no
+"""Issue #73 (maintainer, 2026-12-05, both editions): a usage limit that ends a turn after it made progress spends no
 continuation of its chain.
 
 A task whose every continuation does work until the next usage limit used to stop at the chain's cap

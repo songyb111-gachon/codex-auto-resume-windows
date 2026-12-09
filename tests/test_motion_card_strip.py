@@ -1,4 +1,4 @@
-"""The notification card's motion picture stands on the right end of a taskbar (v0.6.24, the owner's wish of 2026-11-19).
+"""The notification card's motion picture stands on the right end of a taskbar (v0.6.24, the maintainer's wish of 2026-11-19).
 
 The same plain strip the tray popup's motion picture has (tests/test_motion_tray_story.py) is drawn under the card, with the
 product's tray icon on it at its own frames of the moment: the card's status is waiting, so the icon is the waiting one

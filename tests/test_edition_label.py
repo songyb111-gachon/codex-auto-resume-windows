@@ -1,9 +1,9 @@
 """v0.6.11: the edition beside the version - since v0.6.14 an advanced edition's only.
 
-The owner's rule: wherever the version is shown, the edition is named beside it - the Dashboard's save
+The maintainer's rule: wherever the version is shown, the edition is named beside it - the Dashboard's save
 bar ("v0.6.11 · Standard"), Diagnostics' Version row, the panel's heading in Codex - and the
 notification-area icon's tooltip names it after the product. Positions and every other word stay.
-The owner's rule of 2026-10-05, from v0.6.14: no Standard label in the standard edition - each of those
+The maintainer's rule of 2026-10-05, from v0.6.14: no Standard label in the standard edition - each of those
 surfaces shows the version (or the product's name) alone there, exactly as with no edition at all, while
 an advanced installation, loaded or not, keeps its word. Only the word goes: the status still carries the
 code `standard`, and the version picker's Edition column still says Standard, since there it names what a
@@ -114,7 +114,7 @@ class TooltipTests(unittest.TestCase):
         self.assertEqual(tray.tooltip(paused, korean, 0, "standard"), "Codex Auto Resume\n" + korean["tray.paused"])
 
     def test_the_standard_edition_is_named_nowhere_in_the_tooltip(self):
-        """v0.6.14 (the owner, 2026-10-05): the standard edition's tooltip is the one with no edition, in every
+        """v0.6.14 (the maintainer, 2026-10-05): the standard edition's tooltip is the one with no edition, in every
         language and every state - its catalog word appears nowhere in its title - while the code it is handed
         stays the status's."""
         self.assertEqual(tray.UNNAMED_EDITION, str(Edition.STANDARD))
@@ -154,7 +154,7 @@ class TooltipTests(unittest.TestCase):
 
 class PanelTests(unittest.TestCase):
     def test_the_heading_names_the_edition_beside_the_version(self):
-        # v0.6.24 (the owner, 2026-11-19, "버전 표시에 v 빼고 버전 숫자만 넣자"): the version's number alone, no "v".
+        # v0.6.24 (the maintainer, 2026-11-19, "버전 표시에 v 빼고 버전 숫자만 넣자"): the version's number alone, no "v".
         script = (ROOT / "src" / "codex_auto_resume" / "mcp" / "assets" / "panel.js").read_text(encoding="utf-8")
         heading = script[script.index("function renderHero("):]
         heading = heading[:heading.index("var line = ")]
@@ -172,7 +172,7 @@ class PanelTests(unittest.TestCase):
 
     @unittest.skipUnless(NODE, "needs Node to run the panel's own code")
     def test_the_edition_follows_the_version_after_a_space_with_no_separator(self):
-        """The owner's decision of 2026-10-02: quiet secondary text after the version, not "· Advanced"."""
+        """The maintainer's decision of 2026-10-02: quiet secondary text after the version, not "· Advanced"."""
         for code in NAMED:
             data = snapshot(interface_language="ko")
             data["status"].update(version="0.6.11-beta.2", edition=code)
@@ -200,7 +200,7 @@ class PanelTests(unittest.TestCase):
 
     @unittest.skipUnless(NODE, "needs Node to run the panel's own code")
     def test_the_standard_edition_is_named_nowhere_in_the_heading(self):
-        """v0.6.14 (the owner, 2026-10-05): in every language the panel offers, the standard edition's heading is the
+        """v0.6.14 (the maintainer, 2026-10-05): in every language the panel offers, the standard edition's heading is the
         version alone - no trailing space, no .edition span anywhere on the page, and not its catalog word."""
         for locale in l10n.OFFERED:
             data = snapshot(interface_language=locale)
@@ -247,9 +247,9 @@ class WindowTests(unittest.TestCase):
     def test_the_save_bar_and_diagnostics_show_the_version_line(self):
         window = guiscan.whole()
         method = guiscan.member_body("SettingsForm", "ShowVersion")
-        # v0.6.24 (the owner, 2026-11-19): the tabs' pill shows the number alone, Diagnostics' row keeps its "v".
+        # v0.6.24 (the maintainer, 2026-11-19): the tabs' pill shows the number alone, Diagnostics' row keeps its "v".
         self.assertIn('string number = Convert.ToString(Get(status, "version"), CultureInfo.InvariantCulture);', method)
-        # v0.6.27 (the owner, 2026-12-05, "알약에서만 빼줘"): and the pill's number without its pre-release part
+        # v0.6.27 (the maintainer, 2026-12-05, "알약에서만 빼줘"): and the pill's number without its pre-release part
         # (test_gui_pill_no_prerelease); Diagnostics' row keeps the full version.
         self.assertIn('label.Set(label == versionText ? WithoutPreRelease(number) : "v" + number,', method)
         self.assertIn('S("edition." + edition, edition)', method)
@@ -442,7 +442,7 @@ $out | ConvertTo-Json -Depth 5 -Compress
 
 @unittest.skipUnless(CSC.is_file() and POWERSHELL.is_file(), "needs the in-box compiler and PowerShell")
 class QuietEditionTests(unittest.TestCase):
-    """The owner's decision of 2026-10-02 on "v0.6.11 · Standard", in the window: the edition after the version as
+    """The maintainer's decision of 2026-10-02 on "v0.6.11 · Standard", in the window: the edition after the version as
     quiet secondary text - smaller, in the secondary colour in both editions, its baseline on the version's - while the
     version itself is drawn exactly where and as it was. The real compiled window's VersionLabel, drawn into bitmaps."""
 
@@ -533,7 +533,7 @@ class QuietEditionTests(unittest.TestCase):
         self.each(check)
 
     def test_the_window_names_no_standard_edition(self):
-        """v0.6.14 (the owner, 2026-10-05): the window's own ShowVersion - the save bar's and Diagnostics' Version row -
+        """v0.6.14 (the maintainer, 2026-10-05): the window's own ShowVersion - the save bar's and Diagnostics' Version row -
         shows the standard edition's version alone, exactly as a status with no edition, and an advanced one's word."""
         shown = {case["code"]: case for case in self.answer["shown"]}
         self.assertEqual(set(shown), set(CODES) | {""})

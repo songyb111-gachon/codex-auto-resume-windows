@@ -24,6 +24,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use car_platform::pwsh;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 pub mod argparse;
@@ -210,11 +211,7 @@ fn powershell() -> Option<PathBuf> {
     let system = std::env::var_os("SystemRoot")
         .or_else(|| std::env::var_os("windir"))
         .filter(|value| !value.is_empty())?;
-    let path = PathBuf::from(system)
-        .join("System32")
-        .join("WindowsPowerShell")
-        .join("v1.0")
-        .join("powershell.exe");
+    let path = pwsh::under(PathBuf::from(system));
     path.is_file().then_some(path)
 }
 
@@ -273,22 +270,26 @@ fn setup(edition: &str, words: &[String]) -> i32 {
         return FAILED;
     };
     let installer = root.join("install").join("install.ps1");
-    let mut argv = vec![
-        powershell.to_string_lossy().into_owned(),
-        "-NoLogo".into(),
-        "-NoProfile".into(),
-        "-NonInteractive".into(),
-        "-ExecutionPolicy".into(),
-        "Bypass".into(),
-        "-File".into(),
-        installer.to_string_lossy().into_owned(),
-    ];
-    argv.extend(installer_switches(&handover));
-    let code = run_logged(argv, &root);
+    let code = run_logged(installer_argv(&powershell, &installer, &handover), &root);
     if code == 0 && !handover.silent {
         open_dashboard();
     }
     code
+}
+
+/// The installer's line: Windows PowerShell by its full path, `-File <install.ps1>` and install.ps1's switches.
+fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> Vec<String> {
+    let switches = installer_switches(handover);
+    let arguments: Vec<&str> = switches.iter().map(String::as_str).collect();
+    let line = pwsh::Switches {
+        no_logo: true,
+        non_interactive: true,
+    };
+    pwsh::argv(
+        &powershell.to_string_lossy(),
+        line,
+        pwsh::Run::File(&installer.to_string_lossy(), &arguments),
+    )
 }
 
 type Sink = Arc<Mutex<Option<std::fs::File>>>;
@@ -328,11 +329,7 @@ fn run_logged(argv: Vec<String>, folder: &Path) -> i32 {
         .into_iter()
         .map(|stream| {
             let sink = Arc::clone(&sink);
-            std::thread::spawn(move || {
-                for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
-                    keep(&sink, String::from_utf8_lossy(&line).trim_end_matches('\r'));
-                }
-            })
+            std::thread::spawn(move || kept_lines(stream, &sink))
         })
         .collect();
     let code = child
@@ -345,6 +342,16 @@ fn run_logged(argv: Vec<String>, folder: &Path) -> i32 {
     }
     keep(&sink, &format!("The installer ended with code {code}."));
     code
+}
+
+/// Each line of one of the installer's streams into the log (D15): a panic in the reading ends that stream's logging
+/// quietly, and the setup still answers the installer's code.
+fn kept_lines(stream: Box<dyn Read + Send>, sink: &Sink) {
+    let _ = car_machine::caught::catch(|| {
+        for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
+            keep(sink, String::from_utf8_lossy(&line).trim_end_matches('\r'));
+        }
+    });
 }
 
 fn keep(sink: &Sink, line: &str) {
@@ -464,6 +471,59 @@ mod tests {
         assert_eq!(installer_switches(&plain), words("-Silent"));
     }
 
+    /// Seat f6one (STANDARDS F6): the setup program's line, pinned as it was before the one builder took it over.
+    #[test]
+    fn the_installer_line_is_the_one_it_was() {
+        let shell = Path::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
+        let installer = Path::new(r"C:\Example Archive\install\install.ps1");
+        let handover = parse_setup(&words(
+            "-Handover update -Edition standard -SkipStartup -DeleteSavedAccounts",
+        ))
+        .unwrap();
+        assert_eq!(
+            installer_argv(shell, installer, &handover),
+            [
+                r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                r"C:\Example Archive\install\install.ps1",
+                "-Silent",
+                "-SkipStartup",
+                "-DeleteSavedAccounts",
+            ]
+        );
+        let plain = parse_setup(&words("-Handover install")).unwrap();
+        assert_eq!(
+            installer_argv(shell, installer, &plain)[1..],
+            [
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                r"C:\Example Archive\install\install.ps1",
+                "-Silent",
+            ]
+        );
+    }
+
+    /// The setup program's PowerShell: under SystemRoot where it is set, and only a file that is there.
+    #[test]
+    fn the_setup_shell_is_under_the_system_folder() {
+        let root = std::env::var_os("SystemRoot").expect("SystemRoot is set on Windows");
+        let want = PathBuf::from(root)
+            .join("System32")
+            .join("WindowsPowerShell")
+            .join("v1.0")
+            .join("powershell.exe");
+        assert_eq!(powershell(), want.is_file().then_some(want));
+    }
+
     #[test]
     fn anything_else_is_refused() {
         for given in [
@@ -486,6 +546,23 @@ mod tests {
         );
         assert_eq!(setup("advanced", &words("-Edition advanced")), USAGE);
         assert_eq!(setup("standard", &words("-Handover nope")), USAGE);
+    }
+
+    /// A stream that panics at its first read.
+    struct Panicking;
+
+    impl Read for Panicking {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            panic!("IndexError: a read that fails")
+        }
+    }
+
+    /// D15: an installer stream whose reading panics ends its logging quietly, on a thread that joins clean.
+    #[test]
+    fn an_installer_stream_that_panics_ends_its_logging_quietly() {
+        let sink: Sink = Arc::new(Mutex::new(None));
+        let reader = std::thread::spawn(move || kept_lines(Box::new(Panicking), &sink));
+        assert!(reader.join().is_ok(), "the reader's panic was not caught");
     }
 
     #[test]

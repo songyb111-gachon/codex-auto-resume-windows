@@ -77,7 +77,7 @@ class HookClaimCase(LedgerCase):
     def setUp(self):
         # No test reaches the person's Codex home (2026-10-31). Arming Continue inside the turn writes its declaration
         # into each copy Codex keeps of this plugin (arming -> control/hookplugin.follow, through codex/inuse.home), and
-        # with CODEX_HOME unset that home is ~/.codex: this case wrote into the owner's real plugin copy, where CI has
+        # with CODEX_HOME unset that home is ~/.codex: this case wrote into the maintainer's real plugin copy, where CI has
         # none. An empty scratch folder stands in for it, set before anything is armed (CodexHomeTests holds it).
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)

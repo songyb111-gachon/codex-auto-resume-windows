@@ -1,10 +1,10 @@
-r"""v0.6.27 betas, the owner's audit answer O4: while CAR_NO_POWER_ACTION is set for the program, the core's `power-action`
+r"""v0.6.27 betas, the maintainer's audit answer O4: while CAR_NO_POWER_ACTION is set for the program, the core's `power-action`
 offers no action, each with the reason `no_power_action` - and the Dashboard's power card says so in one line, as it says
 an account without the privilege once for all three (gui/SettingsPower.cs, ShowPower).
 
 The source half reads the window with guiscan; the words half holds the key in every catalog the product ships - the
-Python's catalogs and the Rust core's beta words (rust/crates/car-words/src/beta.rs `TRANSLATED`), the same sentence in
-each language, never English left in another; the built half compiles the real window, never shown and asking no bridge
+Python's catalogs and the Rust core's (rust/crates/car-words/locales, where seat catjson moved it from car-words' beta.rs),
+the same sentence in each language, never English left in another; the built half compiles the real window, never shown and asking no bridge
 (it is audited), and drives the card through the answer the Rust core gives with the variable set, in English and in
 Korean. A module of its own: test_gui_power_action is v0.6.26's, kept as the tag has it.
 """
@@ -25,7 +25,7 @@ KEY = "power.unavailable.no_power_action"
 REASON = "no_power_action"
 ENGLISH = ("Nothing is offered: CAR_NO_POWER_ACTION is set for this program, so it never puts this PC to sleep or shuts it "
            "down.")
-BETA = ROOT / "rust" / "crates" / "car-words" / "src" / "beta.rs"
+RUST_LOCALES = ROOT / "rust" / "crates" / "car-words" / "locales"
 
 
 def show_power() -> str:
@@ -36,14 +36,14 @@ def show_power() -> str:
     return guiscan._block(whole, found.start())
 
 
-def beta_words() -> dict:
-    """beta.rs's sentences of KEY, by locale, as the Rust source writes them (a pair on one line, or on three where
-    rustfmt breaks a long one)."""
-    source = BETA.read_text(encoding="utf-8")
-    start = source.index('key: "%s"' % KEY)
-    block = source[start:source.index("],", start)]
-    pair = r'\(\s*"([A-Za-z-]+)",\s*"((?:[^"\\]|\\.)*)",?\s*\)'
-    return {locale: json.loads('"%s"' % text) for locale, text in re.findall(pair, block)}
+def rust_words() -> dict:
+    """The Rust core's sentences of KEY, by locale, from the catalogs car-words embeds (in l10n.LOCALES' order)."""
+    found = {}
+    for locale in l10n.LOCALES:
+        catalog = json.loads((RUST_LOCALES / (locale + ".json")).read_text(encoding="utf-8"))
+        if KEY in catalog:
+            found[locale] = catalog[KEY]
+    return found
 
 
 class SourceTests(unittest.TestCase):
@@ -74,7 +74,7 @@ class WordsTests(unittest.TestCase):
                     self.assertNotEqual(said, l10n._read(locale)["power.unavailable.privilege"])
 
     def test_the_rust_core_says_the_same_words_in_every_language(self):
-        words = beta_words()
+        words = rust_words()
         self.assertEqual(list(words), list(l10n.LOCALES), "every shipped language, in the catalogs' order")
         for locale in l10n.LOCALES:
             with self.subTest(locale):

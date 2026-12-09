@@ -23,12 +23,12 @@ typed: nothing is filled in, and it is at most 2,000 characters unless Longer re
   From v0.6.26 (review V1) one due in a conversation usage_pause stopped, whose continuation after that window's reset
   waits there, is not handed to core: the app paused that queue, and the stop's own turn after the reset carries the
   message in that continuation's place (`carried_by_stop`, engine/usagestop.py) - whatever window the message was
-  written for (audit4 B3, the owner's answer of 2026-11-23: "carry it at the stop's own turn"). While the stop holds it,
+  written for (audit4 B3, the maintainer's answer of 2026-11-23: "carry it at the stop's own turn"). While the stop holds it,
   it does not expire, and its day counts on from the hold's end (`_held_by_stop`).
 * P3 `usage`: a core record of the same conversation is held while one of its messages is due or in
   flight, and while one counts for the very reset that record waits for - so when a continuation and the
   person's message wait for the same reset, only the message is sent, in the continuation's place (the
-  owner's answer); a newer user turn then supersedes core's record (A17). Held at most thirty minutes
+  maintainer's answer); a newer user turn then supersedes core's record (A17). Held at most thirty minutes
   after the message fell due (HOLD_FOR): one that cannot go by then holds no recovery longer (H7).
 
 The runtime keeps what core tells it at P14 (runtime.py): sent, the words are gone; delivered, done;
@@ -68,13 +68,13 @@ PAUSE = "usage_pause"
 
 
 def carried_by_stop(rule, stops) -> bool:
-    """Whether a message due is the forced stop's turn to carry (v0.6.26, review V1; the owner's answer of 2026-11-22,
+    """Whether a message due is the forced stop's turn to carry (v0.6.26, review V1; the maintainer's answer of 2026-11-22,
     "the reset message only"): usage_pause stopped its conversation and that stop's continuation after the reset still
     waits there (`stops`, usage_pause's continuations still to go in that conversation). The app paused that
     conversation's queue, and only the turn that continuation starts lets it go (codex/ipc.py, MIPC): queued by core, the
     message would sit there until that turn, behind the product's own continuation. So it is not handed to core; the
     stop's turn after the reset carries its words in that continuation's place, once (engine/usagestop.py) - for a
-    message of either window (audit4 B3, the owner's answer of 2026-11-23: "carry it at the stop's own turn"), which then
+    message of either window (audit4 B3, the maintainer's answer of 2026-11-23: "carry it at the stop's own turn"), which then
     waits for the stop's window. One that fell due before the stop is not that turn's to carry."""
     due = rule.get("due_at")
     if not isinstance(due, (int, float)) or isinstance(due, bool):

@@ -1,7 +1,7 @@
 r"""v0.6.24-beta.2: a question whose action deletes, cancels or cannot be undone starts the keyboard on its dismissal.
 
 The live re-check 7 (2026-11-17, 150 %, GetGUIThreadInfo) found Clear history and Cancel all opening with the focus on the
-action, so an Enter at once did it; the power action's question started on Cancel. The owner's decision: every question
+action, so an Enter at once did it; the power action's question started on Cancel. The maintainer's decision: every question
 whose action deletes, cancels or cannot be undone starts the keyboard on the dismissal - and Enter presses it - as the
 power question does, each button keeping its look (the action's accent). They had started on the action since the
 window's own message box (v0.6.6): v0.6.23 and v0.6.24-beta both set `ActiveControl = first`, the accent button.

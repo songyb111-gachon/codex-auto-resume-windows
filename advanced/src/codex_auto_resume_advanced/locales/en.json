@@ -160,7 +160,7 @@
   "page.report.refused.ledger_newer": "The advanced features' ledger cannot be read, so routes cannot be told apart.",
   "page.report.refused.ledger_unreadable": "The advanced features' ledger cannot be read, so routes cannot be told apart.",
   "page.report.refused.login_invalid": "That is not a GitHub login.",
-  "page.report.refused.login_owner": "The project's owner adds evidence with the maintainer's tool, not as a report.",
+  "page.report.refused.login_owner": "The project's maintainer adds evidence with their own tool, not as a report.",
   "page.report.refused.login_reserved": "Windows keeps that name for a device, so no folder can have it.",
   "page.report.refused.no_engine_version": "No Codex version is known yet: start Codex and let the watcher run once.",
   "page.report.refused.no_state": "This PC has no recovery records yet.",
@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "This feature was off when the watcher started, so it went back to the bundled version.",
   "page.confirm.python_use": "Download Python {version} from www.python.org, check it, and restart the watcher on it? If the watcher does not start on it, it goes back by itself.",
   "page.confirm.python_back": "Go back to the Python that came with this program, and restart the watcher on it?",
-  "page.refused.python_busy": "It is already at work. Wait for it to finish."
+  "page.refused.python_busy": "It is already at work. Wait for it to finish.",
+  "page.option.full_email": "Show full email addresses",
+  "page.option.full_email_note": "Only this PC's Dashboard shows them. Reports and logs keep them masked."
 }

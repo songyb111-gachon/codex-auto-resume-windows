@@ -115,7 +115,7 @@ namespace CodexAutoResume
         }
 
         /// `lights` false leaves out the highlight - the shadow thrown up and to the left - and keeps the drops (v0.6.20
-        /// final, the owner: no lit edge round a scroll bar's pill).
+        /// final, the maintainer: no lit edge round a scroll bar's pill).
         internal static void StampOuter(Graphics g, Rectangle body, string recipe, float radius, Rectangle clip, bool lights)
         {
             if (!Palette.Depth || body.Width <= 0 || body.Height <= 0) return;

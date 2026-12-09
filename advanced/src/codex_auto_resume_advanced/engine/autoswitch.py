@@ -31,7 +31,7 @@ core then reads live usage (A12's check kept) and recovers as usual on the new a
 holds recoveries when another account is signed in, asks `profiles.switched_to` first and holds none for this switch
 (engine/account.py); its reset rules and window_anchor's stamps still follow the change of account.
 
-Switch to this account (v0.6.22 final, the owner's 2026-11-08): a person's own switch to one saved account, from the
+Switch to this account (v0.6.22 final, the maintainer's 2026-11-08): a person's own switch to one saved account, from the
 saved-accounts card under either account capability (control/autoswitch.switch), is this same switch - `put_in`, which
 the look calls with the account it chose - given the account the person picked: the same swap, close and restart,
 sign-in check and undo of a switch that did not finish. Only what makes it the person's differs: nobody need be away
@@ -55,7 +55,7 @@ LOOK_EVERY = 60
 SETTLE = 300
 IDLE = 120
 EARLY_FOR = 900
-# The most switches in 24 hours (the owner, 2026-11-05: ten, "최대에 더 여유만 줘").
+# The most switches in 24 hours (the maintainer, 2026-11-05: ten, "최대에 더 여유만 줘").
 PER_DAY = 10
 DAY = 86400
 USAGE_LIMIT = "usage_limit"

@@ -199,7 +199,7 @@ class SavedSignInsCanAlwaysGo(SwapCase):
 
     def test_the_card_stands_in_every_state_while_copies_are_kept(self):
         source = (self.ROOT / "advanced" / "gui" / "AdvancedAccounts.cs").read_text(encoding="utf-8")
-        # v0.6.22 final (the owner, 2026-11-08): one store under both account capabilities' cards - either column shows it
+        # v0.6.22 final (the maintainer, 2026-11-08): one store under both account capabilities' cards - either column shows it
         # while that capability stands, or with copies kept in every state.
         self.assertIn("return (id == AccountsId || id == AccountId) && (Standing(item) || AccountsKept());", source)
         page = (self.ROOT / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")

@@ -109,6 +109,9 @@ _RECEIVERS = {
         "entry": _under(COMPAT_VIEW, ".capabilities.*"),
         # v0.6.10: what others report, beside the version (the bridge's only; never the MCP summary).
         "reported": _under(COMPAT_VIEW, ".reported"),
+        # v0.6.27-beta.3 (NU13, NU11): what this computer's own records count for the engine, and the checks beside it.
+        "local": _under(COMPAT_VIEW, ".local"),
+        "checks": _under(COMPAT_VIEW, ".checks"),
         "week": [("bridge:dashboard", "week")],
         "stats": [("bridge:statistics", "result"), ("bridge:dashboard", "week")],
         "outcomes": [("bridge:statistics", "result.outcomes"), ("bridge:dashboard", "week.outcomes")],
@@ -270,7 +273,7 @@ UNCHECKED = {
                                                  "(v0.6.11); the map is empty in every golden",
     ("gui/SettingsPage.cs", "keys", "id"): "each kind of notice the schema lists, by its id (v0.6.16, notice_kinds)",
     ("gui/SettingsPage.cs", "labels", "id"): "each kind an edition registered, by its id (v0.6.16, notice_kinds)",
-    # v0.6.19 (the owner's decision of 2026-10-24: Pending is one list): what a row the advanced edition joins to a list
+    # v0.6.19 (the maintainer's decision of 2026-10-24: Pending is one list): what a row the advanced edition joins to a list
     # in the window says of itself (ListRowsJoined) - its kind, its key and its sentence. Made in the window, never on
     # the wire: a recovery's row has none of them.
     ("gui/DashboardActions.cs", "row", "RowSaidKey"): "an edition row's sentence, made in the window (ListRowsJoined)",
@@ -307,6 +310,28 @@ KNOWN_DRIFT = {
     ("gui/DashboardData.cs", "CodexNote", "check", "unknown_label.text"):
         "carried only while the watcher's judge names a Codex label this version does not know; "
         "rust/crates/car-control/tests/nu5_status_text.rs pins it",
+    # v0.6.27-beta.3 (NU13): the Rust core's compat view carries `local` (what this computer's own records count for the
+    # engine); the Python reference's view at the tag does not, and the goldens come from it. The window reads it only to
+    # draw the Worked here line, which is "-" where it is absent; rust/crates/car-control/tests/ pins the key
+    # (nu13) and tests/test_gui_compat_local.py pins the line.
+    ("gui/DashboardCompat.cs", "WriteCompatibility", "view", "local"):
+        "carried by the Rust core's view only (NU13); the Python reference has no local count, and the line is '-' without it",
+    # The keys of that count, read where the line is made (LocalLine) and where the legend is chosen: the same absence.
+    ("gui/DashboardCompat.cs", "LocalLine", "local", "state"):
+        "a key of the Rust core's local count (NU13), which the Python reference's view does not carry",
+    ("gui/DashboardCompat.cs", "LocalLine", "local", "recovered"):
+        "a key of the Rust core's local count (NU13), which the Python reference's view does not carry",
+    ("gui/DashboardCompat.cs", "LocalLine", "local", "failed"):
+        "a key of the Rust core's local count (NU13), which the Python reference's view does not carry",
+    ("gui/DashboardCompat.cs", "LocalLine", "local", "neither"):
+        "a key of the Rust core's local count (NU13), which the Python reference's view does not carry",
+    ("gui/DashboardCompat.cs", "WriteCompatibility", "local", "state"):
+        "a key of the Rust core's local count (NU13), which the Python reference's view does not carry",
+    # v0.6.27-beta.3 (NU11): `checks` carries `protocol_queue_add_method` only where Codex's app server was asked for the
+    # second send route, which the reference never does; the Send route line reads it beside queue_flags and is "codex
+    # queue" without it (tests/test_gui_compat_local.py).
+    ("gui/DashboardCompat.cs", "OnAppServer", "checks", "protocol_queue_add_method"):
+        "carried only beside the second send route's probe (NU11); the reference's goldens never probe it, and the line is 'codex queue' without it",
 }
 
 # The typed contracts (control/wire.py, v0.6.10-alpha), by the receiver they type. Every name a
@@ -777,6 +802,10 @@ class ConsumerFieldTests(unittest.TestCase):
         missing = []
         for read in self.reads:
             contract = TYPED.get((read.file, read.receiver))
+            # A key the goldens do not carry is held to the Rust core's tests (KNOWN_DRIFT says which); the contract is
+            # held to the goldens, and a key no golden carries may not be declared (test_wire_types).
+            if drift_key(read) in KNOWN_DRIFT:
+                continue
             if contract is not None and not read.path and read.kind == "exact":
                 missing += ["%s %s.%s" % (read.file, read.receiver, name) for name in read.names
                             if name not in getattr(contract, "__annotations__", {})]

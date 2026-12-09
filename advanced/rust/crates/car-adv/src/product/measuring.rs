@@ -10,7 +10,7 @@
 //! | [`SystemLive::hands`] | `live_hands`: open_link, power, wake_after, scratch_cli, anchor_request, stop_hook, steer_ipc, m4_hook_note, profile_read, account_swap, auto_check |
 //! | [`SystemLive::restart`] | `live_hands`' `codex_restart` (MALR) |
 //!
-//! A measurement is a person's (the owner's Q2): nothing here is run by a seat or a test. Every hand reaches this PC
+//! A measurement is a person's (the maintainer's Q2): nothing here is run by a seat or a test. Every hand reaches this PC
 //! (the engine, Windows' power settings, a wake timer, the Desktop's pipe, the person's Codex home), so the tests
 //! prove the pure parts only - what a hand makes of what Windows or the engine answered ([`wake_after_with`],
 //! [`power_look_with`], [`facts_value`], [`finished_value`], [`stdout_text`], [`hook_notes`], [`raised_of`]) - over
@@ -34,6 +34,9 @@ use crate::measure::{
 };
 use crate::runtime::measurement::Live;
 use crate::vocabulary::Measurement;
+
+mod mswap;
+use mswap::*;
 
 /// `_CLI_HELP_SECONDS`, `_SCRATCH_CLI_SECONDS`, `_IPC_WAIT_MS`.
 pub const CLI_HELP_SECONDS: f64 = 20.0;
@@ -822,14 +825,8 @@ pub fn finished_value(
     ])
 }
 
-/// `tempfile.gettempdir()`: TMPDIR, TEMP, TMP, then the system's.
-pub fn gettempdir() -> PathBuf {
-    ["TMPDIR", "TEMP", "TMP"]
-        .iter()
-        .filter_map(std::env::var_os)
-        .find(|found| !found.is_empty())
-        .map_or_else(std::env::temp_dir, PathBuf::from)
-}
+/// `tempfile.gettempdir()`: car-codex's (the same code `autocheck::mkdtemp` makes its folders under).
+pub use car_codex::schema::gettempdir;
 
 /// `m4_hook_note()`'s reading of the notes file: one JSON value a line, lines that are not JSON skipped. Err where
 /// the file is not UTF-8 (the reference's UnicodeDecodeError, which its `except OSError` does not catch).
@@ -1176,168 +1173,6 @@ fn wait_for_look(home: &Path) -> bool {
     looked
 }
 
-/// What an account read raised, kept to be carried out of `swap::switch_reading` as it was raised (an AdapterError with
-/// its code): the switch passes it on as a [`Fault`] of the same class.
-#[derive(Default)]
-struct Carried(RefCell<Option<Raised>>);
-
-impl Carried {
-    fn read(&self, read: Res<Value>) -> Result<Value, Fault> {
-        read.map_err(|error| {
-            let fault = raised_fault(&error);
-            *self.0.borrow_mut() = Some(error);
-            fault
-        })
-    }
-
-    fn out(&self, fault: Fault) -> Raised {
-        match self.0.borrow_mut().take() {
-            Some(error) if error.class() == fault.class => error,
-            _ => fault_raised(fault),
-        }
-    }
-}
-
-/// `_account_swap(backend, paths, home)`: MSWAP's hand - codex/swap.switch to the other saved account and back, with
-/// the product's own restart, only where no turn runs and nothing is queued.
-fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
-    use crate::codex::{authfile, swap};
-    let word = authfile::usable(home).map_err(fault_raised)?;
-    let mut found = Map::new();
-    found.insert(key("store_word"), text(word));
-    if word != authfile::USABLE {
-        return Ok(Value::Object(found));
-    }
-    let sessions = MeasureSessions {
-        used: used.clone(),
-        measurement: Measurement::Mswap,
-    };
-    let read_real = || -> Res<Value> {
-        Ok(crate::codex::account::parse(&read_on(
-            &sessions,
-            home,
-            swap::ACCOUNT_READ,
-        )?))
-    };
-    let usage_read = || -> Res<bool> {
-        let reply = read_on(&sessions, home, swap::USAGE_READ)?;
-        let usage = swap::usage_of(&reply).map_err(fault_raised)?;
-        Ok(!matches!(usage.get("available"), None | Some(Value::Null)))
-    };
-    let store = crate::state::seam::accounts::live_profiles(Path::new(&paths.home));
-    let first = read_real()?;
-    let email = email_lower(&first)?;
-    let given = first.clone();
-    let first_id =
-        swap::save_current(&store, home, &move || given.clone()).map_err(fault_raised)?;
-    let others: Vec<String> = store
-        .ids()
-        .into_iter()
-        .filter(|each| first_id.as_deref() != Some(each.as_str()))
-        .collect();
-    found.insert(
-        key("profiles_given"),
-        Value::Bool(first_id.is_some() && !others.is_empty()),
-    );
-    let (Some(first_id), Some(target)) = (first_id, others.first().cloned()) else {
-        return Ok(Value::Object(found));
-    };
-    let live = swap::Live::new();
-    let world = live.world();
-    found.insert(
-        key("app_was_running"),
-        car_codex::pairing::inventory(live.system.as_ref())
-            .ok()
-            .and_then(|rows| car_codex::pairing::app_running(live.system.as_ref(), &rows).ok())
-            .map_or(Value::Null, Value::Bool),
-    );
-    if !busy_on(home).map_err(fault_raised)?.is_empty() {
-        return Ok(Value::Object(found));
-    }
-    let rows = (world.inventory)();
-    let other = swap::other_engines(rows.as_deref(), true, &(world.own)(), world.system)
-        .map_err(fault_raised)?;
-    found.insert(key("other_engine_alive_open"), Value::Bool(other));
-    let _ = std::fs::remove_file(Path::new(&paths.home).join(MSWAP_LOOK_FILE));
-    // The read's raise leaves `swap::switch_reading` as it leaves the reference's (its `finally` ends the intent) and
-    // the hand answers None (`_hand`).
-    let carried = Carried::default();
-    let reader = || carried.read(read_real());
-    let mut restart =
-        |between: &mut dyn FnMut() -> Result<(), Fault>| -> Result<Option<(Value, Value)>, Fault> {
-            let mut read = || read_real();
-            let hands = probe_hands(paths, home, &mut read);
-            let mut adapter = || {
-                let _ = between();
-            };
-            let (outcome, how) = crate::codex::restart::restart(&hands, Some(&mut adapter))?;
-            Ok(Some((text(outcome), how.map_or(Value::Null, text))))
-        };
-    let outcome = swap::switch_reading(
-        &world,
-        &store,
-        home,
-        &text(&target),
-        &mut restart as &mut swap::Restart,
-        &reader,
-        None,
-    )
-    .map_err(|fault| carried.out(fault))?;
-    found.insert(
-        key("other_engine_alive"),
-        Value::Bool(outcome == swap::ENGINE_ALIVE),
-    );
-    let swapped = outcome == swap::SWITCHED || outcome == swap::NOT_SIGNED_IN;
-    found.insert(key("swapped"), Value::Bool(swapped));
-    found.insert(
-        key("signed_in_as_target"),
-        if swapped {
-            Value::Bool(outcome == swap::SWITCHED)
-        } else {
-            Value::Null
-        },
-    );
-    if outcome != swap::SWITCHED {
-        return Ok(Value::Object(found));
-    }
-    found.insert(key("target_usage_read"), Value::Bool(usage_read()?));
-    found.insert(
-        key("looked"),
-        Value::Bool(wait_for_look(Path::new(&paths.home))),
-    );
-    let back = swap::switch_reading(
-        &world,
-        &store,
-        home,
-        &text(&first_id),
-        &mut restart as &mut swap::Restart,
-        &reader,
-        None,
-    )
-    .map_err(|fault| carried.out(fault))?;
-    found.insert(
-        key("other_engine_alive"),
-        Value::Bool(back == swap::ENGINE_ALIVE),
-    );
-    let swapped_back = back == swap::SWITCHED || back == swap::NOT_SIGNED_IN;
-    found.insert(key("swapped_back"), Value::Bool(swapped_back));
-    let mut as_first = false;
-    if swapped_back {
-        as_first =
-            back == swap::SWITCHED && car_machine::pyval::eq(&email_lower(&read_real()?)?, &email);
-        found.insert(key("signed_in_as_first"), Value::Bool(as_first));
-    }
-    found.insert(
-        key("first_usage_read"),
-        if as_first {
-            Value::Bool(usage_read()?)
-        } else {
-            Value::Null
-        },
-    );
-    Ok(Value::Object(found))
-}
-
 fn home_of(arguments: &[Value]) -> Option<PathBuf> {
     arguments.first().and_then(text_of).map(PathBuf::from)
 }
@@ -1392,6 +1227,17 @@ impl Live for SystemLive {
                 .map(|facts| facts_value(&facts))
                 .map_err(|raised| Raised::Other(raised.0.into()))
         })
+    }
+
+    fn route(
+        &mut self,
+        backend: Option<&BackendView>,
+        paths: &Paths,
+    ) -> Option<crate::measure::RouteMaker> {
+        let used = self.used(backend, paths);
+        Some(Box::new(move || {
+            used.engine().map(|engine| engine.backend(None))
+        }))
     }
 
     fn cli(&mut self, backend: Option<&BackendView>, paths: &Paths) -> Cli {
@@ -1548,7 +1394,10 @@ impl Live for SystemLive {
         hands.insert(
             "m4_hook_note".into(),
             Box::new(|_: &[Value]| {
-                let mut path = gettempdir();
+                // `except OSError: return []`: no usable temporary folder is FileNotFoundError.
+                let Ok(mut path) = gettempdir() else {
+                    return Ok(Value::Array(Vec::new()));
+                };
                 for part in M4_HOOK_NOTE {
                     path.push(part);
                 }

@@ -1,4 +1,4 @@
-"""The Rust twins of checks v0.6.26's own tests lost to owner decisions (seat gate2twin; tests/tag_amendments.json).
+"""The Rust twins of checks v0.6.26's own tests lost to maintainer decisions (seat gate2twin; tests/tag_amendments.json).
 
 * VersionResourceTests - D18 made the MCP launcher car-bin's, and tests/test_reproducible.py stopped reading its version
   resource. car-bin's build.rs writes one from the manifest; this reads it back through Windows' own reader

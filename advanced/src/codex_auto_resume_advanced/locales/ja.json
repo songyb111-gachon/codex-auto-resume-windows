@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "高度な機能の台帳を読めないため、経路を区別できません。",
   "page.report.refused.ledger_unreadable": "高度な機能の台帳を読めないため、経路を区別できません。",
   "page.report.refused.login_invalid": "GitHub のログイン名ではありません。",
-  "page.report.refused.login_owner": "プロジェクトの所有者は、レポートではなく開発者のツールで証拠を追加します。",
+  "page.report.refused.login_owner": "プロジェクトの管理者は、レポートではなく自身のツールで証拠を追加します。",
   "page.report.refused.login_reserved": "Windows はその名前をデバイス用に予約しているため、その名前のフォルダーは作れません。",
   "page.report.refused.no_engine_version": "まだ Codex のバージョンが分かりません。Codex を起動し、監視プロセスを一度動かしてください。",
   "page.report.refused.no_state": "この PC にはまだ復旧の記録がありません。",
@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "監視プロセスの起動時にこの機能がオフだったため、付属のバージョンに戻りました。",
   "page.confirm.python_use": "Python {version} を www.python.org からダウンロードして確認し、その Python で監視プロセスを再起動しますか？ その Python で監視プロセスが起動しない場合は、自動的に元に戻ります。",
   "page.confirm.python_back": "このプログラムに付属の Python に戻して、その Python で監視プロセスを再起動しますか？",
-  "page.refused.python_busy": "すでに作業中です。終わるまでお待ちください。"
+  "page.refused.python_busy": "すでに作業中です。終わるまでお待ちください。",
+  "page.option.full_email": "メールアドレスを省略せずに表示",
+  "page.option.full_email_note": "表示されるのはこの PC のダッシュボードだけです。レポートとログでは伏せたままです。"
 }

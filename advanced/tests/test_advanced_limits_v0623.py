@@ -1,4 +1,4 @@
-"""The limits the owner decided on 2026-11-10 (v0.6.23, the limits review): each number held, and what goes with it.
+"""The limits the maintainer decided on 2026-11-10 (v0.6.23, the limits review): each number held, and what goes with it.
 
     CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_limits_v0623.py
 """

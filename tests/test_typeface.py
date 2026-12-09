@@ -89,7 +89,7 @@ class RuleTests(unittest.TestCase):
 
 
 class PersianFaceTests(unittest.TestCase):
-    """Persian is drawn in Segoe UI, as Arabic is (the owner, 2026-11-11, on pull request #63): Windows' own face
+    """Persian is drawn in Segoe UI, as Arabic is (the maintainer, 2026-11-11, on pull request #63): Windows' own face
     has every letter both Persian catalogs use, so Persian takes no face of its own on any surface and no font
     file ships with the product."""
 

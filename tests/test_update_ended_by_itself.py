@@ -1,7 +1,7 @@
 """An update starts again a watcher that ended unexpectedly in this sign-in, and keeps every other stopped (v0.6.24).
 
 The v0.6.16 rule left every watcher that was not running before an update stopped (setup --watcher-was-stopped). The
-owner (2026-11-14) wants "stopped by the person" told apart from "ended by itself", and an end with a restart, a
+maintainer (2026-11-14) wants "stopped by the person" told apart from "ended by itself", and an end with a restart, a
 shutdown or a sign-out is expected, not a fault: it keeps the v0.6.16 rule. The heartbeat tells them apart (store
 watcher_status): every tick writes RUNNING, with the sign-in and the start of Windows it runs in; a watcher whose stop
 event is signalled - Stop watcher on the Dashboard or in the Codex panel, the tray's Stop, `codex-auto-resume stop` -
@@ -92,7 +92,7 @@ class EndedByItselfTests(unittest.TestCase):
         self.assertTrue(self.bridge.ended_by_itself(self.home))
 
     def test_an_end_with_a_restart_a_shutdown_or_a_sign_out_is_not(self):
-        """The owner, 2026-11-14: a restart is meant to end it. Its heartbeat is from an earlier start of Windows (a
+        """The maintainer, 2026-11-14: a restart is meant to end it. Its heartbeat is from an earlier start of Windows (a
         restart, a shutdown, fast startup's too) or another sign-in (a sign-out)."""
         for end in (None, WatcherEnd.MEMORY_GUARD):
             for case in (dict(at=NOW - MONTH, booted_at=NOW - MONTH - 3600), dict(booted_at=BOOTED - 86400),

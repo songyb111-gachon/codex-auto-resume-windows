@@ -167,6 +167,44 @@ fn an_empty_existing_file_is_never_reset() {
     std::fs::remove_dir_all(home).unwrap();
 }
 
+/// test_store `a_row_with_a_column_this_version_does_not_know_is_a_record_schema_error`: a column another
+/// connection adds AFTER the store is open is in the next row a read gives (SQLite re-prepares the statement
+/// on its first step), so every read of a record fails closed with the record-schema error.
+#[test]
+fn a_column_added_after_the_store_opened_is_a_record_schema_error() {
+    let home = scratch("newcolumn");
+    let store = Store::open_with(&home, pinned(false)).unwrap();
+    store.set_enabled(true, NOW).unwrap();
+    assert!(
+        store
+            .register(&record(0, "server_5xx"), NOW, &Register::default())
+            .unwrap()
+    );
+    // Read once first, so the store's connection has prepared every statement on the old schema.
+    assert!(store.get(&key(0)).unwrap().is_some());
+    let other = rusqlite::Connection::open(home.join("state.sqlite")).unwrap();
+    other
+        .execute_batch("ALTER TABLE interruptions ADD COLUMN from_a_newer_version TEXT")
+        .unwrap();
+    let reads: [(&str, Result<usize, car_store::Error>); 4] = [
+        (
+            "get",
+            store.get(&key(0)).map(|row| usize::from(row.is_some())),
+        ),
+        ("all_records", store.all_records().map(|rows| rows.len())),
+        ("pending", store.pending().map(|rows| rows.len())),
+        ("history", store.history(true, 100).map(|rows| rows.len())),
+    ];
+    for (name, read) in reads {
+        let refused = read.err().unwrap_or_else(|| panic!("{name} read the row"));
+        assert_eq!(refused.message(), "Invalid record schema", "{name}");
+        assert_eq!(refused.kind(), Some(Kind::RecordSchemaMismatch), "{name}");
+    }
+    drop(other);
+    drop(store);
+    std::fs::remove_dir_all(home).unwrap();
+}
+
 /// A probe that holds every path to be a junction: a name surrogate that `is_symlink` (CPython's, symbolic links only)
 /// is not.
 struct JunctionEverywhere;

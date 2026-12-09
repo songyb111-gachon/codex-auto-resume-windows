@@ -1,4 +1,4 @@
-"""The advanced state as v0.6.17 keeps it (the owner's decision of 2026-10-18), its version still 7: `options` without
+"""The advanced state as v0.6.17 keeps it (the maintainer's decision of 2026-10-18), its version still 7: `options` without
 the CHECK on its names - the code alone keeps a name it does not know out, and passes one over that a later version
 wrote - and the readable-from mark (schema.READABLE_FROM), by which a reader uses a later version's file that says it
 may, and still refuses one marked newer than itself. v0.6.16's file is freed of the CHECK with every row kept, once, and
@@ -223,7 +223,7 @@ class NameTests(OptionsCase):
 
 
 class DefaultTests(OptionsCase):
-    """Choosing a choice's default stores nothing (v0.6.17): on the owner's PC the queue's days set back to 3 left an
+    """Choosing a choice's default stores nothing (v0.6.17): on the maintainer's PC the queue's days set back to 3 left an
     explicit `days=3` where there had been none, so a later release that changed the default would not have reached
     that person. The row is taken away instead; reading an absent row gives the default."""
 

@@ -1,4 +1,4 @@
-"""winget manifests for both editions: the files the owner submits to microsoft/winget-pkgs.
+"""winget manifests for both editions: the files the maintainer submits to microsoft/winget-pkgs.
 
     python build/winget_manifests.py --version 0.6.16 --from-dir <folder with the Setup programs' .sha256 files>
     python build/winget_manifests.py --version 0.6.16 --sha256 standard=<hex> --sha256 advanced=<hex> [--out DIR]
@@ -6,7 +6,7 @@
 For each edition this writes the community repository's multi-file manifest - version, installer, the
 en-US default locale and a ko-KR locale - under <out>/manifests/s/<publisher>/<package>/<version>/, the
 folder layout the repository asks for. Nothing is downloaded and nothing is sent anywhere; submitting the
-files is a public pull request the owner makes (docs/WINGET.md).
+files is a public pull request the maintainer makes (docs/WINGET.md).
 
 What goes in comes from scripts/release.json and .codex-plugin/plugin.json: the download address, the
 file names and the names people see. The installer a package points at is the edition's one-file Setup

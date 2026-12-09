@@ -226,7 +226,7 @@ class SettingsMixin:
 # K1): beside it, never over another; an uninstall that purges the settings takes it too (config.owned_state_files).
 SET_ASIDE_PREFIX = "settings.unreadable-"
 SET_ASIDE_GLOB = SET_ASIDE_PREFIX + "*.json"
-# v0.6.26 (owner 2026-11-22): the newest few are kept and a new copy deletes the older ones; only a plain file of
+# v0.6.26 (maintainer 2026-11-22): the newest few are kept and a new copy deletes the older ones; only a plain file of
 # exactly the name `set_aside` makes (never a link), in the settings file's own folder.
 SET_ASIDE_KEEP = 5
 _SET_ASIDE_NAME = re.compile(re.escape(SET_ASIDE_PREFIX) + r"(\d{8}T\d{6}Z)(?:-(\d+))?\.json")

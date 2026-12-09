@@ -15,7 +15,7 @@ from codex_auto_resume.brand import shape
 
 NAMES = (("top_left", 1), ("top_right", 2), ("bottom_right", 4), ("bottom_left", 8))
 
-# (left, top, right, bottom, radius, smoothing, corners): a card, the board's box, a control, the owner's 34 px
+# (left, top, right, bottom, radius, smoothing, corners): a card, the board's box, a control, the maintainer's 34 px
 # control and caption button, pills, a scale's fractions, the day scene's two outer corners, and the circle.
 OUTLINES = ((0, 0, 120, 80, 16, 0.6, 15), (3, 5, 333, 405, 16, 0.6, 15), (0, 0, 90, 34, 11, 0.6, 15),
             (0, 0, 34, 34, 11, 0.6, 15), (10, 20, 44, 46, 7, 0.6, 15), (0, 0, 140, 22, 11, 0.6, 15),

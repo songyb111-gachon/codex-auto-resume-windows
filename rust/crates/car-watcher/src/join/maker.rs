@@ -8,7 +8,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use car_codex::system::System;
 use car_codex::transport::Backend as Codex;
-use car_engine::transport::Transport;
 use car_engine::{Engine, Given};
 use car_machine::json::{Map, Value};
 use car_policy::plug::Guarded;
@@ -16,34 +15,13 @@ use car_policy::settings::managed::Managed;
 use car_store::Store;
 
 use super::Bound;
+use super::codex::{CodexSource, Transport};
 use super::engine::{Driven, Words};
 use super::store::EngineStore;
 use crate::app::EngineMaker;
 use crate::fail::{Failed, Res, guarded};
 use crate::homes::{HeldLock, HomeBackend};
 use crate::watchloop::{RecoveryFacts, TickEngine};
-
-/// `ENGINE_LOG_WORDS[word]`: what the log says about the engine it just accepted.
-fn engine_log_words(word: &str) -> &'static str {
-    match word {
-        "verified" => {
-            "is verified: its local checks pass, and the registry data in force verifies this build"
-        }
-        "structurally_compatible" => {
-            "is compatible: its local checks pass (`codex queue` still offers --thread/--message), and the registry data in force does not verify this build"
-        }
-        "incompatible" => {
-            "passes its local checks, but the registry data in force marks it incompatible; nothing is sent while that data is in force"
-        }
-        "checked" => {
-            "is checked: its local checks pass, and the registry data in force records the maintainer's checks passing on this build; no real recovery has verified it yet"
-        }
-        _ => ENGINE_LOG_CHECKS_ONLY,
-    }
-}
-
-const ENGINE_LOG_CHECKS_ONLY: &str =
-    "passes its local checks (`codex queue` still offers --thread/--message)";
 
 /// v0.6.13: a minute, then twice as long each time, up to every 15 minutes.
 pub const ELSEWHERE_FIRST_WAIT: f64 = 60.0;
@@ -232,17 +210,21 @@ impl Joined {
         backend.named_engine = Self::named(bound);
         backend.compatible().map_err(|error| codex_failed(&error))?;
         let engine_version = backend.engine_version.clone();
-        let word = car_codex::compat::cache::engine_word(
+        // NU11: an engine accepted on the second route says so, and the data in force can lift it no higher than
+        // COMPATIBLE (the evaluator's own cap, `acting_for`); every other engine is as before.
+        let app_server = backend.last_route() == Some(car_codex::transport::Route::AppServer);
+        let word = crate::cliengine::word_on(
             &registry_of(bound, Arc::clone(system)).bundled,
             &bound.paths.compat_cache_file,
             &engine_version.as_deref().map_or(Value::Null, Value::from),
             &version,
             crate::clock::wall(),
+            app_server,
         );
         bound.log.info(&format!(
             "engine {} {}. Delivery is still proven per interruption before anything is marked resumed.",
             engine_version.as_deref().unwrap_or("None"),
-            engine_log_words(word)
+            crate::cliengine::engine_log_words(Some(word), app_server)
         ));
         self.backend_stamp = file_stamp(&backend.codex_exe);
         let (exe, home) = (backend.codex_exe.clone(), backend.codex_home.clone());
@@ -472,7 +454,7 @@ impl EngineMaker for Joined {
         )?;
         let mut engine = Engine::new(
             Box::new(EngineStore(Rc::clone(store), None)),
-            Box::new(car_engine::seam::Codex(source)),
+            Box::new(CodexSource(source)),
             Box::new(backend),
             given,
         );
@@ -623,7 +605,7 @@ impl EngineMaker for Joined {
         )?;
         let mut engine = Engine::new(
             Box::new(EngineStore(Rc::clone(store), None)),
-            Box::new(car_engine::seam::Codex(source)),
+            Box::new(CodexSource(source)),
             Box::new(backend),
             given,
         );

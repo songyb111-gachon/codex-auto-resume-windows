@@ -1,4 +1,4 @@
-"""The per-file table of the advanced proxy (owner Q3 (c)): every `advanced/tests/test_*.py` of the reference tag, and
+"""The per-file table of the advanced proxy (maintainer Q3 (c)): every `advanced/tests/test_*.py` of the reference tag, and
 whether it runs green on Rust through the proxy - or what it waits for.
 
     python -X utf8 tests/rustdiff/advproxy/ledger.py [--tag v0.6.26] [--markdown] [--seat S7.2b]
@@ -344,6 +344,9 @@ GREEN = {
     "test_advanced_measure_v020.py": "proxy5f (measure.run car-adv's; a test's replaced Turns.latest asked: measure Context::latest_of)",
     "test_advanced_watched_setup.py": "proxy5f (reset_message's session the class's as the test replaced it: worlds `open`, proxy5f_codes)",
     "test_advanced_matrix_stop_reset.py": "proxy5f (reset_message's session as the test set it; the slow Rust lane was the catalogs' fresh %TEMP% copies scanned on first open - hard links now: 24 tests, both lanes, 34 min on a loaded PC)",
+    "test_advanced_matrix_stop_reset_2.py": "proxy5f, as test_advanced_matrix_stop_reset.py (its share 2 of 4 since seat cifast, CI-SPEED-PLAN #17: the same MatrixCase and cases, swept from that file)",
+    "test_advanced_matrix_stop_reset_3.py": "proxy5f, as test_advanced_matrix_stop_reset.py (its share 3 of 4 since seat cifast, CI-SPEED-PLAN #17: the same MatrixCase and cases, swept from that file)",
+    "test_advanced_matrix_stop_reset_4.py": "proxy5f, as test_advanced_matrix_stop_reset.py (its share 4 of 4 since seat cifast, CI-SPEED-PLAN #17: the same MatrixCase and cases, swept from that file)",
     "test_advanced_send_now.py": "proxy5f (a test's SendNow car-adv's over its Scoped; code.schedule asked of the runtime's; ResetCredit.schedule replaced with a function asked by car-adv's reset_credit: hooked.rs, world seam p5f_hook)",
     # proxy5f3
     "test_advanced_steer_send.py": "proxy5f3 (steer_send car-adv's, its looks and write asked of the test: ops_proxy5f3.rs, proxy5f3_steer.py; control.steer's patched latest_status asked with the reference's home; a class-replaced claim_steer asked; two bridge requests at once nested on the pipe's floor: proxy5f3_floor.py)",
@@ -370,7 +373,7 @@ GREEN = {
     "test_advanced_window_anchor_retry.py": "proxy5h (a state method and WindowAnchor's _stamp replaced by the test reach car-adv: test seams state::asked, capabilities::replaced)",
     # seat proxy5h2
     "test_advanced_parallel.py": "proxy5h2 (P12's pooled sends: car-harness's backend hands car-engine a worker send and its engine a store opener, each worker's asks answered on a Python thread of its own - workers.rs, engineworkers.py)",
-    "test_advanced_window_anchor_state.py": "proxy5h2 (SaidTests amended by the owner 2026-11-30: Rust's own location `anchor.rs:N`; `code._scoped = None` unbinds car-adv's code, and an errand's own class reaches the watcher's log)",
+    "test_advanced_window_anchor_state.py": "proxy5h2 (SaidTests amended by the maintainer 2026-11-30: Rust's own location `anchor.rs:N`; `code._scoped = None` unbinds car-adv's code, and an errand's own class reaches the watcher's log)",
     # seat proxy5i: the retry settings, the continuations' hand-over, open_to_send's asked world, core's errand guard
     "test_advanced_retry_route.py": "proxy5i (engine.retries car-adv's: a test's own RetrySettings, its session and clock asked; the held settings and live_session's config car-adv's)",
     "test_advanced_empty_response.py": "proxy5i (continued.handed car-adv's; empty_response's code car-adv's as before)",
@@ -391,7 +394,7 @@ GREEN = {
 
 # The beta's intended differences a file's tests meet (seat GF4, #70's Goal try; v0.6.27 beta): file -> [(the test, the
 # intended-difference entry that holds it, what the beta does there)]. A file's row says them after its own reason, so a
-# red or changed line of the file is read as the owner's choice (DECISIONS.md "Goal continuation on unmeasured engines")
+# red or changed line of the file is read as the maintainer's choice (DECISIONS.md "Goal continuation on unmeasured engines")
 # and not as a defect. The proxy's own world (advserve) gives goal_continuation no seam for the try - the app's hold,
 # the Codex in force, the tries' file: `held`/`engine` None, `tries` None - so through it every line below still stays
 # v0.6.26's and the status above is unchanged; the product's world (product/worlds.rs) has the seams, and
@@ -420,6 +423,12 @@ INTENDED = {
 RUN_INTENDED = {
     "test_advanced_measure.M2bTests.test_it_sets_the_existing_goal_queues_one_turn_and_records_booleans_only":
         "F21-m2b-goal-identity",
+    # Issue #74 (seat acctmask; seat b3fix found it on rust-proxy part 3): the card's candidate is masked among the saved
+    # accounts' addresses. two@ and three@example.com read alike under v0.6.26's one-address mask, so Rust shows one more
+    # letter of three@ ("th" before the mask) where the test asks account.mask's form; the pick, the candidate's id and
+    # its state are the reference's (the tuple's first and third), and the test stops at that comparison.
+    "test_advanced_account_meters.CandidateTests.test_the_next_candidate_is_the_one_choose_picks":
+        "acctmask-saved-accounts-told-apart",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -440,15 +449,15 @@ RUN_WAITS = {
     # proxy4a's --run (bundled 3.14.10)
     # proxy5a2's --run (bundled 3.14.10), traced
     # proxy4a2: engine.usage is THROUGH (its constants data); these drive the module's class by name
-    # decided (owner's rule Q3 (c): all 281 unedited on Rust, never a reference-only class): these two patch an old
+    # decided (maintainer's rule Q3 (c): all 281 unedited on Rust, never a reference-only class): these two patch an old
     # version's whole UsageStop in (`patch.multiple(UsageStop, **vars(old.UsageStop))`) - Python code of v0.6.25 run as
     # the code; only the integrated host can run that beside car-adv
     "test_advanced_usagestop_doubt_legacy.py": ("integrated host", "patches v0.6.25's whole UsageStop over the class "
                                                 "(legacy_hold.legacy): old Python code run as the code - waits for the "
-                                                "integrated host, never a reference-only class (owner Q3 (c))"),
+                                                "integrated host, never a reference-only class (maintainer Q3 (c))"),
     "test_advanced_usagestop_legacy_hold.py": ("integrated host", "patches an old version's whole UsageStop over the "
                                                "class: waits for the integrated host, never a reference-only class "
-                                               "(owner Q3 (c))"),
+                                               "(maintainer Q3 (c))"),
     # proxy4a2's --run (bundled 3.14.10)
     # seat page's --run: red alike on both lanes, a test of the window's build and not of the proxy
     "test_advanced_page_standard.py": ("S6.2a (D18)", "both tests fail alike on both lanes: the v0.6.26 test reads "
@@ -618,7 +627,7 @@ def blocking(imports: set) -> dict:
     return found
 
 
-# The tag's files this tree retired with the Python version card (D8, the owner's Q1 (a); S7.3d2 deleted them from
+# The tag's files this tree retired with the Python version card (D8, the maintainer's Q1 (a); S7.3d2 deleted them from
 # advanced/tests): they test what the Rust edition does not have, so they have no row (Integration 14).
 # tests/test_rustdiff_advproxy_retired.py holds the list to the files the tree no longer has.
 RETIRED_D8 = ("test_advanced_python_card_reads.py", "test_advanced_python_choice.py", "test_advanced_python_deadlines.py",

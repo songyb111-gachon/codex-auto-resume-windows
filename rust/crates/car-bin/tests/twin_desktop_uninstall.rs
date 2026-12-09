@@ -1,5 +1,5 @@
 //! Rust twin of what seat amend2 dropped from tests/test_desktop_shortcut.py on the Rust core (tests/tag_amendments.json
-//! class W-d; DECISIONS.md "Two owner answers", 2026-12-01): EngineTests
+//! class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01): EngineTests
 //! `test_uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read` patches `pwsh.run` to answer 1, so the shortcut
 //! cannot be read, and car-core-stub cannot see that patch. Here car-bin's `uninstall --keep-state` runs in process
 //! (tests/twin_machine) and the Desktop removal is car-platform's own `uninstall_desktop` with a PowerShell that ends

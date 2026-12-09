@@ -1,4 +1,4 @@
-r"""v0.6.20 (the owner, 2026-10-30): in the README's first motion the Timeline dialog did not wear the product's icon.
+r"""v0.6.20 (the maintainer, 2026-10-30): in the README's first motion the Timeline dialog did not wear the product's icon.
 
 Two causes, both in how the pictures are made; the real window was never affected (Windows draws a title bar's icon):
 
@@ -13,7 +13,7 @@ Two causes, both in how the pictures are made; the real window was never affecte
 The build test compiles the window once (csc); the pixel test loads the compiled window and asks IconImage for the 24 px
 icon, then holds it to the .ico's own 24 px image. Run on its own.
 
-Since 2026-11-01 (the owner: a window opened inside the app has no icon) the Timeline dialog wears none - the picture of it
+Since 2026-11-01 (the maintainer: a window opened inside the app has no icon) the Timeline dialog wears none - the picture of it
 draws none (RenderDialog) - and IconImage serves the picture of whatever window does carry one. Since v0.6.24 no window
 has Windows' title bar at all (gui/SoftChrome.cs), so PaintDialog draws no title bar and no icon either.
 """
@@ -131,7 +131,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("Icon = new Icon(icon);", body)
 
     def test_the_timeline_dialog_wears_no_icon_and_a_picture_of_it_draws_none(self):
-        # The owner, 2026-11-01: a window opened inside the app has no icon (tests/test_gui_dialog_icons.py). The window's
+        # The maintainer, 2026-11-01: a window opened inside the app has no icon (tests/test_gui_dialog_icons.py). The window's
         # own icon is still loaded above, for its title bar and the taskbar.
         body = guiscan.member_body("SettingsForm", "BuildTimeline")
         self.assertIn("Soft.DialogBar(dialog);", body)

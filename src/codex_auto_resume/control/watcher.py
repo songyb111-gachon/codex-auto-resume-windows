@@ -29,7 +29,7 @@ from .errors import ControlError
 # after a Python interpreter has started and imported the engine. Measured over five
 # launches on a warm machine, the standard edition: 0.156 s to 0.297 s. The advanced edition's
 # launcher imports the engine and asks the plug whether to supervise before its child imports it
-# again: 12 to 20 seconds in all (v0.6.22 acceptance, launcher.log). The owner set 45 seconds on
+# again: 12 to 20 seconds in all (v0.6.22 acceptance, launcher.log). The maintainer set 45 seconds on
 # 2026-11-10, more than twice the slowest of those, for a cold disk or a scan of fresh files; setup
 # waits this same constant (scripts/plugin_setup.py). The wait ends the moment the mutex is held or
 # the process ends, so only a watcher alive and not yet seen takes the whole of it, and the interval
@@ -40,7 +40,7 @@ WATCHER_START_INTERVAL = 0.1
 # v0.6.23: where the person chose another Python (a record in chosen_runtime's folder), the launcher first asks the
 # edition's plug, on the bundled runtime, which Python to run the watcher under, and only then starts the child that takes
 # the mutex - and gives that child its own WATCHER_START_TIMEOUT, counted from the child's start. That question took 41 and
-# 48 s on the owner's PC on 2026-11-11, before children that came up (CHOSEN_ASK_SECONDS, the longest seen). So a start
+# 48 s on the maintainer's PC on 2026-11-11, before children that came up (CHOSEN_ASK_SECONDS, the longest seen). So a start
 # there is waited for, from its launch, by the question, the launcher's whole wait for its child, and the interpreters'
 # starts before the launcher's clock begins (INTERPRETER_STARTS_SECONDS: 2.7 to 5.9 s each, measured offline 2026-11-12;
 # two where a program on the chosen Python starts it and the launcher starts again under the bundled runtime, with room):

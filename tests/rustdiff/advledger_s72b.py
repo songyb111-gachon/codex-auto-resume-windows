@@ -1,4 +1,4 @@
-"""S7.2b's ledger of the advanced tests (P7-DESIGN 3.1, the owner's Q3 (c)): every `advanced/tests/test_*.py` of the
+"""S7.2b's ledger of the advanced tests (P7-DESIGN 3.1, the maintainer's Q3 (c)): every `advanced/tests/test_*.py` of the
 reference tag that imports one of this seat's modules (`codex/authfile`, `codex/account`, `codex/swap`,
 `codex/restart`, `win/appclose`, `engine/account`, `engine/autoswitch`), what it waits for before it can run unedited on
 Rust - the advanced proxy S7.2a3 is building in `car-v0627-s72a`, and the latest other seat whose modules it imports -

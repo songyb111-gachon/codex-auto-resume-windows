@@ -93,6 +93,9 @@ struct Codex {
     /// says Codex gives one - core's own `codex queue` item's.
     clients: Mutex<HashMap<String, String>>,
     ordinary_clients: Mutex<bool>,
+    /// Turns Codex's own goal runtime started after the failed one (no user message; seat goalback, L2's finding A):
+    /// core's history shows each as someone else's later turn, and the interruption is no longer the latest failure.
+    goal_turns: AtomicUsize,
 }
 
 impl Codex {
@@ -119,6 +122,11 @@ impl Codex {
             .iter()
             .map(|(method, _)| method.clone())
             .collect()
+    }
+
+    /// Codex's goal runtime runs one turn by itself (the goal the try set active, carried on with no user message).
+    fn goal_ran(&self) {
+        self.goal_turns.fetch_add(1, Ordering::SeqCst);
     }
 
     fn adds(&self) -> usize {
@@ -493,6 +501,8 @@ enum Sent {
     Channel,
     Ordinary,
     NotStarted,
+    /// Not sent: no longer the conversation's latest failure (car-engine's dispatch, `later_turn_exists`).
+    Superseded,
 }
 
 struct Core {
@@ -617,11 +627,21 @@ impl Source for Core {
         ]))
     }
     fn later_turns(&self, _: &str, _: &Value, _: &str) -> Py<Vec<Map>> {
-        Ok(if *lock(&self.codex.undetermined) {
+        let mut turns = if *lock(&self.codex.undetermined) {
             vec![row_of(&[("kind", Value::from("undetermined"))])]
         } else {
             Vec::new()
-        })
+        };
+        // The goal's own turns, as car-codex's `later_turn` reads a finished turn without a user item: foreign.
+        for index in 0..self.codex.goal_turns.load(Ordering::SeqCst) {
+            turns.push(row_of(&[
+                ("kind", Value::from("foreign")),
+                ("reason", Value::from("turn_without_user_item")),
+                ("ordinal", Value::from(3 + index as i64)),
+                ("status", Value::from("completed")),
+            ]));
+        }
+        Ok(turns)
     }
     fn foreign_queued(&self, _: &str, _: &str) -> Py<i64> {
         Ok(0)
@@ -720,11 +740,14 @@ impl Host for Core {
     fn persons_turns(&mut self, _: &str, turns: Vec<Map>) -> Vec<Map> {
         turns
     }
-    fn foreign(&mut self, _: &Row, _: &Map) -> bool {
-        false
+    /// car-engine's `foreign` (compaction.rs): a later turn of kind foreign (no compaction in this world).
+    fn foreign(&mut self, _: &Row, turn: &Map) -> bool {
+        text_of(turn, "kind") == Some("foreign")
     }
+    /// car-engine's `valid_interruption`: the record is still the conversation's latest failure - not once a goal turn
+    /// ran after it.
     fn valid_interruption(&mut self, _: &Row) -> Py<bool> {
-        Ok(true)
+        Ok(self.codex.goal_turns.load(Ordering::SeqCst) == 0)
     }
     fn loaded(&mut self, _: &str) -> Py<Value> {
         Ok(Value::from("loaded"))
@@ -883,6 +906,22 @@ impl Case {
             == Answer::Is(Alternative::Hold)
         {
             return Sent::Held;
+        }
+        // car-engine's dispatch (dispatch.rs, `valid_interruption` then `supersede_reason`) before anything is claimed:
+        // a later turn of someone else's - the goal's own, here - ends the record, nothing sent.
+        if !self.core.valid_interruption(&self.row(id)).unwrap() {
+            let row = self.row(id);
+            self.core
+                .transition(
+                    &row,
+                    "superseded_by_user",
+                    Some("later_turn_exists"),
+                    None,
+                    None,
+                    Row::new(),
+                )
+                .unwrap();
+            return Sent::Superseded;
         }
         let sender = self.core.plug.sender(&record);
         let attempt = number(get(&self.row(id), "attempt_count")).unwrap_or(0.0) as i64 + 1;
@@ -1047,7 +1086,7 @@ fn not_taken(case: &mut Case, id: &str, start: f64) {
     case.at(start + 450.0);
     assert_eq!(case.state(id), "waiting_reset");
     assert_eq!(case.phase(id), Some(goaltry::Phase::FellBack));
-    // No P3 hold (the owner's Q3) though the goal is active now; P5 defers; core's own send, once.
+    // No P3 hold (the maintainer's Q3) though the goal is active now; P5 defers; core's own send, once.
     assert_eq!(case.codex.status(), "active");
     let ordinary = case.ordinary();
     assert_eq!(case.tick(id, start + 451.0), Sent::Ordinary);
@@ -1659,4 +1698,99 @@ fn f2_where_codex_gives_the_ordinary_send_a_client_id_the_fallback_is_recovered(
         case.core.plug.wants(Point::Verify),
         "goal_continuation stays on"
     );
+}
+
+// ------------------------------------------------------------------------------------------------ seat goalback
+// v0.6.27-beta.2's live check L2, finding A: after the take-back the goal the try set active stayed active and Codex ran
+// it by itself once the conversation was free; m2b-try, which mirrors core's part, still sent the ordinary continuation
+// on top of the goal's turns. The product's try leaves the goal active too (GOAL-FALLBACK-DESIGN 4, the risks text), but
+// core sends the ordinary continuation only where no turn ran since the interruption: settle's `later_turn` refuses the
+// release, and the dispatch's `valid_interruption` supersedes a released record. These hold it, turn by turn.
+
+#[test]
+fn goalback_goal_turns_inside_the_settle_window_end_it_unknown_and_nothing_more_is_sent() {
+    let mut case = Case::new("goalback-settle");
+    case.interrupted("i");
+    assert_eq!(case.tick("i", 0.0), Sent::Channel);
+    case.at(150.0);
+    assert_eq!(case.state("i"), "withdrawn_unconfirmed");
+    assert_eq!(case.codex.status(), "active", "the try's goal stays active");
+    // Codex frees the conversation and its goal runtime carries the work on: the continuation came by the goal.
+    case.codex.goal_ran();
+    case.at(200.0).codex.goal_ran();
+    case.every(201.0, 460.0);
+    assert_eq!(case.state("i"), "submission_unknown");
+    assert_eq!(
+        text_of(&case.row("i"), "last_error"),
+        Some("withdraw_unconfirmed")
+    );
+    assert_eq!(
+        case.core.released.load(Ordering::SeqCst),
+        0,
+        "never released"
+    );
+    assert_eq!(case.counts(), (0, 0, 1));
+    assert_eq!(case.phase("i"), None);
+    for at in [600.0, 3_600.0, 86_000.0] {
+        case.at(at);
+    }
+    assert_eq!(case.state("i"), "submission_unknown");
+    assert_eq!(
+        case.ordinary(),
+        0,
+        "the ordinary continuation is never sent"
+    );
+    assert_eq!(case.codex.adds(), 1);
+}
+
+#[test]
+fn goalback_goal_turns_after_the_release_supersede_it_before_the_ordinary_send() {
+    let mut case = Case::new("goalback-release");
+    case.interrupted("i");
+    assert_eq!(case.tick("i", 0.0), Sent::Channel);
+    case.at(150.0).at(450.0);
+    assert_eq!(case.state("i"), "waiting_reset");
+    assert_eq!(case.phase("i"), Some(goaltry::Phase::FellBack));
+    // The goal runs between core's release and its next tick.
+    case.codex.goal_ran();
+    assert_eq!(case.tick("i", 451.0), Sent::Superseded);
+    assert_eq!(case.state("i"), "superseded_by_user");
+    assert_eq!(
+        case.ordinary(),
+        0,
+        "the ordinary continuation is never sent"
+    );
+    assert_eq!(case.codex.adds(), 1);
+    // The fallen-back entry goes with the record (counted DID_NOT at the release, as E6 does).
+    assert_eq!(case.phase("i"), None);
+    assert_eq!(case.counts(), (0, 1, 0));
+}
+
+#[test]
+fn goalback_a_goal_turn_after_the_ordinary_send_takes_the_ordinary_item_back() {
+    // The race: the goal starts after core queued its ordinary continuation and before Codex took it.
+    let mut case = Case::new("goalback-race");
+    not_taken(&mut case, "i", 0.0);
+    let deleted = case.deleted();
+    case.at(452.0);
+    assert_eq!(case.state("i"), "queued");
+    case.codex.goal_ran();
+    case.at(453.0);
+    assert_eq!(case.deleted(), deleted + 1, "taken back at the goal's turn");
+    assert_eq!(
+        text_of(&case.row("i"), "withdraw_reason"),
+        Some("superseded_by_user")
+    );
+    case.every(454.0, 760.0);
+    assert_eq!(case.state("i"), "superseded_by_user");
+    assert!(
+        lock(&case.codex.queue).is_empty(),
+        "nothing of ours left queued"
+    );
+    assert!(
+        lock(&case.codex.history).is_empty(),
+        "no turn of ours ran: the goal's turns alone continued the work"
+    );
+    assert_eq!(case.ordinary(), 1);
+    assert_eq!(case.core.released.load(Ordering::SeqCst), 1);
 }

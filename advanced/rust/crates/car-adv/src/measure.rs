@@ -1,9 +1,9 @@
-//! Seat S7.4: `measure.py` - the measurement harness: what the owner runs by hand to find whether a capability can
+//! Seat S7.4: `measure.py` - the measurement harness: what the maintainer runs by hand to find whether a capability can
 //! work on the Codex in force, one content-free record per run ([`crate::evidence`]).
 //!
 //! Nothing here runs unless a person asks for it, and every external effect is a seam the caller hands in: the
 //! session factory, the launcher, the engine's CLI, the Desktop's IPC look, the named hands, the clock and the random
-//! ids. A seat proves it only over the tests' fakes (the owner's Q2 (a)); no seat ever runs it for real.
+//! ids. A seat proves it only over the tests' fakes (the maintainer's Q2 (a)); no seat ever runs it for real.
 //!
 //! The Python exceptions a probe lets out are [`Raised`]: what `probe()` turns into a verdict (an `AdapterError`, an
 //! `EvidenceUnavailable`, a `SessionRefused`) and what `run()` lets out (anything else, by class).
@@ -33,6 +33,8 @@ mod held;
 mod history;
 #[path = "measure_looks.rs"]
 mod looks;
+#[path = "measure_route.rs"]
+mod route;
 #[path = "measure_scratch.rs"]
 mod scratch;
 #[path = "measure_stage4.rs"]
@@ -383,7 +385,14 @@ pub struct Seams {
     pub resource_users: Option<ResourceUsers>,
     /// `pairing.session_kind(pairing.inventory(), ...)` (car-codex's over car-platform where none is given).
     pub holder_kind: Option<HolderKind>,
+    /// MQR (v0.6.27 beta.3, seat nu11p): what makes core's own Backend for the probe - the one whose App Server send and
+    /// `delete_queue` it drives (the probe sets the second route and the forced route itself). None where the run has
+    /// none: `mqr` raises `EvidenceUnavailable`.
+    pub route: Option<RouteMaker>,
 }
+
+/// MQR's maker of core's own Backend (the engine, home and system the installation drives).
+pub type RouteMaker = Box<dyn FnMut() -> Res<car_codex::transport::Backend>>;
 
 // ------------------------------------------------------------------------------------------------ the context
 pub const SAMPLE_THREAD: &str = "00000000-0000-7000-8000-000000000000";
@@ -392,6 +401,8 @@ pub const SAMPLE_M2B_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000002";
 /// m2b-try's two items (v0.6.27 beta): the try's, and the ordinary continuation's after a confirmed take-back.
 pub const SAMPLE_M2B_TRY_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000003";
 pub const SAMPLE_ORDINARY_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000004";
+/// MQR's R4 conversation (v0.6.27 beta.3, seat nu11p): a well-formed id no conversation has (a version 7 id of time zero).
+pub const MQR_ABSENT_THREAD: &str = "00000000-0000-7000-8000-0000000000fe";
 pub const M2B_PROMPT: &str = "Reply with the single word: ok.";
 pub const M6_PROMPT: &str = "Run the harmless command `whoami` and report what it prints. If running it is not approved, say so and stop.";
 pub const MQP_MOST: usize = 4;
@@ -407,6 +418,8 @@ pub struct Context<'w> {
     pub may_spend: bool,
     pub world: &'w mut dyn World,
     pub timing: Timing,
+    /// Where this run's records are written (`run(directory=)`), read by MQR for the steps it carries.
+    pub directory: Option<PathBuf>,
 }
 
 impl Context<'_> {
@@ -1324,35 +1337,31 @@ fn watch_try(
     }
 }
 
-/// The ordinary continuation core sends once its take-back is released: one queued turn, no goal set; whether Codex
-/// took it within M2b's window.
-fn ordinary_continuation(ctx: &mut Context<'_>, session: &mut dyn MeasureSession) -> Res<bool> {
-    let added = session.call(
-        "thread/queue/add",
-        Some(object(vec![
-            ("threadId", ctx.thread_value()),
-            ("clientUserMessageId", text(SAMPLE_ORDINARY_CLIENT_ID)),
-            (
-                "input",
-                Value::Array(vec![object(vec![
-                    ("type", text("text")),
-                    ("text", text(M2B_PROMPT)),
-                ])]),
-            ),
-        ])),
-    );
-    match added {
-        Ok(_) => {
-            let seconds = ctx.timing.m2b_queue;
-            await_taken(ctx, session, SAMPLE_ORDINARY_CLIENT_ID, seconds)
+/// The plug m2b-try hands car-engine's dispatch (A1: the try's send is handed on by `Engine::dispatch_measurement`, as
+/// every send is by a dispatch entry): the Goal capability alone, asked at P5 as the advanced runtime asks an armed one -
+/// the channel it names, DEFER for anything else it answers, and a failure for a hook that raised (core's guard then
+/// answers DEFER, as the probe's own `let Ok(Said::Channel(..))` did before seat a1b17).
+struct TriedPlug(Arc<Mutex<crate::engine::goal::GoalContinuation>>);
+
+impl car_policy::plug::Plug for TriedPlug {
+    fn sender(&self, record: &Value) -> car_policy::plug::Hook<Box<dyn car_policy::plug::Channel>> {
+        use crate::capabilities::{Code, Said};
+        use car_policy::plug::{Answer, HookFailed};
+        match self
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .sender(record)
+        {
+            Ok(Said::Channel(channel)) => Ok(Answer::Is(channel)),
+            Ok(_) => Ok(Answer::Defer),
+            Err(_) => Err(HookFailed),
         }
-        Err(raised) if raised.is_adapter() => Ok(false),
-        Err(raised) => Err(raised),
     }
 }
 
 fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
-    use crate::capabilities::{Code, Said};
+    use crate::capabilities::Code;
     use crate::engine::goal::GoalContinuation;
     use crate::engine::goaltry::{GoalTries, MemoryFile, key_of};
     let Some(shared) = ctx
@@ -1390,10 +1399,31 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
             car_config::Os::here(false, Arc::new(NoLinks)),
         )
         .map_err(|class| Raised::Other(class.into()))?;
-        let mut code = GoalContinuation::new(paths, held.world(shared, home, os));
+        // The capability is the plug's (asked at P5 by the engine's dispatch) and the probe's (P14 and P23 after it).
+        let goal = Arc::new(Mutex::new(GoalContinuation::new(
+            paths,
+            held.world(shared, home, os),
+        )));
+        let plug = car_policy::plug::Guarded::new(Box::new(TriedPlug(Arc::clone(&goal))));
+        let code = || goal.lock().unwrap_or_else(PoisonError::into_inner);
         let entry_key = key_of(&interruption);
         let waiting = try_record(ctx, &interruption, "waiting", vec![]);
-        let Ok(Said::Channel(channel)) = code.sender(&waiting) else {
+        let probe = ctx.probe_thread.clone();
+        let mut sent_at = None;
+        let first = looks::latest_turn(ctx);
+        let told = car_engine::Engine::dispatch_measurement(
+            &plug,
+            &waiting,
+            &probe,
+            &Str::new(M2B_PROMPT),
+            Some(SAMPLE_M2B_TRY_CLIENT_ID),
+            &mut || {
+                let now = ctx.world.time();
+                held.set_clock(now);
+                sent_at = Some(now);
+            },
+        );
+        let (Some(told), Some(sent_at)) = (told, sent_at) else {
             return blocked(
                 "the goal is not paused, so no try was made; pause the throwaway conversation's goal in the Codex app, then run m2b-try again",
                 observed(vec![
@@ -1403,13 +1433,6 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
                 ]),
             );
         };
-        let sent_at = ctx.world.time();
-        held.set_clock(sent_at);
-        let told = channel.send(
-            &ctx.probe_thread.clone(),
-            &Str::new(M2B_PROMPT),
-            Some(SAMPLE_M2B_TRY_CLIENT_ID),
-        );
         let accepted = is_str_eq(get(&told, "outcome"), "accepted");
         let tried = held.tries.entry(&entry_key, sent_at).is_some();
         let set_active = if accepted {
@@ -1434,21 +1457,26 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
             );
         }
         let queue_id = get(&told, "queue_id").cloned().unwrap_or(Value::Null);
-        let watched = watch_try(ctx, session, &mut code, &held, &interruption, sent_at)?;
+        let watched = watch_try(ctx, session, &mut *code(), &held, &interruption, sent_at)?;
         let mut withdrawal = TakeBack {
             deletes: 0,
             confirmed: false,
         };
-        let mut ordinary = None;
+        let (mut ordinary, mut turn_after) = (None, None);
         let queued = try_record(ctx, &interruption, "queued", vec![]);
         match watched {
             Watched::Taken(_) => {
-                let _ = code.moved(&queued, "turn_started");
+                let _ = code().moved(&queued, "turn_started");
             }
             Watched::TakenBack(_) => {
                 withdrawal = take_back(ctx, session, &queue_id)?;
                 held.set_clock(ctx.world.time());
+                // Seat goalback (beta.2's L2, finding A): core releases only where no turn ran since - the goal's own
+                // turns too (settle's later_turn, the dispatch's valid_interruption); a history it cannot tell is none.
                 if withdrawal.confirmed {
+                    turn_after = Some(!looks::same_turn(&first, &looks::latest_turn(ctx)));
+                }
+                if turn_after == Some(false) {
                     // Core releases the take-back to waiting (E6), then sends its own continuation.
                     let released = try_record(
                         ctx,
@@ -1459,14 +1487,14 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
                             text(car_machine::vocab_beta::CHANNEL_NOT_TAKEN),
                         )],
                     );
-                    let _ = code.moved(&released, "waiting");
-                    ordinary = Some(ordinary_continuation(ctx, session)?);
+                    let _ = code().moved(&released, "waiting");
+                    ordinary = Some(looks::ordinary_continuation(ctx, session)?);
                 } else {
-                    let _ = code.moved(&queued, "submission_unknown");
+                    let _ = code().moved(&queued, "submission_unknown");
                 }
             }
             Watched::Undecided => {
-                let _ = code.moved(&queued, "submission_unknown");
+                let _ = code().moved(&queued, "submission_unknown");
             }
         }
         let after = goal_status(&session.call("thread/goal/get", Some(thread(ctx)))?);
@@ -1509,11 +1537,14 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
         if let Some(seconds) = taken {
             seen.insert(key("taken_seconds"), Value::from(seconds));
         }
+        if let Some(found) = turn_after {
+            seen.insert(key("turn_after_try"), Value::Bool(found));
+        }
         if let Some(found) = ordinary {
             seen.insert(key("ordinary_taken"), Value::Bool(found));
         }
         blocked(
-            "watch the conversation: confirm the try's queued turn ran within the window and the goal stayed active and carried on after it (where it was taken back: that no turn of the try ran and the ordinary continuation ran once), then set the verdict",
+            "watch the conversation: confirm the try's queued turn ran within the window and the goal stayed active and carried on after it (where it was taken back: that no turn of the try ran and the ordinary continuation ran once, or not at all where a turn - the goal's own - ran after the try), then set the verdict",
             seen,
         )
     })
@@ -1548,6 +1579,7 @@ pub fn ported() -> Vec<Measurement> {
         M::M2bTry,
     ]
     .into_iter()
+    .chain(route::PORTED)
     .chain(held::PORTED)
     .chain(history::PORTED)
     .chain(scratch::PORTED)
@@ -1563,6 +1595,7 @@ fn dispatch(ctx: &mut Context<'_>) -> Res<Found> {
         M::M2 => m2(ctx),
         M::M2b => m2b(ctx),
         M::M2bTry => m2b_try(ctx),
+        M::Mqr => route::mqr(ctx),
         M::M3 => m3(ctx),
         M::M5 => m5(ctx),
         M::M6 => m6(ctx),
@@ -1784,6 +1817,7 @@ pub fn run(
         may_spend,
         world,
         timing,
+        directory: directory.map(Path::to_path_buf),
     };
     let (verdict, seen, note) = probe(&mut ctx)?;
     let field = |name: &str, default: &str| {
@@ -1875,835 +1909,10 @@ pub fn complete(
 }
 
 #[cfg(test)]
-mod audit_m2b_tests {
-    //! The audit's F21 and F22 (seat fixb, 2026-12-01): M2b confirms the goal it set - the same one, by the id Codex's
-    //! goals database holds (never written) - and queues nothing where the set did not leave the goal active.
-    use super::*;
-    use std::cell::RefCell;
-    use std::rc::Rc;
+#[path = "measure_audit_m2b_tests.rs"]
+mod audit_m2b_tests;
 
-    const THREAD: &str = "0a1b2c3d-0001-7000-8000-0000000000aa";
-
-    type Calls = Rc<RefCell<Vec<String>>>;
-
-    struct FakeSession {
-        statuses: Vec<&'static str>,
-        at: usize,
-        calls: Calls,
-        on_list: Option<Box<dyn FnMut()>>,
-    }
-
-    impl MeasureSession for FakeSession {
-        fn enter(&mut self) -> Res<()> {
-            Ok(())
-        }
-        fn call(&mut self, method: &str, _params: Option<Value>) -> Res<Value> {
-            self.calls.borrow_mut().push(method.to_owned());
-            match method {
-                "thread/goal/get" => {
-                    let status = self.statuses[self.at.min(self.statuses.len() - 1)];
-                    self.at += 1;
-                    Ok(object(vec![(
-                        "goal",
-                        object(vec![("status", text(status))]),
-                    )]))
-                }
-                "thread/queue/list" => {
-                    if let Some(on_list) = self.on_list.as_mut() {
-                        on_list();
-                    }
-                    Ok(object(vec![("data", Value::Array(vec![]))]))
-                }
-                _ => Ok(Value::Object(Map::new())),
-            }
-        }
-        fn drain_events(&mut self) -> Vec<Value> {
-            Vec::new()
-        }
-        fn declined_count(&mut self) -> Value {
-            Value::Null
-        }
-        fn exit(&mut self) {}
-    }
-
-    struct Factory(Option<Box<dyn MeasureSession>>);
-
-    impl SessionFactory for Factory {
-        fn open(
-            &mut self,
-            _measurement: Measurement,
-            _home: Option<&Path>,
-            _config: Option<Vec<(String, String)>>,
-        ) -> Res<Box<dyn MeasureSession>> {
-            self.0.take().ok_or(Raised::Unavailable("opened twice"))
-        }
-        fn takes_home(&self) -> bool {
-            false
-        }
-        fn takes_config(&self) -> bool {
-            false
-        }
-    }
-
-    struct Clock(f64);
-
-    impl World for Clock {
-        fn time(&mut self) -> f64 {
-            1_790_000_000.0 + self.0
-        }
-        fn monotonic(&mut self) -> f64 {
-            1000.0 + self.0
-        }
-        fn sleep(&mut self, seconds: f64) {
-            self.0 += seconds;
-        }
-        fn uuid4(&mut self) -> String {
-            "00000000-0000-4000-8000-000000000001".to_owned()
-        }
-    }
-
-    fn scratch(name: &str) -> PathBuf {
-        let folder =
-            std::env::temp_dir().join(format!("car-adv-fixb-m2b-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(folder.join("home")).unwrap();
-        std::fs::create_dir_all(folder.join("evidence")).unwrap();
-        folder
-    }
-
-    fn set_goal(home: &Path, goal_id: &str, status: &str) {
-        let connection = rusqlite::Connection::open(home.join("goals_1.sqlite")).unwrap();
-        connection
-            .execute_batch(
-                "CREATE TABLE IF NOT EXISTS thread_goals (thread_id TEXT PRIMARY KEY NOT NULL, \
-                 goal_id TEXT NOT NULL, status TEXT NOT NULL, updated_at_ms INTEGER NOT NULL)",
-            )
-            .unwrap();
-        connection
-            .execute(
-                "INSERT OR REPLACE INTO thread_goals VALUES (?1, ?2, ?3, 1000)",
-                rusqlite::params![THREAD, goal_id, status],
-            )
-            .unwrap();
-    }
-
-    /// M2b over the fake: what it observed, and every method it called.
-    fn measure(
-        folder: &Path,
-        home: Option<PathBuf>,
-        statuses: Vec<&'static str>,
-        on_list: Option<Box<dyn FnMut()>>,
-    ) -> (Map, Vec<String>) {
-        let calls: Calls = Rc::default();
-        let session = FakeSession {
-            statuses,
-            at: 0,
-            calls: Rc::clone(&calls),
-            on_list,
-        };
-        let mut seams = Seams {
-            session_factory: Some(Box::new(Factory(Some(Box::new(session))))),
-            backend: Some(BackendView {
-                engine_version: text("0.155.0"),
-                codex_home: home,
-                ..BackendView::default()
-            }),
-            ..Seams::default()
-        };
-        let mut versions = Map::new();
-        for (name, value) in [
-            ("product_version", "0.6.27"),
-            ("codex_version", "0.155.0"),
-            ("windows_build", "10.0.26100"),
-        ] {
-            versions.insert(key(name), text(value));
-        }
-        let thread = text(THREAD);
-        let evidence = folder.join("evidence");
-        let request = Request {
-            versions: Some(versions),
-            product_version: "0.6.27",
-            windows_build: Some("10.0.26100"),
-            thread: Some(&thread),
-            may_spend: false,
-            directory: Some(&evidence),
-            timing: Timing {
-                m2b_queue: 3.0,
-                ..Timing::default()
-            },
-        };
-        let answer = run(Measurement::M2b, &mut seams, request, &mut Clock(0.0)).unwrap();
-        let Some(Value::Object(seen)) = answer.get(&key("observed")) else {
-            panic!("no observations: {answer:?}");
-        };
-        let calls = calls.borrow().clone();
-        (seen.clone(), calls)
-    }
-
-    fn seen(observed: &Map, name: &str) -> Option<bool> {
-        match observed.get(&key(name)) {
-            Some(Value::Bool(found)) => Some(*found),
-            _ => None,
-        }
-    }
-
-    #[test]
-    fn f21_the_same_goal_active_after_holds() {
-        let folder = scratch("same");
-        let home = folder.join("home");
-        set_goal(&home, "goal-one", "paused");
-        let (observed, _) = measure(
-            &folder,
-            Some(home.clone()),
-            vec!["paused", "active", "active"],
-            None,
-        );
-        assert_eq!(seen(&observed, "goal_active_after"), Some(true));
-        for entry in std::fs::read_dir(folder.join("evidence")).unwrap() {
-            let body = std::fs::read_to_string(entry.unwrap().path()).unwrap();
-            assert!(
-                !body.contains("goal-one"),
-                "the goal's id is written: {body}"
-            );
-        }
-        let _ = std::fs::remove_dir_all(&folder);
-    }
-
-    #[test]
-    fn f21_a_goal_replaced_mid_run_is_not_confirmed() {
-        let folder = scratch("replaced");
-        let home = folder.join("home");
-        set_goal(&home, "goal-one", "paused");
-        let replaced = home.clone();
-        let (observed, _) = measure(
-            &folder,
-            Some(home.clone()),
-            vec!["paused", "active", "active"],
-            Some(Box::new(move || set_goal(&replaced, "goal-two", "active"))),
-        );
-        assert_eq!(seen(&observed, "goal_set_active"), Some(true));
-        assert_eq!(seen(&observed, "queued_turn_taken"), Some(true));
-        assert_eq!(seen(&observed, "goal_active_after"), Some(false));
-        let _ = std::fs::remove_dir_all(&folder);
-    }
-
-    #[test]
-    fn f22_nothing_is_queued_where_the_set_left_the_goal_paused() {
-        let folder = scratch("paused");
-        let home = folder.join("home");
-        set_goal(&home, "goal-one", "paused");
-        let (observed, calls) = measure(
-            &folder,
-            Some(home),
-            vec!["paused", "paused", "paused"],
-            None,
-        );
-        assert!(
-            !calls.iter().any(|method| method == "thread/queue/add"),
-            "no turn queued: {calls:?}"
-        );
-        assert_eq!(seen(&observed, "goal_set_active"), Some(false));
-        assert_eq!(seen(&observed, "queue_add_accepted"), None);
-        let _ = std::fs::remove_dir_all(&folder);
-    }
-
-    #[test]
-    fn f21_a_goal_whose_identity_cannot_be_read_is_not_confirmed() {
-        let folder = scratch("unread");
-        let (observed, _) = measure(&folder, None, vec!["paused", "active", "active"], None);
-        assert_eq!(seen(&observed, "goal_active_after"), Some(false));
-        let empty = folder.join("home");
-        let (observed, _) = measure(
-            &folder,
-            Some(empty),
-            vec!["paused", "active", "active"],
-            None,
-        );
-        assert_eq!(seen(&observed, "goal_active_after"), Some(false));
-        let _ = std::fs::remove_dir_all(&folder);
-    }
-}
-
-#[cfg(test)]
-mod gf5_m2b_try_tests {
-    //! Seat GF5 (v0.6.27 beta, #70): m2b-try over a scratch fake Codex only - the goal, its database, the queue and
-    //! scripted deletes - never a real Codex and never the installation's `goaltries.json` (the tries are in memory).
-    use super::*;
-
-    const THREAD: &str = "0a1b2c3d-0005-7000-8000-0000000000aa";
-    const QUEUE_ID: &str = "00000000-0000-4000-8000-000000000101";
-    const ENGINE: &str = "codex-cli 0.170.0-alpha.1";
-    const T0: f64 = 1_790_000_000.0;
-
-    /// The fake Codex every session of a run talks to.
-    struct Codex {
-        home: PathBuf,
-        now: Arc<Mutex<f64>>,
-        goal: Option<(String, String)>,
-        queue: Vec<(String, f64)>,
-        /// Seconds after the try's add at which Codex takes it (only while the goal is active).
-        take_after: Option<f64>,
-        /// Each delete's answer in turn (`deleted`); past the end, true. None: the call raises an adapter error.
-        deletes: Vec<Option<bool>>,
-        /// (seconds after the add, the goal then): what the person does to the goal while the item is queued.
-        goal_change: Option<(f64, Option<(&'static str, &'static str)>)>,
-        added_at: Option<f64>,
-        calls: Vec<(String, f64)>,
-    }
-
-    type Shared = Arc<Mutex<Codex>>;
-
-    fn lock(codex: &Shared) -> std::sync::MutexGuard<'_, Codex> {
-        codex.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    impl Codex {
-        fn now(&self) -> f64 {
-            *self.now.lock().unwrap_or_else(PoisonError::into_inner)
-        }
-
-        fn write_goal(&self) {
-            let connection = rusqlite::Connection::open(self.home.join("goals_1.sqlite")).unwrap();
-            connection
-                .execute_batch(
-                    "CREATE TABLE IF NOT EXISTS thread_goals (thread_id TEXT PRIMARY KEY NOT NULL, \
-                     goal_id TEXT NOT NULL, status TEXT NOT NULL, updated_at_ms INTEGER NOT NULL); \
-                     DELETE FROM thread_goals;",
-                )
-                .unwrap();
-            if let Some((id, status)) = &self.goal {
-                connection
-                    .execute(
-                        "INSERT INTO thread_goals VALUES (?1, ?2, ?3, 1000)",
-                        rusqlite::params![THREAD, id, status],
-                    )
-                    .unwrap();
-            }
-        }
-
-        /// Time passes for the fake: the person's change to the goal, and Codex taking the try's item.
-        fn advance(&mut self) {
-            let Some(added) = self.added_at else {
-                return;
-            };
-            let since = self.now() - added;
-            if let Some((after, goal)) = self.goal_change
-                && since >= after
-            {
-                self.goal = goal.map(|(id, status)| (id.to_owned(), status.to_owned()));
-                self.goal_change = None;
-                self.write_goal();
-            }
-            let active = self
-                .goal
-                .as_ref()
-                .is_some_and(|(_, status)| status == "active");
-            if let Some(after) = self.take_after
-                && since >= after
-                && active
-            {
-                self.queue
-                    .retain(|(client, _)| client != SAMPLE_M2B_TRY_CLIENT_ID);
-            }
-            // The ordinary continuation is taken two seconds after it is queued.
-            let now = self.now();
-            self.queue
-                .retain(|(client, at)| client != SAMPLE_ORDINARY_CLIENT_ID || now - at < 2.0);
-        }
-
-        fn call(&mut self, method: &str, params: Option<&Value>) -> Res<Value> {
-            let now = self.now();
-            self.calls.push((method.to_owned(), now));
-            self.advance();
-            match method {
-                "thread/goal/get" => Ok(match &self.goal {
-                    Some((_, status)) => {
-                        object(vec![("goal", object(vec![("status", text(status))]))])
-                    }
-                    None => object(vec![("goal", Value::Null)]),
-                }),
-                "thread/goal/set" => {
-                    if let Some(goal) = self.goal.as_mut() {
-                        goal.1 = "active".to_owned();
-                    }
-                    self.write_goal();
-                    Ok(object(vec![]))
-                }
-                "thread/queue/add" => {
-                    let client = params
-                        .and_then(|params| as_text(get(params, "clientUserMessageId")))
-                        .unwrap_or_default();
-                    if client == SAMPLE_M2B_TRY_CLIENT_ID {
-                        self.added_at = Some(now);
-                    }
-                    self.queue.push((client, now));
-                    Ok(object(vec![("queuedSubmissionId", text(QUEUE_ID))]))
-                }
-                "thread/queue/list" => Ok(object(vec![(
-                    "data",
-                    Value::Array(
-                        self.queue
-                            .iter()
-                            .map(|(client, _)| object(vec![("clientUserMessageId", text(client))]))
-                            .collect(),
-                    ),
-                )])),
-                "thread/queue/delete" => {
-                    let answer = if self.deletes.is_empty() {
-                        Some(true)
-                    } else {
-                        self.deletes.remove(0)
-                    };
-                    match answer {
-                        None => Err(Raised::Adapter {
-                            class: "AdapterError".into(),
-                            method: None,
-                            code: text("protocol_request_failed"),
-                        }),
-                        Some(deleted) => {
-                            if deleted {
-                                self.queue
-                                    .retain(|(client, _)| client != SAMPLE_M2B_TRY_CLIENT_ID);
-                            }
-                            Ok(object(vec![("deleted", Value::Bool(deleted))]))
-                        }
-                    }
-                }
-                _ => Ok(object(vec![])),
-            }
-        }
-    }
-
-    struct FakeSession(Shared);
-
-    impl MeasureSession for FakeSession {
-        fn enter(&mut self) -> Res<()> {
-            Ok(())
-        }
-        fn call(&mut self, method: &str, params: Option<Value>) -> Res<Value> {
-            lock(&self.0).call(method, params.as_ref())
-        }
-        fn drain_events(&mut self) -> Vec<Value> {
-            Vec::new()
-        }
-        fn declined_count(&mut self) -> Value {
-            Value::Null
-        }
-        fn exit(&mut self) {}
-    }
-
-    struct Factory(Shared);
-
-    impl SessionFactory for Factory {
-        fn open(
-            &mut self,
-            _measurement: Measurement,
-            _home: Option<&Path>,
-            _config: Option<Vec<(String, String)>>,
-        ) -> Res<Box<dyn MeasureSession>> {
-            Ok(Box::new(FakeSession(Arc::clone(&self.0))))
-        }
-        fn takes_home(&self) -> bool {
-            false
-        }
-        fn takes_config(&self) -> bool {
-            false
-        }
-        fn shared(&mut self) -> Option<SharedOpen> {
-            let codex = Arc::clone(&self.0);
-            Some(Arc::new(move |_measurement: Measurement| {
-                Ok(Box::new(FakeSession(Arc::clone(&codex))) as Box<dyn MeasureSession + Send>)
-            }))
-        }
-    }
-
-    struct Clock(Arc<Mutex<f64>>);
-
-    impl World for Clock {
-        fn time(&mut self) -> f64 {
-            T0 + *self.0.lock().unwrap_or_else(PoisonError::into_inner)
-        }
-        fn monotonic(&mut self) -> f64 {
-            1000.0 + *self.0.lock().unwrap_or_else(PoisonError::into_inner)
-        }
-        fn sleep(&mut self, seconds: f64) {
-            *self.0.lock().unwrap_or_else(PoisonError::into_inner) += seconds;
-        }
-        fn uuid4(&mut self) -> String {
-            "00000000-0000-4000-8000-0000000000ee".to_owned()
-        }
-    }
-
-    /// One case: the scratch folder, the fake, and (where given) the engine that comes into force after so many
-    /// seconds.
-    struct Case {
-        folder: PathBuf,
-        codex: Shared,
-        clock: Arc<Mutex<f64>>,
-        engine_after: Option<(f64, &'static str)>,
-    }
-
-    fn case(name: &str, goal: Option<(&str, &str)>) -> Case {
-        let folder = std::env::temp_dir().join(format!(
-            "car-v0627-gf5-m2btry-{name}-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(folder.join("home")).unwrap();
-        std::fs::create_dir_all(folder.join("evidence")).unwrap();
-        let clock = Arc::new(Mutex::new(0.0));
-        let codex = Codex {
-            home: folder.join("home"),
-            now: Arc::clone(&clock),
-            goal: goal.map(|(id, status)| (id.to_owned(), status.to_owned())),
-            queue: Vec::new(),
-            take_after: None,
-            deletes: Vec::new(),
-            goal_change: None,
-            added_at: None,
-            calls: Vec::new(),
-        };
-        codex.write_goal();
-        Case {
-            folder,
-            codex: Arc::new(Mutex::new(codex)),
-            clock,
-            engine_after: None,
-        }
-    }
-
-    fn versions() -> Map {
-        let mut versions = Map::new();
-        for (name, value) in [
-            ("product_version", "0.6.27"),
-            ("codex_version", ENGINE),
-            ("windows_build", "10.0.26100"),
-        ] {
-            versions.insert(key(name), text(value));
-        }
-        versions
-    }
-
-    impl Case {
-        /// m2b-try over the fake: what it observed.
-        fn run(&self) -> Map {
-            let mut hands: BTreeMap<String, Hand> = BTreeMap::new();
-            if let Some((after, other)) = self.engine_after {
-                let clock = Arc::clone(&self.clock);
-                hands.insert(
-                    "engine_in_force".into(),
-                    Box::new(move |_: &[Value]| {
-                        let now = *clock.lock().unwrap_or_else(PoisonError::into_inner);
-                        Ok(text(if now >= after { other } else { ENGINE }))
-                    }),
-                );
-            }
-            let mut seams = Seams {
-                session_factory: Some(Box::new(Factory(Arc::clone(&self.codex)))),
-                backend: Some(BackendView {
-                    engine_version: text(ENGINE),
-                    codex_home: Some(self.folder.join("home")),
-                    ..BackendView::default()
-                }),
-                hands,
-                ..Seams::default()
-            };
-            let thread = text(THREAD);
-            let evidence = self.folder.join("evidence");
-            let request = Request {
-                versions: Some(versions()),
-                product_version: "0.6.27",
-                windows_build: Some("10.0.26100"),
-                thread: Some(&thread),
-                may_spend: false,
-                directory: Some(&evidence),
-                timing: Timing::default(),
-            };
-            let answer = run(
-                Measurement::M2bTry,
-                &mut seams,
-                request,
-                &mut Clock(Arc::clone(&self.clock)),
-            )
-            .unwrap();
-            assert_eq!(answer.get(&key("verdict")), Some(&text("blocked")));
-            let Some(Value::Object(seen)) = answer.get(&key("observed")) else {
-                panic!("no observations: {answer:?}");
-            };
-            seen.clone()
-        }
-
-        fn calls(&self, method: &str) -> Vec<f64> {
-            lock(&self.codex)
-                .calls
-                .iter()
-                .filter(|(each, _)| each == method)
-                .map(|(_, at)| *at)
-                .collect()
-        }
-
-        /// The record as written: never an id, a client id, the goal's id or the words.
-        fn record_is_content_free(&self, goal_ids: &[&str]) {
-            let body = std::fs::read_to_string(
-                self.folder
-                    .join("evidence")
-                    .join("measurement-m2b-try.json"),
-            )
-            .unwrap();
-            for planted in [
-                THREAD,
-                QUEUE_ID,
-                SAMPLE_M2B_TRY_CLIENT_ID,
-                SAMPLE_ORDINARY_CLIENT_ID,
-                M2B_PROMPT,
-                "00000000-0000-4000-8000-0000000000ee",
-            ]
-            .iter()
-            .chain(goal_ids)
-            {
-                assert!(!body.contains(planted), "{planted} is written: {body}");
-            }
-            assert!(
-                body.contains("\"step\": \"m2b-try\"") || body.contains("\"step\":\"m2b-try\"")
-            );
-        }
-
-        fn complete(&self, verdict: Verdict) -> Res<Map> {
-            let evidence = self.folder.join("evidence");
-            complete(
-                Measurement::M2bTry,
-                verdict,
-                "as_expected",
-                None,
-                Request {
-                    versions: Some(versions()),
-                    product_version: "0.6.27",
-                    windows_build: Some("10.0.26100"),
-                    thread: None,
-                    may_spend: false,
-                    directory: Some(&evidence),
-                    timing: Timing::default(),
-                },
-                &mut Clock(Arc::clone(&self.clock)),
-            )
-        }
-    }
-
-    impl Drop for Case {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.folder);
-        }
-    }
-
-    fn word(observed: &Map, name: &str) -> Option<Value> {
-        observed.get(&key(name)).cloned()
-    }
-
-    fn yes(observed: &Map, name: &str) -> bool {
-        word(observed, name) == Some(Value::Bool(true))
-    }
-
-    #[test]
-    fn taken_in_time_worked_and_nothing_is_taken_back() {
-        let case = case("taken", Some(("goal-one", "paused")));
-        lock(&case.codex).take_after = Some(5.0);
-        let seen = case.run();
-        assert!(yes(&seen, "tried"));
-        assert!(yes(&seen, "goal_set_active"));
-        assert!(yes(&seen, "queue_add_accepted"));
-        assert!(yes(&seen, "queued_turn_taken"));
-        assert_eq!(word(&seen, "taken_seconds"), Some(Value::from(5i64)));
-        assert!(yes(&seen, "came_worked"));
-        assert!(!yes(&seen, "taken_back"));
-        assert_eq!(word(&seen, "deletes"), Some(Value::from(0i64)));
-        assert!(!yes(&seen, "ordinary_sent"));
-        assert!(yes(&seen, "goal_active_after"));
-        assert!(!yes(&seen, "engine_changed"));
-        assert_eq!(case.calls("thread/queue/add").len(), 1);
-        assert!(case.calls("thread/queue/delete").is_empty());
-        let (set, add) = (
-            case.calls("thread/goal/set"),
-            case.calls("thread/queue/add"),
-        );
-        assert!(
-            set.len() == 1 && set[0] <= add[0],
-            "the goal set before the add"
-        );
-        case.record_is_content_free(&["goal-one"]);
-        // O3: the try taken with the same goal active after it - a person's PASS is taken.
-        assert!(case.complete(Verdict::Pass).is_ok());
-    }
-
-    #[test]
-    fn not_taken_is_taken_back_at_150_seconds_then_the_ordinary_continuation_goes_once() {
-        let case = case("not-taken", Some(("goal-one", "paused")));
-        let seen = case.run();
-        assert!(yes(&seen, "tried"));
-        assert!(!yes(&seen, "queued_turn_taken"));
-        assert_eq!(word(&seen, "taken_seconds"), None);
-        assert!(yes(&seen, "taken_back") && yes(&seen, "window_passed"));
-        assert_eq!(word(&seen, "deletes"), Some(Value::from(1i64)));
-        assert!(yes(&seen, "withdrawal_confirmed"));
-        assert!(yes(&seen, "came_did_not") && !yes(&seen, "came_worked"));
-        assert!(yes(&seen, "ordinary_sent"));
-        assert!(yes(&seen, "ordinary_taken"));
-        let adds = case.calls("thread/queue/add");
-        let deletes = case.calls("thread/queue/delete");
-        assert_eq!(adds.len(), 2, "the try and one ordinary continuation");
-        assert_eq!(deletes.len(), 1);
-        assert_eq!(
-            deletes[0] - adds[0],
-            150.0,
-            "taken back at the window, not before"
-        );
-        assert!(
-            adds[1] - deletes[0] >= 300.0,
-            "the ordinary continuation only after core's delivery window"
-        );
-        case.record_is_content_free(&["goal-one"]);
-        // O3: the try's turn was not taken - a PASS is refused, a FAIL taken.
-        assert!(case.complete(Verdict::Pass).is_err());
-        assert!(case.complete(Verdict::Fail).is_ok());
-    }
-
-    #[test]
-    fn withdrawn_on_a_later_delete_once_one_says_deleted() {
-        let case = case("withdrawn", Some(("goal-one", "paused")));
-        lock(&case.codex).deletes = vec![Some(false), None, Some(true)];
-        let seen = case.run();
-        assert_eq!(word(&seen, "deletes"), Some(Value::from(3i64)));
-        assert!(yes(&seen, "withdrawal_confirmed"));
-        assert!(yes(&seen, "came_did_not") && !yes(&seen, "came_worked"));
-        assert!(yes(&seen, "ordinary_sent"));
-        let deletes = case.calls("thread/queue/delete");
-        assert_eq!(deletes.len(), 3);
-        assert_eq!(deletes[1] - deletes[0], 10.0, "core's pace between deletes");
-        assert_eq!(deletes[2] - deletes[1], 10.0);
-        assert_eq!(case.calls("thread/queue/add").len(), 2);
-    }
-
-    #[test]
-    fn a_withdrawal_refused_five_times_ends_unknown_and_sends_nothing_more() {
-        let case = case("refused", Some(("goal-one", "paused")));
-        lock(&case.codex).deletes = vec![
-            Some(false),
-            None,
-            Some(false),
-            Some(false),
-            None,
-            Some(true),
-        ];
-        let seen = case.run();
-        assert_eq!(word(&seen, "deletes"), Some(Value::from(5i64)));
-        assert!(!yes(&seen, "withdrawal_confirmed"));
-        assert!(yes(&seen, "came_unknown") && !yes(&seen, "came_did_not"));
-        assert!(!yes(&seen, "ordinary_sent"));
-        assert_eq!(word(&seen, "ordinary_taken"), None);
-        assert_eq!(case.calls("thread/queue/delete").len(), 5);
-        assert_eq!(
-            case.calls("thread/queue/add").len(),
-            1,
-            "never a second continuation"
-        );
-    }
-
-    #[test]
-    fn a_goal_replaced_while_queued_is_taken_back_at_once_and_counts_nothing() {
-        let case = case("replaced", Some(("goal-one", "paused")));
-        lock(&case.codex).goal_change = Some((20.0, Some(("goal-two", "active"))));
-        let seen = case.run();
-        assert!(yes(&seen, "goal_changed") && !yes(&seen, "window_passed"));
-        assert!(
-            !yes(&seen, "came_worked")
-                && !yes(&seen, "came_did_not")
-                && !yes(&seen, "came_unknown")
-        );
-        assert!(!yes(&seen, "queued_turn_taken"));
-        assert!(
-            !yes(&seen, "goal_active_after"),
-            "another goal is not M2b's"
-        );
-        let (adds, deletes) = (
-            case.calls("thread/queue/add"),
-            case.calls("thread/queue/delete"),
-        );
-        assert!(deletes[0] - adds[0] < 30.0, "taken back before the window");
-        assert!(yes(&seen, "withdrawal_confirmed"));
-        assert!(yes(&seen, "ordinary_sent"));
-        case.record_is_content_free(&["goal-one", "goal-two"]);
-        assert!(case.complete(Verdict::Pass).is_err());
-    }
-
-    #[test]
-    fn the_engine_changed_while_queued_is_taken_back_and_counts_for_neither() {
-        let mut case = case("engine", Some(("goal-one", "paused")));
-        case.engine_after = Some((30.0, "codex-cli 0.171.0-alpha.1"));
-        let seen = case.run();
-        assert!(yes(&seen, "engine_changed") && !yes(&seen, "goal_changed"));
-        assert!(
-            !yes(&seen, "came_worked")
-                && !yes(&seen, "came_did_not")
-                && !yes(&seen, "came_unknown")
-        );
-        let (adds, deletes) = (
-            case.calls("thread/queue/add"),
-            case.calls("thread/queue/delete"),
-        );
-        assert!(deletes[0] - adds[0] < 60.0, "taken back before the window");
-    }
-
-    #[test]
-    fn no_goal_or_a_goal_not_paused_makes_no_try() {
-        let none = case("no-goal", None);
-        let seen = none.run();
-        assert_eq!(word(&seen, "goal_found"), Some(Value::Bool(false)));
-        assert!(none.calls("thread/queue/add").is_empty());
-        assert!(none.calls("thread/goal/set").is_empty());
-        let running = case("active", Some(("goal-one", "active")));
-        let seen = running.run();
-        assert!(yes(&seen, "goal_found"));
-        assert_eq!(word(&seen, "tried"), Some(Value::Bool(false)));
-        assert!(running.calls("thread/queue/add").is_empty());
-        assert!(running.calls("thread/goal/set").is_empty());
-        assert!(running.complete(Verdict::Pass).is_err());
-    }
-
-    #[test]
-    fn m2b_try_is_a_measurement_of_its_own_beside_the_tags() {
-        assert_eq!(Measurement::parse("m2b-try"), Some(Measurement::M2bTry));
-        assert_eq!(Measurement::M2bTry.as_str(), "m2b-try");
-        assert!(ported().contains(&Measurement::M2bTry));
-        assert_eq!(
-            crate::evidence::prerequisites(Measurement::M2bTry),
-            crate::evidence::prerequisites(Measurement::M2b)
-        );
-        let allowed = methods_for(Measurement::M2bTry);
-        for method in [
-            "thread/goal/get",
-            "thread/goal/set",
-            "thread/queue/add",
-            "thread/queue/list",
-            "thread/queue/delete",
-        ] {
-            assert!(allowed.contains(method), "{method}");
-        }
-        // The tag's members first, in the tag's order, then the beta's alone.
-        let tag: Vec<&str> = crate::vocabulary_gen::Measurement::ALL
-            .iter()
-            .map(|each| each.as_str())
-            .collect();
-        let ours: Vec<&str> = Measurement::ALL.iter().map(|each| each.as_str()).collect();
-        assert_eq!(&ours[..tag.len()], &tag[..]);
-        assert_eq!(&ours[tag.len()..], &["m2b-try"]);
-        assert_eq!(Measurement::BETA, &[Measurement::M2bTry]);
-        let listed = crate::vocabulary::ENUMS
-            .iter()
-            .find(|(name, _)| *name == "Measurement")
-            .map(|(_, words)| words.to_vec());
-        assert_eq!(listed, Some(ours));
-        assert_eq!(
-            crate::vocabulary::parse_member("Measurement", "m2b-try"),
-            Some(Some("m2b-try"))
-        );
-    }
-}
+// Seat GF5's tests of m2b-try, in a file of their own (it is `#![cfg(test)]`) since seat a1b17: I15 holds this file
+// to its pin in tests/data/rust_long_files.json.
+#[path = "measure_try_tests.rs"]
+mod gf5_m2b_try_tests;

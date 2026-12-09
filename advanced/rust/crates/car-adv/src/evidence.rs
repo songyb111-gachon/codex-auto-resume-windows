@@ -27,6 +27,9 @@ use crate::vocabulary::{
     SpendOutcome, Verdict,
 };
 
+mod content;
+pub use content::*;
+
 /// The tag `scripts/live_evidence.py` skips these files by.
 pub const MEASUREMENT_FORMAT: &str = "codex-auto-resume-measurement/1";
 /// codex/authfile's four words (`USABLE`, `NOT_FILE`, `NO_FILE`, `UNREADABLE`): S7.2b's module is not on this base.
@@ -113,106 +116,6 @@ pub fn content_free(value: &Value) -> bool {
         },
         _ => false,
     }
-}
-
-// ------------------------------------------------------------------ diagnostics' four expressions, as `search`
-fn word_at(chars: &[char], at: usize) -> bool {
-    chars.get(at).is_some_and(|c| is_word(*c as u32))
-}
-
-fn boundary(chars: &[char], at: usize) -> bool {
-    let before = at > 0 && word_at(chars, at - 1);
-    before != word_at(chars, at)
-}
-
-fn hex_lower(c: char) -> bool {
-    c.is_ascii_digit() || ('a'..='f').contains(&c)
-}
-
-/// `UUID_RE`: `\b[0-9a-fA-F]{8}-...-[0-9a-fA-F]{12}\b`.
-fn uuid_at(chars: &[char], at: usize) -> bool {
-    if !boundary(chars, at) {
-        return false;
-    }
-    let mut end = at;
-    for (index, size) in [8usize, 4, 4, 4, 12].iter().enumerate() {
-        if index > 0 {
-            if chars.get(end) != Some(&'-') {
-                return false;
-            }
-            end += 1;
-        }
-        for _ in 0..*size {
-            if !chars.get(end).is_some_and(char::is_ascii_hexdigit) {
-                return false;
-            }
-            end += 1;
-        }
-    }
-    boundary(chars, end)
-}
-
-/// `KEY_RE`: `\b[0-9a-f]{12,64}\b`.
-fn key_at(chars: &[char], at: usize) -> bool {
-    if !boundary(chars, at) {
-        return false;
-    }
-    let run = chars[at..].iter().take_while(|c| hex_lower(**c)).count();
-    (12..=run.min(64)).any(|length| boundary(chars, at + length))
-}
-
-/// `EMAIL_RE`: `[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`.
-fn email_at(chars: &[char], at: usize) -> bool {
-    let local = chars[at..]
-        .iter()
-        .take_while(|c| c.is_ascii_alphanumeric() || "._%+-".contains(**c))
-        .count();
-    for split in (1..=local).rev() {
-        if chars.get(at + split) != Some(&'@') {
-            continue;
-        }
-        let start = at + split + 1;
-        let domain = chars[start..]
-            .iter()
-            .take_while(|c| c.is_ascii_alphanumeric() || ".-".contains(**c))
-            .count();
-        for length in (1..=domain).rev() {
-            let dot = start + length;
-            if chars.get(dot) != Some(&'.') {
-                continue;
-            }
-            let letters = chars[dot + 1..]
-                .iter()
-                .take_while(|c| c.is_ascii_alphabetic())
-                .count();
-            if letters >= 2 {
-                return true;
-            }
-        }
-    }
-    false
-}
-
-/// `PATH_RE`: `(?:[A-Za-z]:[\\/]|\\\\\?\\|\\\\)...` - a match needs only its lead.
-fn path_at(chars: &[char], at: usize) -> bool {
-    (chars.get(at).is_some_and(char::is_ascii_alphabetic)
-        && chars.get(at + 1) == Some(&':')
-        && chars.get(at + 2).is_some_and(|c| *c == '\\' || *c == '/'))
-        || (chars.get(at) == Some(&'\\') && chars.get(at + 1) == Some(&'\\'))
-}
-
-fn search(text: &str, matcher: fn(&[char], usize) -> bool) -> bool {
-    let chars: Vec<char> = text.chars().collect();
-    (0..=chars.len()).any(|at| matcher(&chars, at))
-}
-
-/// `_no_content(text)`.
-pub fn no_content(text: &str) -> bool {
-    !(search(text, uuid_at)
-        || search(text, key_at)
-        || search(text, path_at)
-        || search(text, email_at)
-        || text.contains('\\'))
 }
 
 /// `re.fullmatch(r"[a-z][a-z0-9_]{0,47}", key)`.
@@ -393,7 +296,7 @@ pub fn os_class(error: &std::io::Error) -> &'static str {
     }
 }
 
-/// O3 (the owner's answer of 2026-11-28, an intended difference from v0.6.26): one thing a probe's record must show
+/// O3 (the maintainer's answer of 2026-11-28, an intended difference from v0.6.26): one thing a probe's record must show
 /// before a person's PASS can complete it. The person confirms what the probe cannot see; a PASS never overrides what
 /// it saw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -451,6 +354,15 @@ pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)
             ("queue_add_accepted", Is(true)),
             ("queued_turn_taken", Is(true)),
             ("goal_active_after", Is(true)),
+        ],
+        // mqr (v0.6.27 beta.3, seat nu11p; measure_route.rs) settles its own verdict: its PASS is the schema listing the
+        // route and the three conversation steps each held (one run does one, carrying the others'), so a blocked record
+        // of it is passed by hand only where all four are there. R4 (the refused add) decides no verdict.
+        M::Mqr => &[
+            ("schema_ok", Is(true)),
+            ("r1_ok", Is(true)),
+            ("r2_ok", Is(true)),
+            ("r3_ok", Is(true)),
         ],
         M::M3 => &[("queue_add_accepted", Is(true)), ("correlatable", Is(true))],
         M::M5 => &[("queue_listed", Is(true))],

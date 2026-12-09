@@ -1,7 +1,7 @@
 r"""v0.6.24 (stage 1, surface A): no Windows title bar on any window or dialog - read in the window's sources.
 
-The owner, 2026-11-13 and 2026-11-15 (board TitleB, option B): the minimise, maximise and close buttons stand in each
-window's first card - the Dashboard's hero, the setup window's header card - and, since v0.6.24-beta.2 (the owner's
+The maintainer, 2026-11-13 and 2026-11-15 (board TitleB, option B): the minimise, maximise and close buttons stand in each
+window's first card - the Dashboard's hero, the setup window's header card - and, since v0.6.24-beta.2 (the maintainer's
 choice B, 2026-11-16), a dialog's title row on its own ground; close is filled red under the pointer. gui/SoftChrome.cs is the one place they are made. This holds the sources to it:
 
 * every dialog the window and the advanced page build is a SoftDialog (its ClientSize means what it says once the caption

@@ -10,6 +10,7 @@ use car_machine::json::{Map, Str, Value, to_string};
 use car_machine::pytext::{decimal_value, is_space, strip};
 use car_machine::pyval;
 use car_machine::vocab_gen::compat_model as words;
+use car_platform::pwsh;
 
 use super::cache::{Cache, cache_empty, coerce, judge_cache, read_cache, sources_of};
 use super::files::{REFRESH_EXIT, REFRESH_TIMEOUT_SECONDS, load_bundled, stamp, write_json_atomic};
@@ -17,7 +18,7 @@ use super::probes::{
     api_checks, candidate_paths, engine_from_backend, engine_from_discovery, server_check,
     source_checks,
 };
-use super::standing::{FAIL, INCOMPATIBLE, UNKNOWN, accepted_word};
+use super::standing::{FAIL, INCOMPATIBLE, UNKNOWN, accepted_word_on};
 use super::views::{Registry, assemble};
 use crate::errors::{Error, Result};
 use crate::transport::Backend;
@@ -102,7 +103,12 @@ impl Evaluator {
             .engine_version
             .as_deref()
             .map_or(Value::Null, Value::from);
-        accepted_word(&version, &sources_of(self.bundled.as_ref(), &self.cache))
+        let second = backend.last_route() == Some(crate::transport::Route::AppServer);
+        accepted_word_on(
+            &version,
+            &sources_of(self.bundled.as_ref(), &self.cache),
+            second,
+        )
     }
 
     fn engine_key_of(&self, backend: Option<&Backend>, discovery: &[(String, Value)]) -> EngineKey {
@@ -466,13 +472,8 @@ pub fn run_refresh(
             .map(|(_, value)| value.to_string_lossy().into_owned())
     };
     let root = lookup("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
-    let powershell = winpath::path_str(&winpath::join(
-        &winpath::join(
-            &winpath::join(&winpath::join(&root, "System32"), "WindowsPowerShell"),
-            "v1.0",
-        ),
-        "powershell.exe",
-    ));
+    // `Path(root) / ...`, as pathlib gives it back.
+    let powershell = winpath::path_str(&pwsh::under(&root).to_string_lossy());
     if !Path::new(&script).is_file() || !Path::new(&powershell).is_file() {
         return Ok(answer("incomplete", Value::Null, Value::Null));
     }
@@ -490,19 +491,15 @@ pub fn run_refresh(
         Some(slot) => slot.1 = home,
         None => environment.push((key, home)),
     }
-    let argv: Vec<String> = [
-        powershell.as_str(),
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        script.as_str(),
-        "-Compatibility",
-    ]
-    .iter()
-    .map(|each| (*each).to_owned())
-    .collect();
+    let switches = pwsh::Switches {
+        no_logo: false,
+        non_interactive: true,
+    };
+    let argv = pwsh::argv(
+        &powershell,
+        switches,
+        pwsh::Run::File(&script, &["-Compatibility"]),
+    );
     let (code, stdout) = match runner.run(
         &argv,
         &environment,

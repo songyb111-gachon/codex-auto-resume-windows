@@ -69,12 +69,12 @@ namespace CodexAutoResume
 
         private string page;
         private bool running, unconfirmed, previousRunning, closingAsked;
-        // v0.6.24 final (the owner, 2026-11-19): the log is shown from the start, under the Progress page's steps, and the
+        // v0.6.24 final (the maintainer, 2026-11-19): the log is shown from the start, under the Progress page's steps, and the
         // toggle hides it. A person's choice is the run's own - a window is made again for the next run - and lives only here.
         private bool logShown = true;
         // The fewest lines the Progress page's log shows: the window grows (Fit) rather than leave it less.
         private const int LogLeastLines = 4;
-        // Option B (the owner's second choice, 2026-11-19): the window stays 600 high for every run, and the page makes the room
+        // Option B (the maintainer's second choice, 2026-11-19): the window stays 600 high for every run, and the page makes the room
         // for the log's lines inside itself, evenly, as little as it needs (Arrange): each step's row, one line, is never
         // less than StepRowFloor px (at 96 dpi) high - 17 with the 2 px between rows is a pitch of 19 where it was 23, the
         // ring at its side being 18 - and the gaps above and below the list never less than StepGapFloor. Only what still does
@@ -103,7 +103,7 @@ namespace CodexAutoResume
         private double at, reached;
         private string step = "starting";
         private WrapLabel stepLabel, busyNote;
-        // v0.6.24-beta.3 (the owner's option A, 2026-11-17): rows that stand in a mark's column at the card's leading edge -
+        // v0.6.24-beta.3 (the maintainer's option A, 2026-11-17): rows that stand in a mark's column at the card's leading edge -
         // the Welcome page's numbered points - each by the mark whose column it is in, and the mark beside the row it is
         // the first of. Made again with the page (Build), as its rows are.
         private readonly Dictionary<Control, StepMark> columns = new Dictionary<Control, StepMark>();
@@ -192,7 +192,7 @@ namespace CodexAutoResume
             // v0.6.24: the window's caption buttons in the header card's top outer corner (gui/SoftChrome.cs); the ground,
             // the card, its light and its two lines drag the window.
             chrome = ChromeHost.Install(this, header, ground);
-            // v0.6.24-beta.2: and the Dashboard's own outer corner (the owner, 2026-11-16), through the same call - only where
+            // v0.6.24-beta.2: and the Dashboard's own outer corner (the maintainer, 2026-11-16), through the same call - only where
             // Brand.WindowSquircle and WindowShape.Wanted give one. A fixed window: its corner never adds a resize band.
             chrome.OwnCorner();
             chrome.Drag(head);
@@ -218,7 +218,7 @@ namespace CodexAutoResume
             AcceptButton = forward;
 
             // Word-wrapped, with the well's own scroll bar (SoftTextArea) and no other: a horizontal bar is Windows'
-            // own, white on a dark window, never the product's (v0.6.16 acceptance, the owner: "not our design").
+            // own, white on a dark window, never the product's (v0.6.16 acceptance, the maintainer: "not our design").
             logArea.Box.ReadOnly = true;
             notesArea.Box.ReadOnly = true;
             notesArea.Box.WordWrap = true;
@@ -290,7 +290,7 @@ namespace CodexAutoResume
             }
             logShown = shown;
             page = showing;
-            // v0.6.24: 600 x 600 at text size 1 (the owner's choice of 2026-11-16): the pages need less than that, and the
+            // v0.6.24: 600 x 600 at text size 1 (the maintainer's choice of 2026-11-16): the pages need less than that, and the
             // content card takes the rest (OnLayout fills it down to the buttons, its page's rows kept at its top). A page
             // that needs more - a larger text size - keeps the height it needs, never cut.
             int needed = Px(16) + HeaderHeight() + Px(16) + tallest + Px(32) + Px(16) + Px(Brand.ButtonHeight) + Px(16);
@@ -587,7 +587,7 @@ namespace CodexAutoResume
             guide.Font = Font;
             guide.Click += delegate { OpenGuide(); };
             Row(guide, 8);
-            // v0.6.24-beta.3 (the owner's option A, 2026-11-17): what it does, in three numbered points - the room the 600 x
+            // v0.6.24-beta.3 (the maintainer's option A, 2026-11-17): what it does, in three numbered points - the room the 600 x
             // 600 window gave this page, filled with what a person installing it for the first time wants to know.
             Point(1, words.Say("installer.welcome.notices", "It notices when one stops"),
                   words.Say("installer.welcome.notices_help", "It finds a conversation stopped by a usage limit, a dropped connection, a server error or another temporary failure."), 12);
@@ -671,7 +671,7 @@ namespace CodexAutoResume
             Row(Words(words.Say("installer.options.plugin", "The plugin - its panel and its skill - is added to Codex as part of every installation."), null, Palette.Secondary), 16);
             // An update says what it updates to, as the Dashboard's does (BuildNotes).
             if (flow.Upgrade && !flow.EditionChange && flow.NotesText != null) WhatsNew(16);
-            // v0.6.24-beta.3 (the owner's option A): a first installation says what it puts on this PC. An update and a change
+            // v0.6.24-beta.3 (the maintainer's option A): a first installation says what it puts on this PC. An update and a change
             // of edition already say what they keep and change, and what is new - the room is theirs.
             if (!flow.Upgrade) WhatIsInstalled(16);
             InsideNote(16);
@@ -709,10 +709,10 @@ namespace CodexAutoResume
             Row(new InstallerRule(), 8);
         }
 
-        /// The Finish page's box for a shortcut on the Desktop (v0.6.22, the owner: it comes last, as in an ordinary
+        /// The Finish page's box for a shortcut on the Desktop (v0.6.22, the maintainer: it comes last, as in an ordinary
         /// installer): what is true as the page opens, so off where there is no shortcut of ours. What it asks is done by
         /// the Finish button (Finish), never before. Where this installation's shortcut is already there (v0.6.23, the
-        /// owner: "Add" ticked beside one that exists reads as if a second would be made) the box reads "Keep the
+        /// maintainer: "Add" ticked beside one that exists reads as if a second would be made) the box reads "Keep the
         /// shortcut on the desktop": ticked keeps it, unticked removes it, the same as ever. DesktopShortcutThere is read
         /// as a run ends (Ended, before ShowFinish), so the page is built after it on every path.
         private SoftCheck DesktopChoice()
@@ -733,7 +733,7 @@ namespace CodexAutoResume
                 "app", HostApp.Name(HostApp.StuckInside))), gap);
         }
 
-        /// A setup program over its own version, installed already (v0.6.16, the owner): Repair - install it again in
+        /// A setup program over its own version, installed already (v0.6.16, the maintainer): Repair - install it again in
         /// place, everything kept - or Remove, which goes on to the uninstall's own question. Repair is the default.
         private void BuildMaintain()
         {
@@ -798,8 +798,8 @@ namespace CodexAutoResume
             bar.Value = at;
             bar.AccessibleName = heading;
             Row(bar, 10);
-            // v0.6.24-beta.3 (the owner's option A): the steps this run goes through, under the bar (ListSteps). v0.6.24 final
-            // (the owner, 2026-11-19): the log is under them, shown from the start, with its toggle above it as the Finish page
+            // v0.6.24-beta.3 (the maintainer's option A): the steps this run goes through, under the bar (ListSteps). v0.6.24 final
+            // (the maintainer, 2026-11-19): the log is under them, shown from the start, with its toggle above it as the Finish page
             // has it; it takes the room down to the buttons (Arrange), and hiding it moves nothing above it.
             stepsAt = rows.Count;
             ListSteps(false);
@@ -1172,7 +1172,7 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------------ what the run says, as the window takes it
-        // v0.6.24 final (re-check 2 on the owner's install): after Repair the setup's first page hung half painted - two grey
+        // v0.6.24 final (re-check 2 on the maintainer's install): after Repair the setup's first page hung half painted - two grey
         // boxes, no Cancel, no press taken - for 2 to more than 15 s, and the Progress page showed with 7 of its 9 steps
         // ticked; once a Show log press was not taken during the copy. The run itself was on a worker, but every line it
         // printed and every entry it unpacked (thousands: the bundled Python) was a BeginInvoke of its own, each a posted
@@ -1713,7 +1713,7 @@ namespace CodexAutoResume
         }
     }
 
-    /// The mark at the leading edge of a row in the installer window (v0.6.24-beta.3, the owner's option A): a numbered disc
+    /// The mark at the leading edge of a row in the installer window (v0.6.24-beta.3, the maintainer's option A): a numbered disc
     /// - the Welcome page's points - or the state of one of the run's steps under the bar: done, a disc filled with the
     /// accent and the check box's own check on it; under way, a ring with a dot; still to come, an empty ring. The palette's
     /// colours on the card's ground, the check box's sizes and stroke (Brand), and nothing of its own.

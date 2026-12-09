@@ -7,7 +7,7 @@ schedule gate, so A8's thirteen gates stay the thirteen they were, in their orde
 asked where those two are asked - by the engine, again inside the claim, again at the last look
 before the send, and (the consent ones) once more under the launch guard. At the defaults nothing
 is postponed, held, tiered or only observed, and the watcher does what v0.6.10 did - apart from
-the one thing the owner asked to change: the marker a continuation carries is the first 16 hex
+the one thing the maintainer asked to change: the marker a continuation carries is the first 16 hex
 digits of its interruption id, and a record made before keeps, and is still found by, its whole
 id's marker.
 

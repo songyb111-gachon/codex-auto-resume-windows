@@ -6,18 +6,23 @@
 //!
 //! * [`Store`] - car-store's `Store` is implemented over it by whoever holds both (the harness's `EngineStore` today,
 //!   car-watcher at its seat): cargo gives car-engine no edge to car-store, as the reference has none.
-//! * [`Source`] - implemented here for car-codex's [`LocalSource`] (an edge the graph allows), and by any stand-in.
-//! * [`Backend`] - the S3.3 seam: `codex/transport.py`, `appserver.py` and `pairing.py` are being ported beside this
-//!   seat (car-v0627-appserver). Every call and attribute the engine reads of the reference's `Backend` is a method
-//!   here, an attribute the reference reads with `getattr(backend, name, default)` a method whose default is that
-//!   default. The integration seat implements it over S3.3's types.
+//! * [`Source`] - car-codex's `LocalSource` as the engine reads it, with the two pure readers of a failure the reference's
+//!   engine imports from `codex/payload.py` (`detect`, `admissible`): implemented over car-codex where the engine is
+//!   wired (car-watcher's `join::codex::CodexSource`), and by any stand-in.
+//! * [`Backend`] - the S3.3 seam (`codex/transport.py`, `appserver.py`, `pairing.py`). Every call and attribute the
+//!   engine reads of the reference's `Backend` is a method here, an attribute the reference reads with
+//!   `getattr(backend, name, default)` a method whose default is that default. car-watcher's `join::codex::Transport`
+//!   implements it over car-codex's `transport::Backend`.
+//!
+//! B17 (seat a1b17): car-engine names no crate that reads Codex. The reference's engine imports `codex.payload`
+//! (test_stack's EDGES allow engine -> codex); here those readers are asked of the [`Source`] the engine is handed, and
+//! the adapters over car-codex live in the crate that wires the engine.
 //! * [`OnceWords`] - `control/oncewords.py`'s file of a person's words for this time (car-control's, later).
 //!
 //! Every method answers `Py`: the class of the exception the reference would raise, caught where it catches one.
 
 use std::collections::BTreeSet;
 
-use car_codex::source::LocalSource;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_policy::classify::gates::{Limits, Vector};
@@ -27,7 +32,7 @@ pub use car_scheduler::{Correlate, Row, Withdrawn};
 
 /// `store.reserve_detailed(...)`'s keywords. `ledger` is the engine's plug - here `plugged`, whether it is not NULL's
 /// (`not ledger.null`), which decides every plug branch of the claim - and `carried` what the send carries of its
-/// answers, which its ledger pays for (P11, which car-store does not ask: S7.2's).
+/// answers, which its ledger pays for (P11, asked by car-store's `reserve_ledgered` for a plugged claim only).
 #[derive(Clone, Debug)]
 pub struct Claim {
     pub plugged: bool,
@@ -182,10 +187,10 @@ pub trait Source: car_scheduler::Source {
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
     /// v0.6.27 beta (seat nu-a, NU6): `LocalSource::failure_snapshot` - the rate-limit snapshot before a failed turn
     /// whose error tag this version does not know. A source that keeps no rollouts (the proxy's, the reference's
-    /// stand-ins) answers the unknown hint, so nothing is ever corroborated there and its traces stay v0.6.26's.
-    fn failure_snapshot(&self, _thread_id: &str, _turn_id: &str) -> Py<Map> {
-        Ok(car_codex::payload::unknown_reset())
-    }
+    /// stand-ins) answers the unknown hint (car-codex's `payload::unknown_reset()`), so nothing is ever corroborated
+    /// there and its traces stay v0.6.26's. No default: the hint is car-codex's value, which the engine does not name
+    /// (B17), so each source answers it (seat intodev).
+    fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
     /// Seat b2red: whether this source can say what the usage was at a failure's time (`failure_snapshot`), and so
     /// whether NU6 may corroborate a failure it brings. Only the product's reader can (`Codex`); a source that answers
     /// the unknown hint is never asked for `unknown` failures or their shapes, so at the defaults it is asked v0.6.26's
@@ -216,6 +221,14 @@ pub trait Source: car_scheduler::Source {
     ) -> Py<bool>;
     /// `source.session_kinds = kinds; source.widened = widened` (engine/kinds.py).
     fn set_kinds(&mut self, kinds: &BTreeSet<String>, widened: &BTreeSet<String>);
+    /// `codex.payload.detect(row)`: the failure a row of `latest`/`latest_failures` records, or None. Pure: it reads
+    /// the row it is handed and nothing of Codex.
+    fn detect(&self, row: &Value) -> Py<Option<Map>>;
+    /// `codex.payload.admissible(row)`: the failure of a row that P17's admission may take up, or None. Pure.
+    fn admissible(&self, row: &Value) -> Py<Option<Map>>;
+    /// `codex.payload.needing(row, kinds)`: the failure of a row whose category is one of `kinds`, or None (NU6 reads
+    /// a corroborated failure's turn, which Codex's history still calls unknown, with it). Pure.
+    fn needing(&self, row: &Value, kinds: &[&str]) -> Py<Option<Map>>;
 }
 
 /// The launch guard a send is handed (`store.submission_guard(key)`): entered once, `body` run with whether the
@@ -332,162 +345,4 @@ pub trait OnceWords {
     fn restore(&self, interruption_id: &str, words: &Value) -> Py<()>;
     /// `prune(keep)`: every entry `keep` refuses is deleted; an error of `keep` ends the prune with it.
     fn prune(&self, keep: &mut dyn FnMut(&str) -> Py<bool>) -> Py<()>;
-}
-
-fn codex<T>(found: car_codex::errors::Result<T>) -> Py<T> {
-    found.map_err(|error| error.class())
-}
-
-fn set(words: &[&str]) -> BTreeSet<String> {
-    words.iter().map(|word| (*word).to_owned()).collect()
-}
-
-/// car-codex's reader as the engine holds it (a type of this crate, so both traits may be implemented for it).
-pub struct Codex(pub LocalSource);
-
-impl car_scheduler::Source for Codex {
-    fn marker_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>> {
-        codex(LocalSource::marker_rows(&self.0, thread_id, marker))
-    }
-    fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>> {
-        codex(LocalSource::queued_rows(&self.0, thread_id, marker))
-    }
-    fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map> {
-        codex(LocalSource::queue_row(&self.0, thread_id, queue_id, marker))
-    }
-    fn later_turns(&self, thread_id: &str, after_ordinal: &Value, marker: &str) -> Py<Vec<Map>> {
-        codex(LocalSource::later_turns(
-            &self.0,
-            thread_id,
-            after_ordinal,
-            marker,
-        ))
-    }
-    fn foreign_queued(&self, thread_id: &str, marker: &str) -> Py<i64> {
-        codex(LocalSource::foreign_queued(&self.0, thread_id, marker))
-    }
-}
-
-impl Source for Codex {
-    fn latest(&self, thread_id: &str) -> Py<Option<Map>> {
-        codex(LocalSource::latest(&self.0, thread_id))
-    }
-    fn progress(&self, thread_id: &str, after_ordinal: &Value) -> Py<Map> {
-        codex(LocalSource::progress(&self.0, thread_id, after_ordinal))
-    }
-    fn latest_failures(
-        &self,
-        since: f64,
-        needs_you: &[&str],
-        admissible: bool,
-        shapes: bool,
-    ) -> Py<Vec<Map>> {
-        codex(LocalSource::latest_failures(
-            &self.0,
-            &Value::Float(since),
-            &set(needs_you),
-            admissible,
-            shapes,
-        ))
-    }
-    fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
-        codex(LocalSource::passed_over(
-            &self.0,
-            &Value::Float(since),
-            &Value::Float(before),
-            false,
-            known,
-            None,
-            None,
-        ))
-    }
-    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
-        codex(LocalSource::passed_over_remembered(
-            &self.0,
-            &Value::Float(since),
-            &Value::Float(before),
-            known,
-        ))
-    }
-    fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
-        codex(LocalSource::reset_hint(&self.0, thread_id, turn_id))
-    }
-    fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
-        codex(LocalSource::failure_snapshot(&self.0, thread_id, turn_id))
-    }
-    fn corroborates(&self) -> bool {
-        true
-    }
-    fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>> {
-        codex(LocalSource::turn_markers(
-            &self.0, thread_id, turn_id, markers,
-        ))
-    }
-    fn turn_progress(&self, thread_id: &str, turn_id: &str) -> Py<Option<bool>> {
-        codex(LocalSource::turn_progress(&self.0, thread_id, turn_id))
-    }
-    fn turn_observation(&self, thread_id: &str, turn_id: &str, marker: &str) -> Py<Map> {
-        codex(LocalSource::turn_observation(
-            &self.0, thread_id, turn_id, marker,
-        ))
-    }
-    fn marker_presence(&self, thread_id: &str, marker: &str) -> Py<Map> {
-        codex(LocalSource::marker_presence(&self.0, thread_id, marker))
-    }
-    fn projection(&self, thread_id: &str) -> Py<Map> {
-        codex(LocalSource::projection(&self.0, thread_id))
-    }
-    fn project_key(&self, thread_id: &str) -> Py<Option<String>> {
-        codex(LocalSource::project_key(&self.0, thread_id))
-    }
-    fn task_facts(&self, thread_id: &str, fingerprint: bool, tokens: bool) -> Py<Map> {
-        codex(LocalSource::task_facts(
-            &self.0,
-            thread_id,
-            fingerprint,
-            tokens,
-        ))
-    }
-    fn stalled_turns(&self, since: f64, quiet_seconds: f64, now: f64) -> Py<Vec<Map>> {
-        codex(LocalSource::stalled_turns(
-            &self.0,
-            &Value::Float(since),
-            &Value::Float(quiet_seconds),
-            &Value::Float(now),
-        ))
-    }
-    fn activity(&self, threads: &[String], now: f64, booted: &Value) -> Py<Map> {
-        codex(LocalSource::activity(
-            &self.0,
-            threads,
-            &Value::Float(now),
-            &Value::Float(3600.0),
-            booted,
-        ))
-    }
-    fn newer_than_engine(
-        &self,
-        thread_id: &str,
-        kinds: &BTreeSet<String>,
-        engine_version: &Value,
-    ) -> Py<bool> {
-        codex(LocalSource::newer_than_engine(
-            &self.0,
-            thread_id,
-            kinds,
-            engine_version,
-        ))
-    }
-    fn taken(
-        &self,
-        thread_id: &str,
-        kinds: &BTreeSet<String>,
-        widened: &BTreeSet<String>,
-    ) -> Py<bool> {
-        codex(LocalSource::taken(&self.0, thread_id, kinds, Some(widened)))
-    }
-    fn set_kinds(&mut self, kinds: &BTreeSet<String>, widened: &BTreeSet<String>) {
-        self.0.session_kinds = kinds.clone();
-        self.0.widened = widened.clone();
-    }
 }

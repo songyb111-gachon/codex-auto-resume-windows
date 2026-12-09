@@ -1056,7 +1056,7 @@ class WriteStepTests(unittest.TestCase):
 
     def test_main_moved_backwards_is_a_lost_race_too(self):
         world = self.fresh()
-        world.on_main({"README.md": b"# a commit the owner drops\n"})
+        world.on_main({"README.md": b"# a commit the maintainer drops\n"})
         world.pr(7, sample(login="User7"))
         world.plan()
         git(world.origin, "update-ref", "refs/heads/main", world.base)
@@ -1262,7 +1262,7 @@ class WorkflowAgreementTests(unittest.TestCase):
         self.assertIn("reserved='%s'" % filer.RESERVED_LOGIN, self.write)
         self.assertIn("credited='%s'" % filer.CREDITED, self.write)
         self.assertIn("korean_credited='%s'" % filer.KOREAN_CREDITED, self.write)
-        self.assertIn('[ "$login_lower" != %s ] || fail "a filing credits the owner"' % filer.NEVER_CREDITED[0],
+        self.assertIn('[ "$login_lower" != %s ] || fail "a filing credits the maintainer"' % filer.NEVER_CREDITED[0],
                       self.write)
         self.assertIn('[ "${#login}" -le %d ]' % filer.MAX_LOGIN, self.write)
         self.assertIn('-le %d ] || fail "a text is missing or too long"' % filer.MAX_TEXT, self.write)

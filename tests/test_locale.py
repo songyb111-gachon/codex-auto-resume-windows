@@ -287,7 +287,7 @@ class CatalogTests(unittest.TestCase):
 def served_by_the_core(language, catalog):
     """What the product's core serves of the reference's `catalog` (amended for the Rust core: tests/tag_amendments.json,
     class W-i, decision nopy). On the Python core it is the catalog as it is. On the Rust core (CODEX_AR_CORE=rust) the one
-    sentence the owner changed on 2026-12-06 - `msg.not_installed_hint` without its Python clause, tests/rustdiff/intended.json's
+    sentence the maintainer changed on 2026-12-06 - `msg.not_installed_hint` without its Python clause, tests/rustdiff/intended.json's
     entry nopy-not-installed-hint - is the entry's, where the reference still holds the tag's; every other key stays the
     reference's, so a catalog that differs in any other key still fails the comparison."""
     if os.environ.get("CODEX_AR_CORE") != "rust":
@@ -353,8 +353,9 @@ class ReachTests(unittest.TestCase):
         # Nor check.held, a conversation's alias and a reason (v0.6.16-beta.3).
         # Nor installer.update.heading, two version numbers and an arrow between them (v0.6.16).
         # Nor ownreport.sha, a digest's name and the digest (v0.6.19).
-        self.assertEqual(sorted(same), ["check.held", "group.windows", "installer.update.heading", "ownreport.sha",
-                                        "tray.title"],
+        # Nor compat.route.queue, the command's own name, `codex queue` (v0.6.27-beta.3, the Send route line).
+        self.assertEqual(sorted(same), ["check.held", "compat.route.queue", "group.windows", "installer.update.heading",
+                                        "ownreport.sha", "tray.title"],
                          "these are identical in both languages")
 
 

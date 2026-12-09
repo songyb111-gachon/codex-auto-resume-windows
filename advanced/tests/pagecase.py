@@ -54,7 +54,7 @@ WINDOW = "CodexAutoResumeSettings.exe"
 SCALES = (1.0, 1.25, 1.5, 1.75, 2.0)
 # v0.6.20: every capability this edition runs - DEFINITIONS and, once its measurement passed, open_to_send (MOPEN).
 IDS = [definition.id for definition in registry.REGISTRY.definitions]
-# The order the rows are in (the owner's, 2026-10-10): the compatibility report first, and so the one open before any
+# The order the rows are in (the maintainer's, 2026-10-10): the compatibility report first, and so the one open before any
 # is chosen - an action, so a scenario that turns the first route on or off chooses it.
 # v0.6.20: less any capability still waiting hidden in registry.WAITING (none now: MOPEN passed, open_to_send has its row).
 SHOWN = [capability for capability in registry.SHOWN_ORDER if capability in IDS]
@@ -484,7 +484,7 @@ AUDIT_SECONDS = 30
 
 def audited_views() -> int:
     """The views each audit lays out: each capability open, then unread, the narrowest window on two screens, the
-    action's card in each report state, (v0.6.19, #50; the owner's decision of 2026-10-24) Pending's one list with a row
+    action's card in each report state, (v0.6.19, #50; the maintainer's decision of 2026-10-24) Pending's one list with a row
     of each kind chosen in turn and History with the completed messages, early_reset's reading in Why it is waiting,
     and the Chat page; (v0.6.22) and the Overview with its Other PCs list, in each of six ways the folder stands."""
     return len(IDS) + 3 + len(report_states()) + 4 + 6

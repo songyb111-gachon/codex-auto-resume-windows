@@ -777,6 +777,22 @@ impl car_engine::Source for AskSource {
     fn set_kinds(&mut self, kinds: &BTreeSet<String>, widened: &BTreeSet<String>) {
         let _ = source("set_kinds", vec![set_of(kinds), set_of(widened)]);
     }
+    // The reference's engine reads a failure with `codex.payload` itself, not through its source: read here, as the
+    // engine read it before seat a1b17 put the readers behind the seam - nothing is asked back.
+    fn detect(&self, row: &Value) -> Py<Option<Map>> {
+        car_codex::payload::detect(row)
+    }
+    fn admissible(&self, row: &Value) -> Py<Option<Map>> {
+        car_codex::payload::admissible(row)
+    }
+    fn needing(&self, row: &Value, kinds: &[&str]) -> Py<Option<Map>> {
+        car_codex::payload::needing(row, kinds)
+    }
+    // The reference's stand-in keeps no rollouts: the unknown hint, which the engine's default gave before seat
+    // intodev put car-codex's value behind the seam - nothing is asked back.
+    fn failure_snapshot(&self, _thread_id: &str, _turn_id: &str) -> Py<Map> {
+        Ok(car_codex::payload::unknown_reset())
+    }
 }
 
 // ------------------------------------------------------------------ the backend

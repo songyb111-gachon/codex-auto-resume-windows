@@ -224,7 +224,7 @@ fn a_runtime_home_with_no_profile_is_the_reference_s_runtime_error() {
     );
 }
 
-/// O2 (owner 2026-11-28): `watcher-running` answers 1 where it can prove nothing runs, 2 only where it cannot tell.
+/// O2 (maintainer 2026-11-28): `watcher-running` answers 1 where it can prove nothing runs, 2 only where it cannot tell.
 #[test]
 fn watcher_running_tells_not_running_from_cannot_tell() {
     use car_bin::setup::{EXIT_ERROR, EXIT_OK, EXIT_UNCONFIRMED, watcher_running_code};

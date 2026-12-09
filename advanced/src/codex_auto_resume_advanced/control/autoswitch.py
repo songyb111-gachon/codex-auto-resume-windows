@@ -24,7 +24,7 @@ measured to touch nothing real) - at most once every READ_EVERY seconds (`read_n
 (READING with read_done of read_of, then READ, HELD where a switch began meanwhile, or UNKNOWN where who is signed in
 could not be read, when nothing is read). It sends nothing to Codex's conversations and switches nothing.
 
-`advanced-accounts-switch` (v0.6.22 final, the owner's 2026-11-08) is Switch to this account: {"id": <a saved account's
+`advanced-accounts-switch` (v0.6.22 final, the maintainer's 2026-11-08) is Switch to this account: {"id": <a saved account's
 row>}, after the window asked first, switches Codex to that account now - the automatic switch's own switch
 (engine/autoswitch.AutoSwitch.put_in: the swap, the close and restart, the sign-in check and the undo of a switch that
 did not finish), on a thread of this process's own; the card follows `switch_state` (SWITCHING, then the outcome word,
@@ -38,7 +38,7 @@ accounts or one of this card's own runs (ACCOUNTS_HELD), and before the automati
 never counted toward the automatic switch's ceiling, and it is journalled in its own words (MANUAL_SWITCHED,
 MANUAL_NOT_FINISHED, MANUAL_NOT_DONE). Nothing switches on its own here.
 
-Since the v0.6.22 final the saved accounts are one store under both account capabilities' cards (the owner, 2026-11-08):
+Since the v0.6.22 final the saved accounts are one store under both account capabilities' cards (the maintainer, 2026-11-08):
 adding, saving and Read usage answer while account_auto_switch or account_switch is on or watched (`_kept_standing`), and
 are refused NOT_ON while neither is - and so while account_auto_switch waits hidden in registry.WAITING and account_switch
 is off. Reading the card and deleting answer in every state - on, watched, off and hidden - so a saved sign-in can always
@@ -58,7 +58,7 @@ CAPABILITY = "account_auto_switch"
 # The capabilities whose cards show the saved accounts: either on or watched lets a person add, save and read them.
 STANDING = (CAPABILITY, "account_switch")
 WAITING, ADDED, NOT_ADDED = "waiting", "added", "not_added"
-# Read usage's states, and how often it may begin: once every ten minutes (the owner's mock, 2026-11-08).
+# Read usage's states, and how often it may begin: once every ten minutes (the maintainer's mock, 2026-11-08).
 READING, READ, HELD, UNKNOWN = "reading", "read", "held", "unknown"
 READ_EVERY = 600
 # Switch to this account's state while it runs.

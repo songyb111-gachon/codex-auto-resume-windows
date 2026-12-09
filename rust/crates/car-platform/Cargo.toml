@@ -14,6 +14,9 @@ workspace = true
 # CAR_PROOF_REGISTRY_HIVE names, never HKCU or HKLM (registry.rs `proof`). Only the proof build turns it on, with
 # CAR_PROOF_REGISTRY_BUILD=1 and a target folder of its own (tests/test_rust_instfix.py); a shipped build never has it.
 proof-registry = []
+# Seat soakmem: the soak's memory probe (`memprobe`: every heap's `HeapSummary`), only for the probe core the soak builds in a
+# target folder of its own; a shipped build never has it (car-host's `abi_exports` reads the release DLL).
+soak-probe = ["windows/Win32_System_Memory"]
 
 [dependencies]
 car-machine = { path = "../car-machine" }
@@ -64,6 +67,6 @@ windows = { version = "0.62", features = [
 # car-machine and the harness.
 serde_json = { version = "1", default-features = false, features = ["std"] }
 
-# The advanced courier's SMTP TLS (`tls`, seat S7.3b; the owner's Q4 (a)): the system's Schannel through the `schannel`
+# The advanced courier's SMTP TLS (`tls`, seat S7.3b; the maintainer's Q4 (a)): the system's Schannel through the `schannel`
 # crate (MIT), never TLS written by hand. Only the advanced edition calls it; the standard binaries link none of it.
 schannel = "0.1.26"

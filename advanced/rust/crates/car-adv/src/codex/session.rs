@@ -118,8 +118,20 @@ struct Counts {
 /// What a session's notifications are kept in.
 type Events = Arc<Mutex<VecDeque<Map>>>;
 
+/// The reader's thread: [`read`], a panic in it caught (D15) - it ends the reader as the reference's `_read` ends on any
+/// exception it does not catch: the answers' sender dropped, so a call waiting sees the stream closed.
+fn reading(
+    stdout: impl std::io::Read,
+    input: Input,
+    answers: std::sync::mpsc::SyncSender<Map>,
+    events: Events,
+    counts: Arc<Mutex<Counts>>,
+) {
+    let _ = car_machine::caught::catch(|| read(stdout, input, answers, events, counts));
+}
+
 fn read(
-    stdout: std::process::ChildStdout,
+    stdout: impl std::io::Read,
     input: Input,
     answers: std::sync::mpsc::SyncSender<Map>,
     events: Events,
@@ -283,7 +295,7 @@ impl Session {
                 Arc::clone(&self.counts),
             );
             self.reader = Some(car_machine::stack::spawn_deep(move || {
-                read(stdout, input, send, events, counts)
+                reading(stdout, input, send, events, counts)
             }));
         }
         Ok(())
@@ -321,7 +333,8 @@ impl Session {
         }
         let mut initialized = Map::new();
         initialized.insert("method".into(), "initialized".into());
-        write_line(&self.input, &Value::Object(initialized))
+        let initialized = Value::Object(initialized);
+        crate::runtime::outside_the_gil(|| write_line(&self.input, &initialized))
     }
 
     /// `declined_count()`: how many requests were answered with their refusal so far.
@@ -354,11 +367,13 @@ impl Session {
             return Err(unavailable);
         };
         let wanted = Value::from(sequence);
+        // Each answer waited for outside the runtime's Gil, as `queue.get(timeout=...)` waits with the GIL let go (seat
+        // advgil); what is done with it after is the runtime's again.
         while Instant::now() < deadline {
             let left = deadline
                 .saturating_duration_since(Instant::now())
                 .max(Duration::from_millis(10));
-            let response = match answers.recv_timeout(left) {
+            let response = match crate::runtime::outside_the_gil(|| answers.recv_timeout(left)) {
                 Ok(response) => response,
                 Err(RecvTimeoutError::Timeout) => return Err(unavailable),
                 // The audit's F6, its advanced half (seat fixb): a reader that has ended (the helper exited, or sent a
@@ -411,21 +426,24 @@ impl Session {
                 .unwrap_or_else(PoisonError::into_inner)
                 .take(),
         );
-        if !wait(&mut process, EXIT_SECONDS) {
-            let _ = process.kill(); // only our own one-turn helper
-            wait(&mut process, EXIT_SECONDS);
-        }
+        let reader = self.reader.take();
+        crate::runtime::outside_the_gil(move || {
+            if !wait(&mut process, EXIT_SECONDS) {
+                let _ = process.kill(); // only our own one-turn helper
+                wait(&mut process, EXIT_SECONDS);
+            }
+            if let Some(reader) = reader {
+                let until = Instant::now() + Duration::from_secs_f64(JOIN_SECONDS);
+                while !reader.is_finished() && Instant::now() < until {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                if reader.is_finished() {
+                    let _ = reader.join();
+                }
+            }
+        });
         if let Some(mark) = self.own.take() {
             car_codex::pairing::own_server_gone(&mark);
-        }
-        if let Some(reader) = self.reader.take() {
-            let until = Instant::now() + Duration::from_secs_f64(JOIN_SECONDS);
-            while !reader.is_finished() && Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            if reader.is_finished() {
-                let _ = reader.join();
-            }
         }
     }
 }
@@ -433,8 +451,9 @@ impl Session {
 impl Channel for Session {
     /// `__enter__`: the engine checked, the server started, `initialize` answered for this home, `initialized` said.
     fn enter(&mut self) -> Result<(), SessionError> {
-        self.backend.compatible().map_err(from_core)?;
-        self.start()?;
+        // Codex's version asked and its server started outside the runtime's Gil, as `subprocess` runs them (seat advgil).
+        crate::runtime::outside_the_gil(|| self.backend.compatible()).map_err(from_core)?;
+        crate::runtime::outside_the_gil(|| self.start())?;
         match self.hello() {
             Ok(()) => Ok(()),
             Err(error) => {
@@ -463,7 +482,8 @@ impl Channel for Session {
         request.insert(Str::from("id"), Value::from(sequence));
         request.insert(Str::from("method"), Value::from(method));
         request.insert(Str::from("params"), params);
-        write_line(&self.input, &Value::Object(request))
+        let request = Value::Object(request);
+        crate::runtime::outside_the_gil(|| write_line(&self.input, &request))
             .map_err(|_| SessionError::Adapter("protocol_unavailable"))?;
         Ok(sequence)
     }
@@ -565,5 +585,35 @@ mod reader_ended_tests {
             "{:?}",
             started.elapsed()
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A pipe whose read panics, as a reader's own bug would.
+    struct Panicking;
+
+    impl std::io::Read for Panicking {
+        fn read(&mut self, _buffer: &mut [u8]) -> std::io::Result<usize> {
+            panic!("a reader's bug")
+        }
+    }
+
+    #[test]
+    fn a_reader_that_panics_ends_as_a_closed_stream() {
+        let (send, answers) = sync_channel(RESPONSES);
+        reading(
+            Panicking,
+            Arc::new(Mutex::new(None)),
+            send,
+            Arc::default(),
+            Arc::default(),
+        );
+        assert!(matches!(
+            answers.recv_timeout(Duration::from_secs(1)),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+        ));
     }
 }

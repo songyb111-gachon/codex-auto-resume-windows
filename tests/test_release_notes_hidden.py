@@ -1,6 +1,6 @@
 """A release body that names a special day or a hidden press is refused before anything is published (v0.6.26, audit4 F4).
 
-The special days and the hidden presses stay out of every document and every release note (the owner, 2026-11-16). The
+The special days and the hidden presses stay out of every document and every release note (the maintainer, 2026-11-16). The
 only guard was tests/test_gui_v0623_days.py's five strings, in README, CHANGELOG and GUIDE. build/release_notes.py now
 refuses a body naming any word it takes from the code - DAY_LOOKS's days and colours, the status.aside keys and their
 sentences in every catalog, and what that test already guards - whole and in any case, exits 1 and writes no file, as it

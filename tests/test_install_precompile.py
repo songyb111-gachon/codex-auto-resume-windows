@@ -1,4 +1,4 @@
-"""An update compiles the program it copies, once for each Python that will run it (v0.6.24, owner 2026-11-14).
+"""An update compiles the program it copies, once for each Python that will run it (v0.6.24, maintainer 2026-11-14).
 
 The archive carries no compiled files (build/make_release.py), so the first process to import the program after an
 update compiled every module it imported before it could answer. The v0.6.23 final's live acceptance saw the reopened

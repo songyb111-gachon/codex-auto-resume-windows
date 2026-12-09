@@ -1,6 +1,6 @@
 """v0.6.11: the watcher's memory guard, how it ended, the status file, and Codex's copy of the plugin.
 
-Stage 2 items 9 and 17 (memguard.py, statusfile.py, runtime/health.py), and a defect the owner found:
+Stage 2 items 9 and 17 (memguard.py, statusfile.py, runtime/health.py), and a defect the maintainer found:
 after an edition change Codex keeps its copy of this plugin on the old edition until the installer can
 add the plugin again (edition.cached_copy, control.plugin_copy, build/install/install.ps1).
 

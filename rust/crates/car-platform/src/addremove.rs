@@ -12,6 +12,7 @@ use car_machine::json::{Str, Value as Json};
 use car_machine::pytext::{float_repr, is_space};
 use car_machine::pyval::Py;
 
+use crate::pwsh;
 use crate::registry::{Registry, Value};
 use crate::startup::{self, StartupError};
 
@@ -117,11 +118,7 @@ pub fn powershell() -> PathBuf {
 /// `Path(root) / "System32" / ...`: the system folder as pathlib tidies it (`C:/Windows` is `C:\Windows`, repeated and
 /// trailing separators one or none), as the tag's `powershell()` builds it.
 fn powershell_under(root: &str) -> PathBuf {
-    PathBuf::from(crate::paths::pathlib_text(root))
-        .join("System32")
-        .join("WindowsPowerShell")
-        .join("v1.0")
-        .join("powershell.exe")
+    pwsh::under(crate::paths::pathlib_text(root))
 }
 
 fn text(path: &Path) -> String {
@@ -139,20 +136,21 @@ pub fn uninstall_command(home: &Path, silent: bool) -> String {
             text(&kept_script(home)),
         ]);
     }
-    let mut argv: Vec<String> = vec![
-        text(&powershell()),
-        "-NoLogo".into(),
-        "-NoProfile".into(),
-        "-ExecutionPolicy".into(),
-        "Bypass".into(),
-        "-File".into(),
-        text(&kept_script(home)),
-        "-Uninstall".into(),
-    ];
-    if silent {
-        argv.push("-Silent".into());
-    }
-    quote_all(&argv)
+    let switches = pwsh::Switches {
+        no_logo: true,
+        non_interactive: false,
+    };
+    let arguments: &[&str] = if silent {
+        &["-Uninstall", "-Silent"]
+    } else {
+        &["-Uninstall"]
+    };
+    let script = text(&kept_script(home));
+    quote_all(&pwsh::argv(
+        &text(&powershell()),
+        switches,
+        pwsh::Run::File(&script, arguments),
+    ))
 }
 
 /// The name the installed manifest gives this edition (another edition's carries its word):

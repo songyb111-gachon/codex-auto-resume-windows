@@ -1,5 +1,5 @@
 """The intended differences (seat audit0): from the first v0.6.27 beta a Rust answer may differ from the reference only as
-a NAMED entry of `intended.json` that rests on the owner's word.
+a NAMED entry of `intended.json` that rests on the maintainer's word.
 
 Every diff that routes a comparison through `held(test, case, reference, rust)` gets one of three verdicts for that case:
 
@@ -11,13 +11,13 @@ Every diff that routes a comparison through `held(test, case, reference, rust)` 
 
 An entry whose case gives the same value on both sides is STALE and fails at once; an entry whose test ran but never
 reached its case (the case is gone) is STALE too, and `run.py` fails the run (`stale()`). `diffs_intended.py` holds the
-file's shape: every entry's source text is found in AUDIT-v0628.md (under "Intended differences the owner accepted") or
+file's shape: every entry's source text is found in AUDIT-v0628.md (under "Intended differences the maintainer accepted") or
 is a DECISIONS.md heading, no id twice, every family and test exists.
 
 An entry (one object of the list in intended.json):
 
     {"id": "O2-watcher-running-not-running",                 # unique
-     "source": {"file": "AUDIT-v0628.md", "text": "..."},    # the owner's word, quoted as the file has it
+     "source": {"file": "AUDIT-v0628.md", "text": "..."},    # the maintainer's word, quoted as the file has it
      "family": "diffs_cli",                                   # the diff module (tests/rustdiff/<family>.py)
      "test": "SetupDiff.test_every_command",                  # Class.method in that module
      "cases": {"<case name>": {"reference": <value>, "rust": <value>}, ...},   # a large value as {"$sha256": ...}
@@ -165,6 +165,15 @@ def held(test, case: str, reference, rust, message: str = "", entries=None) -> s
         REACHED.setdefault(entry["id"], set()).add(case)
     if found == "INTENDED":
         INTENDED_SEEN.append((test.id(), entry["id"], case))
+        return found
+    if found == "DIFFER" and os.environ.get("CAR_RUSTDIFF_RECORD"):
+        # Seat acctmask: where an intended difference is being written, every DIFFER's whole two answers, one JSON line
+        # each (the failure message cuts them at 1,500 characters), and the test goes on so one pass records them all:
+        # a recording run is never a verdict (run.py's tally still counts each DIFFER).
+        with open(os.environ["CAR_RUSTDIFF_RECORD"], "a", encoding="utf-8") as record:
+            record.write(json.dumps({"family": family, "test": name, "case": case,
+                                     "entry": entry["id"] if entry else None, "reference": _json(reference),
+                                     "rust": _json(rust)}) + "\n")
         return found
     if found == "DIFFER" and entry is None and os.environ.get(COLLECT):
         # Authoring only (README "Intended differences"): the case and both answers go to a file as JSON lines instead

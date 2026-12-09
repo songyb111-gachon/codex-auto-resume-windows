@@ -599,7 +599,7 @@ namespace CodexAutoResume
             return false;
         }
 
-        /// brand.tokens.EDITION_INK: the advanced edition's ink on the version's pill (the owner, 2026-11-18).
+        /// brand.tokens.EDITION_INK: the advanced edition's ink on the version's pill (the maintainer, 2026-11-18).
         internal static Color EditionInk() { return Color.FromArgb(0x3F, 0x68, 0xB0); }
 
         /// Whether the check box draws the inset elevation inside its border, in either theme.
@@ -836,7 +836,7 @@ namespace CodexAutoResume
                 return false;
             }
 
-            /// brand.tokens.EDITION_INK: the advanced edition's ink on the version's pill (the owner, 2026-11-18).
+            /// brand.tokens.EDITION_INK: the advanced edition's ink on the version's pill (the maintainer, 2026-11-18).
             internal static Color EditionInk() { return Color.FromArgb(0x9A, 0xB8, 0xEE); }
         }
 

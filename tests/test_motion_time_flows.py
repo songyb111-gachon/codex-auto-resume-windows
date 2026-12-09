@@ -1,4 +1,4 @@
-"""The README's first motion shows time passing (v0.6.22, the owner's request; plans/v0621-plan.md item 2).
+"""The README's first motion shows time passing (v0.6.22, the maintainer's request; plans/v0621-plan.md item 2).
 
 docs/images/readme-motion.png and its Korean twin were drawn with the window's clock pinned at one moment
 (make_screenshots.ENVELOPE_NOW), so every countdown and age it showed stood still for the whole picture. Its plans now

@@ -24,13 +24,18 @@ use car_policy::classify::continuation::{
 };
 use car_policy::classify::text::is_word;
 
-use crate::appserver::{Protocol, Results};
+use crate::appserver::{AddAnswer, Helper, PendingAdd, Protocol, Results};
 use crate::errors::{Error, Result};
 use crate::layout;
 use crate::pairing;
 use crate::refold::{self, points};
 use crate::system::{System, object};
 use crate::usage::parse_usage;
+
+mod output;
+mod route;
+pub(crate) use output::*;
+pub use route::*;
 
 /// The flags `codex queue` must still take.
 pub const REQUIRED_QUEUE_FLAGS: [&str; 2] = ["--thread", "--message"];
@@ -91,175 +96,7 @@ pub fn reset() {
     *VERIFIED
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
-}
-
-/// What a process run to its end left: its exit code (as Windows gives it, unsigned) and its output, decoded.
-struct Ran {
-    code: i64,
-    stdout: String,
-}
-
-/// Why a run gave nothing.
-pub(crate) enum RunError {
-    /// `OSError`: it could not be started or read.
-    Os,
-    /// `subprocess.TimeoutExpired`: it was killed when its time ran out.
-    Timeout,
-}
-
-/// Bytes as a text-mode pipe decodes them: UTF-8 with replacement, universal newlines.
-pub(crate) fn decode(bytes: &[u8]) -> String {
-    let mut text = String::new();
-    let mut whole = crate::appserver::TextReader::new(bytes);
-    while let Ok(line) = whole.readline(1 << 20) {
-        if line.is_empty() {
-            break;
-        }
-        text.extend(line);
-    }
-    text
-}
-
-pub(crate) fn exit_code(status: std::process::ExitStatus) -> i64 {
-    status.code().map_or(-1, |code| i64::from(code as u32))
-}
-
-/// A child's output, read to its end on a thread of its own: `Popen.communicate`'s reader thread on Windows.
-///
-/// Its end comes when every handle on the pipe is closed, so a process the child started that inherited the pipe
-/// holds it open after the child exits. `finish` waits for that end however long it takes, as the reference's
-/// `stdout.close()` waits for its reader thread, and dropping the reader finishes it: no reader thread is left
-/// behind.
-pub(crate) struct Output {
-    ended: Receiver<Vec<u8>>,
-    thread: Option<JoinHandle<()>>,
-    bytes: Option<Vec<u8>>,
-}
-
-impl Output {
-    pub(crate) fn start(mut stdout: impl Read + Send + 'static) -> Output {
-        let (send, ended) = channel();
-        let thread = std::thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let _ = stdout.read_to_end(&mut bytes);
-            let _ = send.send(bytes);
-        });
-        Output {
-            ended,
-            thread: Some(thread),
-            bytes: None,
-        }
-    }
-
-    /// `stdout_thread.join(remaining)` and `is_alive()`: whether the output's end was read by `until`.
-    fn ended_by(&mut self, until: Instant) -> bool {
-        if self.bytes.is_some() {
-            return true;
-        }
-        match self
-            .ended
-            .recv_timeout(until.saturating_duration_since(Instant::now()))
-        {
-            Ok(bytes) => self.bytes = Some(bytes),
-            Err(RecvTimeoutError::Timeout) => return false,
-            Err(RecvTimeoutError::Disconnected) => self.bytes = Some(Vec::new()),
-        }
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-        true
-    }
-
-    /// The output whole, once the pipe's every handle is closed (however long that takes).
-    pub(crate) fn finish(&mut self) -> Vec<u8> {
-        if self.bytes.is_none() {
-            self.bytes = Some(self.ended.recv().unwrap_or_default());
-        }
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-        self.bytes.take().unwrap_or_default()
-    }
-}
-
-impl Drop for Output {
-    fn drop(&mut self) {
-        if self.thread.is_some() {
-            self.finish();
-        }
-    }
-}
-
-/// How `communicate(timeout=)` ended.
-pub(crate) enum Communicated {
-    /// The output's end read and the exit seen, both within the time.
-    Done(std::process::ExitStatus, Vec<u8>),
-    /// `subprocess.TimeoutExpired`: the output's end or the exit did not come in time.
-    Timeout,
-    /// `OSError`: the process could not be waited for.
-    Os,
-}
-
-/// `process.communicate(timeout=seconds)` on Windows: the reader thread joined with the time, then the process
-/// waited for with what is left of it - one bound for the output's end AND the exit.
-pub(crate) fn communicate(child: &mut Child, output: &mut Output, until: Instant) -> Communicated {
-    if !output.ended_by(until) {
-        return Communicated::Timeout;
-    }
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return Communicated::Done(status, output.finish()),
-            Ok(None) => {}
-            Err(_) => return Communicated::Os,
-        }
-        if Instant::now() >= until {
-            return Communicated::Timeout;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
-
-pub(crate) fn deadline(seconds: f64) -> Instant {
-    Instant::now() + Duration::from_secs_f64(seconds)
-}
-
-/// `subprocess.run(argv, stdout=PIPE, ..., timeout=...)` of a spawn whose streams are set: its exit code and its
-/// output bytes. On the time's end it is killed and then read to its end (Windows' `run` calls `communicate()`
-/// after `kill()`, with no time), and the answer is `TimeoutExpired`; on any other error killed, read and waited
-/// for (`run`'s bare `except: kill(); raise`, then `Popen.__exit__`).
-pub(crate) fn run_to_end(
-    spawn: &Spawn,
-    seconds: f64,
-) -> std::result::Result<(i64, Vec<u8>), RunError> {
-    let mut child = SystemStarter
-        .start_listed_guarded(spawn, cfg!(test))
-        .map_err(|_| RunError::Os)?;
-    let Some(stdout) = child.stdout.take() else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(RunError::Os);
-    };
-    let mut output = Output::start(stdout);
-    let ended = communicate(&mut child, &mut output, deadline(seconds));
-    let error = match ended {
-        Communicated::Done(status, bytes) => return Ok((exit_code(status), bytes)),
-        Communicated::Timeout => RunError::Timeout,
-        Communicated::Os => RunError::Os,
-    };
-    let _ = child.kill();
-    output.finish();
-    let _ = child.wait();
-    Err(error)
-}
-
-/// `subprocess.run(argv, stdout=PIPE, stderr=DEVNULL, text=True, timeout=...)`.
-fn run(spawn: Spawn, seconds: f64) -> std::result::Result<Ran, RunError> {
-    let spawn = spawn.with_streams(Stream::Inherit, Stream::Piped, Stream::Null);
-    let (code, bytes) = run_to_end(&spawn, seconds)?;
-    Ok(Ran {
-        code,
-        stdout: decode(&bytes),
-    })
+    forget_schemas();
 }
 
 /// A launch guard (`with launch_guard as permitted`): `enter` answers what the `with` binds, `exit` may fail.
@@ -310,6 +147,20 @@ pub struct Backend {
     pub layout: Option<Arc<Value>>,
     /// What the helper last met on this backend (`protocol_results`).
     pub protocol_results: Results,
+    /// NU11: whether this backend may take the second send route ([`SECOND_ROUTE`], or what a test set).
+    pub second_route: bool,
+    /// NU11's MQR probe only (seat nu11p; the product has no such setting and nothing but the measurement sets it): with
+    /// the second route on, the engine is taken to the App Server route whatever `codex queue --help` says - where its
+    /// own schema offers the add (and the delete) - and is refused where it does not: such a backend never sends
+    /// through `codex queue` (the help is still asked, as on the route). False in every Backend [`Backend::new`] makes.
+    pub force_app_server: bool,
+    /// The route decided with `version_signature` (the file stamp it holds for).
+    route: Option<Route>,
+    /// The route the last `engine_checks()` accepted, or None where it accepted none.
+    last_route: Option<Route>,
+    /// The `protocol_queue_add_method` check the last `engine_checks()` made: only where `codex queue --help` ran and
+    /// no longer offers the flags and the second route is on.
+    queue_add_check: Option<&'static str>,
 }
 
 impl Backend {
@@ -349,6 +200,11 @@ impl Backend {
             app_look_why: None,
             layout: None,
             protocol_results: Vec::new(),
+            second_route: second_route(),
+            force_app_server: false,
+            route: None,
+            last_route: None,
+            queue_add_check: None,
         }
     }
 
@@ -462,6 +318,8 @@ impl Backend {
 
     /// `engine_checks()`: the engine's three structural checks, with the version and the signature they were made on.
     pub fn engine_checks(&mut self) -> Map {
+        self.last_route = None;
+        self.queue_add_check = None;
         let mut checks = Map::new();
         for (key, value) in [
             ("official_location", Value::from(FAIL)),
@@ -488,8 +346,16 @@ impl Backend {
             ]),
         );
         if Some(signature) == self.version_signature {
+            let route = self.route.unwrap_or(Route::Cli);
             checks.insert("version_runs".into(), Value::from(PASS));
-            checks.insert("queue_flags".into(), Value::from(PASS));
+            checks.insert(
+                "queue_flags".into(),
+                Value::from(if route == Route::Cli { PASS } else { FAIL }),
+            );
+            if route == Route::AppServer {
+                self.queue_add_check = Some(PASS);
+            }
+            self.last_route = Some(route);
             checks.insert(
                 "version".into(),
                 self.engine_version
@@ -510,8 +376,24 @@ impl Backend {
         let Ok(flags) = self.queue_interface_ok() else {
             return self.keep(&checks);
         };
-        if !flags {
+        // The MQR probe's forced route (`force_app_server`, second route on): the flags are not looked at - the schema
+        // decides, and `queue_flags` reads FAIL as it does on the route.
+        let forced = self.second_route && self.force_app_server;
+        if !flags || forced {
             checks.insert("queue_flags".into(), Value::from(FAIL));
+            if self.second_route {
+                // NU11 (1.2): the help ran and no longer offers the flags - the engine's own schema decides.
+                let verdict = self.schema_verdict(signature);
+                self.queue_add_check = Some(verdict);
+                if verdict == PASS {
+                    // Capped at COMPATIBLE: the registry's evidence was made on `codex queue`, never on this route.
+                    self.engine_version = Some(version);
+                    self.engine_verified = false;
+                    self.version_signature = Some(signature);
+                    self.route = Some(Route::AppServer);
+                    self.last_route = Some(Route::AppServer);
+                }
+            }
             return self.keep(&checks);
         }
         checks.insert("queue_flags".into(), Value::from(PASS));
@@ -519,6 +401,8 @@ impl Backend {
         self.engine_verified =
             verified_versions(self.bundled.as_deref(), &self.product_version).contains(&version);
         self.version_signature = Some(signature);
+        self.route = Some(Route::Cli);
+        self.last_route = Some(Route::Cli);
         self.keep(&checks)
     }
 
@@ -537,7 +421,7 @@ impl Backend {
         if !is("version_runs", PASS) || is("queue_flags", UNAVAILABLE) {
             return Err(Error::Adapter("codex_binary_unavailable"));
         }
-        if !is("queue_flags", PASS) {
+        if !is("queue_flags", PASS) && self.queue_add_check != Some(PASS) {
             return Err(Error::Adapter("unsupported_codex_version"));
         }
         Ok(())
@@ -771,14 +655,14 @@ impl Backend {
     }
 
     /// `send(thread_id, prompt, launch_guard=)`: only a spawn failure permits a retry; every uncertainty after it is
-    /// terminal.
+    /// terminal. On the second route (NU11) the "spawn" is the add's one write to the helper opened before the guard.
     pub fn send(
         &mut self,
         thread_id: &str,
         prompt: &Value,
         launch_guard: Option<&mut dyn LaunchGuard>,
     ) -> Map {
-        let (text, remote) = match self.send_preflight(thread_id, prompt) {
+        let prepared = match self.send_preflight(thread_id, prompt) {
             Ok(found) => found,
             Err(refused) => return refused,
         };
@@ -795,18 +679,12 @@ impl Backend {
                 };
             }
         }
-        let started = self.send_start(thread_id, &text, remote)();
+        let started = self.start_prepared(thread_id, prepared);
         if let Some(guard) = guard.as_mut() {
             // A guard exit can fail after Popen; the process then already exists, and its receipt is read below.
             let _ = guard.exit();
-            if started.is_err() {
-                return not_started("queue_spawn_failed");
-            }
         }
-        let Ok(process) = started else {
-            return not_started("queue_spawn_failed");
-        };
-        receipt(thread_id, process)
+        sent(thread_id, Ok(()), Some(started))
     }
 
     /// `send(...)` with a launch guard of the other shape (Integration 6, for car-engine's `store.submission_guard`):
@@ -814,21 +692,23 @@ impl Backend {
     /// guard raised entering or leaving. The process is started inside `body`, where `with launch_guard as permitted:`
     /// starts it; every answer is `send`'s: refused before the guard is asked, `queue_consent_refused` where it did not
     /// permit, `queue_spawn_failed` where it raised before a process existed or the start failed, and a process that
-    /// exists has its receipt read even where the guard raised leaving.
+    /// exists has its receipt read even where the guard raised leaving. On the second route the add is written inside
+    /// `body` and its answer read after the guard is left.
     pub fn send_within(
         &mut self,
         thread_id: &str,
         prompt: &Value,
         scope: &mut LaunchScope<'_>,
     ) -> Map {
-        let (text, remote) = match self.send_preflight(thread_id, prompt) {
+        let prepared = match self.send_preflight(thread_id, prompt) {
             Ok(found) => found,
             Err(refused) => return refused,
         };
-        let mut started: Option<std::result::Result<Child, ()>> = None;
+        let mut prepared = Some(prepared);
+        let mut started: Option<Started> = None;
         let entered = scope(&mut |permitted: bool| {
-            if permitted {
-                started = Some(self.send_start(thread_id, &text, remote)().map_err(|_| ()));
+            if permitted && let Some(prepared) = prepared.take() {
+                started = Some(self.start_prepared(thread_id, prepared));
             }
         });
         sent(thread_id, entered, started)
@@ -836,11 +716,12 @@ impl Backend {
 
     /// `send_within` of a backend several threads share (car-engine's transport, whose P12 workers send beside the
     /// tick, as the reference's pool calls one `Backend.send` from each worker): the backend is held for its checks and
-    /// while the start is made ready, both before the guard, and never inside the guard or while the receipt is waited
-    /// for. The guard is the state database's write lock and the tick holds the backend across a whole App Server call
-    /// (up to 25 s): a send that took the backend inside it held every other writer - a Pause, a Cancel - past SQLite's
-    /// busy time (REVRACE F2). So sends wait for their receipts beside each other and the tick's own calls go on, as
-    /// Python's unlocked backend does. Every answer is `send_within`'s.
+    /// while the start is made ready (on the second route: the helper's opening), both before the guard, and never
+    /// inside the guard or while the receipt is waited for. The guard is the state database's write lock and the tick
+    /// holds the backend across a whole App Server call (up to 25 s): a send that took the backend inside it held every
+    /// other writer - a Pause, a Cancel - past SQLite's busy time (REVRACE F2). Inside the guard only the ready start
+    /// runs (`codex queue`'s process, or the add's one write), so sends wait for their receipts beside each other and
+    /// the tick's own calls go on, as Python's unlocked backend does. Every answer is `send_within`'s.
     pub fn send_shared(
         backend: &std::sync::Mutex<Backend>,
         thread_id: &str,
@@ -855,27 +736,29 @@ impl Backend {
         let mut start = {
             let mut backend = held();
             match backend.send_preflight(thread_id, prompt) {
-                Ok((text, remote)) => Some(backend.send_start(thread_id, &text, remote)),
+                Ok(prepared) => Some(backend.ready_start(thread_id, prepared)),
                 Err(refused) => return refused,
             }
         };
-        let mut started: Option<std::result::Result<Child, ()>> = None;
+        let mut started: Option<Started> = None;
         let entered = scope(&mut |permitted: bool| {
             if permitted && let Some(start) = start.take() {
-                started = Some(start().map_err(|_| ()));
+                started = Some(start());
             }
         });
         sent(thread_id, entered, started)
     }
 
     /// `send`'s checks before the guard: a canonical id, a prompt that fits, a compatible engine, a command line
-    /// that fits; the prompt as text and whether the managed daemon is spoken to, or the answer that refuses.
+    /// that fits; the prompt as text and whether the managed daemon is spoken to, or the answer that refuses. On the
+    /// second route (NU11) the helper is opened here, before the guard: a helper that cannot be opened is
+    /// `queue_spawn_failed` with nothing written, as a `codex queue` that never started.
     fn send_preflight(
         &mut self,
         thread_id: &str,
         prompt: &Value,
-    ) -> std::result::Result<(String, bool), Map> {
-        let preflight = (|| -> Result<(String, bool)> {
+    ) -> std::result::Result<Prepared, Map> {
+        let preflight = (|| -> Result<(String, bool, Option<Route>)> {
             canonical_uuid(thread_id)?;
             let text = match prompt {
                 Value::Str(text) => text,
@@ -890,13 +773,23 @@ impl Backend {
                 .map(str::to_owned)
                 .unwrap_or_else(|| String::from_utf8_lossy(text.as_bytes()).into_owned());
             self.compatible()?;
+            if self.last_route == Some(Route::AppServer) {
+                return Ok((text, false, Some(Route::AppServer)));
+            }
             let remote = self.queue_daemon_remote()?;
             if command_line_units(&self.send_argv(thread_id, &text, remote)) > COMMAND_LINE_UNITS {
                 return Err(Error::Python("ValueError"));
             }
-            Ok((text, remote))
+            Ok((text, remote, Some(Route::Cli)))
         })();
-        preflight.map_err(|_| not_started("queue_preflight_failed"))
+        let (text, remote, route) = preflight.map_err(|_| not_started("queue_preflight_failed"))?;
+        if route != Some(Route::AppServer) {
+            return Ok(Prepared::Cli { text, remote });
+        }
+        match Protocol::open_helper(self) {
+            Ok(helper) => Ok(Prepared::AppServer { text, helper }),
+            Err(_) => Err(not_started("queue_spawn_failed")),
+        }
     }
 
     /// The one place that starts a send: `codex queue --thread <id> --message=<text>` (`--remote unix://` for the
@@ -965,17 +858,27 @@ fn answer(pairs: Vec<(&str, Value)>) -> Map {
 }
 
 /// What a started send answers: its receipt, read within `SEND_SECONDS`, or why it is unknown.
-/// What a send answers once the guard was left: the receipt of a process that exists, else why none was started.
+/// What a send answers once the guard was left: the receipt of a process that exists (or the add's answer), else
+/// why none was started.
 fn sent(
     thread_id: &str,
     entered: std::result::Result<(), Raised>,
-    started: Option<std::result::Result<Child, ()>>,
+    started: Option<Started>,
 ) -> Map {
     match (entered, started) {
-        (_, Some(Ok(process))) => receipt(thread_id, process),
+        (_, Some(Started::Process(process))) => receipt(thread_id, process),
+        (_, Some(Started::Added(pending))) => add_receipt(pending.answer()),
+        (_, Some(Started::AddUnconfirmed)) => unknown("queue_result_unknown"),
         (Ok(()), None) => not_started("queue_consent_refused"),
         _ => not_started("queue_spawn_failed"),
     }
+}
+
+fn unknown(code: &str) -> Map {
+    answer(vec![
+        ("outcome", Value::from("unknown")),
+        ("error_code", Value::from(code)),
+    ])
 }
 
 fn receipt(thread_id: &str, mut process: Child) -> Map {
@@ -1076,6 +979,21 @@ mod tests {
         )
     }
 
+    /// D15: an output whose read panics is read as empty, and its reader thread ends clean.
+    #[test]
+    fn an_output_whose_read_panics_is_empty_and_its_reader_ends_clean() {
+        struct Panicking;
+        impl Read for Panicking {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                panic!("OSError: a read that fails")
+            }
+        }
+        let mut output = Output::start(Panicking);
+        let thread = output.thread.take().expect("the reader");
+        assert!(thread.join().is_ok(), "the reader's panic was not caught");
+        assert_eq!(output.finish(), Vec::<u8>::new());
+    }
+
     /// `id(backend)`: the evaluator's engine key holds while the Backend is moved, and two Backends differ.
     #[test]
     fn a_backends_identity_survives_a_move() {
@@ -1085,5 +1003,34 @@ mod tests {
         let held = Box::new(moved);
         assert_eq!(held[0].object_id(), before.0);
         assert_ne!(backend().object_id(), before.0);
+    }
+
+    /// Every `error_code` the add's receipt writes is a send's error word (`SendError`, the tag's and the beta's).
+    #[test]
+    fn every_add_receipt_error_is_a_send_error_word() {
+        let error = |code: i64| {
+            AddAnswer::Error(object(vec![
+                ("code", Value::from(code)),
+                ("message", Value::from("no")),
+            ]))
+        };
+        let mut answers = vec![
+            AddAnswer::Result(object(vec![("queuedSubmissionId", Value::from("x"))])),
+            AddAnswer::Timeout,
+            AddAnswer::Ended,
+            error(-32000),
+        ];
+        answers.extend(ADD_REFUSALS.iter().map(|code| error(*code)));
+        let mut words = Vec::new();
+        for answered in answers {
+            if let Some(Value::Str(word)) = add_receipt(answered).get("error_code") {
+                words.push(word.as_str().unwrap_or_default().to_owned());
+            }
+        }
+        assert!(words.iter().any(|word| word == "queue_add_refused"));
+        assert_eq!(words.len(), 4 + ADD_REFUSALS.len());
+        for word in &words {
+            assert!(car_machine::vocab_beta::is_send_error(word), "{word}");
+        }
     }
 }

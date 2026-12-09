@@ -8,7 +8,7 @@
 //! asked; the one request inside core's errand guard; what came of it kept. An outcome unknown ten minutes on is asked
 //! once more with the same key where MR passed, else the rule ends unknown and the capability turns itself off.
 //!
-//! v0.6.27 beta.2 (seat nt-b; seat rcnow, the owner's Q-C revised 2026-12-04 "일단 우리 앱이 바로 시도"): in the product's
+//! v0.6.27 beta.2 (seat nt-b; seat rcnow, the maintainer's Q-C revised 2026-12-04 "일단 우리 앱이 바로 시도"): in the product's
 //! world, where MR neither passed nor failed on the Codex in force, a due rule (not Ask me first) spends on its own there
 //! too while that Codex is UNTRIED or PROVEN in the local evidence (`localproof`'s `Gate::Tried`): the attempt is begun in
 //! the file before the consume (not writable: ask first), and after `reset` the verify read judges it - the count down

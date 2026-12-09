@@ -157,7 +157,7 @@ class SuperviseTests(SupervisorCase):
         self.assertEqual(self.written(self.launcher.UNSUPERVISED_FILE), "")
 
     def test_still_no_answer_it_runs_here_and_says_so_where_a_person_can_see_it(self):
-        """Fails with the launcher saying nothing (B1 of the owner's logs of 2026-11-10)."""
+        """Fails with the launcher saying nothing (B1 of the maintainer's logs of 2026-11-10)."""
         returned, runs, _slept = self.launch_held(self.held_plug("unreadable"))
         self.assertEqual((returned, len(runs), Child.started), (0, 1, []))
         self.assertIn("without crash restart (unreadable)", self.written("launcher.log"))
@@ -227,7 +227,7 @@ class SuperviseTests(SupervisorCase):
 
 
 class ChosenTests(SupervisorCase):
-    """v0.6.23 (X1 of the owner's logs of 2026-11-13): a watcher under a chosen Python is supervised as the bundled one is."""
+    """v0.6.23 (X1 of the maintainer's logs of 2026-11-13): a watcher under a chosen Python is supervised as the bundled one is."""
 
     def setUp(self):
         super().setUp()

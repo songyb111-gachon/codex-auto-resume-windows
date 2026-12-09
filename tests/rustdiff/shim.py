@@ -17,7 +17,7 @@ S4.2: `codex_auto_resume.engine` passes the same finder, and as it loads its `En
 are the test's own Python objects, asked back over the pipe. The Store and LocalSource stay Python's: what the
 engine decides is Rust's, what it reads and writes is the test's.
 
-S7.2a3 (owner Q3 (c)): every `codex_auto_resume_advanced.*` module passes the same finder too, and as it loads the
+S7.2a3 (maintainer Q3 (c)): every `codex_auto_resume_advanced.*` module passes the same finder too, and as it loads the
 advanced proxy (tests/rustdiff/advproxy/, loaded by path as `rustdiff_advproxy`) replaces the names its table forwards
 to car-adv's `advserve`; a module the table does not forward is the reference's own.
 
@@ -34,6 +34,12 @@ the test has not named its own.
 Seat ui5: `codex_auto_resume.app` passes the same finder, and as it loads its `App` becomes appproxy.py's: the reference's
 class with the settings' adoption, the engine's gate, the announce and the card inbox asked of car-watcher's own App
 (CODEX_AR_APPPROXY=0 leaves it the reference's).
+
+Seat coreproxy-store (TESTS-RUST-DESIGN 8 row 3a): every module tests/rustdiff/coreproxy/table.py names passes the same
+finder too, and as it loads the core proxy (coreproxy/, loaded by path as `rustdiff_coreproxy`) replaces the names its row
+forwards (the store's `Store`: car-store over `car-harness serve`) - OPT-IN: only where CODEX_AR_COREPROXY=1 (coreproxy/
+ledger.py's Rust lanes set it); unset or anything else leaves them the reference's, so the rust-core and rust-proxy lanes
+run the store as they did before the proxy (dev 192e56166: a default of on took every store test, the proxy's limits too).
 
 Not yet here (later seats, PLAN 4.2): a `serve` that streams a live pipe line by line (the whole input is read first, which a test's StringIO
 allows); `python -m codex_auto_resume.<entry>`, which runs the module as __main__ and so never passes the
@@ -173,7 +179,7 @@ def stub_environment(arguments, environ=None) -> dict:
         if not os.path.isabs(environment.get(name) or ""):
             environment[name] = str(folder / record)
     # Seat guardfix (after seat coreharness round 3): the process lookups of discovery, the pairing and the doctor answer
-    # from a stand-in list, never this PC's processes (the doctor read the owner's open ChatGPT app): the machine
+    # from a stand-in list, never this PC's processes (the doctor read the maintainer's open ChatGPT app): the machine
     # folder's processes.txt, which nothing writes - nothing runs - unless the test named a list of its own.
     if not os.path.isabs(environment.get(PROCESSES) or ""):
         environment[PROCESSES] = str(folder / "processes.txt")
@@ -424,6 +430,42 @@ def _by_path(name: str, file: str):
     return found
 
 
+_CORE = {"names": None}
+
+
+def core(name: str) -> bool:
+    """A module the core proxy forwards names of (coreproxy/table.py MODULES, read alone: the package itself loads only as
+    such a module does), only where it is asked for: CODEX_AR_COREPROXY=1 (opt-in; unset or anything else is off)."""
+    if os.environ.get("CODEX_AR_COREPROXY") != "1":
+        return False
+    if _CORE["names"] is None:
+        _CORE["names"] = frozenset()            # while the table loads, its own imports are asked here too
+        table = sys.modules.get("rustdiff_coreproxy_table")
+        if table is None:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("rustdiff_coreproxy_table", Path(__file__).resolve().parent
+                                                          / "coreproxy" / "table.py")
+            table = importlib.util.module_from_spec(spec)
+            sys.modules["rustdiff_coreproxy_table"] = table
+            spec.loader.exec_module(table)
+        _CORE["names"] = frozenset(table.MODULES)
+    return name in _CORE["names"]
+
+
+def core_proxy():
+    """coreproxy/, loaded by path once as the package `rustdiff_coreproxy`."""
+    found = sys.modules.get("rustdiff_coreproxy")
+    if found is None:
+        import importlib.util
+        directory = Path(__file__).resolve().with_name("coreproxy")
+        spec = importlib.util.spec_from_file_location("rustdiff_coreproxy", directory / "__init__.py",
+                                                      submodule_search_locations=[str(directory)])
+        found = importlib.util.module_from_spec(spec)
+        sys.modules["rustdiff_coreproxy"] = found
+        spec.loader.exec_module(found)
+    return found
+
+
 def advanced(name: str) -> bool:
     """A module of the advanced package, while the advanced proxy is wanted (CODEX_AR_ADVPROXY=0 leaves the advanced
     edition the reference's under CODEX_AR_CORE=rust: core's proxies alone, to tell which side a difference is on)."""
@@ -457,6 +499,9 @@ def patch(module) -> None:
         return
     if advanced(module.__name__):
         advanced_proxy().patch(module)
+        return
+    if core(module.__name__):
+        core_proxy().patch(module)
         return
     if module.__name__ == ENGINE:
         engine_proxy().install(module)
@@ -497,7 +542,8 @@ class Finder(importlib.abc.MetaPathFinder):
 
     def find_spec(self, name, path, target=None):
         if (name not in ENTRY_POINTS and name not in (ENGINE, APP) and name not in SURFACE and name not in PLAN
-                and not advanced(name) and not (name == "subprocess" and _LANE["popen"] is None)):
+                and not advanced(name) and not core(name)
+                and not (name == "subprocess" and _LANE["popen"] is None)):
             return None
         if name in Finder._asking:
             return None
@@ -527,7 +573,7 @@ def install() -> bool:
     for name in (*ENTRY_POINTS, ENGINE, APP, *SURFACE, *PLAN):
         if name in sys.modules:
             patch(sys.modules[name])
-    for name in [loaded for loaded in sys.modules if advanced(loaded)]:
+    for name in [loaded for loaded in list(sys.modules) if advanced(loaded) or core(loaded)]:
         patch(sys.modules[name])
     return True
 

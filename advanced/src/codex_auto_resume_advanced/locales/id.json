@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "Buku besar fitur tingkat lanjut tidak dapat dibaca, jadi jalurnya tidak bisa dibedakan.",
   "page.report.refused.ledger_unreadable": "Buku besar fitur tingkat lanjut tidak dapat dibaca, jadi jalurnya tidak bisa dibedakan.",
   "page.report.refused.login_invalid": "Itu bukan login GitHub.",
-  "page.report.refused.login_owner": "Pemilik proyek menambahkan bukti dengan alat pengelola, bukan sebagai laporan.",
+  "page.report.refused.login_owner": "Pengelola proyek menambahkan bukti dengan alatnya sendiri, bukan sebagai laporan.",
   "page.report.refused.login_reserved": "Windows mencadangkan nama itu untuk perangkat, jadi tidak ada folder yang bisa memakainya.",
   "page.report.refused.no_engine_version": "Belum ada versi Codex yang diketahui: jalankan Codex dan biarkan pemantau berjalan sekali.",
   "page.report.refused.no_state": "PC ini belum punya catatan pemulihan.",
@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "Fitur ini mati saat pemantau dimulai, jadi ia kembali ke versi bawaan.",
   "page.confirm.python_use": "Unduh Python {version} dari www.python.org, periksa, lalu mulai ulang pemantau di sana? Jika pemantau tidak mulai di sana, ia kembali sendiri.",
   "page.confirm.python_back": "Kembali ke Python yang disertakan program ini dan mulai ulang pemantau di sana?",
-  "page.refused.python_busy": "Proses ini sedang berjalan. Tunggu sampai selesai."
+  "page.refused.python_busy": "Proses ini sedang berjalan. Tunggu sampai selesai.",
+  "page.option.full_email": "Tampilkan alamat email lengkap",
+  "page.option.full_email_note": "Hanya Dashboard di PC ini yang menampilkannya. Laporan dan log tetap menyamarkannya."
 }

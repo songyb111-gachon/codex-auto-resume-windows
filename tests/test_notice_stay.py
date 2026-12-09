@@ -1,6 +1,6 @@
 """Notices that stay on screen until clicked, chosen per kind (v0.6.16, notice_kinds.py).
 
-The owner, 2026-10-16: "알림을 클릭하기 전까지 화면에 떠있게 할 수 있게도 설정 가능하게" - then, per kind of notice: a usage
+The maintainer, 2026-10-16: "알림을 클릭하기 전까지 화면에 떠있게 할 수 있게도 설정 가능하게" - then, per kind of notice: a usage
 limit detected may stay while "resumed" goes away as it always did. What these hold:
 
 * one registry of kinds - core's, named by catalog keys every language has, and an edition's, registered with its

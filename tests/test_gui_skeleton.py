@@ -1,6 +1,6 @@
 r"""Where the window waits for data, a quiet skeleton - and only when the wait is long enough to be seen (v0.6.27-beta.2).
 
-The owner, 2026-12-07: loading should not show ("로딩 되는 게 티 나지 않아보이게"). Every place the Dashboard waits for its
+The maintainer, 2026-12-07: loading should not show ("로딩 되는 게 티 나지 않아보이게"). Every place the Dashboard waits for its
 data - the Overview's, Pending's, History's and Diagnostics' facts and lists until the first snapshot, Statistics until its
 numbers, the compatibility card until its view - showed "-" or "Loading..." or "Nothing yet" in their places. Now each shows
 a skeleton (gui/SoftSkeleton.cs): flat bars in a tone one step from the ground (the palette's well, Palette.Inset), with

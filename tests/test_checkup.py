@@ -139,7 +139,7 @@ class FactTests(CheckupCase):
         self.assertIn("compatibility:", said)
 
     def test_the_usage_line_says_what_is_used_as_codex_reported_it(self):
-        """The owner, 2026-11-18: a diagnosis says what is USED of each window, as Codex reported it, with the word
+        """The maintainer, 2026-11-18: a diagnosis says what is USED of each window, as Codex reported it, with the word
         "used" said plainly - the at-a-glance surfaces say what is left - and "?" for a window not read."""
         result = self.run_check()
         result["usage"] = {"read": True, "read_at": NOW - 120, "five_hour": 37.5, "weekly": 130, "reset_at": NOW + 3600}

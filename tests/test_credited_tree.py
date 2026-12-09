@@ -2,7 +2,7 @@
 
 The filer runs this on the tree that would become main before it writes (community_file.FIXED_MODULES): a line in the
 filer's credit sentence names a login that has a report filed under it for that Codex version saying `"credit": true` -
-or one the maintainer withdrew since, whose credit stays (a withdrawal leaves a credit as it is) - and never the owner.
+or one the maintainer withdrew since, whose credit stays (a withdrawal leaves a credit as it is) - and never the maintainer.
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ class CreditedTreeTests(unittest.TestCase):
         for found in LINE.finditer(text):
             login, version = found.groups()
             with self.subTest(login=login, version=version):
-                self.assertTrue(filer.credit_login(login), "a credit names the owner or no person")
+                self.assertTrue(filer.credit_login(login), "a credit names the maintainer or no person")
                 path = ROOT / reader.canonical_path(login, version)
                 if path.is_file():
                     self.assertTrue(reader.credited(json.loads(path.read_text(encoding="utf-8"))),

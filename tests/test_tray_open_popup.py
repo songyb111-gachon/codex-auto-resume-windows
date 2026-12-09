@@ -1,4 +1,4 @@
-"""The icon's right-click menu offers Open the popup (v0.6.23; the owner, 2026-11-11: "트레이에서 아이콘 우클릭시 메뉴에 팝업
+"""The icon's right-click menu offers Open the popup (v0.6.23; the maintainer, 2026-11-11: "트레이에서 아이콘 우클릭시 메뉴에 팝업
 열기? 도 있으면 좋을 겉아").
 
 One item right after Open Dashboard, in both ways the menu is shown - drawn in the product's design and Windows' own -

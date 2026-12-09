@@ -2,7 +2,7 @@
 //! `Reacknowledge::Checked`) does with a capability on and NOT kept on when Codex is updated and the automatic check of
 //! the new version did NOT come back clean for what that capability rests on.
 //!
-//! The owner's Q7 (DECISIONS.md "The no-upkeep plan's questions"): it stays on "when the automatic check finds nothing
+//! The maintainer's Q7 (DECISIONS.md "The no-upkeep plan's questions"): it stays on "when the automatic check finds nothing
 //! tripping"; the main session's picks (DECISIONS.md "REVIEW-nu's findings", 2026-12-03): a check that FAILS on the new
 //! version turns it off exactly as without the old confirmation (NUR-1, fixed); a check that cannot tell keeps it on with
 //! the ENGINE_CHANGED notice and its UNMEASURED warning, and the words say so (NUR-4); a record with no readable word

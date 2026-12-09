@@ -5,7 +5,7 @@ Codex - before it starts the watcher as a child, which imports the engine again:
 start to the child's, measured. Setup waited the Dashboard's 6 seconds and ended on a Finish page saying the watcher
 "could not be confirmed running" although it was running moments later.
 
-What is held here is the three ways the wait ends - the mutex held, the process gone, the bound - and, from the owner's
+What is held here is the three ways the wait ends - the mutex held, the process gone, the bound - and, from the maintainer's
 decision of 2026-11-10 (v0.6.23), that the Dashboard's Start watcher waits as long as setup: one constant, and the
 window asks past its long-lived pipe, which answers within 30 seconds. Nothing sleeps for the real bound: both names are
 shortened, so "longer than the other name's wait" is a fraction of a second.

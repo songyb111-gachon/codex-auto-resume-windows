@@ -1,5 +1,5 @@
 //! Rust twins of what seat amend2 dropped from tests/test_cli.py on the Rust core (tests/tag_amendments.json class W-d;
-//! DECISIONS.md "Two owner answers", 2026-12-01). Each tag test below hands the command line a Python object the stub
+//! DECISIONS.md "Two maintainer answers", 2026-12-01). Each tag test below hands the command line a Python object the stub
 //! cannot see (a FakeWinreg read back, `App.watcher_running`, `startup.aumid_registration` / `unregister_aumid`,
 //! `shortcut.uninstall`, `edition.plug`, the logging module's handlers, `compat_probes.source_checks`, `notify.show`).
 //! Here car-bin's command line runs in process on tests/twin_machine's host and outside, over this process's private
@@ -77,6 +77,17 @@ fn install_startup_registers_once_and_always_pins_the_effective_home() {
         run_value().as_deref(),
         Some(first.as_str()),
         "registered once"
+    );
+    // The Run key holds that one value and nothing else (the tag test: `len(fake.values) == 1`).
+    assert_eq!(
+        registry()
+            .value_names(
+                car_platform::registry::Root::CurrentUser,
+                car_platform::startup::RUN_KEY
+            )
+            .expect("the private Run key is there"),
+        vec![car_platform::startup::VALUE_NAME.to_owned()],
+        "the Run key holds one value"
     );
     assert!(
         first.ends_with("\"run\"") || first.ends_with(" run"),

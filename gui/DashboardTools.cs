@@ -402,7 +402,7 @@ namespace CodexAutoResume
         private SoftTextArea onceWordsArea;
 
         // ------------------------------------------------------------ a row's dialog, asked from the popup (v0.6.23)
-        // The owner, 2026-11-11: the popup's row menu offers what Pending's offers, and its Message for this
+        // The maintainer, 2026-11-11: the popup's row menu offers what Pending's offers, and its Message for this
         // conversation... and Add (or Change) words for this time... open this window - "대시보드 창 띄우기" - on Pending
         // with that row and its own dialog here, one dialog and no copy in the popup. Asked by `--dialog=` at the start
         // or by an open request handed to a window that is open (WindowReopen.cs RowDialogRequest, ComeForwardOn).
@@ -542,7 +542,7 @@ namespace CodexAutoResume
             note.MaximumSize = new Size(Px(720), 0);
             footer.Controls.Add(note);
 
-            // v0.6.24-beta.2: nothing to answer, so no Close of its own (the owner, 2026-11-16) - the title row's X closes it,
+            // v0.6.24-beta.2: nothing to answer, so no Close of its own (the maintainer, 2026-11-16) - the title row's X closes it,
             // and Escape does (SoftDialog). The search row above the list and the count and note under it stand in the
             // list's card (SoftDialog.Gather).
             dialog.Controls.Add(listGround);
@@ -733,7 +733,7 @@ namespace CodexAutoResume
             FlowLayoutPanel buttons = ButtonRow();
             buttons.FlowDirection = FlowDirection.RightToLeft;
             buttons.Padding = Pad(12, 8, 12, 12);
-            // v0.6.24-beta.2: no Close (the owner, 2026-11-16): nothing here is answered - the title row's X closes it, and
+            // v0.6.24-beta.2: no Close (the maintainer, 2026-11-16): nothing here is answered - the title row's X closes it, and
             // Escape does (SoftDialog).
             Button copy = MakeButton(S("check.copy", "Copy"), true, null);
             copy.Enabled = false;

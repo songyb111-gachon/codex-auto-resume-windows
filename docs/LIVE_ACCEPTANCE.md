@@ -771,8 +771,8 @@ or `fail not_as_expected`.
 ## The power action's checklist
 
 From v0.6.12 the standard edition can sleep, hibernate or shut the PC down once every usage-limit
-recovery has ended. No running watcher has made that call yet, so these checks are the owner's, on the
-owner's PC, and are never made by an agent or a script on its own. Each comes after steps 1 to 3, on
+recovery has ended. No running watcher has made that call yet, so these checks are the maintainer's, on the
+maintainer's PC, and are never made by an agent or a script on its own. Each comes after steps 1 to 3, on
 the release being accepted, with nothing unsaved open. They are written in this table, in the same
 plain machine words as the checks above, with the date, `codex --version` and the Windows build; the
 validator knows none of them. The checks below are for the choice of Every recovery succeeded; the card's other
@@ -787,7 +787,7 @@ edition's tasks you pick are outside this checklist.
 | Shut down, after a usage limit really recovered | When a usage limit really happens | This table | not run |
 | The stop button on the countdown notice | During any of the three | This table | not run |
 
-**MP.** The measurement the design names: on the owner's PC, ask Windows, through the product's own
+**MP.** The measurement the design names: on the maintainer's PC, ask Windows, through the product's own
 port, whether Sleep, Hibernate and Shut down are each available and why not, then make each available
 action once and note what the PC did - slept (S1 to S3, or on a Modern Standby PC what it really
 did), hibernated, or shut down - and whether Windows refused. It also notes whether this account holds

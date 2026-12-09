@@ -21,6 +21,9 @@ use car_store::open::{OpenState, Opened};
 use crate::argparse::Namespace;
 use crate::seam::{Backend, History, Outside, Raised, ShortcutFailure};
 
+mod compat;
+use compat::*;
+
 /// `EXIT_OK`, `EXIT_ERROR`.
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_ERROR: i32 = 1;
@@ -1004,8 +1007,28 @@ impl StrValue for Value {
     }
 }
 
-/// `_ENGINE_WORDS[word]` (short, long), or `_ENGINE_CHECKS_ONLY`.
-fn engine_words(word: Option<&str>) -> (&'static str, &'static str) {
+/// `_ENGINE_WORDS[word]` (short, long), or `_ENGINE_CHECKS_ONLY`. `app_server` (NU11, NU11-13-DESIGN 1.8): the engine
+/// was accepted on the second route, which is capped at COMPATIBLE, so only the compatible word and the checks-only form
+/// say it; every other word is as it was.
+fn engine_words(word: Option<&str>, app_server: bool) -> (&'static str, &'static str) {
+    match word {
+        Some("structurally_compatible") if app_server => (
+            "compatible: local checks pass, sent through Codex's app server; the registry data in force does not verify this build",
+            "compatible: its local checks pass - `codex queue` no longer offers --thread/--message, and Codex's app server offers thread/queue/add, so continuations go through it - and the registry data in force does not verify this build",
+        ),
+        Some("verified" | "checked" | "incompatible" | "failed_here") => {
+            engine_words_on_queue(word)
+        }
+        _ if app_server => (
+            "local checks pass, sent through Codex's app server",
+            "its local checks pass - Codex's app server offers thread/queue/add, and `codex queue` no longer offers --thread/--message",
+        ),
+        _ => engine_words_on_queue(word),
+    }
+}
+
+/// `_ENGINE_WORDS[word]` as the reference has it: the words of an engine reached through `codex queue`.
+fn engine_words_on_queue(word: Option<&str>) -> (&'static str, &'static str) {
     match word {
         Some("verified") => (
             "verified by the registry data in force: a real recovery on this build confirmed it",
@@ -1178,7 +1201,7 @@ fn cmd_status(machine: &Machine, global: &Global, io: &mut Io) -> Done {
             io.say(&format!(
                 "engine version   : {}  ({})",
                 backend.engine_version,
-                engine_words(word.as_deref()).0
+                engine_words(word.as_deref(), machine.outside.engine_on_app_server()).0
             ));
             let paired = machine.outside.app_paired(&app, &backend);
             for line in machine.outside.backend_logged() {
@@ -1265,7 +1288,7 @@ fn autostart_line(app: &App) -> (bool, String) {
 /// Which part of a sign-in value's command line is missing, in the words the health check says, or None: its program
 /// and the script (or folder) after the program's options, the first missing one named. A Rust installation's value
 /// names its watcher host and its home (`host_command`), not an interpreter and a launcher, so a person reads which of
-/// those is missing (owner 2026-12-05, seat pyword); a Python version's value keeps the reference's words.
+/// those is missing (maintainer 2026-12-05, seat pyword); a Python version's value keeps the reference's words.
 fn autostart_missing(argv: &[String], exists: &dyn Fn(&str) -> bool) -> Option<&'static str> {
     let script = car_platform::cmdline::script_index(argv);
     let mut parts: Vec<&String> = argv.iter().take(1).collect();
@@ -1305,7 +1328,7 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
             io.say(&format!(
                 "engine version   : {} ({})",
                 backend.engine_version,
-                engine_words(word.as_deref()).1
+                engine_words(word.as_deref(), outside.engine_on_app_server()).1
             ));
             Some(backend)
         }
@@ -1462,103 +1485,6 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     } else {
         EXIT_ERROR
     })
-}
-
-/// `" ".join(text.split())`.
-fn words_joined(text: &str) -> String {
-    text.split(car_machine::pytext::is_space)
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-fn cmd_compat(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
-    let app = app_of(machine, global)?;
-    if let Some(file) = args.get("import_file").text() {
-        let result = app
-            .host()
-            .compat_import(&app.state_dir(), &Str::from(file), &Value::from("file"))
-            .map_err(|raised| CliError(raised.message))?;
-        if pyval::truthy(&view_field(&result, "imported")) {
-            let _ = app.host().signal(Event::Wake, &app.state_dir());
-            io.say(&format!(
-                "imported registry data #{} (cache {})",
-                text_of(Some(&view_field(&result, "sequence"))),
-                text_of(Some(&view_field(&result, "cache")))
-            ));
-            return Ok(EXIT_OK);
-        }
-        io.say(&format!(
-            "refused: {}; the existing cache was left as it was",
-            text_of(Some(&view_field(&result, "reason")))
-        ));
-        return Ok(EXIT_ERROR);
-    }
-    let view = if args.get("live").on() {
-        let explicit = app.codex_exe_override.clone().or_else(|| {
-            machine
-                .env("CODEX_AUTO_RESUME_CODEX_EXE")
-                .filter(|each| !each.is_empty())
-        });
-        app.host()
-            .compat_live_view(
-                &app.state_dir(),
-                &app.codex_home,
-                &explicit.map_or(Value::Null, Value::from),
-            )
-            .map_err(|raised| CliError(raised.message))?
-    } else {
-        compat_view(&app)
-    };
-    if args.get("json").on() {
-        let text = to_string(&view, &Options::wire().indent(2))
-            .map_err(|_| CliError("Out of range float values are not JSON compliant".to_owned()))?;
-        for line in text.split('\n') {
-            io.say(line);
-        }
-        return Ok(EXIT_OK);
-    }
-    let overall = index(&view, "overall")?;
-    io.say(&format!(
-        "compatibility    : {} ({})",
-        text_of(Some(&overall)),
-        if pyval::truthy(&view_field(&view, "live")) {
-            "checked now".to_owned()
-        } else {
-            view_status(&app, &view)
-        }
-    ));
-    let engine = index(&view, "engine")?;
-    let version = index(&engine, "version")?;
-    io.say(&format!(
-        "engine version   : {}",
-        if pyval::truthy(&version) {
-            text_of(Some(&version))
-        } else {
-            "not found".to_owned()
-        }
-    ));
-    io.say(&format!("reported         : {}", reported_words(&view)));
-    let data = view_field(&view, "data");
-    if pyval::truthy(&data) {
-        let sequence = view_field(&data, "cache_sequence");
-        io.say(&format!(
-            "registry data    : {} (bundled {} #{}, cache {}{})",
-            text_of(Some(&index(&data, "source")?)),
-            text_of(Some(&index(&data, "bundled")?)),
-            text_of(Some(&index(&data, "bundled_sequence")?)),
-            text_of(Some(&index(&data, "cache")?)),
-            if matches!(sequence, Value::Null) {
-                String::new()
-            } else {
-                format!(" #{}", text_of(Some(&sequence)))
-            }
-        ));
-    }
-    for line in capability_lines(&view, false)? {
-        io.say(&line);
-    }
-    Ok(EXIT_OK)
 }
 
 // ------------------------------------------------------------------------------------------------ install.py
@@ -2124,6 +2050,57 @@ pub fn backend(codex_exe: &str, version: &str) -> Backend {
 }
 
 #[cfg(test)]
+mod engine_route_words_tests {
+    use super::*;
+
+    /// NU11 (NU11-13-DESIGN 1.8): off the second route every word is the reference's; on it only the compatible word and
+    /// the checks-only form say so, and the words that cannot come from that route are untouched.
+    #[test]
+    fn the_route_changes_two_forms_and_nothing_else() {
+        let words = [
+            None,
+            Some("verified"),
+            Some("checked"),
+            Some("structurally_compatible"),
+            Some("incompatible"),
+            Some("failed_here"),
+            Some("unknown"),
+        ];
+        for word in words {
+            assert_eq!(
+                engine_words(word, false),
+                engine_words_on_queue(word),
+                "{word:?}"
+            );
+            let on = engine_words(word, true);
+            match word {
+                Some("structurally_compatible") | None | Some("unknown") => {
+                    assert_ne!(on, engine_words_on_queue(word), "{word:?}");
+                    assert!(on.0.contains("app server"), "{word:?}");
+                    assert!(on.1.contains("thread/queue/add"), "{word:?}");
+                    assert!(
+                        on.1.contains("no longer offers --thread/--message"),
+                        "{word:?}"
+                    );
+                    assert!(!on.1.contains("still offers"), "{word:?}");
+                    // The compatible word keeps its own opening and its caveat (the registry data does not verify the
+                    // build); the checks-only form never says "compatible".
+                    let compatible = word == Some("structurally_compatible");
+                    assert_eq!(on.0.starts_with("compatible: "), compatible, "{word:?}");
+                    assert_eq!(on.1.starts_with("compatible: "), compatible, "{word:?}");
+                    assert_eq!(
+                        on.1.ends_with("does not verify this build"),
+                        compatible,
+                        "{word:?}"
+                    );
+                }
+                _ => assert_eq!(on, engine_words_on_queue(word), "{word:?}"),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
 mod plugs_tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -2299,7 +2276,7 @@ mod autostart_missing_tests {
     }
 
     /// A Rust installation's sign-in value names its watcher host and its home: the health check says which of those
-    /// is missing, never an interpreter or a launcher the installation does not have (owner 2026-12-05, seat pyword).
+    /// is missing, never an interpreter or a launcher the installation does not have (maintainer 2026-12-05, seat pyword).
     #[test]
     fn a_rust_value_names_its_program_and_its_home_folder() {
         let value = words(&["C:/h/app/bin/CodexAutoResume.exe", "--home", "C:/h", "run"]);

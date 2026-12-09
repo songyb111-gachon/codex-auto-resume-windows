@@ -114,7 +114,7 @@ class OffTests(SuperviseCase):
 
 
 class WhyNotSupervisedTests(SuperviseCase):
-    """v0.6.23 (B1 of the owner's logs of 2026-11-10): the launcher learns why no supervisor was named, and the page sees it."""
+    """v0.6.23 (B1 of the maintainer's logs of 2026-11-10): the launcher learns why no supervisor was named, and the page sees it."""
 
     def stored_on_but_unreadable(self):
         self.on()

@@ -54,7 +54,7 @@ pub const BETA_POINTS: &[(&str, Point)] = &[("goal_continuation", Point::Verify)
 /// definition's `narrowed_by` stays the tag's, so the registry's own tables and every diff of them are v0.6.26's.
 pub const BETA_NARROWED_BY: &[(&str, Measurement)] = &[("goal_continuation", Measurement::M2b)];
 
-/// The statement revisions a v0.6.27 beta raised (seat rcnow; the owner's word of 2026-12-04, "다시 확인받기", DECISIONS.md
+/// The statement revisions a v0.6.27 beta raised (seat rcnow; the maintainer's word of 2026-12-04, "다시 확인받기", DECISIONS.md
 /// "The narrowed-capability questions asked again" Q-D): reset_credit's statement now says that on a Codex MR was not
 /// measured on the app tries the automatic spend itself and verifies it, so a person who has it on reads it again and says
 /// yes before it spends on its own (a stored row of revision 1 is `statement_changed`). Only the product's registry

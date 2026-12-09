@@ -1,4 +1,4 @@
-//! Seat rcnow (v0.6.27 beta.2; the owner's Q-C revised 2026-12-04, "일단 우리 앱이 바로 시도", DECISIONS.md "The
+//! Seat rcnow (v0.6.27 beta.2; the maintainer's Q-C revised 2026-12-04, "일단 우리 앱이 바로 시도", DECISIONS.md "The
 //! narrowed-capability questions asked again"): reset_credit's automatic spend is TRIED on a Codex where MR neither passed
 //! nor failed. Per engine three states (`localproof`'s `Gate::Tried`): UNTRIED (nothing recorded) - a due rule spends on
 //! its own exactly as on a PROVEN engine, the attempt begun in the evidence before the consume, the answer verified by the

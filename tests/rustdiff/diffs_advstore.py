@@ -34,7 +34,7 @@ import sys
 import time
 import unittest
 
-from rustdiff import advref, advstore, reference
+from rustdiff import advref, advstore, intended, reference
 from rustdiff.advstore import CLOCK, OTHER, THREAD, Twin, key, thread
 
 RECORD = []
@@ -59,8 +59,12 @@ class Base(unittest.TestCase):
         python, rust = twin.run(request)
         self.assertEqual(len(python), len(rust), "%s: answers" % label)
         for index, (one, other) in enumerate(zip(python, rust)):
-            self.assertEqual(advstore.comparable(one), advstore.comparable(other),
-                             "%s: op %d (%s) differs" % (label, index, json.dumps(request["ops"][index])[:200]))
+            # Seat acctmask: an op's answers through intended.held_where_named - an equal answer no entry names passes as
+            # it did, a named one is the maintainer's intended difference (#74: saved accounts' masks told apart), any other
+            # difference fails as before. Each case is the label and the op with its place in the script.
+            one, other = advstore.comparable(one), advstore.comparable(other)
+            intended.held_where_named(self, label, [index, request["ops"][index]], one, other, one == other,
+                                      "%s: op %d (%s) differs" % (label, index, json.dumps(request["ops"][index])[:200]))
         python_files, rust_files = advstore.dump_home(twin.python), advstore.dump_home(twin.rust)
         for name in sorted(set(python_files) | set(rust_files)):
             self.assertEqual(python_files.get(name), rust_files.get(name), "%s: %s differs" % (label, name))

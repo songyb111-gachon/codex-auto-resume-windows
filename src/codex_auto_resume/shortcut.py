@@ -15,7 +15,7 @@ The shortcut is written through the shell's own COM interfaces, driven from Powe
 because setting ``System.AppUserModel.ID`` needs ``IPropertyStore`` and there is no
 supported way to attach it with a plain .lnk writer.
 
-The setup window also offers one on the Desktop, off unless a person ticks it (the owner, 2026-11-05). It is the same
+The setup window also offers one on the Desktop, off unless a person ticks it (the maintainer, 2026-11-05). It is the same
 shortcut in a second place, but not a singleton of ours: the Desktop is the person's, and a shortcut there with our
 name may be theirs. So nothing here writes over or removes one unless its target is inside this installation.
 """

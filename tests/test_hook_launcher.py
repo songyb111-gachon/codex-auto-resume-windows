@@ -8,7 +8,7 @@ program; every child it starts gets no window and three redirected streams; and,
 it relays the handler's one answer whole and only from a handler that exited 0, drops the handler's standard error, and
 passes (exit 0, nothing written) when nothing is installed, when the handler fails and when the handler hangs past its
 bound - what v0.6.26's C# launcher did against its stand-in interpreter. It is not in an archive yet: the capability is
-hidden until MHK, M4 and M4B pass, and shipping it waits for that, with the owner's review.
+hidden until MHK, M4 and M4B pass, and shipping it waits for that, with the maintainer's review.
 
 The built half runs the launcher cargo built (advanced/rust/target/{release,debug}); it is skipped, by name, where neither
 is there (`cargo build -p car-adv-bin` in advanced/rust makes it).

@@ -481,7 +481,7 @@ class ListingTests(unittest.TestCase):
                     self.assertEqual((method, redirects, to_file), ("Get", 0, False))
                     self.assertGreaterEqual(seconds, c["ReleasesTimeoutMin"])
                     self.assertLessEqual(seconds, c["PickPageTimeoutMax"])
-        # The owner, 2026-11-23 (audit4 F5): 60 s a page, and the run bounded by the budget alone - no longer twenty
+        # The maintainer, 2026-11-23 (audit4 F5): 60 s a page, and the run bounded by the budget alone - no longer twenty
         # pages times a page's limit. A page's limit is never more than the budget; that the run ends by the budget is
         # test_release_pages_budget's; the windows' waits, above the budget, test_release_pages_many's.
         self.assertLessEqual(c["PickPageTimeoutMax"], c["PickBudgetSeconds"])
@@ -533,7 +533,7 @@ class ListingTests(unittest.TestCase):
                                                    ["0.6.11-alpha", 1]])
         self.assertEqual(c["AdvancedStateSince"][0][1], advanced_schema_version(ROOT),
                          "the first row is this version's own advanced form")
-        # I12 as the owner amended it on 2026-10-03 (design Q1): a pre-release picked by name and
+        # I12 as the maintainer amended it on 2026-10-03 (design Q1): a pre-release picked by name and
         # confirmed, older or newer, as a release is.
         self.assertEqual((c["PickNewerPrereleases"], c["PickOlderPrereleases"]), (True, True))
 

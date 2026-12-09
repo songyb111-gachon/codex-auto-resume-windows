@@ -1,6 +1,6 @@
 """A person's own value beside a drop-down's choices (v0.6.11): Custom..., and Unlimited.
 
-The owner's words: a time limit or the days of the week should be choosable as a person likes, not
+The maintainer's words: a time limit or the days of the week should be choosable as a person likes, not
 only from the list. So every drop-down of a value - a wait, a time of day, the days quiet hours start
 on, a number of hours, megabytes or tokens - offers its choices and, last, Custom...: a value of the
 person's own, stored in the words its choices are stored in (`m45` beside `m30`, `13:15` beside

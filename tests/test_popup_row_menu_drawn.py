@@ -1,6 +1,6 @@
 """The popup's row menus, drawn by the code that draws the icon's menu (v0.6.20).
 
-A task row's own menu (right click, Shift+F10 or the menu key on a row) was Windows' own until the owner asked, on
+A task row's own menu (right click, Shift+F10 or the menu key on a row) was Windows' own until the maintainer asked, on
 2026-11-01, for it to open as the icon's menu does: in the product's design, by the same window
 (ui/popup/menuwindow.py) and the same plan (menuplan.py). Its items have submenus - Postpone and the tier - so the drawn
 menu opens one beside its item. These tests hold:

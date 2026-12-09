@@ -193,7 +193,7 @@ pub fn engine(
     };
     Engine::new(
         store,
-        Box::new(car_engine::seam::Codex(source)),
+        Box::new(crate::join::codex::CodexSource(source)),
         Box::new(NoBackend),
         given,
     )

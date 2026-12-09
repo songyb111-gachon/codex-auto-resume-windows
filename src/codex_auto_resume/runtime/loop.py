@@ -191,7 +191,7 @@ class WatchLoop:
     def _predecessor(self, store, health) -> None:
         """One line for the watcher before this one where it ended without stopping, in this sign-in of this start of
         Windows (control/watcher.how_it_ended, the Dashboard's own reading): its pid and when it was last seen. Read
-        before this watcher's first heartbeat writes over its row (v0.6.23, M1 of the owner's logs of 2026-11-13: two
+        before this watcher's first heartbeat writes over its row (v0.6.23, M1 of the maintainer's logs of 2026-11-13: two
         such ends on one day, and nothing left to say when or under which pid). A reading that fails costs the line."""
         try:
             from ..control.watcher import how_it_ended

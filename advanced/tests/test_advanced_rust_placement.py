@@ -58,9 +58,23 @@ PLACED = {
     # measure.py's probes, split by the port into files of their own
     "measure_accounts": TOOLING, "measure_held": TOOLING, "measure_history": TOOLING, "measure_looks": TOOLING,
     "measure_scratch": TOOLING, "measure_stage4": TOOLING, "measure_usage": TOOLING,
+    # seat b3int (I15 split): measure_history.rs's line and token readers, a child of it (`#[path] mod tokens`)
+    "measure_history_tokens": TOOLING,
     # seat O3: evidence.rs's prerequisite rows, a test-only file of its own (`#[cfg(test)] #[path] mod o3_rows`) -
     # beside evidence, on the item the Python placement gives evidence.py
     "evidence_o3": TOOLING,
+    # seat b3int (I15 split): evidence_o3's rows of measure_accounts and measure_held, test-only children of it
+    # (`#[path] mod`) that bring evidence_o3.rs under its pin - beside it, on its item
+    "evidence_o3_accounts": TOOLING, "evidence_o3_held": TOOLING,
+    # seat a1b17: measure.rs's m2b-try tests, moved unchanged to a test-only file of its own (`#[cfg(test)] #[path] mod`) -
+    # beside measure, on the item the Python placement gives measure.py
+    "measure_try_tests": TOOLING,
+    # seat goalback: m2b-try's release tests (beta.2's L2, finding A), a test-only child of measure_try_tests
+    # (`#[cfg(test)]`, `#[path] mod goalback`) that keeps that file under I15's 700 lines - beside it, on its item
+    "measure_try_goalback_tests": TOOLING,
+    # seat b3int (I15 split): measure.rs's audit M2b tests (seat fixb's F21/F22), moved unchanged to a test-only file
+    # of their own (`#[cfg(test)] #[path] mod audit_m2b_tests`, `#![cfg(test)]`) as the m2b-try tests were
+    "measure_audit_m2b_tests": TOOLING,
     # seat nu-b: arming.rs's NU9 tests and compatdata.rs's NU7 tests, test-only files of their own (`#[cfg(test)]
     # #[path] mod`): the NU9 tests beside arming, on the item the Python placement gives arming.py; the NU7 tests read
     # back engine::localproof's store, which compatdata itself never reaches, so they sit on the tooling item (as
@@ -68,9 +82,16 @@ PLACED = {
     "arming_nu9_tests": POLICY, "compatdata_nu7_tests": TOOLING,
     # seat nur (merged with nufix): arming.rs's NUR reproductions, a test-only file beside arming as the NU9 tests are
     "arming_nur_tests": POLICY,
+    # seat nu11p (eec9034c9): the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
+    # files; it asks the vocabulary, the policy's registry and the autocheck's schema judging, and writes evidence's file
+    "measure_route": TOOLING,
+    # seat b3int (I15 split): measure_route.rs's R4/R4b refused adds, a child of it (`#[path] mod refusals`)
+    "measure_route_refusals": TOOLING,
     # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
     "product": ENGINE, "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,
+    # seat b3int (I15 split): product::measuring's MSWAP hand, a child of it
+    "product::measuring::mswap": TOOLING,
     # seat page: the test seam control::steer and control::sendnow ask first (a test's patch of steer.latest_status or
     # sendnow.wake, while car-adv answers the page's bridge; the product installs none) - beside its only two callers
     "asked": CONTROL,
@@ -80,6 +101,10 @@ PLACED = {
 PORT_EDGES = {
     (COURIER, STORE): "the courier's modules (api, channels, feed, keep, launch, main, outbox, resident, telegram) open "
                       "their rows through state's session, sql and py helpers; the Python courier imports no state module",
+    # seat auditfix (c98a091aa, AUDIT-LEFT W2), found by seat b3int's merge: the one-turn session waits on Codex outside
+    # the runtime's Gil, as CPython lets the GIL go while subprocess and a pipe wait
+    (CODEX, ENGINE): "codex::session lets the advanced runtime's Gil go (runtime::outside_the_gil) while it starts and "
+                     "waits on Codex's server",
     (COURIER, HOOK): "product::courier (the courier role's live world) reads product::hook's live hands",
     (CONTROL, TOOLING): "surfaces and product::surfaces run the card's measurement (measure, product::measuring) "
                         "themselves; in the Python only the engine's runtime imports measure",

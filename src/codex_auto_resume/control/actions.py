@@ -36,7 +36,7 @@ _NOT_CHECKED_NOTES = {"paused": "recovery is paused", "conversation_off": "recov
 
 
 def _reads_usage(record, now) -> bool:
-    """Whether a person's click reads Codex's usage for `record` (v0.6.19, issue #50; A12 amended by the owner on
+    """Whether a person's click reads Codex's usage for `record` (v0.6.19, issue #50; A12 amended by the maintainer on
     2026-10-24): a usage limit's reset still ahead, waiting unsent and uncancelled, nothing held, no postponement of the
     person's own ahead. The one rule of Retry now ("check one") and Rescan ("check all"), and the window's CanRetryNow
     offers Retry now on exactly these where nothing else in view stops it (tests/test_usage_clicks_window.py). What the
@@ -158,7 +158,7 @@ class ActionsMixin:
 
         This brings the *schedule* forward and nothing else. It does not send, does not
         bypass the loaded-thread requirement and does not skip revalidation: the watcher
-        still runs the entire pipeline. From v0.6.19 (issue #50; A12 amended by the owner on
+        still runs the entire pipeline. From v0.6.19 (issue #50; A12 amended by the maintainer on
         2026-10-24), for a usage limit whose reset is still ahead, it also asks the watcher to
         read usage once, at the look it brings forward: if Codex says the limit has lifted, the
         reset is the newer one and every gate runs as usual; still limited, unknown or a failed
@@ -556,7 +556,7 @@ class ActionsMixin:
         does not offer (cancel_all_pending). The watcher is woken once after a recheck, to look now at whatever is
         due anyway.
 
-        v0.6.19 (the owner's decision of 2026-10-24, "check all"): with `read_usage` - the Dashboard's click alone, its
+        v0.6.19 (the maintainer's decision of 2026-10-24, "check all"): with `read_usage` - the Dashboard's click alone, its
         bridge's `rescan`; nothing else asks it - Codex's usage is read once for every recovery that still waits for a
         usage reset ahead after the reconcile (_reads_usage, Retry now's own rule): one request each, served at each
         one's next look and all answered by one reading (engine/freshness.py), none of their schedules brought forward.

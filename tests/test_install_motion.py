@@ -108,7 +108,7 @@ def labels(plan: dict) -> list:
 
 class PlanTests(unittest.TestCase):
     def test_the_install_is_one_plan_in_english_and_one_in_korean_and_nothing_else_is_pictured(self):
-        """The owner, 2026-10-20: the install alone is enough - the update's picture went."""
+        """The maintainer, 2026-10-20: the install alone is enough - the update's picture went."""
         loaded = plans()
         self.assertEqual(set(loaded), {"install-en", "install-ko"})
         english, korean = loaded["install-en"], loaded["install-ko"]
@@ -196,7 +196,7 @@ class PlanTests(unittest.TestCase):
                                          (step["press"], 25))
 
     def test_every_page_holds_long_enough_to_be_read(self):
-        """The owner found a hurried scene too fast (2026-10-20): each page stands at least 900 ms between what moves
+        """The maintainer found a hurried scene too fast (2026-10-20): each page stands at least 900 ms between what moves
         it, the Welcome and Options pages, which have text to read, at least 2.5 s, and the Finish page at least 3."""
         least = {"welcome": 2500, "options": 2500, "progress": 900, "finish": 3000}
         for name, plan in plans().items():
@@ -248,7 +248,7 @@ class PlanTests(unittest.TestCase):
                     last = found
 
     def test_the_progress_lines_are_the_installers_real_counts(self):
-        """The bar in the picture fills as the window's does (owner 2026-10-21: only as far as the work is): each
+        """The bar in the picture fills as the window's does (maintainer 2026-10-21: only as far as the work is): each
         counted step shows its own progress lines, after its milestone, from the printer that prints them, with the
         indent the window gets, counting up to the step's total."""
         for name, plan in plans().items():

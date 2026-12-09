@@ -97,6 +97,10 @@ impl TickEngine for Driven {
             _ => Vec::new(),
         })
     }
+    #[cfg(feature = "soak-probe")]
+    fn probe_sizes(&self) -> Vec<(&'static str, usize)> {
+        self.0.probe_sizes()
+    }
     fn latest_failures(&mut self, since: f64) -> Res<Vec<Value>> {
         let read = py(self.0.source.latest_failures(since, &[], true, true))?;
         // v0.6.27 beta (seat nu-a, NU6): a failure with an unknown tag the usage corroborated is recovered as a usage

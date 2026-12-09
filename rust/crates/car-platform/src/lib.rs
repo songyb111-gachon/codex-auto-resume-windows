@@ -44,6 +44,8 @@ pub mod languages;
 pub mod links;
 pub mod localclock;
 pub mod measurehands;
+#[cfg(feature = "soak-probe")]
+pub mod memprobe;
 pub mod names;
 pub mod network;
 pub mod ownprocess;
@@ -58,6 +60,7 @@ pub mod random;
 pub mod realengine;
 pub mod realworld;
 pub mod registry;
+pub mod registry_names;
 pub mod registry_reads;
 pub mod restart;
 pub mod shortcut;

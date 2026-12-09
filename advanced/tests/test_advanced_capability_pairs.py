@@ -1,5 +1,5 @@
 """Two capabilities on at once, where one keeps the other from working (the v0.6.17 audit of capability pairs, the
-owner's question after issue #42: "could other advanced capabilities overlap the way #42 did?").
+maintainer's question after issue #42: "could other advanced capabilities overlap the way #42 did?").
 
 Each test arms two shipped capabilities - their shipped definitions and statements - against core's own engine, store
 and simulated Codex home (takingcase.py, test_advanced_goal.py), or against the runtime alone (advancedcase.py), and
@@ -935,7 +935,7 @@ class OpenToSendBesideOtherSessionsTests(OpenCase):
 class OpenToSendBesideHeadlessRunTests(OpenCase, UnheldCase):
     """EXCLUSIVE where headless_run takes it: with Codex closed and nothing holding the conversation, headless_run's route
     runs it at P16, before P8's errand - so even with Also start Codex on the conversation is not opened as well
-    (headless first; the owner may change that)."""
+    (headless first; the maintainer may change that)."""
     BESIDE = (HEADLESS_RUN,)
 
     def setUp(self):
@@ -1458,7 +1458,7 @@ class EveryConversationBesideOtherSessionsTests(TakingCase):
 
 
 class WakeBesideAnchorTests(WakeBesideTheResetCapabilitiesTests):
-    """wake_for_reset beside window_anchor: COMPOSE (the owner's word of 2026-10-31, "예, 함께 동작"). While both stand on,
+    """wake_for_reset beside window_anchor: COMPOSE (the maintainer's word of 2026-10-31, "예, 함께 동작"). While both stand on,
     the wake timer is set for window_anchor's next time picked too - and, with Start right after a reset on, for the
     reset it waits for (plus the minute it waits after one) - read from its own choices and stamps, never written; so a
     PC asleep at a time picked still has its window started, and core's own due times still come first where earlier."""
@@ -1524,7 +1524,7 @@ NEW_LABEL = "a_label_from_tomorrow"
 
 
 class SubagentFollowUpBesideEveryConversationTests(SubagentCase):
-    """subagent_parent's follow-up to a parent that finished (5b) beside every_conversation: COMPOSE (the owner's word
+    """subagent_parent's follow-up to a parent that finished (5b) beside every_conversation: COMPOSE (the maintainer's word
     of 2026-10-31, "정식 전에 고치기"). 5b picked its parents from every conversation with a turn lately, judged by
     nothing, so a parent core never takes up - a label the standard edition does not know, with every_conversation off
     - got a continuation that waited for good. It now judges a parent as core does (core's reader, P19's widening while

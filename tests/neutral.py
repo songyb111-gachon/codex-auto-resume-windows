@@ -100,7 +100,7 @@ NOT_SCENARIOS = {
     "test_retry_now_usage": "asks the engine for the usage reading a person's Retry now requests (v0.6.19-beta.2), "
                             "which no scenario requests - their engines read usage only when a recovery is due",
     "test_retry_now_usage_review": "test_retry_now_usage's review proofs (v0.6.19-beta.2), the same requests",
-    "test_rescan_usage": "asks the engine for the usage reading a person's Rescan requests (v0.6.19, the owner's decision "
+    "test_rescan_usage": "asks the engine for the usage reading a person's Rescan requests (v0.6.19, the maintainer's decision "
                          "of 2026-10-24), which no scenario requests",
     "test_codex_schema": "reads a Codex home through the source alone; it builds no engine",
     "test_source": "reads a Codex home through the source alone; it builds no engine",
@@ -152,7 +152,7 @@ NOT_SCENARIOS = {
     "test_core_audit_minors": "holds the core audit's minor fixes (v0.6.18, M1-M7) over codexsim homes, one with its own "
                               "plug for a resend's claim - behaviour v0.6.10's package does not have",
     "test_progress_then_user_joined": "drives a recovery turn a person joined after it made progress (v0.6.18, the "
-                                      "owner's amendment of A23) - v0.6.10's engine handed it over, so its calls "
+                                      "maintainer's amendment of A23) - v0.6.10's engine handed it over, so its calls "
                                       "cannot be the tag's",
     "test_plug_record_pause_keeps": "drives the engine over codexsim homes with a plug that marks a record "
                                     "pause_keeps (v0.6.23, the in-app chat's) - a Pause v0.6.10's engine always "

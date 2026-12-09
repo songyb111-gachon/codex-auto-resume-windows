@@ -8,11 +8,11 @@ v0.6.11 adds two things that say whether a reading may be trusted at all, both o
 and, after a sleep longer than Settings allow, whose recoveries that fell due meanwhile wait for a
 person - and a PC Windows reports without internet, for which usage is not read.
 
-v0.6.19 (issue #50; A12 amended by the owner on 2026-10-24): a person's Retry now on a recovery that waits for a usage
+v0.6.19 (issue #50; A12 amended by the maintainer on 2026-10-24): a person's Retry now on a recovery that waits for a usage
 reset is a moment usage is read too - once, at the look the click brought forward (`_asked_usage`), a reading taken in
 the last 30 seconds answering it (C9). A request is served at the watcher's next look or not at all; one it could not
 serve - paused, observe only, quiet hours, no internet, busy too long, held - is never read later, and the row says why
-(`_usage_checks_left`). So is a person's Rescan (the owner's decision of 2026-10-24, "check all"): one request for each
+(`_usage_checks_left`). So is a person's Rescan (the maintainer's decision of 2026-10-24, "check all"): one request for each
 recovery that waits for a usage reset, served at its next look - which a Rescan does not bring forward - and all of them
 answered by one reading, the 30 seconds' cache.
 """
@@ -50,7 +50,7 @@ class FreshnessMixin:
 
     def _schedule_gate(self, row, vector, now, quiet_until):
         """The schedule gate for `row`, and the record it is for: a usage reset still ahead is first put to
-        `_asked_usage` - at a look a person's Retry now brought forward, or (v0.6.19, the owner's decision of 2026-10-24)
+        `_asked_usage` - at a look a person's Retry now brought forward, or (v0.6.19, the maintainer's decision of 2026-10-24)
         at any look where a person's Rescan asked, which brings no schedule forward - and where the reading lifted it,
         the record goes on from here as usual. A record that moved meanwhile is not due this look."""
         gate = machine.gate_schedule(row, now, quiet_until=quiet_until)

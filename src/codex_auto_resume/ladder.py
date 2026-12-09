@@ -73,7 +73,7 @@ JITTER_SHARE = 0.2
 # never recovers alone (domain/plug.py, P17) - constants of the engine, which no plug can widen
 # (engine/detect.py, engine/dispatch.py). Its waits by the attempt at its task: ten, fifteen and thirty
 # minutes. Only a failure from the last six hours is taken up, the standard edition's default look-back
-# (settings.py, detection_lookback_hours; the owner, 2026-11-10; it was the last hour) - a PC that slept longer
+# (settings.py, detection_lookback_hours; the maintainer, 2026-11-10; it was the last hour) - a PC that slept longer
 # leaves it for the person - and one taken up ends unsent a day after it was detected, on the clock, whatever
 # it waited for meanwhile.
 ADMITTED_WAITS = (600, 900, 1800)

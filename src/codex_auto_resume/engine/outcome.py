@@ -29,7 +29,7 @@ class OutcomeMixin:
         status = seen["status"]
         if seen["foreign_user_messages"] > 0 and seen.get("progress_before_foreign") is True:
             # Our continuation worked, then a person's message entered the turn - one they had queued in the Codex
-            # app, or an answer to a question Codex asked them (2026-10-22, the owner's 04:24 and 16:38): a recovery,
+            # app, or an answer to a question Codex asked them (2026-10-22, the maintainer's 04:24 and 16:38): a recovery,
             # through turn_completed as every outcome goes, decided while the turn may still run. Not handed over, so
             # the turn's own next failure - a usage limit, which stops the person too - is a chain child that is
             # recovered (gates.birth_stop), not one born superseded that nobody resumes.

@@ -1,7 +1,7 @@
 """CI's Rust-core lanes (gate check 2, seat gate2ci): v0.6.26's own tests, unedited, with the product's Rust core.
 
 DECISIONS.md "When the port may go to dev and main", gate check 2: the existing tests unedited on Rust - the whole standard
-suite, and the advanced test files that remain after D8 (owner 2026-11-29, Q2) by the advanced proxy (P7 Q3 (c)). No lane of
+suite, and the advanced test files that remain after D8 (maintainer 2026-11-29, Q2) by the advanced proxy (P7 Q3 (c)). No lane of
 test.yml runs anything with CODEX_AR_CORE=rust (TEST-EDITS.md "Lanes"); rust.yml's `rust-core` and `rust-proxy` jobs run this,
 after `cargo build --release --locked` in both workspaces.
 
@@ -270,7 +270,7 @@ def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must:
 
 
 # --- the release run (seat relrust) ----------------------------------------------------------------------------------
-# From the v0.6.27 first beta release.yml's test gate is rust.yml (owner, 2026-12-04, DECISIONS.md "첫베타"), and its `test`
+# From the v0.6.27 first beta release.yml's test gate is rust.yml (maintainer, 2026-12-04, DECISIONS.md "첫베타"), and its `test`
 # job keeps what those jobs do not run of the Python release lane: computed here from what they run, never listed by hand.
 
 # The files rust.yml's proxy job runs besides the GREEN ones: its step "The advanced window test that reads the real MCP

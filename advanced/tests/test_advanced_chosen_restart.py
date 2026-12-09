@@ -1,4 +1,4 @@
-"""Crash restart over a watcher under a chosen Python (v0.6.23 final, X1 of the owner's logs of 2026-11-13).
+"""Crash restart over a watcher under a chosen Python (v0.6.23 final, X1 of the maintainer's logs of 2026-11-13).
 
 The launcher (scripts/watcher_launcher.py) runs a watcher under the Python the person chose as a supervised child. Before
 this, it asked P13 only which Python to use and never the start question, and crash restart answers an end only in a

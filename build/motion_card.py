@@ -6,7 +6,7 @@ rise toward the taskbar, the scale and the shadow's depth all from notice_card's
 does with them on a real desktop - UpdateLayeredWindow, each layer at the frame's alpha over whatever is beneath - is
 `lay` here, in integers, so that at full alpha it is exactly make_screenshots' `_over`: the settled card on the
 canvas is the README card's own picture (`_SettledCard.at(0)`), byte for byte. On a clear canvas (RGBA, straight
-alpha: the owner, 2026-11-16 - on a desktop the card floats with only its own shadow) the two layers are laid over
+alpha: the maintainer, 2026-11-16 - on a desktop the card floats with only its own shadow) the two layers are laid over
 nothing in premultiplied BGRA, as the still does, and that is what is put on the canvas (`lay_clear`).
 
 The card is placed as the stack places it (`notice_card.stack_positions`): above the taskbar strip, beside the tray

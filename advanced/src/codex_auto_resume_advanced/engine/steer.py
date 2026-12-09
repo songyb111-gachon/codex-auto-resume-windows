@@ -5,7 +5,7 @@ that is running in a conversation the Codex app holds, through the app's own IPC
 Measured on codex-cli 0.165.0-alpha.1.2 (2026-10-29): turn/steer from the product's own app-server session is refused
 (MSTEER); over the pipe the line reaches the exact running turn once and the model obeys it, but the Codex app never
 shows it - not live, not after the conversation is opened again (MSTEER2, a fail with the note not_as_expected). The
-owner's decision of the same day: built, off until a person turns it on, with that warning, and every steer kept in
+maintainer's decision of the same day: built, off until a person turns it on, with that warning, and every steer kept in
 this product's own record (state/steers.py) so History shows exactly what went in.
 
 The Dashboard's editor asks (control/steer.py) and the watcher alone sends: at P8 this answers with an errand while a

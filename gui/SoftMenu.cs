@@ -1,7 +1,7 @@
 // Codex Auto Resume - the window's right-click menus, in its own material (v0.6.18).
 //
 // Until v0.6.18 a row's menu was Windows' ToolStrip menu in the window's colours: a square window with Windows' square
-// drop shadow, a band of tint under the item in hand. The owner asked for it in our design (2026-10-22). Now every menu
+// drop shadow, a band of tint under the item in hand. The maintainer asked for it in our design (2026-10-22). Now every menu
 // the window opens is a card of the cards' own material - their ground, their radius, their hairline and in dark their
 // one-pixel top light - lifted by the cards' own shadow, which spills outside the card over whatever is behind it, as
 // the drop-down's list is (SoftDropList, gui/SoftCombo.cs). A child of a top-level window is clipped to itself, so the
@@ -944,9 +944,9 @@ namespace CodexAutoResume
 
     /// A tooltip's card (v0.6.23, the design audit's D1): a card of the cards' own material on a layered window - their ground,
     /// radius, hairline and top light - its words as the window draws them, fading in over brand's transition. It takes no
-    /// input. Windows' tooltip says when (SoftTip). Nothing is drawn round it (v0.6.24-beta.2, the owner, 2026-11-16: a
+    /// input. Windows' tooltip says when (SoftTip). Nothing is drawn round it (v0.6.24-beta.2, the maintainer, 2026-11-16: a
     /// caption button's tooltip over a dark desktop glowed - the card's lit edge and its pale shadow, the same halo the
-    /// owner had taken off the icon's menu and card on 2026-11-01/02): the window is the card, as theirs are.
+    /// maintainer had taken off the icon's menu and card on 2026-11-01/02): the window is the card, as theirs are.
     internal sealed class SoftTipWindow : NativeWindow, IDisposable
     {
         [DllImport("user32.dll")]

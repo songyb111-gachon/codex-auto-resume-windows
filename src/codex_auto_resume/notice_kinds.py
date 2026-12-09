@@ -1,6 +1,6 @@
 """The kinds of notice a person can keep on screen until they click it (v0.6.16): one registry.
 
-The owner, 2026-10-16: "알림을 클릭하기 전까지 화면에 떠있게 할 수 있게도 설정 가능하게" - and then, per kind: a usage
+The maintainer, 2026-10-16: "알림을 클릭하기 전까지 화면에 떠있게 할 수 있게도 설정 가능하게" - and then, per kind: a usage
 limit detected may stay while "resumed" goes away as it always did. So each kind here has an id, the notices it covers
 (notifier's kinds), and its words in every catalog, and each is off by default: a notice goes away by itself after a
 while, as before, unless its kind is in the setting FIELD. The setting holds the ids chosen and nothing else.

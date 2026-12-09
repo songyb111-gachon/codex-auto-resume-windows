@@ -87,7 +87,10 @@ class MeterTests(unittest.TestCase):
                          "page.accounts.not_read", "page.accounts.unread", "page.accounts.candidate"} <= used)
         for key in sorted(used):
             with self.subTest(key):
-                self.assertIn(key, statement.PAGE_KEYS)
+                # Seat acctmask: and #74's note under Show full email addresses, a page key the Rust build adds
+                # (DECISIONS.md "Issue #74: saved accounts told apart under the mask, ..."; tests/tag_amendments.json),
+                # as test_advanced_page_accounts counts it.
+                self.assertIn(key, statement.PAGE_KEYS + ("page.option.full_email_note",))
                 for catalog in sorted(LOCALES.glob("*.json")):
                     self.assertTrue(json.loads(catalog.read_text(encoding="utf-8")).get(key, "").strip(), catalog.name)
 

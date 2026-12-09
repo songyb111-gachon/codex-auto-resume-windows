@@ -65,7 +65,7 @@ LONG = "That could not be done." + "\r\n\r\n" + "\r\n".join(
     for line in range(1, 61))
 
 LOOK = r"""
-# v0.6.24-beta.2 (the owner's layout A): a dialog is its title row and one card holding its words and its buttons
+# v0.6.24-beta.2 (the maintainer's layout A): a dialog is its title row and one card holding its words and its buttons
 # (SoftDialog.Gather), so what it shows is looked for through the whole of it - never in the title row - and placed in
 # the dialog's own coordinates. Shared by both probes (LOOK).
 function All($c) { foreach ($k in $c.Controls) { $k; if ($k.GetType().Name -ne 'SoftTextArea') { All $k } } }
@@ -119,7 +119,9 @@ $window.Location = New-Object Drawing.Point -4000, -4000
 $window.Show()
 [Windows.Forms.Application]::DoEvents()
 $say = @($formType.GetMethods($instance) | Where-Object { $_.Name -eq 'Say' })[0]
-$careful = @($formType.GetMethods($instance) | Where-Object { $_.Name -eq 'Dialog' })[0]
+# Dialog(text, affirm, away): one of three overloads, so picked by its count. GetMethods keeps no declaration order, and
+# the window of the Compatibility card's Worked here line (2918e50f7) lists the five-argument one first.
+$careful = @($formType.GetMethods($instance) | Where-Object { $_.Name -eq 'Dialog' -and $_.GetParameters().Count -eq 3 })[0]
 
 """ + LOOK + r"""
 # The dialog holds the thread in ShowDialog, so a timer looks at it and presses a button for us.
@@ -247,7 +249,7 @@ class DialogTests(unittest.TestCase):
         self.assertEqual(self.answer["taken"]["cancel"], "Close", "Cancel beside Cancel names nothing either")
 
     def test_a_notice_has_no_button_and_escape_closes_it(self):
-        """v0.6.24-beta.2 (the owner, 2026-11-16): a dialog with nothing to answer has no Close of its own - the title
+        """v0.6.24-beta.2 (the maintainer, 2026-11-16): a dialog with nothing to answer has no Close of its own - the title
         row's X closes it, and Escape does (SoftDialog.ProcessDialogKey)."""
         for name in ("notice", "long"):
             look = self.answer[name]

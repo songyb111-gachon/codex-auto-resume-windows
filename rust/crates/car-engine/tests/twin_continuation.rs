@@ -1,5 +1,5 @@
 //! Rust twin of what seat amend dropped from tests/test_continuation.py on the Rust core (tests/tag_amendments.json
-//! class W-d; DECISIONS.md "Two owner answers", 2026-12-01): WatcherSendsTheConfiguredMessageTests
+//! class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01): WatcherSendsTheConfiguredMessageTests
 //! `test_a_failure_building_the_text_falls_back_and_is_logged` and `test_the_text_is_decided_before_anything_is_claimed`
 //! make `continuation.for_settings` (and then `build`) raise by patching them; no setting or record makes either fail
 //! on either core, so no input reaches the fallback on the Rust side. Held here, on car-engine's own source and

@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "無法讀取進階功能的帳本，因此無法區分途徑。",
   "page.report.refused.ledger_unreadable": "無法讀取進階功能的帳本，因此無法區分途徑。",
   "page.report.refused.login_invalid": "這不是 GitHub 登入名稱。",
-  "page.report.refused.login_owner": "專案擁有者以維護者的工具新增證據，而不是作為報告。",
+  "page.report.refused.login_owner": "專案維護者以自己的工具新增證據，而不是作為報告。",
   "page.report.refused.login_reserved": "Windows 將該名稱保留給裝置，因此任何資料夾都不能使用它。",
   "page.report.refused.no_engine_version": "尚不知道任何 Codex 版本：請啟動 Codex，並讓監看程式執行一次。",
   "page.report.refused.no_state": "這台電腦還沒有復原記錄。",
@@ -1246,5 +1246,7 @@
   "page.python.returned.off": "監看程式啟動時此功能是關閉的，因此已回到內建版本。",
   "page.confirm.python_use": "從 www.python.org 下載 Python {version}，檢查後在它上面重新啟動監看程式？如果監看程式在它上面無法啟動，會自行退回。",
   "page.confirm.python_back": "回到隨本程式附帶的 Python，並在它上面重新啟動監看程式？",
-  "page.refused.python_busy": "它已經在工作。請等它完成。"
+  "page.refused.python_busy": "它已經在工作。請等它完成。",
+  "page.option.full_email": "顯示完整的電子郵件地址",
+  "page.option.full_email_note": "只在這台電腦的儀表板中顯示。報告和記錄中仍然隱去。"
 }

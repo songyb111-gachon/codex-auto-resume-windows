@@ -1,4 +1,4 @@
-"""The owner, 2026-11-14, compared both looks and kept these three fields off the card (the second round's F9 set aside for them).
+"""The maintainer, 2026-11-14, compared both looks and kept these three fields off the card (the second round's F9 set aside for them).
 
 The Statistics page's Period row, the Log dialog's search row and the advanced Find a conversation dialog's search row stand
 as they did in v0.6.23-beta.2: the Period row on the page's ground above the cards, the two search rows on the dialog

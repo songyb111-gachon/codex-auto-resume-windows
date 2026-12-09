@@ -456,19 +456,19 @@ its capabilities on. **v0.6.11-beta.3**, a fourth, adds that page. The final **v
 advanced edition's first capabilities, and what came with them.
 
 The plan had four more stages of capabilities after the first, each to be published as a numbered
-beta. On 2026-09-28 the owner judged that this left too many steps before a release, so v0.6.11
+beta. On 2026-09-28 the maintainer judged that this left too many steps before a release, so v0.6.11
 goes out with what is finished, and the capabilities those stages held move, whole, to v0.6.15,
-below. They were v0.6.12's until 2026-10-04, when the owner gave v0.6.12 the version picker, the
-power action and an urgent fix alone, v0.6.13's until 2026-10-07, when the owner gave v0.6.13 a
-fix alone, and v0.6.14's until 2026-10-10, when the owner released v0.6.14 as a final with the
+below. They were v0.6.12's until 2026-10-04, when the maintainer gave v0.6.12 the version picker, the
+power action and an urgent fix alone, v0.6.13's until 2026-10-07, when the maintainer gave v0.6.13 a
+fix alone, and v0.6.14's until 2026-10-10, when the maintainer released v0.6.14 as a final with the
 stage built for its first beta.
 
 ### v0.6.11-alpha ✅ — The ground both editions stand on (a pre-release)
 
 Published as a pre-release; what it carries is in [CHANGELOG.md](CHANGELOG.md). Its release asked
-the owner's machine two things no test can. An install from standard to advanced and back kept the
+the maintainer's machine two things no test can. An install from standard to advanced and back kept the
 state each way, and the measurements that decide which capabilities can be offered as built were
-taken; what they found is in v0.6.11-beta's entry. The two that needed the owner at the app, MA
+taken; what they found is in v0.6.11-beta's entry. The two that needed the maintainer at the app, MA
 and MH, passed on 2026-09-28 (`docs/evidence/live/`).
 
 ### v0.6.11-beta ✅ — The standard edition's additions (a pre-release)
@@ -476,12 +476,12 @@ and MH, passed on 2026-09-28 (`docs/evidence/live/`).
 Published as a pre-release; what it carries is in [CHANGELOG.md](CHANGELOG.md). It is the second
 stage: what the standard edition gains, every setting of it off or doing what v0.6.10 did until a
 person changes it, so that at its defaults the standard edition behaves as v0.6.10 did. It is worth
-a release on its own, so it is a beta and not a second alpha; it is a pre-release because the owner
+a release on its own, so it is a beta and not a second alpha; it is a pre-release because the maintainer
 asked for one, ahead of the final that brings the advanced edition's capabilities.
 
 ### v0.6.11-beta.2 ✅ — The final, but for the Advanced features page (a pre-release)
 
-Published as a pre-release; what it carries is in [CHANGELOG.md](CHANGELOG.md). The owner asked for
+Published as a pre-release; what it carries is in [CHANGELOG.md](CHANGELOG.md). The maintainer asked for
 it on 2026-10-01, carrying everything of the final's list below that was finished: the three
 capabilities, warnings in place of refusals, numbered pre-releases, the pre-release offer, a setup
 program per edition and the interface work. The Dashboard's **Advanced features** page was not
@@ -493,7 +493,7 @@ v0.6.11-beta.3, below.
 
 Published as a pre-release; what it carries is in [CHANGELOG.md](CHANGELOG.md). It is v0.6.11-beta.2
 with the Dashboard's **Advanced features** page, the one place a capability is turned on, which the
-owner asked on 2026-10-02 to follow at once. With it, everything of the final's list below is done
+maintainer asked on 2026-10-02 to follow at once. With it, everything of the final's list below is done
 but the version and edition picker; the final comes after it.
 
 ### v0.6.11 ✅ — The final: the advanced edition's first capabilities
@@ -527,7 +527,7 @@ the final adds to v0.6.11-alpha and v0.6.11-beta - all of it already in v0.6.11-
   rule for when a stage is an alpha and when a beta ([CONTRIBUTING.md](CONTRIBUTING.md)).
 - **The update check offers a pre-release.** *Check for updates* also reads this repository's list
   of releases, and offers a pre-release newer than both the installed version and the latest
-  release, installed only if you say yes. The owner amended two of the project's standards for it:
+  release, installed only if you say yes. The maintainer amended two of the project's standards for it:
   C5, under which the update check asked for the latest release alone and took only a plain
   version, and I12, under which an update never went to a pre-release.
 - **A setup program per edition.** Each release also carries `CodexAutoResume-Setup-v<version>.exe`
@@ -579,7 +579,7 @@ The Rust core carries both (v0.6.27).
 **Released, after two pre-releases, v0.6.12-alpha and v0.6.12-alpha.2, and no beta.**
 
 v0.6.12 was planned as the rest of the advanced edition, in as many pre-releases as it needed. On
-2026-10-04 the owner made it smaller, so that it is released sooner: two pre-releases of upkeep for
+2026-10-04 the maintainer made it smaller, so that it is released sooner: two pre-releases of upkeep for
 the people who build the project, then the final, with the two things people asked for first and an
 urgent fix. The beta that was to carry those two first is not published on its own: what it was
 built with ships in the final itself. The rest of the advanced edition moved, whole, to v0.6.13 -
@@ -593,7 +593,7 @@ people who build the project, so it is an alpha, with nothing in it for a person
 changes for one: the test suite runs in four parts in every CI lane, proven test by test to give a
 whole run's results, beside a lane that tests `dev` as `main` will hold it; and the pictures are
 taken when the window says it is ready, only the stale ones are drawn, and a window being
-photographed answers no pointer. The owner asked for it on 2026-09-30, as the first of v0.6.12's
+photographed answers no pointer. The maintainer asked for it on 2026-09-30, as the first of v0.6.12's
 pre-releases.
 
 ### v0.6.12-alpha.2 ✅ — Every lane's test parts even (a pre-release)
@@ -602,7 +602,7 @@ Published as a pre-release; what it carries is in [CHANGELOG.md](CHANGELOG.md). 
 with the test parts of every CI lane dealt by that lane's own times on GitHub's runners, where one
 table for every lane had left the advanced lane's four parts 21 to 41 minutes long. It is upkeep for
 the people who build the project too, so it is an alpha, and nothing changes for a person using it.
-The owner asked for it on 2026-10-03.
+The maintainer asked for it on 2026-10-03.
 
 ### v0.6.12 ✅ — The final: another version, a power action after a usage limit, and recovery beside the Codex app's cloud-environment server
 
@@ -618,7 +618,7 @@ for both editions, and the final added an urgent fix.
   **Built for v0.6.12:** *Install another version...*, last in the Diagnostics page's Tools
   card, lists every version from v0.6.2 on in both editions, greys each it cannot install with the
   reason, and converts the state for a version from v0.6.2 to v0.6.11-alpha only after the archive
-  passed its checks. It offers pre-releases as it offers releases, older and newer, since the owner
+  passed its checks. It offers pre-releases as it offers releases, older and newer, since the maintainer
   amended I12 for it on 2026-10-03.
 - **A power action once a usage limit's recoveries are done**
   ([discussion #22](https://github.com/songyb111-gachon/codex-auto-resume-windows/discussions/22)):
@@ -626,7 +626,7 @@ for both editions, and the final added an urgent fix.
   ended - never while a recovery of a temporary error waits or runs, or while a turn runs or input is
   queued in those conversations. A person arms it, for the next batch or always, and a grace period
   with a way to cancel comes first. It keeps every standard, so it is in the standard edition: H14
-  and F15 are its rules, and the owner amended A28 for its stop button on 2026-10-03.
+  and F15 are its rules, and the maintainer amended A28 for its stop button on 2026-10-03.
 - **The fix: recovery beside the Codex app's cloud-environment server.** With the Codex app from
   26.930 on, which can run a cloud-environment server (`codex.exe exec-server`) beside its own app
   server, no recovery was sent: the watcher took a `codex.exe` the app started as the app's own
@@ -641,13 +641,13 @@ for both editions, and the final added an urgent fix.
 **Released, after one pre-release, v0.6.13-beta.**
 
 v0.6.13 was planned as the rest of the advanced edition. On 2026-10-07 an update of the Codex app
-moved Codex's engine and every recovery waited, so the owner made v0.6.13 that fix alone - published
+moved Codex's engine and every recovery waited, so the maintainer made v0.6.13 that fix alone - published
 first as v0.6.13-beta, then improved further in the final - and the rest of the advanced edition
 moved, whole, to v0.6.14, below, and every release planned after it moved one on.
 
 ### v0.6.13-beta ✅ — The watcher finds Codex's engine again after an update moves it (a pre-release)
 
-A fix alone, published before the rest (owner, 2026-10-07). The watcher found `codex.exe` once, when
+A fix alone, published before the rest (maintainer, 2026-10-07). The watcher found `codex.exe` once, when
 it started; an update of the Codex app that moved its engine to a new folder left it looking for the
 app's server at the old path, and every recovery waited until the watcher was restarted. The final
 v0.6.13 is that fix, improved further.
@@ -676,10 +676,10 @@ beta's fix, and two cases it left open, for both editions.
 **Released as a final, with no pre-release.**
 
 v0.6.14 was planned as the rest of the advanced edition - what the plan put in v0.6.11's later
-stages, moved whole when v0.6.11 was cut short, to v0.6.12 first, on to v0.6.13 when the owner gave
-v0.6.12 the version picker, the power action and a fix alone, and on to v0.6.14 when the owner gave
+stages, moved whole when v0.6.11 was cut short, to v0.6.12 first, on to v0.6.13 when the maintainer gave
+v0.6.12 the version picker, the power action and a fix alone, and on to v0.6.14 when the maintainer gave
 v0.6.13 a fix alone - in as many pre-releases as it needed, from v0.6.14-beta on. On 2026-10-10 the
-owner had v0.6.14 published as a final now, with what was built for that first beta: stage 3b, with
+maintainer had v0.6.14 published as a final now, with what was built for that first beta: stage 3b, with
 the watch log, the reset actions, the panel beside the chat and no *Standard* label beside the
 version, and with them a fix for the window hanging. The beta is not published on its own: what it
 was built with ships in the final itself. What it carries for a person coming from v0.6.13 is its
@@ -711,13 +711,13 @@ the route, or becomes a warning the person confirms, and does not drop the capab
   that make a send safe,
 
   **Built:** these two, as Once more when unsure and Send now, and with them Keep it
-  on (the owner's K8): a capability on or watched may be kept from turning itself off, with *Also send
+  on (the maintainer's K8): a capability on or watched may be kept from turning itself off, with *Also send
   again when unsure* for what it sent - each described in [EDITIONS.md](EDITIONS.md#todays-capabilities).
   A resend charges no attempt and goes at most once, proven nowhere in Codex first; Send now passes no
   administrator's limit, a reset still ahead or quiet hours.
 - a message of the person's own at the next reset, the first part of a prompt queue,
 
-  **Built ahead:** as Send your own message when a limit resets (the owner, 2026-10-06): a message of
+  **Built ahead:** as Send your own message when a limit resets (the maintainer, 2026-10-06): a message of
   the person's own, for one conversation, sent once when the window they pick resets - at most 2,000
   characters, or what one continuation carries with Longer reset messages on - described in
   [EDITIONS.md](EDITIONS.md#todays-capabilities). A queue of several prompts and the recurring wakes
@@ -753,7 +753,7 @@ the web's steps without it. The project's check takes a report the product wrote
 A fix alone, on v0.6.14 ([#27](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/27),
 2026-10-13). Detection took up only conversations Codex labels `user`: a conversation ChatGPT hands
 over to the Codex app (`chatgpt_handoff`) and the many Codex labels not at all were left alone without
-a word and never recovered. The owner had it published as this final so that every v0.6.14 is
+a word and never recovered. The maintainer had it published as this final so that every v0.6.14 is
 offered it. What this roadmap planned as v0.6.15 is v0.6.16 from here, and every release after it
 moved one on; the published v0.6.15-beta is published again as v0.6.16-beta.
 
@@ -765,9 +765,9 @@ in the standard edition with the other work that landed there; and v0.6.16-beta.
 of session, and the usage capabilities finished.** The final adds the work below, under *The final*. What it
 carries for a person coming from v0.6.15 is its entry in [CHANGELOG.md](CHANGELOG.md).
 
-What v0.6.14 still planned when the owner released it as a final (2026-10-10), moved whole: stage 3c,
+What v0.6.14 still planned when the maintainer released it as a final (2026-10-10), moved whole: stage 3c,
 then stages 4, 5 and 6. It was first in v0.6.11's later stages, then v0.6.12's, v0.6.13's and
-v0.6.14's. The owner moved stage 5 out of v0.6.16 on 2026-10-16 so that the v0.6.16 final comes sooner; it was v0.6.18 from
+v0.6.14's. The maintainer moved stage 5 out of v0.6.16 on 2026-10-16 so that the v0.6.16 final comes sooner; it was v0.6.18 from
 here and is v0.6.19 since 2026-10-21, with what v0.6.19 did not build v0.6.20 since 2026-10-26 (see v0.6.17, v0.6.18 and
 v0.6.19). v0.6.16
 comes in as many pre-releases as it needs, from **v0.6.16-beta** on: each finished
@@ -797,9 +797,9 @@ confirms, and does not drop the capability.
 
 ### v0.6.16-beta.3 ✅ — Words for this time (standard edition)
 
-What the owner asked for on 2026-10-10: pick one waiting recovery on Pending and, this one time, when its
+What the maintainer asked for on 2026-10-10: pick one waiting recovery on Pending and, this one time, when its
 limit lifts, send its usual continuation with words of the person's own after it. Standards A26 and A27 are
-amended at the owner's word to allow it. The words are a Custom message in every way - written only in the
+amended at the maintainer's word to allow it. The words are a Custom message in every way - written only in the
 Dashboard, at most 2000 characters, sent exactly as typed, the same placeholders, checked again when read - kept
 in a file of their own beside the state (no state schema change, no setting), sent once and then deleted, and
 deleted when the recovery ends without a send. Adding them starts, speeds and skips nothing. v0.6.14's *Send your
@@ -831,7 +831,7 @@ built and hidden because its measurement M4 failed (see v0.6.20).
 
 #### The usage capabilities, finished
 
-What the owner added on 2026-10-16 to the usage meter, the wrap-up and the pause of v0.6.16-beta.3:
+What the maintainer added on 2026-10-16 to the usage meter, the wrap-up and the pause of v0.6.16-beta.3:
 
 - the wrap-up's words shown before they are sent, written by the person, and carrying the numbers and the
   reset time, set for each window,
@@ -845,13 +845,13 @@ What the owner added on 2026-10-16 to the usage meter, the wrap-up and the pause
 
 ### v0.6.16 — The final
 
-Three things the owner asked for on 2026-10-16, for the v0.6.16 final:
+Three things the maintainer asked for on 2026-10-16, for the v0.6.16 final:
 
 - a smoother motion of the tray icon while it is idle,
 - a smaller edition label,
 - a click on a popup's body opens its page.
 
-Also in the final, and what the owner asked for as the beta line went on:
+Also in the final, and what the maintainer asked for as the beta line went on:
 
 - **Notices that stay on screen until clicked**, chosen for each kind of notice - the advanced edition's
   kinds too (the usage meter's warning and each of its three notices about a stop near a limit), set in the
@@ -880,14 +880,14 @@ Also in the final, and what the owner asked for as the beta line went on:
   passed on 2026-09-28. Built for v0.6.16-beta (first published as v0.6.15-beta): up to three more homes, in the
   [guide](GUIDE.md#several-codex-homes); MH passed again on codex-cli 0.162.0-alpha.17.2 on 2026-10-10.
 - **winget** manifests for both editions, pointing at each edition's setup program; submitting them is a
-  public pull request the owner makes.
+  public pull request the maintainer makes.
 
 ---
 
 ## v0.6.17 — A final on v0.6.16: installs from inside another app, the update that keeps its uninstaller, and the capability pairs that kept each other from working ✅
 
-A final on v0.6.16, with no pre-release of its own. It began on the owner's decision of 2026-10-19 as a quick hotfix, and
-the owner then put all ten findings of the capability-pair audit
+A final on v0.6.16, with no pre-release of its own. It began on the maintainer's decision of 2026-10-19 as a quick hotfix, and
+the maintainer then put all ten findings of the capability-pair audit
 ([#42](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/42) to [#47](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/47)) into it. What this roadmap planned as v0.6.17 -
 stage 5 and the chat inside the Dashboard, begun with a pre-release - was v0.6.18 from here, and is v0.6.19 since
 2026-10-21 (v0.6.20 for what v0.6.19 left, since 2026-10-26), and every release after it moved one on.
@@ -930,7 +930,7 @@ messages in any Windows language; and a timing test measures the icon's own work
 
 ## v0.6.18 — A final on v0.6.17: a cut-off recovery turn that worked is recovered, a setup bar that fills by real counts, a streamed update download, and two small advanced capabilities ✅
 
-A final on v0.6.17, with no pre-release of its own. On 2026-10-21 the owner took the simple parts of what this roadmap
+A final on v0.6.17, with no pre-release of its own. On 2026-10-21 the maintainer took the simple parts of what this roadmap
 had planned for v0.6.18 and put them into a release of their own now, with the fixes made meanwhile. The rest of that
 stage - the larger capabilities, the chat inside the Dashboard, the compatibility data, the Stop hook, Arabic and
 Hebrew - is v0.6.19 (v0.6.20 for what v0.6.19 left, since 2026-10-26), and every release after it moved one on.
@@ -941,7 +941,7 @@ In both editions:
   middle of it. It is judged as a failed turn is - progress makes it recovered, with the reason
   `progress_then_turn_cut_off`; one that did nothing stays unverified - and it is noticed as soon as a later turn of the
   conversation starts or the PC restarts, where it used to show as running until a later turn finished or a day passed.
-  The owner amended standard E6 for it on 2026-10-21; two recoveries on the owner's own PC were the report.
+  The maintainer amended standard E6 for it on 2026-10-21; two recoveries on the maintainer's own PC were the report.
 - **The setup window's bar fills by real, counted work** - the files copied, the plugin's Codex commands, setup's steps,
   the health check's checks, the entries removed - and glides only up to what is done; it reaches 100% only after a run
   that ended well.
@@ -961,7 +961,7 @@ In the advanced edition, each off until a person turns it on:
   check; a newer version is offered in a notice of its own, kept across restarts, and nothing is downloaded. Each
   check writes one line in the watcher's log: nothing newer, the version it offered, or why it could not check.
 
-For developers: `test_released_calls` records the four scenarios the owner amended, and the streamed download has a test
+For developers: `test_released_calls` records the four scenarios the maintainer amended, and the streamed download has a test
 seam of its own.
 
 ---
@@ -973,15 +973,15 @@ the watcher's restart after an unexpected stop, the wake for a reset, a compatib
 checks of Retry now and Rescan, Python 3.14.9, one Pending list, Keep it on for every capability, the managed daemon's
 queue route and the fixed-word receipt diagnostics. The rest of the stage is v0.6.20.**
 
-Stage 5, moved out of v0.6.16 by the owner on 2026-10-16 so that the v0.6.16 final comes sooner, is a release
-of its own, and the owner moved the in-app chat here the same day. Two of its small capabilities - a weekly update
+Stage 5, moved out of v0.6.16 by the maintainer on 2026-10-16 so that the v0.6.16 final comes sooner, is a release
+of its own, and the maintainer moved the in-app chat here the same day. Two of its small capabilities - a weekly update
 check while idle and an *Open Codex* button on a notice - went out in v0.6.18 on 2026-10-21, and what is left is
 here. As in v0.6.16, every capability here is the advanced edition's alone, off until a person turns it
 on, with a statement that names the standards it departs from; some rest on a measurement of the real Codex,
 and one that fails narrows the route, or becomes a warning the person confirms, and does not drop the
 capability.
 
-On 2026-10-26 the owner decided to release v0.6.19 as a final with what was built, to carry what had been begun and what
+On 2026-10-26 the maintainer decided to release v0.6.19 as a final with what was built, to carry what had been begun and what
 remained to the next version, and to number that version v0.6.20 and move every later release back by one. What v0.6.19
 did not build - usage analytics, the courier process, the loopback API and remote control, account switching, the
 Stop-hook continuation, Arabic and Hebrew, and the before and after examples with a *See an example* link for every
@@ -991,7 +991,7 @@ advanced capability - is v0.6.20 below (the loopback API and remote control move
 
 The two changes to how the advanced edition stores its choices and how state files are read, which the stage's first
 pre-release was to make first, are v0.6.17's now (the options table checks names in code only, and state files carry a
-"readable from" marker), so every capability below adds an option or a stored field without a rebuild. The owner chose
+"readable from" marker), so every capability below adds an option or a stored field without a rebuild. The maintainer chose
 a beta, with no alpha before it, for the first parts a person can see. It carries, in the advanced edition, the stored
 format of the whole stage (state version 8, readable from 7), the chat inside the Dashboard, the watcher's restart after
 an unexpected stop and the wake for a reset; and, in both editions, the compatibility report from this PC. It is
@@ -1007,7 +1007,7 @@ on a Pending row that opens its menu.
 The follow-up to [#50](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/50). In both editions, a
 person's *Retry now* on a recovery that waits for a usage reset has the watcher read Codex's usage once, and the recovery
 goes on, through every check, only if Codex says the limit lifted; the row says when it checked, what it read and
-whether the recovery was continued, and the owner amended standard A12 for it on 2026-10-24 (the real reset is the newest
+whether the recovery was continued, and the maintainer amended standard A12 for it on 2026-10-24 (the real reset is the newest
 one Codex reports, read when a recovery is due or when a person asks). In the advanced edition, the early look at a usage
 limit shows on Pending when it last read and what that did, and a **Check now** takes one reading at once; every other
 check still runs. (Its line and its Check now are replaced in v0.6.19-beta.3 by the readings of Retry now and Rescan.)
@@ -1022,11 +1022,11 @@ interruption stays editable up to an administrator's ceiling. In the advanced ed
 recoveries, queued messages and reset rules, with buttons that follow the row's kind and **Schedule...** in a fixed
 place; delivered messages are history and Clear history clears them; the early-reset line and its Check now are gone,
 Retry now and Rescan readings counting toward its two readings; the Chat is a page of its own; and Keep it on is offered
-for every capability - never on by default - by the owner's word of 2026-10-24.
+for every capability - never on by default - by the maintainer's word of 2026-10-24.
 
 ### v0.6.19-beta.4 ✅ — Pending's buttons one gap apart, its Next check whole, dialogs as tall as what they show (a pre-release)
 
-The owner's reports of 2026-10-25 on v0.6.19-beta.3. In both editions: the conversation switch under Pending's list is as
+The maintainer's reports of 2026-10-25 on v0.6.19-beta.3. In both editions: the conversation switch under Pending's list is as
 wide as the wider of its two words, so the gap before Cancel all is the gap between any two buttons; where a list has no
 room for every cell whole, a time, a kind or a count stays whole and a long state or a name gives way; and the dialog for
 a value of your own is as tall as what it says. In the advanced edition: a message's or a rule's buttons share the room
@@ -1052,7 +1052,7 @@ a conversation the app holds continued by a queued turn, measured again on codex
 ### The chat inside the Dashboard
 
 - chatting with a Codex conversation inside the Dashboard - reading it and sending it a message -
-  which the owner asked for on 2026-10-02: advanced only, off by default, and on this PC only, never
+  which the maintainer asked for on 2026-10-02: advanced only, off by default, and on this PC only, never
   through a remote channel; with no live output, only "in progress" while a turn runs and the result
   once it ends; and approvals are still answered in Codex,
 - a *Chat* button beside *Advanced features* while the chat is on,
@@ -1072,22 +1072,22 @@ chat's statement carries as its warning.
 with every surface mirrored, #54 and #55, the Timeline dialog's columns, Python 3.14.10, and, in the advanced edition, usage and token
 analytics, push notices and the status feed, the 5-hour window started early, switching the account, #50's pictures, steer send mode,
 opening a conversation to send now and the follow-through view, an example for every capability, the advanced edition's own
-compatibility data, the Advanced features page in the owner's order, the pair audit's fixes, the power action after tasks you pick
+compatibility data, the Advanced features page in the maintainer's order, the pair audit's fixes, the power action after tasks you pick
 (Discussion #57) and the account switch's button ending with a Codex restart you agree to. The loopback API and remote control are
 v0.6.22; the code's preparation for Python 3.15 is v0.6.23, and the switch itself comes later.**
 
-On 2026-10-26 the owner released v0.6.19 as a final with what was built and moved what had been begun and what remained
+On 2026-10-26 the maintainer released v0.6.19 as a final with what was built and moved what had been begun and what remained
 to a version of its own, v0.6.20, so that every later release moved back by one; and
 on 2026-10-31 it moved the loopback API and web view, remote control over Telegram and the read-only view of other PCs out of this version into
 a v0.6.21 of their own, with the switch to Python 3.15, and every later release one on again: the final Python audit is v0.6.22, the Rust core
 v0.6.23 and its audit v0.6.24. On 2026-11-02 it moved the switch to Python 3.15 on to v0.6.22, and the power action after tasks you
-pick (Discussion #57), promised for v0.6.21, into this release. On 2026-11-04 the owner made a hotfix final v0.6.21 and moved every release planned from there one on again, so the numbers in the sentences above are those of their dates: the loopback API and remote control are v0.6.22, the switch to Python 3.15 and the final Python audit v0.6.23, the Rust core v0.6.24 and its audit v0.6.25. As in v0.6.19, every capability here is the advanced edition's alone, off until
+pick (Discussion #57), promised for v0.6.21, into this release. On 2026-11-04 the maintainer made a hotfix final v0.6.21 and moved every release planned from there one on again, so the numbers in the sentences above are those of their dates: the loopback API and remote control are v0.6.22, the switch to Python 3.15 and the final Python audit v0.6.23, the Rust core v0.6.24 and its audit v0.6.25. As in v0.6.19, every capability here is the advanced edition's alone, off until
 a person turns it on, with a statement that names the standards it departs from; some rest on a measurement of the real
 Codex, and one that fails narrows the route, or becomes a warning the person confirms, and does not drop the capability.
 
 ### v0.6.20-beta ✅ — Two small things the issues asked for (a pre-release)
 
-The owner asked on 2026-10-28 for a quick pre-release with two small parts, ahead of the rest:
+The maintainer asked on 2026-10-28 for a quick pre-release with two small parts, ahead of the rest:
 [#54](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/54), in both editions - a conversation an agent made is taken up as the person's own when the failed
 turn was started from the input box (Codex records it as `turn_attribution.turn_trigger` = `composer`, measured on
 codex-cli 0.164), and only then; and, in the advanced edition, *Find a conversation...* beside the conversation pickers,
@@ -1096,13 +1096,13 @@ follow-through view stay with the rest of v0.6.20.
 
 ### v0.6.20-beta.2 ✅ — The tray reuses the open window, status lights for work in progress, lists on cards (a pre-release)
 
-[#55](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/55)'s window reuse from the notification area (both editions); the status light's first slices of the owner's
+[#55](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/55)'s window reuse from the notification area (both editions); the status light's first slices of the maintainer's
 audit of 2026-10-26 (an action in progress, a chat message on its way); every dialog's list on History's card; the design help line
 naming the neumorphic design; and, in the advanced edition, a click on a notice opening Codex in place of the Open Codex button.
 
 ### v0.6.20-beta.3 ✅ — A status light for every state, Arabic and Hebrew, and most of the advanced edition's list (a pre-release)
 
-Both editions: the status light checked for every state (the owner's amended J14 of 2026-10-29), the Dashboard reopened after a Repair on the
+Both editions: the status light checked for every state (the maintainer's amended J14 of 2026-10-29), the Dashboard reopened after a Repair on the
 page it showed, Arabic and Hebrew offered with every surface mirrored, and the README's motions made longer. The advanced edition: usage and
 token analytics, push notices and the status feed through one courier, starting the 5-hour window early, switching the account, the Stop hook's
 continuation (built, and hidden because its measurement failed), #50's pictures, steer send mode, opening a conversation to send now and follow-through view,
@@ -1110,10 +1110,10 @@ and a before and after for every capability.
 
 ### v0.6.20-beta.4 ✅ — Python 3.14.10, a source run under the newest Python (taken back in the final), and the advanced edition's own compatibility data (a pre-release)
 
-Both editions: Python 3.14.10 bundled, a run from source going on under the newest Python installed (the owner, 2026-10-30), and the
+Both editions: Python 3.14.10 bundled, a run from source going on under the newest Python installed (the maintainer, 2026-10-30), and the
 Timeline dialog's columns measured in the window's own font. The advanced edition: its own compatibility data, and community reports that
 can ask to be credited and carry its own outcomes (the reporter's next release offers the choice). The source run under the newest Python was
-the owner's request of 2026-10-30 and is taken back in the final: the request had been about the CI, not about the product choosing an
+the maintainer's request of 2026-10-30 and is taken back in the final: the request had been about the CI, not about the product choosing an
 interpreter.
 
 ### v0.6.20 ✅ — The final: what came after the fourth pre-release
@@ -1123,14 +1123,14 @@ v0.6.20-beta.4 is this. In both editions: a run from source goes on under the Py
 no longer prints that Python's line; the CI runs every non-live test on Python 3.13, 3.14 and 3.15, all three blocking, each on the newest
 release of its line, and the main-tree job and the release workflow run the bundled Python 3.14.10, pinned until it is moved on purpose;
 every picture of the window is the window's own size on a screen smaller than the window. In the advanced edition: the Advanced features page
-in the order the owner approved on 2026-10-31; the pair audit's two fixes (a conversation already on Codex's default model is left to the
+in the order the maintainer approved on 2026-10-31; the pair audit's two fixes (a conversation already on Codex's default model is left to the
 headless route, and the 5-hour window started early is counted per account) and its holds; the wake for a reset also wakes the PC for the
 early 5-hour window; two recovery records that waited for good are cancelled; the measurements MB and M4 of 2026-10-31, which fail, so
 Codex's own retry settings and the continuation inside the turn stay hidden; and the reporter's release 1.5.4, which offers the credit.
 
 ### Around recovery
 
-- starting the 5-hour window early, at times a person picks or right after a reset, so that its reset comes sooner (the owner,
+- starting the 5-hour window early, at times a person picks or right after a reset, so that its reset comes sooner (the maintainer,
   2026-10-28; measurement MANCHOR),
 - usage and token analytics (the live usage meter and the wrap-up near a limit are v0.6.16's; reset credits
   are v0.6.14's, used at the limit a person picks),
@@ -1140,7 +1140,7 @@ Codex's own retry settings and the continuation inside the turn stay hidden; and
 
 ### Compatibility data for the advanced edition
 
-- verdicts for each Codex engine, published by the admin program from the owner's records of the
+- verdicts for each Codex engine, published by the admin program from the maintainer's records of the
   measurements, in a file of its own for the advanced edition, so the validators of older releases are not
   touched; installed advanced editions fetch it,
 - the reporter counts the advanced edition's outcomes as "reported" and never raises a verdict.
@@ -1156,8 +1156,8 @@ Codex's own retry settings and the continuation inside the turn stay hidden; and
 
 ### An example for every capability
 
-- before and after for every advanced capability, which the owner chose on 2026-10-29 to keep in the app itself: the Advanced
-  features page draws them with its own code (*See an example...* on each capability), with a test that none is missing. The owner
+- before and after for every advanced capability, which the maintainer chose on 2026-10-29 to keep in the app itself: the Advanced
+  features page draws them with its own code (*See an example...* on each capability), with a test that none is missing. The maintainer
   asked for them on 2026-10-24 for the v0.6.19 final; the work begun then goes on here.
 
 ---
@@ -1167,7 +1167,7 @@ Codex's own retry settings and the continuation inside the turn stay hidden; and
 A hotfix final for [#58](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/58), in both editions, and nothing else. On a PC where the Codex app runs its engine
 from its own package instead of `%LOCALAPPDATA%\OpenAI\Codex\bin`, every recovery waited, saying the app was not running, with all
 compatibility checks passing; an engine now counts as official in that folder or when it carries OpenAI's valid signature, which
-Windows checks on this PC with no network (see the changelog). On 2026-11-04 the owner chose to release it as v0.6.21 and to move what
+Windows checks on this PC with no network (see the changelog). On 2026-11-04 the maintainer chose to release it as v0.6.21 and to move what
 had been planned as v0.6.21 one on, every later release with it: the loopback API and remote control are v0.6.22, the switch to Python 3.15
 and the final Python audit v0.6.23, the Rust core v0.6.24 and its audit v0.6.25.
 
@@ -1175,24 +1175,24 @@ and the final Python audit v0.6.23, the Rust core v0.6.24 and its audit v0.6.25.
 
 ## v0.6.22 — The loopback API and remote control ✅
 
-On 2026-11-04 the owner chose a hotfix final for [#58](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/58) as v0.6.21, and this version, which had been planned as v0.6.21,
+On 2026-11-04 the maintainer chose a hotfix final for [#58](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/58) as v0.6.21, and this version, which had been planned as v0.6.21,
 became v0.6.22, every later release one on again. The next paragraph keeps the numbers of 2026-10-31 and 2026-11-02, as they were then.
 
-On 2026-10-31 the owner moved two things into a version of their own, and the final Python audit, as it was, to v0.6.22 with every later
+On 2026-10-31 the maintainer moved two things into a version of their own, and the final Python audit, as it was, to v0.6.22 with every later
 release one on: what v0.6.20 had planned of the advanced edition's network surfaces (W2), and the switch to Python 3.15, which it moved on
 to v0.6.22 on 2026-11-02. As in v0.6.20,
 every capability here is the advanced edition's alone, off until a person turns it on, with a statement that names the standards it departs from.
 
 ### v0.6.22-beta ✅ — The #58 follow-up, a Desktop shortcut, the audits' fixes, and the advanced edition's automatic switch, check and ceilings (a pre-release)
 
-The first pre-release of v0.6.22, under the plan the owner confirmed on 2026-11-05 (the plan for v0.6.22 to v0.6.25, in stages). In both
+The first pre-release of v0.6.22, under the plan the maintainer confirmed on 2026-11-05 (the plan for v0.6.22 to v0.6.25, in stages). In both
 editions: when the app is open and its server cannot be matched, a recovery says so plainly and the compatibility check covers it
 ([#58](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/58)'s follow-up); the setup window's Desktop shortcut box, off by default, which Repair and updates keep and uninstall removes; a
 change to the standard edition keeps the saved sign-ins unused and offers a box, off by default, to delete them; the core audit's
 fixes and the installer audit's thirteen; the Dashboard's bridge answering while a one-shot fallback runs. In the advanced edition:
 the automatic account switch, offered now that its two measurements passed, with a statement that quotes OpenAI's Terms of Use and a
 bound of ten switches in any 24 hours; Codex's own retry settings, which stay hidden because their measurement failed; the automatic
-compatibility check; the ceilings raised as the owner's table set them; the advanced audit's fixes; and the chat that keeps what is
+compatibility check; the ceilings raised as the maintainer's table set them; the advanced audit's fixes; and the chat that keeps what is
 typed. The loopback API and its web view, remote control over Telegram and a view of other PCs came in v0.6.22-beta.2, and the final
 re-measures everything on the Codex then in force, with the advanced edition's compatibility skill and the first data published with it.
 
@@ -1229,23 +1229,23 @@ account never used on this PC shows.
 
 v0.6.23 is two rounds of audits over the whole repository, both editions, before the Rust migration. It comes after v0.6.16,
 v0.6.18, v0.6.19, v0.6.20, v0.6.21 and v0.6.22 so that the last features written in Python - the rest of the advanced edition - are audited
-with the rest. On 2026-11-11 the owner chose to release it as it was and to do the second round in the next version; on 2026-11-12 they decided
+with the rest. On 2026-11-11 the maintainer chose to release it as it was and to do the second round in the next version; on 2026-11-12 they decided
 that v0.6.23 carries the whole second round, and that v0.6.24 is a third round of audits that checks everything again - the last
 Python release and the Python reference implementation the Rust migration reproduces.
 
 v0.6.23 is the first comprehensive audit of the Python implementation, in both editions, and the second round over its finished code.
 
-The switch of the bundled Python to 3.15 is no longer in it. The owner moved it out on 2026-11-10, to a later version once CPython
-3.15.3 is out - to v0.6.24 if it is out by then (the owner, 2026-11-11); the code's preparation for 3.15 stays here (below), and the bundled Python stays 3.14.10 in v0.6.23.
+The switch of the bundled Python to 3.15 is no longer in it. The maintainer moved it out on 2026-11-10, to a later version once CPython
+3.15.3 is out - to v0.6.24 if it is out by then (the maintainer, 2026-11-11); the code's preparation for 3.15 stays here (below), and the bundled Python stays 3.14.10 in v0.6.23.
 
 Right after the final v0.6.26 is published and verified, the last Python version is kept as a repository of its own - its
-history and tags up to v0.6.26 - before the Rust core replaces it (the owner, 2026-10-24; the number it carries has moved on with each renumber since, to v0.6.23 on 2026-11-04, to v0.6.24 on 2026-11-11 to v0.6.25 on 2026-11-18 and to v0.6.26 on 2026-11-21).
+history and tags up to v0.6.26 - before the Rust core replaces it (the maintainer, 2026-10-24; the number it carries has moved on with each renumber since, to v0.6.23 on 2026-11-04, to v0.6.24 on 2026-11-11 to v0.6.25 on 2026-11-18 and to v0.6.26 on 2026-11-21).
 
 Unlike v0.6.10-alpha's refactoring, it is intentionally a broad bug hunt.
 
 Expected areas include:
 
-- a design audit (the owner, 2026-10-28): every window, dialog, page, popup, setup window and panel surface checked for anything
+- a design audit (the maintainer, 2026-10-28): every window, dialog, page, popup, setup window and panel surface checked for anything
   not drawn in the one neumorphic design - cards on grounds, lifts, radii, soft controls, the soft scroll bar - each fixed through
   one shared helper, with a check that finds new ones,
 - state machine behavior,
@@ -1277,10 +1277,10 @@ for the Rust migration.
 
 ### Ready for Python 3.15, and the switch itself later
 
-The switch to Python 3.15 was moved here by the owner on 2026-11-02 from what was then planned as v0.6.21; the version that carried it was v0.6.23 from 2026-11-04.
-On 2026-11-10 the owner moved the switch itself out of v0.6.23: the bundled Python stays 3.14.10 here, and the move to the newest 3.15.x waits
+The switch to Python 3.15 was moved here by the maintainer on 2026-11-02 from what was then planned as v0.6.21; the version that carried it was v0.6.23 from 2026-11-04.
+On 2026-11-10 the maintainer moved the switch itself out of v0.6.23: the bundled Python stays 3.14.10 here, and the move to the newest 3.15.x waits
 for CPython 3.15.3 and a later version of this program. Python 3.15 is already a blocking lane of the CI, and runs the newest 3.15 release
-there is (the owner, 2026-10-31). What stays in v0.6.23 is the preparation, as the plan of 2026-10-30 laid it out, tried against 3.15.2:
+there is (the maintainer, 2026-10-31). What stays in v0.6.23 is the preparation, as the plan of 2026-10-30 laid it out, tried against 3.15.2:
 
 - the UTF-8 default (PEP 686) audited: every file and subprocess text call names its encoding, so it means the same on 3.13, 3.14 and 3.15 (what a
   locale's encoding, cp949 here, read before), and a test finds a new one that does not,
@@ -1300,7 +1300,7 @@ The first pre-release of v0.6.23. In both editions: the archives are more than a
 advanced) because the release leaves out the README-only pictures and the development tools and trims the bundled Python to what the product can reach; buttons, switches, check boxes,
 drop-downs, tabs, list rows, menus and the status light glide between their states; the Dashboard's Start watcher waits 45 seconds and the watcher waits 300 seconds to see a
 continuation delivered; Retry now and the watcher stop for the same four reasons; the list of releases may be 8 MiB; the code is ready for 3.15; and the standards page was reworded
-at the owner's word. In the advanced edition: *Run on another Python version*; fifty scheduled messages and fifty reset messages, a series that runs as many times as picked, a message of 30,000 characters
+at the maintainer's word. In the advanced edition: *Run on another Python version*; fifty scheduled messages and fifty reset messages, a series that runs as many times as picked, a message of 30,000 characters
 and admitted failures taken up within six hours; and a start of the 5-hour window that tries again after a failed read. The final follows.
 
 ### v0.6.23-beta.2 ✅ — Four more languages and pages that open quickly the first time (a pre-release)
@@ -1313,18 +1313,18 @@ is idle; and the setup program's Finish page keeps a shortcut that is already on
 
 The final of the line, in both editions: the notification-area icon's menu gains *Open the popup*, right after *Open Dashboard*, which opens the popup as a left click on the icon does;
 and the popup's menu for a waiting task offers what the Dashboard's Pending menu offers - *Message for this conversation...*, *Add words for this time...* or *Change words for this time...*
-and *Remove words for this time*, the writing ones opening the Dashboard on its Pending page with that task's own dialog. On 2026-11-11 the owner decided to release v0.6.23 at that point and to do the second
-round of audits in the next version, so the numbers after it moved on: the Rust core is v0.6.25 and its audit v0.6.26. On 2026-11-12 the owner decided that v0.6.23 carries the whole
-second round of audits, over the finished code of both editions, and that v0.6.24 is a third round that checks everything again; the numbers after it stand. On 2026-11-18 the owner made the third round a release of its own, v0.6.25, and moved the
-Rust core on to v0.6.26 and its audit to v0.6.27, so the numbers in the sentences above are those of their dates. On 2026-11-21 the owner made v0.6.25 a hotfix final for [#67](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/67) and moved the third round on to v0.6.26 and the Rust core to v0.6.27: v0.6.26 is the last Python release, and the Rust core is v0.6.27.
+and *Remove words for this time*, the writing ones opening the Dashboard on its Pending page with that task's own dialog. On 2026-11-11 the maintainer decided to release v0.6.23 at that point and to do the second
+round of audits in the next version, so the numbers after it moved on: the Rust core is v0.6.25 and its audit v0.6.26. On 2026-11-12 the maintainer decided that v0.6.23 carries the whole
+second round of audits, over the finished code of both editions, and that v0.6.24 is a third round that checks everything again; the numbers after it stand. On 2026-11-18 the maintainer made the third round a release of its own, v0.6.25, and moved the
+Rust core on to v0.6.26 and its audit to v0.6.27, so the numbers in the sentences above are those of their dates. On 2026-11-21 the maintainer made v0.6.25 a hotfix final for [#67](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/67) and moved the third round on to v0.6.26 and the Rust core to v0.6.27: v0.6.26 is the last Python release, and the Rust core is v0.6.27.
 
 
 ---
 
 ## v0.6.24 — The window's own look, the usage shown as what is left, and a setup window with something on every page
 
-On 2026-11-11 the owner chose to release v0.6.23 once the tray's *Open the popup* and the popup's task menu were done, and to do the second round of audits in the next version; on 2026-11-12 they decided
-that v0.6.23 carries the whole second round and that v0.6.24 is a third round that checks everything again, over the finished code of both editions. On 2026-11-18 the owner moved that third round, the optical audit
+On 2026-11-11 the maintainer chose to release v0.6.23 once the tray's *Open the popup* and the popup's task menu were done, and to do the second round of audits in the next version; on 2026-11-12 they decided
+that v0.6.23 carries the whole second round and that v0.6.24 is a third round that checks everything again, over the finished code of both editions. On 2026-11-18 the maintainer moved that third round, the optical audit
 included, and the review of what moves from the advanced edition to the standard one on to v0.6.25, and released v0.6.24 as the line that gave both editions their window's own look.
 
 What v0.6.24 carries, in both editions:
@@ -1352,28 +1352,28 @@ The second pre-release of v0.6.24, in both editions: the rough edges of the Dash
 
 The final of the line, in both editions: the at-a-glance surfaces say what is left of a usage window - the popup, the hover card, the Dashboard's line, the panel and the near-limit notification, and the icon's card fills its bars by what is left - while the limits a person sets, Diagnostics' usage check and the wrap-up message still say what was used; the version's pill is never hidden, because crowded tabs are drawn closer and only where even that leaves no room it stands in the header card; dialogs are painted whole before they fade in and the fade keeps its own time; a page switch puts the page on the screen in one go, so the first switch to Diagnostics never shows it over the Overview; a Dashboard waiting for its reopened self shows the working light and the app-starting pointer; the setup window's Welcome page says what the program does, its Installing page lists the run's steps and its Ready page lists what is installed and says no administrator rights are needed; the icon's card and the Codex panel start their first row on one line; and the tray popup's motion picture starts at the taskbar's end, with the hover card. After the live check of the final's candidate: a status read lists the Codex processes once, through one snapshot, instead of a PowerShell query each time; the health check takes the watcher's second look, so an app serving from another official Codex engine no longer ends every install with a problem; the Dashboard the setup reopens stands behind its Finish page; the setup window paints and answers all through a run; the version's pill is in the Dashboard's first paint; a text box's menu opens above the pointer where it does not fit below; every dialog the Dashboard opens has the Dashboard's own squircle corner; and the README's motion pictures show the light's sweep, the Timeline over its veil and the notification card on a taskbar. In the advanced edition: the saved accounts' meters and the analytics' share say what is left, the Chat tab's room is kept until the list says whether it shows, the pages read their state in seconds, and Recover every conversation takes up any program's conversation on the app's row but VS Code's own. Every release now has a short title, a line on its aim and its kind.
 
-On 2026-11-18 the owner moved two items from this release to the next one, v0.6.25 (it is v0.6.26 now: on 2026-11-21 the owner made v0.6.25 a hotfix): the third round of audits, the optical audit included, and the review of what moves from the advanced edition to the standard one.
+On 2026-11-18 the maintainer moved two items from this release to the next one, v0.6.25 (it is v0.6.26 now: on 2026-11-21 the maintainer made v0.6.25 a hotfix): the third round of audits, the optical audit included, and the review of what moves from the advanced edition to the standard one.
 
 ---
 
 ## v0.6.25 — Recoveries on Codex 26.1117 ✅
 
-A hotfix final for [#67](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/67), in both editions, and nothing else. Codex desktop 26.1117 starts the app's `codex.exe app-server` under one of the app's own helper processes instead of directly under the app, so the watcher paired the app's other `codex.exe` and every recovery waited, saying the conversation was open in another Codex session; a `codex.exe` now counts as the app's when every process between it and the app is one of the app package's own (see the changelog). On 2026-11-21 the owner chose to release it as v0.6.25 and to move what had been planned as v0.6.25 one on, every later release with it: the third round of audits and the review of what moves from the advanced edition to the standard one are v0.6.26, the Rust core v0.6.27 and its audit v0.6.28.
+A hotfix final for [#67](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/67), in both editions, and nothing else. Codex desktop 26.1117 starts the app's `codex.exe app-server` under one of the app's own helper processes instead of directly under the app, so the watcher paired the app's other `codex.exe` and every recovery waited, saying the conversation was open in another Codex session; a `codex.exe` now counts as the app's when every process between it and the app is one of the app package's own (see the changelog). On 2026-11-21 the maintainer chose to release it as v0.6.25 and to move what had been planned as v0.6.25 one on, every later release with it: the third round of audits and the review of what moves from the advanced edition to the standard one are v0.6.26, the Rust core v0.6.27 and its audit v0.6.28.
 
 ---
 
 ## v0.6.26 — The third round: every audit once more over the finished code ✅
 
-On 2026-11-12 the owner made the third round of audits part of v0.6.24, a round that checks everything again over the finished code of both editions; on 2026-11-18 they released v0.6.24 as the line that gave both editions their window's own look and made the third round, with the review below, a release of its own, v0.6.25; on 2026-11-21 they made v0.6.25 a hotfix final for #67 and moved the third round on to v0.6.26. It is the last Python release: what it settles is the Python reference implementation the Rust core reproduces.
+On 2026-11-12 the maintainer made the third round of audits part of v0.6.24, a round that checks everything again over the finished code of both editions; on 2026-11-18 they released v0.6.24 as the line that gave both editions their window's own look and made the third round, with the review below, a release of its own, v0.6.25; on 2026-11-21 they made v0.6.25 a hotfix final for #67 and moved the third round on to v0.6.26. It is the last Python release: what it settles is the Python reference implementation the Rust core reproduces.
 
 Expected areas include:
 
 - every kind of audit once more: all code, security, reachability, design and motion, the optical audit included, limits, size and tests, checking that the second round's fixes hold and that nothing new broke,
 - every document, in both languages, read against the code as it is,
-- every moving picture (the README's, the cards', the tray popup's, the setup window's, the logos'), frame by frame against what the product does now: each light, sweep, glide, fade and veil it shows at its own time, and nothing it no longer does (the owner, 2026-11-19),
+- every moving picture (the README's, the cards', the tray popup's, the setup window's, the logos'), frame by frame against what the product does now: each light, sweep, glide, fade and veil it shows at its own time, and nothing it no longer does (the maintainer, 2026-11-19),
 - all twenty-two translations,
 - then cleanup, fixes and refactoring, with a regression test for each confirmed bug,
-- the review of what moves from the advanced edition to the standard one (done on 2026-11-22: of 53 capabilities four could have moved, three of them only with a standard amended; the owner kept every one in the advanced edition),
+- the review of what moves from the advanced edition to the standard one (done on 2026-11-22: of 53 capabilities four could have moved, three of them only with a standard amended; the maintainer kept every one in the advanced edition),
 - the switch of the bundled Python to 3.15, if CPython 3.15.3 is out by then (v0.6.24 did not make it: 3.15.3 was not out).
 
 Right after the final v0.6.26 is published and verified, the last Python version is kept as a repository of its own, as above.
@@ -1452,9 +1452,13 @@ deployment work.
 
 The first beta of v0.6.27, released soon after the alpha with only what is finished. In both editions: a continuation taken back from Codex's queue and put back there anyway is never sent again, `watcher-running` tells "no watcher runs" from "cannot tell", the command line writes UTF-8 into a pipe or a file, and no power action is offered while it is turned off. In the advanced edition goal continuation tries the Goal channel on a Codex version measurement M2b was not made on and falls back to the ordinary continuation when Codex does not take it ([#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)), *Start the 5-hour window early* works again after a recovery ([#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)), and the audit's fixes to the measurements and the cards are in.
 
-### v0.6.27-beta.2 🚧 — Long tasks past six usage limits, unmeasured routes tried with checks (a pre-release)
+### v0.6.27-beta.2 ✅ — Long tasks past six usage limits, unmeasured routes tried with checks (a pre-release)
 
 The second beta of v0.6.27. In both editions: a usage limit after a turn that made progress no longer counts toward the cap on continuations of one task ([#73](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/73)), an error Codex reports that the product does not know is recovered after the reset when the usage shows a window spent, an engine signed by the installed Codex app's publisher is trusted, and Diagnostics names a label Codex uses that the product does not know. In the advanced edition, on a version of Codex its compatibility data has not measured, the reset credit, several conversations at once, the account switch, keeping a conversation going, telling a parent, usage analytics and the queue's After this turn try what they need with a check of their own; expired compatibility data is kept as old in place of being renewed; and a feature stays on across a Codex update the automatic check finds nothing wrong with.
+
+### v0.6.27-beta.3 🚧 — A safer way back to an older version, what worked here on each Codex, saved accounts told apart (a pre-release)
+
+The third beta of v0.6.27. In both editions: going back to an older version holds the install lock before the watcher is stopped and puts back only the state copy its own pick made, the Codex compatibility card in Diagnostics says how this computer's own recoveries went on each version of Codex (*Worked here*), a Codex history without the reset hint's column is still recovered, and a fault in a notification or a helper thread no longer stops the rest. In the advanced edition, saved accounts whose addresses start alike are told apart and a new switch shows their whole addresses ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)), and a fault in an account job, the local API, a headless run, the self-check, the update check or the 5-hour window's early start no longer keeps that feature off until the watcher restarts.
 
 ### v0.6.27 — Rust-native restructuring and optimization
 
@@ -1749,8 +1753,13 @@ The first beta: what is finished, on the Rust core
 
         ↓
 
-v0.6.27-beta.2  🚧 In development → v0.6.27
+v0.6.27-beta.2  ✅ Released
 The second beta: long tasks past six usage limits, unmeasured routes tried with checks
+
+        ↓
+
+v0.6.27-beta.3  🚧 In development → v0.6.27
+The third beta: a safer way back to an older version, what worked here on each Codex, saved accounts told apart
 + Rust-native restructuring and optimization, in the final
 
         ↓
@@ -1781,7 +1790,7 @@ conversations ChatGPT hands over, and the ones Codex labels not at all, are reco
 eight more ways to recover, Keep it on, the watch log, the reset actions and a compatibility report sent from
 the app, and the panel beside the chat, in the advanced edition; and a window that no longer hangs while a
 recovery waits, in both. v0.6.18 is a final on v0.6.17 with no pre-release of its own, and v0.6.19 follows it, starting with its
-pre-release, v0.6.19-beta: the owner moved stage 5 out of v0.6.16 on 2026-10-16, so that the v0.6.16 final came
+pre-release, v0.6.19-beta: the maintainer moved stage 5 out of v0.6.16 on 2026-10-16, so that the v0.6.16 final came
 sooner, made v0.6.17 a final on v0.6.16 on 2026-10-19, and on 2026-10-21 put the simple parts of stage 5 into v0.6.18 and the rest into v0.6.19, and on 2026-10-26 released
 v0.6.19 with what was built and moved the rest to v0.6.20, every later release one on, and on 2026-10-31 moved the loopback API,
-remote control and the view of other PCs out of v0.6.20 into a v0.6.21 of their own, with the switch to Python 3.15, every later release one on again, and on 2026-11-04 made a hotfix final v0.6.21 of the fix for #58 and moved what had been planned as v0.6.21 on to v0.6.22, every later release one on once more. v0.6.23-beta and v0.6.23-beta.2 are out; on 2026-11-10 the owner moved the switch to Python 3.15 out of v0.6.23, to v0.6.24 if CPython 3.15.3 is out by then; on 2026-11-11 they moved the second round of audits out of v0.6.23 into a v0.6.24 and the Rust core on to v0.6.25, and on 2026-11-12 they decided that v0.6.23 carries the whole second round and that v0.6.24 is a third round of audits that checks everything again. On 2026-11-18 they made that third round a release of its own, v0.6.25, and moved the Rust core on to v0.6.26 and its audit to v0.6.27, so the numbers in the sentences above are those of their dates. On 2026-11-21 they made v0.6.25 a hotfix final for #67 and moved the third round on to v0.6.26 and the Rust core on to v0.6.27 and its audit to v0.6.28.
+remote control and the view of other PCs out of v0.6.20 into a v0.6.21 of their own, with the switch to Python 3.15, every later release one on again, and on 2026-11-04 made a hotfix final v0.6.21 of the fix for #58 and moved what had been planned as v0.6.21 on to v0.6.22, every later release one on once more. v0.6.23-beta and v0.6.23-beta.2 are out; on 2026-11-10 the maintainer moved the switch to Python 3.15 out of v0.6.23, to v0.6.24 if CPython 3.15.3 is out by then; on 2026-11-11 they moved the second round of audits out of v0.6.23 into a v0.6.24 and the Rust core on to v0.6.25, and on 2026-11-12 they decided that v0.6.23 carries the whole second round and that v0.6.24 is a third round of audits that checks everything again. On 2026-11-18 they made that third round a release of its own, v0.6.25, and moved the Rust core on to v0.6.26 and its audit to v0.6.27, so the numbers in the sentences above are those of their dates. On 2026-11-21 they made v0.6.25 a hotfix final for #67 and moved the third round on to v0.6.26 and the Rust core on to v0.6.27 and its audit to v0.6.28.

@@ -10,7 +10,7 @@ it refuses a method its measurement did not declare as the tests' FakeSession do
 by the probe's own sleeps; `uuid.uuid4` is a counter. Each side writes its records to its own scratch folder; the
 diff compares the answers with the folder's name taken out, and every file left, byte for byte.
 
-Never a real Codex, a real turn or a real Codex home (the owner's Q2 (a)).
+Never a real Codex, a real turn or a real Codex home (the maintainer's Q2 (a)).
 Not a test module (no `test` in its name, and not `diffs_*`).
 """
 from __future__ import annotations

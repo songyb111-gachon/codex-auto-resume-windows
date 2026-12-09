@@ -16,12 +16,26 @@ use car_codex::system::System;
 use car_codex::transport::Backend as Codex;
 use car_machine::json::Value;
 
-/// `ENGINE_LOG_WORDS.get(word, ENGINE_LOG_CHECKS_ONLY)` (runtime/loop.py), the words App.backend() logs.
-pub fn engine_log_words(word: Option<&str>) -> &'static str {
+use crate::enginemoved::{Stamp, file_stamp};
+
+mod pairing;
+pub use pairing::*;
+
+/// NU11 (NU11-13-DESIGN 1.8): what the log says of an engine accepted on the second route, `codex queue` no longer
+/// offering `--thread`/`--message` and Codex's app server offering `thread/queue/add`: the compatible word's sentence...
+pub const ENGINE_LOG_ROUTE_COMPATIBLE: &str = "is compatible: its local checks pass (`codex queue` no longer offers --thread/--message; Codex's app server offers thread/queue/add, so continuations go through it), and the registry data in force does not verify this build";
+/// ...and the checks-only form. car-control's own report places records under both (`ownreport::evidence`).
+pub const ENGINE_LOG_ROUTE_CHECKS_ONLY: &str = "passes its local checks (Codex's app server offers thread/queue/add; `codex queue` no longer offers --thread/--message)";
+
+/// `ENGINE_LOG_WORDS.get(word, ENGINE_LOG_CHECKS_ONLY)` (runtime/loop.py), the words App.backend() logs. `app_server`:
+/// the engine was accepted on the second route (`Backend::last_route()`, NU11); the route is capped at COMPATIBLE, so
+/// only the compatible word and the checks-only form say it, and every other word is as it was.
+pub fn engine_log_words(word: Option<&str>, app_server: bool) -> &'static str {
     match word {
         Some("verified") => {
             "is verified: its local checks pass, and the registry data in force verifies this build"
         }
+        Some("structurally_compatible") if app_server => ENGINE_LOG_ROUTE_COMPATIBLE,
         Some("structurally_compatible") => {
             "is compatible: its local checks pass (`codex queue` still offers --thread/--message), and the registry data in force does not verify this build"
         }
@@ -31,6 +45,7 @@ pub fn engine_log_words(word: Option<&str>) -> &'static str {
         Some("checked") => {
             "is checked: its local checks pass, and the registry data in force records the maintainer's checks passing on this build; no real recovery has verified it yet"
         }
+        _ if app_server => ENGINE_LOG_ROUTE_CHECKS_ONLY,
         _ => "passes its local checks (`codex queue` still offers --thread/--message)",
     }
 }
@@ -60,25 +75,6 @@ fn kept() -> std::sync::MutexGuard<'static, Option<(Codex, Stamp)>> {
     KEPT.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// `_file_stamp(path)`: (size, write time in ns), or None when nothing stands there.
-type Stamp = Option<(u64, u128)>;
-
-fn file_stamp(path: &str) -> Stamp {
-    let meta = std::fs::metadata(path).ok()?;
-    let modified = meta
-        .modified()
-        .ok()?
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_nanos();
-    Some((meta.len(), modified))
-}
-
-/// `os.path.normcase`.
-fn normcase(path: &str) -> String {
-    path.replace('/', "\\").to_lowercase()
-}
-
 /// `data/<file>` beside the package of the copy at `project_root` (`compat/files.BUNDLED`, `compat/reported.BUNDLED`).
 fn data_file(project_root: &str, file: &str) -> String {
     Path::new(project_root)
@@ -96,15 +92,58 @@ fn product_version(project_root: &str) -> String {
 
 /// `compatio.engine_word(paths, version)`: None where it raised (`_engine_words`' `except Exception`).
 pub fn engine_word(project_root: &str, state_dir: &Path, version: &str) -> Option<String> {
+    engine_word_on(project_root, state_dir, version, false)
+}
+
+/// [`engine_word`] for an engine accepted on the route `app_server` says (NU11): on the second route the word is the
+/// gate's for an engine whose `codex queue` flags are gone and whose app server offers the add - at most COMPATIBLE.
+pub fn engine_word_on(
+    project_root: &str,
+    state_dir: &Path,
+    version: &str,
+    app_server: bool,
+) -> Option<String> {
     let cache = state_dir.join("compat-cache.json");
-    let word = car_codex::compat::cache::engine_word(
+    let word = word_on(
         &data_file(project_root, "codex_compat.json"),
         &cache.to_string_lossy(),
         &Value::from(version),
         &product_version(project_root),
         crate::clock::wall(),
+        app_server,
     );
     Some(word.to_owned())
+}
+
+/// `compatio.engine_word` for the registry files given, on the route `app_server` says: `cache::engine_word`'s read of
+/// the data in force, weighed with the route's own checks (`standing::accepted_word_on`, as the evaluator's `acting_for`
+/// does for the same backend), so the log, the status and the report never disagree about what the data can lift.
+pub fn word_on(
+    bundled: &str,
+    cache_file: &str,
+    version: &Value,
+    product: &str,
+    now: f64,
+    app_server: bool,
+) -> &'static str {
+    if !app_server {
+        return car_codex::compat::cache::engine_word(bundled, cache_file, version, product, now);
+    }
+    let (document, cache) =
+        car_codex::compat::cache::data_in_force(bundled, cache_file, product, now);
+    car_codex::compat::standing::accepted_word_on(
+        version,
+        &car_codex::compat::cache::sources_of(document.as_ref(), &cache),
+        true,
+    )
+}
+
+/// Whether the engine this process kept (`backend()`'s) was accepted on the second route, for the status and the
+/// doctor's words; false where none is kept.
+pub fn kept_on_app_server() -> bool {
+    kept().as_ref().is_some_and(|(backend, _)| {
+        backend.last_route() == Some(car_codex::transport::Route::AppServer)
+    })
 }
 
 /// `app.backend()` of a fresh App: the engine, with the lines it logged (in order) - or what it raised. `codex_exe` is
@@ -183,10 +222,11 @@ fn discover(
         .engine_version
         .clone()
         .unwrap_or_else(|| "None".to_owned());
-    let word = engine_word(project_root, state_dir, &engine_version);
+    let app_server = found.last_route() == Some(car_codex::transport::Route::AppServer);
+    let word = engine_word_on(project_root, state_dir, &engine_version, app_server);
     logged.push(format!(
         "engine {engine_version} {}. Delivery is still proven per interruption before anything is marked resumed.",
-        engine_log_words(word.as_deref())
+        engine_log_words(word.as_deref(), app_server)
     ));
     let answer = Found {
         codex_exe: found.codex_exe.clone(),
@@ -197,187 +237,6 @@ fn discover(
     let stamp = file_stamp(&found.codex_exe);
     *kept() = Some((found, stamp));
     Ok(answer)
-}
-
-/// What `_app_paired(app, backend)` answers (`commands/status.py`): the app's identity as the pairing found it (None
-/// where none), the backend whose look that was, and that backend's `app_look` ("matched", "unmatched", "closed", or
-/// None where the look was never taken).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Pairing {
-    pub identity: Option<Value>,
-    pub looked: Found,
-    pub app_look: Option<&'static str>,
-}
-
-/// The three things `_app_paired` asks, each stood in for by a test.
-pub trait PairingSteps {
-    /// `backend.app_identity()` of the backend kept now: (identity, the backend, its `app_look`).
-    fn identity(&mut self) -> (Option<Value>, Found, Option<&'static str>);
-    /// `app.engine_moved()`.
-    fn moved(&mut self) -> bool;
-    /// `app.backend()` again: Err where it raised ConfigError or AdapterError.
-    fn again(&mut self) -> Result<(), Refusal>;
-}
-
-/// `_app_paired(app, backend)` (v0.6.24 final): the pairing of the backend found; where the app runs no server of it
-/// and the engine moved (the file replaced, or the app serving from another official engine), the same look again on
-/// the engine discovery finds now.
-pub fn pairing_of(steps: &mut dyn PairingSteps) -> Pairing {
-    let (identity, looked, app_look) = steps.identity();
-    let identity = identity.filter(car_machine::pyval::truthy);
-    if identity.is_some() || !steps.moved() {
-        return Pairing {
-            identity,
-            looked,
-            app_look,
-        };
-    }
-    if steps.again().is_err() {
-        return Pairing {
-            identity: None,
-            looked,
-            app_look,
-        };
-    }
-    let (identity, looked, app_look) = steps.identity();
-    Pairing {
-        identity: identity.filter(car_machine::pyval::truthy),
-        looked,
-        app_look,
-    }
-}
-
-/// A command's App as `_app_paired` asks it: the backend [`backend`] kept, and discovery again.
-struct CommandApp<'a> {
-    project_root: &'a str,
-    state_dir: &'a Path,
-    codex_exe: Option<&'a str>,
-    codex_home: &'a str,
-    plug: &'a car_policy::plug::Guarded,
-    /// The backend asked first (`backend`), answered where none is kept.
-    given: Found,
-    /// `bool(self._elsewhere_seen)`: a fresh App has seen none until `engine_moved` sees one.
-    elsewhere_seen: bool,
-    logged: Vec<String>,
-}
-
-impl CommandApp<'_> {
-    /// The named engine, never second-guessed: the override or `CODEX_AUTO_RESUME_CODEX_EXE`.
-    fn named(&self) -> bool {
-        self.codex_exe.is_some_and(|named| !named.is_empty())
-            || std::env::var(car_config::paths::ENV_CODEX_EXE).is_ok_and(|found| !found.is_empty())
-    }
-
-    /// `_served_elsewhere()`: the official engines the app main ran instead, each with its file's stamp.
-    fn served_elsewhere(
-        &self,
-        backend: &Codex,
-    ) -> std::collections::BTreeSet<(String, (u64, u128))> {
-        let mut served = backend.served_elsewhere.clone();
-        if served.is_empty() {
-            served = self.plug.served_elsewhere();
-        }
-        if served.is_empty() || self.named() {
-            return std::collections::BTreeSet::new();
-        }
-        let mut stamps: std::collections::BTreeMap<String, Stamp> =
-            std::collections::BTreeMap::new();
-        for path in served {
-            if car_codex::pairing::official_engine(backend.system.as_ref(), &path).0 {
-                stamps.insert(normcase(&path), file_stamp(&path));
-            }
-        }
-        stamps
-            .into_iter()
-            .filter_map(|(key, stamp)| stamp.map(|stamp| (key, stamp)))
-            .collect()
-    }
-}
-
-impl PairingSteps for CommandApp<'_> {
-    fn identity(&mut self) -> (Option<Value>, Found, Option<&'static str>) {
-        let mut held = kept();
-        let Some((backend, _)) = held.as_mut() else {
-            return (None, self.given.clone(), None);
-        };
-        // `app_identity` answers None for what it catches; anything else it raised ends the reference's command, and
-        // reads here as no identity.
-        let identity = backend.app_identity().ok().flatten();
-        let looked = Found {
-            codex_exe: backend.codex_exe.clone(),
-            engine_version: backend
-                .engine_version
-                .clone()
-                .unwrap_or_else(|| "None".to_owned()),
-        };
-        (identity, looked, backend.app_look)
-    }
-
-    fn moved(&mut self) -> bool {
-        let mut held = kept();
-        let line = {
-            let Some((backend, stamp)) = held.as_ref() else {
-                return false;
-            };
-            if file_stamp(&backend.codex_exe) != *stamp {
-                "the Codex engine found earlier is gone or was replaced; looking for it again"
-            } else if self.served_elsewhere(backend).is_empty() {
-                return false;
-            } else {
-                // A fresh App has seen nothing yet, so any change is new: at once.
-                self.elsewhere_seen = true;
-                "the ChatGPT app runs its Codex server from another official Codex engine than the one found earlier; looking for it again"
-            }
-        };
-        self.logged.push(line.to_owned());
-        *held = None;
-        true
-    }
-
-    fn again(&mut self) -> Result<(), Refusal> {
-        let mut logged = Vec::new();
-        let found = discover(
-            self.project_root,
-            self.state_dir,
-            self.codex_exe,
-            self.codex_home,
-            self.plug,
-            self.elsewhere_seen,
-            &mut logged,
-        );
-        self.logged.extend(logged);
-        found.map(|_| ())
-    }
-}
-
-/// `_app_paired(app, backend)` of the App a command builds, over the backend [`backend`] kept: the pairing, with the
-/// lines the App logged meanwhile (`engine_moved`'s, and a second `App.backend()`'s), in order.
-pub fn app_paired(
-    project_root: &str,
-    state_dir: &Path,
-    codex_exe: Option<&str>,
-    codex_home: &str,
-    plug: &car_policy::plug::Guarded,
-    backend: &Found,
-) -> (Pairing, Vec<String>) {
-    let mut app = CommandApp {
-        project_root,
-        state_dir,
-        codex_exe,
-        codex_home,
-        plug,
-        given: backend.clone(),
-        elsewhere_seen: false,
-        logged: Vec::new(),
-    };
-    let pairing = pairing_of(&mut app);
-    (pairing, app.logged)
-}
-
-/// `codex.pairing.app_running_now()`: whether any process of the Codex app's package runs now; None where the process
-/// list could not be read. This PC's real app is left out where the real-engine guard is on (car-codex `Platform`).
-pub fn app_running_now() -> Option<bool> {
-    car_codex::pairing::app_running_now(&car_codex::system::Platform::new())
 }
 
 /// The doctor's `app.source().latest_failures(now - 60)`: Ok where the history was read, else the class of what it

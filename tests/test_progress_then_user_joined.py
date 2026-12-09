@@ -1,8 +1,8 @@
 """A recovery turn that worked before a person's message entered it is a recovery, and its next failure is recovered.
 
-The owner's cases (2026-10-22, plans/notif-check.md rank 1). 04:24: a message he had queued in the Codex app entered the
+The maintainer's cases (2026-10-22, plans/notif-check.md rank 1). 04:24: a message they had queued in the Codex app entered the
 recovery turn our continuation had started 52 minutes before ("4시58분에 복구 정상적으로 됐었어"). 16:38, live: Codex
-asked him a question inside our recovery turn, he answered, and the turn hit the usage limit at once ("코덱스가 나한테
+asked them a question inside our recovery turn, they answered, and the turn hit the usage limit at once ("코덱스가 나한테
 질문을 하고 내가 그걸 답변하자마자 사용량 초과가 떳거든? ... 복구 대상으로 안 잡히고 있네"). Both times engine/outcome.py
 handed the record over (`handed_over / user_joined`) as soon as it saw the message, and the usage limit's record was then
 born `superseded (parent_handed_over)`: never recovered, although the limit had stopped the person too. Now a turn with

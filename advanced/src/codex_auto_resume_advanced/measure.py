@@ -1,16 +1,16 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's archive, never the standard one's.
-"""The measurement harness: what the owner runs by hand to find whether a capability can work.
+"""The measurement harness: what the maintainer runs by hand to find whether a capability can work.
 
 Several of this edition's capabilities depend on a fact only a live machine can give - that a
 queued message reaches a notLoaded thread when it is opened, that a headless turn behaves when
 its approvals are declined, that the WMI escape still leaves a process outside Codex's job, that a
 goal set active beside a queued turn carries on while the app holds the conversation (M2b). An
 agent never learns these: it never touches the real install (the whole product turns on that
-rule). So the owner runs `measure <id>` on a throwaway conversation, once per Codex version, and
+rule). So the maintainer runs `measure <id>` on a throwaway conversation, once per Codex version, and
 each run writes one content-free record to docs/evidence/live/ (evidence.py), and what a release
 carries of them is measured.py. A capability whose measurement failed, or has not passed for the
 Codex in force, says so as a warning in its statement, which the person confirms by turning it on
-(arming.warnings_for; the owner's rule of 2026-09-26, which replaced decision C7).
+(arming.warnings_for; the maintainer's rule of 2026-09-26, which replaced decision C7).
 
 Nothing here runs unless a person asks for it. A measurement opens a one-turn session
 (codex/protocol.Session) restricted to the methods it declared, reads what it can, and records a
@@ -76,7 +76,7 @@ class Context:
         self.backend = backend
         self.versions = versions or {}
         self.redactor = redactor or Redactor()
-        # An optional real throwaway conversation the owner pointed this measurement at. It is
+        # An optional real throwaway conversation the maintainer pointed this measurement at. It is
         # validated as a Codex thread id and used in the calls the probe makes, so a measurement
         # can run against a real conversation instead of the placeholder. It is never written
         # into the record: the record holds only that one was given (`thread_given`), because a
@@ -253,7 +253,7 @@ def _m2(ctx):
 
 def _m2b(ctx):
     """A goal set active and a turn queued while the Desktop holds the conversation: does the turn
-    run, and does the goal stay active and carry on after it? (the owner, 2026-09-28)
+    run, and does the goal stay active and carry on after it? (the maintainer, 2026-09-28)
 
     M2 found a goal set from another app server is not seen while the app holds the conversation.
     The goal continuation therefore sets a goal only where the app does not hold it - and on one the
@@ -264,7 +264,7 @@ def _m2b(ctx):
     That the turn ran, and that the goal stayed active and carried on after it, is what the person
     watching confirms.
 
-    How the owner runs it, on a throwaway conversation only: give it a goal in the Codex app and
+    How the maintainer runs it, on a throwaway conversation only: give it a goal in the Codex app and
     let it pause (a usage limit, or pause it by hand), keep it open in the Desktop, then run
     `measure m2b <thread-uuid>` from the long-lived bridge; watch the conversation, and record what
     was seen with `measure-verdict m2b pass as_expected` - or `fail not_as_expected` where the turn
@@ -575,7 +575,7 @@ def _ma(ctx):
 
 
 def _mq(ctx):
-    """Several conversations at once (parallel_dispatch): the owner names two to four throwaway conversations the app
+    """Several conversations at once (parallel_dispatch): the maintainer names two to four throwaway conversations the app
     holds, and core's backend sends one short message to each at once; that each receipt is matched and each marker is
     in its own conversation's history once, and nowhere else, is the person's to confirm."""
     with ctx.open() as session:
@@ -586,7 +586,7 @@ def _mq(ctx):
 
 
 def _me(ctx):
-    """An empty reply (empty_response): the owner names a conversation whose last turn Codex ended with no reply, when
+    """An empty reply (empty_response): the maintainer names a conversation whose last turn Codex ended with no reply, when
     Codex produces one; whether that turn's items are only the person's message and reasoning, and whether a final
     agent item is recorded, are read from the history of the Codex home the backend drives (codex/turns.py) - booleans and a closed word, never a word of
     the turn's. That this is a turn with no reply is the person's to say."""
@@ -607,7 +607,7 @@ def _me(ctx):
 
 
 def _ms(ctx):
-    """A subagent's stop told to its parent (subagent_parent): the owner names a throwaway parent whose subagent failed;
+    """A subagent's stop told to its parent (subagent_parent): the maintainer names a throwaway parent whose subagent failed;
     whether a spawn edge is there and the subagent's latest turn can be told as one of the closed kinds are read from
     the databases of the Codex home the backend drives (codex/lineage.py) - booleans and a closed word, never an id."""
     from .codex import lineage
@@ -628,7 +628,7 @@ def _ms(ctx):
 
 
 def _mk(ctx):
-    """A plan's steps (keep_going): the owner names a throwaway conversation with a plan; whether its newest plan item
+    """A plan's steps (keep_going): the maintainer names a throwaway conversation with a plan; whether its newest plan item
     is found and how many of its steps read as each status are read from the history of the Codex home the backend
     drives (codex/turns.plan_statuses) - counts of closed words, never a step's words."""
     from .codex import turns
@@ -646,7 +646,7 @@ def _mk(ctx):
 
 
 def _mt(ctx):
-    """A message queued while a turn runs (prompt_queue's after_turn): the owner names a throwaway conversation with a
+    """A message queued while a turn runs (prompt_queue's after_turn): the maintainer names a throwaway conversation with a
     turn running, and core's backend queues one short message there; that it was delivered once, after that turn
     ended, is the person's to confirm."""
     with ctx.open() as session:
@@ -813,7 +813,7 @@ def _mu(ctx):
     the person's: across one 5-hour reset with no Codex use, that the window then opens with the first
     message and resets about five hours after it.
 
-    How the owner runs it: with a 5-hour window running, `measure mu`; then use no Codex from ten
+    How the maintainer runs it: with a 5-hour window running, `measure mu`; then use no Codex from ten
     minutes before the reset /usage shows until after it, send one short message in a throwaway
     conversation, and record with `measure-verdict mu pass as_expected` - or a fail."""
     with ctx.open() as session:
@@ -879,7 +879,7 @@ def _mr(ctx):
     to, whether the count went down by exactly one and then stayed, which windows changed, and whether
     Codex then allows ordinary usage; that the limit lifted in the app is the person's to confirm.
 
-    How the owner runs it: when Codex says a limit is reached and /usage shows a reset credit, `measure
+    How the maintainer runs it: when Codex says a limit is reached and /usage shows a reset credit, `measure
     mr` with may_spend; then send a message in Codex and see it run, and record with `measure-verdict mr
     pass as_expected` - or a fail."""
     if not ctx.may_spend:
@@ -938,7 +938,7 @@ _WEEK = 10080
 # --------------------------------------------------------------------------- the read-only probes (v0.6.16-beta.3)
 # Three for what stop-now and send-now would need, each read-only and each running no live step from this product.
 # MIPC never writes to the pipe; MAWS and MCLOUD read the engine's own CLI help. What each must answer is in its
-# blocked note, for the owner to complete on a real machine, and nothing stop-now / send-now needs is built until
+# blocked note, for the maintainer to complete on a real machine, and nothing stop-now / send-now needs is built until
 # MIPC's answer is in. Every observation is a boolean - never a path, a name, or a line of help text.
 _WS_URL = "CODEX_APP_SERVER_WS_URL"
 # The words the engine's help might name a shared-backend switch with (membership only; never recorded).
@@ -1066,12 +1066,12 @@ def _app_running(ctx) -> bool:
 
 def _m6b(ctx):
     """A headless turn on the thread's own saved settings (headless_run, and every route that stands on it): Codex
-    closed, the owner names a throwaway conversation saved with workspace-write and on-request (or never) approvals.
+    closed, the maintainer names a throwaway conversation saved with workspace-write and on-request (or never) approvals.
     The thread is resumed with no override at all - the model, sandbox, approvals and folder Codex saved apply - and
     one turn asks for `whoami`, which those settings may run; every approval it asks is declined, and the turn is
     followed to its end or interrupted at the bound, then let go. It records the saved settings' closed words, how
     many it declined, the status, whether it ended by itself - and whether the Codex app was running at the end, for
-    an owner who starts it during a second run to say what the app showed (Q3, decided again on it)."""
+    a maintainer who starts it during a second run to say what the app showed (Q3, decided again on it)."""
     with ctx.open() as session:
         resumed = session.call("thread/resume", {"threadId": ctx.probe_thread, "excludeTurns": True})
         started = session.call("turn/start", {"threadId": ctx.probe_thread,
@@ -1117,7 +1117,7 @@ def _holder(ctx, home):
 
 
 def _mo(ctx):
-    """CLI, TUI and VS Code conversations (other_sessions): the owner runs one TUI (`codex --no-daemon` from the
+    """CLI, TUI and VS Code conversations (other_sessions): the maintainer runs one TUI (`codex --no-daemon` from the
     app's engine) and opens one VS Code extension conversation, each a throwaway, idle, and names one of them - then
     the other. Nothing is asked over the protocol: the conversation's `threads` row (its source, thread source and
     history mode), its rollout's first line (its originator and source, and whether it names a CLI version) and who
@@ -1210,7 +1210,7 @@ def _mx(ctx):
 
 
 def _mxa(ctx):
-    """A person's own /compact (compact_continue's app half): in a throwaway the app holds, the owner runs /compact in
+    """A person's own /compact (compact_continue's app half): in a throwaway the app holds, the maintainer runs /compact in
     Codex and names the conversation. No call: the latest turn's item kinds, counted, and whether it holds a person's
     message - whether Codex records the command as one decides whether core's ordinary send may follow it."""
     if not ctx.thread_given:
@@ -1475,7 +1475,7 @@ def _mb2(ctx):
 
 
 def _mc1(ctx):
-    """A person's message from the Dashboard (codex_chat): the owner names a throwaway conversation the app holds,
+    """A person's message from the Dashboard (codex_chat): the maintainer names a throwaway conversation the app holds,
     idle. One short message is added to its queue under a client id of no one's - thread/queue/add, M7's call, with
     no marker - and the queue followed until the app takes it; then whether Codex's history shows a turn within ten
     seconds, and the client id on its message. That it showed at once as the person's own, with nothing to say a
@@ -1504,7 +1504,7 @@ def _mc1(ctx):
 
 
 def _mqo(ctx):
-    """A continuation queued for opening, with no marker (v0.6.17, issue #42): the owner names a throwaway conversation
+    """A continuation queued for opening, with no marker (v0.6.17, issue #42): the maintainer names a throwaway conversation
     the Desktop does not hold. The harness looks at who holds it (core's loaded check and Restart Manager on its writer
     lock) - and stops there if anything does - then adds one short message to its queue under a client id of no one's, with no marker (thread/queue/add, M7's call, as
     marker-free continuation sends), looks that it stays queued, and follows the queue for up to _MQO_OPEN_SECONDS
@@ -1607,7 +1607,7 @@ def _fresh_client_ids(count) -> list:
 
 
 def _mqp(ctx):
-    """Several sends at once (v0.6.17): the owner names two to four throwaway conversations the Desktop does not hold,
+    """Several sends at once (v0.6.17): the maintainer names two to four throwaway conversations the Desktop does not hold,
     comma-separated. The harness stops if the app holds any of them; otherwise it adds one short message with no marker
     to each at once - each add in a session of its own, on a thread of its own, under a client id of its own - then
     lists each queue: every add accepted, and each conversation's queue holding its own item and none of the others'.
@@ -1652,7 +1652,7 @@ def _mqp(ctx):
             left = max(0.0, _MQO_OPEN_SECONDS - (time.monotonic() - began))
             taken += _await_taken(session, thread, ids[index], left)
     # As MQO: the history is read again until each conversation's own message is found there, _MQO_FIND_SECONDS at
-    # most - a message taken a moment ago may not be written yet (the owner's run of 2026-10-20 read 1 of 2 at once).
+    # most - a message taken a moment ago may not be written yet (the maintainer's run of 2026-10-20 read 1 of 2 at once).
     found = set()
     deadline = time.monotonic() + _MQO_FIND_SECONDS
     while taken:
@@ -1672,7 +1672,7 @@ def _mqp(ctx):
 
 
 def _mqg(ctx):
-    """A goal and a continuation queued for opening, together (v0.6.17): the owner names a throwaway conversation the
+    """A goal and a continuation queued for opening, together (v0.6.17): the maintainer names a throwaway conversation the
     Desktop does not hold, with a goal it paused. The harness stops if the app holds it or it has no goal; otherwise it
     sets that existing goal active (M2's call - never creating one) and adds one short message with no marker to its
     queue under a client id of its own (MQO's), notes the conversation's latest turn, and follows the queue for up to
@@ -1810,7 +1810,7 @@ class _Watch:
 
 
 def _mc2(ctx):
-    """Where chat reads "in progress" from (codex_chat): the owner names a throwaway conversation, then sends one short
+    """Where chat reads "in progress" from (codex_chat): the maintainer names a throwaway conversation, then sends one short
     prompt in the app and one that asks for an approval. No call: every quarter second for five minutes, the latest
     turn's status from Codex's history (codex/turns.py) and the kind of the rollout's newest event (codex/sessions.py
     - its type, never a payload). It records which said first that a turn started and that it ended, the lag between
@@ -1863,7 +1863,7 @@ _SCHEMA_FILES = 2000                          # how many generated schema files 
 _SCHEMA_FILE_BYTES = 4 * 1024 * 1024          # and how much of each
 _SCHEMA_ARGUMENTS = ("app-server", "generate-json-schema", "--out")
 # How long MOPEN waits, from the link being handed over, for the app to take the conversation's writer lock. 30 s by the
-# owner's decision of 2026-10-29: measured here (codex-cli 0.165.0-alpha.1.2, this PC) the Codex window came forward 7.1 s
+# maintainer's decision of 2026-10-29: measured here (codex-cli 0.165.0-alpha.1.2, this PC) the Codex window came forward 7.1 s
 # after the link and the app took the lock 13.4 s after it.
 _MOPEN_SECONDS = 30.0
 _MOPEN_POLL_SECONDS = 0.3                     # and how often the lock's holder count is read meanwhile (a read is ~0.5 s)
@@ -1997,7 +1997,7 @@ def _tokens_used(home, thread):
 
 
 def _mtok(ctx):
-    """Per-day token analytics (usage_analytics): the owner names a throwaway conversation with at least two finished
+    """Per-day token analytics (usage_analytics): the maintainer names a throwaway conversation with at least two finished
     turns. Its rollout's token_count events are read - how many carry totals, whether each has the five kinds as whole
     numbers, whether the totals never decrease - and the history's tokens_used for it compared with the last total; and
     Codex's own generated schema (on a scratch Codex home) is searched for a thread token read. Numbers are compared,
@@ -2046,7 +2046,7 @@ def _loaded_bucket(seconds) -> str:
 
 
 def _mopen(ctx):
-    """Opening a conversation for a message to be sent (open_to_send): the owner names a throwaway conversation the app
+    """Opening a conversation for a message to be sent (open_to_send): the maintainer names a throwaway conversation the app
     does not hold. The load is TIMED by the writer lock's holder count alone - Restart Manager, about half a second a
     read on codex-cli 0.165 (the full look, core's identity pairing and loaded check, takes about 15 s and would swallow
     the very time measured; the first run, 2026-10-29, could not say "under ten" for that reason). The harness reads
@@ -2373,7 +2373,7 @@ def _manchor(ctx):
     about five hours after the request. What the harness cannot see is the person's: Codex's /usage showing that reset,
     and no new conversation in the app's list.
 
-    How the owner runs it: with the 5-hour window idle (no Codex use for five hours, or since its reset), `measure
+    How the maintainer runs it: with the 5-hour window idle (no Codex use for five hours, or since its reset), `measure
     manchor`; then look at /usage and the sidebar, and record with `measure-verdict manchor pass as_expected`."""
     from .engine import anchor
     with ctx.open() as session:
@@ -2473,7 +2473,7 @@ def _queued_image_count(added) -> int:
 
 
 def _mimg(ctx):
-    """An image in a scheduled message (image_attachments): the owner names a throwaway conversation the app holds, idle.
+    """An image in a scheduled message (image_attachments): the maintainer names a throwaway conversation the app holds, idle.
     As many pictures as a message may hold (images.MOST_IMAGES), the harness's own one-pixel PNG written into a scratch
     folder of its own, the last one just under images.MOST_BYTES (_mimg_pictures), with one short line of words, are
     added to the conversation's queue in one message under a client id of no one's (thread/queue/add, MC1's call) as
@@ -2570,7 +2570,7 @@ def _running_turn(ctx, turns):
 
 def _msteer2(ctx):
     """A direct steer send through the Desktop's own IPC pipe (steer_send_mode, after MSTEER failed from our own
-    app-server session): the owner names a throwaway conversation the app holds with a long turn running. The harness
+    app-server session): the maintainer names a throwaway conversation the app holds with a long turn running. The harness
     reads the conversation's latest turn from Codex's history and goes on only if it is running; it records whether the
     app holds the conversation (core's loaded check and Restart Manager), then makes ONE steer over the pipe
     (codex/ipc.steer_turn: initialize, the owner of the conversation, thread-follower-steer-turn to that owner) with one
@@ -2625,7 +2625,7 @@ def _msteer2(ctx):
 
 
 def _msteer(ctx):
-    """A direct steer send (steer_send_mode): the owner names a throwaway conversation the app holds with a long turn
+    """A direct steer send (steer_send_mode): the maintainer names a throwaway conversation the app holds with a long turn
     running (for example "count from 1 to 300 with a pause of two seconds between the numbers, using the shell"). The
     harness reads the conversation's latest turn from Codex's history and goes on only if it is running; it looks at
     whether the app holds the conversation (core's loaded check), then calls turn/steer ONCE for that exact turn (expectedTurnId) with one short line of words under a
@@ -2767,8 +2767,8 @@ def _mgave(ctx):
     turn's retries (thread/read gives a turn's error, never the retries before it; the error notification's willRetry
     is live only), so this reads what a Codex home kept: every failed turn of the history's database in the last
     _MGAVE_DAYS days (at most _MGAVE_TURNS), its recorded code, and in its rollout the stream_error events - Codex's
-    retries - before its failure, with the last one's code. Run by the measurement session on the owner's Codex home
-    with the owner's yes; read-only. Counts only: never an id, a message, a path or a time.
+    retries - before its failure, with the last one's code. Run by the measurement session on the maintainer's Codex home
+    with the maintainer's yes; read-only. Counts only: never an id, a message, a path or a time.
 
     Each turn's rollout is looked for where the `threads` row names it, in archived_sessions (an archived
     conversation's), and by name - a split id's `..._A_B.jsonl` has no row (issue #30): sessions.Origins.find. One
@@ -3020,7 +3020,7 @@ def _mauto(ctx):
 PROBES[Measurement.MAUTO] = _mauto
 
 # A conversation and a message id of no one's: the shape a call takes, never a real id. A probe
-# that reaches a live Codex is run by the owner against a throwaway conversation whose id they
+# that reaches a live Codex is run by the maintainer against a throwaway conversation whose id they
 # put here; on their machine this constant is what a call carries when they have not.
 _SAMPLE_THREAD = "00000000-0000-7000-8000-000000000000"
 _SAMPLE_CLIENT_ID = "00000000-0000-7000-8000-000000000001"
@@ -3048,7 +3048,7 @@ def _completed_status(events, thread, turn_id) -> str | None:
 
 def probe(ctx) -> tuple:
     """Run one measurement's probe, turning a protocol that could not be reached into a blocked
-    verdict with a coded note rather than an exception. Whether the owner pointed it at a real
+    verdict with a coded note rather than an exception. Whether the maintainer pointed it at a real
     conversation is added to the observation here, as a boolean, so every probe records it the
     same way and none has to carry the thread through."""
     try:
@@ -3074,7 +3074,7 @@ def run(measurement, *, session_factory=None, launcher=None, backend=None, versi
     are read here (the product's manifest, the backend's engine version, this Windows). Every
     external effect is a factory the caller passes, so a test drives this with fakes.
 
-    `thread` is an optional real throwaway conversation the owner points the measurement at. It
+    `thread` is an optional real throwaway conversation the maintainer points the measurement at. It
     is validated as a Codex thread id and used in the calls the probe makes; it is never written
     into the record, which keeps only whether one was given. `may_spend` is the person's second yes
     that MR may spend one real reset credit (v0.6.14); no other measurement reads it.
@@ -3145,7 +3145,7 @@ def live_session_factory(paths, backend=None):
     """A factory that opens a real one-turn session against the installed Codex, restricted to a
     measurement's own methods. Wired by the bridge; never reached by a test.
 
-    Its correctness against a live engine is what the owner proves by running the measurements -
+    Its correctness against a live engine is what the maintainer proves by running the measurements -
     the alpha exists for that - so it is thin and does the discovery core already does. `backend`
     is the one the run's record reads its Codex version from, so the session and the record are
     of the same Codex."""
@@ -3168,7 +3168,7 @@ def live_session_factory(paths, backend=None):
 
 
 def live_launcher(paths):
-    """The real MW launcher: the WMI job-escape chain (codex/wmi_escape.py), wired for the owner's
+    """The real MW launcher: the WMI job-escape chain (codex/wmi_escape.py), wired for the maintainer's
     own run. It starts a helper inside a kill-on-close job with no breakaway - the shape Codex
     gives its MCP servers - has it start a heartbeat through WMI that lands outside the job, closes
     the job, and reports whether the heartbeat survived and stood outside a job. Every process it

@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""v0.6.16-beta.3: a watched capability that needs rows to watch can be set up (the owner, 2026-10-11).
+"""v0.6.16-beta.3: a watched capability that needs rows to watch can be set up (the maintainer, 2026-10-11).
 
 A message at a reset, a reset credit, Keep a conversation going and Queue messages for later each act only on what a
 person set up for them - a rule, a conversation kept going, a queued message - and that could be done only while the

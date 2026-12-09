@@ -1,4 +1,4 @@
-"""The setup window's 600 x 600 room, filled (v0.6.24-beta.3, the owner's option A of 2026-11-17: "설치앱은 세로가
+"""The setup window's 600 x 600 room, filled (v0.6.24-beta.3, the maintainer's option A of 2026-11-17: "설치앱은 세로가
 늘어난게 빈공간으로만 늘어났네"). The window keeps its size and its header; only the content card of three pages gains
 what a person installing it wants to know:
 
@@ -12,7 +12,7 @@ what a person installing it wants to know:
   this run goes through, from the installer's own sequence for its way (InstallerProgress.Listed): done (a filled disc
   with a check), under way (a ring with a dot, its name in bold) and still to come (an empty ring), moved only by the
   lines the installer prints, never by time; a step the run passes without taking it leaves the list. The bar stays;
-  v0.6.24 final (the owner, 2026-11-19): the log is under the steps, shown from the start, with its toggle (Hide the
+  v0.6.24 final (the maintainer, 2026-11-19): the log is under the steps, shown from the start, with its toggle (Hide the
   log) above it; it takes the card's room down to the buttons, never less than four lines, and hiding it moves nothing
   above it - nor is that remembered for another run.
 
@@ -479,7 +479,7 @@ class PageFillTests(unittest.TestCase):
         return [row for row in snap["rows"] if row["type"] == "SoftLink"]
 
     def test_the_progress_page_shows_the_steps_and_the_log_at_once_by_default(self):
-        """v0.6.24 final (the owner, 2026-11-19: the log was in the steps' place; it is to be under them, and shown)."""
+        """v0.6.24 final (the maintainer, 2026-11-19: the log was in the steps' place; it is to be under them, and shown)."""
         for case in CASES:
             words = _words(case[0])
             for run in RUNS:
@@ -563,7 +563,7 @@ class PageFillTests(unittest.TestCase):
         self.assertNotIn("logShown = ended != 0", ended)
 
     def test_the_list_is_made_only_by_the_installers_own_lines(self):
-        """Real progress only (the owner, 2026-10-21): the list moves with `step`, which only a line the installer
+        """Real progress only (the maintainer, 2026-10-21): the list moves with `step`, which only a line the installer
         prints (Heard, InstallerProgress.Advance) or the archive's own unpacking (Unpacking) moves - never a timer."""
         listing = guiscan.member_body("InstallerWindow", "ListSteps")
         self.assertNotIn("Timer", listing)
@@ -646,7 +646,7 @@ class PageFillTests(unittest.TestCase):
                                 overlap = a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
                                 self.assertFalse(overlap, "%r %s overlaps %r %s" % (one, a, other, b))
 
-    # Option B (the owner's second choice, 2026-11-19): the window stays 600 high for every way, the update's nine steps and
+    # Option B (the maintainer's second choice, 2026-11-19): the window stays 600 high for every way, the update's nine steps and
     # the Dashboard's ten included - the step list's rows and the gaps beside it give the room (Arrange). English and Korean
     # are held to it at 100, 150 and 200 %; a language or text size that does not fit after the floors makes the window as tall
     # as its tallest page needs (Fit) and no taller.

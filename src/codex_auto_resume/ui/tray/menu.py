@@ -1,7 +1,7 @@
 """The right-click menu: what it offers, how it is shown, and asking Windows to draw its own dark.
 
 What it offers is one list, `menu_items`, and both ways of showing it are built from that list
-alone, so they cannot offer different things. Since v0.6.20 (the owner, 2026-11-01) the menu is
+alone, so they cannot offer different things. Since v0.6.20 (the maintainer, 2026-11-01) the menu is
 drawn in the product's own design by the popup's renderer (ui/popup/menuwindow.py), as the window's
 menus are (gui/SoftMenu.cs). Windows' own menu (TrackPopupMenu), which it was until then, stays as
 the fallback, in exactly these cases:
@@ -55,7 +55,7 @@ MENU_STATUS = 0
 MENU_POWER_OFF = 5
 POWER_OFF_WORDS = {"sleep": "Don't sleep after recoveries", "hibernate": "Don't hibernate after recoveries",
                    "shut_down": "Don't shut down after recoveries"}
-# v0.6.23 (the owner, 2026-11-11): Open the popup, right after Open Dashboard - the popup a left click on the icon opens,
+# v0.6.23 (the maintainer, 2026-11-11): Open the popup, right after Open Dashboard - the popup a left click on the icon opens,
 # offered only where the icon has one to open (a control layer, and a popup that has not broken).
 MENU_POPUP = 6
 

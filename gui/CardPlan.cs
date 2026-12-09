@@ -1,9 +1,9 @@
 // Codex Auto Resume - the notification card's drawing half: where everything goes, how it moves, where the stack
 // stands and what its floating shadow is (v0.6.27, S6.3).
 //
-// Q1 (the owner's answer, 2026-11-26): C# owns the card's layout, motion, stack, shadow and corner; car-surface keeps
+// Q1 (the maintainer's answer, 2026-11-26): C# owns the card's layout, motion, stack, shadow and corner; car-surface keeps
 // what the watcher decides from (the view, the texts, presence, the inbox, the notifier). This is the C# port of
-// src/codex_auto_resume/notice_card.py's half the owner gave C#, call for call: layout, ease_in, entrance, leaving,
+// src/codex_auto_resume/notice_card.py's half the maintainer gave C#, call for call: layout, ease_in, entrance, leaving,
 // rise_vector, CardMotion, hold_ms, stack_direction, stack_positions, float_shadows, shadow_at, depth_level,
 // shadow_margin, and ui/card/card.py's Card.fitting. The card's corner (corner_coverage, premultiply) is drawn with the
 // window in CardWindow.cs. Pure: no Win32 here.

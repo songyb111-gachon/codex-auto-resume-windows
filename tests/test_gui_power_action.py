@@ -2,7 +2,7 @@ r"""v0.6.12: the power action's card, the last of Settings > General (gui/Settin
 
 Arming is an act, not a setting (H2/H3, H14): the card's controls are never editors, so Save, the
 unsaved-changes baseline and a reopen never see them, and a Save cannot arm again a Once that was spent.
-It turns on and off with the switch every on-or-off setting in the window is - the owner, 2026-10-04: a
+It turns on and off with the switch every on-or-off setting in the window is - the maintainer, 2026-10-04: a
 button inside Settings looked out of place - and it still applies at once. Turning it on asks first with
 Cancel the default, so a reflex Enter arms nothing, and the switch is back off after Cancel or a refusal;
 turning it off asks nothing, as Pause asks nothing. The switch is on exactly while something is armed,

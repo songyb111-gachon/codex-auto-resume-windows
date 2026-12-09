@@ -1,6 +1,6 @@
 """The advanced proxy's ledger has no row for a file D8 retired (Integration 14, item l).
 
-S7.3d2 retired the Python version card (D8, the owner's Q1 (a)): `advanced/gui/AdvancedPythons.cs` and the six
+S7.3d2 retired the Python version card (D8, the maintainer's Q1 (a)): `advanced/gui/AdvancedPythons.cs` and the six
 `advanced/tests/test_advanced_python_*` files left this tree. The reference tag still has them, so
 `tests/rustdiff/advproxy/ledger.py` listed them as waiting (for S6.2a, S7.3b or "retired") - rows for a subject the Rust
 edition does not have and no seat will unlock. `ledger.RETIRED_D8` drops them: the list is exactly the tag's

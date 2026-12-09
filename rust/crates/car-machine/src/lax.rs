@@ -1,4 +1,4 @@
-//! What arrives from outside, typed without changing what happens to it (RUSTIFY-DESIGN section 2, owner Q2 (a)).
+//! What arrives from outside, typed without changing what happens to it (RUSTIFY-DESIGN section 2, maintainer Q2 (a)).
 //!
 //! A person can write `"enabled": "yes"` into settings.json, a foreign tool an odd value into a stored column, Codex
 //! a field of another kind. The reference raises at the point where it uses such a value, and an `except` (or the
@@ -11,7 +11,7 @@
 //! [`Fault`] is the reference's exception, typed: its class as Python names it (what a log line, a reply or the
 //! differential harness shows) and its text. It replaces `Py<T>`'s bare class name and the panics that carry a class
 //! (`caught`) as each crate's seat moves its seams to `Result<T, Fault>`; panics are then bugs only, caught at the D15
-//! boundaries. No dependency: written by hand (owner Q7 (a)).
+//! boundaries. No dependency: written by hand (maintainer Q7 (a)).
 
 use std::fmt;
 

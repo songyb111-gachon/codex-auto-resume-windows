@@ -205,6 +205,41 @@ class PortFixAFinishDiff(unittest.TestCase):
             self.assertEqual(got, {"ok": want}, case)
         self.assertEqual(expected[-1]["end"], "timed_out")
 
+
+# --------------------------------------------------------------- seat advgil (AUDIT-LEFT W2): two hooks' waits beside
+# The tag's runtime has no lock but the GIL, which `communicate` lets go: two capabilities' hooks, each waiting on its
+# request on a thread of its own, wait beside each other. car-adv's runtime holds its Gil around every hook; its child,
+# pipe and network waits let it go (`outside_the_gil`), so the two waits overlap there too.
+BESIDE = r'''
+import json, subprocess, sys, threading, time
+from codex_auto_resume_advanced.engine import anchor
+argv, count, timeout, parts = json.loads(sys.argv[1])
+answers = [None] * count
+def one(at):
+    process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               creationflags=subprocess.CREATE_NO_WINDOW)
+    answers[at] = anchor.finish_request(process, timeout=timeout)["end"]
+started = time.monotonic()
+threads = [threading.Thread(target=one, args=(at,)) for at in range(count)]
+for thread in threads:
+    thread.start()
+for thread in threads:
+    thread.join()
+print(json.dumps({"ends": answers, "came": sum(time.monotonic() - started >= part for part in parts)}))
+'''
+
+
+class PortFixABesideDiff(unittest.TestCase):
+    """Seat advgil (row 394): two requests of 2 s each, waited for by two hooks of one runtime at once, end together
+    (came 0: under 3.5 s in all); one after the other would be 4 s (came 1)."""
+
+    def test_two_hooks_wait_beside_each_other(self):
+        case = [[system32("PING.EXE"), "-n", "3", "127.0.0.1"], 2, 10, [3.5]]
+        expected = reference(BESIDE, json.dumps(case))
+        [actual] = rust([["beside", case]])
+        self.assertEqual(actual, {"ok": expected})
+        self.assertEqual(expected, {"ends": ["exited", "exited"], "came": 0})
+
 # --------------------------------------------------------------------------------- a3: a creating open's OSError
 ENSURE = r'''
 import json, sys
@@ -269,6 +304,97 @@ class PortFixALanDiff(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr[-2000:])
             self.assertEqual(json.loads(done.stdout.decode("utf-8"))["results"], [{"ok": expected}],
                              "COMPUTERNAME %s" % ("set" if "COMPUTERNAME" in environment else "absent"))
+
+
+# --------------------------------------------------- seat advhost (AUDIT-LEFT W3): a computer name that is not ASCII
+# `socket.getaddrinfo` hands Windows a str host encoded with the `idna` codec (socketmodule.c's
+# PyUnicode_AsEncodedString(host, "idna")). The codec itself is held to car-adv's `courier::idna::encode` over every
+# code point alone and a seeded corpus of mixed labels; `lan_addresses` with `socket.gethostname` patched and
+# `socket.getaddrinfo` standing in for the system's lookup - it encodes as the C code does and answers fixed addresses,
+# so nothing is resolved and no request leaves the PC.
+IDNA = r'''
+import json, sys
+found = []
+for name in json.loads(sys.stdin.read()):
+    try:
+        found.append(name.encode("idna").decode("ascii"))
+    except UnicodeError:
+        found.append(None)
+print(json.dumps(found))
+'''
+
+LAN_NAMED = r'''
+import json, socket, sys
+from codex_auto_resume_advanced.courier import api
+names, canned = json.loads(sys.argv[1])
+found = []
+for name in names:
+    asked = []
+    def lookup(host, port, family=0, *rest, **named):
+        encoded = host.encode("idna") if isinstance(host, str) else host
+        asked.append(encoded.decode("ascii"))
+        return [(socket.AF_INET, socket.SOCK_STREAM, 0, "", (each, 0)) for each in canned]
+    socket.gethostname = lambda: name
+    socket.getaddrinfo = lookup
+    found.append({"addresses": api.lan_addresses(), "asked": asked})
+print(json.dumps(found))
+'''
+
+# Every kind of character nameprep treats apart: ASCII, the dots, B.1 (mapped to nothing), case and compatibility
+# mappings, combining marks of several classes (reordered, composed or blocked), Hangul syllables and jamo, scripts
+# right to left, prohibited characters, a sharp s, the ACE prefix's letters, and characters Unicode 3.2 did not have.
+POOL = ("aAzZ09-xn" + ".。．｡" + "­​‍️" + "ßİΣςẞÅΩ"
+        + "ﬁ㎒①Ａ½" + "ȩְཱི̣́̀̂̈ͅ"
+        + "éÅẠ각가한국ㄱ"
+        + "אבال١‏" + "　 ￹⿰\U000e0001" + "例テ\U0001f600͸")
+
+
+def idna_corpus() -> list:
+    import random
+    picked = random.Random(396)
+    names = [chr(point) for point in range(0x110000) if not 0xD800 <= point < 0xE000]
+    names += ["".join(picked.choice(POOL) for _ in range(picked.randint(1, 8))) for _ in range(30000)]
+    names += ["a" * 63, "a" * 64, "한" * 20, "ß" * 40, "ß" * 31 + "x", "xn--ü", "a..b", "한..x"]
+    return names
+
+
+class PortFixAIdnaDiff(unittest.TestCase):
+    """Seat advhost (row 396): `courier::idna::encode` answers what the tag's Python's `name.encode("idna")` does - the
+    encoded name, or None where the codec raises - for every code point and 30,000 seeded mixed names."""
+
+    def test_every_name_encodes_as_the_codec_does(self):
+        names = idna_corpus()
+        done = advref.run(IDNA, stdin=json.dumps(names).encode("utf-8"))
+        self.assertEqual(done.returncode, 0, done.stderr[-2000:])
+        expected = json.loads(done.stdout.decode("utf-8"))
+        [actual] = rust([["idna", names]])
+        self.assertIn("ok", actual)
+        wrong = [(name, want, got) for name, want, got in zip(names, expected, actual["ok"]) if want != got]
+        self.assertEqual(wrong[:20], [], "%d of %d differ" % (len(wrong), len(names)))
+        self.assertEqual(len(actual["ok"]), len(names))
+
+    def test_the_nameprep_tables_are_the_reference_pythons(self):
+        import sys
+        done = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).with_name("gen_nameprep.py")), "--check"],
+                              capture_output=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW,
+                              timeout=900)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+
+class PortFixALanNamedDiff(unittest.TestCase):
+    """Seat advhost (row 396): `lan_addresses` with the host name given and the lookup standing in: the name Windows is
+    asked for and the addresses kept are the tag's, and a name the codec refuses is never looked up."""
+
+    def test_the_lookup_is_asked_for_the_encoded_name(self):
+        names = ["ExampleUser-PC", "한국-PC", "straße", "ＥＸＡＭＰＬＥ",
+                 "例え.テスト.", "한..국", "ß" * 40, "a" * 64, "aمثال"]
+        canned = ["10.0.0.5", "127.0.0.1", "169.254.1.1", "10.0.0.5", "0.0.0.0", "224.0.0.1", "192.168.1.2",
+                  "172.16.0.9", "10.1.1.1", "10.2.2.2"]
+        expected = reference(LAN_NAMED, json.dumps([names, canned]))
+        [actual] = rust([["lan_named", names, canned]])
+        self.assertEqual(actual, {"ok": expected})
+        self.assertEqual(expected[1], {"addresses": ["10.0.0.5", "192.168.1.2", "172.16.0.9", "10.1.1.1"],
+                                       "asked": ["xn---pc-lt8lk11n"]})
 
 
 # ------------------------------------------------------------------------------- a5: the real transport's sends pool

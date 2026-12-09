@@ -3,10 +3,10 @@
 // Codex Auto Resume - the advanced edition's own page of the Dashboard: Advanced features.
 //
 // Every capability of this edition starts off, and stays off until a person turns it on - or has it
-// watched first - one at a time, here and nowhere else, after reading its statement (the owner's rules of
+// watched first - one at a time, here and nowhere else, after reading its statement (the maintainer's rules of
 // 2026-09-26). The bridge refuses every other actor (advanced/src/codex_auto_resume_advanced/arming.py);
 // this page is the Dashboard that rule names. It lists every capability in the order advanced-list answers
-// (registry.SHOWN_ORDER, the owner's of 2026-10-10: the compatibility report first), one flat row each - its
+// (registry.SHOWN_ORDER, the maintainer's of 2026-10-10: the compatibility report first), one flat row each - its
 // name and its state in the registry's words - and the one that is open shows its statement
 // in the person's language, what an administrator's Windows policy refuses of it, the warnings its statement
 // carries now, and its limits, with the one limit a person may set: lower, and never above the registry's. Under its
@@ -261,7 +261,7 @@ namespace CodexAutoResume
         }
 
         /// A row's state in the list as text in the flat row, nothing drawn: for one kept on (KeptOn), Keep it on alone -
-        /// the owner's word for it (v0.6.16-beta.4: kept on is on, so "On · kept on" said it twice).
+        /// the maintainer's word for it (v0.6.16-beta.4: kept on is on, so "On · kept on" said it twice).
         private string ListState(Dictionary<string, object> row)
         {
             return KeptOn(row) ? Word("page.keep_on", "Keep it on") : StateWord(Str(row, "state"));
@@ -478,7 +478,7 @@ namespace CodexAutoResume
             {
                 Control page = AdvancedPageBuilt();
                 // The save bar is Settings' alone, as ShowPage sets it (Dashboard.cs): hidden before the page is laid out, so the
-                // page has the room - after Settings it stood empty at the window's foot here (the owner, 2026-11-18).
+                // page has the room - after Settings it stood empty at the window's foot here (the maintainer, 2026-11-18).
                 if (Soft.OwnVisible(footer)) footer.Visible = false;
                 pageHost.SuspendLayout();
                 foreach (Control other in pageHost.Controls)
@@ -521,7 +521,7 @@ namespace CodexAutoResume
         /// for months (the live acceptance, 2026-11-11), which no step of making a page ready may take. v0.6.23 (perffix):
         /// built ahead in three steps (AdvancedSteps) with what they make held from laying itself out (HeldAsBuilt), and
         /// then made ready as every page is, its controls made and laid out a slice a turn. Built on the click instead, its
-        /// first press took 650-750 ms on the owner's installation (the tracer, 2026-11-14) and 560-1450 on months of
+        /// first press took 650-750 ms on the maintainer's installation (the tracer, 2026-11-14) and 560-1450 on months of
         /// scratch data with a real bridge.
         partial void EditionPageNamed(List<string> prepared, ref string name)
         {
@@ -1231,7 +1231,7 @@ namespace CodexAutoResume
                 line.Margin = Pad(0, Brand.SpaceS, 0, 0);
                 head.Controls.Add(line);
             }
-            // v0.6.16-beta.3: whether it is kept on, right under where it stands (AdvancedKeepOn.cs); the owner found it too
+            // v0.6.16-beta.3: whether it is kept on, right under where it stands (AdvancedKeepOn.cs); the maintainer found it too
             // far down the page, under its statement and its limits.
             BuildKeepOn(item, head);
             // What a kept-on capability noted in place of turning itself off (K8), in the accent beside it: turning it on
@@ -1325,7 +1325,7 @@ namespace CodexAutoResume
                 // v0.6.16-beta.3: what it needs on (registry.CapabilityDef.requires), which turning it on turns on too.
                 string needs = NamesOf(Items(item, "requires"));
                 if (needs.Length > 0) about.Controls.Add(HelpText(Word("page.requires", "Needs: {names}", "names", needs)));
-                // v0.6.20 (the owner, 2026-10-29): its before and after, drawn by this window from sample data
+                // v0.6.20 (the maintainer, 2026-10-29): its before and after, drawn by this window from sample data
                 // (AdvancedExamples.cs) - the last thing in the card, in one place for every capability.
                 BuildExampleButton(about, id);
             }
@@ -1393,7 +1393,8 @@ namespace CodexAutoResume
             // Its own choices, the rules a person writes for Codex's error codes and the samples of what nothing classified,
             // each only for a capability that has them - the last two once they have been read.
             // v0.6.20: less push_notices' channel and event switches, which the courier's card shows (AdvancedCourier.cs).
-            List<object> options = WithoutCourierChoices(Items(item, "options"));
+            // Seat acctmask (#74): less Show full email addresses where no saved account is kept (AdvancedAccounts.cs).
+            List<object> options = WithoutAccountsChoice(WithoutCourierChoices(Items(item, "options")));
             if (options != null && options.Count > 0) BuildAdvancedChoices(id, options);
             if (Equals(Get(item, "rules_editor"), true) && advancedRules != null) BuildAdvancedRules();
             if (Equals(Get(item, "samples"), true) && advancedSamples != null) BuildAdvancedSamples();
@@ -1464,6 +1465,8 @@ namespace CodexAutoResume
             BuildNoWindowNote(options, card);
             // v0.6.16-beta.4: the wrap-up's Custom wording, under its drop-downs (AdvancedUsage.cs).
             BuildWordings(id, options, card);
+            // Seat acctmask (#74): what Show full email addresses reaches, under its switch (AdvancedAccounts.cs).
+            BuildFullEmailNote(options, card);
         }
 
         // A switch's two values (registry SWITCH: 1 on, 2 off).
@@ -1475,7 +1478,7 @@ namespace CodexAutoResume
         {
             // v0.6.19 (#50): and open_to_send's Also start Codex; v0.6.20: window_anchor's Start right after a reset.
             return key == "wrap_reset_time" || key == "wrap_after_reset" || key == "open_start_codex" ||
-                   key == "anchor_after_reset" ||
+                   key == "anchor_after_reset" || key == FullEmailKey ||
                    key.StartsWith("window_", StringComparison.Ordinal);
         }
 
@@ -1988,10 +1991,10 @@ namespace CodexAutoResume
             ArmAdvanced(id, state, round, false);
         }
 
-        /// With `keep` (v0.6.16-beta.4, the owner's "Keep it on turns it on"): turn it on and keep it on, in this one
+        /// With `keep` (v0.6.16-beta.4, the maintainer's "Keep it on turns it on"): turn it on and keep it on, in this one
         /// confirmation - Keep it on's warning before the statement it confirms, and keep_on sent with the arm.
         ///
-        /// Without it, Turn on (v0.6.22, the owner's 2026-11-08): the dialog carries Keep it on as a check box under its
+        /// Without it, Turn on (v0.6.22, the maintainer's 2026-11-08): the dialog carries Keep it on as a check box under its
         /// words, ticked unless the person unticks it - ticked, the arm carries keep_on as the card's Keep it on... sends it;
         /// unticked, it is turned on plainly. Where its own compatibility check failed here the box is unticked and cannot be
         /// moved, with why, and it is turned on plainly: Keep it on is refused there, turning it on never is.

@@ -17,7 +17,7 @@ authentication or attestation with an error and never with what they ask, refuse
 methods whatever the allow-list says, and always ends with `thread/unsubscribe`. It is a thin
 client over `codex app-server --stdio`; the harness drives it through an injected factory, so
 the tests use a fake and no test opens a real Codex.
-Its own correctness against a live engine is what the owner proves by running the measurements
+Its own correctness against a live engine is what the maintainer proves by running the measurements
 (that is what M6 records) - the alpha exists for exactly that.
 """
 from __future__ import annotations

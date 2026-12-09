@@ -89,6 +89,14 @@ pairing.time = types.SimpleNamespace(monotonic=lambda: float(WORLD.get("clock", 
                                      sleep=time.sleep)
 
 
+def mkdtemp_in(prefix):
+    """The folder `tempfile.mkdtemp(prefix=...)` makes its folder in (the made one removed): W1 holds it equal to car-adv's."""
+    made = Path(tempfile.mkdtemp(prefix=prefix))
+    parent = str(made.parent)
+    made.rmdir()
+    return parent
+
+
 def norm(value):
     if isinstance(value, (set, frozenset)):
         return sorted(norm(each) for each in value)
@@ -251,6 +259,8 @@ OPS = {
     "ac.probe_engine": lambda exe: autocheck.probe_engine(exe),
     "ac.tend": tend,
     "ac.reset": lambda: autocheck._RUNNING.clear() or autocheck._LOOKED.clear() or None,
+    "ac.tempdir": lambda: tempfile.gettempdir(),
+    "ac.mkdtemp_in": mkdtemp_in,
     "ac.attempt": lambda key, tries, now: autocheck._attempt(None, key, tries, now),
     "iu.tell": lambda home, exe, where: inuse.tell(P(home), exe, where),
     "iu.told": lambda home: inuse.told(P(home)),
@@ -354,7 +364,18 @@ def environment(profile: Path) -> dict:
     return made
 
 
-def ask_reference(request: dict, profile: Path) -> list:
+def environment_with(profile: Path, changes: dict | None) -> dict:
+    """`environment(profile)` with `changes` put on it: a name to its value, or to None to take it away (W1: the
+    temporary folder's variables, and the profile Python's `gettempdir` falls back on)."""
+    made = environment(profile)
+    for name, value in (changes or {}).items():
+        made.pop(name, None)
+        if value is not None:
+            made[name] = value
+    return made
+
+
+def ask_reference(request: dict, profile: Path, changes: dict | None = None) -> list:
     path = Path(tempfile.mkdtemp(prefix="advcodex-req-")) / "request.json"
     try:
         path.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
@@ -364,7 +385,7 @@ def ask_reference(request: dict, profile: Path) -> list:
             command = advref.reference.script_command(script, str(path), paths=advref.trees(TAG))
         else:
             command = advref.reference.command(REFERENCE, str(path), paths=advref.trees(TAG))
-        done = subprocess.run(command, capture_output=True, env=environment(profile), cwd=str(profile),
+        done = subprocess.run(command, capture_output=True, env=environment_with(profile, changes), cwd=str(profile),
                               creationflags=NO_WINDOW, timeout=1800)
     finally:
         shutil.rmtree(path.parent, ignore_errors=True)
@@ -373,10 +394,10 @@ def ask_reference(request: dict, profile: Path) -> list:
     return json.loads(done.stdout.decode("utf-8"))["results"]
 
 
-def ask_rust(request: dict, profile: Path) -> list:
+def ask_rust(request: dict, profile: Path, changes: dict | None = None) -> list:
     body = dict(request, product_version=PRODUCT_VERSION)
     done = subprocess.run([str(example("advcodex"))], input=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-                          capture_output=True, env=environment(profile), cwd=str(profile),
+                          capture_output=True, env=environment_with(profile, changes), cwd=str(profile),
                           creationflags=NO_WINDOW, timeout=1800)
     if done.returncode != 0:
         raise AssertionError("advcodex failed (%d): %s" % (done.returncode, done.stderr[-3000:].decode("utf-8", "replace")))
@@ -462,14 +483,15 @@ class AdvCodexDiff(unittest.TestCase):
                     json.dumps(cases[index], ensure_ascii=False)[:600]))
 
     def same(self, label: str, cases: list, *, world: dict | None = None, profile: Path | None = None,
-             chunk: int = 4000) -> list:
-        """Pure cases (or ones whose files are the case's own): both sides, every answer equal."""
+             chunk: int = 4000, changes: dict | None = None) -> list:
+        """Pure cases (or ones whose files are the case's own): both sides, every answer equal. `changes`: environment
+        variables put on both processes (None takes one away)."""
         profile = profile or self.fresh(label)
         want, got = [], []
         for start in range(0, len(cases), chunk):
             request = {"world": world or {}, "cases": cases[start:start + chunk]}
-            want += ask_reference(request, profile)
-            got += ask_rust(request, profile)
+            want += ask_reference(request, profile, changes)
+            got += ask_rust(request, profile, changes)
         self.compare(label, cases, want, got)
         return want
 

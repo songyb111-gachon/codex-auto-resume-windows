@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""v0.6.19 (the owner's decision of 2026-10-24): with early_reset on, the reading a person's Rescan - or Retry now - asks
+"""v0.6.19 (the maintainer's decision of 2026-10-24): with early_reset on, the reading a person's Rescan - or Retry now - asks
 for is one of early reset's two readings; Check now, which asked for that probe alone, is gone.
 
 The window asks it in two halves: the bridge's `rescan` asks core for a reading of each recovery that waits for a usage

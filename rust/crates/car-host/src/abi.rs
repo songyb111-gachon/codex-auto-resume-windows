@@ -54,6 +54,9 @@ use std::time::{Duration, Instant};
 use car_machine::json::{self, Map, Options, Str, Value};
 use car_watcher::api::Watcher;
 
+mod calls;
+pub use calls::*;
+
 /// The contract's version, in every `car_start` reply. A host and a core of different versions never run together.
 pub const ABI: i64 = 1;
 
@@ -526,292 +529,6 @@ fn guarded<T>(name: &str, body: impl FnOnce() -> T) -> Option<T> {
     }
 }
 
-fn written(value: &Value) -> Vec<u8> {
-    json::to_string(value, &Options::wire())
-        .expect("a reply of texts, booleans and ints is writable")
-        .into_bytes()
-}
-
-fn int(value: i64) -> Value {
-    Value::Int(json::Int::parse(&value.to_string()).expect("an i64 is an int"))
-}
-
-/// `{"abi": 1, "ok": false, "error": <word>}` (with `abi` only for `car_start`).
-fn refused(refusal: Refusal, abi: bool) -> Vec<u8> {
-    let mut map = Map::new();
-    if abi {
-        map.insert(Str::new("abi"), int(ABI));
-    }
-    map.insert(Str::new("ok"), Value::Bool(false));
-    map.insert(Str::new("error"), Value::Str(Str::new(refusal.word())));
-    written(&Value::Object(map))
-}
-
-/// The request's bytes, or None where they cannot be read (a null pointer with a length, a length past `isize::MAX`).
-///
-/// # Safety
-/// A non-null `pointer` points at `length` readable bytes for the length of the call.
-unsafe fn request<'a>(pointer: *const u8, length: usize) -> Option<&'a [u8]> {
-    if length == 0 {
-        return Some(&[]);
-    }
-    if pointer.is_null() || length > isize::MAX as usize {
-        return None;
-    }
-    // SAFETY: the caller hands `length` readable bytes at `pointer` and keeps them for the call.
-    Some(unsafe { std::slice::from_raw_parts(pointer, length) })
-}
-
-/// Hands `bytes` to the host: leaked as a `Box<[u8]>`, recorded as live, its length in `*out_len`.
-///
-/// # Safety
-/// `out_len` is non-null and writable.
-unsafe fn hand_out(bytes: Vec<u8>, out_len: *mut usize) -> *mut u8 {
-    let length = bytes.len();
-    let buffer = Box::into_raw(bytes.into_boxed_slice()) as *mut u8;
-    state().live.insert(buffer as usize, length);
-    // SAFETY: the caller checked `out_len` is non-null; the host owns the place it points at.
-    unsafe { out_len.write(length) };
-    buffer
-}
-
-/// The body every reply-giving export shares: a null `out_len` does nothing; the work runs inside the panic
-/// boundary; its bytes (or the panic's refusal) are handed out.
-///
-/// # Safety
-/// `out_len` is null or writable.
-unsafe fn answer(
-    name: &str,
-    out_len: *mut usize,
-    abi: bool,
-    work: impl FnOnce() -> Option<Vec<u8>>,
-) -> *mut u8 {
-    if out_len.is_null() {
-        return std::ptr::null_mut();
-    }
-    let bytes = guarded(name, || {
-        tripwire(name);
-        work()
-    })
-    .unwrap_or_else(|| Some(refused(Refusal::Panic, abi)));
-    match bytes {
-        // SAFETY: `out_len` is non-null (above) and the host's.
-        Some(bytes) => unsafe { hand_out(bytes, out_len) },
-        None => {
-            // SAFETY: as above.
-            unsafe { out_len.write(0) };
-            std::ptr::null_mut()
-        }
-    }
-}
-
-/// `car_start`: `{"argv": [<text>...], "home": ..., "image": ...}` -> `{"abi": 1, "ok": ...}`. A request that is not
-/// an object whose `argv` is a list of texts is `bad_request`, and so is a second start in one process; otherwise
-/// the watcher is started over the edition's plug (`factory`), its project root the folder above the image's `bin`
-/// (`app\bin\CodexAutoResume.exe` -> `app`, `config.PROJECT_ROOT`), and the answer is `{"abi": 1, "ok": true}`.
-///
-/// # Safety
-/// `request` points at `request_len` readable bytes (or is null with a length of 0); `out_len` is null or writable.
-pub unsafe fn start(
-    factory: Factory,
-    request_bytes: *const u8,
-    request_len: usize,
-    out_len: *mut usize,
-) -> *mut u8 {
-    // SAFETY: the caller's promise, handed on.
-    unsafe {
-        answer("car_start", out_len, true, || {
-            // SAFETY: the caller's promise about `request_bytes`.
-            let read = request(request_bytes, request_len)
-                .and_then(|bytes| json::from_slice(bytes).ok())
-                .filter(start_request_holds);
-            if read.is_none() {
-                return Some(refused(Refusal::BadRequest, true));
-            }
-            let Some(request) = read else {
-                return Some(refused(Refusal::BadRequest, true));
-            };
-            let mut held = WATCHER.lock().unwrap_or_else(PoisonError::into_inner);
-            if held.is_some() {
-                return Some(refused(Refusal::BadRequest, true));
-            }
-            let root = project_root(&request);
-            match Watcher::start_with(&request, factory, &root, Some(joined())) {
-                Ok(started) => {
-                    *held = Some(Arc::new(started));
-                    let mut map = Map::new();
-                    map.insert(Str::new("abi"), int(ABI));
-                    map.insert(Str::new("ok"), Value::Bool(true));
-                    Some(written(&Value::Object(map)))
-                }
-                Err(_) => Some(refused(Refusal::BadRequest, true)),
-            }
-        })
-    }
-}
-
-/// `config.PROJECT_ROOT` for the host's image: the folder above its `bin` (the image's grandparent), the running
-/// program's where the request names no image.
-fn project_root(request: &Value) -> String {
-    let image = match request {
-        Value::Object(map) => match map.get(&Str::new("image")) {
-            Some(Value::Str(text)) => text.as_str().map(std::path::PathBuf::from),
-            _ => None,
-        },
-        _ => None,
-    }
-    .or_else(|| std::env::current_exe().ok())
-    .unwrap_or_default();
-    image
-        .parent()
-        .and_then(std::path::Path::parent)
-        .map(|root| root.to_string_lossy().into_owned())
-        .unwrap_or_default()
-}
-
-fn start_request_holds(request: &Value) -> bool {
-    let Value::Object(map) = request else {
-        return false;
-    };
-    match map.get(&Str::new("argv")) {
-        Some(Value::Array(words)) => words.iter().all(|word| matches!(word, Value::Str(_))),
-        _ => false,
-    }
-}
-
-/// `car_stop`: the in-process stop (`StopEvent.signal()`'s effect). 0 once it is asked - the watcher keeps it, so it ends
-/// the watcher whenever it comes, before the watcher's stop event exists too (REVRACE F1; one ask is enough); before a
-/// start there is nothing to stop, which is stopped at once. -1 when a panic was caught.
-pub fn stop() -> i32 {
-    guarded("car_stop", || {
-        tripwire("car_stop");
-        if let Some(watcher) = watcher() {
-            let _ = watcher.stop();
-        }
-        0
-    })
-    .unwrap_or(-1)
-}
-
-/// `car_bridge`: one bridge request line -> its reply, the bytes `bridge serve` writes for it (car-control's `serve`
-/// over the watcher's home, read on a deep stack: car-machine `stack`). Before a start: `not_started`.
-///
-/// # Safety
-/// As [`start`].
-pub unsafe fn bridge(line: *const u8, length: usize, out_len: *mut usize) -> *mut u8 {
-    // SAFETY: the caller's promise, handed on.
-    unsafe {
-        answer("car_bridge", out_len, false, || {
-            // SAFETY: the caller's promise about `line`.
-            let Some(bytes) = request(line, length) else {
-                return Some(refused(Refusal::BadRequest, false));
-            };
-            let Some(watcher) = watcher() else {
-                return Some(refused(Refusal::NotStarted, false));
-            };
-            let bytes = bytes.to_vec();
-            let reply = car_machine::stack::run_deep(move || watcher.bridge(&bytes));
-            // No home to answer from: nothing is started that could answer (an empty reply has no buffer to free).
-            if reply.is_empty() {
-                return Some(refused(Refusal::NotStarted, false));
-            }
-            Some(reply)
-        })
-    }
-}
-
-/// `car_next_event`: the next event, or NULL (and `*out_len = 0`) when none came within `timeout_ms`.
-///
-/// # Safety
-/// `out_len` is null or writable.
-pub unsafe fn next_event(timeout_ms: u32, out_len: *mut usize) -> *mut u8 {
-    // SAFETY: the caller's promise, handed on.
-    unsafe {
-        answer("car_next_event", out_len, false, || {
-            if let Some(watcher) = watcher() {
-                if let Some(event) = state().events.pop_front() {
-                    return Some(written(&event.to_json()));
-                }
-                return watcher
-                    .next_event(Duration::from_millis(u64::from(timeout_ms)))
-                    .map(|event| written(&event));
-            }
-            let deadline = Instant::now() + Duration::from_millis(u64::from(timeout_ms));
-            let mut held = state();
-            loop {
-                if let Some(event) = held.events.pop_front() {
-                    return Some(written(&event.to_json()));
-                }
-                let left = deadline.saturating_duration_since(Instant::now());
-                if left.is_zero() {
-                    return None;
-                }
-                held = QUEUED
-                    .wait_timeout(held, left)
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .0;
-            }
-        })
-    }
-}
-
-/// `car_post_action`: one action of the closed table -> its answer. `bad_request` and `unknown_action` as
-/// [`Action::parse`] says; before a start every known action is `not_started`; after it, the watcher's answer
-/// (`Watcher::post_action`, its fields by the table's names, a field left out null).
-///
-/// # Safety
-/// As [`start`].
-pub unsafe fn post_action(request_bytes: *const u8, length: usize, out_len: *mut usize) -> *mut u8 {
-    // SAFETY: the caller's promise, handed on.
-    unsafe {
-        answer("car_post_action", out_len, false, || {
-            // SAFETY: the caller's promise about `request_bytes`.
-            let Some(read) =
-                request(request_bytes, length).and_then(|bytes| json::from_slice(bytes).ok())
-            else {
-                return Some(refused(Refusal::BadRequest, false));
-            };
-            match Action::parse(&read) {
-                Err(refusal) => Some(refused(refusal, false)),
-                Ok(action) => match watcher() {
-                    None => Some(refused(Refusal::NotStarted, false)),
-                    Some(watcher) => {
-                        let mut fields = Map::new();
-                        for (name, value) in action.kind.fields().iter().zip(action.fields) {
-                            fields.insert(Str::new(name), value);
-                        }
-                        Some(written(&watcher.post_action(action.kind.name(), &fields)))
-                    }
-                },
-            }
-        })
-    }
-}
-
-/// `car_free`: takes back a reply the core handed out, with the length it was handed out with. A null pointer, one
-/// the core never made, one already freed or a wrong length frees nothing.
-///
-/// # Safety
-/// None beyond the call itself: the pointer is only compared with the replies the core recorded.
-pub unsafe fn free(buffer: *mut u8, length: usize) {
-    let _ = guarded("car_free", || {
-        tripwire("car_free");
-        if buffer.is_null() {
-            return;
-        }
-        let mut held = state();
-        if held.live.get(&(buffer as usize)) != Some(&length) {
-            return;
-        }
-        held.live.remove(&(buffer as usize));
-        drop(held);
-        let slice = std::ptr::slice_from_raw_parts_mut(buffer, length);
-        // SAFETY: `buffer` and `length` are exactly a `Box<[u8]>` hand_out leaked, and it is taken back once (it left
-        // the live table above, under the lock).
-        drop(unsafe { Box::from_raw(slice) });
-    });
-}
-
 /// The six exports of [`EXPORTS`] over one edition's [`Factory`]: the generic entry (Q3). car-host's own build is
 /// `export_core!(car_watcher::api::null)`; the other edition's host crate makes the same call with its own plug.
 #[macro_export]
@@ -1155,6 +872,63 @@ mod tests {
         assert_eq!(project_root(&request), "C:\\h\\app");
         let named = json::from_str(r#"{"argv": [], "image": 3}"#).unwrap();
         assert!(!project_root(&named).is_empty(), "the running program's");
+    }
+
+    /// The 8.3 spelling of the existing `path` as cmd's `%~sI` gives it (as car-bin's ci83 test asks), or None where the
+    /// volume keeps none, through car-platform's starter in the file's folder; a name with a space or quote is not asked.
+    fn short_path(path: &std::path::Path) -> Option<std::path::PathBuf> {
+        use car_platform::spawn::{Spawn, Stream::Null, Stream::Piped, SystemStarter};
+        let name = path.file_name()?.to_str()?;
+        let line = (!name.contains([' ', '"']))
+            .then(|| format!("cmd /d /c for %I in ({name}) do @echo %~sI"))?;
+        let request = Spawn::new(line.split(' ')).with_streams(Null, Piped, Null);
+        let started = SystemStarter.start_listed(&request.with_cwd(path.parent()?));
+        let shown = started.ok()?.wait_with_output().ok()?;
+        let short = std::path::PathBuf::from(String::from_utf8_lossy(&shown.stdout).trim());
+        (shown.status.success() && short.as_os_str() != path.as_os_str() && short.exists())
+            .then_some(short)
+    }
+
+    /// v0.6.26's `config.PROJECT_ROOT` is found from `Path(__file__).resolve()`: long names for 8.3 ones and the real
+    /// letter case, whatever spelling the program was started by (the class seat ci83 fixed in car-bin's
+    /// `project_root_of`). The host hands its own path as it was started (HostMain.cs's `image`).
+    #[test]
+    fn the_project_root_is_spelled_as_the_resolved_image_spells_it() {
+        struct Scratch(std::path::PathBuf);
+        impl Drop for Scratch {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let scratch = Scratch(std::env::temp_dir().join(format!(
+            "car-auditfix An Installation With A Long Name {}",
+            std::process::id()
+        )));
+        let bin = scratch.0.join("app").join("bin");
+        std::fs::create_dir_all(&bin).expect("a scratch installation");
+        let exe = bin.join("CodexAutoResume.exe");
+        std::fs::write(&exe, b"MZ").expect("a stand-in program");
+        let want = std::fs::canonicalize(scratch.0.join("app")).expect("the folder is there");
+        let want = want.to_string_lossy();
+        let want = want.strip_prefix(r"\\?\").unwrap_or(&want).to_owned();
+        let root_of = |image: &str| {
+            let mut map = Map::new();
+            map.insert(Str::new("argv"), Value::Array(Vec::new()));
+            map.insert(Str::new("image"), Value::Str(Str::new(image)));
+            project_root(&Value::Object(map))
+        };
+        assert_eq!(root_of(&exe.to_string_lossy()), want);
+        let upper = exe.to_string_lossy().to_uppercase();
+        assert_eq!(root_of(&upper), want, "the image spelled {upper:?}");
+        if let Some(short) = short_path(&exe) {
+            assert_eq!(
+                root_of(&short.to_string_lossy()),
+                want,
+                "the image {short:?}"
+            );
+        } else {
+            eprintln!("no 8.3 name for {exe:?}: only the letter case was held");
+        }
     }
 
     #[test]

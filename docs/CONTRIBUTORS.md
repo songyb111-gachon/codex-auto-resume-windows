@@ -73,7 +73,8 @@ Everyone below is a person outside the project who helped it, in the order they 
   watcher verified no longer counts toward that ceiling ([#59](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/59)). They then sent the fix that lets the installer find the Microsoft Store Codex engine when its bin folder
   is absent ([#69](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/69)), and proposed keeping native goal continuation working across Codex engine updates, with a
   review of the measurement and compatibility code that led to measuring M2b again on the newer engine
-  ([#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)).
+  ([#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)). They also reported that a native goal still making progress stopped at the chain's cap after
+  repeated usage-limit resets ([#73](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/73)).
 - [@weng-wen-jun](https://github.com/weng-wen-jun) asked for a manual rescan that reconciles obsolete
   pending recoveries ([#39](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/39)), then proposed the Pending and editor work for queued messages and the
   usage check behind Retry now and Rescan, and the searchable conversation picker that became Find a conversation, and
@@ -97,6 +98,8 @@ Everyone below is a person outside the project who helped it, in the order they 
   timeline and the rule read out of the code ([#68](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/68)).
 - [@godadom](https://github.com/godadom) reported that starting the 5-hour window early stopped working after the watcher had recovered a
   conversation, and traced it to the database waiting on its own lock ([#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)).
+- [@umeyir061](https://github.com/umeyir061) reported, with a screenshot, that two saved Codex accounts could show the same
+  shortened e-mail address on the saved-accounts list, so the rows could not be told apart ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
 
 ## A note on the AI contributors
 

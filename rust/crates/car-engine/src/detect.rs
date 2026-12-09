@@ -6,7 +6,6 @@
 
 use std::collections::BTreeSet;
 
-use car_codex::payload::{admissible as admissible_failure, detect, needing};
 use car_machine::domain::{ids, skips, states};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pytext::py_str;
@@ -79,15 +78,15 @@ impl Engine {
         }
         let whole = Value::Object(latest);
         let found = if text_of(row, "category").is_some_and(|c| ADMISSIBLE.contains(&c)) {
-            admissible_failure(&whole)?
+            self.source.admissible(&whole)?
         } else if failures::is_corroborated(row) {
             // NU6: a usage limit corroborated from an unknown tag, whose turn Codex's history still calls unknown.
-            match detect(&whole)? {
+            match self.source.detect(&whole)? {
                 Some(found) => Some(found),
-                None => needing(&whole, &[UNKNOWN])?,
+                None => self.source.needing(&whole, &[UNKNOWN])?,
             }
         } else {
-            detect(&whole)?
+            self.source.detect(&whole)?
         };
         let found = self.keyed(found)?;
         Ok(found.is_some_and(|found| {
@@ -322,7 +321,7 @@ impl Engine {
             let shape = raw.shift_remove("shape").unwrap_or(Value::Null);
             let admissible = raw.shift_remove("admissible").unwrap_or(Value::Bool(false));
             let whole = Value::Object(raw.clone());
-            let mut record = self.keyed(detect(&whole)?)?;
+            let mut record = self.keyed(self.source.detect(&whole)?)?;
             let mut hint = None;
             if record.is_none()
                 && let Some((found, corroborated)) = self.corroborated(raw, &shape, quiet)?
@@ -335,7 +334,7 @@ impl Engine {
             }
             let admissible = record.is_none() && truthy(&admissible);
             if admissible {
-                record = self.keyed(admissible_failure(&whole)?)?;
+                record = self.keyed(self.source.admissible(&whole)?)?;
             }
             let Some(record) = record else { continue };
             // Seat nufix (REVIEW-nu NUR-3): a corroborated failure the store will not register is left as v0.6.26

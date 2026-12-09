@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-r"""v0.6.20 (the owner's decision of 2026-10-28): an advanced call with an action lights the header while it is pending.
+r"""v0.6.20 (the maintainer's decision of 2026-10-28): an advanced call with an action lights the header while it is pending.
 
 The advanced edition's actions (Turn on, Keep it on, ...) go through AdvancedCall, which counts them in `busy` as the
 core's own are, so the header shows the working light, "checking", for as long as the call is in flight and gives the

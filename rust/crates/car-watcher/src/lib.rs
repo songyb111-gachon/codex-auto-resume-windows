@@ -14,6 +14,7 @@ pub mod cliengine;
 pub mod clock;
 pub mod dashboard;
 pub mod demo;
+pub mod enginemoved;
 pub mod events;
 pub mod fail;
 pub mod health;
@@ -22,6 +23,8 @@ pub mod join;
 pub mod launcher;
 pub mod notices;
 pub mod plugnotices;
+#[cfg(feature = "soak-probe")]
+pub mod probe;
 pub mod reading;
 pub mod rescan;
 pub mod setaside;

@@ -1,4 +1,4 @@
-r"""v0.6.24: on a special day the version's pill hints that it can be pressed (the owner, 2026-11-18, the Hint board's H2 and
+r"""v0.6.24: on a special day the version's pill hints that it can be pressed (the maintainer, 2026-11-18, the Hint board's H2 and
 H3): it nudges up about 3 px now and then - every 7 s, as the board's car-nudge - and its ring glows slowly in the day's
 colour (Brand.DayRing, over 4 s, as car-ring); a hand cursor over it. Neither on an ordinary day, in High Contrast, with
 motion reduced or Windows' animations off (the ring left out, not held still), in a picture or a probe without a probe date,

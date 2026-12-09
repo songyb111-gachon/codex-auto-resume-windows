@@ -589,7 +589,7 @@ class UninstallSafetyTests(unittest.TestCase):
                 self.assertEqual(left.exists(), kept)
 
     def test_an_uninstall_that_keeps_the_state_says_which_edition_it_took_away(self):
-        """v0.6.16 (K2, as the owner amended it on 2026-10-18): the program goes and config/ stays, so the uninstall
+        """v0.6.16 (K2, as the maintainer amended it on 2026-10-18): the program goes and config/ stays, so the uninstall
         notes which edition it removed, for the installer to tell the same edition coming back from an entry into the
         advanced edition. A purge leaves no note, and the next install takes the note away once it is read."""
         from codex_auto_resume import edition

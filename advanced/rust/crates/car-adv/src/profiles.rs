@@ -15,6 +15,9 @@ use crate::state::py;
 use crate::state::seam::accounts::{self, Failure, Host};
 use crate::state::sql::{Row, int, string};
 
+mod bytes;
+pub use bytes::*;
+
 pub const FOLDER: &str = "accounts";
 pub const SUFFIX: &str = ".dat";
 pub const INTENT: &str = "switch.intent";
@@ -497,15 +500,43 @@ impl Profiles {
         }
     }
 
-    /// `view()`: what a person may see of each profile.
+    /// `view()`: what a person may see of each profile. Seat acctmask (#74): each address masked among the others
+    /// (`accounts::masks`), so two saved accounts never read the same.
     pub fn view(&self) -> Result<Vec<Row>> {
-        let mut shown = Vec::new();
+        self.view_shown(false)
+    }
+
+    /// Seat acctmask (#74): [`view`](Self::view) as the Dashboard shows it - with `full` (account_auto_switch's Show
+    /// full email addresses) each `mask` is the whole address instead, white space around it gone; None stays None.
+    /// Display only: what a log, a journal or the diagnostics write never comes from here.
+    pub fn view_shown(&self, full: bool) -> Result<Vec<Row>> {
+        let mut read = Vec::new();
         for id in self.ids() {
-            let mut entry = Row::new();
-            entry.insert(Str::new("id"), string(&id));
             match self.get(&string(&id)) {
                 Err(error) if !caught(&error) => return Err(error),
-                Err(_) => {
+                found => read.push((id, found.ok())),
+            }
+        }
+        let emails: Vec<Value> = read
+            .iter()
+            .map(|(_, found)| {
+                found
+                    .as_ref()
+                    .and_then(|found| found.get("email").cloned())
+                    .unwrap_or(Value::Null)
+            })
+            .collect();
+        let masked = if full {
+            emails.iter().map(accounts::address).collect()
+        } else {
+            accounts::masks(&emails)
+        };
+        let mut shown = Vec::new();
+        for ((id, found), address) in read.into_iter().zip(masked) {
+            let mut entry = Row::new();
+            entry.insert(Str::new("id"), string(&id));
+            match found {
+                None => {
                     entry.insert(Str::new("mask"), Value::Null);
                     entry.insert(Str::new("plan"), Value::Null);
                     entry.insert(Str::new("state"), string(DAMAGED));
@@ -514,7 +545,7 @@ impl Profiles {
                     entry.insert(Str::new("seen_at"), Value::Null);
                     entry.insert(Str::new("used_at"), Value::Null);
                 }
-                Ok(found) => {
+                Some(found) => {
                     let field = |name: &str| found.get(name).cloned().unwrap_or(Value::Null);
                     let usage = reading(&field("usage"));
                     let unread = match field("unread_at") {
@@ -528,10 +559,7 @@ impl Profiles {
                         },
                         _ => false,
                     };
-                    entry.insert(
-                        Str::new("mask"),
-                        accounts::mask(&field("email")).map_or(Value::Null, Value::Str),
-                    );
+                    entry.insert(Str::new("mask"), address.map_or(Value::Null, Value::Str));
                     entry.insert(Str::new("plan"), field("plan"));
                     entry.insert(Str::new("state"), string(self.state(&found, None)));
                     entry.insert(Str::new("usage"), usage);
@@ -543,6 +571,15 @@ impl Profiles {
             shown.push(entry);
         }
         Ok(shown)
+    }
+
+    /// Seat acctmask (#74): every readable saved account's address, as it is kept (the card masks its own among them).
+    pub fn emails(&self) -> Vec<Value> {
+        self.ids()
+            .iter()
+            .filter_map(|id| self.get(&string(id)).ok())
+            .map(|found| found.get("email").cloned().unwrap_or(Value::Null))
+            .collect()
     }
 
     /// `read_now_at()`: when the card's Read usage last began, or None.
@@ -686,79 +723,4 @@ impl Profiles {
                 && car_machine::pyval::less_or_equal(after, at).unwrap_or(false),
         )
     }
-}
-
-/// Bytes as the diffs carry them: a list of numbers.
-pub fn bytes_value(data: &[u8]) -> Value {
-    Value::Array(data.iter().map(|byte| int(i64::from(*byte))).collect())
-}
-
-/// A list of numbers back to bytes.
-pub fn value_bytes(value: &Value) -> Option<Vec<u8>> {
-    match value {
-        Value::Array(items) => items
-            .iter()
-            .map(|item| py::small(item).and_then(|byte| u8::try_from(byte).ok()))
-            .collect(),
-        _ => None,
-    }
-}
-
-const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-/// `base64.b64encode(data).decode("ascii")`.
-pub fn base64_encode(data: &[u8]) -> String {
-    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
-    for chunk in data.chunks(3) {
-        let bytes = [
-            chunk[0],
-            *chunk.get(1).unwrap_or(&0),
-            *chunk.get(2).unwrap_or(&0),
-        ];
-        let number = (u32::from(bytes[0]) << 16) | (u32::from(bytes[1]) << 8) | u32::from(bytes[2]);
-        for index in 0..4 {
-            if index <= chunk.len() {
-                out.push(char::from(
-                    ALPHABET[((number >> (18 - 6 * index)) & 63) as usize],
-                ));
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
-}
-
-/// `base64.b64decode(text, validate=True)`: only the alphabet, then at most two `=`; None where Python raises.
-pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
-    let data = text.trim_end_matches('=');
-    let padding = text.len() - data.len();
-    if padding > 2 || !data.bytes().all(|byte| ALPHABET.contains(&byte)) {
-        return None;
-    }
-    let values: Vec<u32> = data
-        .bytes()
-        .map(|byte| ALPHABET.iter().position(|each| *each == byte).unwrap_or(0) as u32)
-        .collect();
-    match values.len() % 4 {
-        1 => return None,
-        2 if padding < 2 => return None,
-        3 if padding < 1 => return None,
-        _ => {}
-    }
-    let mut out = Vec::new();
-    for chunk in values.chunks(4) {
-        let mut number = 0u32;
-        for (index, value) in chunk.iter().enumerate() {
-            number |= value << (18 - 6 * index);
-        }
-        out.push((number >> 16) as u8);
-        if chunk.len() > 2 {
-            out.push((number >> 8) as u8);
-        }
-        if chunk.len() > 3 {
-            out.push(number as u8);
-        }
-    }
-    Some(out)
 }

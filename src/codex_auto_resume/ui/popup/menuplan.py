@@ -1,6 +1,6 @@
 """The icon's right-click menu as the popup draws it (v0.6.20): where each item goes, where it opens, which key reaches what.
 
-Until v0.6.20 the menu was Windows' own (TrackPopupMenu), asked to be dark when the popup was. The owner asked for it
+Until v0.6.20 the menu was Windows' own (TrackPopupMenu), asked to be dark when the popup was. The maintainer asked for it
 in the product's design (2026-11-01), as the window's menus have been since v0.6.18 (gui/SoftMenu.cs): a card of the
 cards' material - their ground, radius, hairline and in dark their one-pixel top light - lifted by the cards' own
 shadow, which falls outside the card over whatever is behind it. The item in hand rises into a raised pill with the
@@ -9,7 +9,7 @@ in the accent; a line between groups is a hairline.
 
 The items themselves - their words, order, states and what each does - are the icon's (ui/tray/menu.py menu_items), the
 same list its Windows menu is built from, so the two cannot drift apart. The popup's row menus (model.row_menu) are drawn
-by the same code since the owner asked for it the same day: theirs have submenus, an item whose `items` is a list, drawn
+by the same code since the maintainer asked for it the same day: theirs have submenus, an item whose `items` is a list, drawn
 with an arrow at its far end and opened beside it (menu_beside) as a second menu of the same kind. This half is pure: it
 asks Windows nothing and paints nothing, which is what lets it be checked at every scale and in every language without a
 screen. The window that draws it and hears the keys is menuwindow.py.

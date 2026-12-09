@@ -1221,7 +1221,7 @@ def render_popup(target: Path, locale: str, *, theme: str | None = None, design:
 def popup_picture(renderer, plan, pad: int, theme: str | None = None, design: str | None = None) -> tuple:
     """(width, height, premultiplied BGRA): the popup's card the renderer last drew alone (`lone`) and its float
     shadow, as the screen shows the two windows (`card_still`), over nothing - a clear ground, `pad` px of it round
-    the card: the card opaque, its shadow with its own alpha, every other pixel alpha 0 (the owner, 2026-11-16: on
+    the card: the card opaque, its shadow with its own alpha, every other pixel alpha 0 (the maintainer, 2026-11-16: on
     the desktop they float with only their own shadow, not on a grey rectangle). The still pictures and the popup's
     motion pictures are both this; `theme` and `design` are what the renderer was drawn in, which the picture no
     longer lays a ground of."""
@@ -1571,7 +1571,7 @@ def popup_render_input(locale: str, drawing: str | None = None, design: str | No
 # The card is drawn here the way `tests/test_notice_card.py` draws it: a `notice_window.Card`
 # with no windows - laid out by `notice_card.layout`, painted by the popup's own renderer at the
 # popup pictures' scale, with its floating shadow - settled, over nothing: a clear ground, as the popup pictures
-# stand on (the owner, 2026-11-16: on the desktop the card floats with only its own shadow). No window is made and
+# stand on (the maintainer, 2026-11-16: on the desktop the card floats with only its own shadow). No window is made and
 # nothing reaches the screen.
 #
 # What it says is what the watcher would say, built by the builder the watcher uses
@@ -3775,7 +3775,7 @@ def input_digest(path: Path) -> str:
 
 # v0.6.20: the scale every window still is drawn at, whatever display this machine has. The stills are drawn by the
 # window itself, offscreen (gui/WindowRender.cs, a job naming `scale`) - so a picture made on the laptop's panel at
-# 200 % is the picture a capture on a monitor at 150 % made, byte for byte (the owner, 2026-10-30: every picture the
+# 200 % is the picture a capture on a monitor at 150 % made, byte for byte (the maintainer, 2026-10-30: every picture the
 # same, whatever monitor is connected). 150 % is what every committed window picture has been since v0.6.11. v0.6.24:
 # a still is the window's client area alone, its caption its own - Windows' title bar, once taken from a capture at this
 # scale and kept beside this generator, is on no window any more and went.

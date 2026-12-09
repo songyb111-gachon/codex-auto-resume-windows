@@ -1,4 +1,4 @@
-"""The fifth check of v0.6.26 (the owner's request of 2026-11-23): every combination of the advanced forced stop
+"""The fifth check of v0.6.26 (the maintainer's request of 2026-11-23): every combination of the advanced forced stop
 (usage_pause), the person's reset message (reset_message) and the stop's own continuation after the reset, written down
 as cases and run.
 
@@ -17,9 +17,9 @@ What each case must come to is worked out here from the sources alone, never fro
   conversation Stop near a limit has stopped, the stop's own turn after its reset carries the message instead: that
   turn does not go through those checks or count toward the twenty a day, and the message waits for that reset even
   when it was written for the other limit");
-- the owner's decisions: 2026-11-22 "the reset message only" (never both), 2026-11-23 B3 (a stopped conversation's
+- the maintainer's decisions: 2026-11-22 "the reset message only" (never both), 2026-11-23 B3 (a stopped conversation's
   message of either window is held for the stop's own after-reset turn and carried by it) and B5 (that turn skips the
-  usual checks and the day's count); and the owner's answers after this sweep's first run (2026-11-23): V1, the held
+  usual checks and the day's count); and the maintainer's answers after this sweep's first run (2026-11-23): V1, the held
   message waits until EVERY window the stop holds has reset and is then carried by the stop's own turn, once - no turn
   while a held window holds, no separate continuation; V4, with Continue after the reset off a stopped conversation
   with a reset message still gets that one turn under V1, and without one nothing goes; a held message never expires
@@ -28,7 +28,7 @@ What each case must come to is worked out here from the sources alone, never fro
 - the fixed rules: only the watcher sends, the exact thread, nothing on the off chance, a person's words never deleted
   unsent without being told, nothing into the paused queue from core for a conversation the stop paused.
 Where the sources disagree or say nothing, a case is marked `owner` and only the invariants every source agrees on are
-held (the report, plans/v0626-audit4/matrix5.md, lists them as "needs the owner").
+held (the report, plans/v0626-audit4/matrix5.md, lists them as "needs the maintainer").
 
 The invariants held in every case: (a) at most one start the app receives per conversation per reset; (b) a message's
 words written at most once, never deleted unsent without the person being told, never expired while the stop holds them;
@@ -43,6 +43,14 @@ the paused queue (6 cases); M3 (b) a message counting for the stop's reset expir
 holds it (written_six_days_ago, 2 cases).
 
     CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -B -m unittest test_advanced_matrix_stop_reset
+
+v0.6.27 (seat cifast, CI-SPEED-PLAN #17): the matrix runs in four shares, so that no one file bounds a CI part (it took
+2,794 s alone in rust.yml's proxy part and 968 s in the Python release lane): this file is share 1 (NoStop,
+AroundTheReset, TimeWhileHeld's resume before the reset, Pruned) and holds every case, World, Expectation and check;
+test_advanced_matrix_stop_reset_2 (FiveHourStop, CodexQueue, the app closed and old messages), _3 (WeeklyStop, pause,
+observe and quiet hours) and _4 (BothStop, the person changes the message, Continue after the reset off) sweep the rest
+through the same MatrixCase. test_advanced_matrix_stop_reset_4's ShareTests hold that the four together sweep every case
+of the matrix exactly once and define every test this file had exactly once.
 """
 from __future__ import annotations
 
@@ -190,7 +198,7 @@ class Expectation:
     ends: dict = field(default_factory=dict)        # {label: delivered|expired|cancelled|unproven|unsent}
     at: dict = field(default_factory=dict)          # {label: when it went}
     notices: set = field(default_factory=set)
-    owner: str | None = None                        # why this case needs the owner, or None
+    owner: str | None = None                        # why this case needs the maintainer, or None
     person_runs: bool = False                       # the person's own queued item runs, once
 
 
@@ -214,7 +222,7 @@ def expect(case, tl) -> Expectation:
     """From the sources, never from the code:
     (1) No stop: a message goes through core at its reset, once usage is available and nothing stands in the way, or
         expires a day after it fell due (eight days after it was written).
-    (2) V1 (the owner, 2026-11-23): a stopped conversation's reset message is held until EVERY window the stop holds has
+    (2) V1 (the maintainer, 2026-11-23): a stopped conversation's reset message is held until EVERY window the stop holds has
         reset; then the stop's own turn carries it, once - no turn while a held window still holds, and no separate
         continuation. A held message never expires while the stop holds it.
     (3) No message held: the stop's continuation goes once, when every held window has reset (usage_pause).
@@ -820,48 +828,6 @@ class NoStop(MatrixCase):
         self.sweep(base_cases("none", "sleep"))
 
 
-class FiveHourStop(MatrixCase):
-    def test_five_first(self):
-        self.sweep(base_cases("five", "five_first"))
-
-    def test_weekly_first(self):
-        self.sweep(base_cases("five", "weekly_first"))
-
-    def test_same(self):
-        self.sweep(base_cases("five", "same"))
-
-    def test_sleep(self):
-        self.sweep(base_cases("five", "sleep"))
-
-
-class WeeklyStop(MatrixCase):
-    def test_five_first(self):
-        self.sweep(base_cases("weekly", "five_first"))
-
-    def test_weekly_first(self):
-        self.sweep(base_cases("weekly", "weekly_first"))
-
-    def test_same(self):
-        self.sweep(base_cases("weekly", "same"))
-
-    def test_sleep(self):
-        self.sweep(base_cases("weekly", "sleep"))
-
-
-class BothStop(MatrixCase):
-    def test_five_first(self):
-        self.sweep(base_cases("both", "five_first"))
-
-    def test_weekly_first(self):
-        self.sweep(base_cases("both", "weekly_first"))
-
-    def test_same(self):
-        self.sweep(base_cases("both", "same"))
-
-    def test_sleep(self):
-        self.sweep(base_cases("both", "sleep"))
-
-
 def variant_cases(variants, orders=("five_first",)):
     return [Case(stop, messages, order, "available", variant) for variant in variants
             for stop in ("five", "weekly", "both") for messages in ("none", "own", "other") for order in orders]
@@ -873,25 +839,8 @@ class AroundTheReset(MatrixCase):
 
 
 class TimeWhileHeld(MatrixCase):
-    def test_the_app_closed_and_old_messages(self):
-        self.sweep(variant_cases(("app_closed_two_days", "written_six_days_ago")))
-
-    def test_the_person_changes_the_message(self):
-        self.sweep(variant_cases(("turned_off", "deleted", "replaced", "held_then_deleted")))
-
     def test_resume_before_the_reset(self):
         self.sweep(variant_cases(("resume_before",)))
-
-    def test_pause_observe_and_quiet_hours(self):
-        self.sweep(variant_cases(("pause", "observe_only", "quiet_hours")))
-
-    def test_continue_after_the_reset_off(self):
-        self.sweep(variant_cases(("continue_off",)))
-
-
-class CodexQueue(MatrixCase):
-    def test_the_persons_item_and_an_older_versions_item(self):
-        self.sweep(variant_cases(("queue_person", "queue_core")))
 
 
 class Pruned(MatrixCase):

@@ -2567,7 +2567,7 @@ try {
         }
     }
 
-    # The Dashboard, as the watcher (v0.6.16, the owner: after an update everything runs on the new version). An
+    # The Dashboard, as the watcher (v0.6.16, the maintainer: after an update everything runs on the new version). An
     # open window of this installation is asked to close itself (Close-OwnedDashboard): a window of this version
     # writes where it was (config\reopen-after-update-<its process id>.txt) and closes - unless it has unsaved
     # Settings changes, which it keeps, and says so, and stays open; a window of an earlier version, which does not
@@ -2736,7 +2736,7 @@ try {
         $null = Remove-OwnedItem $stale.FullName
     }
     if (-not (Test-Path -LiteralPath $Core)) { Fail 'The program is missing from the payload.'; exit 1 }
-    # No Python runs from here on (PLAN 6.5), and the line a person reads names none (owner 2026-12-05): the program's own
+    # No Python runs from here on (PLAN 6.5), and the line a person reads names none (maintainer 2026-12-05): the program's own
     # files are in place. It is the setup window's milestone for this step (gui/InstallerFlow.cs), beside the
     # "[ok] Bundled Python" one an earlier version's own installer still prints.
     Ok 'The program files are in place'
@@ -2841,7 +2841,7 @@ try {
     # which edition ran here last. The advanced archive installed over it enters from standard as
     # far as setup is told, so every advanced feature starts off rather than coming back on.
     # Unless the uninstall said it took the advanced edition away (config\edition-left.txt, v0.6.16): then this is the
-    # same edition coming back, and its choices stay as an update keeps them (K2, amended by the owner on 2026-10-18).
+    # same edition coming back, and its choices stay as an update keeps them (K2, amended by the maintainer on 2026-10-18).
     $advancedLeft = Test-Path -LiteralPath (Join-Path (Join-Path $InstallHome 'config') 'advanced')
     $leftFile = Join-Path (Join-Path $InstallHome 'config') 'edition-left.txt'
     $leftBy = $null

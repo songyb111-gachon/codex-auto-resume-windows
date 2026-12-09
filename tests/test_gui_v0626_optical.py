@@ -1,5 +1,5 @@
 r"""The window's optical alignment, as the third round's audit proposed it (v0.6.26, plans/v0626-audit/audit-design-motion.md;
-the owner, 2026-11-22: "제안대로 모두 고침" - every place fixed as the report proposes, its first choice where it names two).
+the maintainer, 2026-11-22: "제안대로 모두 고침" - every place fixed as the report proposes, its first choice where it names two).
 
 D7. The chart in "How recoveries ended" kept the unscaled default 3 px Margin that Facts was cured of: it stood 2-3 px in
 from its card's heading. Now it has none, and starts in the heading's column.
@@ -7,7 +7,7 @@ from its card's heading. Now it has none, and starts in the heading's column.
 D8. The Overview's two stacked fact tables (Right now, Last 7 days) put their values at different x - 9 px apart in
 English, 55 in German. Now they keep one value column, the wider (SettingsForm.OneLabelColumn).
 
-Of the places the audit named, the owner kept these two from real renders before and after (2026-11-23); the others keep
+Of the places the audit named, the maintainer kept these two from real renders before and after (2026-11-23); the others keep
 v0.6.25's looks, and their tests went with them.
 
 The window is compiled from the shipped sources and laid out by its own layout audit (SettingsForm.LayoutAudit), never

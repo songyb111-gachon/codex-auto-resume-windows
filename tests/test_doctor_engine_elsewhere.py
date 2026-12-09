@@ -1,6 +1,6 @@
 """v0.6.24 final: the health check agrees with the watcher about an app serving from another official engine.
 
-The owner's re-check 2 (live acceptance): every install and repair ended "[!] The health check reported a problem",
+The maintainer's re-check 2 (live acceptance): every install and repair ended "[!] The health check reported a problem",
 the doctor's line "running, but its Codex server could not be matched". The Codex app ran its server from its own
 package (signed by OpenAI, #58) while discovery had found the build in bin first; the watcher looks for its engine
 again in that case (App.engine_moved) and pairs with the app's, but the doctor judged the first pairing alone.

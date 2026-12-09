@@ -1,4 +1,4 @@
-// Codex Auto Resume - the version's easter eggs (v0.6.24-beta.2, the owner, 2026-11-16): the run of presses that plays a
+// Codex Auto Resume - the version's easter eggs (v0.6.24-beta.2, the maintainer, 2026-11-16): the run of presses that plays a
 // special one at the sixth (PressRun), which of the three (EggPick), and the confetti - its pieces (ConfettiBurst) and the
 // layered window they fall in, over the Dashboard and never outside it (ConfettiLayer). One press is the light's sweep and
 // the sentence (SettingsForm.VersionPressed); the light's colours are its own (HaloDot.RunColours).
@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 namespace CodexAutoResume
 {
-    /// v0.6.24-beta.2 (the owner, 2026-11-16, "여러번 누를때의 이스터에그도 별도로 만들자", "6번"): presses on the version one
+    /// v0.6.24-beta.2 (the maintainer, 2026-11-16, "여러번 누를때의 이스터에그도 별도로 만들자", "6번"): presses on the version one
     /// after another - six, each within 1.8 s of the last - say so once, and it starts again. One press is the easter egg as
     /// it always is (SettingsForm.VersionPressed); the sixth plays one of the special ones instead (EggPick).
     internal sealed class PressRun
@@ -37,7 +37,7 @@ namespace CodexAutoResume
         }
     }
 
-    /// Which special egg the sixth press plays (the owner, 2026-11-16, "3개 중 하나가 랜덤으로 뜨게 하자" - one of the three
+    /// Which special egg the sixth press plays (the maintainer, 2026-11-16, "3개 중 하나가 랜덤으로 뜨게 하자" - one of the three
     /// at random): the light through all its colours, the count of what it has picked up, or confetti - never the same one
     /// twice in a row. `Next(n)` is the random source, a number from 0 to n - 1; the tests give their own.
     internal sealed class EggPick
@@ -221,7 +221,7 @@ namespace CodexAutoResume
         }
     }
 
-    /// v0.6.24 (the owner, 2026-11-17/18, the Special board): a special day's own egg at the sixth press, in place of the three
+    /// v0.6.24 (the maintainer, 2026-11-17/18, the Special board): a special day's own egg at the sixth press, in place of the three
     /// ordinary ones - from the version's pill, about 2.6 s, in the day's colours (Brand.DayEggColour), its parts fading out
     /// in the last 0.4 s:
     ///   new year - fireworks rise from the pill and burst, then stars twinkle;
@@ -548,7 +548,7 @@ namespace CodexAutoResume
         }
     }
 
-    /// v0.6.24 (the owner, 2026-11-18, the Hint board's H2 and H3): on a special day the version's pill says it can be
+    /// v0.6.24 (the maintainer, 2026-11-18, the Hint board's H2 and H3): on a special day the version's pill says it can be
     /// pressed - it nudges up about 3 px now and then (every 7 s, as the board's car-nudge) and its ring glows slowly in
     /// the day's colour (Brand.DayRing, over 4 s, as car-ring). Neither on an ordinary day, in High Contrast, with motion
     /// reduced or Windows' animations off (Soft.ReduceMotion - the ring is left out then, not held still), in a picture or a

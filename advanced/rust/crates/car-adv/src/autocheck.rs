@@ -27,7 +27,6 @@ use car_codex::transport::Backend;
 use car_machine::compat::model::{parse_version, safe_version};
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::is_space;
 use car_machine::pyval::{self, Py};
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
@@ -43,17 +42,12 @@ pub const RETRY_AFTER: f64 = 6.0 * 3600.0;
 pub const TRIES: i64 = 3;
 pub const CHILD_SECONDS: f64 = 60.0;
 pub const MAX_BYTES: u64 = 64 * 1024;
-pub const SCHEMA_FILE: &str = "codex_app_server_protocol.schemas.json";
-pub const SCHEMA_ARGUMENTS: [&str; 4] = [
-    "app-server",
-    "generate-json-schema",
-    "--experimental",
-    "--out",
-];
-pub const SCHEMA_BYTES: u64 = 16 * 1024 * 1024;
+pub const SCHEMA_FILE: &str = car_codex::schema::SCHEMA_FILE;
+pub const SCHEMA_ARGUMENTS: [&str; 4] = car_codex::schema::SCHEMA_ARGUMENTS;
+pub const SCHEMA_BYTES: u64 = car_codex::schema::SCHEMA_BYTES;
 pub const FEATURE_ARGUMENTS: [&str; 2] = ["features", "list"];
-pub const SANE_METHODS: [&str; 3] = ["initialize", "thread/resume", "turn/start"];
-pub const SANE_COUNT: usize = 50;
+pub const SANE_METHODS: [&str; 3] = car_codex::schema::SANE_METHODS;
+pub const SANE_COUNT: usize = car_codex::schema::SANE_COUNT;
 pub const RECORD_KEYS: [&str; 9] = [
     "format",
     "revision",
@@ -385,215 +379,17 @@ pub fn reach(measurement: Measurement) -> CheckReach {
 }
 
 // ------------------------------------------------------------------------------------------- judging a schema (pure)
+// NU11: the pure judging lives in car-codex's `schema` (core's second send route reads a schema with the same code);
+// this module asks it through `judge_row`, its Row the asks.
 
-/// `for item in value or ()`: the items Python iterates - a list's items, a str's characters, a dict's keys - or the
-/// TypeError a truthy number raises.
-fn items(value: Option<&Value>) -> Py<Vec<Value>> {
-    let Some(value) = value else {
-        return Ok(Vec::new());
-    };
-    if !pyval::truthy(value) {
-        return Ok(Vec::new());
-    }
-    match value {
-        Value::Array(items) => Ok(items.clone()),
-        Value::Str(text) => Ok(text
-            .code_points()
-            .map(|point| Value::Str(Str::from_code_points([point]).unwrap_or_default()))
-            .collect()),
-        Value::Object(map) => Ok(map.keys().map(|key| Value::Str(key.clone())).collect()),
-        _ => Err("TypeError"),
-    }
-}
+pub use car_codex::schema::feature_words;
+use car_codex::schema::{Asks, Judged, offered};
 
 fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     match value {
         Value::Object(map) => map.get(key),
         _ => None,
     }
-}
-
-fn is_dict(value: Option<&Value>) -> bool {
-    matches!(value, Some(Value::Object(_)))
-}
-
-/// `_definition(document, name)`.
-fn definition<'a>(document: &'a Value, name: &[u8]) -> Option<&'a Value> {
-    let table = get(document, "definitions")?;
-    let Value::Object(map) = table else {
-        return None;
-    };
-    let lookup = |map: &'a Map| {
-        map.iter()
-            .find(|(key, _)| key.as_bytes() == name)
-            .map(|(_, value)| value)
-    };
-    let mut found = lookup(map);
-    if !is_dict(found) {
-        found = match map.get("v2") {
-            Some(Value::Object(nested)) => lookup(nested),
-            _ => None,
-        };
-    }
-    found.filter(|value| matches!(value, Value::Object(_)))
-}
-
-/// `_reference(document, schema)`: `schema` followed through a `$ref` to what it names.
-fn reference<'a>(document: &'a Value, schema: Option<&'a Value>) -> Option<&'a Value> {
-    let target = schema.and_then(|schema| get(schema, "$ref"));
-    match target {
-        Some(Value::Str(target)) => {
-            let bytes = target.as_bytes();
-            let tail = match bytes.iter().rposition(|b| *b == b'/') {
-                Some(at) => &bytes[at + 1..],
-                None => bytes,
-            };
-            definition(document, tail)
-        }
-        _ => schema.filter(|schema| matches!(schema, Value::Object(_))),
-    }
-}
-
-/// `_properties(document, schema, depth)`: the field names `schema` has, through `$ref` and its alternatives; none where
-/// it describes no object at all.
-fn properties(document: &Value, schema: Option<&Value>, depth: usize) -> Py<Option<Vec<Vec<u8>>>> {
-    let Some(schema) = reference(document, schema) else {
-        return Ok(None);
-    };
-    if depth > 6 {
-        return Ok(None);
-    }
-    let mut found: Option<Vec<Vec<u8>>> = match get(schema, "properties") {
-        Some(Value::Object(map)) => Some(map.keys().map(|key| key.as_bytes().to_vec()).collect()),
-        _ => None,
-    };
-    for keyword in ["anyOf", "oneOf", "allOf"] {
-        for item in items(get(schema, keyword))? {
-            if let Some(inner) = properties(document, Some(&item), depth + 1)? {
-                let held = found.get_or_insert_with(Vec::new);
-                for name in inner {
-                    if !held.contains(&name) {
-                        held.push(name);
-                    }
-                }
-            }
-        }
-    }
-    Ok(found)
-}
-
-/// `_variants(schema, depth)`: the words `schema`'s value may be.
-fn variants(schema: Option<&Value>, depth: usize, words: &mut Vec<Vec<u8>>) -> Py<()> {
-    let Some(schema @ Value::Object(_)) = schema else {
-        return Ok(());
-    };
-    if depth > 6 {
-        return Ok(());
-    }
-    let add = |word: &Value, words: &mut Vec<Vec<u8>>| {
-        if let Value::Str(word) = word
-            && !words.iter().any(|seen| seen == word.as_bytes())
-        {
-            words.push(word.as_bytes().to_vec());
-        }
-    };
-    for word in items(get(schema, "enum"))? {
-        add(&word, words);
-    }
-    if let Some(constant @ Value::Str(_)) = get(schema, "const") {
-        add(constant, words);
-    }
-    for keyword in ["oneOf", "anyOf"] {
-        for item in items(get(schema, keyword))? {
-            variants(Some(&item), depth + 1, words)?;
-            if let Some(properties @ Value::Object(_)) = get(&item, "properties") {
-                variants(get(properties, "type"), depth + 1, words)?;
-                if let Some(Value::Array(required)) = get(&item, "required")
-                    && let [one @ Value::Str(_)] = required.as_slice()
-                {
-                    add(one, words);
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-/// `_offered(document, name)`: `{method: its params' schema, or None}` of the union `name`, in the order first named.
-fn offered(document: &Value, name: &str) -> Py<Vec<(Vec<u8>, Value)>> {
-    let union = definition(document, name.as_bytes());
-    let mut found: Vec<(Vec<u8>, Value)> = Vec::new();
-    for item in items(union.and_then(|union| get(union, "oneOf")))? {
-        let Some(properties @ Value::Object(_)) = get(&item, "properties") else {
-            continue;
-        };
-        let Some(Value::Object(method)) = get(properties, "method") else {
-            continue;
-        };
-        if let Some(Value::Array(words)) = method.get("enum") {
-            for word in words {
-                if let Value::Str(word) = word {
-                    let params = get(properties, "params").cloned().unwrap_or(Value::Null);
-                    match found.iter_mut().find(|(seen, _)| seen == word.as_bytes()) {
-                        Some(slot) => slot.1 = params,
-                        None => found.push((word.as_bytes().to_vec(), params)),
-                    }
-                }
-            }
-        }
-    }
-    Ok(found)
-}
-
-/// `str.splitlines()`: Python's line boundaries.
-fn split_lines(text: &str) -> Vec<&str> {
-    let mut lines = Vec::new();
-    let mut start = 0;
-    let mut chars = text.char_indices().peekable();
-    while let Some((at, c)) = chars.next() {
-        let boundary = matches!(
-            c,
-            '\n' | '\r'
-                | '\u{0b}'
-                | '\u{0c}'
-                | '\u{1c}'
-                | '\u{1d}'
-                | '\u{1e}'
-                | '\u{85}'
-                | '\u{2028}'
-                | '\u{2029}'
-        );
-        if boundary {
-            lines.push(&text[start..at]);
-            let mut end = at + c.len_utf8();
-            if c == '\r'
-                && let Some((_, '\n')) = chars.peek()
-            {
-                chars.next();
-                end += 1;
-            }
-            start = end;
-        }
-    }
-    if start < text.len() {
-        lines.push(&text[start..]);
-    }
-    lines
-}
-
-/// `feature_words(text, name)`: the words after `name` on the line of `codex features list` that begins with it, or none.
-pub fn feature_words(text: &str, name: &str) -> Option<Vec<String>> {
-    for line in split_lines(text) {
-        let replaced = line.replace('|', " ");
-        let words: Vec<&str> = replaced
-            .split(is_space)
-            .filter(|word| !word.is_empty())
-            .collect();
-        if words.first() == Some(&name) {
-            return Some(words[1..].iter().map(|word| (*word).to_owned()).collect());
-        }
-    }
-    None
 }
 
 /// `judge_row(row, document, client, server, features)`: (AutoResult, the names of this row that are gone).
@@ -604,73 +400,23 @@ fn judge_row(
     server: &[(Vec<u8>, Value)],
     features: Option<&str>,
 ) -> Py<(AutoResult, Vec<String>)> {
-    let lookup = |table: &'_ [(Vec<u8>, Value)], name: &str| {
-        table
-            .iter()
-            .find(|(seen, _)| seen == name.as_bytes())
-            .map(|(_, params)| params.clone())
+    let asks = Asks {
+        methods: row.methods,
+        params: row.params,
+        requests: row.requests,
+        fields: row.fields,
+        words: row.words,
+        feature: row.feature,
     };
-    let mut gone: Vec<String> = Vec::new();
-    let mut unknown = false;
-    gone.extend(
-        row.methods
-            .iter()
-            .filter(|method| lookup(client, method).is_none())
-            .map(|method| (*method).to_owned()),
-    );
-    for (method, field) in row.params {
-        let Some(params) = lookup(client, method) else {
-            continue;
-        };
-        match properties(document, Some(&params), 0)? {
-            None => unknown = true,
-            Some(fields) if !fields.iter().any(|name| name == field.as_bytes()) => {
-                gone.push(format!("{method}.{field}"));
-            }
-            Some(_) => {}
-        }
-    }
-    gone.extend(
-        row.requests
-            .iter()
-            .filter(|method| lookup(server, method).is_none())
-            .map(|method| (*method).to_owned()),
-    );
-    for (name, field) in row.fields {
-        match properties(document, definition(document, name.as_bytes()), 0)? {
-            None => unknown = true,
-            Some(fields) if !fields.iter().any(|each| each == field.as_bytes()) => {
-                gone.push(format!("{name}.{field}"));
-            }
-            Some(_) => {}
-        }
-    }
-    for (name, word) in row.words {
-        match definition(document, name.as_bytes()) {
-            None => unknown = true,
-            Some(schema) => {
-                let mut words = Vec::new();
-                variants(Some(schema), 0, &mut words)?;
-                if !words.iter().any(|each| each == word.as_bytes()) {
-                    gone.push(format!("{name}.{word}"));
-                }
-            }
-        }
-    }
-    if let Some(feature) = row.feature {
-        match features {
-            None => unknown = true,
-            Some(text) if feature_words(text, feature).is_none() => gone.push(feature.to_owned()),
-            Some(_) => {}
-        }
-    }
-    Ok(if !gone.is_empty() {
-        (AutoResult::Fail, gone)
-    } else if unknown {
-        (AutoResult::Unknown, Vec::new())
-    } else {
-        (AutoResult::Pass, Vec::new())
-    })
+    let (judged, gone) = car_codex::schema::judge_asks(&asks, document, client, server, features)?;
+    Ok((
+        match judged {
+            Judged::Pass => AutoResult::Pass,
+            Judged::Fail => AutoResult::Fail,
+            Judged::Unknown => AutoResult::Unknown,
+        },
+        gone,
+    ))
 }
 
 /// `judge(document, features)`'s answer: `{Measurement: (AutoResult, gone)}` in CHECKS' order.
@@ -680,8 +426,7 @@ pub type Answer = Vec<(Measurement, (AutoResult, Vec<String>))>;
 /// schema. Pure.
 pub fn judge(document: &Value, features: Option<&str>) -> Py<Answer> {
     let client = offered(document, "ClientRequest")?;
-    let named = |method: &str| client.iter().any(|(seen, _)| seen == method.as_bytes());
-    if client.len() < SANE_COUNT || !SANE_METHODS.iter().all(|method| named(method)) {
+    if !car_codex::schema::whole(&client) {
         return Ok(Vec::new());
     }
     let server = offered(document, "ServerRequest")?;
@@ -1033,28 +778,9 @@ pub fn due(record: Option<&Value>, key: Option<&Value>, now: f64) -> Py<bool> {
     Ok(since >= AT_MOST_EVERY)
 }
 
-/// `_schema_of(folder)`: the schema file the engine wrote, as a dict, or none. A nesting past the interpreter's reach
-/// raises (RecursionError), as the reference's `json.loads` does.
+/// `_schema_of(folder)`: car-codex's (NU11), the same code.
 fn schema_of(folder: &Path) -> Py<Option<Value>> {
-    let path = folder.join(SCHEMA_FILE);
-    let Ok(found) = std::fs::symlink_metadata(&path) else {
-        return Ok(None);
-    };
-    if !found.file_type().is_file() || found.len() > SCHEMA_BYTES {
-        return Ok(None);
-    }
-    let Ok(raw) = car_machine::pyfile::read(&path) else {
-        return Ok(None);
-    };
-    let Ok(text) = std::str::from_utf8(&raw) else {
-        return Ok(None);
-    };
-    match loads(text) {
-        Ok(value @ Value::Object(_)) => Ok(Some(value)),
-        Ok(_) => Ok(None),
-        Err(LoadsError::Recursion) => Err("RecursionError"),
-        Err(_) => Ok(None),
-    }
+    car_codex::schema::schema_of(folder)
 }
 
 /// Bytes as a text-mode pipe decodes them: UTF-8 with replacement, universal newlines.
@@ -1116,6 +842,16 @@ fn hands() -> Option<std::rc::Rc<dyn Hands>> {
     HANDS.with(|hands| hands.borrow().clone())
 }
 
+/// A child's output read to its end on a thread of its own (`communicate`'s reader): what was read before a panic, the
+/// panic caught (D15).
+fn read_out(mut stdout: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = car_machine::caught::catch(|| std::io::Read::read_to_end(&mut stdout, &mut bytes));
+        bytes
+    })
+}
+
 /// `subprocess.run(argv, stdin=DEVNULL, stdout=PIPE or DEVNULL, stderr=DEVNULL, cwd=..., env=..., timeout=60,
 /// creationflags=NO_WINDOW)`: the exit code and what it printed, or none where it could not start or ran out of time.
 fn run_child(
@@ -1130,13 +866,7 @@ fn run_child(
         Stream::Null,
     );
     let mut child = SystemStarter.start_listed(&spawn).ok()?;
-    let reading = child.stdout.take().map(|mut stdout| {
-        std::thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut stdout, &mut bytes);
-            bytes
-        })
-    });
+    let reading = child.stdout.take().map(read_out);
     let until = Instant::now() + Duration::from_secs_f64(CHILD_SECONDS);
     let status = loop {
         match child.try_wait() {
@@ -1297,29 +1027,8 @@ pub fn run_engine(
     })
 }
 
-/// `tempfile.mkdtemp(prefix=prefix)`: a new folder in the temporary folder Python's `gettempdir` names (TMPDIR, TEMP,
-/// TMP, in that order).
-pub fn mkdtemp(prefix: &str) -> std::io::Result<PathBuf> {
-    let root = ["TMPDIR", "TEMP", "TMP"]
-        .iter()
-        .filter_map(std::env::var_os)
-        .find(|value| !value.is_empty() && Path::new(value).is_dir())
-        .map_or_else(std::env::temp_dir, PathBuf::from);
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    loop {
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.subsec_nanos());
-        let count = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let name = format!("{prefix}{:x}{:x}{count:x}", std::process::id(), stamp);
-        let path = root.join(name);
-        match std::fs::create_dir(&path) {
-            Ok(()) => return Ok(path),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(error),
-        }
-    }
-}
+/// `tempfile.mkdtemp(prefix=prefix)`: car-codex's (NU11), the same code.
+pub use car_codex::schema::mkdtemp;
 
 /// `_bare_schema(backend, arguments, scratch)`: whether one form of the schema's command runs at all (Err: what a
 /// test's stand-in raised that `_bare_schema` does not catch).
@@ -1506,7 +1215,11 @@ pub fn run_once(
 ) -> Result<(), String> {
     let mut found = None;
     if let Ok(scratch) = mkdtemp("car-autocheck-") {
-        found = run_engine(world, exe, &scratch).ok().flatten();
+        // `except Exception: found = None` (D15: a panic too), and the scratch folder removed in the `finally`
+        found = car_machine::caught::catch(|| run_engine(world, exe, &scratch))
+            .ok()
+            .and_then(Result::ok)
+            .flatten();
         let _ = std::fs::remove_dir_all(&scratch);
     }
     let Some((version, answer)) = found else {
@@ -1617,7 +1330,8 @@ pub fn tend(world: &World, paths: &car_config::Paths, clock: Clock) -> Result<bo
     write(paths, &attempt).map_err(TendError::Write)?;
     let (world, paths) = (world.clone(), paths.clone());
     let thread = car_machine::stack::try_spawn_deep("codex-auto-resume-autocheck", move || {
-        let _ = run_once(&world, &paths, &exe, &attempt, &clock);
+        // D15: nothing escapes `run_once` in the reference; a panic here ends the thread quietly, the attempt waiting
+        let _ = car_machine::caught::catch(|| run_once(&world, &paths, &exe, &attempt, &clock));
     })
     .map_err(|_| TendError::Write(WriteError::Os))?;
     tended.running.insert(home, thread);
@@ -1640,4 +1354,28 @@ pub fn join(home: &str) {
 /// Forget every installation's last look and run: a new process, for tests and the harness.
 pub fn reset() {
     *TENDED.lock().unwrap_or_else(PoisonError::into_inner) = None;
+}
+
+#[cfg(test)]
+mod tests {
+    /// Two bytes, then a panic, as a reader's own bug would.
+    struct Panicking(bool);
+
+    impl std::io::Read for Panicking {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            if std::mem::replace(&mut self.0, true) {
+                panic!("a reader's bug")
+            }
+            buffer[..2].copy_from_slice(b"ok");
+            Ok(2)
+        }
+    }
+
+    #[test]
+    fn a_reader_that_panics_answers_what_it_had_read() {
+        assert_eq!(
+            super::read_out(Panicking(false)).join().ok(),
+            Some(b"ok".to_vec())
+        );
+    }
 }

@@ -803,6 +803,55 @@ class DowngradeDiff(StoreBase):
                       "alike; another home's queued record, a bad target and a missing state refused alike")
 
 
+# The states v0.6.10's machine knows, asked of its own package.
+_V0610_STATES = r'''
+import json
+from codex_auto_resume import machine
+print(json.dumps(sorted(machine.STATES)))
+'''
+
+
+class DowngradedUnderTheLockDiff(StoreBase):
+    """tests/test_downgrade.py ConvertedStateUnderTheInstallLockTests
+    `test_a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing`, its last check (seat heldfix): what a
+    notification's cancel and a pause leave in a state `-Pick` converted to schema 3 is one v0.6.10's own store opens,
+    every record read. The command lines' routing under the lock is rust/crates/car-bin/tests/twin_downgrade.rs's; here
+    the store calls those commands make through the older watcher's store - the cancel's `thread_of` and
+    `cancel_thread`, the pause's `set_enabled` - run on a state with a record in every state through both stores, the
+    same answers and the same file, and the tag's own reader (test_downgrade._TAGGED_STORE, through tests/released.py)
+    opens car-store's file."""
+
+    def test_what_the_cancel_and_the_pause_leave_v0_6_10_opens(self):
+        from test_downgrade import _TAGGED_STORE
+        seed = self.home("seed")
+        _rich_state(seed, self.reference_profile)
+        theirs, mine = self.home("ref"), self.home("rust")
+        twin(seed / "state.sqlite", theirs, mine)
+        self.both("downgrade", (theirs, mine), label="downgrade to 3", target=3, now=N + 500)
+        known = set(released.run("v0.6.10", _V0610_STATES))
+        with closing(sqlite3.connect(mine / "state.sqlite")) as db:
+            converted = {state for (state,) in db.execute("SELECT state FROM interruptions")}
+        # _rich_state wrote a record in every state the reference knows; converted, each is one v0.6.10 knows.
+        self.assertLessEqual(converted, known, "converted: every record in a state v0.6.10 knows")
+        ops = [op("thread_of", key(0)), op("cancel_thread", THREAD, N + 510), op("set_enabled", False, N + 520),
+               op("version"), op("status_counts"), op("disabled_threads"), op("settings")]
+        self.ops = ops
+        self.both("legacy", (theirs, mine), label="the cancel and the pause, legacy", ops=ops)
+        self.same_files(theirs, mine, "the cancel and the pause")
+        with closing(sqlite3.connect(mine / "state.sqlite")) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 3)
+            expected = dict(db.execute("SELECT interruption_id, state FROM interruptions"))
+        self.assertFalse(list(mine.glob("state.v3-backup-*")), "nothing upgraded")
+        read = released.run("v0.6.10", _TAGGED_STORE, mine, "open")
+        self.assertNotIn("refused", read)
+        self.assertEqual(read["schema"], 3)
+        self.assertEqual(read["records"], expected, "every record, as car-store left it")
+        self.assertIn(THREAD, read["disabled"], "the cancel switched its conversation off")
+        RECORD.append("downgraded under the lock: a rich state converted to 3, the cancel's thread_of + cancel_thread "
+                      "and the pause's set_enabled through LegacyStore alike, the same file; v0.6.10's store opens "
+                      "car-store's, schema 3, all %d records, in %d of its %d states" % (len(expected), len(converted), len(known)))
+
+
 class LegacyDiff(StoreBase):
     def test_older_watchers_states(self):
         fixtures = self.scratch / "fixtures"

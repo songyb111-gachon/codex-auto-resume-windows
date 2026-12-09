@@ -21,6 +21,9 @@ use crate::app::{App, EngineMaker, NotJoined, Start};
 use crate::events::Events;
 use crate::launcher::{Child, LauncherWorld};
 
+mod system;
+use system::*;
+
 /// How an edition's plug is made for a home: `edition.load(paths)` (the standard edition's: [`null`]). The home is
 /// handed in because the reference makes a plug per home (`edition.plug(paths)`, `plug.create(paths)`).
 pub type Factory = fn(&car_config::Paths) -> Guarded;
@@ -28,6 +31,17 @@ pub type Factory = fn(&car_config::Paths) -> Guarded;
 /// The standard edition's factory: NULL whatever the home.
 pub fn null(_paths: &car_config::Paths) -> Guarded {
     Guarded::null()
+}
+
+/// A program's path as v0.6.26 spells the module's path it finds `config.PROJECT_ROOT` from (`Path(__file__).resolve()`,
+/// `os.path.realpath` non-strict: long names for 8.3 ones, links followed, the real letter case), for car-host's project
+/// root: the host's image is its path as it was started, which can be an 8.3 one or another letter case. An empty text
+/// is left as it is.
+pub fn resolved(path: &str) -> String {
+    if path.is_empty() {
+        return String::new();
+    }
+    car_platform::paths::realpath(path)
 }
 
 /// The process's logbook as an edition's code writes to it (`logging.getLogger(LOGGER_NAME).info(line)`): the watcher's
@@ -121,207 +135,6 @@ fn texts(value: &Value) -> Option<Vec<String>> {
             })
             .collect(),
         _ => None,
-    }
-}
-
-/// The real launcher world: this process, its folder, the edition's plug, car-platform's one starter.
-struct SystemLauncher {
-    here: PathBuf,
-    image: PathBuf,
-    project_root: String,
-    plug: Arc<SharedPlug>,
-    events: Arc<Events>,
-    state: Arc<Mutex<Option<String>>>,
-    maker: Option<Box<dyn FnOnce() -> Box<dyn EngineMaker> + Send>>,
-    popup: crate::surface::Popup,
-}
-
-struct Process(car_platform::spawn::Detached);
-
-impl Child for Process {
-    fn pid(&self) -> u32 {
-        self.0.id()
-    }
-    fn wait(&mut self) -> i32 {
-        self.0.wait().unwrap_or(crate::watchloop::EXIT_ERROR)
-    }
-}
-
-fn home_paths(home: &Path, project_root: &str) -> Option<car_config::Paths> {
-    crate::app::paths(Some(&home.to_string_lossy()), project_root).ok()
-}
-
-impl LauncherWorld for SystemLauncher {
-    fn here(&self) -> PathBuf {
-        self.here.clone()
-    }
-    fn pid(&self) -> u32 {
-        std::process::id()
-    }
-    fn env(&self, name: &str) -> Option<String> {
-        std::env::var(name).ok()
-    }
-    fn take_env(&mut self, name: &str) -> Option<String> {
-        // `os.environ.pop(name)`: car-platform's start module removes it, so no child of this process sees it.
-        car_platform::spawn::take_from_environment(name)
-    }
-    /// Ended early by the host's stop (REVRACE F1): the launcher then starts no watcher.
-    fn sleep(&mut self, seconds: f64) {
-        self.events.sleep_unless_stopped(seconds);
-    }
-    fn stop_asked(&mut self) -> bool {
-        self.events.stop_asked()
-    }
-    fn monotonic(&mut self) -> f64 {
-        crate::clock::monotonic()
-    }
-    fn stamp(&self) -> String {
-        use car_machine::localclock::LocalClock;
-        match car_platform::localclock::Crt.localtime(crate::clock::wall().floor()) {
-            Ok(tm) => format!(
-                "[{:04}-{:02}-{:02} {:02}:{:02}:{:02}] ",
-                tm.year, tm.mon, tm.mday, tm.hour, tm.min, tm.sec
-            ),
-            Err(_) => "[0000-00-00 00:00:00] ".into(),
-        }
-    }
-    /// The alpha's reading of `_usable`: a copy that carries the host (`app\bin\CodexAutoResume.exe`).
-    fn usable(&self, root: &Path) -> bool {
-        root.join("bin").join("CodexAutoResume.exe").is_file()
-    }
-    fn codex_home(&self) -> PathBuf {
-        // watcher_launcher.codex_home(): `Path(value).expanduser()` raises RuntimeError for a `~` it cannot expand,
-        // `os.environ.get("USERPROFILE") or str(Path.home())` where there is no profile.
-        match std::env::var("CODEX_HOME")
-            .ok()
-            .filter(|found| !found.is_empty())
-        {
-            Some(found) => PathBuf::from(
-                car_machine::winpath::expanduser(&found, &|name: &str| std::env::var(name).ok())
-                    .unwrap_or_else(|_| car_platform::paths::raise_no_home()),
-            ),
-            None => PathBuf::from(
-                std::env::var("USERPROFILE")
-                    .ok()
-                    .filter(|found| !found.is_empty())
-                    .unwrap_or_else(car_platform::paths::path_home),
-            )
-            .join(".codex"),
-        }
-    }
-    fn supervise(&mut self, home: &Path, facts: &Value) -> Option<String> {
-        match self
-            .plug
-            .for_home(home, &self.project_root)
-            .supervise(facts)
-        {
-            car_policy::plug::Answer::Is(word) => Some(word.as_str().to_owned()),
-            car_policy::plug::Answer::Defer => None,
-        }
-    }
-    fn plug_is_null(&mut self, home: &Path) -> bool {
-        self.plug.for_home(home, &self.project_root).is_null()
-    }
-    fn supervise_held(&mut self, home: &Path) -> Value {
-        self.plug
-            .for_home(home, &self.project_root)
-            .supervise_held()
-    }
-    fn ended_cleanly(&mut self, home: &Path) -> Option<bool> {
-        let paths = home_paths(home, &self.project_root)?;
-        let state = Path::new(&paths.state_dir);
-        if !state.join("state.sqlite").is_file() {
-            return None;
-        }
-        let mut options = car_store::Options::new(Arc::new(crate::app::Probe));
-        options.check = false;
-        let mut store = car_store::Store::open_with(state, options).ok()?;
-        let status = store.watcher_status().ok().flatten();
-        store.close();
-        match status.and_then(|row| row.get("end_mark").cloned()) {
-            Some(Value::Str(mark)) if matches!(mark.as_str(), Some("clean" | "memory_guard")) => {
-                Some(true)
-            }
-            Some(Value::Str(mark)) if mark.as_str() == Some("running") => Some(false),
-            _ => None,
-        }
-    }
-    fn probe_available(&mut self, home: &Path) -> bool {
-        home_paths(home, &self.project_root).is_some()
-    }
-    fn watcher_running(&mut self, home: &Path) -> Option<bool> {
-        App::watcher_running(&home_paths(home, &self.project_root)?.state_dir)
-    }
-    fn run_watcher(&mut self, home: &Path, command: &[String]) -> i32 {
-        if command != ["run"] {
-            // The host runs the watcher; every other command is the console core's (`codex-auto-resume.exe`).
-            return crate::watchloop::EXIT_ERROR;
-        }
-        let Some(paths) = home_paths(home, &self.project_root) else {
-            return crate::watchloop::EXIT_ERROR;
-        };
-        *self.state.lock().unwrap_or_else(PoisonError::into_inner) = Some(paths.state_dir.clone());
-        let host = Arc::new(car_control::host::SystemHost::new(&self.project_root));
-        let codex_home = car_control::host::Host::codex_home(&*host);
-        let maker = self.maker.take().map_or_else(
-            || Box::new(NotJoined) as Box<dyn EngineMaker>,
-            |make| make(),
-        );
-        let plug = self.plug.get(&paths);
-        let mut app = App::new(Start {
-            paths,
-            project_root: self.project_root.clone(),
-            codex_home,
-            plug,
-            host,
-            events: Arc::clone(&self.events),
-            maker,
-            popup: Arc::clone(&self.popup),
-        });
-        let mut state = crate::watchloop::Loop::new();
-        crate::watchloop::run(&mut app, &mut state, false, None)
-    }
-    fn child_program(&self) -> Option<PathBuf> {
-        self.image.is_file().then(|| self.image.clone())
-    }
-    fn start_child(&mut self, arguments: &[String]) -> Result<Box<dyn Child>, String> {
-        let spawn = car_platform::spawn::Spawn::new(arguments.iter().cloned()).with_streams(
-            car_platform::spawn::Stream::Null,
-            car_platform::spawn::Stream::Null,
-            car_platform::spawn::Stream::Null,
-        );
-        car_platform::spawn::SystemStarter
-            .start_detached(&spawn, cfg!(test))
-            .map(|child| Box::new(Process(child)) as Box<dyn Child>)
-            .map_err(|error| python_os_error(&error))
-    }
-    fn relaunch(&mut self, arguments: &[String]) -> Result<(), String> {
-        let mut env: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os().collect();
-        env.push((crate::launcher::RELAUNCH_MARK.into(), "1".into()));
-        let spawn = car_platform::spawn::Spawn::new(arguments.iter().cloned())
-            .with_env(env)
-            .with_flags(
-                car_platform::spawn::DETACHED_PROCESS
-                    | car_platform::spawn::CREATE_NEW_PROCESS_GROUP,
-            )
-            .with_streams(
-                car_platform::spawn::Stream::Null,
-                car_platform::spawn::Stream::Null,
-                car_platform::spawn::Stream::Null,
-            );
-        car_platform::spawn::SystemStarter
-            .start_detached(&spawn, cfg!(test))
-            .map(|_| ())
-            .map_err(|error| python_os_error(&error))
-    }
-}
-
-/// `"%s" % exc` of the OSError `subprocess.Popen` raises (the launcher's "could not start ...: %s", REVIEW-std N3):
-/// `[WinError N] <Windows' message>`, never the Display of [`car_platform::spawn::SpawnError`].
-fn python_os_error(error: &car_platform::spawn::SpawnError) -> String {
-    match error {
-        car_platform::spawn::SpawnError::Os(error) => car_control::host::os_error_text(error),
-        other => other.to_string(),
     }
 }
 
@@ -462,10 +275,17 @@ impl Watcher {
                 // The stack's `stop`: what it never took ends as the toast, off this thread (`_complete(notice, False)`).
                 let waiting = self.events.detach_cards();
                 if !waiting.is_empty() {
+                    let paths = self.paths();
                     car_machine::stack::spawn_deep(move || {
-                        for notice in waiting {
-                            crate::notices::complete(&notice, &Value::Bool(false));
-                        }
+                        complete_untaken(
+                            waiting,
+                            |notice| crate::notices::complete(notice, &Value::Bool(false)),
+                            |line| {
+                                if let Some(paths) = &paths {
+                                    log_line(paths, line);
+                                }
+                            },
+                        );
                     });
                 }
                 answer(true)
@@ -649,9 +469,7 @@ impl Watcher {
     /// One line in the watcher's log, where it runs.
     fn log(&self, line: &str) {
         if let Some(paths) = self.paths() {
-            let log = car_config::logbook::Logbook::open(&paths.log_file, "", &[])
-                .with_rename(car_platform::files::rename);
-            log.info(line, &crate::clock::LogClock::here());
+            log_line(&paths, line);
         }
     }
 
@@ -736,10 +554,56 @@ impl Watcher {
     }
 }
 
+/// One line in the log of the watcher at `paths`.
+fn log_line(paths: &car_config::Paths, line: &str) {
+    let log = car_config::logbook::Logbook::open(&paths.log_file, "", &[])
+        .with_rename(car_platform::files::rename);
+    log.info(line, &crate::clock::LogClock::here());
+}
+
+/// The card stack's `_complete(notice, False)` for each notice it never took, each through its `_quietly`
+/// (`ui/card/stack.py:259`, D15): a panic costs that notice alone and is the line the reference wrote for it.
+fn complete_untaken<T>(waiting: Vec<T>, complete: impl Fn(&T) -> bool, log: impl Fn(&str)) {
+    for notice in waiting {
+        if let Err(failed) = crate::fail::guarded(|| Ok(complete(&notice))) {
+            crate::fail::quietly(|| {
+                log(&format!(
+                    "notification card callback failed ({})",
+                    failed.class
+                ))
+            });
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use car_policy::plug::{HookFailed, Plug};
+
+    /// D15: a notice the card stack never took whose completion panics costs that notice alone - said as the stack's
+    /// `_quietly` said it - and the notices after it are still completed.
+    #[test]
+    fn a_panic_completing_one_untaken_notice_costs_that_notice_alone() {
+        let completed: Mutex<Vec<&str>> = Mutex::new(Vec::new());
+        let lines: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        complete_untaken(
+            vec!["first", "second", "third"],
+            |notice| {
+                if *notice == "first" {
+                    panic!("KeyError: 'id'");
+                }
+                completed.lock().unwrap().push(notice);
+                true
+            },
+            |line| lines.lock().unwrap().push(line.to_owned()),
+        );
+        assert_eq!(*completed.lock().unwrap(), ["second", "third"]);
+        assert_eq!(
+            *lines.lock().unwrap(),
+            ["notification card callback failed (KeyError)"]
+        );
+    }
     use std::sync::atomic::{AtomicI64, Ordering};
 
     /// A plug with state of its own: each `supervise_held` answers how many times this one plug object was asked.

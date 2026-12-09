@@ -1,4 +1,4 @@
-"""S7.2d's ledger of the advanced tests (P7-DESIGN 3.1, the owner's Q3 (c)): every `advanced/tests/test_*.py` of the
+"""S7.2d's ledger of the advanced tests (P7-DESIGN 3.1, the maintainer's Q3 (c)): every `advanced/tests/test_*.py` of the
 reference tag that imports one of S7.2d's modules (engine/usage, usagestop, resetmessage, resetwatch, credits, earlyreset,
 wrapwords, continued, capacity), what holds its subject now and what it still waits for to run unedited on Rust.
 

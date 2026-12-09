@@ -162,7 +162,7 @@ namespace CodexAutoResume
         /// v0.6.4 pinned the button to the bottom RIGHT, beside the last lines where they left room (SoftPin); the
         /// person found the first screen better with v0.6.2's buttons at the left, where the eye comes down the card
         /// and finds them - and a button under the content never makes a name wrap for its sake.
-        /// v0.6.24-beta.2 (the owner, 2026-11-17, the design canvas's row 17, option C): Start watcher in the Right now card,
+        /// v0.6.24-beta.2 (the maintainer, 2026-11-17, the design canvas's row 17, option C): Start watcher in the Right now card,
         /// in Pause recovery's place - its cell, its corner, its gap - shown while the watcher is off and Pause is not: the
         /// two never stand together (ShowWatcherAction). A table lays out only what is shown, so the one cell holds either.
         private void PlaceStartButton(TableLayoutPanel card)
@@ -533,7 +533,7 @@ namespace CodexAutoResume
             list.KeyUp += delegate(object sender, KeyEventArgs e) { if (e.KeyCode == Keys.Space) resumeFeel.Held(null); };
             list.LostFocus += delegate { resumeFeel.Held(null); };
             // v0.6.11: the row's own menu - postpone it, let a held one continue, how its conversation
-            // resumes - on a right click, Shift+F10 or the menu key, and (v0.6.19, the owner's word of 2026-10-23) a
+            // resumes - on a right click, Shift+F10 or the menu key, and (v0.6.19, the maintainer's word of 2026-10-23) a
             // double left-click on a row. Nothing on the page moves for it, and each item acts on the row the menu was
             // opened on, whatever the list does while it is open.
             pendingMenu = new SoftMenu();

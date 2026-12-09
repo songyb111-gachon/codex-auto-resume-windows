@@ -7,6 +7,10 @@
 //! test binary in its `parent` role - it launches the watcher through `SystemHost::launch` and ends at once - and the
 //! watcher is the same binary in its `watcher` role, which stays a few seconds. The caller's read must end when the
 //! parent ends: a watcher that inherited the parent's output pipe would hold it open until the watcher ends.
+//!
+//! Like car-platform's `tests/inherit.rs` and `tests/waits.rs`, these start a real program (this test binary) on
+//! purpose, so they run without `CAR_NO_REAL_LAUNCH`: where it is set the launch guard refuses the parent's start and
+//! they are skipped, saying so.
 
 use std::io::Read;
 use std::process::{Command, Stdio};
@@ -83,8 +87,21 @@ fn role() {
 
 const PROGRESS_LINES: &str = "CODEX_AUTO_RESUME_PROGRESS_LINES";
 
+fn launch_guarded() -> bool {
+    if std::env::var_os("CAR_NO_REAL_LAUNCH").is_some_and(|value| !value.is_empty()) {
+        eprintln!(
+            "skipped: CAR_NO_REAL_LAUNCH is set (this test starts a program on purpose, as car-platform's tests/inherit.rs)"
+        );
+        return true;
+    }
+    false
+}
+
 #[test]
 fn setups_launch_leaves_the_progress_lines_request_behind_and_hands_on_the_rest() {
+    if launch_guarded() {
+        return;
+    }
     let report =
         std::env::temp_dir().join(format!("car-launch-without-{}.txt", std::process::id()));
     let _ = std::fs::remove_file(&report);
@@ -111,6 +128,9 @@ fn setups_launch_leaves_the_progress_lines_request_behind_and_hands_on_the_rest(
 
 #[test]
 fn the_watcher_launch_leaves_its_callers_pipe_to_close_with_the_caller() {
+    if launch_guarded() {
+        return;
+    }
     let started = Instant::now();
     let mut parent = Command::new(me())
         .args(&role_argv()[1..])

@@ -1,4 +1,4 @@
-"""The pure rules forwarded by proxy2 (owner Q3 (c), completion part 1): module functions of the advanced package whose
+"""The pure rules forwarded by proxy2 (maintainer Q3 (c), completion part 1): module functions of the advanced package whose
 answers car-adv decides, reached through advserve's `op` (advprobe's families, compiled into it): `arming.standing`,
 `arming.warnings_for`, `registry.offered`, `registry.problems`. Each has the reference's signature; its arguments are
 handed as advprobe's diffs hand them (diffs_advpolicy_pure.py), its answer given back its Python shape.

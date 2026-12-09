@@ -72,7 +72,7 @@ def skip_if_generated() -> None:
 
 def skip_unless_korean_sources() -> None:
     """For a test that reads the Korean sources themselves: dev has them, and main - English
-    only since the owner asked for a front page in one language - does not. A tree holding some
+    only since the maintainer asked for a front page in one language - does not. A tree holding some
     and not others fails in `languages.english_only()` instead of skipping."""
     skip_if_generated()
     if languages.english_only():

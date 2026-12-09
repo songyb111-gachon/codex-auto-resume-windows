@@ -5,11 +5,11 @@ Codex gives some accounts reset credits: one spent resets a usage window that is
 spend one in Codex's /usage. The standard edition never spends one and never reads how many there are
 (B3, B4, B10). With this on, a person picks an occasion in the Dashboard - "the next 5-hour limit", "the
 3rd from now", "the weekly limit" - and when that window fills (engine/resetwatch.py), and only while a
-recovery waits for usage (the owner's rule), the watcher's errand at P8 spends one:
+recovery waits for usage (the maintainer's rule), the watcher's errand at P8 spends one:
 
 1. a fresh, detailed usage read: the window it waited for still open and full, or the rule lapses;
 2. how many credits there are, and when the soonest expires, both readable - or it asks the person, and
-   spends nothing (the owner's rule); none left, and it is done;
+   spends nothing (the maintainer's rule); none left, and it is done;
 3. two spent in a day and seven in a week at most, and never two for one filling of a window;
 4. on its own only where MR passed for the Codex in force and the person did not choose Ask me first -
    otherwise the Dashboard's Use a reset credit now spends it, at a click (control/resets.py), and that
@@ -69,7 +69,7 @@ OUTCOME_CODES = {SpendOutcome.RESET: "spent", SpendOutcome.ALREADY_REDEEMED: "sp
 
 
 def awaits_usage(view) -> bool:
-    """Whether a recovery waits for usage now: a usage-limit record of core's that waits (the owner's
+    """Whether a recovery waits for usage now: a usage-limit record of core's that waits (the maintainer's
     rule: a credit is spent only for one)."""
     try:
         rows = view.records_in(machine.WAITING)

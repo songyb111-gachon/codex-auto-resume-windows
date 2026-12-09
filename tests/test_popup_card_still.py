@@ -1,6 +1,6 @@
-"""v0.6.24 (O14 amended by the owner, 2026-11-15): the popup is its card - drawn alone, and its still.
+"""v0.6.24 (O14 amended by the maintainer, 2026-11-15): the popup is its card - drawn alone, and its still.
 
-The owner looked at the tray popup - a grey window holding one big card - and said the grey part outside the card should
+The maintainer looked at the tray popup - a grey window holding one big card - and said the grey part outside the card should
 go. The popup's window is now the card itself (ui/popup/layers.py), so its renderer draws the card ALONE (`Renderer.lone`):
 transparent round it, premultiplied, no lift of its own - the card's shadow lies on the desktop in a window of its own,
 from the notification card's rule (`float_shadows`). `card_still` is the same two pictures over nothing, offscreen, for
@@ -150,7 +150,7 @@ class StillTests(_Drawn):
                                  () if contrast else notice_card.float_shadows("dark", design))
 
     def test_its_shadow_only_ever_darkens_a_dark_taskbar_as_a_light_desktop(self):
-        """No pale halo (the owner, 2026-11-01/02, test_tray_menu_no_glow: light's pale blue-grey shadow shone round the
+        """No pale halo (the maintainer, 2026-11-01/02, test_tray_menu_no_glow: light's pale blue-grey shadow shone round the
         icon's menu on a dark taskbar). The popup floats just above the taskbar, so every pixel of its shadow, laid over
         Windows 11's dark taskbar, a light desktop and white, leaves each channel no lighter than it was - and even over
         black, no lighter than the near-black ink every float shadow is drawn in (light's included)."""

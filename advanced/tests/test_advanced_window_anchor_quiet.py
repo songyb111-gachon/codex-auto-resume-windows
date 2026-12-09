@@ -1,4 +1,4 @@
-"""The window anchor's request starts none of the person's own programs (v0.6.24, the owner's choice of 2026-11-15): right
+"""The window anchor's request starts none of the person's own programs (v0.6.24, the maintainer's choice of 2026-11-15): right
 after `exec`, `-c notify=[] --disable hooks --disable plugins --disable apps` and - where the Codex home's config.toml
 declares MCP servers - ONE `-c mcp_servers={"<name>"={enabled=false},...}`, as MANCHOR measured it again on codex-cli
 0.167.0-alpha.4.1 (plans/v0624-measure-2-result.md, T1-T3). Where Codex refuses that switch before any thread starts, the

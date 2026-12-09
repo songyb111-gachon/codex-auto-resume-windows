@@ -151,7 +151,7 @@ class SliceTests(unittest.TestCase):
         # SoftMenu and its renderer, a Pending row's own menu in the window's colours. 60 since stage 2c: SoftTip,
         # a line's whole text in the window's colours, and TextScale, Windows' text size, beside Theme. 61 with
         # Typeface beside it: which face a language is set in (win/typeface.py's rule). 62 with VersionLabel: the edition
-        # after the version as quiet secondary text (the owner's decision of 2026-10-02). 70 since v0.6.16: the installer
+        # after the version as quiet secondary text (the maintainer's decision of 2026-10-02). 70 since v0.6.16: the installer
         # window - InstallerFlow, InstallerProgress, InstallerWords, InstallerLanguages, InstallerWindow, InstallerSheet
         # and InstallerBar - and SettingsRemove, the uninstall's start of it. 71 with InstallerNotes, what is new in the
         # version an update goes to; 72 with InstallerClock, the update's time limit less the Notes page's wait. 73 since
@@ -170,14 +170,14 @@ class SliceTests(unittest.TestCase):
         # 109 with the window's own outer corner (gui/SoftWindowShape.cs): WindowShape and WindowCorner.
         # 110 with GripThrough, a control giving that corner's resize band to the window (gui/SoftChrome.cs).
         # 111 with VersionPill (v0.6.24-beta.2), the version's raised pill at the end of the page tabs (gui/SoftList.cs).
-        # 112 with FocusCues (the owner, 2026-11-16): focus rings for the keyboard only, the mouse hiding them (gui/SoftChrome.cs).
-        # 113 with DialogVeil (the owner, 2026-11-16): the veil over a dialog's owner while it is open (gui/SoftChrome.cs).
-        # 116 with the special eggs at the sixth press on the version (v0.6.24-beta.2, the owner, 2026-11-16): EggPick, which
+        # 112 with FocusCues (the maintainer, 2026-11-16): focus rings for the keyboard only, the mouse hiding them (gui/SoftChrome.cs).
+        # 113 with DialogVeil (the maintainer, 2026-11-16): the veil over a dialog's owner while it is open (gui/SoftChrome.cs).
+        # 116 with the special eggs at the sixth press on the version (v0.6.24-beta.2, the maintainer, 2026-11-16): EggPick, which
         # one, ConfettiBurst, the confetti's pieces, and ConfettiLayer, the window they fall in (gui/SoftEggs.cs).
-        # 118 with the setup window's filled pages (v0.6.24-beta.3, the owner's option A): StepMark, the mark beside a
+        # 118 with the setup window's filled pages (v0.6.24-beta.3, the maintainer's option A): StepMark, the mark beside a
         # numbered point or a listed step, and InstallerRule, the hairline under each row of what is installed
         # (gui/InstallerWindow.cs).
-        # 121 with the special days' eggs on the version (v0.6.24, the owner, 2026-11-18): IEggPainting, what the confetti's
+        # 121 with the special days' eggs on the version (v0.6.24, the maintainer, 2026-11-18): IEggPainting, what the confetti's
         # layer draws, DayEgg, a special day's own egg at the sixth press, and PillHint, the pill's hint (gui/SoftEggs.cs).
         # 122 with DayGround (v0.6.24, W2): the window's ground on a special day, tinted, with the day's specks (gui/SoftDays.cs).
         # 123 with StartMarks (the v0.6.24 final, L3): the start's steps to the first frame, written only when CODEX_AR_START_MARKS

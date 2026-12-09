@@ -1,4 +1,4 @@
-"""The forwarders of S7.3a (owner Q3 (c)): `surfaces.answer` and the surface parts the advanced tests call by name, as
+"""The forwarders of S7.3a (maintainer Q3 (c)): `surfaces.answer` and the surface parts the advanced tests call by name, as
 car-adv's (`car_adv::surfaces`) over the pipe, for a runtime that is car-adv's (runtime.Runtime, S7.2a3's). A runtime
 of any other kind - a test's own stand-in - is handed to the reference's own function (`__advproxy_reference__`), as is
 a call that names a store or a source of the test's own (`rows(runtime, store=..., source=...)`): those are Python

@@ -18,7 +18,7 @@
 // sign-in kept outside a file (nothing can be switched), Codex signed out here (sign in to Codex, or add an account), or
 // Codex's settings unreadable (the reachability audit's R4: it said "outside a file" for every one of them).
 //
-// The usage meters (v0.6.22 final, the owner's mock of 2026-11-08): under each row two grooves, "5-hour" and "7-day", each
+// The usage meters (v0.6.22 final, the maintainer's mock of 2026-11-08): under each row two grooves, "5-hour" and "7-day", each
 // with the share LEFT inside it and "<N>% left · in <time>" after it (v0.6.24 final) - the bar in the accent, in the warning
 // colour at 10 per cent left or less (90 used, as before), the groove empty and "not read yet" where no reading was made
 // (AdvancedMeter.cs); the account signed in says "in
@@ -28,7 +28,7 @@
 // card read again every AccountsPollMilliseconds while it reads ("Reading usage... 1 of 3") - and says, once used, when it
 // can be used again: at most once every ten minutes. It sends nothing and switches nothing.
 //
-// Switch to this account (v0.6.22 final, the owner's 2026-11-08): on each saved account's row but the one in use, and only
+// Switch to this account (v0.6.22 final, the maintainer's 2026-11-08): on each saved account's row but the one in use, and only
 // where its state is usable (ready, or at its limit - never needs a new sign-in or cannot be opened) and Codex keeps its
 // sign-in in a file here, a button under the row's meters. It asks first, Cancel the default as Save does: the Codex app
 // closes, anything not yet sent in its window may be lost, the account in use is saved back first, and Codex starts again
@@ -36,7 +36,7 @@
 // read again every AccountsPollMilliseconds while it runs ("Switching to ...") and says once how it ended - switched, not
 // started again, not finished and undone, not finished and to be put back, or nothing switched - and a refusal says why.
 //
-// The same saved accounts under both account capabilities (the owner, 2026-11-08): this card stands in account_auto_switch's
+// The same saved accounts under both account capabilities (the maintainer, 2026-11-08): this card stands in account_auto_switch's
 // column and in account_switch's, one implementation drawn wherever the open column is one of them - the rows, Read usage,
 // Add an account..., Save the account in use, Delete, Delete all and Switch to this account. Add, Save and Read usage while
 // the open capability is on or watched; Delete, Delete all and Switch to this account wherever the card shows.
@@ -219,6 +219,29 @@ namespace CodexAutoResume
             return null;
         }
 
+        // Seat acctmask (#74): Show full email addresses, account_auto_switch's switch (registry SWITCH: 1 on, 2 off).
+        private const string FullEmailKey = "full_email";
+
+        /// A capability's choices less Show full email addresses where no saved account is kept: with none there is no
+        /// address it could show (hide what cannot work).
+        private List<object> WithoutAccountsChoice(List<object> options)
+        {
+            if (options == null || AccountsKept()) return options;
+            return options.FindAll(entry => Str(entry as Dictionary<string, object>, "key") != FullEmailKey);
+        }
+
+        /// Under Show full email addresses, the line that says what it reaches: this PC's Dashboard alone.
+        private void BuildFullEmailNote(List<object> options, TableLayoutPanel card)
+        {
+            foreach (object entry in options ?? new List<object>())
+            {
+                if (Str(entry as Dictionary<string, object>, "key") != FullEmailKey) continue;
+                card.Controls.Add(HelpText(Word("page.option.full_email_note",
+                    "Only this PC's Dashboard shows them. Reports and logs keep them masked.")));
+                return;
+            }
+        }
+
         /// Whether any saved account is kept, by advanced-accounts' last answer.
         private bool AccountsKept()
         {
@@ -227,7 +250,7 @@ namespace CodexAutoResume
         }
 
         /// Whether the open column shows the card: either account capability's while it is on or watched, or off with
-        /// accounts kept - one store of saved accounts under both (the owner, 2026-11-08).
+        /// accounts kept - one store of saved accounts under both (the maintainer, 2026-11-08).
         private bool AccountsHere(Dictionary<string, object> item)
         {
             if (advancedAccounts == null) return false;

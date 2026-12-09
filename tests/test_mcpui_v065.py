@@ -92,7 +92,7 @@ LANGS = choices("interface_language")
 # concatenated in compile order, whichever files `gui/window.sources` names them in.
 CONTROLS = guiscan.controls()
 # How many rows a list shows before it scrolls (SoftCombo's MaxDropDownItems), and how long letters typed
-# one after another make one search (SoftCombo.TypeAhead). About ten since v0.6.11, the owner's number
+# one after another make one search (SoftCombo.TypeAhead). About ten since v0.6.11, the maintainer's number
 # for the language pickers, whose seventeen choices scroll.
 ROWS = 10
 TYPING_MS = 1000
@@ -821,7 +821,7 @@ class OneListTests(unittest.TestCase):
         self.assertEqual(declared(".combo-scroll", "max-height"),
                          "calc(2 * var(--space-xs) + %d * var(--combo-pill) + %d * var(--space-xs))" % (ROWS, ROWS - 1))
         # The language pickers - System first, then every offered language named in itself - are longer
-        # than that, and scroll (the owner, v0.6.11); so is the Continuation language, Same as the
+        # than that, and scroll (the maintainer, v0.6.11); so is the Continuation language, Same as the
         # interface first.
         self.assertEqual(len(LANGS), 1 + len(l10n.OFFERED))
         self.assertEqual(LANGS[0], "system")
@@ -934,7 +934,7 @@ class MotionStyleTests(unittest.TestCase):
                         self.assertRegex(value, r"^glow-(dot|spread|arc) var\(--glow-[a-z]+-ms\) linear "
                                                 r"var\(--light-delay\) (infinite|1)$")
                     continue
-                # And a special day's scene (v0.6.23, the owner's mock): its loops are the mock's, on their own timings.
+                # And a special day's scene (v0.6.23, the maintainer's mock): its loops are the mock's, on their own timings.
                 if value.startswith(("day-fall ", "day-twinkle ", "day-breathe ", "day-drift ", "day-sway ", "day-flame ")):
                     with self.subTest(selectors=selectors, prop=prop):
                         self.assertRegex(value, r"^day-[a-z]+ var\(--d\) (linear|ease-in-out)( var\(--w\))? infinite( alternate)?$")

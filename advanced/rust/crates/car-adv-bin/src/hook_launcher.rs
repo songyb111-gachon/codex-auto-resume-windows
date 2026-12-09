@@ -65,13 +65,13 @@ pub fn installed(home: &str) -> bool {
     car_bin::launcher::core_of(home).is_file() && Path::new(home).join("app").join("src").is_dir()
 }
 
-/// The child as it is started: three piped streams, no window, the installation's folder, the program in quotes, and
-/// every inheritable handle of this launcher handed down, as gui/HookLauncher.cs's `Process.Start` started it (.NET's
-/// `bInheritHandles` TRUE with no list; seat spawnfix2).
+/// The child as it is started: three piped streams, no window, the installation's folder, the program in quotes, as
+/// gui/HookLauncher.cs's `Process.Start` started it - but with only its own three pipes handed down, where .NET handed
+/// it every inheritable handle of this launcher (`bInheritHandles` TRUE with no list), Codex's pipes among them
+/// (AUDIT-LEFT W5, row 438: an intended difference from v0.6.26).
 pub fn spawn_for(argv: Vec<String>, cwd: &str) -> Spawn {
     Spawn::new(argv)
         .with_program_quoted()
-        .with_every_handle_inherited()
         .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
         .with_cwd(PathBuf::from(cwd))
 }
@@ -92,6 +92,12 @@ fn pump(from: &mut dyn Read, to: &mut dyn Write) {
             }
         }
     }
+}
+
+/// One relay thread's [`pump`], a panic in it caught (D15): that relay ends where it was, as one whose read or write
+/// failed does; the launcher goes on to its answer (0 whatever happened, the guarded path's).
+fn pumped(from: &mut dyn Read, to: &mut dyn Write) {
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pump(from, to)));
 }
 
 /// `Thread.Join(wait)`: waits for the thread to end, or for `wait`, whichever is first; never more.
@@ -129,17 +135,17 @@ pub fn answer(spawn: &Spawn, input: Box<dyn Read + Send>, bound: Duration) -> Op
     let kept = Kept::default();
     let output = child.stdout.take().map(|mut from| {
         let mut to = kept.clone();
-        std::thread::spawn(move || pump(&mut from, &mut to))
+        std::thread::spawn(move || pumped(&mut from, &mut to))
     });
     let errors = child
         .stderr
         .take()
-        .map(|mut from| std::thread::spawn(move || pump(&mut from, &mut std::io::sink())));
+        .map(|mut from| std::thread::spawn(move || pumped(&mut from, &mut std::io::sink())));
     if let Some(mut to) = child.stdin.take() {
         let mut input = input;
         // A thread of its own, never joined: an input that never ends must not keep the launcher past its bound.
         std::thread::spawn(move || {
-            pump(&mut input, &mut to);
+            pumped(&mut input, &mut to);
             drop(to);
         });
     }
@@ -364,9 +370,9 @@ mod tests {
         assert_eq!(answer(&spawn, given(b""), BOUND), None);
     }
 
-    // Seat spawnfix2 (THE PORT RULE; the review of seat spawnfix, MINOR 1): gui/HookLauncher.cs's `Process.Start`
-    // handed the core every inheritable handle of the launcher (`bInheritHandles` TRUE, no list), so the relay's start
-    // does too; Popen's start of the same program holds nothing of it. The child is this test binary in its marker role.
+    // AUDIT-LEFT W5 (row 438): gui/HookLauncher.cs's `Process.Start` handed the core every inheritable handle of the
+    // launcher (`bInheritHandles` TRUE, no list), Codex's pipes among them; the relay's start now hands it only its own
+    // three pipes, as Popen's start of the same program does. The child is this test binary in its marker role.
     const MARK: &str = "\u{1}car-hook-relay\u{1}";
 
     fn argument(name: &str) -> Option<String> {
@@ -403,7 +409,7 @@ mod tests {
     }
 
     #[test]
-    fn the_relay_hands_the_core_every_inheritable_handle_as_process_start_did() {
+    fn the_relay_hands_the_core_nothing_of_the_launchers() {
         use car_platform::spawn::marker::Marker;
         let marker = Marker::new().unwrap();
         let mut argv: Vec<String> = vec![
@@ -419,14 +425,37 @@ mod tests {
             format!("car-marker={}", marker.value()),
         ];
         let relay = spawn_for(argv.clone(), &std::env::temp_dir().to_string_lossy());
-        assert!(relay.every_handle_inherited());
-        assert_eq!(marker_said(&relay), "inherited");
-        assert!(marker.is_set(), "the core set the launcher's marker");
+        assert!(!relay.every_handle_inherited());
+        assert_eq!(marker_said(&relay), "not inherited");
+        assert!(!marker.is_set(), "the core set the launcher's marker");
 
         let marker = Marker::new().unwrap();
         *argv.last_mut().unwrap() = format!("car-marker={}", marker.value());
         let popen = Spawn::new(argv).with_streams(Stream::Piped, Stream::Piped, Stream::Piped);
         assert_eq!(marker_said(&popen), "not inherited");
         assert!(!marker.is_set());
+    }
+
+    /// A pipe whose read panics, as a relay's own bug would.
+    struct Panicking;
+
+    impl Read for Panicking {
+        fn read(&mut self, _buffer: &mut [u8]) -> std::io::Result<usize> {
+            panic!("a relay's bug")
+        }
+    }
+
+    #[test]
+    fn a_relay_that_panics_ends_its_own_thread_only() {
+        let mut kept = Vec::new();
+        pumped(&mut Panicking, &mut kept);
+        assert!(kept.is_empty());
+        // the launcher still answers with a handler whose input relay panicked
+        let ran = answer(
+            &cmd(&["echo", "ok"]),
+            Box::new(Panicking),
+            Duration::from_secs(20),
+        );
+        assert_eq!(ran.as_deref().map(<[u8]>::trim_ascii), Some(&b"ok"[..]));
     }
 }

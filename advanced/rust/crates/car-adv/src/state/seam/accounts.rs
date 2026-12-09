@@ -9,6 +9,7 @@
 //! access list, `codex::authfile::sweep` and `codex::swap::unwind` over the live world; [`live_profiles`] the saved
 //! accounts of one product home with it. The diffs hand a stand-in seal instead (S7.1a's, never a real blob).
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use car_machine::json::{Str, Value};
@@ -142,6 +143,22 @@ pub fn write_atomic(host: &dyn Host, path: &Path, data: &[u8]) -> Result<(), Fai
 /// `account.mask(email)`: the address as the card shows it, or None for anything that is not one - by code points,
 /// so half a surrogate pair is kept as Python keeps it.
 pub fn mask(email: &Value) -> Option<Str> {
+    let (local, domain) = parts(email)?;
+    Str::from_code_points(render(&local, &domain, Reveal::MASK))
+}
+
+/// Seat acctmask (#74): the whole address, white space around it gone, where [`mask`] would show one - what Show full
+/// email addresses puts in the Dashboard; None where `mask` gives None.
+pub fn address(email: &Value) -> Option<Str> {
+    let (mut local, domain) = parts(email)?;
+    local.push(u32::from(b'@'));
+    local.extend(domain);
+    Str::from_code_points(local)
+}
+
+/// An address as [`mask`] reads it: the part before @ and the domain, as code points, the white space around them
+/// gone; None for anything that is not an address.
+fn parts(email: &Value) -> Option<(Vec<u32>, Vec<u32>)> {
     let Value::Str(text) = email else {
         return None;
     };
@@ -167,17 +184,166 @@ pub fn mask(email: &Value) -> Option<Str> {
     {
         return None;
     }
-    let labels: Vec<&[u32]> = domain.split(|point| *point == dot).collect();
-    let mut shown: Vec<u32> = vec![local[0]];
+    Some((local.to_vec(), domain.to_vec()))
+}
+
+/// How much of an address a mask shows: the first `front` and the last `back` letters before @, and of the domain
+/// the first `domain` letters of its first label (with its last label) - or, at `WHOLE`, the whole domain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Reveal {
+    front: usize,
+    back: usize,
+    domain: usize,
+}
+
+impl Reveal {
+    /// v0.6.26's mask: one letter of each.
+    const MASK: Reveal = Reveal {
+        front: 1,
+        back: 0,
+        domain: 1,
+    };
+    const WHOLE: usize = usize::MAX;
+}
+
+/// The part before @ as a mask shows it: its first and last letters with the hidden mark between - the mark stays
+/// even where nothing is left to hide, so the mask never tells how long the part is.
+fn shown_local(local: &[u32], front: usize, back: usize) -> Vec<u32> {
+    let front = front.min(local.len());
+    let back = back.min(local.len() - front);
+    let mut shown = local[..front].to_vec();
     shown.extend(HIDDEN.chars().map(u32::from));
-    shown.push(at);
-    shown.extend(labels[0].iter().take(1));
+    shown.extend(&local[local.len() - back..]);
+    shown
+}
+
+fn render(local: &[u32], domain: &[u32], reveal: Reveal) -> Vec<u32> {
+    let dot = u32::from(b'.');
+    let mut shown = shown_local(local, reveal.front, reveal.back);
+    shown.push(u32::from(b'@'));
+    if reveal.domain == Reveal::WHOLE {
+        shown.extend(domain);
+        return shown;
+    }
+    let labels: Vec<&[u32]> = domain.split(|point| *point == dot).collect();
+    shown.extend(labels[0].iter().take(reveal.domain));
     shown.extend(HIDDEN.chars().map(u32::from));
     if labels.len() > 1 {
         shown.push(dot);
         shown.extend(labels[labels.len() - 1]);
     }
-    Str::from_code_points(shown)
+    shown
+}
+
+/// Whether `show` gives every one of `items` a string of its own.
+fn apart<T>(items: &BTreeSet<T>, show: impl Fn(&T) -> Vec<u32>) -> bool {
+    let shown: BTreeSet<Vec<u32>> = items.iter().map(show).collect();
+    shown.len() == items.len()
+}
+
+/// The first label's length of a domain.
+fn first_label(domain: &[u32]) -> usize {
+    let dot = u32::from(b'.');
+    domain
+        .split(|point| *point == dot)
+        .next()
+        .map_or(0, <[u32]>::len)
+}
+
+/// Seat acctmask (issue #74, the maintainer's rule of 2026-12-08): every address's mask among the others shown beside it -
+/// the saved accounts, and the account in use - so that two different addresses never read the same. Entry by entry
+/// the answer is [`mask`]'s wherever no other address reads like it: a list with no collision shows exactly v0.6.26's.
+///
+/// The rule, over the DIFFERENT addresses (the white space around one ignored, as `mask` ignores it; letters are code
+/// points, compared exactly, so `ı` and `i`, `U` and `u` differ):
+///
+/// 1. Group the addresses by v0.6.26's mask. A group of one address (however often it is listed) keeps its mask.
+/// 2. In a group whose parts before @ differ, every member shows the same number of extra letters before @: the
+///    fewest letters in all (k = 2, 3, ...) that give each different part before @ a string of its own, and for one k
+///    the start first - k letters from the start, then k-1 from the start and the last 1, and so on down to 1 and
+///    k-1. A part shorter than the count shows what it has; the hidden mark stays, so its length never shows. So a
+///    common start gives way to the last letters (`j•••1`, `j•••2`), and the whole part before @ is shown only where
+///    no fewer letters tell it from another (`a•••` beside `ab•••`).
+/// 3. Members whose part before @ is the same (they differ in the domain alone) widen the domain, and only they: the
+///    fewest letters of the domain's first label that tell them apart (`gma•••.com`, `gmx•••.com`), else the whole
+///    domain (`mail.a.com`, `mail.b.com`).
+///
+/// Every step reads only the set of addresses, never the order they are listed in, so one address reads the same
+/// wherever it is shown with the same others. What is not an address is None, as `mask` says, and takes no part.
+pub fn masks(emails: &[Value]) -> Vec<Option<Str>> {
+    let found: Vec<Option<(Vec<u32>, Vec<u32>)>> = emails.iter().map(parts).collect();
+    let mut reveal = vec![Reveal::MASK; emails.len()];
+    let mut groups: BTreeMap<Vec<u32>, Vec<usize>> = BTreeMap::new();
+    for (index, each) in found.iter().enumerate() {
+        if let Some((local, domain)) = each {
+            groups
+                .entry(render(local, domain, Reveal::MASK))
+                .or_default()
+                .push(index);
+        }
+    }
+    let address = |index: usize| found[index].as_ref().expect("a grouped address parses");
+    for members in groups.values() {
+        let locals: BTreeSet<&Vec<u32>> = members.iter().map(|index| &address(*index).0).collect();
+        let (front, back) = if locals.len() < 2 {
+            (1, 0)
+        } else {
+            let longest = locals.iter().map(|local| local.len()).max().unwrap_or(1);
+            (2..=longest)
+                .flat_map(|count| (0..count).map(move |back| (count - back, back)))
+                .find(|(front, back)| apart(&locals, |local| shown_local(local, *front, *back)))
+                .unwrap_or((longest, 0))
+        };
+        let mut same_local: BTreeMap<&Vec<u32>, Vec<usize>> = BTreeMap::new();
+        for index in members {
+            reveal[*index].front = front;
+            reveal[*index].back = back;
+            same_local
+                .entry(&address(*index).0)
+                .or_default()
+                .push(*index);
+        }
+        for sharing in same_local.values() {
+            let domains: BTreeSet<&Vec<u32>> =
+                sharing.iter().map(|index| &address(*index).1).collect();
+            if domains.len() < 2 {
+                continue;
+            }
+            let local = &address(sharing[0]).0;
+            let longest = domains
+                .iter()
+                .map(|domain| first_label(domain))
+                .max()
+                .unwrap_or(1);
+            let widened = (2..=longest)
+                .find(|letters| {
+                    apart(&domains, |domain| {
+                        let letters = *letters;
+                        render(
+                            local,
+                            domain,
+                            Reveal {
+                                front,
+                                back,
+                                domain: letters,
+                            },
+                        )
+                    })
+                })
+                .unwrap_or(Reveal::WHOLE);
+            for index in sharing {
+                reveal[*index].domain = widened;
+            }
+        }
+    }
+    found
+        .iter()
+        .zip(reveal)
+        .map(|(each, reveal)| {
+            each.as_ref()
+                .and_then(|(local, domain)| Str::from_code_points(render(local, domain, reveal)))
+        })
+        .collect()
 }
 
 // ------------------------------------------------------------------------------------------------ the product's host

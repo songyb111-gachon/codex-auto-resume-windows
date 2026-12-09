@@ -333,7 +333,7 @@ class SetupDiff(CliBase):
                                                                                              COUNTS["calls"]))
 
     def failed_pick(self, name, tune):
-        """O2 (the owner's answer of 2026-11-28; seat auditleft): a stopped watcher plus a failed pick. v0.6.26's own
+        """O2 (the maintainer's answer of 2026-11-28; seat auditleft): a stopped watcher plus a failed pick. v0.6.26's own
         bootstrap (scripts/bootstrap.ps1, from the tag) asks the installed version `watcher-running`
         (Test-CurrentWatcherStopped), and Restore-AfterFailedPick runs `setup --keep-state`, with `--watcher-was-stopped`
         only where that said 1. Each side's own exit code goes in, and each side's own setup runs the words the

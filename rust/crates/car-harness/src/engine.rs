@@ -24,12 +24,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use car_engine::seam::Codex;
 use car_engine::{Backend, Claim, Engine, Given, LaunchGuard};
 use car_machine::json::{Map, Options, Str, Value, from_str, to_string};
 use car_machine::pyval::Py;
 use car_policy::plug::Guarded;
 use car_store::Store;
+use car_watcher::join::codex::CodexSource;
 
 use crate::classify::Zone;
 use crate::object;
@@ -324,7 +324,7 @@ fn open(request: &Map) -> Result<Session, String> {
             store.clone(),
             scripted.then_some(note_claim as fn(&Claim)),
         )),
-        Box::new(Codex(source)),
+        Box::new(CodexSource(source)),
         Box::new(AskBackend),
         given,
     );

@@ -84,7 +84,7 @@ namespace CodexAutoResume
             FlatStyle = FlatStyle.Flat;
             BackColor = Palette.Raised;
             ForeColor = Palette.Ink;
-            // How many items its list shows before it scrolls: about ten, the owner's number for the
+            // How many items its list shows before it scrolls: about ten, the maintainer's number for the
             // language pickers (v0.6.11), whose seventeen choices scroll, and one number for every list
             // in the window and the panel (panel.js COMBO_ROWS). A shorter list shows whole.
             MaxDropDownItems = 10;

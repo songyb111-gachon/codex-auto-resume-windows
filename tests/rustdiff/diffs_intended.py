@@ -1,7 +1,7 @@
 """The intended differences' own rails (seat audit0, intended.py): the shape of intended.json, and the four verdicts.
 
-* IntendedShape  - every entry has its keys; no id twice; its source text is the owner's word (found in AUDIT-v0628.md
-                   under "Intended differences the owner accepted", or a DECISIONS.md heading); its family is a diff
+* IntendedShape  - every entry has its keys; no id twice; its source text is the maintainer's word (found in AUDIT-v0628.md
+                   under "Intended differences the maintainer accepted", or a DECISIONS.md heading); its family is a diff
                    module of this folder (or a test_* module of tests/ that compares with the reference itself) and
                    its test a method of that module; every case states both sides' results,
                    and they differ.
@@ -24,7 +24,7 @@ from rustdiff import intended, nopy
 from rustdiff.diffs import RECORD
 
 ROOT = Path(__file__).resolve().parents[2]
-ACCEPTED = "## Intended differences the owner accepted"
+ACCEPTED = "## Intended differences the maintainer accepted"
 
 
 def plans() -> Path:
@@ -64,7 +64,7 @@ def problems(entries, folder: Path | None) -> list[str]:
         source = entry["source"]
         if (not isinstance(source, dict) or set(source) != {"file", "text"} or source.get("file") not in intended.SOURCES
                 or not isinstance(source.get("text"), str) or not source["text"].strip()):
-            found.append("%s: no source (file one of %s and the owner's words)" % (where, ", ".join(intended.SOURCES)))
+            found.append("%s: no source (file one of %s and the maintainer's words)" % (where, ", ".join(intended.SOURCES)))
         elif folder is not None:
             text = texts[source["file"]]
             if source["file"] == "AUDIT-v0628.md":
@@ -110,7 +110,7 @@ class IntendedShape(unittest.TestCase):
             self.fail("no plans folder at %s (CODEX_AR_PLANS names another)" % folder)
         entries = intended.load()
         self.assertEqual(problems(entries, folder), [])
-        RECORD.append("intended differences: %d entries, each resting on the owner's word" % len(entries))
+        RECORD.append("intended differences: %d entries, each resting on the maintainer's word" % len(entries))
 
 
 ENTRY = {"id": "X1", "source": {"file": "DECISIONS.md", "text": "x"}, "family": "diffs_intended",
@@ -118,7 +118,7 @@ ENTRY = {"id": "X1", "source": {"file": "DECISIONS.md", "text": "x"}, "family": 
 
 
 class NopyEntry(unittest.TestCase):
-    """The entry nopy-not-installed-hint (owner, 2026-12-06): 22 sentences, the tag's and the same without its Python
+    """The entry nopy-not-installed-hint (maintainer, 2026-12-06): 22 sentences, the tag's and the same without its Python
     clause, and the one rewrite of the reference's answers that reads one as the other (tests/rustdiff/nopy.py)."""
 
     def test_the_entry_is_the_22_hints_and_nothing_wider(self):

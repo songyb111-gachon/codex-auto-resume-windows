@@ -840,7 +840,7 @@ class SoftScrollTests(unittest.TestCase):
         page, the panel - that is `inset`; in a well that is already `inset` - the setup window's log, the message box -
         a step deeper than the well, and on the canvas a step deeper than the canvas. Wherever it stands, the pill
         (`raised`) is a step and more above its groove: two colours, never one. Fails with a well's groove `surface`, a
-        step the other way, which the pill matched (the owner, 2026-10-26: "색상이 하나 뿐이네")."""
+        step the other way, which the pill matched (the maintainer, 2026-10-26: "색상이 하나 뿐이네")."""
         light = self.answer["light"]
         self.assertEqual(light["track"][0], argb(brand.LIGHT["inset"]), "on a card, the groove")
         card = self.answer["grounds"]["Card"][0]

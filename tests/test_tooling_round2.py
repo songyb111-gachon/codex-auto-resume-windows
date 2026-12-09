@@ -465,7 +465,7 @@ class KoWatchLogicTests(unittest.TestCase):
 class MaintainerToolConsoleTests(unittest.TestCase):
     """Every console child the build and release tools and the repository's scripts start gets
     CREATE_NO_WINDOW, as the product's own do (tests/test_no_console_windows.py reads what the
-    release ships; these run on the owner's PC whenever a candidate is audited or measured, often
+    release ships; these run on the maintainer's PC whenever a candidate is audited or measured, often
     detached under a parent with no console, and each plain start would flash a window)."""
 
     SPAWNERS = {"run", "Popen", "call", "check_call", "check_output"}

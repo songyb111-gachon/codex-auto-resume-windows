@@ -3,7 +3,7 @@ hand PowerShell.
 
 * ContentDiff - every `*_content` builder and the sentences beside them (`headline`, `_origin_line`, `held_message`,
   `needs_you_*`, `slept_for`, `objection_message`, `not_resumed_message`, `_local_time`) in all 22 languages, over the
-  identities, conversation ids, categories, holds, times, counts, windows, shares (the share LEFT, the owner's rule
+  identities, conversation ids, categories, holds, times, counts, windows, shares (the share LEFT, the maintainer's rule
   for a glance surface), versions and power events the tests build, and the odd ones (wrong types, huge ints,
   NaN, right-to-left names, long names, blank names).
 * ToastDiff - `_toast_xml` over generated arguments (escaping, quoting, the five-button and three-line limits, the
