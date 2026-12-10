@@ -1213,7 +1213,9 @@ function Invoke-InstalledEngine {
     $global:LASTEXITCODE = 1
     # -X disable-remote-debug, as v0.6.26 ran its bundled interpreter (PEP 768); an older Python ignores the word.
     $env:CODEX_AUTO_RESUME_SETUP_ENGLISH = '1'
-    try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { Write-Host ('    ' + $_) } }
+    # Its lines kept too, as Invoke-Setup keeps the core's: an uninstall reads its `removed:` line (Save-SignInLeft).
+    $script:SetupLines = New-Object System.Collections.Generic.List[string]
+    try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }
     finally { $env:CODEX_AUTO_RESUME_SETUP_ENGLISH = $null }
     return $LASTEXITCODE
 }
@@ -1987,6 +1989,41 @@ function Remove-LeftLauncher {
     if (Test-Path -LiteralPath $path -PathType Leaf) { $null = Remove-OwnedItem $path }
 }
 
+# The record of the "Run at Windows sign-in" choice an uninstall that keeps the data leaves beside edition-left.txt
+# (v0.6.27-beta.4, the maintainer's decision 7 of 2026-12-10; gui/InstallerFlow.cs SignInLeftFile and SignInLeftAt read it).
+$SignInLeftName = 'sign-in-left.txt'
+
+function Save-SignInLeft {
+    <#
+        After an uninstall that keeps the data: whether this installation started at Windows sign-in, as `on` or `off`
+        in config\sign-in-left.txt, so the setup window of a reinstall over the kept data starts its switch from it
+        rather than on (the beta's live acceptance, finding 6: the choice lived only in the Run value the uninstall
+        removes). Read from what the engine's uninstall said: its `removed:` line names the login autostart value only
+        where the value was this installation's (v0.6.26's plugin_setup.py and the Rust core say it alike); an uninstall
+        that said no `removed:` line leaves no record, for nothing is known. Only into a config folder inside the
+        installation that is no link; one that cannot be written leaves no record, and the switch starts on as before.
+    #>
+    param([string[]]$Said, [string]$Config)
+    $lines = @($Said | ForEach-Object { ([string]$_).Trim() })
+    $removed = @($lines | Where-Object { $_.StartsWith('removed: ') })
+    if ($removed.Count -eq 0) { return }
+    $folder = Get-Item -LiteralPath $Config -Force -ErrorAction SilentlyContinue
+    if (-not $folder -or -not $folder.PSIsContainer -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+    if ($OwnedHome -and -not (Test-PathInside $folder.FullName $OwnedHome)) { return }
+    $on = @($removed | Where-Object { $_ -like '*login autostart value*' }).Count -gt 0
+    $word = if ($on) { 'on' } else { 'off' }
+    try { [IO.File]::WriteAllText((Join-Path $folder.FullName $SignInLeftName), ($word + "`r`n")) } catch { }
+}
+
+function Remove-SignInLeft {
+    <#
+        The sign-in record an earlier uninstall left (Save-SignInLeft), once an installation has been set up again: the
+        window that started this run has read it, and the next uninstall writes its own.
+    #>
+    $path = Join-Path (Join-Path $OwnedHome 'config') $SignInLeftName
+    if (Test-Path -LiteralPath $path -PathType Leaf) { $null = Remove-OwnedItem $path }
+}
+
 function Complete-Migration {
     <#
         A migration whose new setup ran (PLAN 6.5): the Python version's trees, which this run set aside, go now, through
@@ -2092,6 +2129,8 @@ if ($Uninstall) {
             Write-Host '       Close the ChatGPT/Codex app, wait a moment, and run this again.'
             exit 1
         }
+        # The data stays: so does the sign-in choice, for the reinstall's window (decision 7, Save-SignInLeft).
+        if (-not $Purge) { Save-SignInLeft -Said @($script:SetupLines) -Config (Join-Path $OwnedHome 'config') }
     } else {
         Warn 'No installed runtime found; skipping watcher removal.'
     }
@@ -2929,6 +2968,7 @@ try {
     # The new setup has run: the Python version this replaced goes now (PLAN 6.5).
     if ($fromPython) { Complete-Migration -Moved $moved }
     Remove-LeftLauncher
+    Remove-SignInLeft
     # The trees an interrupted run left aside that its journal still claimed (Restore-InterruptedCopy) were kept until
     # this run had a complete installation; it has one now, set up, so they go too, as Complete-Migration's do - one a
     # migration cut off at its setup left was the Python version, and stayed through this run (review 9, note 1).
