@@ -550,6 +550,7 @@ namespace CodexAutoResume
                     // A handover that did not finish ends the window on that program's code, with the log (HandoverCode).
                     return outcome == "handover-unfinished" ? HandoverCode(reason) : PickCode(ran, outcome, code);
                 }, null, Font);
+            ownInstall = window;
             window.ShowDialog(this);
             // WinForms ends a modal window's loop once the window is hidden, with no close asked - the Dashboard
             // minimized under it hid it (v0.6.18 acceptance, B2). The pick follows its run to the end all the same: this
@@ -563,6 +564,8 @@ namespace CodexAutoResume
             updatingHere = false;
             UpdatingPage = null;
             SetBusy(false);
+            // Decision 15: another update asked this window to close while the finished page stood - it has closed for it.
+            if (AnsweredAfterOwn()) return;
             // The window stays until the run has ended (InstallerWindow.OnFormClosing); only Windows ending the session
             // closes it sooner, and then the bootstrap may still be at work: said so, never as a failure with nothing
             // under it (v0.6.18 acceptance).
