@@ -23187,3 +23187,44 @@ Dev CI 48492305528 (dev c525481eb) was red on four real failures beside the pict
   process (standard part 3 on 3.14/3.15, `test_rustdiff_private_temp` on 3.13/advanced part 5). Follow-up, not done
   here: a workflow step that fetches the runtime into `build/cache` before the tests, so the guard can hold in every
   test run, and then the guard again.
+
+## Seat localproof (2026-12-11)
+
+DEFERRED.md 0-3 "진단 화면의 기능별 `local_proof` 줄 + 내보내기 수" (NARROW-TRY-DESIGN section 3: "Diagnostics: one
+`local_proof` row per capability; the export carries the counts"). The store (`engine/localproof.rs`, seat nu2) and the
+statement's `local` field were there; nothing showed the counts on Diagnostics or put them in the export. The live checks
+KG/SP/PQ/UA (DEFERRED 0-3) read these rows.
+
+* `localproof::diagnostics_field(engine, table, proofs, offered)` (pure, beside `statement_field`): `{"engine", "readable",
+  "capabilities": [{"capability", "route", "measurement", "standing", "wide", "because", "verified", "contradicted",
+  "unknown", "last", "last_at"}]}`, one entry per capability in ROUTES' order, counts of the engine in force only. None
+  where the file is readable and holds no record on any engine (an installation that never took a narrowed route keeps
+  v0.6.26's status and export key for key); unreadable: `readable` false and no entries. A capability the registry does
+  not offer has no entry (Diagnostics never names a hidden one). goal_continuation's Goal channel keeps its tries in
+  `goaltries.json` (its own card, seat goaldiag), so it has an entry only if localproof.json ever holds a record of it on
+  the engine in force (none is written today). Every other capability has an entry whether or not used on this engine:
+  zero counts and `last` null are "none yet".
+* `Arming::local_proof_view()` (reads `Edges::local_proofs`; past an empty readable file, the view and the table as
+  `verdict` reads them); `surfaces::status` and `surfaces::diagnostics` both insert it as `local_proof`, so the export
+  and the window carry the same map. Every reference world keeps no evidence (`local_proofs` None): no diff moves.
+* advanced/gui/AdvancedLocalProof.cs (new, in advanced/gui/window.sources): from each snapshot's
+  `status.advanced.local_proof`, a card across Diagnostics' grid under the compatibility card and the Goal tries card
+  (row 3; the Goal tries card keeps row 2): the title once, one line per feature - its Advanced-page name
+  (`name.<capability>`), then the Goal tries row's counts in the same result words (`page.diagnostics.goal_tries.last.*`
+  reused: verified -> worked, contradicted -> did not work, unknown) and `ClockTime`, every value `Mirror.Embed`ded - or
+  "{feature}: none yet"; the unreadable record's one line; no card and no heading while the status carries none. Joined
+  as AdvancedGoalTries.cs is (`LocalProofApplied` in SnapshotApplied, `DiagnosticsGrid()`), so gui/ gains nothing and the
+  standard build is unchanged. `Look()` reports `local_proof`. Rows show counts and the last result only; whether a
+  wider route is open (`wide`, `because`) is in the export for the live checks, not on the card.
+* Words (advanced catalogs, all 22, basis recorded): `page.diagnostics.local_proof.{title,row,none_yet,unreadable}`. The row
+  is each language's goal_tries row with `{feature}` for `{engine}` (a test holds that); the title starts from the
+  language's "Worked here" (`compat.local`), none_yet from its `compat.local.none_yet`. test_advanced_registry's
+  BETA_PAGE_KEYS counts the four (tag_amendments: beta-features).
+* Tests: Rust `localproof_tests.rs` (six `diagnostics_*` tests over MemoryFile), `tests/localproof_diagnostics.rs` (status
+  and export carry the same map; none without evidence; hidden capability never named; unreadable; FAIL here) - three of
+  its four fail with the surfaces change reverted; window `advanced/tests/test_advanced_diagnostics_local_proof.py`
+  (en/ko/ar lines, right to left, none -> card -> none, unreadable, beside the Goal tries card, no id; words in every
+  language; the standard window and catalogs hold none of it).
+* Pictures: no pictured page changes (no picture is drawn with local evidence), but the advanced catalogs moved, so
+  `assets/advanced-shots.json` (which records the catalogs, as for goaldiag's 77db8950d) and test_screenshots' inputs may
+  ask for a remake - the main session's.
