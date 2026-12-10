@@ -189,6 +189,9 @@ namespace CodexAutoResume
             EarlyApplied(reply);
             // v0.6.27 beta.2 (#70): goal continuation's tries on Diagnostics, while the status carries them (AdvancedGoalTries.cs).
             GoalTriesApplied(reply);
+            // v0.6.27 beta.6: what this PC proved of each narrowed feature on Diagnostics, while the status carries it
+            // (AdvancedLocalProof.cs, NARROW-TRY-DESIGN 3).
+            LocalProofApplied(reply);
             // The reset window_anchor's last start fixed, for its card (AdvancedAnchor.cs, v0.6.20).
             AnchorApplied(reply);
             // The reset rules waiting, read again when the status's counts of them change (AdvancedResets.cs).
