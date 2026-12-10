@@ -182,17 +182,17 @@ pub fn backend(
                 );
                 made.compatible().map_err(adapter)
             };
-            let running = || car_codex::pairing::app_engines(world.system.as_ref()).ok();
-            let exe = car_config::codex::discover_codex_exe(
+            // Decision 16: the app is asked which engine it runs whenever it runs, as the watcher asks it.
+            let (exe, _asked) = car_codex::compat::probes::discover_asking_app(
+                world.system.as_ref(),
                 pinned.as_deref(),
                 &compatible,
-                Some(&running),
                 false,
                 true,
                 world.env,
                 world.os,
-            )
-            .map_err(|error| match error {
+            );
+            let exe = exe.map_err(|error| match error {
                 car_config::codex::DiscoverError::Config(error) => BackendError::Config(error.0),
                 car_config::codex::DiscoverError::Check(why) => BackendError::Check(why),
             })?;
