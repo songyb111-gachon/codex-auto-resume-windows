@@ -23046,7 +23046,7 @@ core, keeps its buttons. Before, car-legacy refused its bridge lines, so its pag
   controlcli parser took (the `-c` code reaches nothing else), less `compat-import`, which no window sent (its one caller
   is the bootstrap's guarded line, still never taken). 167 lines from 65 tags: 51 commands with and without the option,
   27 with `-` with and without it, 11 with a JSON object; `published.txt` now has 211 rows.
-* car-legacy (`src/lib.rs` `BRIDGE`, `bridge_for`): such a line is known by the code byte for byte, the folder (any
+* car-legacy (`src/bridge.rs` `BRIDGE`, `bridge_for`, re-exported by `src/lib.rs`): such a line is known by the code byte for byte, the folder (any
   spelling of `<home>\app\src`), a command of the fixed lists and the form that command was published in; it goes to
   `app\bin\codex-auto-resume.exe bridge <command> [after]`, waited for, on this process's own streams (the long-lived
   pipe included), with `CODEX_AUTO_RESUME_LEGACY_ENTRY=bridge`. The core's bridge is controlcli's main, with the same
