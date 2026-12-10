@@ -29,7 +29,8 @@
     "catjson": "maintainer 2026-12-09 (DECISIONS.md 'RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs', Q4: one source per language, the JSON catalogs): the words car-words' beta.rs held move into both catalogs, the Python's and car-words', in the same place and words; a tag file that holds the catalogs' strings carries them, every tag string kept",
     "bootfix2": "seat bootfix2 (the review of the beta.2 line's installer, 2026-12-08; merged into beta.3 at 410f2888f): the bootstrap takes the install lock on every route that runs an archive's installer, not only on a pick - after the archive is unpacked and before a Rust watcher is stopped for an older version, held through the installer - so a Repair or a start at sign-in cannot start the watcher again in between; the tag's install-lock test counts that third lock and where it sits",
     "dialog-overload": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): reflection's GetMethods keeps no declaration order, and once the Compatibility card's Worked here line (2918e50f7) was in the window it listed SettingsForm's five-argument Dialog before the three-argument one, so the tag's message box test, which took the first method named Dialog, called it with three arguments (Parameter count mismatch in setUpClass); the test picks the overload it calls by its count, every assertion kept",
-    "try-records": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): the first beta ships the finished beta features (maintainer 2026-12-01), #70's m2b-try among them (seat GF5), whose probe writes its record beside the measurements in docs/evidence/live; a try is never a row of the advanced table (rust/GROUNDWORK.md 'Seat GF5': measured_gen.rs gets no m2b-try row), so the tag's table test leaves the try's record out by its step, and every other record still settles into the table"
+    "try-records": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): the first beta ships the finished beta features (maintainer 2026-12-01), #70's m2b-try among them (seat GF5), whose probe writes its record beside the measurements in docs/evidence/live; a try is never a row of the advanced table (rust/GROUNDWORK.md 'Seat GF5': measured_gen.rs gets no m2b-try row), so the tag's table test leaves the try's record out by its step, and every other record still settles into the table",
+    "open-once": "the main session 2026-12-10, listed for the maintainer's look (seats setupfin and w5page; the beta.3 live check's findings: a second Dashboard after an update and after setup's Finish, and the page an update reopens on): the Dashboard's open-once code moves from SettingsForm into the static class HandOver in gui/HostApp.cs, which the setup program compiles too, and OpenNewDashboard carries the page to open on; a tag test's source pin or reflection call that named the moved code reads it at its new place and signature, every behavioural assertion kept"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -526,10 +527,11 @@
         "6393da369",
         "5e2d0a08f",
         "8d7e2a331",
-        "d0da80e95"
+        "d0da80e95",
+        "fa2358bdb"
       ],
-      "sha256": "26c5e7a2de603077d028cfacd1fa620ddfbbacefd0dd1bec9698726552420556",
-      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16)",
+      "sha256": "ee141c88933284954ecd603d62b4b40fdcb5b73efc96a898ee077181da649a76",
+      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16); the setup's Dashboard start goes through HandOver.OpenOnce, whose one start is HostApp.StartInFront with no Process.Start (under decision 'open-once', fa2358bdb; stricter)",
       "also": [
         "maintainerword"
       ]
@@ -2034,12 +2036,16 @@
     },
     "tests/test_gui_pick_window.py": {
       "class": "W-i",
-      "decision": "maintainerword",
+      "decision": "open-once",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "dfc93365f"
       ],
-      "sha256": "7cb06ebd9e7e119cb56c61b4384f0415b46a05caeac75b6e994dff2ad130c581",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "750a6b85d2eda7ac2f77c2ba2c1000d572eba1f04423b706b9f9cc7ec272a0b7",
+      "keeps": "every test and assertion is the tag's; OpenNewDashboard carries the page (PageArgument()), every order assertion kept (open-once); comments, docstrings and messages name the maintainer where they named the owner (maintainerword)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_pill_hint.py": {
       "class": "W-i",
@@ -3097,6 +3103,25 @@
       ],
       "sha256": "f8d606e58cf40ce9d6fdfe2ba528ec910173db5918d5823f13b0bfe72df8a0e1",
       "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_dashboard_start_hands_over.py": {
+      "class": "W-i",
+      "decision": "open-once",
+      "commits": [
+        "6587077ac"
+      ],
+      "sha256": "8d42343a852c4e78ae376bf7cfdba40e14214470cf8d239528d547018de10e3e",
+      "keeps": "every assertion on the asking (its own process skipped, the forms class, owned windows skipped, the open-request mark and its answer, the FormsClass value) is the tag's, read from HandOver in gui/HostApp.cs; SettingsForm.HandOverTo is held to hand it there"
+    },
+    "tests/test_host_app.py": {
+      "class": "W-i",
+      "decision": "open-once",
+      "commits": [
+        "6587077ac",
+        "dfc93365f"
+      ],
+      "sha256": "607b4fc9ef9fef0266b1c544be9496c7d5594f20c851f65feb18d450875579e7",
+      "keeps": "the setup's and the window's Dashboard start have no Process.Start and start in front through HostApp.StartInFront, now through HandOver.OpenOnce, which is held to the same (stricter)"
     }
   },
   "restored": {},
