@@ -477,6 +477,15 @@ fn every_language_says_this_pcs_after_this_turn_line_in_its_own_words() {
 /// answer names the route its lifetime totals came from - `route_by` "check" where this PC's own check decided them (two
 /// failed passes in a row on an unmeasured Codex or one MTOK failed on only elsewhere), absent where a measurement did
 /// (a FAIL made here, unreadable evidence, a world that keeps none: v0.6.26's answer) and on the per-day route.
+/// A world of the card test: its name, MTOK's table, the evidence, the route and `route_by` wanted.
+type CardCase = (
+    &'static str,
+    Table,
+    Option<Option<Proofs>>,
+    &'static str,
+    Option<Value>,
+);
+
 #[test]
 fn the_analytics_card_says_which_route_its_lifetime_totals_came_from() {
     let failed_twice = || {
@@ -489,7 +498,7 @@ fn the_analytics_card_says_which_route_its_lifetime_totals_came_from() {
         proof.proofs(T0 + 601.0)
     };
     let check = Some(Value::from("check"));
-    let cases: [(&str, Table, Option<Option<Proofs>>, &str, Option<Value>); 7] = [
+    let cases: [CardCase; 7] = [
         (
             "unmeasured failed twice",
             Table::new(),
@@ -587,7 +596,11 @@ fn every_language_says_the_lifetime_totals_came_from_this_pcs_check() {
                 car_words::l10n::placeholders(said).is_empty(),
                 "{locale} {key}"
             );
-            assert_eq!(words.get(key), Some(said), "{locale}: advanced-words hands {key}");
+            assert_eq!(
+                words.get(key),
+                Some(said),
+                "{locale}: advanced-words hands {key}"
+            );
             if *locale != "en" {
                 assert_ne!(said, &english[key], "{locale} {key} is English");
             }

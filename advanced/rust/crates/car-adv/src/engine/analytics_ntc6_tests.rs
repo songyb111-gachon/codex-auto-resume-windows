@@ -7,7 +7,8 @@
 use super::*;
 
 const THREAD: &str = "0a1b2c3d-0001-7000-8000-000000000001";
-const FOUR: &str = r#""input_tokens":5,"cached_input_tokens":5,"output_tokens":5,"reasoning_output_tokens":5"#;
+const FOUR: &str =
+    r#""input_tokens":5,"cached_input_tokens":5,"output_tokens":5,"reasoning_output_tokens":5"#;
 
 fn first() -> String {
     format!(
@@ -22,7 +23,8 @@ fn count(total: i64) -> String {
 }
 
 fn started() -> String {
-    r#"{"timestamp":"2026-11-20T02:00:00Z","type":"event_msg","payload":{"type":"task_started"}}"#.into()
+    r#"{"timestamp":"2026-11-20T02:00:00Z","type":"event_msg","payload":{"type":"task_started"}}"#
+        .into()
 }
 
 fn ended() -> String {
@@ -107,7 +109,10 @@ fn tokens_used_is_compared_as_mtok_compares_it() {
     let mut other = idle.check;
     other.compare_used(Some(35));
     assert_eq!(other.used_matches, Some(false));
-    assert!(!other.clean(), "a stored count unequal to the last total does not hold up");
+    assert!(
+        !other.clean(),
+        "a stored count unequal to the last total does not hold up"
+    );
     // A count that cannot be read compares nothing: the check stands on its other halves.
     let mut unread = idle.check;
     unread.compare_used(None);
