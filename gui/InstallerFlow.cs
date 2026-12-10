@@ -206,6 +206,14 @@ namespace CodexAutoResume
         /// Not LeftStoppedLine's start, so the two never read each other's line.
         internal const string StartedAgainLine = "The watcher had ended unexpectedly before this ";
 
+        /// The start of install.ps1's warning for an uninstall whose `codex plugin list --json` did not answer within its
+        /// limit (v0.6.27-beta.4, decision 6): the plugin was left registered at the folder the uninstall removes, and the
+        /// Finish page says so and what to do (installer.done.plugin_left), never silently. As the window reads it, trimmed.
+        internal const string PluginLeftLine = "[!]  Codex did not answer within ";
+
+        /// The longest install.ps1 waits for that answer, in minutes ($CodexListSeconds), for the Finish page's sentence.
+        internal const int CodexListMinutes = 5;
+
         /// The status light for each phase the window shows, in one place (the maintainer, 2026-10-20: the light is the state
         /// that is true there, in every phase). Only the Dashboard's own states, by its rule (DashboardActions.HeaderLight):
         /// grey "idle" for a watcher not known to be running, a lit state only for one that is.
@@ -835,6 +843,9 @@ namespace CodexAutoResume
         {
             new Milestone("Closing the Dashboard", 0.05, "dashboard"),
             new Milestone("Removing the watcher, autostart", 0.15, "unregister"),
+            // v0.6.27-beta.4 (decision 6): Codex asked which plugins it has, a wait of minutes on some machines (the beta's
+            // live acceptance: 135.7 s), shown as a step under way rather than the step before it standing done.
+            new Milestone("Asking Codex which plugins it has", 0.30, "codex_wait"),
             new Milestone("Removing the Codex plugin", 0.40, "remove_plugin"),
             new Milestone("The Codex plugin is not installed", 0.40, "remove_plugin"),
             new Milestone("Removing the marketplace", 0.50, "remove_plugin"),
@@ -857,12 +868,35 @@ namespace CodexAutoResume
             foreach (Milestone milestone in Of(mode))
             {
                 if (!said.StartsWith(milestone.Starts, StringComparison.Ordinal)) continue;
-                if (milestone.At <= at) return false;
+                if (milestone.At <= at)
+                {
+                    // v0.6.27-beta.4 (finding 5's step list): a step whose place the bar has passed already - an
+                    // uninstall's first steps, whose places lie inside a setup program's unpacking share - still begins
+                    // where it comes after the step under way, so the list never stands on a step that is done while the
+                    // next one runs. The bar stays where it is.
+                    if (!After(mode, milestone.Step, step)) return false;
+                    step = milestone.Step;
+                    return true;
+                }
                 at = milestone.At;
                 step = milestone.Step;
                 return true;
             }
             return false;
+        }
+
+        /// Whether `later` comes after `now` in `mode`'s table, by each step's first milestone: any step does after one the
+        /// table has not (the setup program's unpacking, the start). Pure.
+        internal static bool After(string mode, string later, string now)
+        {
+            int at = -1, nowAt = -1, i = 0;
+            foreach (Milestone milestone in Of(mode))
+            {
+                if (at < 0 && milestone.Step == later) at = i;
+                if (nowAt < 0 && milestone.Step == now) nowAt = i;
+                i++;
+            }
+            return at > nowAt;
         }
 
         // ------------------------------------------------------------------ the steps listed under the bar
@@ -1070,6 +1104,7 @@ namespace CodexAutoResume
             "download", "Downloading",
             "verify", "Verifying the download",
             "unregister", "Removing the watcher and what it registered",
+            "codex_wait", "Waiting for Codex to list its plugins",
             "remove_plugin", "Removing the plugin from Codex",
             "remove_files", "Removing the program files",
             "finishing", "Finishing",
@@ -1092,6 +1127,7 @@ namespace CodexAutoResume
             "download", "Download the release",
             "verify", "Verify the download",
             "unregister", "Remove the watcher and what it registered",
+            "codex_wait", "Wait for Codex to list its plugins",
             "remove_plugin", "Remove the plugin from Codex",
             "remove_files", "Remove the program files",
             "finishing", "Finish",

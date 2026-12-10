@@ -415,6 +415,11 @@ if ([string]::IsNullOrWhiteSpace($InstallHome)) {
 $AppDir      = Join-Path $InstallHome 'app'
 $RunDir      = Join-Path $InstallHome 'runtime'
 $ChosenRuntimes = Join-Path $InstallHome 'runtimes'
+# The longest the uninstall waits for Codex to list its plugins (v0.6.27-beta.4, the maintainer's decision 6 of 2026-12-10):
+# the beta's live acceptance measured 135.7 s and about 150 s for one `codex plugin list --json`, and v0.6.26 waited
+# without a limit (Invoke-Codex's $script:CodexWaitSeconds, Get-InstalledPluginSource).
+$CodexListSeconds = 300
+$script:CodexWaitSeconds = 0
 # Where Codex keeps its copy of this plugin. The MCP launcher runs from there rather than
 # from the installation, so recognising our own process needs both roots.
 $codexHomeDir = $env:CODEX_HOME
@@ -949,7 +954,13 @@ function Invoke-Codex {
     # watcher's own calls carry (src/codex_auto_resume/codex/transport.py, Backend._environment and Backend._argv),
     # before this call's own arguments; the variable for this call alone. `codex -c ... plugin ...` measured on
     # codex-cli 0.163.0-alpha.11 against a scratch CODEX_HOME (tests/test_installer_codex_telemetry.py).
+    #
+    # $script:CodexWaitSeconds (decision 6), where a caller sets it for its call: the longest this waits; past it the
+    # codex.exe this call started - that one process, by its own handle, never a pattern - is ended and the answer is
+    # TimedOut, with no code. Unset, as before. (A variable, not a parameter: the installer doubles stand in for this
+    # function with their own two parameters.)
     param([string]$Exe, [string[]]$Arguments)
+    $TimeoutSeconds = [int]$script:CodexWaitSeconds
     $telemetryOff = @('-c', 'analytics.enabled=false', '-c', 'otel.exporter="none"', '-c', 'otel.trace_exporter="none"',
                       '-c', 'otel.metrics_exporter="none"', '-c', 'otel.log_user_prompt=false',
                       '-c', 'chatgpt_base_url="https://chatgpt.com/backend-api/"')
@@ -959,8 +970,21 @@ function Invoke-Codex {
     $otelBefore = $env:OTEL_SDK_DISABLED
     try {
         $env:OTEL_SDK_DISABLED = 'true'
-        $p = Start-Process -FilePath $Exe -ArgumentList $line -NoNewWindow -Wait -PassThru `
-             -RedirectStandardOutput $out -RedirectStandardError $err
+        if ($TimeoutSeconds -gt 0) {
+            $p = Start-Process -FilePath $Exe -ArgumentList $line -NoNewWindow -PassThru `
+                 -RedirectStandardOutput $out -RedirectStandardError $err
+            # The handle taken now, so the exit code can still be read once it has ended.
+            $null = $p.Handle
+            if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
+                try { $p.Kill() } catch { }
+                $null = $p.WaitForExit(10000)
+                return @{ Code = $null; TimedOut = $true; Out = $null; Err = $null }
+            }
+            $p.WaitForExit()
+        } else {
+            $p = Start-Process -FilePath $Exe -ArgumentList $line -NoNewWindow -Wait -PassThru `
+                 -RedirectStandardOutput $out -RedirectStandardError $err
+        }
         # A native program writes UTF-8 to the file its output is redirected to, and Windows PowerShell 5.1 reads a file
         # without a byte-order mark in the ANSI code page (949 on a Korean PC): a path with Korean letters in codex's
         # JSON came back wrong, the parse failed, and an uninstall left the plugin registered saying there was nothing
@@ -1043,12 +1067,16 @@ function Get-InstalledPluginSource {
     <#
         Where the installed plugin was installed from, or $null if it cannot be told.
 
-        `codex plugin list --json` returns installed entries carrying `source.path`.
+        `codex plugin list --json` returns installed entries carrying `source.path`. Waited for at most
+        $CodexListSeconds (decision 6): past it $script:CodexTimedOut is set, and the answer is $null.
         Note that the sibling `marketplaceSource.source` arrives with a `\\?\` prefix;
         Resolve-Canonical strips it, but `source.path` is the field this reads.
     #>
     param([string]$Exe, [string]$Plugin, [string]$Marketplace)
-    $result = Invoke-Codex $Exe @('plugin', 'list', '--json')
+    $script:CodexTimedOut = $false
+    $script:CodexWaitSeconds = $CodexListSeconds
+    try { $result = Invoke-Codex $Exe @('plugin', 'list', '--json') } finally { $script:CodexWaitSeconds = 0 }
+    if ($result.TimedOut) { $script:CodexTimedOut = $true; return $null }
     if ($result.Code -ne 0 -or [string]::IsNullOrWhiteSpace($result.Out)) { return $null }
     try { $parsed = $result.Out | ConvertFrom-Json } catch { return $null }
     if (-not $parsed.PSObject.Properties.Match('installed').Count) { return $null }
@@ -2139,8 +2167,19 @@ if ($Uninstall) {
         # Remove the plugin and the marketplace only while they still point at this
         # installation. A user may repoint the same marketplace name at a fork of their
         # own; removing it by name would take their configuration with ours.
+        # A step line of its own while Codex is asked (decision 6): the setup window's list shows the wait as a step
+        # under way (InstallerFlow, codex_wait), never the step before it, done, as the bar stands still.
+        Step 'Asking Codex which plugins it has (this can take a few minutes)'
         $pluginSource = Get-InstalledPluginSource $codex $PluginName $MarketplaceName
-        if ($null -eq $pluginSource) {
+        if ($script:CodexTimedOut) {
+            # What v0.6.26 would leave too, said rather than left unsaid: the plugin still registered, at a folder this
+            # uninstall goes on to remove. The setup window's Finish page says it as well (InstallerFlow.PluginLeftLine).
+            Warn ('Codex did not answer within ' + [int]($CodexListSeconds / 60) + ' minutes, so its plugin was left registered.')
+            Write-Host '       Codex still lists the plugin at this installation''s folder, which is being removed.'
+            Write-Host '       Once Codex answers again, remove it there, or run these two commands:'
+            Write-Host ('       codex plugin remove ' + $PluginName + '@' + $MarketplaceName)
+            Write-Host ('       codex plugin marketplace remove ' + $MarketplaceName)
+        } elseif ($null -eq $pluginSource) {
             Warn 'Could not tell where the installed Codex plugin came from; leaving it alone.'
         } elseif ($pluginSource -eq '') {
             Step 'The Codex plugin is not installed; nothing to remove'
@@ -2160,8 +2199,11 @@ if ($Uninstall) {
             Write-Host ('       leaving it installed. Source: ' + $pluginSource)
         }
 
-        $marketplaceRoot = Get-MarketplaceRoot $codex $MarketplaceName
-        if ($null -eq $marketplaceRoot) {
+        # Codex that did not answer the list is not asked again: the commands above remove the marketplace too.
+        $marketplaceRoot = $null
+        if (-not $script:CodexTimedOut) { $marketplaceRoot = Get-MarketplaceRoot $codex $MarketplaceName }
+        if ($script:CodexTimedOut) { }
+        elseif ($null -eq $marketplaceRoot) {
             Step ("Marketplace '" + $MarketplaceName + "' is not configured; nothing to remove")
         } elseif (Test-PathInside $marketplaceRoot $AppDir) {
             Step 'Removing the marketplace this installation registered'
