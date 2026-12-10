@@ -23187,3 +23187,48 @@ Dev CI 48492305528 (dev c525481eb) was red on four real failures beside the pict
   process (standard part 3 on 3.14/3.15, `test_rustdiff_private_temp` on 3.13/advanced part 5). Follow-up, not done
   here: a workflow step that fetches the runtime into `build/cache` before the tests, so the guard can hold in every
   test run, and then the guard again.
+
+## Seat dec15 (2026-12-11)
+
+Decision 15 (DECISIONS.md "The maintainer's answers to the waiting list", 2026-12-10): the four items deferred in the
+Python days, re-checked on the Rust port with stand-ins and scratch homes (never the real Codex).
+
+1. **Why a second Codex server starts - stays (explained, held by a test).** Measured 2026-10-04 on Codex app 26.930:
+   the app runs `exec-server --remote <cloud environments>` beside `app-server`, both from the same engine file; from
+   26.1117 (#67) the app-server runs under one of the app's own helpers. The exec-server holds none of Codex's
+   databases. car-codex `pairing::desktop_pair` (src/pairing.rs, the `servers.len() > 1` branch) pairs with the one
+   Restart Manager names as the holder of the home's newest state/queue database and fails closed
+   (`desktop_server_missing_or_ambiguous`) where none can be told apart; car-engine `freshness.rs` says that wait as
+   `app_server_unmatched` - v0.6.26's `codex/pairing.py` and `engine/freshness.py` alike (diffs_codex_appserver_pairing
+   holds the layouts byte for byte). `rust/crates/car-codex/tests/dec15_second_server.rs`: the 26.930 layout, the
+   order reversed, no holder / both holding, and #67's grandchild. Nothing to change.
+2. **parse_usage at 100 % while credits remain - needs a measurement.** v0.6.26 `codex/usage.py` and car-codex
+   `usage.rs` (`parse_usage`, the `blocked` branch) read the same allowlist: any exposed window at 100 % answers
+   `available: false` (`one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed`), and neither reads the
+   snapshot's `credits` object nor the reply's `ordinaryUsageAllowed` (diffs_codex_pure holds them equal). A reply with
+   the 5-hour window at 100 %, `credits {hasCredits: true}` and `ordinaryUsageAllowed: true` reads unavailable on both, so
+   a recovery waits `usage_unavailable` until the reset (car-engine dispatch.rs / freshness.rs). Codex's schema
+   (0.159.0-alpha.12.1, plans/v0614-additions/design-reset-actions.md:55) says clients must not infer recovery from
+   percentages, but the one live record of that field (MR, docs/evidence/live/measurement-mr.json) read
+   `ordinary_usage_allowed: false` right after a consume after which messages ran - so no field is known yet to say
+   "credits still allow work". Not changed: the measurement first (the original note said "measure before changing").
+3. **The setup window's sign-in DPI - fixed (3c6ee13b5).** build/setup/SetupWindow.cs drew the window at
+   GetDpiForSystem's scale on every monitor (per-monitor v2 manifest: Windows never stretches it). It now adopts the
+   scale of the monitor under the pointer as gui/SettingsRemove.cs `Look` does (`SetupWindow.AdoptScale`, the stand-in
+   `SettingsForm.AdoptDisplayScale` / `ScaleOfMonitor` / `AtDisplayScale`, FontFactor = monitor / sign-in); a picture's
+   window takes the primary screen's. `tests/test_setup_monitor_scale.py` builds the setup program and lays the window out
+   at 100/150/200 % handed in (never the screen): the scale and the font follow the monitor, 600 logical px, every page
+   inside its card; 3 failures with the fix reverted. `InstallerWindow.WorkHeight` still reads the primary screen's
+   work area (the window is shared with the Dashboard): left as it is.
+4. **The pick's finished page and the next update's 30 seconds - fixed (7ce144703).** `updatingHere` stayed set until
+   the finished page was closed, so the next update's request was not answered: install.ps1 `Close-OwnedDashboard`
+   waited AnswerSeconds 10, its CloseMainWindow fallback is not taken while the modal page stands, CloseSeconds 20, then
+   "A Dashboard window could not be closed". gui/WindowReopen.cs `CloseForUpdate` now closes the finished page of a run
+   that has ended (`OwnRunEnded`: not running, a code) and, once `InstallUpdate` / `InstallPick` has returned, answers as
+   any window does (`AnsweredAfterOwn`: reopen record and its own close, nothing opened by itself; unsaved changes kept
+   and said). A request while its own install runs is still declined. `tests/test_update_after_own_finish.py` (compiled
+   window, reflection, nothing shown): 6 failures/errors with the fix reverted.
+
+Both fixes change C# that v0.6.26 and the Rust port share; logged in plans/v0627-rust/AUDIT-v0628.md as intended
+differences. They are window sources: every picture's render input moves (`test_screenshots`, the install motion), as
+beta.6's version bump moves it anyway.
