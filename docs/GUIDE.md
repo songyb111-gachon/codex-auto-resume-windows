@@ -284,6 +284,13 @@ where GitHub refused because the requests it allows a network (60 an hour, which
 for everyone on it) have run out, it says so and when the limit resets, and **Install another version...** says the
 same. The command line prints `releases: rate-limited <reset>` or `releases: unread`.
 
+**Which versions update in the app.** Every installation from v0.6.0 on updates with **Check for updates**, in the
+edition it has, keeping your settings, history and everything waiting. Three pre-releases cannot read their own version in
+that check, which then says it is unavailable: v0.6.6-alpha, v0.6.6-beta and v0.6.9-alpha. v0.5.x has no update check at
+all. For those, run the newest setup program, `CodexAutoResume-Setup-vX.Y.Z.exe`, over the installation: it updates it in
+place as it would any other. Going the other way, *Install another version...* offers every version from v0.6.2 on
+([below](#installing-another-version)); nothing older is offered.
+
 Afterwards, change anything from **Start Menu → Codex Auto Resume**, or by asking Codex to
 *open auto resume settings*.
 
