@@ -1,7 +1,7 @@
 """Re-diff what the second review's fixes (REVIEW-int5, seat fix5) hold against a tag: the command for the v0.6.26 final.
 
     python -X utf8 tests/rustdiff/rediff_review5.py --reference v0.6.26
-    python -X utf8 tests/rustdiff/rediff_review5.py                      # reference.TAG (v0.6.26-beta.2 until the final)
+    python -X utf8 tests/rustdiff/rediff_review5.py                      # reference.TAG (v0.6.26)
 
 The fixes were made against v0.6.26-beta.2. This says which of the Python files they follow differ between
 v0.6.26-beta.2 and the tag (`git diff --stat`, so a change is seen even where no diff reaches it), whether the embedded

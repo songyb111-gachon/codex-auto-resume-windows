@@ -23001,3 +23001,17 @@ v0.6.26 or older (they pass no page: their new Dashboard still opens on the Over
   `page_word(value)` - `--page=<name>` only for install.ps1's Open-ClosedDashboard page words; anything else, none.
 * Tests: `tests/test_update_reopens_on_page.py` (source, both paths and the one variable name), car-bin's
   `page_word` unit test and `setup_opens_the_new_dashboard_on_the_page_the_updating_one_stood_on`.
+
+## Seat refstand (2026-12-10)
+
+* `tests/rustdiff/reference.py` STAND_IN is `v0.6.26` (D17), no longer the beta.2 that stood in for it; the docstrings,
+  README and generator usage lines that named the stand-in say the tag. The `BASE = "v0.6.26-beta.2"` lines of the
+  `rediff_*.py` scripts stay: they name the tree each seat was PORTED from, not the reference.
+* A guarded docs run printed `downloading https://www.python.org/.../python-3.14.10-embed-amd64.zip`. It is
+  `build/make_release.py` `fetch_runtime`'s own line, printed by `tests/test_build_tooling_audit.py` RuntimeDownloadTests, which
+  replace `urlopen`: no network was reached there. Nothing else held the real `urlopen` back, so with CAR_NO_REAL_NETWORK
+  set `fetch_runtime` now refuses a real download (`refuse_real_download`, a replaced `urlopen` still serves) and prints
+  no download line for one it does not make. `tests/test_make_release_no_network.py` (fails without the change: the
+  cut network's URLError instead of the guard's refusal).
+* A full `run.py` needs the Rust guards as paths, not "1": CAR_NO_REAL_REGISTRY an absolute folder, CAR_NO_REAL_TOAST and
+  CAR_NO_REAL_IPC files (the stub exits 3 "does not name an absolute folder" otherwise, and DefaultsDiff fails on it).

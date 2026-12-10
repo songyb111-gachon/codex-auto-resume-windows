@@ -49,6 +49,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import urllib.request
 import zipfile
 
@@ -194,10 +195,22 @@ def archive_name(edition: str, release: str) -> str:
     return template.replace("{version}", release)
 
 
+def refuse_real_download() -> None:
+    """CAR_NO_REAL_NETWORK is the guard that no test run reaches the network (the Rust seats' safety rule): with it set,
+    the real urlopen is never asked for the runtime - the build stops and says which zip is not in the cache. A test that
+    replaced urlopen (tests/test_build_tooling_audit.py) is not the real one and goes on; so does a release run, which
+    sets no guard."""
+    real = type(urllib.request.urlopen) is types.FunctionType and urllib.request.urlopen.__module__ == "urllib.request"
+    if os.environ.get("CAR_NO_REAL_NETWORK") and real:
+        raise SystemExit("CAR_NO_REAL_NETWORK is set and %s is not in %s: it is not downloaded from %s here"
+                         % (PYTHON_ZIP, CACHE, PYTHON_URL))
+
+
 def fetch_runtime() -> Path:
     CACHE.mkdir(parents=True, exist_ok=True)
     archive = CACHE / PYTHON_ZIP
     if not archive.is_file():
+        refuse_real_download()
         print("downloading %s" % PYTHON_URL)
         # Under another name until it is whole, so a download cut part way is never the cached file.
         partial = archive.with_name(archive.name + ".part")

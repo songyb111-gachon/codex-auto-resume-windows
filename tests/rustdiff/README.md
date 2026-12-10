@@ -2,7 +2,7 @@
 
 The Rust core port (v0.6.27, `PLAN.md` section 4) proves each piece it ports by running the same input through
 the reference and through Rust and comparing the outputs byte for byte (D12). The reference is a tag's own
-Python (D17: the v0.6.26 tag; until it exists, `v0.6.26-beta.2` stands in, `reference.STAND_IN`; `--reference` names the
+Python (D17: the v0.6.26 tag, `reference.STAND_IN` - it stood in as `v0.6.26-beta.2` until the final was tagged; `--reference` names the
 tag a run uses), taken out of git by `tests/released.py` and run in a process of its own on scratch homes, on the bundled
 Python 3.14.10 (`refpython.py`, below).
 
@@ -48,7 +48,7 @@ python -X utf8 tests/rustdiff/run.py --reference-python D:\py\python-3.15.2-embe
 CODEX_AR_REFERENCE_PYTHON=system python -X utf8 tests/rustdiff/rediff_codex.py --reference v0.6.26
 ```
 
-`run.py` prints which one it used: `reference v0.6.26-beta.2 on python 3.14.10 (bundled: embeddable); rust ...`. The
+`run.py` prints which one it used: `reference v0.6.26 on python 3.14.10 (bundled: embeddable); rust ...`. The
 variable is what `rediff_*.py` hand on to the `run.py` they start, and a child finds the already unpacked runtime
 (`CODEX_AR_REFERENCE_PYTHON_EXE`), so one run unpacks it once.
 

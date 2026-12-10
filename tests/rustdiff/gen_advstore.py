@@ -1,6 +1,6 @@
 """Write (or check) the advanced store's generated Rust file from a tag (seat S7.1a, car-adv `state/`).
 
-    python -X utf8 tests/rustdiff/gen_advstore.py --write [--ref v0.6.26-beta.2]
+    python -X utf8 tests/rustdiff/gen_advstore.py --write [--ref v0.6.26]
     python -X utf8 tests/rustdiff/gen_advstore.py --check [--ref v0.6.26]
 
 One file, read out of the tag's own `state/schema.py` in a process of its own (advref.run), never typed by hand:

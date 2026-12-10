@@ -1,7 +1,7 @@
 """Re-diff car-engine and car-scheduler (S4.1) against a tag: the one command the v0.6.26 final is checked with.
 
     python -X utf8 tests/rustdiff/rediff_engine.py --reference v0.6.26
-    python -X utf8 tests/rustdiff/rediff_engine.py                      # reference.TAG (v0.6.26-beta.2 until the final)
+    python -X utf8 tests/rustdiff/rediff_engine.py                      # reference.TAG (v0.6.26)
 
 S4.1 was ported from v0.6.26-beta.2, and none of engine/ had changed on dev after that tag when it was ported (the main
 session's check: only advanced codex/inuse.py, advanced engine/usage.py, advanced plug.py, control/watcher.py,

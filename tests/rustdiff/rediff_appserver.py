@@ -2,7 +2,7 @@
 checked with.
 
     python -X utf8 tests/rustdiff/rediff_appserver.py --reference v0.6.26
-    python -X utf8 tests/rustdiff/rediff_appserver.py                      # reference.TAG (v0.6.26-beta.2 until then)
+    python -X utf8 tests/rustdiff/rediff_appserver.py                      # reference.TAG (v0.6.26)
 
 S3.3 was ported from v0.6.26-beta.2; `git log v0.6.26-beta.2..origin/dev` was empty for every file below when it was.
 This says which of them (and of the modules they read) differ between v0.6.26-beta.2 and the tag (`git diff --stat`,

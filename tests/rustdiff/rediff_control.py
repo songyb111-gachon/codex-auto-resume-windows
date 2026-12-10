@@ -2,7 +2,7 @@
 final is checked with.
 
     python -X utf8 tests/rustdiff/rediff_control.py --reference v0.6.26
-    python -X utf8 tests/rustdiff/rediff_control.py                    # reference.TAG (v0.6.26-beta.2 until the final)
+    python -X utf8 tests/rustdiff/rediff_control.py                    # reference.TAG (v0.6.26)
 
 S5.1a was ported from v0.6.26-beta.2. The main session checked which files moved on dev after that tag
 (`control/watcher.py` among them: its reading half - `_watcher`, `get_status`, `how_it_ended`, `plugin_copy` - is
