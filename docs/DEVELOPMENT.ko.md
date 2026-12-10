@@ -2,7 +2,7 @@
 
 > 🌐 한국어 문서입니다. English version: [`main` 브랜치의 docs/DEVELOPMENT.md](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/DEVELOPMENT.md)
 
-이 프로젝트는 한 명의 인간 제작자가 두 개의 AI 코딩 도구와 함께 다섯 단계(0부터 4까지)에 걸쳐 만들었습니다. 이 문서는
+이 프로젝트는 한 명의 인간 관리자가 두 개의 AI 코딩 도구와 함께 다섯 단계(0부터 4까지)에 걸쳐 만들었습니다. 이 문서는
 v0.5 릴리스까지의 작업을 다루며, 그 뒤의 일은 [CHANGELOG.ko.md](CHANGELOG.ko.md)와 [ROADMAP.ko.md](ROADMAP.ko.md)에 있습니다. v0.6.27의 Rust 이식도 그
 가운데 있으며, 그 뒤로 이 기록이 만든 Python 패키지는 Rust 코어가 맞춰야 하는 기준으로 `src/`에 남아 있습니다. 여기에
 기록하는 이유는 **조사 과정 자체가 이 프로젝트 가치의 큰 부분**이기 때문입니다. 대부분의 노력은 Windows
@@ -18,7 +18,7 @@ ChatGPT/Codex 데스크톱 앱이 실제로 무엇을 지원하는지 알아내�
 
 ## 0단계 — 목표와 안전 제약 (songyb111-gachon)
 
-제작자가 문제, 아키텍처 방향, 그리고 가장 중요하게는 이후 모든 결정을 규정한 안전 제약을 정의했습니다.
+관리자가 문제, 아키텍처 방향, 그리고 가장 중요하게는 이후 모든 결정을 규정한 안전 제약을 정의했습니다.
 
 - 로컬 전용. 외부 서버 없음, 텔레메트리 없음, 저장소나 대화 데이터 업로드 없음.
 - Codex 자체 상태에 대해 읽기 전용. Codex 데이터베이스에 절대 쓰지 않음.
@@ -169,4 +169,4 @@ UTF-8이 됩니다. 제품, 빌드, 테스트의 호출은 모두 인코딩을 �
 ## 크레딧
 
 [CONTRIBUTORS.ko.md](CONTRIBUTORS.ko.md)를 참고하세요. OpenAI Codex와 Anthropic Claude Code는 AI 개발
-도구이지 인간 기여자나 GitHub 계정이 아닙니다. 저작권은 인간 제작자에게 있습니다.
+도구이지 인간 기여자나 GitHub 계정이 아닙니다. 저작권은 인간 관리자에게 있습니다.
