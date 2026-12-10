@@ -7,9 +7,12 @@
 //! copy holds, the skill a Codex plugin copy holds (and the Rust archive ships again: `runtime\python.exe
 //! app\scripts\plugin_setup.py <command>` for `status`, `enable`, `cancel <thread-uuid>`, `uninstall --purge`, ...), the
 //! Start-menu shortcut `install` made where the home had no settings window, and a settings window of an earlier
-//! version still open across the update (its Repair and its Desktop-shortcut box). This program answers to those names, and to nothing else: it accepts only the exact command lines in
-//! [`ACCEPTED`], which `rust/tools/legacy_lines.py` collects from every tag (`tests/data/published.txt`; the test
-//! `published` holds the two to each other both ways). Any other command line is refused with nothing run.
+//! version still open across the update (its Repair, its Desktop-shortcut box, and its bridges: the maintainer's
+//! decision 8, 2026-12-10). This program answers to those names, and to nothing else: it accepts only the exact command
+//! lines in [`ACCEPTED`] and [`BRIDGE`], which `rust/tools/legacy_lines.py` collects from every tag
+//! (`tests/data/published.txt`; the test `published` holds the two to each other both ways). Any other command line is
+//! refused with nothing run. No line's code is ever run or looked into: a bridge line is known by its code being, byte
+//! for byte, the one every published window wrote, and by a command word from a fixed list.
 //!
 //! An accepted line is handed to the Rust program that replaces the script it names, with the same words after it:
 //!
@@ -17,6 +20,7 @@
 //! |---|---|---|
 //! | `app\scripts\plugin_setup.py <command> ...` | `codex-auto-resume.exe <command> ...` | waited for; its streams and exit code are this one's |
 //! | the MCP launcher's `-c <code> <home>\app\src --home <home>` | `codex-auto-resume.exe mcp --home <home>` (D18) | the same |
+//! | a window's bridge, `-c <controlcli code> <home>\app\src <command> [- \| <json>]` | `codex-auto-resume.exe bridge <command> [- \| <json>]` | the same (`serve` too: the pipe is this process's own) |
 //! | `watcher-launcher.py activate <uri>`, `app\src\auto_resume.py ... activate <uri>` | `codex-auto-resume.exe` with the same words | waited for, no streams |
 //! | `watcher-launcher.py run`, `app\src\auto_resume.py --home <home> run` | the watcher host, `CodexAutoResume.exe` with the same words | started, not waited for |
 //!
@@ -35,6 +39,13 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use car_platform::startup::{PROTOCOL_SCHEME, same_path};
+
+mod bridge;
+
+pub use bridge::{
+    After, BRIDGE, BRIDGE_CODE, BRIDGE_COMMANDS, BRIDGE_JSON_COMMANDS, BRIDGE_STDIN_COMMANDS,
+    BridgeForm, bridge_for, json_word,
+};
 
 /// A command line no published version used: nothing was run.
 pub const REFUSED: i32 = 2;
@@ -78,6 +89,9 @@ pub enum Shape {
     Command,
     /// The Start-menu or Desktop shortcut `install` made where the home had no settings window (`... status`).
     Shortcut,
+    /// A settings window or Dashboard of an earlier version, still open across the update: its one-shot bridge
+    /// (`Bridge.Call`) or its long-lived one (`PersistentBridge`, `serve`), [`BRIDGE`].
+    Bridge,
 }
 
 impl Shape {
@@ -92,6 +106,7 @@ impl Shape {
             Shape::Activate => "activate",
             Shape::Command => "command",
             Shape::Shortcut => "shortcut",
+            Shape::Bridge => "bridge",
         }
     }
 }
@@ -467,7 +482,7 @@ pub fn value_word(argument: &str) -> bool {
 }
 
 /// Whether `argument` is the template `word` at `home`.
-fn matches(word: &str, argument: &str, home: &Path) -> bool {
+pub(crate) fn matches(word: &str, argument: &str, home: &Path) -> bool {
     if word == "{uri}" {
         let scheme = format!("{PROTOCOL_SCHEME}:");
         // `codex-auto-resume:` alone too: the old handler handed any URI of the scheme to its parser.
@@ -517,6 +532,16 @@ pub fn plan(program: Program, executable: &Path, args: &[OsString]) -> Result<Pl
                 .ok_or(Refusal::NotText)
         })
         .collect::<Result<_, _>>()?;
+    if let Some(command) = bridge_for(program, &home, &args) {
+        let mut handed = vec!["bridge".to_string()];
+        handed.extend(args[command..].iter().cloned());
+        return Ok(Plan {
+            shape: Shape::Bridge,
+            target: Target::Core,
+            program: home.join("app").join("bin").join(CORE),
+            args: handed,
+        });
+    }
     let line = line_for(program, &home, &args)?;
     let mut handed: Vec<String> = line.lead.iter().map(|word| word.to_string()).collect();
     handed.extend(args[line.tail_from..].iter().cloned());

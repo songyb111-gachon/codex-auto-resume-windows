@@ -23058,3 +23058,32 @@ the app read as closed, the pairing failed closed (`desktop_app_unavailable`).
 * Tests (each fails with its change reverse-applied): `tests/test_moved_app_drive.py` (14; real junctions in scratch
   folders), `rust/crates/car-codex/tests/movedapp_reported.rs` (2). By reading the diffs, no rustdiff world names a package outside the
   world's own WindowsApps or an extensions junction, so no intended entry was needed.
+
+## Seat legacybridge (2026-12-10)
+
+The maintainer's decision 8 (DECISIONS.md, the answers of 2026-12-10; oldup's gap of the windows that stay, listed as
+gap 2 in "Seat oldup"): a settings window or Dashboard of an earlier version, still open across the update to the Rust
+core, keeps its buttons. Before, car-legacy refused its bridge lines, so its pages failed until it was opened again.
+* The shapes, from every tag's own code (`rust/tools/legacy_lines.py` `bridge_lines`, `control_commands`): the one-shot
+  bridge (gui/SettingsApp.cs `Bridge.Call`) and the Dashboard's long-lived one (gui/Dashboard.cs `PersistentBridge`,
+  v0.6.0 on) start `runtime\python.exe [-X disable-remote-debug] -c <controlcli code> <home>\app\src <command> [after]`.
+  The code is the same bytes in every tag; `-X ...` from v0.6.19-beta.3; the JSON argument on the command line as one
+  word v0.5.2-v0.6.2, `-` (on stdin) from v0.6.3; `serve` from the Dashboard. The commands are every command each tag's
+  controlcli parser took (the `-c` code reaches nothing else), less `compat-import`, which no window sent (its one caller
+  is the bootstrap's guarded line, still never taken). 167 lines from 65 tags: 51 commands with and without the option,
+  27 with `-` with and without it, 11 with a JSON object; `published.txt` now has 211 rows.
+* car-legacy (`src/bridge.rs` `BRIDGE`, `bridge_for`, re-exported by `src/lib.rs`): such a line is known by the code byte for byte, the folder (any
+  spelling of `<home>\app\src`), a command of the fixed lists and the form that command was published in; it goes to
+  `app\bin\codex-auto-resume.exe bridge <command> [after]`, waited for, on this process's own streams (the long-lived
+  pipe included), with `CODEX_AUTO_RESUME_LEGACY_ENTRY=bridge`. The core's bridge is controlcli's main, with the same
+  default home (the installation above `app`), so the window reads the answers and codes it always read. Nothing of a
+  line is run or looked into; another code, module, function, folder, command, form or option is refused (2) as any
+  unknown line is, and pythonw.exe takes none of them.
+* Tests: `rust/crates/car-legacy/tests/bridge.rs` (every form planned to the core's bridge with nothing of the
+  interpreter's handed on; the v0.6.26 window's own lines; 31 altered lines refused; the stand-in run for real hands
+  `bridge status`, `bridge update -`, `bridge serve` to the core and starts nothing for an altered one; every command is
+  one the core's bridge parser has), and `published.rs` holds ACCEPTED plus BRIDGE to `published.txt` both ways. With
+  the mapping turned off, 4 of them fail. `tests/rustdiff/diffs_legacy.py` runs every bridge line through car-legacy
+  into car-core-world and holds its answer and code to the core's own for the same words.
+* Not this seat's: the advanced edition's chosen runtime (`runtimes\<version>\python.exe`) is not car-legacy; a window
+  whose chosen interpreter does not answer falls back to `runtime\python.exe` itself (UseBundled), and so reaches this.

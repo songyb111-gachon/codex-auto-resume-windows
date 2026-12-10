@@ -12,6 +12,11 @@ written:
   * src/codex_auto_resume/startup.py: the same two as `install --startup` writes them (command_line,
     protocol_command_line), runtime\\pythonw.exe with app\\src\\auto_resume.py;
   * gui/McpLauncher.cs: the MCP launcher a Codex plugin copy keeps, runtime\\python.exe -I ... -c <code>.
+  * gui/SettingsApp.cs and gui/Dashboard.cs: the window's bridges (Bridge.Call, the one-shot; PersistentBridge,
+    the Dashboard's long-lived one), runtime\\python.exe [-X ...] -c <controlcli code> <home>\\app\\src <command>
+    [- | <json>], for every command that tag's controlcli parser takes (src/codex_auto_resume/controlcli.py), and
+    `serve` - what a window of an earlier version still open across the update sends (the maintainer's decision 8,
+    2026-12-10). `compat-import` is left out: no window ever sent it; its one caller is the bootstrap's guarded line.
 
 A line is written as its arguments after the program, with `{home}` for the installation and `{uri}` for the URI
 Windows puts in the protocol handler's "%1". Bootstrap.ps1's Update-CompatibilityData also starts runtime\\python.exe
@@ -49,6 +54,16 @@ SETUP = r"{home}\app\scripts\plugin_setup.py"
 LAUNCHER = r"{home}\watcher-launcher.py"
 ENTRY = r"{home}\app\src\auto_resume.py"
 X = ["-X", "disable-remote-debug"]
+SOURCE = r"{home}\app\src"
+# The window's bridges' code, as every gui/SettingsApp.cs and gui/Dashboard.cs from v0.5.2 joins it.
+BRIDGE_CODE = ("import sys;sys.path.insert(0,sys.argv[1]);from codex_auto_resume.controlcli import main;"
+               "sys.exit(main(sys.argv[2:]))")
+# What a window's one-shot bridge puts after a command that has an argument: `-` (the JSON on stdin, v0.6.3 on), or the
+# JSON object itself (v0.5.2-v0.6.2).
+STDIN = "-"
+JSON = "{json}"
+# The command no window ever sent (the bootstrap's compatibility import, behind its controlcli.py guard).
+NOT_THE_WINDOWS = ("compat-import",)
 
 
 def git(*arguments: str) -> str | None:
@@ -336,6 +351,110 @@ def shortcut_lines(text: str) -> list[list[str]]:
     return [prefix + [script, "--home", "{home}", "status"] for script in (LAUNCHER, ENTRY)]
 
 
+def control_commands(text: str) -> tuple[list[str], list[str]]:
+    """(commands with no argument, commands that take one JSON argument) as build_parser in a tag's controlcli.py adds
+    them: `for name in <tuple>` loops (a literal, PLAIN, WITH_ARGUMENT, or PLAIN + ("serve",)) and single add_parser
+    calls; a command takes an argument where its loop adds the `json` positional."""
+    tree = ast.parse(text)
+    constants = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            try:
+                constants[node.targets[0].id] = ast.literal_eval(node.value)
+            except ValueError:
+                pass
+    build = next((node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "build_parser"), None)
+    if build is None:
+        raise SystemExit("controlcli.py has no build_parser; read it again")
+
+    def names(node) -> list[str]:
+        if isinstance(node, ast.Name) and isinstance(constants.get(node.id), tuple):
+            return list(constants[node.id])
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            return names(node.left) + names(node.right)
+        value = ast.literal_eval(node)
+        if not isinstance(value, tuple) or not all(isinstance(each, str) for each in value):
+            raise SystemExit("controlcli.py's build_parser loops over something else; read it again")
+        return list(value)
+
+    def json_argument(call: ast.Call) -> bool:
+        return bool(call.args) and isinstance(call.args[0], ast.Constant) and call.args[0].value == "json"
+
+    plain: list[str] = []
+    argument: list[str] = []
+    for statement in build.body:
+        if isinstance(statement, ast.For):
+            listed = names(statement.iter)
+            calls = [node for node in ast.walk(statement) if isinstance(node, ast.Call)
+                     and isinstance(node.func, ast.Attribute)]
+            if not any(call.func.attr == "add_parser" for call in calls):
+                raise SystemExit("a loop of controlcli.py's build_parser adds no command; read it again")
+            added = [call for call in calls if call.func.attr == "add_argument"]
+            takes = any(json_argument(call) for call in added)
+            for call in added:
+                spelled = ast.literal_eval(call.args[0]) if call.args else None
+                if not json_argument(call) and spelled not in ("--file", "--origin"):
+                    raise SystemExit("controlcli.py's build_parser adds %r; read it again" % spelled)
+            (argument if takes else plain).extend(listed)
+            continue
+        call = statement.value if isinstance(statement, (ast.Expr, ast.Assign)) else None
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "add_parser":
+            plain.append(ast.literal_eval(call.args[0]))
+    if not plain:
+        raise SystemExit("controlcli.py's build_parser adds no command; read it again")
+    return plain, argument
+
+
+def bridge_lines(texts: dict[str, str], control: str | None, where: str) -> list[list[str]]:
+    """The window's bridges' python.exe lines (gui/SettingsApp.cs Bridge.Call, gui/Dashboard.cs PersistentBridge), for
+    every command `control` (that tag's controlcli.py) takes; none where no window file starts controlcli."""
+    once = serve = None
+    for path, text in sorted(texts.items()):
+        if "from codex_auto_resume.controlcli import main" not in text:
+            continue
+        for code in re.finditer(r'string code = ((?:"[^"]*"\s*\+?\s*)+);', text):
+            joined = "".join(re.findall(r'"([^"]*)"', code.group(1)))
+            if "controlcli" in joined and joined != BRIDGE_CODE:
+                raise SystemExit("%s:%s runs other controlcli code: %r; read it again" % (where, path, joined))
+        if not re.search(r'appSrc = Path\.Combine\(root, "app", "src"\);', text):
+            raise SystemExit("%s:%s names another source folder; read it again" % (where, path))
+        found = re.search(r'arguments\.Append\((NoRemoteDebug\)\.Append\()?"-c "\)\.Append\(Quote\(code\)\)'
+                          r'\.Append\(\x27 \x27\)\.Append\(Quote\(appSrc\)\);\s*'
+                          r'arguments\.Append\(\x27 \x27\)\.Append\(command\);', text)
+        if found:
+            if "if (hasArgument) arguments.Append(\" -\");" in text:
+                form = STDIN
+            elif "if (!string.IsNullOrEmpty(argument)) arguments.Append(\x27 \x27).Append(Quote(argument));" in text:
+                form = JSON
+            else:
+                raise SystemExit("%s:%s hands the bridge its argument another way; read it again" % (where, path))
+            once = (X if found.group(1) else [], form)
+        long_lived = re.search(r'info\.Arguments = (Bridge\.NoRemoteDebug \+ )?"-c " \+ Bridge\.Quote\(code\) \+ " " \+ '
+                               r'Bridge\.Quote\(appSrc\) \+ " serve";', text)
+        if long_lived:
+            serve = X if long_lived.group(1) else []
+        if not found and not long_lived:
+            raise SystemExit("%s:%s starts controlcli another way; read it again" % (where, path))
+    if once is None and serve is None:
+        return []
+    if control is None or once is None:
+        raise SystemExit("%s has a window bridge without its one-shot form or controlcli.py; read it again" % where)
+    plain, argument = control_commands(control)
+    prefix, form = once
+    lines = []
+    for command in plain + argument:
+        if command == "serve" or command in NOT_THE_WINDOWS:
+            continue
+        lines.append(prefix + ["-c", BRIDGE_CODE, SOURCE, command])
+        if command in argument:
+            lines.append(prefix + ["-c", BRIDGE_CODE, SOURCE, command, form])
+    if serve is not None:
+        if "serve" not in plain:
+            raise SystemExit("%s's Dashboard asks for `serve`, which its controlcli.py does not have" % where)
+        lines.append(serve + ["-c", BRIDGE_CODE, SOURCE, "serve"])
+    return lines
+
+
 def window_lines(texts: dict[str, str]) -> tuple[list[list[str]], list[list[str]]]:
     """(python.exe lines, lines car-legacy never takes) of the settings window's own children of runtime\\python.exe."""
     lines, never = [], []
@@ -354,9 +473,6 @@ def window_lines(texts: dict[str, str]) -> tuple[list[list[str]], list[list[str]
                 raise SystemExit("%s starts runtime\\python.exe another way: %s; read it again" % (path, spelled))
             if not re.search(r'string setup = Path\.Combine\([^;]*"plugin_setup\.py"\);', text):
                 raise SystemExit("%s names another setup script; read it again" % path)
-        if "from codex_auto_resume.controlcli import main" in text and "info.FileName = python;" in text:
-            never.append((X if "NoRemoteDebug + \"-c \"" in text or ".Append(NoRemoteDebug)" in text else [])
-                         + ["-c", "<controlcli code>", r"{home}\app\src", "<command>"])
         if "from codex_auto_resume_advanced.hook import main" in text:
             # The advanced Stop hook's launcher (gui/HookLauncher.cs): refused, it relays nothing and ends 0, which is
             # the hook's one safe failure (the turn ends as it would have).
@@ -415,6 +531,8 @@ def collect(refs: list[tuple[str, str]]) -> tuple[dict, dict]:
                     window[path] = text
         window_found, window_never = window_lines(window)
         found += [("python.exe", line) for line in window_found]
+        found += [("python.exe", line) for line in
+                  bridge_lines(window, show("src/codex_auto_resume/controlcli.py"), label)]
         for line in window_never:
             never.setdefault(("python.exe", tuple(line)), []).append(label)
         for program, line in found:
@@ -467,7 +585,7 @@ def main(argv=None) -> int:
     else:
         sys.stdout.write(text)
     for (program, argv), labels in sorted(never.items()):
-        print("never taken (a -c line: the bootstrap's behind its controlcli.py guard, the old window's, the hook's): "
+        print("never taken (a -c line: the bootstrap's behind its controlcli.py guard, the hook's): "
               "%s %s  [%s..%s]" % (program, " ".join(argv), labels[0],
                                                                             labels[-1]), file=sys.stderr)
     return 0

@@ -1,10 +1,13 @@
 """Every published command line end to end (seat S5.2): car-legacy's `runtime\\python.exe` / `pythonw.exe`, handed the
-exact words a published updater, registration, skill or launcher runs (`rust/crates/car-legacy/tests/data/published.txt`,
-44 shapes, `rust/tools/legacy_lines.py`), hands them to `app\\bin\\codex-auto-resume.exe` - here car-harness's
+exact words a published updater, registration, skill, launcher or window runs
+(`rust/crates/car-legacy/tests/data/published.txt`, 211 shapes, `rust/tools/legacy_lines.py`), hands them to `app\\bin\\codex-auto-resume.exe` - here car-harness's
 `car-core-world`, car-bin's dispatcher over a world - and the answer and the exit code are the reference's for the
 same words in the same world (`cliworld`: the tag's `plugin_setup.main`, `cli.main` or `mcpserver`), and what an old
 updater reads of each (S8.1/S8.2: `setup` 0 or 2, `watcher-running` 0 or 2, `downgrade-state` one closed line,
-`remove-entry` 0) holds.
+`remove-entry` 0) holds. A window's bridge line (decision 8, seat legacybridge: `-c <controlcli code> <home>\\app\\src
+<command> [- | <json>]`, and `serve`) is handed to the core's `bridge` with the words from the command on, and its answer
+and code are the core's own for those words run directly: car-legacy adds nothing and loses nothing (the core's bridge is
+held to the reference by the bridge diffs and the wire goldens).
 
 Each shape runs in a scratch installation laid out as a Rust archive lays it (car-legacy's two programs, the core, the
 stubs, the package's folder, the golden installation's state), with every home pointed into the scratch folder;
@@ -33,6 +36,9 @@ ROOT = core.ROOT
 PUBLISHED = ROOT / "rust" / "crates" / "car-legacy" / "tests" / "data" / "published.txt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 VALUES = {"cancel": wg.T1, "-n": "5", "--lines": "7"}
+# The window's bridges' code (car-legacy's BRIDGE_CODE), and what the long-lived bridge is asked on stdin.
+BRIDGE_MARK = "from codex_auto_resume.controlcli import main"
+SERVE_REQUEST = b'{"id": 1, "command": "status"}\n'
 
 
 def shapes() -> list:
@@ -68,12 +74,27 @@ def filled(words, home: Path) -> list:
             word = VALUES.get(words[index - 1], "5")
         if word == "{uri}":
             word = "codex-auto-resume:cancel?i=%s" % wg.WAITING_BACKOFF
+        if word == "{json}":
+            word = "{}"
         out.append(word)
     return out
 
 
+def bridge_line(words: list) -> bool:
+    return any(BRIDGE_MARK in word for word in words)
+
+
+def bridge_stdin(handed: list) -> bytes:
+    """A window's bridge: the long-lived one is asked once, `-` brings an empty object, the rest read nothing."""
+    if handed[1:] == ["serve"]:
+        return SERVE_REQUEST
+    return b"{}" if handed[-1:] == ["-"] else b""
+
+
 def core_words(program: str, words: list, home: Path) -> list:
     """The words car-legacy hands the core (its table, as GROUNDWORK S8.1 lists it)."""
+    if bridge_line(words):
+        return ["bridge"] + words[words.index("-c") + 3:]
     if "-c" in words:
         return ["mcp", "--home", str(home)]
     script = next(index for index, word in enumerate(words) if word.endswith(".py"))
@@ -120,7 +141,7 @@ class LegacyShapesDiff(CliBase):
     def test_every_published_line(self):
         seen = {"python.exe": 0, "pythonw.exe": 0}
         for program, words in shapes():
-            label = "%s %s" % (program, " ".join(words[-4:]))
+            label = "%s %s" % (program, " ".join(words[-2:] if bridge_line(words) else words[-4:]))
             with self.subTest(label):
                 workspace = self.workspace("acts", self.lay_out)
                 home = workspace / "home"
@@ -133,6 +154,8 @@ class LegacyShapesDiff(CliBase):
                 environment = reference.scratch_environment(workspace / "profile", CAR_CORE_WORLD=str(spec),
                                                             CODEX_AUTO_RESUME_PLUGIN_HOME=str(home))
                 stdin = b'{"jsonrpc": "2.0", "id": 1, "method": "ping"}\n' if "-c" in argv else b""
+                if bridge_line(argv):
+                    stdin = bridge_stdin(core_words(program, argv, home))
                 done = subprocess.run([str(home / "runtime" / program), *argv], input=stdin, capture_output=True,
                                       env=environment, cwd=str(workspace), creationflags=NO_WINDOW, timeout=600)
                 if argv[-1:] == ["run"]:
@@ -153,6 +176,30 @@ class LegacyShapesDiff(CliBase):
                 expected_world = aw.world_for(fresh, now=now(), watcher_running=False,
                                               environ={"CODEX_AUTO_RESUME_PLUGIN_HOME": str(fresh / "home"),
                                                        "USERPROFILE": str(fresh / "profile")})
+                if handed[0] == "bridge":
+                    # The core's own answer to the same words in the same world, its folder named alike in both: the
+                    # window reads what the core's bridge says, as it always read controlcli's.
+                    direct_spec = fresh / "world.json"
+                    direct_spec.write_text(json.dumps(expected_world), encoding="utf-8")
+                    direct = subprocess.run(
+                        [str(fresh / "home" / "app" / "bin" / "codex-auto-resume.exe"), *handed], input=stdin,
+                        capture_output=True, cwd=str(fresh), creationflags=NO_WINDOW, timeout=600,
+                        env=reference.scratch_environment(fresh / "profile", CAR_CORE_WORLD=str(direct_spec),
+                                                          CODEX_AUTO_RESUME_PLUGIN_HOME=str(fresh / "home")))
+
+                    def named(output: bytes, folder: Path) -> str:
+                        text = output.decode("utf-8", "replace")
+                        for spelled in (json.dumps(str(folder))[1:-1], str(folder)):
+                            text = text.replace(spelled, "<scratch>")
+                        return text
+
+                    self.assertEqual(named(done.stdout, workspace), named(direct.stdout, fresh),
+                                     "%s: the answer differs from the core's" % label)
+                    self.assertEqual(done.returncode, direct.returncode, "%s: the code differs from the core's" % label)
+                    if handed[1:] == ["serve"]:
+                        self.assertRegex(done.stdout.decode("utf-8"), r'^\{"id": 1, "reply": \{"ok": true', label)
+                    seen[program] += 1
+                    continue
                 if handed[0] == "mcp":
                     self.assertEqual(done.stdout, b'{"jsonrpc": "2.0", "id": 1, "result": {}}\n', label)
                     self.assertEqual(done.returncode, 0, label)
