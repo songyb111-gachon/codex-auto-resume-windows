@@ -20,15 +20,15 @@
 //! with no window of any kind, waits for it, keeps what it printed in a log, and ends with its code.
 
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 use car_platform::pwsh;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 pub mod argparse;
 pub mod cli;
+pub mod handed;
 pub mod launcher;
 #[rustfmt::skip]
 pub mod parsers_gen;
@@ -37,6 +37,10 @@ pub mod seam;
 pub mod setup;
 pub mod uris;
 
+pub use handed::{
+    PROGRESS_END, PROGRESS_LINES, PROGRESS_SWITCH, WINDOW_CLOSES, WINDOW_PROGRAM, WINDOW_READ,
+    is_progress_line, progress_argv, run_handed,
+};
 pub use roles::{Role, main_for, main_with};
 
 /// The code a command that is not ported yet ends with (as `car-core-stub` and the shim lane answer it).
@@ -301,224 +305,6 @@ fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> V
     )
 }
 
-/// The archive's window program, at the payload's root beside app\ (BRIDGE.md section 1).
-pub const WINDOW_PROGRAM: &str = "CodexAutoResumeSettings.exe";
-/// The window program's switch for the setup's progress window (gui/InstallerFlow.cs, InstallerHandover.Switch).
-pub const PROGRESS_SWITCH: &str = "--setup-progress";
-/// This program's last line to the progress window: this and the installer's exit code (InstallerHandover.EndLine).
-pub const PROGRESS_END: &str = "codex-auto-resume-setup: ended ";
-/// The variable with which install.ps1 says how much of a step is done (`progress: <step> <done>/<total>`), set for
-/// the installer where a window shows it (gui/InstallerFlow.cs, InstallerProgress.Variable): the bar moves on counts.
-pub const PROGRESS_LINES: &str = "CODEX_AUTO_RESUME_PROGRESS_LINES";
-/// How long the progress window may take to close itself after an install that ended well: it closes as its bar fills.
-pub const WINDOW_CLOSES: std::time::Duration = std::time::Duration::from_secs(30);
-/// How long a progress window that says the install did not finish is left for the person to read and close, before
-/// this program ends it (that one process, by its own handle): nothing it started may outlive it, and v0.6.26's
-/// Dashboard, which waits for this program, gives the whole update 20 minutes.
-pub const WINDOW_READ: std::time::Duration = std::time::Duration::from_secs(300);
-
-/// The progress window's line (v0.6.27-beta.4, the maintainer's decision 5 of 2026-12-10; the beta's live acceptance,
-/// finding 2: during a handover the person saw no window of this program's): the archive's window program,
-/// `<root>\payload\CodexAutoResumeSettings.exe`, with [`PROGRESS_SWITCH`] and the handover's mode. None for `-Silent`
-/// (no person in front of it), without a mode, or where the archive carries no window program. Pure but for the one
-/// file it looks for.
-pub fn progress_argv(root: &Path, handover: &Handover) -> Option<Vec<String>> {
-    if handover.silent {
-        return None;
-    }
-    let mode = handover.mode.as_deref()?;
-    let program = root.join("payload").join(WINDOW_PROGRAM);
-    program.is_file().then(|| {
-        vec![
-            program.to_string_lossy().into_owned(),
-            PROGRESS_SWITCH.to_owned(),
-            mode.to_owned(),
-        ]
-    })
-}
-
-/// Whether `line` is one of install.ps1's counts for the window's bar (`progress: <step> <done>/<total>`), which the
-/// window reads and the log leaves out, as the setup window has it (InstallerProgress.IsProgress). Pure.
-pub fn is_progress_line(line: &str) -> bool {
-    let Some(rest) = line.trim().strip_prefix("progress: ") else {
-        return false;
-    };
-    let mut parts = rest.split(' ');
-    let (Some(step), Some(count), None) = (parts.next(), parts.next(), parts.next()) else {
-        return false;
-    };
-    let Some((done, total)) = count.split_once('/') else {
-        return false;
-    };
-    let whole = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-    !step.is_empty()
-        && step
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
-        && whole(done)
-        && whole(total)
-        && matches!((done.parse::<u64>(), total.parse::<u64>()), (Ok(d), Ok(t)) if t > 0 && d <= t)
-}
-
-type Sink = Arc<Mutex<Option<std::fs::File>>>;
-/// The lines for the progress window: a channel to a thread of its own that writes them, so a window that reads slowly
-/// or not at all never holds the installer's output (and so the installer) back. None where no window is shown.
-type Feed = Option<std::sync::mpsc::Sender<String>>;
-
-/// Runs the installer (`argv`, in `folder`) with its two streams kept, line by line, in `log`, and - where `window`
-/// names a progress window ([`progress_argv`]) - handed to that window as well, with [`PROGRESS_END`] and the code
-/// last; its exit code, or [`FAILED`]. The window is waited for before this returns (`limits`: after a run that ended
-/// well, otherwise - [`WINDOW_CLOSES`] and [`WINDOW_READ`] for the setup) and ended past that. A window that cannot be
-/// started, or stops reading, costs the installation nothing: it goes on, logged as before.
-pub fn run_handed(
-    argv: Vec<String>,
-    folder: &Path,
-    log: &Path,
-    window: Option<Vec<String>>,
-    limits: (std::time::Duration, std::time::Duration),
-) -> i32 {
-    let sink: Sink = Arc::new(Mutex::new(std::fs::File::create(log).ok()));
-    let mut shown = window.and_then(|line| {
-        let started = SystemStarter.start_listed(&Spawn::new(line).with_cwd(folder).with_streams(
-            Stream::Piped,
-            Stream::Null,
-            Stream::Null,
-        ));
-        match started {
-            Ok(child) => Some(child),
-            Err(error) => {
-                keep(
-                    &sink,
-                    &format!("The progress window could not be started: {error}"),
-                );
-                None
-            }
-        }
-    });
-    let feed: Feed = shown
-        .as_mut()
-        .and_then(|child| child.stdin.take())
-        .map(|pipe| {
-            let (lines, read) = std::sync::mpsc::channel::<String>();
-            // Ends with the channel, or where the window stops reading; never joined, so a window that hangs holds
-            // nothing here but itself (ended below past its limit).
-            std::thread::spawn(move || write_window(pipe, &read));
-            lines
-        });
-    let code = run_logged(argv, folder, &sink, &feed, shown.is_some());
-    if let Some(mut child) = shown {
-        tell(&feed, &format!("{PROGRESS_END}{code}"));
-        drop(feed);
-        let limit = if code == 0 { limits.0 } else { limits.1 };
-        if !matches!(child.wait_timeout(limit), Ok(Some(_))) {
-            keep(&sink, "The progress window was still open; it was closed.");
-            let _ = child.kill();
-            let _ = child.wait_timeout(std::time::Duration::from_secs(5));
-        }
-    }
-    code
-}
-
-/// Runs the installer with its two streams kept, line by line, in the log `sink` and handed to the window's `feed`;
-/// its exit code, or [`FAILED`]. With `counted`, install.ps1 is asked for its counts ([`PROGRESS_LINES`]).
-fn run_logged(argv: Vec<String>, folder: &Path, sink: &Sink, feed: &Feed, counted: bool) -> i32 {
-    let mut spawn =
-        Spawn::new(argv)
-            .with_cwd(folder)
-            .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
-    if counted {
-        let mut env: Vec<(OsString, OsString)> = std::env::vars_os()
-            .filter(|(name, _)| !name.to_string_lossy().eq_ignore_ascii_case(PROGRESS_LINES))
-            .collect();
-        env.push((PROGRESS_LINES.into(), "1".into()));
-        spawn = spawn.with_env(env);
-    }
-    let mut child = match SystemStarter.start_listed(&spawn) {
-        Ok(child) => child,
-        Err(error) => {
-            keep(
-                sink,
-                &format!("The installer could not be started: {error}"),
-            );
-            return FAILED;
-        }
-    };
-    let streams: Vec<Box<dyn Read + Send>> = [
-        child
-            .stdout
-            .take()
-            .map(|out| Box::new(out) as Box<dyn Read + Send>),
-        child
-            .stderr
-            .take()
-            .map(|err| Box::new(err) as Box<dyn Read + Send>),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    let readers: Vec<_> = streams
-        .into_iter()
-        .map(|stream| {
-            let sink = Arc::clone(sink);
-            let feed = feed.clone();
-            std::thread::spawn(move || kept_lines(stream, &sink, &feed))
-        })
-        .collect();
-    let code = child
-        .wait()
-        .ok()
-        .and_then(|status| status.code())
-        .unwrap_or(FAILED);
-    for reader in readers {
-        let _ = reader.join();
-    }
-    keep(sink, &format!("The installer ended with code {code}."));
-    code
-}
-
-/// Each line of one of the installer's streams into the log and to the progress window (D15): a panic in the reading
-/// ends that stream's logging quietly, and the setup still answers the installer's code. The window's counts
-/// ([`is_progress_line`]) go to the window alone.
-fn kept_lines(stream: Box<dyn Read + Send>, sink: &Sink, feed: &Feed) {
-    let _ = car_machine::caught::catch(|| {
-        for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
-            let line = String::from_utf8_lossy(&line);
-            let line = line.trim_end_matches('\r');
-            tell(feed, line);
-            if !is_progress_line(line) {
-                keep(sink, line);
-            }
-        }
-    });
-}
-
-/// One line for the progress window, where one is shown: never waits.
-fn tell(feed: &Feed, line: &str) {
-    if let Some(lines) = feed {
-        let _ = lines.send(line.to_owned());
-    }
-}
-
-/// The progress window's writer: each line, UTF-8, until the channel ends (then the pipe closes, and the window reads
-/// its end) or the window stops reading.
-fn write_window(mut pipe: std::process::ChildStdin, read: &std::sync::mpsc::Receiver<String>) {
-    let _ = car_machine::caught::catch(|| {
-        for line in read.iter() {
-            if writeln!(pipe, "{line}").is_err() || pipe.flush().is_err() {
-                return;
-            }
-        }
-    });
-}
-
-fn keep(sink: &Sink, line: &str) {
-    if let Ok(mut guard) = sink.lock()
-        && let Some(file) = guard.as_mut()
-    {
-        let _ = writeln!(file, "{line}");
-    }
-}
-
 /// The Dashboard of the installation just made, opened as today's setup window opens it at its end: by its own file
 /// in the installation, with no argument. A Dashboard that cannot be opened is no failure of the install.
 /// The page the Dashboard that started the update stood on (gui/DashboardMaintenance.cs, PageArgument and
@@ -750,23 +536,6 @@ mod tests {
         );
         assert_eq!(setup("advanced", &words("-Edition advanced")), USAGE);
         assert_eq!(setup("standard", &words("-Handover nope")), USAGE);
-    }
-
-    /// A stream that panics at its first read.
-    struct Panicking;
-
-    impl Read for Panicking {
-        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
-            panic!("IndexError: a read that fails")
-        }
-    }
-
-    /// D15: an installer stream whose reading panics ends its logging quietly, on a thread that joins clean.
-    #[test]
-    fn an_installer_stream_that_panics_ends_its_logging_quietly() {
-        let sink: Sink = Arc::new(Mutex::new(None));
-        let reader = std::thread::spawn(move || kept_lines(Box::new(Panicking), &sink, &None));
-        assert!(reader.join().is_ok(), "the reader's panic was not caught");
     }
 
     #[test]
