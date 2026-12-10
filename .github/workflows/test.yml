@@ -177,7 +177,7 @@ jobs:
           path: |
             rust/target/release/codex-auto-resume-mcp.exe
             rust/target/release/codex-auto-resume-mcp.d
-          key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', 'rust/crates/**') }}
+          key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', 'rust/crates/**', '.codex-plugin/plugin.json') }}
 
       - name: Build the MCP launcher make_gui places where the cache has none
         shell: bash
@@ -317,7 +317,7 @@ jobs:
           path: |
             rust/target/release/codex-auto-resume-mcp.exe
             rust/target/release/codex-auto-resume-mcp.d
-          key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', 'rust/crates/**') }}
+          key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', 'rust/crates/**', '.codex-plugin/plugin.json') }}
 
       - name: Build the MCP launcher make_gui places where the cache has none
         shell: bash
