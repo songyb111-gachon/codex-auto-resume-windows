@@ -43,6 +43,7 @@ gui/SettingsOwn.cs
 gui/WindowReopen.cs
 gui/WindowAudit.cs
 gui/SettingsRemove.cs
+gui/SetupHandover.cs
 gui/WindowRender.cs
 gui/ChildTree.cs
 

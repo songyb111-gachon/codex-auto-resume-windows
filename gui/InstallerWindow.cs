@@ -32,6 +32,9 @@ namespace CodexAutoResume
         internal const int OpeningWidth = 600;
         /// v0.6.24: the window's opening height at text size 1; Fit keeps what the pages need where that is more.
         internal const int OpeningHeight = 600;
+        /// v0.6.27-beta.4 (decision 5): the setup program's progress window is the small one - this wide, and only as tall
+        /// as its pages need (SizeFor) - beside the Dashboard that handed the update over.
+        internal const int SmallWidth = 480;
         /// The work area's height the window is held to, for the layout audit and its tests; 0 where the primary screen's is read.
         internal static int WorkHeightStandIn;
 
@@ -275,7 +278,7 @@ namespace CodexAutoResume
 
         private void FitNow()
         {
-            int width = Px(OpeningWidth);
+            int width = Px(flow.ClosesWhenDone ? SmallWidth : OpeningWidth);
             int inner = Inner(width);
             int tallest = 0;
             string showing = page;
@@ -299,7 +302,7 @@ namespace CodexAutoResume
             // v0.6.24 final (live re-check 3, L1): set only where it changes. Set again to the same size at the switch to
             // Finish, the window was 906 x 940 for a moment where it is 900 x 900 - the size worked out with a frame it
             // does not have, until its own caption took it back.
-            var size = new Size(width, HeightFor(needed, WorkHeight()));
+            var size = new Size(width, flow.ClosesWhenDone ? needed : HeightFor(needed, WorkHeight()));
             if (ClientSize != size) ClientSize = size;
             if (StartPosition == FormStartPosition.Manual)
             {
@@ -398,7 +401,7 @@ namespace CodexAutoResume
             {
                 page = name;
                 Build(name);
-                Arrange(Inner(ClientSize.Width > 0 ? ClientSize.Width : Px(OpeningWidth)));
+                Arrange(Inner(ClientSize.Width > 0 ? ClientSize.Width : Px(flow.ClosesWhenDone ? SmallWidth : OpeningWidth)));
                 string[] pages = flow.Pages();
                 int index = Array.IndexOf(pages, name);
                 back.Visible = backShown = index > 0 && name != InstallerFlow.Progress && name != InstallerFlow.Finish &&
@@ -1468,7 +1471,9 @@ namespace CodexAutoResume
             if (ended == 0)
             {
                 at = 1.0;
-                bar.Finish(ShowFinish);
+                // v0.6.27-beta.4 (decision 5): the setup program's progress window closes once the bar is full; that
+                // program opens the new Dashboard next (InstallerFlow.ClosesWhenDone).
+                bar.Finish(flow.ClosesWhenDone ? new MethodInvoker(Close) : new MethodInvoker(ShowFinish));
             }
             else ShowFinish();
         }

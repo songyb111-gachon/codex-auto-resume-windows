@@ -108,6 +108,10 @@ namespace CodexAutoResume
         /// on the bar, the Dashboard's own rules after it - but named for what it is, for an older version or the other
         /// edition is not an update. The bootstrap prints no notes for a pick, so it has no Notes page.
         internal bool Another;
+        /// The setup program's progress window (v0.6.27-beta.4, decision 5; InstallerHandover): a run that ended well closes
+        /// the window, for that program opens the new Dashboard next and the Dashboard that asked closes; there is no
+        /// Finish page to read then. A run that did not finish still ends on its Finish page, with its log.
+        internal bool ClosesWhenDone;
         /// A setup program's run, which unpacks the archive it carries before anything else (SetupWindow.FlowFor) - an
         /// installation always, an uninstall when it is started with -Uninstall: its list of steps begins with that
         /// (InstallerProgress.Listed, v0.6.24-beta.3).
@@ -770,6 +774,73 @@ namespace CodexAutoResume
     /// progress line (Variable), and the bar takes that share of the way to the next milestone (Within). Nothing
     /// moves it with time: a step that counts nothing, or an older installer that prints no progress line, leaves the
     /// bar at its milestone until the next one. What the bar draws glides up to that place (Glide), never past it.
+    /// The setup program's progress window (v0.6.27-beta.4, the maintainer's decision 5 of 2026-12-10; the beta's live
+    /// acceptance, finding 2): while codex-auto-resume-setup.exe installs a release v0.6.26's update handed over to it, the
+    /// installer window shows how far it is - its Progress page, in the installation's own look, the bar moved only by the
+    /// installer's lines and counts - where until then nothing showed but v0.6.26's own window waiting. The setup program
+    /// starts the archive's window program with `--setup-progress <update|another|install>`, hands it every line the
+    /// installer prints on its standard input and, last, EndLine with the installer's exit code (rust/crates/car-bin,
+    /// setup_main). The window only shows: it runs nothing and writes nothing.
+    internal static class InstallerHandover
+    {
+        internal const string Switch = "--setup-progress";
+        /// The setup program's last line to the window: this and the installer's exit code. Never shown.
+        internal const string EndLine = "codex-auto-resume-setup: ended ";
+        /// The window's ending where its input ended without EndLine: the setup program is gone, and nothing says how
+        /// the installation ended (the setup program's FAILED).
+        internal const int NoEnd = 1;
+
+        /// Whether the command line asks for the progress window: the switch and one of the three handovers. Pure.
+        internal static bool IsAsked(string[] argv)
+        {
+            return argv != null && argv.Length == 2 && argv[0] == Switch &&
+                   (argv[1] == "update" || argv[1] == "another" || argv[1] == "install");
+        }
+
+        /// The window's flow for the handover `mode`: the Dashboard's update, already asked - its Progress page first,
+        /// started as it opens - named as Install another version names it where it is no update (an older version, the
+        /// other edition, a first installation), and closing by itself once it ended well (ClosesWhenDone). Pure.
+        internal static InstallerFlow FlowFor(string mode, string home, string edition, string installed, string version, string from)
+        {
+            var flow = new InstallerFlow(InstallerFlow.Update, home, edition, installed, version);
+            flow.Another = mode != "update";
+            flow.From = from ?? "";
+            flow.ClosesWhenDone = true;
+            return flow;
+        }
+
+        /// The window log's last line, the one the handover contract (BRIDGE.md section 5) names and v0.6.26's Dashboard
+        /// reads but never shows (ACC-BETA-FINDINGS finding 2): `update: handover <from> <version> <code>`. Pure.
+        internal static string HandoverLine(string from, string version, int code)
+        {
+            return "update: handover " + (string.IsNullOrEmpty(from) ? "-" : from) + " " + (string.IsNullOrEmpty(version) ? "-" : version) +
+                   " " + code.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// Every line of `input` to `heard` until EndLine, whose code it answers; NoEnd where the input ends first or
+        /// cannot be read.
+        internal static int Relay(TextReader input, Action<string> heard)
+        {
+            try
+            {
+                string line;
+                while ((line = input.ReadLine()) != null)
+                {
+                    if (line.StartsWith(EndLine, StringComparison.Ordinal))
+                    {
+                        int code;
+                        return int.TryParse(line.Substring(EndLine.Length).Trim(), NumberStyles.AllowLeadingSign,
+                                            CultureInfo.InvariantCulture, out code) ? code : NoEnd;
+                    }
+                    heard(line);
+                }
+            }
+            catch (IOException) { /* the setup program's end of the pipe went away */ }
+            catch (ObjectDisposedException) { /* likewise */ }
+            return NoEnd;
+        }
+    }
+
     internal static class InstallerProgress
     {
         internal struct Milestone
