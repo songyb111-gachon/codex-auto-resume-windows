@@ -85,9 +85,10 @@ class AnotherOfficialEngineTests(DoctorCase):
         said = self.app_line(out)
         self.assertNotIn(UNMATCHED, out)
         self.assertIn("ChatGPT app      : main pid 10, codex app-server pid 20", said)
-        self.assertIn(ELSEWHERE, said)
-        self.assertIn(str(self.package), said, "the engine the watcher takes up is named")
-        self.assertIn("codex.exe        : %s" % self.first.codex_exe, out, "the engine found first is still said first")
+        # Amended under decision 16 (tests/tag_amendments.json, decision "engask"): the doctor asks the running app which
+        # engine it runs, so it finds the package's engine itself and names it as the engine found - nothing left to note.
+        self.assertNotIn(ELSEWHERE, said)
+        self.assertIn("codex.exe        : %s" % self.package, out, "the engine the app runs is the engine found")
         self.assertEqual(code, 0, out)
 
     def test_another_official_build_in_bin_is_found_by_discovery_itself(self):
@@ -104,7 +105,9 @@ class AnotherOfficialEngineTests(DoctorCase):
         self.serve(self.package)
         _code, out = self.cli("status")
         line = self.app_line(out).splitlines()[0]
-        self.assertIn("running (pid 10, codex server pid 20; %s)" % ELSEWHERE, line)
+        # Amended under decision 16 ("engask"): status finds the engine the app runs too, so it is paired, with no note.
+        self.assertIn("running (pid 10, codex server pid 20)", line)
+        self.assertNotIn(ELSEWHERE, line)
 
     def test_an_app_serving_from_the_engine_found_says_what_it_always_said(self):
         self.serve(self.first.codex_exe)

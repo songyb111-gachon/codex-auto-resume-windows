@@ -31,7 +31,8 @@
     "dialog-overload": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): reflection's GetMethods keeps no declaration order, and once the Compatibility card's Worked here line (2918e50f7) was in the window it listed SettingsForm's five-argument Dialog before the three-argument one, so the tag's message box test, which took the first method named Dialog, called it with three arguments (Parameter count mismatch in setUpClass); the test picks the overload it calls by its count, every assertion kept",
     "try-records": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): the first beta ships the finished beta features (maintainer 2026-12-01), #70's m2b-try among them (seat GF5), whose probe writes its record beside the measurements in docs/evidence/live; a try is never a row of the advanced table (rust/GROUNDWORK.md 'Seat GF5': measured_gen.rs gets no m2b-try row), so the tag's table test leaves the try's record out by its step, and every other record still settles into the table",
     "open-once": "the main session 2026-12-10, listed for the maintainer's look (seats setupfin and w5page; the beta.3 live check's findings: a second Dashboard after an update and after setup's Finish, and the page an update reopens on): the Dashboard's open-once code moves from SettingsForm into the static class HandOver in gui/HostApp.cs, which the setup program compiles too, and OpenNewDashboard carries the page to open on; a tag test's source pin or reflection call that named the moved code reads it at its new place and signature, every behavioural assertion kept",
-    "welcomedisc": "the maintainer during the beta.3 live check, 2026-12-10 (seat welcomedisc): each number disc on the setup window's Welcome page is centred on its whole point - the title and the line under it - not on the title's line; a tag test that held the disc beside the title's line holds it beside the whole point, every other assertion kept"
+    "welcomedisc": "the maintainer during the beta.3 live check, 2026-12-10 (seat welcomedisc): each number disc on the setup window's Welcome page is centred on its whole point - the title and the line under it - not on the title's line; a tag test that held the disc beside the title's line holds it beside the whole point, every other assertion kept",
+    "engask": "the maintainer 2026-12-10 (DECISIONS.md 'The maintainer's answers to the waiting list', item 16, \"16\ub9cc \uc9c0\uae08 \uac19\uc774\"; seat engask): a behaviour change from v0.6.26 for beta.5 - while the Codex app runs, the watcher's first discovery, the doctor and status, the live check and the advanced edition's own discovery ask it which engine it runs, so every place names the app's engine from the start; a tag test that held the engine found in bin, or a per-call reader that asks the app nothing, while the app runs another official engine holds the app's engine, every other assertion kept"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -299,14 +300,15 @@
     },
     "tests/test_doctor_engine_elsewhere.py": {
       "class": "W-d",
-      "decision": "rust twins",
+      "decision": "engask",
       "commits": [
         "2653daeaf",
         "e88063b19",
-        "d0da80e95"
+        "d0da80e95",
+        "6daf4d571"
       ],
-      "sha256": "3d9fe2a3e686cf53b98cb757c22a0aae20ea40d7b0a565be3213c7efb5c8d168",
-      "keeps": "every check is the tag's on the Python lane; on the Rust core AnotherOfficialEngineTests and StillAProblemTests (round 2), and SetupsLastWordTests' test_an_unofficial_one_still_warns (round 5: no port gap - its unsigned engine, process list and pairing identities are Python patches, so the Rust core reads the app closed and its last word is Repaired.), which stand in for Windows' signature answer, the process list and the pairing identities, are skipped; the OK-line row runs on both",
+      "sha256": "07367e9f8579a851cbea569134331692065892d2159649baca8daa99d8f19b09",
+      "keeps": "every check is the tag's on the Python lane but AnotherOfficialEngineTests' signed-package doctor and status, which now name the app's engine as the engine found, paired with no note, code 0 (engask: the doctor asks the running app which engine it runs); on the Rust core, as under 'rust twins', AnotherOfficialEngineTests and StillAProblemTests (round 2), and SetupsLastWordTests' test_an_unofficial_one_still_warns (round 5: no port gap - its unsigned engine, process list and pairing identities are Python patches, so the Rust core reads the app closed and its last word is Repaired.), which stand in for Windows' signature answer, the process list and the pairing identities, are skipped; the OK-line row runs on both",
       "twin": "rust/crates/car-codex/tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not; and tests/rustdiff/diffs_coreport2.py PairingDiff on real processes (seat coreport2, 5009a5014): the app serving an unsigned engine of its package is unmatched on both sides, the doctor exits 1 with the problem as its last line (what the setup's last word warns of), the app serving the engine found pairs and exits 0",
       "also": [
         "maintainerword"
@@ -3127,6 +3129,15 @@
       ],
       "sha256": "607b4fc9ef9fef0266b1c544be9496c7d5594f20c851f65feb18d450875579e7",
       "keeps": "the setup's and the window's Dashboard start have no Process.Start and start in front through HostApp.StartInFront, now through HandOver.OpenOnce, which is held to the same (stricter)"
+    },
+    "tests/test_signed_engine.py": {
+      "class": "W-i",
+      "decision": "engask",
+      "commits": [
+        "6daf4d571"
+      ],
+      "sha256": "c2a0a2c3820a9ea2bbee189e97f4043cd42f83d3a3efc25d709bae3798cdec25",
+      "keeps": "every test and assertion is the tag's but one: EmptyBinTests' reader with nothing in bin finds nothing and reads no signature with the app closed, and finds the running app's engine from one process list while it runs (engask); the direct discover_codex_exe checks after it are the tag's"
     }
   },
   "restored": {},

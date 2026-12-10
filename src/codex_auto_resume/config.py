@@ -438,6 +438,24 @@ def _passing(candidates, compatible):
     return usable, failed
 
 
+def answered_once(running):
+    """Decision 16 (the maintainer, 2026-12-10, from v0.6.27-beta.5): the ChatGPT app asked once for a whole discovery.
+    Returns (whether `running` answered, a callable that gives that one answer again - or raises again what it raised).
+    The watcher's discovery, a command's (doctor, status), the live check and the advanced edition's own pass
+    ``ask_app`` where it answered - the app runs, as one main - so each names the engine the app runs from the start,
+    and hand discovery the same answer: one process list, as before. A closed app or a process list that cannot be read
+    does not answer, and discovery is what it was."""
+    try:
+        answer = running()
+    except Exception as error:
+        failed = error
+
+        def again():
+            raise failed
+        return False, again
+    return True, lambda: answer
+
+
 def discover_codex_exe(explicit: str | os.PathLike | None, compatible, running=None, ask_app=False,
                        ask_app_if_none=False) -> Path:
     """Return exactly one official codex.exe that passes ``compatible(path)``.

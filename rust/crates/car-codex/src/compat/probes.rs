@@ -398,11 +398,56 @@ pub fn official<'a>(
         .filter(move |path| pairing::official_engine(system, path).0)
 }
 
+/// Decision 16 (the maintainer, 2026-12-10, from v0.6.27-beta.5): `discover_codex_exe` as the product's discoveries
+/// call it - the watcher's (`seen`: the app was seen serving from another engine), the doctor's and status', the live
+/// check's and the advanced edition's own - asking the ChatGPT app which engine it runs (`ask_app`) whenever the app
+/// runs, so each names the engine the app runs from the start; v0.6.26 asked only where `seen`, or where nothing in bin
+/// passes and `ask_app_if_none`. The app is asked once for the whole discovery (`app_engines`, as the Python's
+/// `config.answered_once`): where it answers - it runs, as one main - `ask_app` is set, and discovery reads that same
+/// answer. A closed app, a process list that cannot be read and a named engine (never second-guessed; nothing is read
+/// for it) ask no more than v0.6.26 did, and an answer that fails leaves the build in bin, as before. Also whether
+/// discovery asked the app, for the line the watcher and the doctor log.
+pub fn discover_asking_app(
+    system: &dyn System,
+    explicit: Option<&str>,
+    compatible: car_config::codex::Compatible,
+    seen: bool,
+    ask_app_if_none: bool,
+    env: car_config::winpath::Env,
+    config: &car_config::Os,
+) -> (
+    std::result::Result<String, car_config::codex::DiscoverError>,
+    bool,
+) {
+    let named = explicit.is_some_and(|each| !each.is_empty())
+        || env(car_config::paths::ENV_CODEX_EXE).is_some_and(|each| !each.is_empty());
+    let answer = (!named).then(|| pairing::app_engines(system).ok());
+    let ask_app = seen || answer.as_ref().is_some_and(Option::is_some);
+    let asked = std::cell::Cell::new(false);
+    let running = || {
+        asked.set(true);
+        match &answer {
+            Some(once) => once.clone(),
+            None => pairing::app_engines(system).ok(),
+        }
+    };
+    let chosen = car_config::codex::discover_codex_exe(
+        explicit,
+        compatible,
+        Some(&running),
+        ask_app,
+        ask_app_if_none,
+        env,
+        config,
+    );
+    (chosen, asked.get())
+}
+
 /// The record of discovery: every candidate's path and its checks, in the order they were made.
 pub type Discovery = Vec<(String, Value)>;
 
-/// `discover(codex_home, explicit)`: discovery as the watcher does it, recording every candidate's checks.
-/// (backend or None, the record).
+/// `discover(codex_home, explicit)`: discovery as the watcher does it, recording every candidate's checks, and since
+/// decision 16 asking the app which engine it runs whenever it runs ([`discover_asking_app`]). (backend or None, the record).
 pub fn discover(
     system: &Arc<dyn System>,
     config: &car_config::Os,
@@ -422,12 +467,11 @@ pub fn discover(
         }
         answer.map_err(|error| error.message())
     };
-    let running = || pairing::app_engines(system.as_ref()).ok();
     let env = |name: &str| system.env(name);
-    let chosen = car_config::codex::discover_codex_exe(
+    let (chosen, _asked) = discover_asking_app(
+        system.as_ref(),
         explicit,
         &compatible,
-        Some(&running),
         false,
         false,
         &env,

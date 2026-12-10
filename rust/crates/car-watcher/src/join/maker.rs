@@ -180,24 +180,20 @@ impl Joined {
             }
             answer.map_err(|error| error.message())
         };
-        let asked = std::cell::Cell::new(false);
-        let running = || {
-            asked.set(true);
-            car_codex::pairing::app_engines(system.as_ref()).ok()
-        };
         let env = |name: &str| std::env::var(name).ok();
         let config = car_config::Os::here(false, Arc::new(crate::app::Probe));
-        let chosen = car_config::codex::discover_codex_exe(
+        // Decision 16: the app is asked which engine it runs whenever it runs, its first discovery included.
+        let (chosen, asked) = car_codex::compat::probes::discover_asking_app(
+            system.as_ref(),
             bound.codex_exe.as_deref(),
             &compatible,
-            Some(&running),
             !self.elsewhere_seen.is_empty(),
             true,
             &env,
             &config,
         );
         self.discovery = record.into_inner();
-        if asked.get() {
+        if asked {
             bound.log.info("the ChatGPT app was asked which Codex server it runs; where more than one official Codex engine passes the engine checks, the one it runs is the one driven");
         }
         let exe = chosen.map_err(|error| match error {

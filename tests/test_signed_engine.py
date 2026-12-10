@@ -116,14 +116,21 @@ class EmptyBinTests(SignedEngineCase):
         self.assertIsNotNone(self.paired())
 
     def test_a_reader_with_no_watcher_and_nothing_in_bin_starts_no_process(self):
-        self.serve(self.package)
+        # Amended under decision 16 (tests/tag_amendments.json, decision "engask"): a per-call reader (the live check)
+        # asks the app which engine it runs whenever it runs, so with nothing in bin it finds the app's engine, from one
+        # process list; with the app closed it starts no process and finds nothing, as it never did.
         self.first.codex_exe.unlink()
+        backend, record = probes.discover(self.fixture.home.root)
+        self.assertIsNone(backend, "a per-call reader finds nothing where bin is empty and the app is closed")
+        self.assertEqual(record, {})
+        self.assertEqual(self.signatures_read, [])
+        self.serve(self.package)
         listed = self.listings
         backend, record = probes.discover(self.fixture.home.root)
-        self.assertIsNone(backend, "a per-call reader asks the app nothing where bin is empty, as it never did")
-        self.assertEqual(record, {})
-        self.assertEqual(self.listings, listed)
-        self.assertEqual(self.signatures_read, [])
+        self.assertEqual(backend.codex_exe, self.package, "the engine the running app runs")
+        self.assertEqual(list(record), [str(self.package)])
+        self.assertEqual(self.listings, listed + 1, "one process list for the whole discovery")
+        listed = self.listings
         with self.assertRaises(config.ConfigError):
             config.discover_codex_exe(None, self.compatible, running=pairing.app_engines)
         self.assertEqual(self.listings, listed)
