@@ -705,6 +705,7 @@
   "installer.options.plugin": "Plugin – jeho panel a dovednost – se při každé instalaci přidá do Codexu.",
   "installer.options.advanced": "Pokročilé funkce",
   "installer.options.advanced_help": "Stránka Dashboardu a dovednost; vše začíná vypnuté",
+  "installer.options.advanced_help_kept": "Stránka Dashboardu a dovednost; vše se vrátí tak, jak jste to nechali",
   "installer.options.dashboard": "Dashboard",
   "installer.options.dashboard_help": "Stav, čekající obnovení, historie a nastavení",
   "installer.options.installed": "Co se nainstaluje",

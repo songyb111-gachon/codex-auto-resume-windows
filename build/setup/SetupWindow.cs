@@ -86,13 +86,16 @@ namespace CodexAutoResumeSetup
         /// own version (`from`, the installed one), installed already in its edition, it asks Repair or Remove first,
         /// as an ordinary program's installer does (v0.6.16, the maintainer); a newer version updates, as before.
         /// "Run at Windows sign-in" starts as the uninstall that kept this home's data left it (InstallerFlow.SignInLeftAt,
-        /// decision 7 of 2026-12-10), on where nothing says otherwise. Pure but for that one record it reads.
+        /// decision 7 of 2026-12-10), on where nothing says otherwise; and the Options page says what becomes of the advanced
+        /// choices the kept data holds (InstallerFlow.AdvancedChoicesLeftAt, v0.6.27-beta.6). Pure but for those records it
+        /// reads.
         internal static InstallerFlow FlowFor(string[] arguments, string home, string edition, string installed, string version,
                                               string from)
         {
             string mode = InstallerFlow.Has(arguments, "-Uninstall") ? InstallerFlow.Uninstall : InstallerFlow.Install;
             var flow = new InstallerFlow(mode, home, edition, installed, version);
             flow.StartAtSignIn = !InstallerFlow.Has(arguments, "-SkipStartup") && InstallerFlow.SignInLeftAt(home) != false;
+            flow.AdvancedChoicesLeft = InstallerFlow.AdvancedChoicesLeftAt(home);
             flow.ChangeEdition = InstallerFlow.Has(arguments, "-AllowEditionChange");
             flow.DeleteSavedAccounts = InstallerFlow.Has(arguments, "-DeleteSavedAccounts");
             flow.Purge = InstallerFlow.Has(arguments, "-Purge");

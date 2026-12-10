@@ -44,7 +44,9 @@ CHANGED = "compat.meaning.COMPATIBLE"
 MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
          "selfcheck.unknown_label.pointer")
 # Seat setupsmall: the installer window's words of decision 6 (gen_catalogs.SETUP_WORDS).
-SETUP = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.done.plugin_left")
+SETUP = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.done.plugin_left",
+         # seat setupfive: the Options page's line for a reinstall over kept advanced choices
+         "installer.options.advanced_help_kept")
 LEVELS = (3, 2, 1, 0)
 SEPARATORS = (", ", ",", ",\n  ", ",\n    ", ",\r\n  ")
 COLONS = (": ", ":")
