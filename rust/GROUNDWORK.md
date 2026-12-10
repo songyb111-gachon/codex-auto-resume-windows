@@ -23508,3 +23508,107 @@ D15's missing guard (D15-PANIC-PLAN section 4, DEFERRED 0-9) and abi.rs's D15 no
   at rust.yml:121 changes with it.
 * Seen, not mine: test_rust_structure's I15 pins fail at the base 61c23cc58 already (car-adv control/analytics.rs 784
   lines over its pin 776, car-watcher app.rs 1071 over 1062) - an integration's merges grew them.
+## Seat nunext (2026-12-11)
+
+A BETA.6 seat (branch `car-v0627-nunext`, from the beta.6 integration `car-v0627-b6int` `61c23cc58`): NO-UPKEEP-PLAN NU3
+(lift the narrowings), NU4 (the account switch verified) and NU12b's measurement request (DEFERRED.md 0-3, DECISIONS.md
+"The final split in two" item (c)). Paths are car-adv's (`advanced/rust/crates/car-adv/src/`) unless named otherwise.
+
+### Step 0: what was already done (read from the code at `61c23cc58`, before any change)
+
+| Route (measurement) | Narrowed in v0.6.26? | Lifted? | Where (gate; verification hook) | Tests / intended entries |
+|---|---|---|---|---|
+| keep going full count (MK) | yes, 3 at most | YES (nt-a) | `engine/keepgoing.rs:115-123` via `engine/narrowlook.rs` (`Gate::Evidence{k: K=3}`); every look's plan reading kept as verified/contradicted/unknown (`Narrowing::keep`) | `tests/narrowtry_a.rs`, `narrowlook` units; NTA-kg-* (4) |
+| parallel workers (MQ; the plan's "MP") | yes, 2 at most | YES (nt-b, Q-E: at once) | `engine/parallel.rs:100-114` (`Gate::SelfChecked`); each pooled send proven by core's receipt, an unknown trips K7 | `tests/narrowtry_parallel.rs`; NTB-pd-workers-at-once |
+| After this turn (MT) | mark only | YES (nt-c) | `runtime/moved.rs` `after_turn_seen` records each delivery; `control/prompts.rs:208` shows them | NTC-pq-* (2) |
+| subagent follow-up 5b (MS) | yes, off | YES (nt-a) | `engine/subagent.rs:491` (SelfChecked, the reading's two-look check) | `tests/narrowtry_a.rs`; NTA-sp-* (4) |
+| analytics per day (MTOK) | only on a FAIL | YES (nt-c, ntc) | `engine/analytics.rs:586` records each pass's check; `route_by: "check"` | `tests/ntc_surfaces.rs`, `analytics_ntc*_tests`; NTC-ua-*, NTC6-ua-tokens-used |
+| reset credit auto spend (MR) | yes, ask first | YES (nt-b, rcnow: `Gate::Tried`) | `engine/credits.rs:686` `begin` before the consume, `spend_seen` reading after | `tests/narrowtry_credit.rs`, `rcnow_*.rs`; NTB-rc-* (2) |
+| goal channel (M2b) | yes | YES (GF2, nt-c Q-B) | `engine/goal.rs:109`, `goaltry.rs` (try, verify, take back) | `goaltry_*.rs`; NTC-m2b-* (3) |
+| account switch button (MALR) | yes, SWITCH_UNMEASURED | YES (nt-b, ntr) | `control/account.rs:104-130` `offered`/`unmeasured` (SelfChecked); read back after the sign-in and after Restart (`NOT_FOLLOWED`, `:400-423`) | `tests/narrowtry_account.rs`, `ntr_account.rs`; NTB-as-button-offered |
+| queue for open carried marker-free (MQO) | yes, core's marker route carries it | NO | `engine/markerfree.rs:318-326` `carries_of` (MQO PASS here) | - |
+| marker-free sends pooled (MQP) | yes, one at a time | NO | `engine/markerfree.rs:269-273` `pools_of` (MQP PASS here) | - |
+| queue for open beside an active goal (MQG) | yes, the goal carries it | NO | `engine/foropen.rs:99-121` `for_goal` | - |
+| steer (MIPC, MSTEER2), open to send (MOPEN), window anchor (MANCHOR) | no: warnings only, the route runs (K6) | nothing to lift | no measurement read in `engine/steer.rs`, `engine/opentarget.rs`, `engine/anchor.rs` (as v0.6.26) | - |
+| pictures (MIMG) | only a FAIL (any Codex, C1) holds them | nothing to lift (no FAIL in the build table) | `engine/promptqueue.rs:324-331`, `control/prompts.rs:233-236` | - |
+| saved-account switch (MPROFILE + MSWAP) | hidden until both PASS on any Codex | nothing to lift (both PASS on 0.167.0-alpha.3.2, so it is offered on every engine; a hidden capability is never let out by local evidence, Q-A) | `control/autoswitch/commands.rs:132-134`; `codex/swap.rs` verifies with `account/read` and puts the previous file back (`NOT_SIGNED_IN`, `NOT_PUT_BACK`, `UNVERIFIED`, `:1085-1259`) since v0.6.26 | v0.6.26's |
+
+### NU3: the three routes still narrowed stay narrowed (decided; nothing built)
+
+Each of the three has a narrower route that still does the work, so on an unmeasured Codex the person loses nothing but
+the wider route's convenience - the "works without upkeep" goal holds without lifting them. None can be lifted the way the
+done ones were (a verified outcome on this PC, a verification hook, a fall-back) without sending on "looks similar":
+
+* **MQO (queue for open without the marker).** Narrow route: core's backend queues the same continuation with its marker,
+  proven by the marker. The narrow route produces no evidence of what MQO checks (an item left in the queue keeps its
+  client id until the person opens the conversation, days later). A try would be judged only at that opening - past the
+  store's 24 h attempt life, so most tries would end UNKNOWN - and an unproven send is held as uncertain AND trips
+  marker_free_continuation off (the submission-unknown tripwire). Needs measurement **MQO** on the Codex in force.
+* **MQP (marker-free sends pooled).** Narrow route: one at a time (every send still goes). One-at-a-time sends prove the add
+  but not what MQP checks (several adds at once each land only in their own conversation); a pooled send that lands in
+  another conversation cannot be taken back. Unlike MQ (whose narrow route already pools two, the maintainer's Q-E), no
+  pooled width is taken today, and the width is P12's (parallel_dispatch), not the channel's - a two-at-a-time ramp would
+  need a new core seam. Needs measurement **MQP**, or the maintainer's word that MQP may follow Q-E ("at once, each proven
+  by its client id, an unknown trips it").
+* **MQG (queue for open beside an active goal).** Narrow route: the goal continuation carries the record. MQG's FAIL is
+  two turns from one interruption (`GOAL_TWO_TURNS`) - a double send that cannot be taken back (A6). Needs measurement
+  **MQG**.
+
+### NU4: the account switch is verified already; no switch is refused that evidence could open (decided; nothing built)
+
+* The button (MALR) is offered on an unsettled Codex since beta.2 (nt-b) and read back twice (the sign-in's `account/read`,
+  then after Restart `NOT_FOLLOWED`). It answers SWITCH_UNMEASURED now only where MALR FAILED on the Codex in force, where
+  the engine cannot be told (AF6), and in v0.6.26's worlds. Evidence may never open the first (Q-A: never over a FAIL
+  here) and is per engine (none for the second); an evidence gate (K verified switches) would CLOSE a route the
+  maintainer opened at once (Q-A: "never close one").
+* "Switch back if it did not take" is the saved-account switch's (`codex/swap.rs`, MSWAP, since v0.6.26): verified by
+  `account/read` after the restart, the previous sign-in file put back on a definite other answer. The button's route
+  cannot switch back (the product never holds credentials, B11); its narrow route's own instruction covers the one bad end.
+  Its SWITCH_UNMEASURED (`control/autoswitch/commands.rs:133`) fires only where account_auto_switch is hidden (MPROFILE or
+  MSWAP not PASS in the table in force) - by rule never opened by local evidence.
+* **Left open (a design question, not built in the last beta):** the switch writes no evidence. The Dashboard runs it and
+  `localproof.json` has one writer, the watcher (nu2; a second process's whole-file writes would undo the watcher's). So
+  Diagnostics' local_proof card (seat localproof) shows "Account switch: none yet" - and "Several conversations at once:
+  none yet" (PD records nothing: P14 does not name a batch) - once any other route has a record, however many switches
+  worked. The routes are self-checked (the records are shown, never decide), so nothing narrows; two ways to fill it: a
+  Dashboard-owned sibling file in the same format, merged by `peek`'s readers, or the watcher reading a content-free
+  outcome the Dashboard leaves in the state. Either is a new writer path for a display-only count.
+
+### NU12b: the measurement request (for the measurement session; the main session copies it)
+
+NU12b (NU11-13-DESIGN.md 2.4-2.8) is not built: it waits for MDS and MDR and the maintainer's yes to the B4/B7 amendment
+(2.8). Neither probe exists yet (no `Mds`/`Mdr` in car-adv's `vocabulary.rs` or `measure.rs`; MQR is the model:
+`measure_route.rs`).
+
+* **On which Codex**: the engine the Codex app runs at the sitting (read `codex --version` right before and again before
+  the record, car-measure's rule); one record per measurement. A newer engine later needs nothing more unless its schema
+  drops a "Kept" field: NU12b reads each engine's own schema at runtime (NU11's `schema.rs`, one run per file stamp).
+* **MDS (documented schema; scratch home only, no conversation, no sign-in, no maintainer's yes):** run
+  car-measure's `schema_check.py --run-test --fresh` (it generates the engine's
+  `--experimental` app-server schema into `%TEMP%\car-measure\schema\<version>` on a scratch CODEX_HOME). Record, names
+  only: whether ClientRequest offers `thread/read`, `thread/turns/list`, `thread/items/list`, `thread/queue/list`; the
+  field names of their params and responses and of `Thread`, `Turn`, `TurnError`, `CodexErrorInfo`'s variants, the user
+  message item's content and the queued submission. **PASS** = every "Kept" field of 2.4's table is present:
+  `thread/read` - source, thread_source (or its equivalent), archived, history mode, rollout path; `thread/turns/list` -
+  turn id, status word, started/completed times, order, the error's `codexErrorInfo` tag, the first user item;
+  `thread/items/list` - item id, item type, the user message's text (for the marker test only); `thread/queue/list` -
+  the item's id and its text (marker test). A missing field = FAIL for that kind only (that kind stays unmapped).
+  The names become `tests/fixtures/documented_reads.json` (names only) for the nu12b seat.
+* **MDR (documented reads, live; one throwaway conversation, the maintainer's yes, about 20 min):** needs a probe first
+  (a seat: `measure mdr --thread <id>`, content-free, each field `equal: true/false`, as 2.6 lists): R1 thread facts equal
+  to core's database read; R2 the turn list equal (ids, statuses, order, completed present); R3 a failed or interrupted
+  turn's error tag equal (SKIP if none can be made safely); R4 a `codex queue` message with a marker found in the same turn
+  by both; R5 a queued item named by `thread/queue/list` with the receipt's id and its marker found; R6 the thread stays not
+  loaded (`thread/loaded/list`, the Restart Manager holder) and the state/history write stamps move no more than a control
+  helper that only initializes; R7 latency buckets and how soon a finished turn reads completed. **PASS** = R1, R2, R4, R5
+  equal, R6 clean, R3 equal or SKIP (with SKIP, failures read only through the documented source classify `unknown`, never
+  retried - B9).
+* **What opens NU12b:** MDS PASS and MDR PASS on the same engine, then the maintainer's yes to 2.8 (B4, B7, F6 amended).
+  MDR R7's lag becomes the freshness bound the identity gate uses (beyond it UNKNOWN, fail closed). A FAIL of either keeps
+  NU12b unbuilt and comes back to the maintainer; MDS alone (no yes needed) can be run at any time and tells whether MDR is
+  worth a sitting.
+
+### Checks run
+
+Nothing in the product changed (this section only), so no cargo or Python lane was run beyond the groundwork checks:
+`python rust/tools/check_groundwork.py` and the hygiene/privacy tests over this file (results in the seat's report).
