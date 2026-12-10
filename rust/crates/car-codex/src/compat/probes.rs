@@ -402,9 +402,11 @@ pub fn official<'a>(
 /// call it - the watcher's (`seen`: the app was seen serving from another engine), the doctor's and status', the live
 /// check's and the advanced edition's own - asking the ChatGPT app which engine it runs (`ask_app`) whenever the app
 /// runs, so each names the engine the app runs from the start; v0.6.26 asked only where `seen`, or where nothing in bin
-/// passes and `ask_app_if_none`. A closed app, a process list that cannot be read and a named engine (never
-/// second-guessed) ask no more than v0.6.26 did, and an answer that fails leaves the build in bin, as before. Also
-/// whether the app was asked, for the line the watcher and the doctor log.
+/// passes and `ask_app_if_none`. The app is asked once for the whole discovery (`app_engines`, as the Python's
+/// `config.answered_once`): where it answers - it runs, as one main - `ask_app` is set, and discovery reads that same
+/// answer. A closed app, a process list that cannot be read and a named engine (never second-guessed; nothing is read
+/// for it) ask no more than v0.6.26 did, and an answer that fails leaves the build in bin, as before. Also whether
+/// discovery asked the app, for the line the watcher and the doctor log.
 pub fn discover_asking_app(
     system: &dyn System,
     explicit: Option<&str>,
@@ -419,11 +421,15 @@ pub fn discover_asking_app(
 ) {
     let named = explicit.is_some_and(|each| !each.is_empty())
         || env(car_config::paths::ENV_CODEX_EXE).is_some_and(|each| !each.is_empty());
-    let ask_app = !named && (seen || pairing::app_running_now(system) == Some(true));
+    let answer = (!named).then(|| pairing::app_engines(system).ok());
+    let ask_app = seen || answer.as_ref().is_some_and(Option::is_some);
     let asked = std::cell::Cell::new(false);
     let running = || {
         asked.set(true);
-        pairing::app_engines(system).ok()
+        match &answer {
+            Some(once) => once.clone(),
+            None => pairing::app_engines(system).ok(),
+        }
     };
     let chosen = car_config::codex::discover_codex_exe(
         explicit,

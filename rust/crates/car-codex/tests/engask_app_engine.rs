@@ -259,7 +259,7 @@ fn a_process_list_that_cannot_be_read_finds_the_build_in_bin_as_before() {
 fn an_answer_that_fails_leaves_the_build_in_bin_and_checks_nothing_more() {
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let world = world("fails");
-    // The app runs, but which main is its own cannot be told (two mains): it is asked, and the answer fails.
+    // The app runs, but which main is its own cannot be told (two mains): its answer fails.
     world.list(Listed::Rows(vec![
         row(10, 1, &world.main),
         row(11, 1, &world.main),
@@ -267,7 +267,7 @@ fn an_answer_that_fails_leaves_the_build_in_bin_and_checks_nothing_more() {
     ]));
     let (found, asked, checked) = world.found(true, &[]);
     assert!(same(&found, &world.bin), "{found}");
-    assert!(asked, "the app runs, so it was asked");
+    assert!(!asked, "an answer that failed adds nothing to ask");
     assert_eq!(
         checked,
         vec![world.bin.to_lowercase()],

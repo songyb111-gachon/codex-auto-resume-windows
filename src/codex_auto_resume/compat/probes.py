@@ -230,7 +230,11 @@ def discover(codex_home, explicit=None):
     readers that have no watcher backend to ask. Returns (backend or None, discovery).
 
     As the watcher does it since v0.6.13 too: of several builds that pass, the one the ChatGPT
-    app runs as its Codex server, if exactly one is (config.discover_codex_exe)."""
+    app runs as its Codex server, if exactly one is (config.discover_codex_exe).
+
+    Decision 16 (the maintainer, 2026-12-10): as the watcher does it from v0.6.27-beta.5 too, the app is asked which
+    engine it runs whenever it runs, so the live check names that engine; a closed app, a process list that cannot be
+    read and a named engine ask nothing more than before."""
     from .. import windows
     record = {}
 
@@ -242,7 +246,9 @@ def discover(codex_home, explicit=None):
             record[str(path)] = probe.last_checks()
 
     try:
-        chosen = config.discover_codex_exe(explicit, compatible, running=windows.app_engines)
+        named = bool(explicit or os.environ.get(config.ENV_CODEX_EXE))
+        runs, answer = (False, windows.app_engines) if named else config.answered_once(windows.app_engines)
+        chosen = config.discover_codex_exe(explicit, compatible, running=answer, ask_app=runs)
     except Exception:
         return None, record
     backend = windows.Backend(codex_home, chosen)

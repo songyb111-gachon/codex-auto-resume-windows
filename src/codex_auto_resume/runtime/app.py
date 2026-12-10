@@ -165,14 +165,19 @@ class App(WatchLoop, PlugNotices):
                     # be reported as what it is. The decision itself is unchanged.
                     discovery[str(path)] = probe.last_checks()
             asked = []
+            # Decision 16 (the maintainer, 2026-12-10): the app is also asked whenever it runs - the watcher's first
+            # discovery and a command's (doctor, status) included - so they name the engine it runs from the start; a
+            # closed app, a process list that cannot be read and a named engine ask no more than before.
+            named = bool(self._codex_exe_override or os.environ.get(config.ENV_CODEX_EXE))
+            runs, answer = (False, app_engines) if named else config.answered_once(app_engines)
 
             def running():
                 # v0.6.13: asked only where several official builds pass, v0.6.21 (#58) also where none in bin
                 asked.append(True)  # does or the app was seen serving from another engine (discover_codex_exe).
-                return app_engines()
+                return answer()
             try:
                 exe = config.discover_codex_exe(self._codex_exe_override, compatible, running=running,
-                                                ask_app=bool(self._elsewhere_seen), ask_app_if_none=True)
+                                                ask_app=bool(self._elsewhere_seen) or runs, ask_app_if_none=True)
             finally:
                 self._discovery = discovery
             if asked:
@@ -181,7 +186,7 @@ class App(WatchLoop, PlugNotices):
             backend = Backend(self.codex_home, exe)
             # v0.6.26 (update resilience #9): a named engine is never second-guessed; the backend says so where the app
             # runs another official one (Backend.app_unmatched_reason).
-            backend.named_engine = bool(self._codex_exe_override or os.environ.get(config.ENV_CODEX_EXE))
+            backend.named_engine = named
             # Discovery probed a throwaway instance; run the check on the one we keep so
             # engine_version/engine_verified are populated for status, doctor and logs.
             backend._compatible()
