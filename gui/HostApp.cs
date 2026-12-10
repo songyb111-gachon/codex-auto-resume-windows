@@ -587,7 +587,7 @@ namespace CodexAutoResume
     internal static class HandOver
     {
         // The open request: a WM_COPYDATA under OpenRequestMark, answered OpenRequestTaken - SettingsForm's own, which
-        // receives it (gui/WindowReopen.cs), and win/handover.py's and car-platform's handover.rs, which send it too.
+        // receives it (gui/WindowReopen.cs), and win/handover.py's and car-platform's handover module, which send it too.
         internal const int WM_COPYDATA = 0x004A;
         internal const long OpenRequestMark = 0x43415250;
         internal const int OpenRequestTaken = 0x4F50454E;

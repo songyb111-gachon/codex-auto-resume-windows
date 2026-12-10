@@ -847,7 +847,8 @@ namespace CodexAutoResume
         }
 
         /// True when a window of the program `exe` that is already open - in another process - took the request to come
-        /// forward on `page` ("" where it is): HandOver.To, which the setup program's Finish asks too (v0.6.27-beta.4).
+        /// forward on `page` ("" where it is): HandOver.To, which the setup program's Finish asks too (v0.6.27-beta.4), through
+        /// HandOver.OpenOnce, as the Dashboard an update opens does (OpenNewDashboard, gui/DashboardMaintenance.cs).
         internal static bool HandOverTo(string exe, string page)
         {
             return HandOver.To(exe, page);

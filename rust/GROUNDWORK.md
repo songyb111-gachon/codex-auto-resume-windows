@@ -23158,3 +23158,32 @@ The maintainer's answers of 2026-12-10 (DECISIONS.md, the waiting list) to the b
 * Pictures: the uninstall's step list and Finish page change only on an uninstall whose Codex is slow (not pictured); the
   handover window is new and not pictured. test_screenshots' inputs (gui/*.cs, the catalogs) moved, so its staleness check
   may ask for a remake although no pictured page's words changed.
+
+## Seat cifix5 (2026-12-10)
+
+Dev CI 48492305528 (dev c525481eb) was red on four real failures beside the pictures (the main session's):
+
+* `test_privacy_bare_hosts` (5 of 7 lanes): `gui/HostApp.cs`'s comment named car-platform's Rust file by its name, and
+  `gui/WindowReopen.cs` calls `HandOver.To` - both read as hosts under the `.rs` and `.to` endings. The comment now says
+  "car-platform's handover module". `HandOver.To` is code: the comment on `HandOverTo` in `gui/WindowReopen.cs` now
+  also names `HandOver.OpenOnce`, which the setup program's Finish goes through, so `HandOver` is a receiver in that
+  file by the scan's own rule. `tests/test_privacy_bare_hosts.py` is a tag file on the amendment list: CODE_NAMES and
+  ALLOWED are untouched (a first try that added `handover.to` to CODE_NAMES failed `test_tag_amendments`). The two lanes that did
+  not report it are 3.14 and 3.15 standard: the test is dealt to part 3 there, and that part's interpreter was ended
+  by make_release's SystemExit (below) before it reported anything. `test_feature_matrix` missed the same two lanes for
+  the same reason.
+* `test_edition_window` (7 of 7): seat w5page's `PageArgument` (gui/DashboardMaintenance.cs) called the point
+  `ReopenArgumentsWritten` a second time, so the cut-out count was 23 + 26 and the call table held 2 where it pins 1.
+  The standard window was still the file without the points; the count was what moved. Fixed in the code, not the
+  frozen test: `PageArgument` reads the page word out of `ReopenArguments` itself (the reopen's one call of the point
+  writes the advanced pages too), so there is one way to the word. `tests/test_update_reopens_on_page.py` pins that
+  shape and that PageArgument names neither the point nor its own `--page=` word.
+* `test_feature_matrix` (dev and main-tree): cispeed6 moved the text-size audit's two tests onto the mixin
+  `TextSizeAuditShare`; both matrix rows (and the Korean twin) cite them there and name the four modules it is dealt
+  over.
+* refstand's c5e14aadd is reverted: `refuse_real_download` raised SystemExit wherever CAR_NO_REAL_NETWORK was set and the
+  runtime zip was not cached, and the rustdiff helpers set that variable in `os.environ` for their Rust children
+  (`tests/rustdiff/coreproxy/__init__.py` and others), so on CI a later test reaching `fetch_runtime` ended the whole
+  process (standard part 3 on 3.14/3.15, `test_rustdiff_private_temp` on 3.13/advanced part 5). Follow-up, not done
+  here: a workflow step that fetches the runtime into `build/cache` before the tests, so the guard can hold in every
+  test run, and then the guard again.
