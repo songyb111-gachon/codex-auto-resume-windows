@@ -34,6 +34,11 @@ AMENDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "comp
 MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
          "selfcheck.unknown_label.pointer")
 AMENDED += MOVED
+# Seat setupsmall (the maintainer's decisions 6 of 2026-12-10, DECISIONS.md "The maintainer's answers to the waiting list"):
+# the setup window's words for the uninstall's wait on Codex and for a plugin it left registered, added to every catalog
+# right after their families' keys (installer.step.unregister, installer.steps.unregister, installer.done.started_again).
+SETUP_WORDS = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.done.plugin_left")
+AMENDED += SETUP_WORDS
 
 
 def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:

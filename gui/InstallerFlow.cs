@@ -108,6 +108,10 @@ namespace CodexAutoResume
         /// on the bar, the Dashboard's own rules after it - but named for what it is, for an older version or the other
         /// edition is not an update. The bootstrap prints no notes for a pick, so it has no Notes page.
         internal bool Another;
+        /// The setup program's progress window (v0.6.27-beta.4, decision 5; InstallerHandover): a run that ended well closes
+        /// the window, for that program opens the new Dashboard next and the Dashboard that asked closes; there is no
+        /// Finish page to read then. A run that did not finish still ends on its Finish page, with its log.
+        internal bool ClosesWhenDone;
         /// A setup program's run, which unpacks the archive it carries before anything else (SetupWindow.FlowFor) - an
         /// installation always, an uninstall when it is started with -Uninstall: its list of steps begins with that
         /// (InstallerProgress.Listed, v0.6.24-beta.3).
@@ -205,6 +209,14 @@ namespace CodexAutoResume
         /// started again and seen running (plugin_setup.py's EXIT_STARTED_AGAIN, v0.6.24): the Finish page then says so.
         /// Not LeftStoppedLine's start, so the two never read each other's line.
         internal const string StartedAgainLine = "The watcher had ended unexpectedly before this ";
+
+        /// The start of install.ps1's warning for an uninstall whose `codex plugin list --json` did not answer within its
+        /// limit (v0.6.27-beta.4, decision 6): the plugin was left registered at the folder the uninstall removes, and the
+        /// Finish page says so and what to do (installer.done.plugin_left), never silently. As the window reads it, trimmed.
+        internal const string PluginLeftLine = "[!]  Codex did not answer within ";
+
+        /// The longest install.ps1 waits for that answer, in minutes ($CodexListSeconds), for the Finish page's sentence.
+        internal const int CodexListMinutes = 5;
 
         /// The status light for each phase the window shows, in one place (the maintainer, 2026-10-20: the light is the state
         /// that is true there, in every phase). Only the Dashboard's own states, by its rule (DashboardActions.HeaderLight):
@@ -329,6 +341,29 @@ namespace CodexAutoResume
                 return false;
             }
             catch (Exception) { return false; }
+        }
+
+        /// The file an uninstall that kept the data leaves the "Run at Windows sign-in" choice in (v0.6.27-beta.4, the
+        /// maintainer's decision 7 of 2026-12-10): `on` or `off`, beside edition-left.txt. install.ps1 writes it
+        /// (Save-SignInLeft) and removes it once an installation has been set up again (Remove-SignInLeft).
+        internal const string SignInLeftFile = "sign-in-left.txt";
+
+        /// The sign-in choice the uninstall that kept `home`'s data left there: true for `on`, false for `off`, null where
+        /// there is no such record, it is a link or it says anything else. A reinstall over the kept data starts its switch
+        /// from it, so a choice that was off stays off (the beta's live acceptance, finding 6). Reads only.
+        internal static bool? SignInLeftAt(string home)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(home)) return null;
+                var file = new FileInfo(Path.Combine(Path.Combine(home, "config"), SignInLeftFile));
+                if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0 || file.Length > 64) return null;
+                string said = File.ReadAllText(file.FullName).Trim();
+                if (said == "on") return true;
+                if (said == "off") return false;
+                return null;
+            }
+            catch (Exception) { return null; }
         }
 
         /// The edition installed at `home`, as install.ps1 reads it before it moves anything: none where there is
@@ -739,6 +774,73 @@ namespace CodexAutoResume
     /// progress line (Variable), and the bar takes that share of the way to the next milestone (Within). Nothing
     /// moves it with time: a step that counts nothing, or an older installer that prints no progress line, leaves the
     /// bar at its milestone until the next one. What the bar draws glides up to that place (Glide), never past it.
+    /// The setup program's progress window (v0.6.27-beta.4, the maintainer's decision 5 of 2026-12-10; the beta's live
+    /// acceptance, finding 2): while codex-auto-resume-setup.exe installs a release v0.6.26's update handed over to it, the
+    /// installer window shows how far it is - its Progress page, in the installation's own look, the bar moved only by the
+    /// installer's lines and counts - where until then nothing showed but v0.6.26's own window waiting. The setup program
+    /// starts the archive's window program with `--setup-progress <update|another|install>`, hands it every line the
+    /// installer prints on its standard input and, last, EndLine with the installer's exit code (rust/crates/car-bin,
+    /// setup_main). The window only shows: it runs nothing and writes nothing.
+    internal static class InstallerHandover
+    {
+        internal const string Switch = "--setup-progress";
+        /// The setup program's last line to the window: this and the installer's exit code. Never shown.
+        internal const string EndLine = "codex-auto-resume-setup: ended ";
+        /// The window's ending where its input ended without EndLine: the setup program is gone, and nothing says how
+        /// the installation ended (the setup program's FAILED).
+        internal const int NoEnd = 1;
+
+        /// Whether the command line asks for the progress window: the switch and one of the three handovers. Pure.
+        internal static bool IsAsked(string[] argv)
+        {
+            return argv != null && argv.Length == 2 && argv[0] == Switch &&
+                   (argv[1] == "update" || argv[1] == "another" || argv[1] == "install");
+        }
+
+        /// The window's flow for the handover `mode`: the Dashboard's update, already asked - its Progress page first,
+        /// started as it opens - named as Install another version names it where it is no update (an older version, the
+        /// other edition, a first installation), and closing by itself once it ended well (ClosesWhenDone). Pure.
+        internal static InstallerFlow FlowFor(string mode, string home, string edition, string installed, string version, string from)
+        {
+            var flow = new InstallerFlow(InstallerFlow.Update, home, edition, installed, version);
+            flow.Another = mode != "update";
+            flow.From = from ?? "";
+            flow.ClosesWhenDone = true;
+            return flow;
+        }
+
+        /// The window log's last line, the one the handover contract (BRIDGE.md section 5) names and v0.6.26's Dashboard
+        /// reads but never shows (ACC-BETA-FINDINGS finding 2): `update: handover <from> <version> <code>`. Pure.
+        internal static string HandoverLine(string from, string version, int code)
+        {
+            return "update: handover " + (string.IsNullOrEmpty(from) ? "-" : from) + " " + (string.IsNullOrEmpty(version) ? "-" : version) +
+                   " " + code.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// Every line of `input` to `heard` until EndLine, whose code it answers; NoEnd where the input ends first or
+        /// cannot be read.
+        internal static int Relay(TextReader input, Action<string> heard)
+        {
+            try
+            {
+                string line;
+                while ((line = input.ReadLine()) != null)
+                {
+                    if (line.StartsWith(EndLine, StringComparison.Ordinal))
+                    {
+                        int code;
+                        return int.TryParse(line.Substring(EndLine.Length).Trim(), NumberStyles.AllowLeadingSign,
+                                            CultureInfo.InvariantCulture, out code) ? code : NoEnd;
+                    }
+                    heard(line);
+                }
+            }
+            catch (IOException) { /* the setup program's end of the pipe went away */ }
+            catch (ObjectDisposedException) { /* likewise */ }
+            return NoEnd;
+        }
+    }
+
     internal static class InstallerProgress
     {
         internal struct Milestone
@@ -812,6 +914,9 @@ namespace CodexAutoResume
         {
             new Milestone("Closing the Dashboard", 0.05, "dashboard"),
             new Milestone("Removing the watcher, autostart", 0.15, "unregister"),
+            // v0.6.27-beta.4 (decision 6): Codex asked which plugins it has, a wait of minutes on some machines (the beta's
+            // live acceptance: 135.7 s), shown as a step under way rather than the step before it standing done.
+            new Milestone("Asking Codex which plugins it has", 0.30, "codex_wait"),
             new Milestone("Removing the Codex plugin", 0.40, "remove_plugin"),
             new Milestone("The Codex plugin is not installed", 0.40, "remove_plugin"),
             new Milestone("Removing the marketplace", 0.50, "remove_plugin"),
@@ -834,12 +939,35 @@ namespace CodexAutoResume
             foreach (Milestone milestone in Of(mode))
             {
                 if (!said.StartsWith(milestone.Starts, StringComparison.Ordinal)) continue;
-                if (milestone.At <= at) return false;
+                if (milestone.At <= at)
+                {
+                    // v0.6.27-beta.4 (finding 5's step list): a step whose place the bar has passed already - an
+                    // uninstall's first steps, whose places lie inside a setup program's unpacking share - still begins
+                    // where it comes after the step under way, so the list never stands on a step that is done while the
+                    // next one runs. The bar stays where it is.
+                    if (!After(mode, milestone.Step, step)) return false;
+                    step = milestone.Step;
+                    return true;
+                }
                 at = milestone.At;
                 step = milestone.Step;
                 return true;
             }
             return false;
+        }
+
+        /// Whether `later` comes after `now` in `mode`'s table, by each step's first milestone: any step does after one the
+        /// table has not (the setup program's unpacking, the start). Pure.
+        internal static bool After(string mode, string later, string now)
+        {
+            int at = -1, nowAt = -1, i = 0;
+            foreach (Milestone milestone in Of(mode))
+            {
+                if (at < 0 && milestone.Step == later) at = i;
+                if (nowAt < 0 && milestone.Step == now) nowAt = i;
+                i++;
+            }
+            return at > nowAt;
         }
 
         // ------------------------------------------------------------------ the steps listed under the bar
@@ -1047,6 +1175,7 @@ namespace CodexAutoResume
             "download", "Downloading",
             "verify", "Verifying the download",
             "unregister", "Removing the watcher and what it registered",
+            "codex_wait", "Waiting for Codex to list its plugins",
             "remove_plugin", "Removing the plugin from Codex",
             "remove_files", "Removing the program files",
             "finishing", "Finishing",
@@ -1069,6 +1198,7 @@ namespace CodexAutoResume
             "download", "Download the release",
             "verify", "Verify the download",
             "unregister", "Remove the watcher and what it registered",
+            "codex_wait", "Wait for Codex to list its plugins",
             "remove_plugin", "Remove the plugin from Codex",
             "remove_files", "Remove the program files",
             "finishing", "Finish",

@@ -99,8 +99,13 @@ def backend(paths=None):
         exe, where = found
     else:
         where = config.codex_home()
-        exe = config.discover_codex_exe(_pinned(paths), lambda path: Backend(where, path)._compatible(),
-                                        running=app_engines, ask_app_if_none=True)
+        pinned = _pinned(paths)
+        # Decision 16 (the maintainer, 2026-12-10): the app is asked which engine it runs whenever it runs, as the
+        # watcher asks it; a closed app and a named engine ask nothing more than before.
+        named = bool(pinned or os.environ.get(config.ENV_CODEX_EXE))
+        runs, answer = (False, app_engines) if named else config.answered_once(app_engines)
+        exe = config.discover_codex_exe(pinned, lambda path: Backend(where, path)._compatible(),
+                                        running=answer, ask_app=runs, ask_app_if_none=True)
     made = Backend(where, exe)
     made._compatible()
     return made

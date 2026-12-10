@@ -3,9 +3,10 @@
 //! `compatio.live_view(app.paths, app.codex_home, backend=backend, discovery={}, source=app.source())`, for car-bin's
 //! `SystemOutside` (`status`, `doctor`).
 //!
-//! A command's App is fresh: it has seen no app serving from elsewhere, so discovery asks the app which engine it runs
-//! only where none passes (`ask_app=False`, `ask_app_if_none=True`), as [`crate::join::maker`]'s `discover` asks it
-//! for a watcher that has seen nothing yet. The backend found is kept for the rest of the process (`self._backend`),
+//! A command's App is fresh: it has seen no app serving from elsewhere. Since decision 16 (the maintainer, 2026-12-10)
+//! discovery asks the app which engine it runs whenever the app runs, and otherwise only where none passes
+//! (`ask_app_if_none=True`), as [`crate::join::maker`]'s `discover` asks it for a watcher that has seen nothing yet
+//! (`car_codex::compat::probes::discover_asking_app`). The backend found is kept for the rest of the process (`self._backend`),
 //! and the doctor's live check reads its checks from that very backend, as the reference hands it on. The real-engine
 //! guard is car-config's discovery's and car-codex's own (`CAR_NO_REAL_ENGINE`): this module adds no way around it.
 
@@ -168,7 +169,8 @@ pub fn backend(
     (found, logged)
 }
 
-/// `App.backend()` with `ask_app=bool(self._elsewhere_seen)`: the lines it logs pushed onto `logged`.
+/// `App.backend()` with `ask_app=bool(self._elsewhere_seen)` (and, decision 16, whenever the app runs): the lines it
+/// logs pushed onto `logged`.
 fn discover(
     project_root: &str,
     state_dir: &Path,
@@ -184,17 +186,12 @@ fn discover(
         let mut probe = Codex::new(Arc::clone(&system), codex_home, path, false, &version);
         probe.compatible().map_err(|error| error.message())
     };
-    let asked = std::cell::Cell::new(false);
-    let running = || {
-        asked.set(true);
-        car_codex::pairing::app_engines(system.as_ref()).ok()
-    };
     let env = |name: &str| std::env::var(name).ok();
     let config = car_config::Os::here(false, Arc::new(crate::app::Probe));
-    let chosen = car_config::codex::discover_codex_exe(
+    let (chosen, asked) = car_codex::compat::probes::discover_asking_app(
+        system.as_ref(),
         codex_exe,
         &compatible,
-        Some(&running),
         ask_app,
         true,
         &env,
@@ -209,7 +206,7 @@ fn discover(
             return Err(refusal("AdapterError", message));
         }
     };
-    if asked.get() {
+    if asked {
         logged.push(ASKED_THE_APP.to_owned());
     }
     let mut found = Codex::new(Arc::clone(&system), codex_home, &exe, false, &version);

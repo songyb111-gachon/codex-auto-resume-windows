@@ -19,6 +19,9 @@ use crate::errors::{Error, Result};
 use crate::refold::{self, points};
 use crate::system::{PolicyOs, System, object};
 
+mod reported;
+pub use reported::reported_apps;
+
 /// The two program files the inventory lists: the Codex app's (ChatGPT.exe) and every Codex engine's (codex.exe).
 pub const INVENTORY_NAMES: [&str; 2] = ["ChatGPT.exe", "codex.exe"];
 /// How long, in seconds, one process list answers every caller in this process.
@@ -89,6 +92,7 @@ fn state() -> std::sync::MutexGuard<'static, State> {
 /// A fresh process's module state (for the harness and tests: `_LISTED`, `_FORGOTTEN`, `_OFFICIAL`, `_OWN`).
 pub fn reset() {
     *state() = State::default();
+    reported::forget();
 }
 
 // ------------------------------------------------------------------------------------------------ the inventory
@@ -127,6 +131,7 @@ pub fn forget_inventory() {
     let mut held = state();
     held.listed = None;
     held.forgotten += 1;
+    reported::forget();
 }
 
 // ------------------------------------------------------------------------------------------------ the engine
@@ -431,10 +436,12 @@ pub fn windows_apps(system: &dyn System) -> String {
     winpath::path_str(&winpath::join(&program_files, "WindowsApps"))
 }
 
-/// The package folder's name after `<WindowsApps>\OpenAI.Codex_`, and what follows it.
+/// The package folder's name after `<WindowsApps>\OpenAI.Codex_`, and what follows it: in the folder Store apps are
+/// installed in, or (#75) in one Windows reports the Codex app's package in ([`reported_apps`]).
 fn package_parts<'a>(system: &dyn System, text: &'a [u32]) -> Option<(&'a [u32], &'a [u32])> {
-    let prefix = format!("{}\\OpenAI.Codex_", windows_apps(system));
-    let at = refold::literal(text, 0, &prefix)?;
+    let default = windows_apps(system);
+    let at = refold::literal(text, 0, &format!("{default}\\OpenAI.Codex_"))
+        .or_else(|| reported::at(system, text, &default))?;
     let rest = &text[at..];
     let end = rest
         .iter()
@@ -786,7 +793,9 @@ pub fn engines_instead(
     })
 }
 
-/// `_extension_engine(path)`: a codex.exe of the VS Code extension's own.
+/// `_extension_engine(path)`: a codex.exe of the VS Code extension's own - under `%USERPROFILE%\.vscode\extensions`
+/// as written, or (v0.6.27, beside #75) as resolved: Windows names a process's image with junctions followed, so an
+/// extensions folder that is a junction to another drive is named by its target. Nothing wider.
 pub fn extension_engine(system: &dyn System, path: &str) -> bool {
     let Some(profile) = system.env("USERPROFILE").filter(|each| !each.is_empty()) else {
         return false;
@@ -796,22 +805,10 @@ pub fn extension_engine(system: &dyn System, path: &str) -> bool {
         "extensions",
     ));
     let text = points(path);
-    let Some(at) = refold::literal(&text, 0, &format!("{prefix}\\openai.chatgpt-")) else {
-        return false;
-    };
-    let rest = &text[at..];
-    let Some(end) = rest.iter().position(|c| *c == u32::from(b'\\')) else {
-        return false;
-    };
-    if end == 0 {
-        return false;
-    }
-    let Some(parts) = components(&rest[end..]) else {
-        return false;
-    };
-    parts
-        .last()
-        .is_some_and(|last| refold::exactly(last, 0, "codex.exe"))
+    reported::extension_under(&text, &prefix)
+        || system
+            .resolve(&prefix)
+            .is_some_and(|resolved| reported::extension_under(&text, &resolved))
 }
 
 /// `app_running(rows)`: whether any process of the Codex app's package is among the rows.
@@ -822,14 +819,16 @@ pub fn app_running(system: &dyn System, rows: &[Value]) -> Result<bool> {
         Err(Error::Adapter(_)) => return Ok(true),
         Err(other) => return Err(other),
     }
-    let mut root = lower(&windows_apps(system));
+    let default = windows_apps(system);
+    let mut root = lower(&default);
     root.extend(points("\\openai.codex_"));
     let names = [points("chatgpt.exe"), points("codex.exe")];
     Ok(rows.iter().any(|row| {
         let Some(path) = path_text(row).filter(|_| is_dict(row)) else {
             return false;
         };
-        lower(&path).starts_with(&root)
+        // v0.6.27 (#75): or in a WindowsApps folder Windows reports the Codex app's package in.
+        (lower(&path).starts_with(&root) || reported::under(system, &path, &default))
             && (names.contains(&lower(&crate::paths::name_of(&path)))
                 || (app_process(system, row) && main_place(system, &path)))
     }))

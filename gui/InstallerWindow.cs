@@ -32,6 +32,9 @@ namespace CodexAutoResume
         internal const int OpeningWidth = 600;
         /// v0.6.24: the window's opening height at text size 1; Fit keeps what the pages need where that is more.
         internal const int OpeningHeight = 600;
+        /// v0.6.27-beta.4 (decision 5): the setup program's progress window is the small one - this wide, and only as tall
+        /// as its pages need (SizeFor) - beside the Dashboard that handed the update over.
+        internal const int SmallWidth = 480;
         /// The work area's height the window is held to, for the layout audit and its tests; 0 where the primary screen's is read.
         internal static int WorkHeightStandIn;
 
@@ -85,6 +88,8 @@ namespace CodexAutoResume
         private bool leftStopped;
         // The watcher had ended unexpectedly before this update or repair and was started again (InstallerFlow.StartedAgainLine).
         private bool startedAgain;
+        // Codex did not say in time which plugins it has, so the uninstall left its plugin registered (InstallerFlow.PluginLeftLine).
+        private bool pluginLeft;
         // What the Finish page says of the shortcut on the Desktop: what install.ps1 said of it (-DesktopShortcut given on
         // the command line), and what became of the Finish page's own box.
         private bool desktopFailed, desktopTaken;
@@ -273,7 +278,7 @@ namespace CodexAutoResume
 
         private void FitNow()
         {
-            int width = Px(OpeningWidth);
+            int width = Px(flow.ClosesWhenDone ? SmallWidth : OpeningWidth);
             int inner = Inner(width);
             int tallest = 0;
             string showing = page;
@@ -297,7 +302,7 @@ namespace CodexAutoResume
             // v0.6.24 final (live re-check 3, L1): set only where it changes. Set again to the same size at the switch to
             // Finish, the window was 906 x 940 for a moment where it is 900 x 900 - the size worked out with a frame it
             // does not have, until its own caption took it back.
-            var size = new Size(width, HeightFor(needed, WorkHeight()));
+            var size = new Size(width, flow.ClosesWhenDone ? needed : HeightFor(needed, WorkHeight()));
             if (ClientSize != size) ClientSize = size;
             if (StartPosition == FormStartPosition.Manual)
             {
@@ -396,7 +401,7 @@ namespace CodexAutoResume
             {
                 page = name;
                 Build(name);
-                Arrange(Inner(ClientSize.Width > 0 ? ClientSize.Width : Px(OpeningWidth)));
+                Arrange(Inner(ClientSize.Width > 0 ? ClientSize.Width : Px(flow.ClosesWhenDone ? SmallWidth : OpeningWidth)));
                 string[] pages = flow.Pages();
                 int index = Array.IndexOf(pages, name);
                 back.Visible = backShown = index > 0 && name != InstallerFlow.Progress && name != InstallerFlow.Finish &&
@@ -630,7 +635,7 @@ namespace CodexAutoResume
         }
 
         /// One of the Welcome page's points: its number in a disc at the leading edge, its title in the name's weight and
-        /// one line under it, both in the disc's column.
+        /// one line under it, both in the disc's column; the disc centred on the two (Lay).
         private void Point(int number, string title, string help, int gap)
         {
             var disc = new StepMark(StepMark.Kinds.Number, number.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -962,6 +967,10 @@ namespace CodexAutoResume
                 Row(new SoftCallout(words.Say("installer.done.left_stopped", "The watcher was not running before, so it was left stopped and nothing is being watched yet. Start it with Start watcher on the Dashboard, or open Codex Auto Resume from the Start menu and start it there.")), 12);
             if (code == 0 && startedAgain && !leftStopped)
                 Row(new SoftCallout(words.Say("installer.done.started_again", "The watcher had ended unexpectedly before, so it was started again and is running.")), 12);
+            // v0.6.27-beta.4 (decision 6): said whatever the code, for the plugin is left registered either way.
+            if (pluginLeft && flow.Mode == InstallerFlow.Uninstall)
+                Row(new SoftCallout(words.Say("installer.done.plugin_left", "Codex did not answer within {minutes} minutes, so its plugin is still registered there and points at the removed folder. When Codex answers again, remove the plugin in Codex, or run the two commands in the log below.",
+                                              "minutes", InstallerFlow.CodexListMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture))), 12);
             if (code == 0 && previousRunning)
                 Row(new SoftCallout(words.Say("installer.done.previous_running", "The previous watcher is still finishing what it was doing. Once it has stopped, start the watcher from the Dashboard.")), 12);
             if (code == 0 && desktopFailed)
@@ -1067,12 +1076,21 @@ namespace CodexAutoResume
             // v0.6.24-beta.3: where the last mark beside a row ends - a row outside its column starts below it.
             int held = 0;
             bool mirrored = Mirror.Of(this);
+            // v0.6.27 (the maintainer, 2026-12-10: the numbers would be better centred): a Welcome point's number
+            // disc is centred on its whole block - the title's top to the last line under it - once the block's rows are laid.
+            StepMark disc = null;
+            int discTop = 0, discBottom = 0;
             foreach (KeyValuePair<Control, int> row in rows)
             {
                 Control control = row.Key;
                 control.Visible = Wanted(control);
                 StepMark column;
                 bool inColumn = columns.TryGetValue(control, out column);
+                if (disc != null && (column != disc || marks.ContainsKey(control)))
+                {
+                    held = Math.Max(held, Centre(disc, discTop, discBottom));
+                    disc = null;
+                }
                 if (!inColumn) y = Math.Max(y, held);
                 Control name;
                 if (besides.TryGetValue(control, out name) && Beside(control, name, width, mirrored, ref y)) continue;
@@ -1100,12 +1118,28 @@ namespace CodexAutoResume
                     mark.Visible = Wanted(control);
                     mark.SetBounds(Mirror.X(mirrored, width, 0, size), top, size, size);
                     held = Math.Max(held, top + size);
+                    if (mark.Kind == StepMark.Kinds.Number)
+                    {
+                        disc = mark;
+                        discTop = y;
+                    }
                 }
+                if (disc != null && column == disc) discBottom = y + height;
                 y += height;
                 // A row beside a mark taller than its words is as tall as the mark, so two marks never touch.
                 if (mark != null) y = Math.Max(y, mark.Bottom);
             }
+            if (disc != null) held = Math.Max(held, Centre(disc, discTop, discBottom));
             return Math.Max(y, held);
+        }
+
+        // A Welcome point's disc moved to the middle of its block, `top` to `bottom`, where the block is as tall as the disc
+        // at least (a shorter one keeps the disc beside its first line); where the disc ends.
+        private static int Centre(StepMark disc, int top, int bottom)
+        {
+            int size = disc.Height;
+            if (bottom - top >= size) disc.Top = top + (bottom - top - size) / 2;
+            return disc.Bottom;
         }
 
         /// A line beside the name it is said of, at the row's other end - where the two fit on one line with a medium space
@@ -1358,6 +1392,7 @@ namespace CodexAutoResume
             if (said.StartsWith("The previous version of the watcher was asked to stop", StringComparison.Ordinal)) previousRunning = true;
             if (said.StartsWith(InstallerFlow.LeftStoppedLine, StringComparison.Ordinal)) leftStopped = true;
             if (said.StartsWith(InstallerFlow.StartedAgainLine, StringComparison.Ordinal)) startedAgain = true;
+            if (said.StartsWith(InstallerFlow.PluginLeftLine, StringComparison.Ordinal)) pluginLeft = true;
             if (said.StartsWith("[ok] The Dashboard was opened again on the new version", StringComparison.Ordinal)) reopened = true;
             if (said.StartsWith(DesktopShortcut.FailedLine, StringComparison.Ordinal)) desktopFailed = true;
             if (said.StartsWith(DesktopShortcut.TakenLine, StringComparison.Ordinal)) desktopTaken = true;
@@ -1436,7 +1471,9 @@ namespace CodexAutoResume
             if (ended == 0)
             {
                 at = 1.0;
-                bar.Finish(ShowFinish);
+                // v0.6.27-beta.4 (decision 5): the setup program's progress window closes once the bar is full; that
+                // program opens the new Dashboard next (InstallerFlow.ClosesWhenDone).
+                bar.Finish(flow.ClosesWhenDone ? new MethodInvoker(Close) : new MethodInvoker(ShowFinish));
             }
             else ShowFinish();
         }

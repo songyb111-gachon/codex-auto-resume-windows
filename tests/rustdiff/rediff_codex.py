@@ -1,7 +1,7 @@
 """Re-diff car-codex's readers (S3.2) against a tag: the one command the v0.6.26 final is checked with.
 
     python -X utf8 tests/rustdiff/rediff_codex.py --reference v0.6.26
-    python -X utf8 tests/rustdiff/rediff_codex.py                      # reference.TAG (v0.6.26-beta.2 until the final)
+    python -X utf8 tests/rustdiff/rediff_codex.py                      # reference.TAG (v0.6.26)
 
 S3.2 was ported from v0.6.26-beta.2, and none of its modules had changed on dev after that tag when it was ported (PLAN
 5.1 lists `codex/` as moving: `git log v0.6.26-beta.2..origin/dev -- <file>` was empty for each). This says, in order:

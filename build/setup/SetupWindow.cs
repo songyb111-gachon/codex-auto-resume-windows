@@ -84,13 +84,15 @@ namespace CodexAutoResumeSetup
         /// runs it (the switch is the window's answer from then on, so it shows the uninstall rather than dropping it),
         /// and the installation otherwise; -SkipStartup, -AllowEditionChange and -Purge as its first answers. Over its
         /// own version (`from`, the installed one), installed already in its edition, it asks Repair or Remove first,
-        /// as an ordinary program's installer does (v0.6.16, the maintainer); a newer version updates, as before. Pure.
+        /// as an ordinary program's installer does (v0.6.16, the maintainer); a newer version updates, as before.
+        /// "Run at Windows sign-in" starts as the uninstall that kept this home's data left it (InstallerFlow.SignInLeftAt,
+        /// decision 7 of 2026-12-10), on where nothing says otherwise. Pure but for that one record it reads.
         internal static InstallerFlow FlowFor(string[] arguments, string home, string edition, string installed, string version,
                                               string from)
         {
             string mode = InstallerFlow.Has(arguments, "-Uninstall") ? InstallerFlow.Uninstall : InstallerFlow.Install;
             var flow = new InstallerFlow(mode, home, edition, installed, version);
-            flow.StartAtSignIn = !InstallerFlow.Has(arguments, "-SkipStartup");
+            flow.StartAtSignIn = !InstallerFlow.Has(arguments, "-SkipStartup") && InstallerFlow.SignInLeftAt(home) != false;
             flow.ChangeEdition = InstallerFlow.Has(arguments, "-AllowEditionChange");
             flow.DeleteSavedAccounts = InstallerFlow.Has(arguments, "-DeleteSavedAccounts");
             flow.Purge = InstallerFlow.Has(arguments, "-Purge");
@@ -124,11 +126,15 @@ namespace CodexAutoResumeSetup
         // has no console - in front (v0.6.17): this program's window has just closed on Finish, and the Dashboard it
         // started opened behind the windows already there until this program let it come forward (HostApp). Where it
         // cannot be started, it is installed all the same, and the Start menu opens it.
+        // v0.6.27-beta.4: never beside one that is open already - opened from the Start menu while the Finish page stood,
+        // still starting as it closed (beta.3's live acceptance, W4 note 10, seen after an update in the Dashboard; the
+        // Finish page had the same race). An open window comes forward instead, and one still starting is left to show
+        // itself (HandOver.OpenOnce, as the Dashboard's update opens the new one).
         private static void OpenDashboard(string home)
         {
             string exe = Path.Combine(home, Dashboard);
             if (!File.Exists(exe)) return;
-            HostApp.StartInFront(exe, null, home);
+            HandOver.OpenOnce(exe, home, null);
         }
 
         /// What the window reads from the archive it carries: its entries' names, its version and the catalogs.

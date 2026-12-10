@@ -561,6 +561,11 @@ def seed_compatibility(home: Path, codex: Path, local: Path, now: float) -> str:
         # front the patch would reach nothing, and the pictures would run the real `codex`.
         from codex_auto_resume.codex import transport
         stack.enter_context(patch.object(transport, "S", _CodexProcesses(exe)))
+        # Decision 16 (v0.6.27-beta.5): while the ChatGPT app runs, discovery asks it which engine it runs. The pictures
+        # never read this PC's processes, so whether an app happens to be open here changes nothing: the list cannot be
+        # read, the app does not answer, and discovery finds the stand-in engine as it did before.
+        stack.enter_context(patch.object(windows, "app_engines",
+                                         side_effect=OSError("the pictures read no process list")))
         if os.name != "nt":
             stack.enter_context(patch.object(windows.Backend, "engine_checks", _checked_as_on_windows))
             stack.enter_context(patch.object(windows, "restart_manager_available", return_value=True))

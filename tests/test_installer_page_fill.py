@@ -213,6 +213,8 @@ UPDATING = _lines("Codex Auto Resume - setting up", "edition: standard",
                   "  Registering the Codex plugin", "  Setting up the watcher", "  Checking the installation")
 REMOVING = _lines("Codex Auto Resume", "  Closing the Dashboard so its files can be removed", "  [ok] The Dashboard closed",
                   "  Removing the watcher, autostart, notification identity and Start Menu entry",
+                  # v0.6.27-beta.4 (decision 6, seat setupsmall): the wait on Codex's plugin list is a step of its own.
+                  "  Asking Codex which plugins it has (this can take a few minutes)",
                   "  Removing the Codex plugin", "  Removing the marketplace this installation registered",
                   "  Removing program files", "Removed. Settings and pending recoveries were kept.")
 # Each run, the steps it lists before it starts, and the steps that leave the list as the run passes them untaken.
@@ -227,16 +229,16 @@ RUNS = [
      "listed": ["ask", "download", "verify", "prepare", "watcher", "dashboard", "files", "plugin", "setup", "check"]},
     {"name": "uninstall", "mode": "uninstall", "edition": "standard", "installed": "standard", "from": "",
      "unpacks": False, "events": REMOVING,
-     "listed": ["dashboard", "unregister", "remove_plugin", "remove_files", "finishing"]},
+     "listed": ["dashboard", "unregister", "codex_wait", "remove_plugin", "remove_files", "finishing"]},
     # Settings > Apps with no Dashboard open: the uninstall never says it closes one.
     {"name": "uninstall_closed", "mode": "uninstall", "edition": "standard", "installed": "standard", "from": "",
      "unpacks": False, "events": [REMOVING[0]] + REMOVING[3:],
-     "listed": ["dashboard", "unregister", "remove_plugin", "remove_files", "finishing"],
+     "listed": ["dashboard", "unregister", "codex_wait", "remove_plugin", "remove_files", "finishing"],
      "leaves": {"dashboard": "  Removing the watcher, autostart, notification identity and Start Menu entry"}},
     # A setup program started with -Uninstall unpacks its archive first.
     {"name": "setup_uninstall", "mode": "uninstall", "edition": "standard", "installed": "standard", "from": "",
      "unpacks": True, "events": UNPACKING + REMOVING,
-     "listed": ["unpack", "dashboard", "unregister", "remove_plugin", "remove_files", "finishing"]},
+     "listed": ["unpack", "dashboard", "unregister", "codex_wait", "remove_plugin", "remove_files", "finishing"]},
 ]
 STATE = {"done": "installer.progress.done", "now": "installer.progress.now", "todo": "installer.progress.todo"}
 MARK = {"done": "Done", "now": "Now", "todo": "Todo"}
@@ -279,7 +281,7 @@ class PageFillTests(unittest.TestCase):
                 yield case, snap
 
     def assertBeside(self, snap, mark, row, mirrored):
-        """The mark at the card's leading edge, the row in its column past it, the mark centred on the row's first line."""
+        """The mark at the card's leading edge, the row in its column past it, the mark beside the row."""
         width = snap["width"]
         x, y, w, h = mark["box"]
         rx, ry, rw, rh = row["box"]
@@ -319,8 +321,11 @@ class PageFillTests(unittest.TestCase):
                     self.assertEqual(title["box"][0], help_["box"][0], "a title and its line share the column")
                 numbers = sorted((mark for mark in snap["marks"] if mark["kind"] == "Number"), key=lambda mark: mark["box"][1])
                 self.assertEqual(len(numbers), 3, "a numbered disc beside each point")
-                for mark, title in zip(numbers, titles):
-                    self.assertBeside(snap, mark, title, locale in RIGHT_TO_LEFT)
+                # v0.6.27 (the maintainer, 2026-12-10): each disc beside its whole block, the title's top to its line's bottom.
+                for mark, title, help_ in zip(numbers, titles, helps):
+                    top, bottom = title["box"][1], help_["box"][1] + help_["box"][3]
+                    block = dict(title, box=[title["box"][0], top, title["box"][2], bottom - top])
+                    self.assertBeside(snap, mark, block, locale in RIGHT_TO_LEFT)
                 # Below the guide's link, above the language's label.
                 guide_box, language_box = snap["rows"][guide]["box"], snap["rows"][language]["box"]
                 self.assertGreater(numbers[0]["box"][1], guide_box[1] + guide_box[3])

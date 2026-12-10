@@ -20,15 +20,15 @@
 //! with no window of any kind, waits for it, keeps what it printed in a log, and ends with its code.
 
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 use car_platform::pwsh;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 pub mod argparse;
 pub mod cli;
+pub mod handed;
 pub mod launcher;
 #[rustfmt::skip]
 pub mod parsers_gen;
@@ -37,6 +37,10 @@ pub mod seam;
 pub mod setup;
 pub mod uris;
 
+pub use handed::{
+    PROGRESS_END, PROGRESS_LINES, PROGRESS_SWITCH, WINDOW_CLOSES, WINDOW_PROGRAM, WINDOW_READ,
+    is_progress_line, progress_argv, run_handed,
+};
 pub use roles::{Role, main_for, main_with};
 
 /// The code a command that is not ported yet ends with (as `car-core-stub` and the shim lane answer it).
@@ -237,7 +241,8 @@ fn install_home() -> Option<PathBuf> {
 /// (14), and ends with 0 only when it installed. This program waits for it - so nothing it leaves running runs from
 /// the folder the bootstrap deletes - and ends with its code; at the end of an install that succeeded it opens the
 /// new Dashboard, as today's setup window does. An `-Edition` other than its own ends with 14 before anything is run.
-/// Without `-Handover` nothing is run (the window that would ask first is P6's).
+/// Without `-Handover` nothing is run (the window that would ask first is P6's). While it installs, the archive's window
+/// program shows how far it is (v0.6.27-beta.4, decision 5: [`progress_argv`], [`run_handed`]); `-Silent` shows none.
 pub fn setup_main(edition: &str, words: &[String]) -> i32 {
     std::panic::set_hook(Box::new(|_| {}));
     let (edition, words) = (edition.to_owned(), words.to_vec());
@@ -270,7 +275,15 @@ fn setup(edition: &str, words: &[String]) -> i32 {
         return FAILED;
     };
     let installer = root.join("install").join("install.ps1");
-    let code = run_logged(installer_argv(&powershell, &installer, &handover), &root);
+    let log = std::env::temp_dir().join(SETUP_LOG);
+    let window = progress_argv(&root, &handover);
+    let code = run_handed(
+        installer_argv(&powershell, &installer, &handover),
+        &root,
+        &log,
+        window,
+        (WINDOW_CLOSES, WINDOW_READ),
+    );
     if code == 0 && !handover.silent {
         open_dashboard();
     }
@@ -292,78 +305,34 @@ fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> V
     )
 }
 
-type Sink = Arc<Mutex<Option<std::fs::File>>>;
-
-/// Runs the installer with its two streams kept, line by line, in [`SETUP_LOG`]; its exit code, or [`FAILED`].
-fn run_logged(argv: Vec<String>, folder: &Path) -> i32 {
-    let log = std::env::temp_dir().join(SETUP_LOG);
-    let sink: Sink = Arc::new(Mutex::new(std::fs::File::create(log).ok()));
-    let spawn =
-        Spawn::new(argv)
-            .with_cwd(folder)
-            .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
-    let mut child = match SystemStarter.start_listed(&spawn) {
-        Ok(child) => child,
-        Err(error) => {
-            keep(
-                &sink,
-                &format!("The installer could not be started: {error}"),
-            );
-            return FAILED;
-        }
-    };
-    let streams: Vec<Box<dyn Read + Send>> = [
-        child
-            .stdout
-            .take()
-            .map(|out| Box::new(out) as Box<dyn Read + Send>),
-        child
-            .stderr
-            .take()
-            .map(|err| Box::new(err) as Box<dyn Read + Send>),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    let readers: Vec<_> = streams
-        .into_iter()
-        .map(|stream| {
-            let sink = Arc::clone(&sink);
-            std::thread::spawn(move || kept_lines(stream, &sink))
-        })
-        .collect();
-    let code = child
-        .wait()
-        .ok()
-        .and_then(|status| status.code())
-        .unwrap_or(FAILED);
-    for reader in readers {
-        let _ = reader.join();
-    }
-    keep(&sink, &format!("The installer ended with code {code}."));
-    code
-}
-
-/// Each line of one of the installer's streams into the log (D15): a panic in the reading ends that stream's logging
-/// quietly, and the setup still answers the installer's code.
-fn kept_lines(stream: Box<dyn Read + Send>, sink: &Sink) {
-    let _ = car_machine::caught::catch(|| {
-        for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
-            keep(sink, String::from_utf8_lossy(&line).trim_end_matches('\r'));
-        }
-    });
-}
-
-fn keep(sink: &Sink, line: &str) {
-    if let Ok(mut guard) = sink.lock()
-        && let Some(file) = guard.as_mut()
-    {
-        let _ = writeln!(file, "{line}");
-    }
-}
-
 /// The Dashboard of the installation just made, opened as today's setup window opens it at its end: by its own file
 /// in the installation, with no argument. A Dashboard that cannot be opened is no failure of the install.
+/// The page the Dashboard that started the update stood on (gui/DashboardMaintenance.cs, PageArgument and
+/// UpdatingPageVariable), handed to this program through the bootstrap's environment (v0.6.27-beta.4, beta.3's live
+/// acceptance W5 note 12). An update started by v0.6.26 or older names none.
+pub const UPDATING_PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
+
+/// The Dashboard's pages a new window may be opened on - install.ps1's Open-ClosedDashboard words, the advanced
+/// edition's two included (a standard window ignores them).
+const DASHBOARD_PAGES: [&str; 8] = [
+    "overview",
+    "pending",
+    "history",
+    "statistics",
+    "diagnostics",
+    "settings",
+    "advanced",
+    "chat",
+];
+
+/// `--page=<name>` for a page [`UPDATING_PAGE`] names, exactly as the window spells it; `None` for anything else, and the
+/// new window opens on the Overview as it always did. Pure.
+pub fn page_word(value: &str) -> Option<String> {
+    DASHBOARD_PAGES
+        .contains(&value)
+        .then(|| format!("--page={value}"))
+}
+
 fn open_dashboard() {
     let Some(home) = install_home() else {
         return;
@@ -372,17 +341,22 @@ fn open_dashboard() {
     if !dashboard.is_file() {
         return;
     }
-    // The waiting Dashboard's process id is the bootstrap's word to the installer, not the new window's.
+    // The waiting Dashboard's process id is the bootstrap's word to the installer, and the page it stood on this
+    // program's: neither is the new window's.
+    let mut page = None;
     let env: Vec<(OsString, OsString)> = std::env::vars_os()
-        .filter(|(name, _)| {
-            !name
-                .to_string_lossy()
-                .eq_ignore_ascii_case("CODEX_AUTO_RESUME_UPDATING_DASHBOARD")
+        .filter(|(name, value)| {
+            let name = name.to_string_lossy();
+            if name.eq_ignore_ascii_case(UPDATING_PAGE) {
+                page = page_word(&value.to_string_lossy());
+                return false;
+            }
+            !name.eq_ignore_ascii_case("CODEX_AUTO_RESUME_UPDATING_DASHBOARD")
         })
         .collect();
-    let spawn = Spawn::new([dashboard.to_string_lossy().into_owned()])
-        .with_env(env)
-        .with_cwd(home);
+    let mut argv = vec![dashboard.to_string_lossy().into_owned()];
+    argv.extend(page);
+    let spawn = Spawn::new(argv).with_env(env).with_cwd(home);
     // Detached: the window outlives this program and inherits none of its caller's pipes (review install2 B1, the
     // audit of every start that outlives its caller).
     let _ = SystemStarter.start_detached(&spawn, false);
@@ -444,6 +418,22 @@ mod tests {
 
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn the_updating_page_is_passed_on_only_as_a_page_of_the_window() {
+        assert_eq!(page_word("pending").as_deref(), Some("--page=pending"));
+        assert_eq!(page_word("advanced").as_deref(), Some("--page=advanced"));
+        for refused in [
+            "",
+            "Pending",
+            "pending ",
+            "--page=pending",
+            "pending --maximized",
+            "repair",
+        ] {
+            assert_eq!(page_word(refused), None, "{refused:?}");
+        }
     }
 
     #[test]
@@ -546,23 +536,6 @@ mod tests {
         );
         assert_eq!(setup("advanced", &words("-Edition advanced")), USAGE);
         assert_eq!(setup("standard", &words("-Handover nope")), USAGE);
-    }
-
-    /// A stream that panics at its first read.
-    struct Panicking;
-
-    impl Read for Panicking {
-        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
-            panic!("IndexError: a read that fails")
-        }
-    }
-
-    /// D15: an installer stream whose reading panics ends its logging quietly, on a thread that joins clean.
-    #[test]
-    fn an_installer_stream_that_panics_ends_its_logging_quietly() {
-        let sink: Sink = Arc::new(Mutex::new(None));
-        let reader = std::thread::spawn(move || kept_lines(Box::new(Panicking), &sink));
-        assert!(reader.join().is_ok(), "the reader's panic was not caught");
     }
 
     #[test]

@@ -179,11 +179,7 @@ pub(super) fn spawn_reader(
 
 fn reader(stdout: impl Read, input: Input, answers: SyncSender<Map>) {
     let mut stream = TextReader::new(stdout);
-    let mut log = |line: &str| {
-        SAID.lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .push(line.to_owned());
-    };
+    let mut log = |line: &str| said(line);
     loop {
         let message = match next_message(&mut stream, &mut log) {
             Ok(message) => message,

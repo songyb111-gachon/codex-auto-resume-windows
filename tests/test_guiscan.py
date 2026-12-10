@@ -108,9 +108,10 @@ class SliceTests(unittest.TestCase):
         self.assertGreater(len(parts), 4, "it was four, in two files, before v0.6.10-alpha")
         # v0.6.16: SettingsRemove.cs, the uninstall's own start of the installer window, is no part of the form either.
         # v0.6.18: nor ChildTree.cs, the one-shot bridge's child ended with what it started.
+        # v0.6.27-beta.4: nor SetupHandover.cs, the setup program's progress window (seat setupsmall, decision 5).
         self.assertEqual(sorted(set(guiscan.window_sources()) - set(holders)),
                          # (v0.6.23-v0.6.26: nor RuntimeChoice.cs, the reader the launchers shared; gone with the Python core.)
-                         ["gui/ChildTree.cs", "gui/SettingsRemove.cs", "gui/WindowJson.cs"],
+                         ["gui/ChildTree.cs", "gui/SettingsRemove.cs", "gui/SetupHandover.cs", "gui/WindowJson.cs"],
                          "the window sources that are not the form")
         for part in parts:
             with self.subTest(part.splitlines()[0].strip()[:40]):
@@ -185,7 +186,12 @@ class SliceTests(unittest.TestCase):
         # RuntimeChoice's place, which went with the Python core.
         # 126 with the skeleton (v0.6.27-beta.2, seat skel): SkeletonWait, one wait's placeholder and its fade, ISkeletonFace,
         # a control that draws it, and Skeleton, the shared sweep and its bars (gui/SoftSkeleton.cs).
-        self.assertEqual(len(set(declared)), 126, "the window's types")
+        # 127 with HandOver (v0.6.27-beta.4, seat setupfin): the ask-then-look-then-start of a Dashboard, moved out of
+        # SettingsForm into gui/HostApp.cs so the setup program's Finish compiles it too.
+        # 129 with the setup program's progress window (v0.6.27-beta.4, seat setupsmall, the maintainer's decision 5 of
+        # 2026-12-10): InstallerHandover, what the window and codex-auto-resume-setup.exe say to each other
+        # (gui/InstallerFlow.cs), and SetupHandover, the window program's start of it (gui/SetupHandover.cs).
+        self.assertEqual(len(set(declared)), 129, "the window's types")
         # v0.6.11: DashboardTools.cs, the Dashboard's own tools, an eleventh part in a twelfth source; and
         # SettingsOwn.cs, Custom... beside a drop-down's choices, a twelfth part in a thirteenth. v0.6.12:
         # DashboardVersions.cs, Install another version..., a thirteenth part in a fourteenth; and SettingsPower.cs,

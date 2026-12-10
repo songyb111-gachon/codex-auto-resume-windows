@@ -22830,3 +22830,360 @@ Dev CI reds on 62fc7b35f (tests 48388955192, rust 48388956275), each fixed at it
   the C# host's PopupWindow, so it joins HOST_SIDE beside test_host_popup_first_open.py rather than taking a row.
 * **test_window_modules ListTests** (3.13 lanes): advanced/tests/test_advanced_page_full_email.py (seat fullemail2) is
   a window module - all 4 of its tests build the window; `python tests/windowscan.py --write` added it, nothing else.
+
+## Seat cispeed6 (2026-12-10)
+
+CI-SPEED-PLAN step 6 and NO-UPKEEP Q10 (branch `car-v0627-cispeed6`, from dev `e9ffaded2`).
+
+- The text-size audit of `tests/test_gui_v0611_access.py` (one probe, 22 languages x 3 text sizes, 514 to 695 s a CI part,
+  the slowest Python file) is dealt over four modules by language, the way `test_gui_layout` deals the layout audit:
+  `TextSizeAuditShare` (a mixin; its probe is given only `AUDITED`'s languages, timeout 1500 s) and
+  `text_audit_share(n)` (every `TEXT_AUDIT_MODULES`-th of `l10n.LOCALES`, 6/6/5/5). `TextSizeAuditTests` keeps share 1 and a
+  holds-all test (the four shares are every language once, each share module runs the same two tests, no module past the
+  count); `tests/test_gui_text_size_audit_2.py` to `_4.py` hold the others. Same two checks, same cases, same pass rule.
+  Test ids before: 11 in the module; after: the same 11 (`TextSizeAuditTests.test_nothing_is_cut_off_at_any_text_size_in_any_language`
+  and `..._was_asked_its_name` now over share 1's languages) plus the holds-all test, plus the two tests in each new module;
+  the subTests (locale, scale, text) of the four shares are the 22 x 3 of before.
+- The new modules are on `tests/data/window_modules.json` (every test needs the window). `tests/data/durations.json` has no
+  figure for them yet: the part dealer takes the median until the durations bot records one.
+- `test_gui_v0611_access.py` is the tag's file, so `tests/tag_amendments.json` lists it (W-i, decision `cispeed`).
+- `.github/dependabot.yml`: the github-actions ecosystem runs `monthly`; the `artifact-handoff` group stays first and a
+  second group `actions` (`"*"`) takes the rest, so a month is one review (two when the artifact pair moves). A person
+  merges; no auto-merge. `tests/test_dependabot_monthly.py` holds it (a new file, not the tag's).
+- Docs not edited (the main session writes the changelog): `docs/FEATURE_MATRIX.md` still names
+  `TextSizeAuditTests.test_nothing_is_cut_off_at_any_text_size_in_any_language`, which is still there (share 1).
+
+## Seat usagecache (2026-12-10)
+
+Seat bridge43's left-open item: the usage reads still found Codex at every read.
+
+- Cause: `advanced/rust/crates/car-adv/src/engine/usage.rs` `system_backend` called `codex::inuse::backend` with the live
+  discovery each time: `codex --version` and `codex queue --help` for each engine discovery weighs, the two again for the
+  one picked. Every advanced caller of "the installation's Codex" goes through it: the usage meter's look (`World::backend`,
+  the Dashboard's and the watcher's poll where no engine was told), the credits opener (`credits::system_opener`), the
+  measuring `live_backend`, and the anchor's session and backend (`product/worlds.rs`).
+- Now: `system_backend` hands the live discovery (`kept::live`, moved from usage.rs unchanged) to the new
+  `usage::backend_with`, which asks `codex::kept::backend` with the installation and its settings file - the same keep,
+  key, stamp, 30 s and refusal rules the account cards use. A copy's `compatible()` asks the official location again;
+  any change finds and checks Codex as before, so every answer and error is the uncached path's.
+- Counted (`car-adv/tests/bridge43_starts.rs`, new check `a_usage_read_starts_one_codex_after_the_first`): five usage
+  reads (backend, a usage_meter session, `account/rateLimits/read`) started 25 codex.exe before (10 `--version`,
+  10 `queue --help`, 5 App Server), 9 now (2, 2, 5).
+- Left uncached on purpose: `examples/advcodex` `iu.backend` is the parity op `tests/rustdiff/diffs_advcodex_inuse.py`
+  holds against the Python `inuse.backend` (tell, reset and backend in one case sequence); a keep there would answer
+  from an earlier case instead of doing the checks it is compared on.
+
+## Seat saidcap (2026-12-10)
+
+Soakgrow's left-open item: `car-codex/src/appserver/mod.rs` `SAID`. Branch `car-v0627-saidcap`, from dev `62fc7b35f`.
+
+**What it was.** The App Server reader (`appserver/reader.rs` `reader`) pushed every line its logger is told - an oversize
+message dropped, `oversize.rs` "a notification of N MB was not read: METHOD" / "a line of N MB was not read: unknown" -
+into the process-wide `SAID` and nowhere else. Only the harness drained it (`car-harness/src/appserver.rs` op `said`,
+`reset`), so in a shipped build every such line stayed in memory for the process's life and none reached the log.
+v0.6.26 (`src/codex_auto_resume/codex/appserver.py` `_oversize`) says them through
+`logging.getLogger("codex_auto_resume.codex.appserver").info`, a child of the product's logger: written to the watcher's
+log (`logbook.setup_logging`), nowhere in a process whose logger has no handler.
+
+**Now.** `appserver::said(line)` writes the line to the sink `appserver::set_log` was handed and keeps it in `SAID`, which
+holds only the latest `SAID_KEPT` (64) lines - plenty for the harness, which drains it after every case. car-watcher's
+`api::set_log` (the watcher's App hands its log there as it is made) hands the same sink to car-codex, so the watcher's
+log gets these lines in v0.6.26's words, with the log's own stamp and rollover. The wording is unchanged (oversize.rs
+untouched); a process with no watcher writes them nowhere, as `api::log` already decided for edition lines. No new crate
+edge; `api.rs` stays at its pinned length.
+
+**Tests.** `car-codex` `appserver::tests::oversize_lines_go_to_the_log_and_said_stays_capped` (70 oversize notifications
+through the reader thread: each one's line in the log, word for word, and `SAID` at most 64) and
+`car-watcher/tests/saidcap_log.rs` (the watcher's log hears the reader's lines). Each fails with its half of the fix
+reverse-applied (checked).
+
+**Left open.** A logging CLI command (`doctor`, a health check: v0.6.26's `App(enable_logging=True)`) would write these lines
+to its log too; the port's CLI hands car-watcher no sink (the existing decision for `api::log`), so there they are kept in
+the capped `SAID` only.
+
+## Seat engname (2026-12-10)
+
+Beta.3 live acceptance V9 note 5 (`plans/v0627-beta3-live-acceptance-result.md`): with the Codex app closed and the watcher
+stopped (V20 step 1, ~01:13), the advanced Turn on dialog named codex-cli 0.174.0-alpha.17 (the app's engine) while
+Diagnostics (read at V15, ~01:05) and the doctor named 0.167.0-alpha.4.1 (the command-line engine). Analysis only; no code
+changed, because the two views do not differ and the choice left is the maintainer's.
+
+* **The dialog and the Diagnostics card read the very same thing.** The dialog's version is the statement's
+  `engine_version` (`advanced/rust/crates/car-adv/src/arming.rs:2445`, `engine_version(view)` at :84 of `Arming::view()`
+  :848), the product's view being `SystemEdges::default_view` (`car-adv/src/product/edges.rs:91`) =
+  `CompatViews::default_view` (`car-adv/src/compat_views.rs:41`) = `car_codex::compat::views::reader_view` over the
+  watcher's report (`<state>/compatibility.json`) with the settings' `codex_exe`. The card's `compatibility` is
+  `Control::compatibility` (`rust/crates/car-control/src/compat.rs:23`) -> `host.rs:528 compat_view` = the same
+  `reader_view` over the same file with the same `codex_exe`; the bundle's `bundle_compatibility` (`diagnostics.rs:460`)
+  the same again. `reader_view` reads only the report: the app open or closed, the CLI alone or both change only whether
+  the report stays bound (`views.rs:159 binding_holds`: the named path and the official folder, then the app's package
+  on disk - R2b - then the engines served now), never which engine it names. Same in v0.6.26
+  (`advanced/src/codex_auto_resume_advanced/arming.py:299 _view_of`, `compatio.reader_view`).
+* **What did differ at V9.** The arm itself proves the report named 0.174 at ~01:13: `Arming::arm` refuses
+  `stale_confirmation` unless the acknowledged version equals `engine_version(self.view())` (arming.rs:1628), and the row
+  was stored with 0.174. The doctor is a fresh discovery (`car-watcher/src/cliengine.rs:194`, `ask_app` false,
+  `ask_app_if_none` true): with codex-cli 0.167 under `%LOCALAPPDATA%\OpenAI\Codex\bin` passing, the app is never asked, so
+  it names 0.167 whether the app runs or not. A live check (`compatibility {"live":true}`: the Diagnostics refresh button,
+  or the check after an update check's refresh, `gui/DashboardCompat.cs` `CheckAfterRefresh`) discovers with
+  `ask_app` false too (`car-codex/src/compat/probes.rs:406 discover`) and names 0.167; the card shows it over any report
+  older than it (`LiveStands`) - up to 75 min (`CompatMaxAge` 4500) while no watcher rewrites the report. The watcher
+  drives the app's engine only after it has seen the app serve it (`car-watcher/src/join/maker.rs` `engine_moved` /
+  `served_elsewhere`, seat v23w), and keeps it when the app closes (its file stays; nothing re-discovers), so its report
+  went on naming 0.174 with the app closed. The V15 reading of 0.167 cannot have been that report (no path re-takes the
+  app's engine with the app closed, and the report said 0.174 at 01:13), so it was a live check or an earlier read; the
+  record does not say which.
+* **Which the question should name, by the product's rule:** the engine the capability acts on and is judged on. Its
+  warnings, the measured table and the automatic check's re-acknowledgement are all made for `engine_version(view)` of
+  the report (arming.rs:179, :891, :1090), and the watcher acts on the report's engine. So the dialog names the right
+  engine, as v0.6.26 did; making it name the live check's would make it name an engine nothing is judged on.
+* **Left to the maintainer (behaviour change from v0.6.26):** a watcher's first discovery, the doctor and the live check
+  could ask the app which engine it runs whenever it runs (`ask_app` true), so the watcher, the doctor, the live check,
+  the card and the dialog all name the app's engine while the app runs, and the ~4.6 minutes of note 2 go. With the app
+  closed they would still differ (the watcher keeps the engine it drives; a fresh discovery finds the command-line one).
+  Also noted, not changed: a report that cannot be used still names its engine to the dialog (`unusable_view` keeps the
+  version, `report.rs:384`), while the card shows "-" for it; arming's standing relies on that version (arming.rs:379,
+  `EngineUnknown` only for none), so dropping it would hold every armed capability while the watcher is stopped > 75 min.
+
+## Seat setupfin (2026-12-10)
+
+* Seat dash2's left-open item: the setup program's Finish (`build/setup/SetupWindow.cs` `OpenDashboard`) started the
+  installation's Dashboard with no look, so a Dashboard opened from the Start menu that was still starting as Finish
+  closed got a second one beside it (the same first-seconds race as beta.3's W4 note 10). The setup is compiled without
+  `gui/WindowReopen.cs`, where dash2's look lived.
+* Fix: the asking side moved, unchanged, from `SettingsForm` (gui/WindowReopen.cs) into a new static class `HandOver` in
+  `gui/HostApp.cs`, the one window source both programs compile: `To` (was HandOverTo), `RunsAlready`, `AskToComeForward`,
+  `ProgramOf`, `SameFile`, their P/Invokes and constants, plus `OpenOnce(exe, directory)` = ask, then look, then
+  `HostApp.StartInFront`. `SettingsForm.HandOverTo` forwards to `HandOver.To` (Program.Main unchanged);
+  `SettingsForm.OpenNewDashboard` and `SetupWindow.OpenDashboard` both call `HandOver.OpenOnce`. The receiving side
+  (TakeOpenRequest, its constants and CopyData) stays in the window; HandOver's mark, answer and message hold the same
+  literals, which a test compares. Where no Dashboard runs nothing changes: it is started in front as before.
+* Test: `tests/test_setup_finish_opens_once.py` - gui/HostApp.cs compiled alone (what the setup has) into a probe calling
+  `HandOver.OpenOnce` on a scratch installation whose Dashboard is test_dashboard_not_opened_twice's stand-in (none open:
+  started; an open window: asked, none started; one still starting: none started; a missing file: false), and source
+  tests for Finish's call and the shared constants. The source tests of test_dashboard_not_opened_twice,
+  test_dashboard_start_hands_over and test_host_app read the moved members in `HandOver` now.
+
+## Seat w5page (2026-12-10)
+
+Beta.3 live acceptance W5 / note 12: the Dashboard v0.6.26's *Check for updates* opened on beta.3 came up on Overview, while
+the old v0.6.26 window had stood on Pending. **Expected deviation: v0.6.26 hands the new Dashboard no page.** Nothing changed.
+
+* What v0.6.26 passes (tag v0.6.26): `gui/DashboardMaintenance.cs` InstallUpdate runs `scripts/bootstrap.ps1 -Version <v>
+  -AskFirst` with only `CODEX_AUTO_RESUME_PLUGIN_HOME`, `CODEX_AUTO_RESUME_UPDATING_DASHBOARD` (its own process id) and the
+  progress-lines switch in the environment. The bootstrap's handover (`bootstrap.ps1` ~2965) starts the archive's setup with
+  `-Handover update -Edition <e>` (plus -SkipStartup / -AllowEditionChange / -DeleteSavedAccounts) - no page word.
+* No reopen record either: the installer leaves the starter out of the windows it asks to close
+  (`build/rust_install/install.ps1` Get-OwnedDashboardProcess skips the UPDATING_DASHBOARD pid), and v0.6.26's own
+  `CloseForUpdate` (`gui/WindowReopen.cs`) returns early while `updatingHere` - so no `config\reopen-after-update-<pid>.txt`
+  and no fallback page (`Get-DashboardPage` reads `--page=` only from a window closed by the fallback; a Start-menu window's
+  command line has none anyway). The old window closes itself on `handover`.
+* What beta.3 does with it: `rust/crates/car-bin/src/lib.rs` `open_dashboard` starts `CodexAutoResumeSettings.exe` with no
+  arguments, so the new window opens on its default page, Overview. There is no page it drops.
+* The reopen-on-the-same-page paths (a reopen for language/theme/scale; a window asked to close by an update another
+  program runs, through its reopen record and `--page=`) are unchanged and not involved here.
+* Same on beta.3/dev's own updater: its InstallUpdate/InstallPick also run the update as the starter (no record), and both
+  ends open the new window without a page - a handover through `open_dashboard`, an install the bootstrap did through
+  `OpenNewDashboard(root)` (`HandOverTo(exe, "")` / `HostApp.StartInFront(exe, null, root)`). Behaviour since v0.6.17, not
+  a beta.3 regression; carrying the page there would be a new feature (the starter writing `--page=` for the setup or
+  passing it on its own start), left for the maintainer to decide.
+
+**Built after all (main session's decision, 2026-12-10):** an update or *Install another version...* the Dashboard starts
+itself now opens the new Dashboard on the page it stood on, from this version on. It cannot help an update started by
+v0.6.26 or older (they pass no page: their new Dashboard still opens on the Overview, as in W5).
+* `gui/DashboardMaintenance.cs` `PageArgument()`: the page as the window's own reopen writes it (`--page=<name>` for a
+  PageOrder page, the advanced pages through `ReopenArgumentsWritten`), null otherwise. InstallUpdate and InstallPick set
+  `UpdatingPage` beside `updatingHere`; `StartBootstrap` puts the name in `CODEX_AUTO_RESUME_UPDATING_PAGE` (removed
+  where none), which the bootstrap's handover passes on to the setup program by inheritance - no bootstrap change.
+  `OpenNewDashboard(root, page)` opens it through seat setupfin's `HandOver.OpenOnce(exe, root, page)` (gui/HostApp.cs:
+  ask, look, then `StartInFront(exe, arguments, directory)`); a window of the new installation that is already open is
+  still only asked to come forward where it is (`To(exe, "")`), and the setup program's Finish passes no page (null).
+* `rust/crates/car-bin/src/lib.rs` `open_dashboard`: takes `UPDATING_PAGE` out of the new window's environment and adds
+  `page_word(value)` - `--page=<name>` only for install.ps1's Open-ClosedDashboard page words; anything else, none.
+* Tests: `tests/test_update_reopens_on_page.py` (source, both paths and the one variable name), car-bin's
+  `page_word` unit test and `setup_opens_the_new_dashboard_on_the_page_the_updating_one_stood_on`.
+
+## Seat refstand (2026-12-10)
+
+* `tests/rustdiff/reference.py` STAND_IN is `v0.6.26` (D17), no longer the beta.2 that stood in for it; the docstrings,
+  README and generator usage lines that named the stand-in say the tag. The `BASE = "v0.6.26-beta.2"` lines of the
+  `rediff_*.py` scripts stay: they name the tree each seat was PORTED from, not the reference.
+* A guarded docs run printed `downloading https://www.python.org/.../python-3.14.10-embed-amd64.zip`. It is
+  `build/make_release.py` `fetch_runtime`'s own line, printed by `tests/test_build_tooling_audit.py` RuntimeDownloadTests, which
+  replace `urlopen`: no network was reached there. Nothing else held the real `urlopen` back, so with CAR_NO_REAL_NETWORK
+  set `fetch_runtime` now refuses a real download (`refuse_real_download`, a replaced `urlopen` still serves) and prints
+  no download line for one it does not make. `tests/test_make_release_no_network.py` (fails without the change: the
+  cut network's URLError instead of the guard's refusal).
+* A full `run.py` needs the Rust guards as paths, not "1": CAR_NO_REAL_REGISTRY an absolute folder, CAR_NO_REAL_TOAST and
+  CAR_NO_REAL_IPC files (the stub exits 3 "does not name an absolute folder" otherwise, and DefaultsDiff fails on it).
+
+## Seat welcomedisc (2026-12-10)
+
+The maintainer during the beta.3 live check (2026-12-10 14:23): the Welcome page's point numbers would be better centred.
+* `gui/InstallerWindow.cs` `Lay`: a `StepMark.Kinds.Number` disc is still placed beside its title's first line as before
+  (so the rows, their gaps and the "a row beside a taller mark" push are exactly what they were), then, once its column's
+  rows are laid, `Centre` moves it to the middle of the block - the title's top to the bottom of the line under it,
+  however many lines each wraps to. A block shorter than the disc keeps the old place. Only the disc's top changes: its
+  size, x (the leading edge, mirrored for right-to-left), colours and the text column are untouched, and the step list's
+  Done/Now/Todo marks are not Number marks, so they keep their placement.
+* Test: `tests/test_welcome_disc_centred.py` (probe on the window built and never shown, en/ko/de/ja LTR and ar/he/fa RTL,
+  scalings 1.0-2.0 incl. 150%, text sizes to 2.25, wrapped help lines in both directions): each disc's centre within
+  1 px of its block's centre; red in all 8 cases with the fix reverse-applied, the text rows' boxes identical either way.
+* The setup still and the install motion are stale by this (the discs move); the main session remakes them.
+* The tag file `tests/test_installer_page_fill.py` held each disc beside its title's first line (`assertBeside`, a
+  tolerance the moved disc leaves in de at 1.0 and 1.25); it now holds the disc beside the whole point, every other
+  assertion kept - amended under the new decision `welcomedisc` in `tests/tag_amendments.json` (also `maintainerword`).
+
+## Seat movedapp (2026-12-10)
+
+Issue #75: the Codex app moved to another drive (Settings > Apps > Move) was never recognized.
+Windows keeps a junction `%ProgramW6432%\WindowsApps\<package>` -> `D:\WindowsApps\<package>` and names the running
+processes by the D: path, while every matcher took the package's paths only under `%ProgramW6432%\WindowsApps`: no main,
+the app read as closed, the pairing failed closed (`desktop_app_unavailable`).
+* Both languages: besides `%ProgramW6432%\WindowsApps`, the matchers accept the WindowsApps folder(s) Windows reports for
+  the package - each folder `package_roots(CODEX_APP_FAMILY)` names, as written and as resolved, gives its parent where
+  that parent is called WindowsApps and the folder's name has the package folder's shape (Python `codex/pairing.py`
+  `_reported_apps`, `_in_apps`, `_elsewhere`, `app_running`; Rust `car-codex` `pairing/reported.rs` `reported_apps`, `elsewhere`,
+  `at`, `under`, called by `pairing.rs` `package_parts` and `app_running`; split out of pairing.rs, whose I15 pin
+  holds at 1069). Never a WindowsApps folder of a drive Windows did not name (the report's patch
+  accepted any drive's; not taken). The publisher, the folder shape, `..` and the app-folder rules are unchanged; the
+  package manager failing is v0.6.26.
+* Cost: asked only for a path outside `%ProgramW6432%\WindowsApps` that names a WindowsApps package, and then read once
+  per INVENTORY_SECONDS, forgotten with the inventory (`forget_inventory`, Rust `reset` too) - no new cache outliving
+  today's, so an app moved while the watcher runs is followed. An app on C: asks the package manager nothing.
+* `car-platform` `realengine.rs` (the test guard's real-Codex roots) is unchanged: it decides no trust and takes no
+  engine up; a PC whose app sits on another drive is not reached by the guard's `ProgramFiles\WindowsApps` root, but
+  the process-list guard (`is_real_family`) still hides the app's processes.
+* The main session's addition: the VS Code extension's engine is matched under `%USERPROFILE%\.vscode\extensions` as
+  written AND resolved (a junction to another drive), the same `openai.chatgpt-*\...\codex.exe` shape, nothing wider
+  (Python `_extension_engine`, Rust `extension_engine` / `pairing/reported.rs` `extension_under`).
+* Tests (each fails with its change reverse-applied): `tests/test_moved_app_drive.py` (14; real junctions in scratch
+  folders), `rust/crates/car-codex/tests/movedapp_reported.rs` (2). By reading the diffs, no rustdiff world names a package outside the
+  world's own WindowsApps or an extensions junction, so no intended entry was needed.
+
+## Seat legacybridge (2026-12-10)
+
+The maintainer's decision 8 (DECISIONS.md, the answers of 2026-12-10; oldup's gap of the windows that stay, listed as
+gap 2 in "Seat oldup"): a settings window or Dashboard of an earlier version, still open across the update to the Rust
+core, keeps its buttons. Before, car-legacy refused its bridge lines, so its pages failed until it was opened again.
+* The shapes, from every tag's own code (`rust/tools/legacy_lines.py` `bridge_lines`, `control_commands`): the one-shot
+  bridge (gui/SettingsApp.cs `Bridge.Call`) and the Dashboard's long-lived one (gui/Dashboard.cs `PersistentBridge`,
+  v0.6.0 on) start `runtime\python.exe [-X disable-remote-debug] -c <controlcli code> <home>\app\src <command> [after]`.
+  The code is the same bytes in every tag; `-X ...` from v0.6.19-beta.3; the JSON argument on the command line as one
+  word v0.5.2-v0.6.2, `-` (on stdin) from v0.6.3; `serve` from the Dashboard. The commands are every command each tag's
+  controlcli parser took (the `-c` code reaches nothing else), less `compat-import`, which no window sent (its one caller
+  is the bootstrap's guarded line, still never taken). 167 lines from 65 tags: 51 commands with and without the option,
+  27 with `-` with and without it, 11 with a JSON object; `published.txt` now has 211 rows.
+* car-legacy (`src/bridge.rs` `BRIDGE`, `bridge_for`, re-exported by `src/lib.rs`): such a line is known by the code byte for byte, the folder (any
+  spelling of `<home>\app\src`), a command of the fixed lists and the form that command was published in; it goes to
+  `app\bin\codex-auto-resume.exe bridge <command> [after]`, waited for, on this process's own streams (the long-lived
+  pipe included), with `CODEX_AUTO_RESUME_LEGACY_ENTRY=bridge`. The core's bridge is controlcli's main, with the same
+  default home (the installation above `app`), so the window reads the answers and codes it always read. Nothing of a
+  line is run or looked into; another code, module, function, folder, command, form or option is refused (2) as any
+  unknown line is, and pythonw.exe takes none of them.
+* Tests: `rust/crates/car-legacy/tests/bridge.rs` (every form planned to the core's bridge with nothing of the
+  interpreter's handed on; the v0.6.26 window's own lines; 31 altered lines refused; the stand-in run for real hands
+  `bridge status`, `bridge update -`, `bridge serve` to the core and starts nothing for an altered one; every command is
+  one the core's bridge parser has), and `published.rs` holds ACCEPTED plus BRIDGE to `published.txt` both ways. With
+  the mapping turned off, 4 of them fail. `tests/rustdiff/diffs_legacy.py` runs every bridge line through car-legacy
+  into car-core-world and holds its answer and code to the core's own for the same words.
+* Not this seat's: the advanced edition's chosen runtime (`runtimes\<version>\python.exe`) is not car-legacy; a window
+  whose chosen interpreter does not answer falls back to `runtime\python.exe` itself (UseBundled), and so reaches this.
+
+  folders), `rust/crates/car-codex/tests/movedapp_reported.rs` (2). rustdiff `-k PairingDiff -k PackageEnginesDiff -k Nu8
+  -k Transport`: 13 tests OK, every call equal to v0.6.26 (no world names a package outside its own WindowsApps or an
+  extensions junction), so no intended entry.
+
+## Seat engask (2026-12-10)
+
+Decision 16 (the maintainer, 2026-12-10, `plans/v0627-rust/DECISIONS.md` "The maintainer's answers to the waiting list";
+a behaviour change from v0.6.26 for beta.5): while the Codex app runs, discovery asks it which engine it runs, so the
+watcher, the doctor, the live check, the Diagnostics card and the advanced Turn on dialog name the app's engine from
+the start, and seat engname's ~4.6-minute gap (the watcher taking the app's engine up only after `engine_moved` /
+`served_elsewhere`) goes.
+* One route, the existing `ask_app` of `discover_codex_exe`. The app is asked once for a whole discovery
+  (`app_engines`): where it answers - it runs, as one main - `ask_app` is set, and discovery reads that same answer, so
+  one process list serves the discovery as before (tag test_engine_moved TwoThatPassTests counts it). Rust:
+  `car_codex::compat::probes::discover_asking_app` (also says whether discovery asked, for the log line), called by
+  car-watcher `join/maker.rs` `discover` (watcher), `cliengine.rs` `discover` (doctor, status), car-codex
+  `compat::probes::discover` (live check; `ask_app_if_none` false, as before) and car-adv `codex/inuse.rs` `backend` (the
+  advanced edition's own discovery where no watcher told a Codex - "the one the watcher would find"). Python:
+  `config.answered_once`, used by `runtime/app.py` `App.backend`, `compat/probes.py` `discover`, advanced
+  `codex/inuse.py` `backend`.
+* As before: a closed app, an unreadable process list and an answer that fails (no single main) set nothing, and a named
+  engine (setting, argument, CODEX_AUTO_RESUME_CODEX_EXE) reads no process list at all; the app's engine that fails its
+  checks leaves the build in bin. New cost: one process list per discovery where none was read (the app closed, one
+  build passing); the app's engine, where it is not in bin, gets the engine checks every candidate gets. Nothing starts
+  the app or Codex. The "asked the app" log line is written where discovery used the answer (the app runs).
+* Also changed by it: with nothing in bin, the live check finds the engine a running app runs (v0.6.26: none); the
+  doctor and status of an app serving its signed package name that engine as the engine found, paired, with no
+  "which the watcher takes up" note. Tag tests amended under the new decision `engask` (tests/tag_amendments.json):
+  test_signed_engine EmptyBinTests (the reader) and test_doctor_engine_elsewhere AnotherOfficialEngineTests (two tests;
+  the entry's decision moves from "rust twins" to engask, its Rust-core skips unchanged).
+* Tests: car-codex `tests/engask_app_engine.rs` (5), `tests/test_engine_ask_app.py` (8), advanced
+  `test_advanced_inuse_asks_app.py` (2); each fails with the change reverse-applied.
+
+## Seat setupsmall (2026-12-10)
+
+The maintainer's answers of 2026-12-10 (DECISIONS.md, the waiting list) to the beta.3 live check's findings 2, 5 and 6.
+* Decision 7 (finding 6, a reinstall after a keep-data uninstall turned "Run at Windows sign-in" back on):
+  `build/rust_install/install.ps1` `Save-SignInLeft` writes `config\sign-in-left.txt` (`on`/`off`, from the engine's
+  `removed: ... login autostart value` line) when an uninstall keeps the data, and `Remove-SignInLeft` deletes it once a
+  setup succeeded; `gui/InstallerFlow.cs` `SignInLeftAt` reads it and `build/setup/SetupWindow.cs` `FlowFor` starts the box
+  off where it says `off`. install.ps1 never overrides a choice: the window still passes -SkipStartup.
+  Test: `tests/test_installer_signin_kept.py` (11; 9 red reverted).
+* Decision 6 (finding 5, `codex plugin list --json` took 135.7 s and the step list stood on a finished step): install.ps1
+  `Invoke-Codex` waits at most `$script:CodexWaitSeconds` (set to `$CodexListSeconds` = 300 by `Get-InstalledPluginSource`
+  only; the stand-in Invoke-Codex of tests/test_rust_install.py keeps its two parameters), ends the codex.exe it started past
+  it, and the uninstall then warns `[!]  Codex did not answer within 5 minutes, so its plugin was left registered.` with the
+  two commands to run, asking nothing more of Codex. The window: a `codex_wait` step and milestone ("Asking Codex which
+  plugins it has"), `InstallerProgress.Advance` begins a later step whose place the bar has passed (an uninstall's first
+  steps lie inside the setup program's unpacking share - why the list stood still), and the Finish page's callout
+  `installer.done.plugin_left`. Three new keys in all 22 catalogs of both copies (`gen_catalogs.SETUP_WORDS`, l10n basis
+  marked, bridge golden `strings.json` rewritten - a tag file, amended under the new decision `codex-wait`); the differential harness takes them out of whole-catalog streams as it
+  takes the moved words (`nu13.SETUP`, counted as `setup_words`, not judged by an entry: no release-build run was made
+  here, so the main session's next rustdiff run is the check). Test: `tests/test_installer_codex_wait.py` (9; 8 red reverted).
+* Decision 5 (finding 2, the setup program showed no window during a handover): `rust/crates/car-bin` `setup_main` ->
+  `progress_argv` + `run_handed` start the archive's `payload\CodexAutoResumeSettings.exe --setup-progress <mode>` (not for
+  -Silent), hand it every installer line on its stdin through a writer thread (a slow window never holds the installer),
+  then `codex-auto-resume-setup: ended <code>`; install.ps1 is asked for its counts (CODEX_AUTO_RESUME_PROGRESS_LINES=1),
+  which go to the window and stay out of the setup log. The window is waited for 30 s after a run that ended well (it
+  closes itself as its bar fills) and 300 s otherwise, then ended (that one child); a window that cannot start is one log
+  line and nothing else. C#: `InstallerHandover` (gui/InstallerFlow.cs: switch, flow, relay, the log's last line
+  `update: handover <from> <version> <code>`), `SetupHandover.Run` (gui/SetupHandover.cs, dispatched in SettingsApp Main),
+  and the installer window's `ClosesWhenDone`: 480 wide and as tall as its pages need, the update's Progress page, closing
+  when the run ended well; a failure ends on the Finish page with the log. BRIDGE 4 unchanged; HandOver.OpenOnce untouched.
+  Tests: `rust/crates/car-bin/tests/setup_progress_window.rs` (6) and `tests/test_setup_progress_window.py` (10; 10 red
+  reverted, the Rust ones do not build reverted). `tests/test_guiscan.py` (a tag file) counts 129 window types and lists
+  SetupHandover.cs among the non-form sources, amended under the decision `setup-progress` in `tests/tag_amendments.json`; the tag file `tests/test_installer_page_fill.py` lists `codex_wait` in its uninstall runs (decision `codex-wait`).
+* Pictures: the uninstall's step list and Finish page change only on an uninstall whose Codex is slow (not pictured); the
+  handover window is new and not pictured. test_screenshots' inputs (gui/*.cs, the catalogs) moved, so its staleness check
+  may ask for a remake although no pictured page's words changed.
+
+## Seat cifix5 (2026-12-10)
+
+Dev CI 48492305528 (dev c525481eb) was red on four real failures beside the pictures (the main session's):
+
+* `test_privacy_bare_hosts` (5 of 7 lanes): `gui/HostApp.cs`'s comment named car-platform's Rust file by its name, and
+  `gui/WindowReopen.cs` calls `HandOver.To` - both read as hosts under the `.rs` and `.to` endings. The comment now says
+  "car-platform's handover module". `HandOver.To` is code: the comment on `HandOverTo` in `gui/WindowReopen.cs` now
+  also names `HandOver.OpenOnce`, which the setup program's Finish goes through, so `HandOver` is a receiver in that
+  file by the scan's own rule. `tests/test_privacy_bare_hosts.py` is a tag file on the amendment list: CODE_NAMES and
+  ALLOWED are untouched (a first try that added `handover.to` to CODE_NAMES failed `test_tag_amendments`). The two lanes that did
+  not report it are 3.14 and 3.15 standard: the test is dealt to part 3 there, and that part's interpreter was ended
+  by make_release's SystemExit (below) before it reported anything. `test_feature_matrix` missed the same two lanes for
+  the same reason.
+* `test_edition_window` (7 of 7): seat w5page's `PageArgument` (gui/DashboardMaintenance.cs) called the point
+  `ReopenArgumentsWritten` a second time, so the cut-out count was 23 + 26 and the call table held 2 where it pins 1.
+  The standard window was still the file without the points; the count was what moved. Fixed in the code, not the
+  frozen test: `PageArgument` reads the page word out of `ReopenArguments` itself (the reopen's one call of the point
+  writes the advanced pages too), so there is one way to the word. `tests/test_update_reopens_on_page.py` pins that
+  shape and that PageArgument names neither the point nor its own `--page=` word.
+* `test_feature_matrix` (dev and main-tree): cispeed6 moved the text-size audit's two tests onto the mixin
+  `TextSizeAuditShare`; both matrix rows (and the Korean twin) cite them there and name the four modules it is dealt
+  over.
+* refstand's c5e14aadd is reverted: `refuse_real_download` raised SystemExit wherever CAR_NO_REAL_NETWORK was set and the
+  runtime zip was not cached, and the rustdiff helpers set that variable in `os.environ` for their Rust children
+  (`tests/rustdiff/coreproxy/__init__.py` and others), so on CI a later test reaching `fetch_runtime` ended the whole
+  process (standard part 3 on 3.14/3.15, `test_rustdiff_private_temp` on 3.13/advanced part 5). Follow-up, not done
+  here: a workflow step that fetches the runtime into `build/cache` before the tests, so the guard can hold in every
+  test run, and then the guard again.

@@ -19,6 +19,13 @@ words car-words' beta.rs had held (`MOVED`, gen_catalogs.MOVED). A stream that c
 it carries NU13's eight keys, so `explain` takes them out the same way and counts them apart (`moved_words`); `settle`
 judges that count under `<label> [catjson]` (intended.json `catjson-moved-words-*`), and NU13's own three under
 `<label> [nu13]` as before, each only where it is not nothing.
+
+Seat setupsmall (v0.6.27-beta.4, the maintainer's decision 6 of 2026-12-10) added three words to every catalog for the
+installer window alone (`SETUP`, gen_catalogs.SETUP_WORDS): the uninstall's wait on Codex as a step, and the Finish page's
+sentence for a plugin left registered. The core never says them; a stream that carries a whole catalog carries them, and
+`take_out` takes them out as it takes the moved words, each exactly as it stands in this checkout's catalogs, counted apart
+(`setup_words`) and not judged by an entry of its own: what they say is pinned by the catalogs' own checks
+(test_catalog_copies, gen_catalogs), and what is left after them is still the reference's to the byte.
 """
 from __future__ import annotations
 
@@ -36,6 +43,8 @@ CHANGED = "compat.meaning.COMPATIBLE"
 # Seat catjson: the betas' words moved from car-words' beta.rs into every catalog (gen_catalogs.MOVED).
 MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
          "selfcheck.unknown_label.pointer")
+# Seat setupsmall: the installer window's words of decision 6 (gen_catalogs.SETUP_WORDS).
+SETUP = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.done.plugin_left")
 LEVELS = (3, 2, 1, 0)
 SEPARATORS = (", ", ",", ",\n  ", ",\n    ", ",\r\n  ")
 COLONS = (": ", ":")
@@ -124,9 +133,9 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
         if found:
             states += [each[0] for each in found]
             got = pattern.sub("", got)
-    entries = changed = moved = 0
+    entries = changed = moved = setup = 0
     for ours, old in pairs():
-        for key in ADDED + MOVED:
+        for key in ADDED + MOVED + SETUP:
             value = ours.get(key)
             if value is None:
                 continue
@@ -145,6 +154,8 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                     got = got.replace(piece + trailing, "")
                                     if key in MOVED:
                                         moved += count
+                                    elif key in SETUP:
+                                        setup += count
                                     else:
                                         entries += count
                             # the last member of an object: its separator stands before it
@@ -157,6 +168,8 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                         got = got.replace(leading_text + piece + ending, ending)
                                         if key in MOVED:
                                             moved += count
+                                        elif key in SETUP:
+                                            setup += count
                                         else:
                                             entries += count
         if CHANGED in ours and CHANGED in old and ours[CHANGED] != old[CHANGED]:
@@ -176,7 +189,8 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                             count = got.count(new)
                             got = got.replace(new, was)
                             changed += count
-    return got, {"local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved}
+    return got, {"local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved,
+                 "setup_words": setup}
 
 
 def settle_stream(test, label: str, rust: bytes) -> bytes:
@@ -187,6 +201,7 @@ def settle_stream(test, label: str, rust: bytes) -> bytes:
     if not any(made.values()):
         return rust
     from rustdiff import intended
+    made.pop("setup_words")
     moved = {"moved_words": made.pop("moved_words")}
     if made != NOTHING:
         intended.held(test, "%s [nu13]" % label, NOTHING, made)
@@ -207,6 +222,7 @@ def settle(test, label: str, reference, rust) -> bool:
     if made is None:
         return False
     from rustdiff import intended
+    made.pop("setup_words")
     moved = {"moved_words": made.pop("moved_words")}
     if made != NOTHING:
         intended.held(test, "%s [nu13]" % label, NOTHING, made)

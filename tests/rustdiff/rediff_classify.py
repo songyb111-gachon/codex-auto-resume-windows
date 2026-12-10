@@ -1,7 +1,7 @@
 """Re-diff car-policy's classifier half (S2.1) against a tag: the one command the v0.6.26 final is checked with.
 
     python -X utf8 tests/rustdiff/rediff_classify.py --reference v0.6.26
-    python -X utf8 tests/rustdiff/rediff_classify.py                      # reference.TAG (v0.6.26-beta.2 until the final)
+    python -X utf8 tests/rustdiff/rediff_classify.py                      # reference.TAG (v0.6.26)
 
 S2.1 was ported from v0.6.26-beta.2 while some of its modules still moved on dev (PLAN 5.1: failures.py among them).
 This says, in order: which of the ported Python files differ between v0.6.26-beta.2 and the tag (`git diff --stat`, so

@@ -344,8 +344,11 @@ class BranchTests(unittest.TestCase):
         self.assertEqual(problems, [], "\n" + "\n".join(problems))
 
     def test_every_amendment_was_made_by_the_commits_it_names(self):
-        # One walk for every file (a path-limited walk per file took minutes on a loaded machine).
-        made = git("log", "--format=@%H", "--name-only", "%s..HEAD" % self.tag, "--", *SCOPES)
+        # One walk for every file (a path-limited walk per file took minutes on a loaded machine). A merge lists
+        # only what it changed itself beyond the automatic merge of its parents (--diff-merges=remerge), so a
+        # conflict's resolution can be named and a merge is never credited with its branches' edits.
+        made = git("log", "--format=@%H", "--name-only", "--diff-merges=remerge", "%s..HEAD" % self.tag,
+                   "--", *SCOPES)
         self.assertEqual(made.returncode, 0, made.stderr)
         touched, commit = {}, None
         for line in made.stdout.decode("utf-8").splitlines():

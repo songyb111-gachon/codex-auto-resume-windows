@@ -29,7 +29,12 @@
     "catjson": "maintainer 2026-12-09 (DECISIONS.md 'RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs', Q4: one source per language, the JSON catalogs): the words car-words' beta.rs held move into both catalogs, the Python's and car-words', in the same place and words; a tag file that holds the catalogs' strings carries them, every tag string kept",
     "bootfix2": "seat bootfix2 (the review of the beta.2 line's installer, 2026-12-08; merged into beta.3 at 410f2888f): the bootstrap takes the install lock on every route that runs an archive's installer, not only on a pick - after the archive is unpacked and before a Rust watcher is stopped for an older version, held through the installer - so a Repair or a start at sign-in cannot start the watcher again in between; the tag's install-lock test counts that third lock and where it sits",
     "dialog-overload": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): reflection's GetMethods keeps no declaration order, and once the Compatibility card's Worked here line (2918e50f7) was in the window it listed SettingsForm's five-argument Dialog before the three-argument one, so the tag's message box test, which took the first method named Dialog, called it with three arguments (Parameter count mismatch in setUpClass); the test picks the overload it calls by its count, every assertion kept",
-    "try-records": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): the first beta ships the finished beta features (maintainer 2026-12-01), #70's m2b-try among them (seat GF5), whose probe writes its record beside the measurements in docs/evidence/live; a try is never a row of the advanced table (rust/GROUNDWORK.md 'Seat GF5': measured_gen.rs gets no m2b-try row), so the tag's table test leaves the try's record out by its step, and every other record still settles into the table"
+    "try-records": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): the first beta ships the finished beta features (maintainer 2026-12-01), #70's m2b-try among them (seat GF5), whose probe writes its record beside the measurements in docs/evidence/live; a try is never a row of the advanced table (rust/GROUNDWORK.md 'Seat GF5': measured_gen.rs gets no m2b-try row), so the tag's table test leaves the try's record out by its step, and every other record still settles into the table",
+    "open-once": "the main session 2026-12-10, listed for the maintainer's look (seats setupfin and w5page; the beta.3 live check's findings: a second Dashboard after an update and after setup's Finish, and the page an update reopens on): the Dashboard's open-once code moves from SettingsForm into the static class HandOver in gui/HostApp.cs, which the setup program compiles too, and OpenNewDashboard carries the page to open on; a tag test's source pin or reflection call that named the moved code reads it at its new place and signature, every behavioural assertion kept",
+    "welcomedisc": "the maintainer during the beta.3 live check, 2026-12-10 (seat welcomedisc): each number disc on the setup window's Welcome page is centred on its whole point - the title and the line under it - not on the title's line; a tag test that held the disc beside the title's line holds it beside the whole point, every other assertion kept",
+    "engask": "the maintainer 2026-12-10 (DECISIONS.md 'The maintainer's answers to the waiting list', item 16, \"16\ub9cc \uc9c0\uae08 \uac19\uc774\"; seat engask): a behaviour change from v0.6.26 for beta.5 - while the Codex app runs, the watcher's first discovery, the doctor and status, the live check and the advanced edition's own discovery ask it which engine it runs, so every place names the app's engine from the start; a tag test that held the engine found in bin, or a per-call reader that asks the app nothing, while the app runs another official engine holds the app's engine, every other assertion kept",
+    "setup-progress": "the maintainer 2026-12-10 (DECISIONS.md, the answers to the waiting list, decision 5; the beta.3 live check's finding 2): while codex-auto-resume-setup.exe installs an update handed over to it, the archive's window program shows a small installer window (InstallerHandover in gui/InstallerFlow.cs and gui/SetupHandover.cs, seat setupsmall); a tag file that counts or lists the window's types and sources names its two new types and its file, every assertion kept",
+    "codex-wait": "the maintainer 2026-12-10 (DECISIONS.md, the answers to the waiting list, decision 6; the beta.3 live check's finding 5): the uninstall waits at most five minutes for codex plugin list --json, shows that wait as a step of its own and says on its Finish page what a plugin left registered needs (seat setupsmall); three installer words join every catalog (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left), and a tag file that holds a whole catalog carries them, every tag string kept"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -297,14 +302,15 @@
     },
     "tests/test_doctor_engine_elsewhere.py": {
       "class": "W-d",
-      "decision": "rust twins",
+      "decision": "engask",
       "commits": [
         "2653daeaf",
         "e88063b19",
-        "d0da80e95"
+        "d0da80e95",
+        "6daf4d571"
       ],
-      "sha256": "3d9fe2a3e686cf53b98cb757c22a0aae20ea40d7b0a565be3213c7efb5c8d168",
-      "keeps": "every check is the tag's on the Python lane; on the Rust core AnotherOfficialEngineTests and StillAProblemTests (round 2), and SetupsLastWordTests' test_an_unofficial_one_still_warns (round 5: no port gap - its unsigned engine, process list and pairing identities are Python patches, so the Rust core reads the app closed and its last word is Repaired.), which stand in for Windows' signature answer, the process list and the pairing identities, are skipped; the OK-line row runs on both",
+      "sha256": "07367e9f8579a851cbea569134331692065892d2159649baca8daa99d8f19b09",
+      "keeps": "every check is the tag's on the Python lane but AnotherOfficialEngineTests' signed-package doctor and status, which now name the app's engine as the engine found, paired with no note, code 0 (engask: the doctor asks the running app which engine it runs); on the Rust core, as under 'rust twins', AnotherOfficialEngineTests and StillAProblemTests (round 2), and SetupsLastWordTests' test_an_unofficial_one_still_warns (round 5: no port gap - its unsigned engine, process list and pairing identities are Python patches, so the Rust core reads the app closed and its last word is Repaired.), which stand in for Windows' signature answer, the process list and the pairing identities, are skipped; the OK-line row runs on both",
       "twin": "rust/crates/car-codex/tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not; and tests/rustdiff/diffs_coreport2.py PairingDiff on real processes (seat coreport2, 5009a5014): the app serving an unsigned engine of its package is unmatched on both sides, the doctor exits 1 with the problem as its last line (what the setup's last word warns of), the app serving the engine found pairs and exits 0",
       "also": [
         "maintainerword"
@@ -446,6 +452,15 @@
       "sha256": "5524b9571596adcfd6fea1bcdf0916e2c4029cd169aa1087fecc1c53a5fd18da",
       "keeps": "every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...`"
     },
+    "tests/test_gui_v0611_access.py": {
+      "class": "W-i",
+      "decision": "cispeed",
+      "commits": [
+        "5037352fd"
+      ],
+      "sha256": "d27fa18ea18ea205563b3406b3f4f8a604546168b2fd542eb0125fa72c199d80",
+      "keeps": "every test and case is the tag's: WindowTests is untouched; TextSizeAuditTests' two tests moved unchanged into the mixin TextSizeAuditShare over the languages in AUDITED (the whole of l10n.LOCALES at the tag), the class keeps share 1 of 4 and test_the_text_size_audit_modules_together_audit_every_language_once, which holds that tests/test_gui_text_size_audit_2/_3/_4 run the same two tests over the other shares and the four are all 22 languages once (CI-SPEED-PLAN step 6)"
+    },
     "tests/test_gui_v0620_audit.py": {
       "class": "W-i",
       "decision": "S6.2a",
@@ -461,10 +476,12 @@
       "commits": [
         "01107f390",
         "0aa2fea3e",
-        "d0da80e95"
+        "d0da80e95",
+        "46afb3196",
+        "93d46a06c"
       ],
-      "sha256": "7ad8e353b442cf0cf8f0717b936d08856ba0e5b84610212b63c244e12b37ae58",
-      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 126, not the tag's 123, with the skeleton's three new types (seat skel, beta.2)",
+      "sha256": "8e62cbf53ce06d825a1065f8f23e14bfd5a04b36c831b98281a44ae479d6db96",
+      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 129, not the tag's 123, with the skeleton's three new types (seat skel, beta.2) and HandOver (seat setupfin, beta.4: the Dashboard's ask-then-start, moved out of SettingsForm into gui/HostApp.cs so the setup program compiles it too); and InstallerHandover and SetupHandover (seat setupsmall, beta.4: the setup program's progress window), SetupHandover.cs joining the non-form sources (setup-progress)",
       "also": [
         "maintainerword"
       ]
@@ -516,10 +533,11 @@
         "6393da369",
         "5e2d0a08f",
         "8d7e2a331",
-        "d0da80e95"
+        "d0da80e95",
+        "fa2358bdb"
       ],
-      "sha256": "26c5e7a2de603077d028cfacd1fa620ddfbbacefd0dd1bec9698726552420556",
-      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16)",
+      "sha256": "ee141c88933284954ecd603d62b4b40fdcb5b73efc96a898ee077181da649a76",
+      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16); the setup's Dashboard start goes through HandOver.OpenOnce, whose one start is HostApp.StartInFront with no Process.Start (under decision 'open-once', fa2358bdb; stricter)",
       "also": [
         "maintainerword"
       ]
@@ -567,10 +585,11 @@
       "decision": "repository-shape",
       "commits": [
         "b7edb2d51",
-        "d0da80e95"
+        "d0da80e95",
+        "300d4ca36"
       ],
-      "sha256": "de1cc22a86bdab7dfafc98186c62541e8370f831d248359f29967d830c8f2458",
-      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted",
+      "sha256": "4018b7b6c246ab1a6b6362a3a4e3d9be4d30e6c790b592b846ae883107da3ab7",
+      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted; and, under decision 'setup-progress' (300d4ca36): CODE_NAMES carries window.code, the end code gui/SetupHandover.cs reads from the setup program's handover window, as it carries ended.code and error.code - every host rule and every other name unchanged",
       "also": [
         "maintainerword"
       ]
@@ -580,10 +599,11 @@
       "decision": "additive",
       "commits": [
         "1a2c262ac",
-        "e524793c2"
+        "e524793c2",
+        "c96670d9a"
       ],
-      "sha256": "0ff5c9685e93ae051396f8e9beff7e6212e1dbd841ab7668865c3dd6c1b1189d",
-      "keeps": "the tag's checks, and v0.6.26 and the v0.6.27 pre-releases through beta.3 join the shipped tags whose changelog entries must exist (stricter)"
+      "sha256": "1154210df5268405527cd05f208917b626fd0256fd9dc27d1b008f61ffa0725e",
+      "keeps": "the tag's checks, and v0.6.26 and the v0.6.27 pre-releases through beta.4 join the shipped tags whose changelog entries must exist (stricter)"
     },
     "tests/test_remote_debug_off.py": {
       "class": "W-d",
@@ -910,10 +930,11 @@
       "commits": [
         "33434e951",
         "6de56802b",
-        "44fa089e3"
+        "44fa089e3",
+        "43eccb34d"
       ],
-      "sha256": "0ec6069804d7980109066a5ab88c92ea00b9c6b2bffc6ae39c4751c0dd7c6c20",
-      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged"
+      "sha256": "ef13050e8c15dd8b94a9b09559f29285fe0ee295c6ca54bc891834104d90085d",
+      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places"
     },
     "advanced/tests/test_advanced_page_accounts.py": {
       "class": "W-i",
@@ -2024,12 +2045,16 @@
     },
     "tests/test_gui_pick_window.py": {
       "class": "W-i",
-      "decision": "maintainerword",
+      "decision": "open-once",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "dfc93365f"
       ],
-      "sha256": "7cb06ebd9e7e119cb56c61b4384f0415b46a05caeac75b6e994dff2ad130c581",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "750a6b85d2eda7ac2f77c2ba2c1000d572eba1f04423b706b9f9cc7ec272a0b7",
+      "keeps": "every test and assertion is the tag's; OpenNewDashboard carries the page (PageArgument()), every order assertion kept (open-once); comments, docstrings and messages name the maintainer where they named the owner (maintainerword)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_pill_hint.py": {
       "class": "W-i",
@@ -2249,12 +2274,16 @@
     },
     "tests/test_gui_v0624_setup_corner.py": {
       "class": "W-i",
-      "decision": "maintainerword",
+      "decision": "setup-progress",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "6c35076dc"
       ],
-      "sha256": "9bd773e4fc9a7fdb6fb42547fe213fcccfa0d4bb2c004cc90591a690359d474e",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "2d123df43aae567d6e583ecf32917f5974133bcb312d4245fd44799528a1ef2c",
+      "keeps": "every test and assertion is the tag's; comments, docstrings and messages name the maintainer where they named the owner (maintainerword); and, under decision 'setup-progress' (6c35076dc): the list of the sources that make an InstallerWindow names gui/SetupHandover.cs, where the setup program's handover window is made, every assertion kept",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_v0626_optical.py": {
       "class": "W-i",
@@ -2334,12 +2363,17 @@
     },
     "tests/test_installer_page_fill.py": {
       "class": "W-i",
-      "decision": "maintainerword",
+      "decision": "welcomedisc",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "f7ea0a2e8",
+        "09f1707bb"
       ],
-      "sha256": "3739ed4319d9f1795196b7ee8dec1232b30f5ebdbd56cee483fb9831ae1c2a70",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "4c48842b287878041ad3730272ff3dc7576008c99abbb586a9fc05a8224a8920",
+      "keeps": "every test and assertion is the tag's; the Welcome points' discs are held beside the whole point (title top to its line's bottom) rather than the title alone (welcomedisc); comments, docstrings and messages name the maintainer where they named the owner (maintainerword); under decision 'codex-wait' (seat setupsmall): the uninstall runs list codex_wait after unregister and the uninstall's lines carry install.ps1's 'Asking Codex which plugins it has' line, every assertion kept",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_installer_progress_lines.py": {
       "class": "W-i",
@@ -3087,6 +3121,34 @@
       ],
       "sha256": "f8d606e58cf40ce9d6fdfe2ba528ec910173db5918d5823f13b0bfe72df8a0e1",
       "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+    },
+    "tests/test_dashboard_start_hands_over.py": {
+      "class": "W-i",
+      "decision": "open-once",
+      "commits": [
+        "6587077ac"
+      ],
+      "sha256": "8d42343a852c4e78ae376bf7cfdba40e14214470cf8d239528d547018de10e3e",
+      "keeps": "every assertion on the asking (its own process skipped, the forms class, owned windows skipped, the open-request mark and its answer, the FormsClass value) is the tag's, read from HandOver in gui/HostApp.cs; SettingsForm.HandOverTo is held to hand it there"
+    },
+    "tests/test_host_app.py": {
+      "class": "W-i",
+      "decision": "open-once",
+      "commits": [
+        "6587077ac",
+        "dfc93365f"
+      ],
+      "sha256": "607b4fc9ef9fef0266b1c544be9496c7d5594f20c851f65feb18d450875579e7",
+      "keeps": "the setup's and the window's Dashboard start have no Process.Start and start in front through HostApp.StartInFront, now through HandOver.OpenOnce, which is held to the same (stricter)"
+    },
+    "tests/test_signed_engine.py": {
+      "class": "W-i",
+      "decision": "engask",
+      "commits": [
+        "6daf4d571"
+      ],
+      "sha256": "c2a0a2c3820a9ea2bbee189e97f4043cd42f83d3a3efc25d709bae3798cdec25",
+      "keeps": "every test and assertion is the tag's but one: EmptyBinTests' reader with nothing in bin finds nothing and reads no signature with the app closed, and finds the running app's engine from one process list while it runs (engask); the direct discover_codex_exe checks after it are the tag's"
     }
   },
   "restored": {},

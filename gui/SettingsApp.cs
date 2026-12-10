@@ -2386,6 +2386,8 @@ namespace CodexAutoResume
             SettingsForm.ShutOutPointer();
             // v0.6.16: the entry in Add or remove programs, in the installer window (SettingsRemove), and nothing else.
             if (SettingsRemove.IsAsked(argv)) return SettingsRemove.Run(argv);
+            // v0.6.27-beta.4 (decision 5): the setup program's progress window during a handover, and nothing else.
+            if (InstallerHandover.IsAsked(argv)) return SetupHandover.Run(argv);
             // Only for build/make_motion.py: frames of the window drawn offscreen, and nothing else (WindowRender.cs).
             string renderJob = SettingsForm.RenderJob;
             if (renderJob != null) return SettingsForm.RenderFrames(renderJob);
