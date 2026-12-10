@@ -729,6 +729,15 @@ impl World for App {
         for line in lines.into_inner() {
             self.info(&line);
         }
+        // v0.6.27-beta.6 (seat setupfive): what this look left - the installer that started this watcher still holds its
+        // lock, or a file in a copy was still held - is looked at again on a thread of its own (setaside::look_again).
+        if swept.is_ok() {
+            let _ = crate::setaside::look_again(
+                self.paths.clone(),
+                crate::setaside::ThisMachine,
+                |seconds| std::thread::sleep(std::time::Duration::from_secs_f64(seconds)),
+            );
+        }
         swept
             .map(|_| ())
             .map_err(|class| Failed::new(class, car_machine::compat::RECURSION_TEXT.to_owned()))
