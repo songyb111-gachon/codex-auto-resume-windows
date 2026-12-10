@@ -1,5 +1,5 @@
 {
-  "advanced/rust/crates/car-adv/src/arming.rs": 2910,
+  "advanced/rust/crates/car-adv/src/arming.rs": 2905,
   "advanced/rust/crates/car-adv/src/autocheck.rs": 1381,
   "advanced/rust/crates/car-adv/src/codex/authfile/toml.rs": 971,
   "advanced/rust/crates/car-adv/src/codex/headless.rs": 788,
@@ -43,7 +43,7 @@
   "advanced/rust/crates/car-adv/src/state/choices.rs": 888,
   "advanced/rust/crates/car-adv/src/state/prompts.rs": 1021,
   "advanced/rust/crates/car-adv/src/state/resets.rs": 1149,
-  "advanced/rust/crates/car-adv/src/surfaces.rs": 1535,
+  "advanced/rust/crates/car-adv/src/surfaces.rs": 1530,
   "advanced/rust/crates/car-adv/src/vocabulary_gen.rs": 960,
   "rust/crates/car-bin/src/argparse.rs": 794,
   "rust/crates/car-bin/src/cli.rs": 2320,
