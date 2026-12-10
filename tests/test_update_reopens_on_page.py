@@ -31,11 +31,17 @@ def squeeze(text: str) -> str:
 class UpdateReopensOnPageTests(unittest.TestCase):
     def test_the_page_word_is_the_one_the_window_s_own_reopen_writes(self):
         body = squeeze(guiscan.member_body(FORM, "PageArgument"))
-        self.assertIn("currentPage ?? firstPage", body)
-        self.assertIn('Array.IndexOf(PageOrder, page) >= 0) words.Add("--page=" + page)', body)
-        # The advanced edition's pages, as its reopen adds them.
-        self.assertIn("ReopenArgumentsWritten(page, null, words)", body)
+        # The reopen's own arguments for the page the window stands on, read for their page word: the standard pages
+        # (PageOrder) and, through the reopen's one call of ReopenArgumentsWritten, the advanced edition's.
+        self.assertIn("ReopenArguments(currentPage ?? firstPage, null,", body)
+        self.assertIn('if (word.StartsWith("--page=", StringComparison.Ordinal)) return word;', body)
         self.assertIn('return null', body)
+        reopen = squeeze(guiscan.member_body(FORM, "ReopenArguments"))
+        self.assertIn('if (page != null && Array.IndexOf(PageOrder, page) >= 0) arguments.Add("--page=" + page);', reopen)
+        self.assertIn("ReopenArgumentsWritten(page, focus, arguments);", reopen)
+        # No second way to the word: the point is called by the reopen alone (test_edition_window counts its calls).
+        self.assertNotIn("ReopenArgumentsWritten", body)
+        self.assertNotIn('Add("--page="', body)
 
     def test_the_new_dashboard_this_window_opens_is_started_on_the_page(self):
         body = squeeze(guiscan.member_body(FORM, "OpenNewDashboard"))

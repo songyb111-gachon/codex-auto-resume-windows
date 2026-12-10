@@ -426,13 +426,14 @@ namespace CodexAutoResume
         /// (the new window opens on the Overview, as it always did). Handed to OpenNewDashboard's start, and to a setup
         /// program's through the bootstrap's environment (UpdatingPageVariable, StartBootstrap). An update started by
         /// v0.6.26 or older passes no page: its new Dashboard opens on the Overview.
+        /// The word is read from ReopenArguments itself, so the reopen's one call of the point stays the only one and the
+        /// standard window is still the very file it would be without the points (tests/test_edition_window.py); where,
+        /// how large and in which theme are the reopen's own and are not passed on.
         private string PageArgument()
         {
-            string page = currentPage ?? firstPage;
-            var words = new List<string>();
-            if (page != null && Array.IndexOf(PageOrder, page) >= 0) words.Add("--page=" + page);
-            ReopenArgumentsWritten(page, null, words);
-            foreach (string word in words)
+            string written = ReopenArguments(currentPage ?? firstPage, null, Rectangle.Empty, false, null, null, 1,
+                                             Padding.Empty, null);
+            foreach (string word in written.Split(' '))
                 if (word.StartsWith("--page=", StringComparison.Ordinal)) return word;
             return null;
         }
