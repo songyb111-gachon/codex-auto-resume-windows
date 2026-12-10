@@ -7,12 +7,16 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use car_legacy::{ACCEPTED, MCP_CODE, Plan, Program, Refusal, Shape, Target, plan};
+use car_legacy::{
+    ACCEPTED, BRIDGE, BRIDGE_CODE, MCP_CODE, Plan, Program, Refusal, Shape, Target, plan,
+};
 
 const PUBLISHED: &str = include_str!("data/published.txt");
 const URI: &str = "codex-auto-resume:dismiss?conversation=00000000-0000-0000-0000-000000000000";
 /// What a `{value}` (a thread id, a number of lines) is filled with.
 const VALUE: &str = "123e4567-e89b-42d3-a456-426614174000";
+/// What a `{json}` (a v0.5.2-v0.6.2 window's argument on the command line) is filled with.
+const JSON: &str = "{\"thread_id\": \"123e4567-e89b-42d3-a456-426614174000\"}";
 
 /// A scratch installation: `<temp>\car-legacy-<name>-<pid>\home` with a `runtime` folder, and the files the lines name.
 struct Scratch {
@@ -42,6 +46,9 @@ impl Scratch {
         }
         if word == "{value}" {
             return VALUE.to_string();
+        }
+        if word == "{json}" {
+            return JSON.to_string();
         }
         word.replace("{home}", &self.home.to_string_lossy())
     }
@@ -98,17 +105,22 @@ fn planned(scratch: &Scratch, program: Program, args: &[String]) -> Result<Plan,
 fn every_published_line_is_accepted_and_handed_on_with_the_words_after_the_script() {
     let scratch = Scratch::new("published");
     let rows = published();
-    assert!(rows.len() >= 44, "published.txt has {} lines", rows.len());
+    assert!(rows.len() >= 211, "published.txt has {} lines", rows.len());
     for (program, template, first, last) in rows {
         let args: Vec<String> = template.iter().map(|word| scratch.fill(word)).collect();
         let found = planned(&scratch, program, &args)
             .unwrap_or_else(|refusal| panic!("{first}..{last} {template:?} refused: {refusal:?}"));
         let script = template
             .iter()
-            .position(|word| word.ends_with(".py") || word == MCP_CODE)
-            .expect("a line names a script or the MCP code");
+            .position(|word| word.ends_with(".py") || word == MCP_CODE || word == BRIDGE_CODE)
+            .expect("a line names a script, the MCP code or the bridges' code");
         let tail: Vec<String> = if found.shape == Shape::Mcp {
             let mut words = vec!["mcp".to_string()];
+            words.extend(args[script + 2..].iter().cloned());
+            words
+        } else if found.shape == Shape::Bridge {
+            // The code and the source folder are the interpreter's; the core's bridge takes the command on.
+            let mut words = vec!["bridge".to_string()];
             words.extend(args[script + 2..].iter().cloned());
             words
         } else {
@@ -137,18 +149,35 @@ fn nothing_is_accepted_that_no_published_version_used() {
         .into_iter()
         .map(|(program, argv, _, _)| (program, argv))
         .collect();
-    for line in ACCEPTED {
-        let argv: Vec<String> = line.argv.iter().map(|word| word.to_string()).collect();
+    let mut accepted: Vec<(Program, Vec<String>)> = ACCEPTED
+        .iter()
+        .map(|line| {
+            let argv = line.argv.iter().map(|word| word.to_string()).collect();
+            (line.program, argv)
+        })
+        .collect();
+    for form in BRIDGE {
+        for template in form.templates() {
+            let argv = template.iter().map(|word| word.to_string()).collect();
+            accepted.push((Program::Console, argv));
+        }
+    }
+    for (program, argv) in &accepted {
         assert!(
-            rows.contains(&(line.program, argv.clone())),
-            "ACCEPTED has a line no tag published: {:?} {argv:?}",
-            line.program
+            rows.contains(&(*program, argv.clone())),
+            "ACCEPTED or BRIDGE has a line no tag published: {program:?} {argv:?}"
+        );
+    }
+    for row in &rows {
+        assert!(
+            accepted.contains(row),
+            "a published line is in neither ACCEPTED nor BRIDGE: {row:?}"
         );
     }
     assert_eq!(
-        ACCEPTED.len(),
+        accepted.len(),
         rows.len(),
-        "the file and ACCEPTED list a different number of lines"
+        "the file and ACCEPTED with BRIDGE list a different number of lines"
     );
 }
 
