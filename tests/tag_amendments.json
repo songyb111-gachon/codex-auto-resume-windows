@@ -585,10 +585,11 @@
       "decision": "repository-shape",
       "commits": [
         "b7edb2d51",
-        "d0da80e95"
+        "d0da80e95",
+        "300d4ca36"
       ],
-      "sha256": "de1cc22a86bdab7dfafc98186c62541e8370f831d248359f29967d830c8f2458",
-      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted",
+      "sha256": "4018b7b6c246ab1a6b6362a3a4e3d9be4d30e6c790b592b846ae883107da3ab7",
+      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted; and, under decision 'setup-progress' (300d4ca36): CODE_NAMES carries window.code, the end code gui/SetupHandover.cs reads from the setup program's handover window, as it carries ended.code and error.code - every host rule and every other name unchanged",
       "also": [
         "maintainerword"
       ]
