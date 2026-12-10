@@ -725,18 +725,9 @@ impl World for App {
     fn sweep_set_aside(&mut self) -> Res<()> {
         let lines = std::cell::RefCell::new(Vec::new());
         let log = |line: &str| lines.borrow_mut().push(line.to_owned());
-        let swept = crate::setaside::sweep(&self.paths, Some(&log), &crate::setaside::ThisMachine);
+        let swept = crate::setaside::sweep_at_start(&self.paths, Some(&log));
         for line in lines.into_inner() {
             self.info(&line);
-        }
-        // v0.6.27-beta.6 (seat setupfive): what this look left - the installer that started this watcher still holds its
-        // lock, or a file in a copy was still held - is looked at again on a thread of its own (setaside::look_again).
-        if swept.is_ok() {
-            let _ = crate::setaside::look_again(
-                self.paths.clone(),
-                crate::setaside::ThisMachine,
-                |seconds| std::thread::sleep(std::time::Duration::from_secs_f64(seconds)),
-            );
         }
         swept
             .map(|_| ())

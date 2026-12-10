@@ -31,11 +31,13 @@ def function(text: str, signature: str) -> str:
 class LooksAgainTests(unittest.TestCase):
     def test_the_watchers_start_sweep_looks_again_after_its_first_look(self):
         body = function(APP.read_text(encoding="utf-8"), "fn sweep_set_aside(&mut self) -> Res<()> {")
-        first = body.index("crate::setaside::sweep(&self.paths, Some(&log), &crate::setaside::ThisMachine)")
-        again = body.index("crate::setaside::look_again(")
+        self.assertIn("crate::setaside::sweep_at_start(&self.paths, Some(&log))", body)
+        start = function(SETASIDE.read_text(encoding="utf-8"), "pub fn sweep_at_start(")
+        first = start.index("let swept = sweep(paths, log, &ThisMachine);")
+        again = start.index("look_again(paths.clone(), ThisMachine,")
         self.assertLess(first, again)
-        self.assertIn("crate::setaside::ThisMachine", body[again:])
-        self.assertIn("std::thread::sleep", body[again:])
+        self.assertIn("std::thread::sleep", start[again:])
+        self.assertTrue(start.rstrip().endswith("swept"), "the answer is the first look's")
 
     def test_looking_again_is_the_bridges_sweep_and_ends_nothing(self):
         text = SETASIDE.read_text(encoding="utf-8")
