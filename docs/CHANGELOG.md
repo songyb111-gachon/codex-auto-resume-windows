@@ -13,7 +13,7 @@ by *Check for updates* where pre-releases are offered - the check asks first and
 version...* lists it, in the edition you pick. It is a beta because it carries things you can notice: a Codex app that Windows moved
 to another drive is recognized again, the engine an open Codex app runs is named from the start, an earlier version's open
 Dashboard keeps working through an update, an update this version's Dashboard starts opens the new Dashboard on the page you were on,
-the setup program's Finish no longer opens a second Dashboard, and the numbers on the setup's Welcome page sit in the middle of their
+the setup program's Finish no longer opens a second Dashboard, a small window shows an update while setup finishes it, and the numbers on the setup's Welcome page sit in the middle of their
 points. It runs on the alpha's Rust core, and like the alpha it is not signed. Both editions change in the first group; the second is
 the advanced edition's alone.
 
@@ -41,6 +41,11 @@ with everything kept.
   not on Overview. A Dashboard of the new installation that is open already is still only brought forward where it is.
 - **The setup program's Finish opens the Dashboard once.** A Dashboard that is open, or still starting, comes forward instead of a
   second one opening beside it.
+- **While the setup program finishes an update, a small window shows its steps, progress and log,** and closes once the update
+  ended well; one that failed stays open on its last page, with the log.
+- **Uninstalling waits at most 5 minutes for Codex** and shows that wait as a step of its own. When Codex does not answer in time,
+  the last page says that its plugin is still registered there and how to remove it.
+- **Reinstalling after an uninstall that kept your data keeps your choice to start at sign-in.**
 - **On the setup program's Welcome page each number sits in the middle of its point,** beside both the title and the line under it,
   however many lines each wraps to, in every language and text size.
 - **In Korean, the person who looks after this project is called 관리자 (maintainer) instead of 제작자 (maker),** on the
