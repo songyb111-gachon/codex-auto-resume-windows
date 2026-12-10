@@ -2,12 +2,12 @@
 
 > 🌐 한국어 문서입니다. English version: [`main` 브랜치의 docs/CONTRIBUTORS.md](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/CONTRIBUTORS.md)
 
-이 프로젝트는 한 명의 인간 제작자가 두 개의 AI 개발 도구와 함께 만들었습니다. 아래 구분은 정직하게
+이 프로젝트는 한 명의 인간 관리자가 두 개의 AI 개발 도구와 함께 만들었습니다. 아래 구분은 정직하게
 기록한 것입니다. AI의 기여는 상당했고, 그 사실을 숨기지 않습니다.
 
 ## songyb111-gachon
 
-프로젝트 창시자이자 제작자. 저작권자.
+프로젝트 창시자이자 관리자. 저작권자.
 
 - 프로젝트 착상 및 목표 정의
 - 요구사항 정의
@@ -110,10 +110,10 @@
 - 지어낸 이메일 주소 부여
 
 Claude와 함께 쓴 커밋에는 그것을 쓴 Claude 모델의 이름을 밝히는 `Co-Authored-By` 트레일러가 붙어 있으며,
-주소는 Anthropic 자신의 `noreply@anthropic.com`입니다. 사람은, 곧 제작자와 무언가를 신고하거나 제안한 모든 사람은
+주소는 Anthropic 자신의 `noreply@anthropic.com`입니다. 사람은, 곧 관리자와 무언가를 신고하거나 제안한 모든 사람은
 GitHub 로그인으로 기록합니다.
 
-저작권은 인간 제작자에게 있습니다. 안전 속성을 포함한 이 코드에 대한 책임은 도구가 아니라 제작자에게
+저작권은 인간 관리자에게 있습니다. 안전 속성을 포함한 이 코드에 대한 책임은 도구가 아니라 관리자에게
 있습니다.
 
 단계별 개발 과정은 [docs/DEVELOPMENT.ko.md](DEVELOPMENT.ko.md)를 참고하세요.
