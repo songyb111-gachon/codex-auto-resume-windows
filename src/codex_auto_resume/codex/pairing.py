@@ -63,6 +63,7 @@ def forget_inventory() -> None:
     global _LISTED, _FORGOTTEN
     with _LISTED_LOCK:
         _LISTED, _FORGOTTEN = None, _FORGOTTEN + 1
+    _forget_reported()
 
 
 # v0.6.21 (#58): the one signer whose signature makes a codex.exe outside the official folder official, compared
@@ -194,12 +195,81 @@ def _windows_apps() -> Path:
     return Path(program_files) / "WindowsApps"
 
 
+# v0.6.27 (#75): the WindowsApps folders Windows itself reports the Codex app's package in, besides `_windows_apps`:
+# (time.monotonic() when read, the folders), or None. Kept as long as one process list (INVENTORY_SECONDS) and
+# forgotten with it, so an app moved to another drive is followed without a restart.
+_REPORTED = None
+_REPORTED_LOCK = threading.Lock()
+# A package folder's name, as every matcher below takes it, and a path that names some WindowsApps folder's package.
+_PACKAGE_FOLDER = re.compile(r"OpenAI\.Codex_[^\\]+__" + CODEX_APP_PUBLISHER, re.I)
+_ELSEWHERE = re.compile(r"\\WindowsApps\\OpenAI\.Codex_", re.I)
+
+
+def _reported_apps() -> tuple:
+    """v0.6.27 (#75): the WindowsApps folders Windows names for the Codex app's package. Windows
+    moves a Store app to another drive (Settings > Apps > Move) as `D:\\WindowsApps\\<package>`, leaves a junction at
+    `%ProgramW6432%\\WindowsApps\\<package>`, and names the moved app's processes by their D: path. For every folder of
+    the package (win/kernel.py package_roots), as written and as resolved (the junction followed): its parent, where
+    that parent is called WindowsApps and the folder's own name has the package folder's shape - never a WindowsApps
+    folder of any drive that Windows did not name. Nothing where the package manager cannot answer."""
+    global _REPORTED
+    now = time.monotonic()
+    with _REPORTED_LOCK:
+        if _REPORTED is not None and 0 <= now - _REPORTED[0] <= INVENTORY_SECONDS:
+            return _REPORTED[1]
+    try:
+        roots = package_roots(CODEX_APP_FAMILY)
+    except Exception:
+        roots = []
+    found = []
+    for root in roots if isinstance(roots, (list, tuple)) else ():
+        if not isinstance(root, str) or not root:
+            continue
+        forms = [root]
+        try:
+            forms.append(str(Path(root).resolve()))
+        except (OSError, RuntimeError, ValueError):
+            pass
+        for form in forms:
+            place = PureWindowsPath(form)
+            folder = str(place.parent)
+            if (place.parent.name.casefold() == "windowsapps" and _PACKAGE_FOLDER.fullmatch(place.name)
+                    and folder.casefold() not in (each.casefold() for each in found)):
+                found.append(folder)
+    with _REPORTED_LOCK:
+        _REPORTED = (now, tuple(found))
+    return tuple(found)
+
+
+def _forget_reported() -> None:
+    global _REPORTED
+    with _REPORTED_LOCK:
+        _REPORTED = None
+
+
+def _in_apps(tail, path) -> bool:
+    """Whether `path` is a WindowsApps folder followed by `tail` (a pattern, matched without case): the folder Store
+    apps are installed in (`_windows_apps`), or (#75) - asked only of a path outside that folder that names a
+    WindowsApps folder's package (`_elsewhere`) - one Windows reports the Codex app's package in (`_reported_apps`)."""
+    if not isinstance(path, str):
+        return False
+    default = re.escape(str(_windows_apps()))
+    if re.fullmatch(default + tail, path, re.I):
+        return True
+    return _elsewhere(path, default) and any(re.fullmatch(re.escape(folder) + tail, path, re.I)
+                                             for folder in _reported_apps())
+
+
+def _elsewhere(path, default) -> bool:
+    """Whether `path` names a package in a WindowsApps folder and is outside `default` (a pattern): the only paths the
+    folders Windows reports are asked for, so an app where Store apps are installed asks the package manager nothing."""
+    return bool(_ELSEWHERE.search(path)) and not re.match(default + r"\\", path, re.I)
+
+
 def _package_app(path) -> bool:
     """Whether `path` is a ChatGPT.exe of the Codex app's own Windows Store package: its main, or one of the package's
     other ChatGPT.exe processes (a renderer, a utility)."""
-    app_pattern = re.compile(re.escape(str(_windows_apps())) + r"\\OpenAI\.Codex_[0-9.]+_(x64|arm64)__" +
-                             CODEX_APP_PUBLISHER + r"\\app\\ChatGPT\.exe", re.I)
-    return isinstance(path, str) and bool(app_pattern.fullmatch(path))
+    return _in_apps(r"\\OpenAI\.Codex_[0-9.]+_(x64|arm64)__" + CODEX_APP_PUBLISHER + r"\\app\\ChatGPT\.exe", path)
 
 
 def _package_file(path) -> bool:
@@ -208,9 +278,7 @@ def _package_file(path) -> bool:
     and at least one name below it, none of them `..`. Only Windows' own installer writes there."""
     if not isinstance(path, str) or ".." in path.split("\\"):
         return False
-    pattern = re.compile(re.escape(str(_windows_apps())) + r"\\OpenAI\.Codex_[^\\]+__" + CODEX_APP_PUBLISHER +
-                         r"(\\[^\\]+)+", re.I)
-    return bool(pattern.fullmatch(path))
+    return _in_apps(r"\\OpenAI\.Codex_[^\\]+__" + CODEX_APP_PUBLISHER + r"(\\[^\\]+)+", path)
 
 
 def _main_slot(path) -> bool:
@@ -218,9 +286,7 @@ def _main_slot(path) -> bool:
     not in a folder below it, where the package keeps its own engine (`...\\app\\resources\\codex.exe`, #58)."""
     if not _package_file(path):
         return False
-    pattern = re.compile(re.escape(str(_windows_apps())) + r"\\OpenAI\.Codex_[^\\]+__" + CODEX_APP_PUBLISHER +
-                         r"\\app\\[^\\]+", re.I)
-    return bool(pattern.fullmatch(path))
+    return _in_apps(r"\\OpenAI\.Codex_[^\\]+__" + CODEX_APP_PUBLISHER + r"\\app\\[^\\]+", path)
 
 
 def engine_row(row) -> bool:
@@ -285,9 +351,7 @@ def _main_place(path) -> bool:
     Chrome native host in plugins, node in cua_node - and are never a main."""
     if _main_slot(path):
         return True
-    pattern = re.compile(re.escape(str(_windows_apps())) + r"\\OpenAI\.Codex_[^\\]+__" + CODEX_APP_PUBLISHER +
-                         r"\\[^\\]+", re.I)
-    return _package_file(path) and bool(pattern.fullmatch(path))
+    return _package_file(path) and _in_apps(r"\\OpenAI\.Codex_[^\\]+__" + CODEX_APP_PUBLISHER + r"\\[^\\]+", path)
 
 
 def app_mains(rows) -> list:
@@ -458,8 +522,14 @@ def app_running(rows) -> bool:
             return True
     # v0.6.26 (fourth round A1): of the package's programs, its ChatGPT.exe and codex.exe, which v0.6.25 listed, and a
     # main an update renamed - never another program of its folders on its own (the Chrome native host Chrome keeps).
+    # v0.6.27 (#75): in the WindowsApps folder Store apps are installed in, or one Windows reports the package in.
     root, names = str(_windows_apps()).lower() + "\\openai.codex_", {name.lower() for name in INVENTORY_NAMES}
-    return any(isinstance(row, dict) and isinstance(row.get("path"), str) and row["path"].lower().startswith(root)
+
+    def under(path) -> bool:
+        return path.lower().startswith(root) or (_elsewhere(path, re.escape(str(_windows_apps()))) and any(
+            path.lower().startswith(folder.lower() + "\\openai.codex_") for folder in _reported_apps()))
+
+    return any(isinstance(row, dict) and isinstance(row.get("path"), str) and under(row["path"])
                and (PureWindowsPath(row["path"]).name.lower() in names or (app_process(row) and _main_place(row["path"])))
                for row in rows)
 
