@@ -1466,9 +1466,13 @@ The third beta of v0.6.27. In both editions: going back to an older version hold
 
 The fourth beta of v0.6.27, with what the third beta's live check found. In both editions: after an update or *Install another version...* the Dashboard you had already opened comes forward instead of a second one opening beside it, no light strip stays above the taskbar after the tray popup closes, an update from v0.6.26 removes the watcher launcher file that version left, and *Worked here* shows "-" where this computer's own log cannot tie its recoveries to one version of Codex. In the advanced edition *Show full email addresses* is on *Switch the Codex account* too, one setting for both ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)), the arming confirmation follows the Keep it on box, and the account cards no longer start a burst of short Codex processes.
 
-### v0.6.27-beta.5 🚧 — A Codex app moved to another drive, and the Dashboard keeps its page (a pre-release)
+### v0.6.27-beta.5 ✅ — A Codex app moved to another drive, and the Dashboard keeps its page (a pre-release)
 
 The fifth beta of v0.6.27. In both editions: a Codex app that Windows moved to another drive is recognized again ([#75](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/75)), an update or *Install another version...* started from the Dashboard opens the new Dashboard on the page the old one was on, the setup program's Finish opens only one Dashboard, the numbers on the setup's Welcome page sit in the middle of their points, and an over-long line from Codex's server goes to the watcher's log instead of staying in memory. In the advanced edition reading usage starts far fewer short Codex processes.
+
+### v0.6.27-beta.6 🚧 — A setup that logs every run, a stop that stops, and what worked here for each feature (a pre-release)
+
+The sixth beta of v0.6.27, the last before the final. In both editions: the setup program keeps a log of every run of its window, the folder a Repair sets aside goes soon after nothing holds it, the setup window is drawn at the scale of the monitor it opens on, a Dashboard whose own update has ended no longer keeps the next update waiting, stopping the watcher just after it starts now stops it, the watcher's last log lines are no longer lost, and the MCP launcher hands the core every handle again, as v0.6.26 did. In the advanced edition Diagnostics shows, feature by feature, how many times each narrowed feature worked on your version of Codex, and the Stop hook, the wake timer and the hooks that read Codex's history no longer have the races that v0.6.26 had.
 
 ### v0.6.27 — The Rust core as the betas carry it
 
@@ -1791,8 +1795,13 @@ The fourth beta: one Dashboard after an update, no strip above the taskbar, full
 
         ↓
 
-v0.6.27-beta.5  🚧 In development → v0.6.27
+v0.6.27-beta.5  ✅ Released
 The fifth beta: a Codex app moved to another drive, and the Dashboard keeps its page
+
+        ↓
+
+v0.6.27-beta.6  🚧 In development → v0.6.27
+The sixth beta: a setup that logs every run, a stop that stops, and what worked here for each feature
 + the last beta's small items, then the final: the Rust core as the betas carry it
 
         ↓
