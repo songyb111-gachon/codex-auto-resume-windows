@@ -870,13 +870,6 @@ impl<'a> Arming<'a> {
 
     /// `measured(view)`: what the measurements found - this build's table with the advanced compatibility data in force laid
     /// over it for the Codex the view names. A table that cannot be read is no measurement at all.
-    /// v0.6.27 beta.2 (seat nt-b): whether this world keeps local evidence (`Edges::local_proofs` answers) - the switch
-    /// of the narrowed routes a surface decides (account_switch's button). v0.6.26's world, and every reference diff's
-    /// stand-in, never does, so nothing else is read there.
-    pub fn keeps_local_proof(&self) -> bool {
-        self.edges.local_proofs().is_some()
-    }
-
     pub fn measured(&self, view: Option<&Value>) -> Table {
         let found = match &self.measured_fn {
             None => {
@@ -2518,30 +2511,6 @@ impl<'a> Arming<'a> {
         Some(record(shown))
     }
 
-    /// Diagnostics' `local_proof` (v0.6.27 beta.6, seat localproof; NARROW-TRY-DESIGN section 3): what this PC proved of
-    /// each narrowed capability the registry offers, on the Codex in force (`localproof::diagnostics_field` over
-    /// `Edges::local_proofs`, the table `verdict` reads and the view's engine). `None` in a world that keeps no local
-    /// evidence (every v0.6.26 world) and where nothing was ever seen, so the status and the export say nothing they did
-    /// not before; the view and the table are read only past that.
-    pub fn local_proof_view(&self) -> Option<Value> {
-        let seen = self.edges.local_proofs()?;
-        if seen
-            .as_ref()
-            .is_some_and(|proofs| proofs.records.is_empty())
-        {
-            return None;
-        }
-        let view = self.view();
-        let table = self.table(&view);
-        let engine = engine_version(&view);
-        crate::engine::localproof::diagnostics_field(
-            engine.as_deref(),
-            &table,
-            seen.as_ref(),
-            &|capability| self.registry.get(capability).is_some(),
-        )
-    }
-
     /// Diagnostics' `compat_data` (v0.6.27 beta.2, seat nu-b, NU7): the old advanced compatibility document this
     /// installation keeps, labelled `old` ([`Edges::compat_data_old`]); `None` where none is kept and in every world but the
     /// product's, so the export says nothing it did not before.
@@ -2829,6 +2798,8 @@ pub struct KeepRequest {
     pub actor: Value,
 }
 
+#[path = "arming_localproof.rs"]
+mod localproof_view;
 #[cfg(test)]
 #[path = "arming_nu9_tests.rs"]
 mod nu9_tests;

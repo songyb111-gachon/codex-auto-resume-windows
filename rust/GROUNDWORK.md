@@ -23195,7 +23195,8 @@ DEFERRED.md 0-3 "진단 화면의 기능별 `local_proof` 줄 + 내보내기 수
 statement's `local` field were there; nothing showed the counts on Diagnostics or put them in the export. The live checks
 KG/SP/PQ/UA (DEFERRED 0-3) read these rows.
 
-* `localproof::diagnostics_field(engine, table, proofs, offered)` (pure, beside `statement_field`): `{"engine", "readable",
+* `engine/localproof_diag.rs` (new; `localproof.rs`, `arming.rs` and `surfaces.rs` are on the I15 long-files list and may
+  only shrink): `diagnostics_field(engine, table, proofs, offered)` (pure): `{"engine", "readable",
   "capabilities": [{"capability", "route", "measurement", "standing", "wide", "because", "verified", "contradicted",
   "unknown", "last", "last_at"}]}`, one entry per capability in ROUTES' order, counts of the engine in force only. None
   where the file is readable and holds no record on any engine (an installation that never took a narrowed route keeps
@@ -23204,9 +23205,11 @@ KG/SP/PQ/UA (DEFERRED 0-3) read these rows.
   `goaltries.json` (its own card, seat goaldiag), so it has an entry only if localproof.json ever holds a record of it on
   the engine in force (none is written today). Every other capability has an entry whether or not used on this engine:
   zero counts and `last` null are "none yet".
-* `Arming::local_proof_view()` (reads `Edges::local_proofs`; past an empty readable file, the view and the table as
-  `verdict` reads them); `surfaces::status` and `surfaces::diagnostics` both insert it as `local_proof`, so the export
-  and the window carry the same map. Every reference world keeps no evidence (`local_proofs` None): no diff moves.
+* `Arming::local_proof_view()` in `arming_localproof.rs`, a child module of `arming.rs` (with `keeps_local_proof`, moved there
+  from under `measured`'s doc comment) - reads `Edges::local_proofs`, and past an empty readable file the view and the
+  table as `verdict` reads them. `localproof_diag::beta_rows` gives `goal_tries` then `local_proof`; `surfaces::status` and
+  `surfaces::diagnostics` each extend with it in place of goaldiag's own `goal_tries` insert, so the export and the window
+  carry the same map (in the export `compat_data` now comes after them). Every reference world keeps no evidence (`local_proofs` None): no diff moves.
 * advanced/gui/AdvancedLocalProof.cs (new, in advanced/gui/window.sources): from each snapshot's
   `status.advanced.local_proof`, a card across Diagnostics' grid under the compatibility card and the Goal tries card
   (row 3; the Goal tries card keeps row 2): the title once, one line per feature - its Advanced-page name
@@ -23220,7 +23223,7 @@ KG/SP/PQ/UA (DEFERRED 0-3) read these rows.
   is each language's goal_tries row with `{feature}` for `{engine}` (a test holds that); the title starts from the
   language's "Worked here" (`compat.local`), none_yet from its `compat.local.none_yet`. test_advanced_registry's
   BETA_PAGE_KEYS counts the four (tag_amendments: beta-features).
-* Tests: Rust `localproof_tests.rs` (six `diagnostics_*` tests over MemoryFile), `tests/localproof_diagnostics.rs` (status
+* Tests: Rust `localproof_diag_tests.rs` (six `diagnostics_*` tests over MemoryFile), `tests/localproof_diagnostics.rs` (status
   and export carry the same map; none without evidence; hidden capability never named; unreadable; FAIL here) - three of
   its four fail with the surfaces change reverted; window `advanced/tests/test_advanced_diagnostics_local_proof.py`
   (en/ko/ar lines, right to left, none -> card -> none, unreadable, beside the Goal tries card, no id; words in every
