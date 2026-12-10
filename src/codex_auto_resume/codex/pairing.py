@@ -502,13 +502,21 @@ def engines_instead(rows, codex_exe) -> frozenset:
 
 def _extension_engine(path) -> bool:
     """Whether `path` is a codex.exe of the VS Code extension's own (`%USERPROFILE%\\.vscode\\extensions\\
-    openai.chatgpt-*\\...\\codex.exe`): compared here, and never kept."""
+    openai.chatgpt-*\\...\\codex.exe`): compared here, and never kept. v0.6.27 (beside #75): that folder as written, or
+    as resolved - Windows names a process's image with junctions followed, so an extensions folder that is a junction
+    to another drive is named by its target. Nothing wider."""
     profile = os.environ.get("USERPROFILE")
     if not profile or not isinstance(path, str):
         return False
-    pattern = re.compile(re.escape(str(Path(profile) / ".vscode" / "extensions")) + r"\\openai\.chatgpt-[^\\]+\\(?:[^\\]+\\)*codex\.exe",
-                         re.I)
-    return bool(pattern.fullmatch(path))
+    folder = Path(profile) / ".vscode" / "extensions"
+    tail = r"\\openai\.chatgpt-[^\\]+\\(?:[^\\]+\\)*codex\.exe"
+    if re.fullmatch(re.escape(str(folder)) + tail, path, re.I):
+        return True
+    try:
+        resolved = str(folder.resolve())
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return bool(re.fullmatch(re.escape(resolved) + tail, path, re.I))
 
 
 def app_running(rows) -> bool:

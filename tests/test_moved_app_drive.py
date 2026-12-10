@@ -184,5 +184,50 @@ class JunctionTests(unittest.TestCase):
                          [os.path.normcase(str(self.engine))])
 
 
+class ExtensionJunctionTests(unittest.TestCase):
+    """Beside #75: the VS Code extension's engine whose `.vscode` folder is a junction to another drive. Windows names
+    the process by the junction's target, so `%USERPROFILE%\\.vscode\\extensions` is taken as written and as resolved -
+    nothing wider. A real junction in a scratch folder."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name).resolve()
+        self.profile = root / "profile"
+        self.profile.mkdir()
+        self.target = root / "E" / "vscode"
+        tail = Path("extensions") / "openai.chatgpt-26.1.0-win32-x64" / "bin" / "windows-x86_64" / "codex.exe"
+        self.engine = self.target / tail
+        self.engine.parent.mkdir(parents=True)
+        self.engine.write_bytes(b"MZ-extension")
+        self.written = self.profile / ".vscode" / tail
+        self.elsewhere = root / "F" / "vscode" / tail
+        try:
+            import _winapi
+            _winapi.CreateJunction(str(self.target), str(self.profile / ".vscode"))
+        except (ImportError, OSError) as error:
+            self.skipTest("no junction here: %s" % error)
+        self.addCleanup(lambda: os.path.isdir(self.profile / ".vscode") and os.rmdir(self.profile / ".vscode"))
+        stub = patch.dict(os.environ, {"USERPROFILE": str(self.profile)})
+        stub.start()
+        self.addCleanup(stub.stop)
+
+    def test_the_engine_as_windows_names_it_is_the_extension_s(self):
+        self.assertTrue(pairing._extension_engine(str(self.written)))
+        self.assertTrue(pairing._extension_engine(str(self.engine)), "the junction followed")
+        self.assertTrue(pairing._extension_engine(str(self.engine).upper()))
+
+    def test_nothing_wider(self):
+        self.assertFalse(pairing._extension_engine(str(self.elsewhere)))
+        self.assertFalse(pairing._extension_engine(str(self.target / "extensions" / "other.ext-1" / "codex.exe")))
+        self.assertFalse(pairing._extension_engine(str(self.target / "extensions" / "openai.chatgpt-1" / "node.exe")))
+
+    def test_the_holder_is_another_session(self):
+        rows = [{"pid": 40, "parent": 6, "path": str(self.engine), "created": 400}]
+        identity = {"pid": 40, "path": str(self.engine).lower(), "created": 400}
+        with patch.object(pairing, "process_identity", return_value=identity):
+            self.assertTrue(pairing.session_kind(rows, {"pid": 40, "created": 400}, r"D:\car-no-codex\codex.exe"))
+
+
 if __name__ == "__main__":
     unittest.main()

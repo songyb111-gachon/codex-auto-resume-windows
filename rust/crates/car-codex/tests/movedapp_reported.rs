@@ -326,3 +326,100 @@ fn a_moved_app_is_recognized_through_the_folder_windows_reports() {
         "the package engine at its resolved place"
     );
 }
+
+/// Beside #75: the VS Code extension's engine whose extensions folder is a junction to another drive. Windows names
+/// the process by the junction's target, so the folder is taken as written and as resolved - nothing wider.
+struct Extension {
+    junction: Option<(String, String)>,
+}
+
+impl System for Extension {
+    fn env(&self, name: &str) -> Option<String> {
+        name.eq_ignore_ascii_case("USERPROFILE")
+            .then(|| r"C:\Users\ExampleUser".to_owned())
+    }
+    fn processes_named(&self, _names: &[&str], _families: &[&str]) -> Result<Vec<Value>> {
+        Ok(Vec::new())
+    }
+    fn resource_users(&self, _paths: &[String]) -> Result<Vec<Value>> {
+        Ok(Vec::new())
+    }
+    fn process_identity(&self, _pid: &Value) -> Result<Value> {
+        Err(Error::Os)
+    }
+    fn signer(&self, _path: &str) -> std::result::Result<String, Option<&'static str>> {
+        Err(None)
+    }
+    fn own_pid(&self) -> i64 {
+        4242
+    }
+    fn monotonic(&self) -> f64 {
+        1000.0
+    }
+    fn resolve(&self, text: &str) -> Option<String> {
+        self.junction
+            .as_ref()
+            .map(|(from, to)| match text.strip_prefix(from.as_str()) {
+                Some(rest) => format!("{to}{rest}"),
+                None => text.to_owned(),
+            })
+    }
+    fn restart_manager_available(&self) -> bool {
+        false
+    }
+    fn package_roots(&self, _family: &str) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+}
+
+#[test]
+fn the_extension_engine_through_a_junction_is_the_extension_s() {
+    let written = r"C:\Users\ExampleUser\.vscode\extensions";
+    let target = r"E:\vscode\extensions";
+    let engine = r"\openai.chatgpt-26.1.0-win32-x64\bin\windows-x86_64\codex.exe";
+    let linked = Extension {
+        junction: Some((
+            r"C:\Users\ExampleUser\.vscode".to_owned(),
+            r"E:\vscode".to_owned(),
+        )),
+    };
+    assert!(pairing::extension_engine(
+        &linked,
+        &format!("{written}{engine}")
+    ));
+    assert!(
+        pairing::extension_engine(&linked, &format!("{target}{engine}")),
+        "the extension's engine as Windows names it, the junction followed"
+    );
+    assert!(pairing::extension_engine(
+        &linked,
+        &format!("{}{}", target.to_uppercase(), engine)
+    ));
+    // Nothing wider: another folder, another drive's extensions Windows did not resolve to, the shape as before.
+    for path in [
+        format!(r"D:\vscode\extensions{engine}"),
+        format!(r"E:\other\extensions{engine}"),
+        format!(r"{target}\other.extension-1\codex.exe"),
+        format!(r"{target}\openai.chatgpt-\codex.exe"),
+        format!(r"{target}\openai.chatgpt-1\node.exe"),
+        format!(r"{target}\openai.chatgpt-1\a\\codex.exe"),
+    ] {
+        assert!(!pairing::extension_engine(&linked, &path), "{path}");
+    }
+    // No junction (resolved as written), or a folder that cannot be resolved: as v0.6.26.
+    for system in [
+        Extension {
+            junction: Some((String::new(), String::new())),
+        },
+        Extension { junction: None },
+    ] {
+        assert!(pairing::extension_engine(
+            &system,
+            &format!("{written}{engine}")
+        ));
+        assert!(!pairing::extension_engine(
+            &system,
+            &format!("{target}{engine}")
+        ));
+    }
+}

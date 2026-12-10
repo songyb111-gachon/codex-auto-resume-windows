@@ -848,7 +848,9 @@ pub fn engines_instead(
     })
 }
 
-/// `_extension_engine(path)`: a codex.exe of the VS Code extension's own.
+/// `_extension_engine(path)`: a codex.exe of the VS Code extension's own - under `%USERPROFILE%\.vscode\extensions`
+/// as written, or (v0.6.27, beside #75) as resolved: Windows names a process's image with junctions followed, so an
+/// extensions folder that is a junction to another drive is named by its target. Nothing wider.
 pub fn extension_engine(system: &dyn System, path: &str) -> bool {
     let Some(profile) = system.env("USERPROFILE").filter(|each| !each.is_empty()) else {
         return false;
@@ -858,7 +860,17 @@ pub fn extension_engine(system: &dyn System, path: &str) -> bool {
         "extensions",
     ));
     let text = points(path);
-    let Some(at) = refold::literal(&text, 0, &format!("{prefix}\\openai.chatgpt-")) else {
+    if extension_under(&text, &prefix) {
+        return true;
+    }
+    system
+        .resolve(&prefix)
+        .is_some_and(|resolved| extension_under(&text, &resolved))
+}
+
+/// `<prefix>\openai.chatgpt-[^\\]+\\(?:[^\\]+\\)*codex\.exe`, without case.
+fn extension_under(text: &[u32], prefix: &str) -> bool {
+    let Some(at) = refold::literal(text, 0, &format!("{prefix}\\openai.chatgpt-")) else {
         return false;
     };
     let rest = &text[at..];
