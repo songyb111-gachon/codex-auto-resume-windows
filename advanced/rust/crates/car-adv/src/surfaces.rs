@@ -412,12 +412,9 @@ pub fn status(runtime: &Runtime) -> Result<Map> {
     ) {
         shown.extend(found);
     }
-    // v0.6.27 beta.2 (#70; GOAL-FALLBACK-DESIGN 4, seat goaldiag): the Goal channel's tries per engine, the record
-    // Diagnostics' export carries, so the Dashboard's Diagnostics page shows it (advanced/gui/AdvancedGoalTries.cs). Only
-    // where a try was ever made, or the record is refused: every other world's status stays v0.6.26's.
-    if let Some(tries) = runtime.arming().goal_tries_view() {
-        shown.insert(Str::new("goal_tries"), tries);
-    }
+    // v0.6.27 betas: the Goal channel's tries per engine (#70, seat goaldiag) and what this PC proved of each narrowed
+    // capability (seat localproof), the rows Diagnostics' export carries, so the Diagnostics page shows them.
+    shown.extend(engine::localproof_diag::beta_rows(runtime));
     Ok(shown)
 }
 
@@ -701,7 +698,7 @@ pub fn account_view(runtime: &Runtime) -> Map {
 }
 
 /// `diagnostics(runtime)`: the badge, the samples, the watched capabilities' log and the automatic check's grade - and,
-/// in the v0.6.27 betas, what the Goal channel's tries came to per engine (`goal_tries`, `Arming::goal_tries_view`).
+/// in the v0.6.27 betas, the Goal channel's tries and what this PC proved (`localproof_diag::beta_rows`).
 pub fn diagnostics(runtime: &Runtime) -> Map {
     let mut shown = badge(runtime);
     let found = runtime.arming().samples_view();
@@ -724,10 +721,8 @@ pub fn diagnostics(runtime: &Runtime) -> Map {
     {
         shown.insert(Str::new("auto_check"), check);
     }
-    // v0.6.27 beta (#70): what the Goal channel's tries came to per engine, only where one was ever made.
-    if let Some(tries) = runtime.arming().goal_tries_view() {
-        shown.insert(Str::new("goal_tries"), tries);
-    }
+    // v0.6.27 betas (#70; seat localproof): the Goal channel's tries and the narrowed capabilities' counts, where seen.
+    shown.extend(engine::localproof_diag::beta_rows(runtime));
     // v0.6.27 beta.2 (seat nu-b, NU7): the advanced compatibility data kept as old, only where such a document is kept.
     if let Some(old) = runtime.arming().compat_data_view() {
         shown.insert(Str::new("compat_data"), old);
