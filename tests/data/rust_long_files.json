@@ -17,7 +17,7 @@
   "advanced/rust/crates/car-adv/src/engine/fleet.rs": 1605,
   "advanced/rust/crates/car-adv/src/engine/goal.rs": 867,
   "advanced/rust/crates/car-adv/src/engine/goaltry.rs": 1034,
-  "advanced/rust/crates/car-adv/src/engine/localproof.rs": 1082,
+  "advanced/rust/crates/car-adv/src/engine/localproof.rs": 992,
   "advanced/rust/crates/car-adv/src/engine/localproof_tests.rs": 881,
   "advanced/rust/crates/car-adv/src/engine/promptqueue.rs": 838,
   "advanced/rust/crates/car-adv/src/engine/resetwatch.rs": 846,

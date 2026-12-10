@@ -311,6 +311,11 @@ fn the_status_and_the_export_carry_the_same_counts_one_entry_a_capability() {
         !names.contains(&Value::from("goal_continuation")),
         "its tries have their own card"
     );
+    // Seat b6fix: nothing records the account switch or parallel workers, so neither the status nor the export names
+    // them ("none yet" of them would be false).
+    for absent in ["account_switch", "parallel_dispatch"] {
+        assert!(!names.contains(&Value::from(absent)), "{absent}: {names:?}");
+    }
     let keep = entry(&proved, "keep_going");
     assert_eq!(get(&keep, "verified"), Some(&int(3)));
     assert_eq!(get(&keep, "unknown"), Some(&int(1)));

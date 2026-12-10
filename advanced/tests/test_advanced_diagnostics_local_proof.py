@@ -4,7 +4,9 @@
 NARROW-TRY-DESIGN section 3: "Diagnostics: one `local_proof` row per capability; the export carries the counts". The
 narrowed features record what each of their tries came to on this computer, per version of Codex (localproof.json);
 the status and the export carry it for the version in force as `local_proof` (car-adv surfaces.rs,
-Arming::local_proof_view). The window puts one card under Diagnostics' compatibility card
+Arming::local_proof_view), for the features whose tries are recorded there alone (car-adv localproof.rs RECORDING, seat
+b6fix: the account switch and parallel workers never write the file, so "none yet" of them would be false - they have no
+entry, and the card, which names no feature of its own, has no line for them). The window puts one card under Diagnostics' compatibility card
 (advanced/gui/AdvancedLocalProof.cs): its title once, one line per feature - the counts in goal continuation's result
 words, or "none yet" - and nothing at all, no card and no heading, while the status carries none. A record that cannot
 be read says so in one line. The lines carry a feature's name, numbers, a result word and a time: no id and no word of a
@@ -220,6 +222,13 @@ class SourceTests(unittest.TestCase):
             with self.subTest(path.name):
                 self.assertNotIn("local_proof", text)
                 self.assertNotIn("LocalProof", text)
+        # Which features have a line is the status's to say (car-adv localproof.rs RECORDING, the one list): the card keeps
+        # no list of its own, so it can never add a line for a feature whose tries nothing records.
+        card = (ROOT / "advanced" / "gui" / "AdvancedLocalProof.cs").read_text(encoding="utf-8")
+        for capability in ("account_switch", "parallel_dispatch", "reset_credit", "keep_going", "prompt_queue",
+                           "subagent_parent", "usage_analytics", "goal_continuation"):
+            with self.subTest(capability):
+                self.assertNotIn('"%s"' % capability, card)
         for path in (ROOT / "src" / "codex_auto_resume" / "locales").glob("*.json"):
             with self.subTest(path.name):
                 self.assertNotIn(KEY, path.read_text(encoding="utf-8"))

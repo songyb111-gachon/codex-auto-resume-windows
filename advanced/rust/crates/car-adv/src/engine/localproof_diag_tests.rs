@@ -96,10 +96,11 @@ fn diagnostics_carry_one_entry_a_capability_with_the_engine_in_force_s_counts_al
         .iter()
         .map(|entry| field_of(entry, "capability"))
         .collect();
-    // Every narrowed capability once, in ROUTES' order, but goal continuation (its tries are goaltries.json's card).
+    // Every recording capability once, in ROUTES' order: not goal continuation (its tries are goaltries.json's card), not
+    // the account switch or parallel workers (nothing records them).
     let wanted: Vec<Value> = ROUTES
         .iter()
-        .filter(|def| def.route != Route::GoalChannel)
+        .filter(|def| RECORDING.contains(&def.route))
         .map(|def| Value::from(def.capability))
         .collect();
     assert_eq!(capabilities, wanted);
@@ -133,11 +134,11 @@ fn diagnostics_carry_one_entry_a_capability_with_the_engine_in_force_s_counts_al
     assert_eq!(field_of(credit, "last_at"), Value::Null);
     assert_eq!(field_of(credit, "because"), Value::from("untried"));
     // A self-checked capability says so whatever its counts.
-    let parallel = entries
+    let queue = entries
         .iter()
-        .find(|entry| field_of(entry, "capability") == Value::from("parallel_dispatch"))
+        .find(|entry| field_of(entry, "capability") == Value::from("prompt_queue"))
         .unwrap();
-    assert_eq!(field_of(parallel, "because"), Value::from("self_checked"));
+    assert_eq!(field_of(queue, "because"), Value::from("self_checked"));
 }
 
 #[test]
@@ -179,14 +180,14 @@ fn diagnostics_read_the_table_as_the_statement_does() {
 #[test]
 fn diagnostics_name_no_capability_the_registry_hides_and_no_goal_channel_without_its_record() {
     let shown = diagnostics_field(Some(ENGINE), &Table::new(), Some(&seen()), &|id| {
-        id != "account_switch"
+        id != "prompt_queue"
     })
     .unwrap();
     let names: Vec<Value> = entries_of(&shown)
         .iter()
         .map(|entry| field_of(entry, "capability"))
         .collect();
-    assert!(!names.contains(&Value::from("account_switch")), "{names:?}");
+    assert!(!names.contains(&Value::from("prompt_queue")), "{names:?}");
     assert!(names.contains(&Value::from("keep_going")));
     assert!(!names.contains(&Value::from("goal_continuation")));
     // A record of the Goal channel on the engine in force (none is written today): then it has its entry.
@@ -233,4 +234,55 @@ fn diagnostics_keep_no_token_and_no_attempt() {
         "{said}"
     );
     assert!(!said.contains("pending"), "{said}");
+}
+
+/// Seat b6fix ("hide what cannot work"): the account switch (the Dashboard runs it; the watcher is the file's only writer)
+/// and parallel workers (a self-checked stand) never write the file, so "none yet" of them would be false however often
+/// they worked. Even where the file somehow holds a record of every route, only a recording route has an entry - and
+/// the Goal channel, whose record is there.
+#[test]
+fn diagnostics_have_no_entry_for_a_route_nothing_records() {
+    assert_eq!(
+        RECORDING,
+        &[
+            Route::ResetCreditAutoSpend,
+            Route::KeepGoingFullCount,
+            Route::PromptQueueAfterTurn,
+            Route::SubagentFollowUp,
+            Route::AnalyticsPerDay,
+        ]
+    );
+    for absent in [Route::AccountSwitchButton, Route::ParallelWorkers] {
+        assert!(!RECORDING.contains(&absent), "{absent:?}");
+    }
+    let proof = memory();
+    for def in ROUTES {
+        assert!(proof.record_outcome(def.route, ENGINE, Outcome::Verified, T0));
+    }
+    let shown =
+        diagnostics_field(Some(ENGINE), &Table::new(), Some(&proof.proofs(T0)), &every).unwrap();
+    let routes: Vec<Value> = entries_of(&shown)
+        .iter()
+        .map(|entry| field_of(entry, "route"))
+        .collect();
+    let wanted: Vec<Value> = ROUTES
+        .iter()
+        .filter(|def| RECORDING.contains(&def.route) || def.route == Route::GoalChannel)
+        .map(|def| Value::from(def.name))
+        .collect();
+    assert_eq!(routes, wanted);
+    for capability in ["account_switch", "parallel_dispatch"] {
+        assert!(
+            !entries_of(&shown)
+                .iter()
+                .any(|entry| field_of(entry, "capability") == Value::from(capability)),
+            "{capability}"
+        );
+    }
+    // Where only non-recording capabilities are offered there is nothing to name: no card at all.
+    let only = |id: &str| id == "account_switch" || id == "parallel_dispatch";
+    assert_eq!(
+        diagnostics_field(Some(ENGINE), &Table::new(), Some(&proof.proofs(T0)), &only),
+        None
+    );
 }

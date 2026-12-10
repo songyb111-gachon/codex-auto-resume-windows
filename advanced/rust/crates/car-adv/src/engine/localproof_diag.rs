@@ -6,7 +6,9 @@
 
 use car_machine::json::{Map, Str, Value};
 
-use super::localproof::{Outcome, Proofs, ROUTES, Record, Route, RouteDef, decide, standing};
+use super::localproof::{
+    Outcome, Proofs, RECORDING, ROUTES, Record, Route, RouteDef, decide, standing,
+};
 use crate::jsonx::{int, maybe_text, object, text};
 use crate::measured::Table;
 use crate::runtime::Runtime;
@@ -30,7 +32,7 @@ pub fn beta_rows(runtime: &Runtime) -> Map {
 /// `local_proof` row per capability; the export carries the counts"): what this PC proved of each narrowed capability on
 /// the Codex in force, as the status carries it to the Dashboard's Diagnostics page and the export carries it to a
 /// report - `{"engine", "readable", "capabilities": [{"capability", "route", "measurement", "standing", "wide", "because",
-/// "verified", "contradicted", "unknown", "last", "last_at"}]}`, one entry per capability in [`ROUTES`]' order.
+/// "verified", "contradicted", "unknown", "last", "last_at"}]}`, one entry per recording capability in [`ROUTES`]' order.
 ///
 /// * None where nothing was ever seen - a readable file with no record on any engine - so the status and the export
 ///   of an installation that never took one of these routes are v0.6.26's key for key (and every reference world,
@@ -41,7 +43,9 @@ pub fn beta_rows(runtime: &Runtime) -> Map {
 ///   the Advanced page does not list.
 /// * Goal continuation's Goal channel keeps its tries in `goaltries.json`, which has a card of its own on Diagnostics
 ///   (`goal_tries`); it has an entry here only if this file ever holds a record of it on the engine in force.
-/// * Every other capability has its entry whether or not it was used on this engine: its counts nought and `last`
+/// * A route nothing records ([`RECORDING`] does not name it: the account switch, parallel workers) has no entry: its
+///   counts would say "none yet" however often it worked (seat b6fix, "hide what cannot work").
+/// * Every recording capability has its entry whether or not it was used on this engine: its counts nought and `last`
 ///   null are "none yet", which a live check reads as plainly as a count.
 ///
 /// Content-free, as the statement's field: an engine's version, capability and route names, counts, words and a time.
@@ -56,7 +60,10 @@ pub fn diagnostics_field(
     }
     let shown_routes: Vec<&RouteDef> = ROUTES
         .iter()
-        .filter(|def| offered(def.capability))
+        .filter(|def| {
+            offered(def.capability)
+                && (RECORDING.contains(&def.route) || def.route == Route::GoalChannel)
+        })
         .collect();
     if shown_routes.is_empty() {
         return None;

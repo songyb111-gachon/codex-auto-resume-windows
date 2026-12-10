@@ -23457,3 +23457,18 @@ test at :428, the W5 entry and the beta.3 changelog line turned round, or the ma
   42 INTENDED, 2 DIFFER, 3 STALE.
 * A wider run (diffs_mcp, diffs_bridge_commands, diffs_watcher, diffs_codex_appserver, diffs_advpolicy_words) was
   stopped after three tests (own processes only) to free the quiet PC for another seat.
+
+## Seat b6fix (2026-12-11)
+
+* I15 on the beta.6 integration (61c23cc58): `control/analytics.rs` (784 > 776, seat ntc) and car-watcher's `app.rs`
+  (1071 > 1062, seat setupfive) grew past their pins. The analytics card's CSV moved to `control/analytics/csv.rs`
+  (re-exported as `analytics::save_csv`); App's notice routes (`route`, `watcher_notices`, `announce`) moved to
+  `app/announce.rs`, a child module. analytics.rs is 565 lines and left the list; app.rs is pinned at 994.
+* Diagnostics' `local_proof` named routes nothing records (seat nunext): the account switch's button (the Dashboard runs
+  it; the watcher is the file's only writer) and parallel workers (a self-checked stand) - "none yet" however often they
+  worked. `engine::localproof::RECORDING`, beside `ROUTES`, is the one list of routes whose outcomes are written;
+  `localproof_diag::diagnostics_field` gives an entry to those alone (the Goal channel still only with its record), so
+  the status and the export, which share it, stay equal. The C# card keeps no list of its own (the window test holds
+  that). To make room under localproof.rs's pin, `ProofFile`, `RealFile` and `MemoryFile` moved to
+  `engine/localproof_file.rs` (re-exported); localproof.rs is pinned at 992.
+* A route that starts recording (an account switch run by the watcher, parallel workers counted) joins `RECORDING`.
