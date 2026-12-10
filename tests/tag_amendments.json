@@ -470,10 +470,11 @@
       "commits": [
         "01107f390",
         "0aa2fea3e",
-        "d0da80e95"
+        "d0da80e95",
+        "46afb3196"
       ],
-      "sha256": "7ad8e353b442cf0cf8f0717b936d08856ba0e5b84610212b63c244e12b37ae58",
-      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 126, not the tag's 123, with the skeleton's three new types (seat skel, beta.2)",
+      "sha256": "96e223ac1f196fe58f20158e2b4bbae61a283c9d629029924593bbc832c3531d",
+      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 127, not the tag's 123, with the skeleton's three new types (seat skel, beta.2) and HandOver (seat setupfin, beta.4: the Dashboard's ask-then-start, moved out of SettingsForm into gui/HostApp.cs so the setup program compiles it too)",
       "also": [
         "maintainerword"
       ]
