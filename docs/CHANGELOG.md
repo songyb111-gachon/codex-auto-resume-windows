@@ -1,5 +1,52 @@
 # Changelog
 
+## v0.6.27-beta.5 — A Codex app moved to another drive, and the Dashboard keeps its page
+
+> **Found on any drive, back on your page.** This beta finds a Codex app Windows moved to another drive, opens the Dashboard an update restarts on the page you left, and opens only one Dashboard after setup.
+
+**Kind:** Feature changes · Bug fixes · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.27-beta.4...v0.6.27-beta.5)
+
+**A pre-release: the sixth of v0.6.27.** It is a GitHub pre-release, so `releases/latest` stays v0.6.26. An installation is offered it
+by *Check for updates* where pre-releases are offered - the check asks first and says it is tested less - and *Install another
+version...* lists it, in the edition you pick. It is a beta because it carries things you can notice: a Codex app that Windows moved
+to another drive is recognized again, an update this version's Dashboard starts opens the new Dashboard on the page you were on,
+the setup program's Finish no longer opens a second Dashboard, and the numbers on the setup's Welcome page sit in the middle of their
+points. It runs on the alpha's Rust core, and like the alpha it is not signed. Both editions change in the first group; the second is
+the advanced edition's alone.
+
+**From v0.6.26, the alpha and the first four betas.** All of them install it as they install the fourth beta, keeping your settings,
+history, armed choices and waiting recoveries. The new Dashboard opens on the page the old one stood on only for updates started from
+this version on: an update started by an earlier version passes no page, so its new Dashboard still opens on Overview.
+
+**Going back.** Nothing that v0.6.26, the alpha or the first four betas read changes shape; *Install another version...* takes you back
+with everything kept.
+
+### Both editions
+
+- **A Codex app that Windows has moved to another drive is recognized again.** After *Settings > Apps > Move*, the app's processes
+  run from that drive's `WindowsApps` folder, and the watcher recognized none of them, so it kept waiting for an app it took to be
+  closed. It now also accepts the folder Windows itself reports for the Codex package, both as written and with its junction followed,
+  and the VS Code extension's engine under a `.vscode\extensions` folder that is a junction to another drive. Nothing wider is
+  accepted: a `WindowsApps` folder on just any drive still is not (reported by [@wwwcome2026](https://github.com/wwwcome2026),
+  [#75](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/75)).
+- **An update or *Install another version...* started from the Dashboard opens the new Dashboard on the page the old one was on,**
+  not on Overview. A Dashboard of the new installation that is open already is still only brought forward where it is.
+- **The setup program's Finish opens the Dashboard once.** A Dashboard that is open, or still starting, comes forward instead of a
+  second one opening beside it.
+- **On the setup program's Welcome page each number sits in the middle of its point,** beside both the title and the line under it,
+  however many lines each wraps to, in every language and text size.
+- **Under the hood.** A line from Codex's server too long to read goes to the watcher's log, as v0.6.26 wrote it, instead of being
+  kept in memory for the watcher's whole run; only the latest 64 are kept, so memory stays flat on long runs. The comparison with
+  v0.6.26 runs against the v0.6.26 release itself, and the longest window test is shared over four test files.
+
+### Advanced edition
+
+- **Reading usage starts far fewer short Codex processes.** Codex is checked once and the answer is reused for a short while, as the
+  account cards already do; five usage reads started 25 Codex processes and now start 9. Any change to Codex is found and checked
+  as before.
+
 ## v0.6.27-beta.4 — One Dashboard after an update, no strip above the taskbar, and full addresses on the account switch too
 
 > **Fewer leftovers, one switch in both places.** This beta tidies what the third beta's live check found, from a list that went black for a moment to a second Dashboard and a strip above the taskbar, and shows full email addresses wherever saved accounts are listed.
