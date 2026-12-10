@@ -155,12 +155,13 @@ class ActingBase(BridgeBase):
         return super().template(kind)
 
     def run_both(self, kind, *, requests=None, world=None, tune=None, label="", mode="serve", argv=(),
-                 method=None, args=(), stdin=None, held=False):
+                 method=None, args=(), stdin=None, held=False, held_calls=False):
         """Both sides on fresh copies at one path; everything compared. Returns the reference's output.
 
         `held`: True judges the method's answer through `intended.held`; a tuple of file names (seat cxstart) judges the
         answer, those files' text (the workspace as `<ws>`, a log line's time left out) and whether python_launcher was
-        asked as one value there, and compares the other files and the other Host calls as always."""
+        asked as one value there, and compares the other files and the other Host calls as always. `held_calls` (seat
+        auditbugs) judges the Host calls through `intended.held` too."""
         ran = []
         for side in ("reference", "rust"):
             workspace = self.workspace(kind, tune)
@@ -206,6 +207,11 @@ class ActingBase(BridgeBase):
                                    ("the state written", state2, state), ("the Host calls", calls2, calls)):
             if held and what == "the method's answer":
                 # A case an intended entry may name (intended.json, fixa F10): equal, or the entry's two answers.
+                intended.held(self, label, theirs, mine)
+                continue
+            if held_calls and what == "the Host calls":
+                # Seat auditbugs (REVRACE inherited 3): Stop watcher asks again while the mutex is held and no signal
+                # has landed, so its calls may be an entry's.
                 intended.held(self, label, theirs, mine)
                 continue
             if mine != theirs:
@@ -456,7 +462,8 @@ class WatcherDiff(ActingBase):
         ]
         for label, world in worlds:
             with self.subTest(label):
-                self.run_both("acts", requests=stream("stop-watcher", None), world=world, label="stop: " + label)
+                self.run_both("acts", requests=stream("stop-watcher", None), world=world, label="stop: " + label,
+                              held_calls=True)
 
     def test_startup(self):
         launcher = write_file("home/watcher-launcher.py", "")

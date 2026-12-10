@@ -866552,5 +866552,25 @@
    }
   },
   "summary": "A stream that carries the catalogs or the words of the compatibility card carries NU13's eight new catalog keys (compat.local*, compat.route*) and one sentence more in compat.meaning.COMPATIBLE (Worked here), where v0.6.26's catalogs have neither; the stream is v0.6.26's to the byte once those are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+ },
+ {
+  "id": "REVRACE-stop-asked-again-while-held",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The final split in two, and beta.6 as the last beta (the maintainer, 2026-12-11 ~01:45 KST)"
+  },
+  "family": "diffs_bridge_acting",
+  "test": "WatcherDiff.test_stop",
+  "cases": {
+   "stop: held to the end": {
+    "reference": {
+     "$sha256": "411fe8d6ec425702e7848f2b4f2359ff9832867059200449a473870e6a4e0004"
+    },
+    "rust": {
+     "$sha256": "44839cfdbb0aa7b0f68779fab849623acf4f9c4d0c36a98ba7ebaaa4ef5ec645"
+    }
+   }
+  },
+  "summary": "Stop watcher asks the watcher to stop again after each wait while its mutex is held and no signal has reached its stop event (v0.6.26 asked once), so a watcher stopped in its first moments, before it made its stop event, stops instead of the answer being still-finishing; where the event never opens the answer is the same, after 41 signals instead of one."
  }
 ]
