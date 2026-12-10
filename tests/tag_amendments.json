@@ -31,7 +31,9 @@
     "dialog-overload": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): reflection's GetMethods keeps no declaration order, and once the Compatibility card's Worked here line (2918e50f7) was in the window it listed SettingsForm's five-argument Dialog before the three-argument one, so the tag's message box test, which took the first method named Dialog, called it with three arguments (Parameter count mismatch in setUpClass); the test picks the overload it calls by its count, every assertion kept",
     "try-records": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): the first beta ships the finished beta features (maintainer 2026-12-01), #70's m2b-try among them (seat GF5), whose probe writes its record beside the measurements in docs/evidence/live; a try is never a row of the advanced table (rust/GROUNDWORK.md 'Seat GF5': measured_gen.rs gets no m2b-try row), so the tag's table test leaves the try's record out by its step, and every other record still settles into the table",
     "open-once": "the main session 2026-12-10, listed for the maintainer's look (seats setupfin and w5page; the beta.3 live check's findings: a second Dashboard after an update and after setup's Finish, and the page an update reopens on): the Dashboard's open-once code moves from SettingsForm into the static class HandOver in gui/HostApp.cs, which the setup program compiles too, and OpenNewDashboard carries the page to open on; a tag test's source pin or reflection call that named the moved code reads it at its new place and signature, every behavioural assertion kept",
-    "welcomedisc": "the maintainer during the beta.3 live check, 2026-12-10 (seat welcomedisc): each number disc on the setup window's Welcome page is centred on its whole point - the title and the line under it - not on the title's line; a tag test that held the disc beside the title's line holds it beside the whole point, every other assertion kept"
+    "welcomedisc": "the maintainer during the beta.3 live check, 2026-12-10 (seat welcomedisc): each number disc on the setup window's Welcome page is centred on its whole point - the title and the line under it - not on the title's line; a tag test that held the disc beside the title's line holds it beside the whole point, every other assertion kept",
+    "setup-progress": "the maintainer 2026-12-10 (DECISIONS.md, the answers to the waiting list, decision 5; the beta.3 live check's finding 2): while codex-auto-resume-setup.exe installs an update handed over to it, the archive's window program shows a small installer window (InstallerHandover in gui/InstallerFlow.cs and gui/SetupHandover.cs, seat setupsmall); a tag file that counts or lists the window's types and sources names its two new types and its file, every assertion kept",
+    "codex-wait": "the maintainer 2026-12-10 (DECISIONS.md, the answers to the waiting list, decision 6; the beta.3 live check's finding 5): the uninstall waits at most five minutes for codex plugin list --json, shows that wait as a step of its own and says on its Finish page what a plugin left registered needs (seat setupsmall); three installer words join every catalog (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left), and a tag file that holds a whole catalog carries them, every tag string kept"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -473,10 +475,11 @@
         "01107f390",
         "0aa2fea3e",
         "d0da80e95",
-        "46afb3196"
+        "46afb3196",
+        "93d46a06c"
       ],
-      "sha256": "96e223ac1f196fe58f20158e2b4bbae61a283c9d629029924593bbc832c3531d",
-      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 127, not the tag's 123, with the skeleton's three new types (seat skel, beta.2) and HandOver (seat setupfin, beta.4: the Dashboard's ask-then-start, moved out of SettingsForm into gui/HostApp.cs so the setup program compiles it too)",
+      "sha256": "8e62cbf53ce06d825a1065f8f23e14bfd5a04b36c831b98281a44ae479d6db96",
+      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 129, not the tag's 123, with the skeleton's three new types (seat skel, beta.2) and HandOver (seat setupfin, beta.4: the Dashboard's ask-then-start, moved out of SettingsForm into gui/HostApp.cs so the setup program compiles it too); and InstallerHandover and SetupHandover (seat setupsmall, beta.4: the setup program's progress window), SetupHandover.cs joining the non-form sources (setup-progress)",
       "also": [
         "maintainerword"
       ]
@@ -923,10 +926,11 @@
       "commits": [
         "33434e951",
         "6de56802b",
-        "44fa089e3"
+        "44fa089e3",
+        "43eccb34d"
       ],
-      "sha256": "0ec6069804d7980109066a5ab88c92ea00b9c6b2bffc6ae39c4751c0dd7c6c20",
-      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged"
+      "sha256": "ef13050e8c15dd8b94a9b09559f29285fe0ee295c6ca54bc891834104d90085d",
+      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places"
     },
     "advanced/tests/test_advanced_page_accounts.py": {
       "class": "W-i",
