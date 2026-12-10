@@ -2273,12 +2273,16 @@
     },
     "tests/test_gui_v0624_setup_corner.py": {
       "class": "W-i",
-      "decision": "maintainerword",
+      "decision": "setup-progress",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "6c35076dc"
       ],
-      "sha256": "9bd773e4fc9a7fdb6fb42547fe213fcccfa0d4bb2c004cc90591a690359d474e",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "2d123df43aae567d6e583ecf32917f5974133bcb312d4245fd44799528a1ef2c",
+      "keeps": "every test and assertion is the tag's; comments, docstrings and messages name the maintainer where they named the owner (maintainerword); and, under decision 'setup-progress' (6c35076dc): the list of the sources that make an InstallerWindow names gui/SetupHandover.cs, where the setup program's handover window is made, every assertion kept",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_gui_v0626_optical.py": {
       "class": "W-i",
