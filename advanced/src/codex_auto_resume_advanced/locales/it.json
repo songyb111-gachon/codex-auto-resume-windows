@@ -160,6 +160,7 @@
   "page.analytics.hide": "Nascondi conversazioni",
   "page.analytics.lifetime": "complessivo {n}",
   "page.analytics.lifetime_only": "Non è stato misurato che questi conteggi funzionino su questo Codex, quindi si mostra invece il totale complessivo di ogni conversazione.",
+  "page.analytics.lifetime_checked": "Questi conteggi non hanno retto a due controlli di fila su questo PC, quindi si mostra invece il totale complessivo di ogni conversazione finché un controllo non li rilegge correttamente.",
   "page.analytics.no_reading": "Il misuratore di utilizzo non ha ancora letto l'utilizzo.",
   "page.analytics.none": "Nessun token contato finora.",
   "page.analytics.not_enough": "Non ci sono ancora abbastanza letture per un ritmo.",

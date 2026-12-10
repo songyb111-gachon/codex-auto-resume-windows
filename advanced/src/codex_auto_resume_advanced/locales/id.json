@@ -160,6 +160,7 @@
   "page.analytics.hide": "Sembunyikan percakapan",
   "page.analytics.lifetime": "keseluruhan {n}",
   "page.analytics.lifetime_only": "Angka-angka ini belum terukur berfungsi di Codex ini, jadi sebagai gantinya ditampilkan total keseluruhan setiap percakapan.",
+  "page.analytics.lifetime_checked": "Angka-angka ini tidak lolos dua pemeriksaan berturut-turut di PC ini, jadi sebagai gantinya ditampilkan total keseluruhan setiap percakapan sampai sebuah pemeriksaan membacanya dengan benar lagi.",
   "page.analytics.no_reading": "Pengukur penggunaan belum membaca penggunaan.",
   "page.analytics.none": "Belum ada token yang dihitung.",
   "page.analytics.not_enough": "Belum cukup pembacaan untuk laju.",

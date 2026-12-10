@@ -23334,3 +23334,66 @@ KG/SP/PQ/UA (DEFERRED 0-3) read these rows.
 * Pictures: no pictured page changes (no picture is drawn with local evidence), but the advanced catalogs moved, so
   `assets/advanced-shots.json` (which records the catalogs, as for goaldiag's 77db8950d) and test_screenshots' inputs may
   ask for a remake - the main session's.
+## Seat ntc (2026-12-11)
+
+A BETA.6 seat (branch `car-v0627-ntc`, from dev `2b5160de1`): DEFERRED.md 0-3 "nt-c's rest" - the two things seat nt-c
+left (its section above, "Not done here"): the analytics card's own words for a lifetime route decided at runtime, and
+MTOK's `tokens_used` comparison in the runtime check (NARROW-TRY-DESIGN 2.6 "UA"). The Diagnostics rows of the local
+records are seat localproof's, not this one's.
+
+### The card names its route (NARROW-TRY-DESIGN 2.6 "the narrower route, decided at runtime")
+
+* `engine::analytics::decided_by_check(standing, record, readable)`: true only where `route_here` answers lifetime
+  because the last pass on the Codex in force was CONTRADICTED while MTOK did not settle it here (Unsettled, or
+  FailElsewhere with readable evidence). `control::analytics::aggregate` then adds `route_by: "check"` beside `route:
+  "lifetime"`; a FAIL made here, unreadable evidence, the per-day route and every world without local evidence (all
+  v0.6.26 worlds) answer without the field - no wire golden or earlier diff moves.
+* `advanced/gui/AdvancedAnalytics.cs`: with `route_by` "check" the Tokens card shows the new
+  `page.analytics.lifetime_checked` ("These counts did not hold up in two checks in a row on this PC, so each
+  conversation's lifetime total is shown instead until a check reads them cleanly again."), else
+  `page.analytics.lifetime_only` as before. 22 catalogs (placed after lifetime_only, key order kept), bases recorded,
+  `l10n.py --advanced check` clean; `BETA_PAGE_KEYS` in test_advanced_registry + its tag_amendments entry.
+* Tests: car-adv `tests/ntc_surfaces.rs` `the_analytics_card_says_which_route_its_lifetime_totals_came_from` (seven
+  worlds through the real `aggregate`, the Codex home pinned to a scratch folder with `inuse::tell`) and
+  `every_language_says_the_lifetime_totals_came_from_this_pcs_check`; GUI module
+  `advanced/tests/test_advanced_page_analytics_route.py` (3 scenarios; listed in tests/data/window_modules.json).
+  Reverted, the card test fails on route_by (control) and the GUI test on the sentence (C#).
+
+### MTOK's `tokens_used` comparison (NARROW-TRY-DESIGN 2.6 "for an idle conversation the last total equal to its tokens_used")
+
+* `codex::tokens::Check` keeps `last` (the last `total_tokens`), `ended` (a `task_complete` event after it and no
+  `task_started` since - core's own end word, `rollout::scan`; the line is read by the check alone, under LINE_BYTES,
+  so the reader's numbers, offsets and outcome never move) and `used_matches`. `compare_used(Some(n))` is MTOK's
+  `tokens_used_matches` (`measure_history.rs` mtok: the stored count equal to the last total); an unreadable count
+  compares nothing. `clean()` fails on a mismatch.
+* `engine::analytics`: `ProjectSource::tokens_used` (default none; `LocalSource` answers core's `task_facts` "tokens",
+  the very number the lifetime route shows, so the reference reading is car-codex's `task_facts`, already diffed against
+  v0.6.26's); `compares(check, read_to, rollout, now)` - idle, read to the file's end, left `IDLE_SECONDS` (60 s: Codex
+  writes the count beside the rollout, not in the same write). `ingest` asks the source only where the pass's check is
+  kept (MTOK Unsettled or FailElsewhere on a known Codex), so a v0.6.26 world never asks.
+* Tests: `engine::analytics::ntc6_tests` (4: idle or not over six rollouts, the end changes nothing kept, the
+  comparison and the pass outcome, when a file is compared); `ntc_tests`' Check literals gain the fields. Mutations
+  (each alone, restored): clean() ignoring the comparison - 1 FAIL; the end unseen - 2 FAIL.
+* The pass's wiring: `diffs_advtime_analytics_ntc` gains five cases (advtime's `ua` takes `used`, StandSource answers and
+  logs `tokens_used`): an idle conversation matching (VERIFIED), differing twice in a row (UNKNOWN then CONTRADICTED), a
+  running one and one ended less than a minute ago (not compared: VERIFIED), and a FAIL here (EQUAL). The four that
+  differ from v0.6.26 are entry `NTC6-ua-tokens-used` in intended.json.
+
+### Checks run (guards set)
+
+* advanced/rust: `cargo fmt --check` clean, `cargo clippy --locked -p car-adv --all-targets -D warnings` clean,
+  `cargo test --locked -p car-adv --no-fail-fast` 0 failed (ntc_surfaces 6, engine::analytics 9 among them).
+* rustdiff `-k analytics_ntc -k Intended` (reference v0.6.26, bundled Python): 5 EQUAL, 9 INTENDED, 0 DIFFER, 0 STALE;
+  diffs_intended OK (152 entries).
+* Python, advanced lane: test_advanced_registry (65) OK, test_tag_amendments (20) OK, test_advanced_word_keys
+  test_advanced_words_late test_unread_keys_removed test_l10n test_window_modules test_repo_hygiene test_pyword_scan (96)
+  OK; GUI modules one at a time under gui_lock: test_advanced_page_analytics_route (3) and test_advanced_page_analytics
+  (5) OK. The other window modules that read advanced/gui were not run here (the sentence is one HelpText in the Tokens
+  card; the main session's GUI set covers them).
+* Not rerun after the wiring: a revert proof of the ingest call itself (a release rebuild of the harness, about 30 min
+  on this PC); by construction its four NTC6 cases would DIFFER (no `tokens_used` in the log, VERIFIED kept).
+
+### Not done here
+
+* No pictures were made; the advanced Analytics stills show the per-day card, which is unchanged (the new sentence shows
+  only on a runtime-decided lifetime route).

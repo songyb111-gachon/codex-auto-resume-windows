@@ -280,13 +280,18 @@ pub fn aggregate(runtime: &Runtime, days: i64, now: f64) -> Result<(Map, Vec<Str
     let measured = verdict(runtime);
     // beta.2 (seat nt-c, Q-B): where this PC keeps local evidence, only a FAIL made on the Codex in force, or two passes
     // in a row whose counts did not hold up, show lifetime totals; every other world answers v0.6.26's route.
-    let way = match runtime.arming().local_standing(Measurement::Mtok) {
-        Some(here) => crate::engine::analytics::route_here(
-            here.standing,
-            here.record(crate::engine::analytics::ROUTE),
-            here.seen.is_some(),
-        ),
-        None => route(&measured),
+    // beta.6 (seat ntc): `route_by` "check" where those lifetime totals were decided by this PC's own check, for the
+    // card's sentence (NARROW-TRY-DESIGN 2.6: "the narrower route, decided at runtime"); absent everywhere else.
+    let (way, by_check) = match runtime.arming().local_standing(Measurement::Mtok) {
+        Some(here) => {
+            let record = here.record(crate::engine::analytics::ROUTE);
+            let readable = here.seen.is_some();
+            (
+                crate::engine::analytics::route_here(here.standing, record, readable),
+                crate::engine::analytics::decided_by_check(here.standing, record, readable),
+            )
+        }
+        None => (route(&measured), false),
     };
     let homes = crate::engine::analytics::watched(&runtime.paths);
     let mut labels = Labels::new(&homes);
@@ -432,7 +437,7 @@ pub fn aggregate(runtime: &Runtime, days: i64, now: f64) -> Result<(Map, Vec<Str
     total.insert(Str::new("lifetime"), lifetime_total);
     let more = shown.len().saturating_sub(PROJECTS_LIMIT);
     shown.truncate(PROJECTS_LIMIT);
-    let found = blank(vec![
+    let mut found = blank(vec![
         ("route", text(way)),
         ("measured", measured),
         (
@@ -442,6 +447,9 @@ pub fn aggregate(runtime: &Runtime, days: i64, now: f64) -> Result<(Map, Vec<Str
         ("more", int(more as i64)),
         ("total", Value::Object(total)),
     ]);
+    if by_check && way == "lifetime" {
+        found.insert(Str::new("route_by"), text("check"));
+    }
     Ok((found, homes))
 }
 

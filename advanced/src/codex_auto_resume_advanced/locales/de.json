@@ -160,6 +160,7 @@
   "page.analytics.hide": "Unterhaltungen ausblenden",
   "page.analytics.lifetime": "gesamt {n}",
   "page.analytics.lifetime_only": "Diese Zahlen sind auf diesem Codex nicht als zuverlässig gemessen, daher wird stattdessen die Gesamtsumme jeder Unterhaltung gezeigt.",
+  "page.analytics.lifetime_checked": "Diese Zahlen haben auf diesem PC zwei Prüfungen in Folge nicht bestanden, daher wird stattdessen die Gesamtsumme jeder Unterhaltung gezeigt, bis eine Prüfung sie wieder sauber liest.",
   "page.analytics.no_reading": "Die Nutzungsanzeige hat noch keine Nutzung gelesen.",
   "page.analytics.none": "Noch keine Token gezählt.",
   "page.analytics.not_enough": "Noch nicht genug Ablesungen für ein Tempo.",

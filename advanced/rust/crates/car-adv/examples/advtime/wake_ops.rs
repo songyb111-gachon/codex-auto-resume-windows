@@ -211,6 +211,8 @@ fn wk(case: &Map) -> Value {
 
 struct StandSource {
     keys: Map,
+    /// Seat ntc (beta.6): each conversation's `threads.tokens_used` (the case's "used"); the tag's code never asks.
+    used: Map,
     log: Log,
 }
 
@@ -228,6 +230,17 @@ impl car_adv::engine::analytics::ProjectSource for StandSource {
         }
         Ok(found)
     }
+
+    fn tokens_used(&mut self, thread: &str) -> Option<i64> {
+        crate::common::lock(&self.log).push(Value::Array(vec![
+            Value::Str("tokens_used".into()),
+            Value::Str(thread.into()),
+        ]));
+        match get(&self.used, thread) {
+            Value::Int(count) => count.as_i64(),
+            _ => None,
+        }
+    }
 }
 
 fn ua(case: &Map) -> Value {
@@ -244,6 +257,10 @@ fn ua(case: &Map) -> Value {
     });
     let clock_log = made.log.clone();
     let keys = match get(case, "keys") {
+        Value::Object(map) => map.clone(),
+        _ => Map::new(),
+    };
+    let used = match get(case, "used") {
         Value::Object(map) => map.clone(),
         _ => Map::new(),
     };
@@ -265,6 +282,7 @@ fn ua(case: &Map) -> Value {
             }
             Ok(Box::new(StandSource {
                 keys: keys.clone(),
+                used: used.clone(),
                 log: source_log.clone(),
             })
                 as Box<dyn car_adv::engine::analytics::ProjectSource>)

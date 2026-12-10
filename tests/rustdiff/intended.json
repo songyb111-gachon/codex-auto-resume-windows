@@ -866552,5 +866552,1357 @@
    }
   },
   "summary": "A stream that carries the catalogs or the words of the compatibility card carries NU13's eight new catalog keys (compat.local*, compat.route*) and one sentence more in compat.meaning.COMPATIBLE (Worked here), where v0.6.26's catalogs have neither; the stream is v0.6.26's to the byte once those are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+ },
+ {
+  "id": "NTC6-ua-tokens-used",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (maintainer, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advtime_analytics_ntc",
+  "test": "AnalyticsLocalDiff.test_the_pass",
+  "cases": {
+   "an_idle_conversation_matching_tokens_used_holds_up": {
+    "reference": {
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "<file key>",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        1017,
+        1017,
+        1799999880000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": null
+     },
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ]
+       ]
+      }
+     }
+    },
+    "rust": {
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "<file key>",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        1017,
+        1017,
+        1799999880000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": "7b22666f726d6174223a226361722d6c6f63616c2d70726f6f662f31222c2270656e64696e67223a5b5d2c227265636f726473223a5b7b22636f6e747261646963746564223a302c22656e67696e65223a22636f6465782d636c6920302e3137312e30222c226c617374223a227665726966696564222c226c6173745f6174223a313830303030303030302e302c22726f757465223a2275736167655f616e616c79746963732e7065725f646179222c2273747265616b223a312c22756e6b6e6f776e223a302c227665726966696564223a317d5d7d"
+     },
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "tokens_used",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ]
+       ]
+      }
+     }
+    }
+   },
+   "tokens_used_differing_twice_in_a_row": {
+    "reference": {
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ],
+       [
+        2,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.capped",
+        null,
+        null,
+        null,
+        null
+       ],
+       [
+        3,
+        1800000601.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000601
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        2
+       ],
+       [
+        "usage_analytics",
+        "capped",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ],
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        "8fc12f02f7be3102",
+        9,
+        9,
+        9,
+        9,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "<file key>",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        1017,
+        1017,
+        1799999880000000000,
+        1800000000.0
+       ],
+       [
+        "<file key>",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        760,
+        760,
+        1799999879000000000,
+        1800000601.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": null
+     },
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null,
+        null,
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000002"
+        ]
+       ]
+      }
+     }
+    },
+    "rust": {
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ],
+       [
+        2,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.capped",
+        null,
+        null,
+        null,
+        null
+       ],
+       [
+        3,
+        1800000601.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000601
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        2
+       ],
+       [
+        "usage_analytics",
+        "capped",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ],
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        "8fc12f02f7be3102",
+        9,
+        9,
+        9,
+        9,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "<file key>",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        1017,
+        1017,
+        1799999880000000000,
+        1800000000.0
+       ],
+       [
+        "<file key>",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        760,
+        760,
+        1799999879000000000,
+        1800000601.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": "7b22666f726d6174223a226361722d6c6f63616c2d70726f6f662f31222c2270656e64696e67223a5b5d2c227265636f726473223a5b7b22636f6e747261646963746564223a312c22656e67696e65223a22636f6465782d636c6920302e3137312e30222c226c617374223a22636f6e747261646963746564222c226c6173745f6174223a313830303030303630312e302c22726f757465223a2275736167655f616e616c79746963732e7065725f646179222c2273747265616b223a302c22756e6b6e6f776e223a312c227665726966696564223a307d5d7d"
+     },
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null,
+        null,
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "tokens_used",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "tokens_used",
+         "0a1b2c3d-0001-7000-8000-000000000002"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000002"
+        ]
+       ]
+      }
+     }
+    }
+   },
+   "a_running_conversation_is_not_compared": {
+    "reference": {
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "<file key>",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        892,
+        892,
+        1799999880000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": null
+     },
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ]
+       ]
+      }
+     }
+    },
+    "rust": {
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "<file key>",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        892,
+        892,
+        1799999880000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": "7b22666f726d6174223a226361722d6c6f63616c2d70726f6f662f31222c2270656e64696e67223a5b5d2c227265636f726473223a5b7b22636f6e747261646963746564223a302c22656e67696e65223a22636f6465782d636c6920302e3137312e30222c226c617374223a227665726966696564222c226c6173745f6174223a313830303030303030302e302c22726f757465223a2275736167655f616e616c79746963732e7065725f646179222c2273747265616b223a312c22756e6b6e6f776e223a302c227665726966696564223a317d5d7d"
+     },
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ]
+       ]
+      }
+     }
+    }
+   },
+   "a_conversation_just_ended_is_not_compared": {
+    "reference": {
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "<file key>",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        1017,
+        1017,
+        1799999990000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": null
+     },
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ]
+       ]
+      }
+     }
+    },
+    "rust": {
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "<file key>",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        1017,
+        1017,
+        1799999990000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": "7b22666f726d6174223a226361722d6c6f63616c2d70726f6f662f31222c2270656e64696e67223a5b5d2c227265636f726473223a5b7b22636f6e747261646963746564223a302c22656e67696e65223a22636f6465782d636c6920302e3137312e30222c226c617374223a227665726966696564222c226c6173745f6174223a313830303030303030302e302c22726f757465223a2275736167655f616e616c79746963732e7065725f646179222c2273747265616b223a312c22756e6b6e6f776e223a302c227665726966696564223a317d5d7d"
+     },
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ]
+       ]
+      }
+     }
+    }
+   }
+  },
+  "summary": "On a version MTOK has not settled, usage_analytics' check of the counts also compares an idle conversation's last total with Codex's own tokens_used (asked of the source only for a file read to its end whose turn ended and that was left a minute) and keeps what it found in localproof.json - a match verified, a mismatch failing, two such passes in a row contradicted; v0.6.26 asks nothing and keeps no such file. The numbers read and kept do not change."
  }
 ]

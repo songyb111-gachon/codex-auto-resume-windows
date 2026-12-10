@@ -43,6 +43,9 @@ pub const PACE_SPAN: f64 = 900.0;
 pub const INGESTED: &str = "ingested";
 pub const CAPPED: &str = "capped";
 pub const UNREADABLE: &str = "unreadable";
+/// How long a rollout must have been left unwritten before its idle conversation's last total is compared with
+/// `tokens_used` (beta.6, seat ntc): Codex stores the count beside the rollout, not in the same write.
+pub const IDLE_SECONDS: f64 = 60.0;
 /// MTOK, the measurement whose verdict picks the route.
 pub const MTOK: &str = "mtok";
 
@@ -174,6 +177,12 @@ pub fn pace(samples: &[Value], row: &Value, now: f64) -> Result<Value, &'static 
 /// Core's reader of one home, for a conversation's project key (`LocalSource(home).project_key(thread)`).
 pub trait ProjectSource {
     fn project_key(&mut self, thread: &str) -> Result<Value, Raised>;
+
+    /// Codex's own count of the conversation, `threads.tokens_used` as core's `task_facts` reads it - the number the
+    /// lifetime route shows (beta.6, seat ntc); None where it cannot be read. Asked only by the runtime check.
+    fn tokens_used(&mut self, _thread: &str) -> Option<i64> {
+        None
+    }
 }
 
 impl ProjectSource for car_codex::source::LocalSource {
@@ -183,6 +192,25 @@ impl ProjectSource for car_codex::source::LocalSource {
             Err(_) => Err(Raised::new("CodexError")),
         }
     }
+
+    fn tokens_used(&mut self, thread: &str) -> Option<i64> {
+        match car_codex::source::LocalSource::task_facts(self, thread, false, true)
+            .ok()?
+            .get("tokens")
+        {
+            Some(Value::Int(count)) => count.as_i64(),
+            _ => None,
+        }
+    }
+}
+
+/// Whether one read's idle conversation is compared with its `tokens_used` (beta.6, seat ntc): the check found it idle
+/// ([`tokens::Check::idle`]), the pass read the file to its end, and the file was last written at least
+/// [`IDLE_SECONDS`] before `now`.
+pub fn compares(check: &tokens::Check, read_to: i64, rollout: &tokens::Rollout, now: f64) -> bool {
+    check.idle()
+        && read_to >= rollout.size
+        && now - (rollout.changed_ns as f64) / 1e9 >= IDLE_SECONDS
 }
 
 /// The Codex homes to read (`tokens.watched_homes(paths)`).
@@ -289,6 +317,19 @@ pub fn route_here(standing: Standing, record: Option<&Record>, readable: bool) -
             }
         }
     }
+}
+
+/// Whether [`route_here`]'s lifetime totals were decided at runtime (seat ntc, NARROW-TRY-DESIGN 2.6 "the narrower
+/// route, decided at runtime"): the last pass on the Codex in force was CONTRADICTED while MTOK did not settle it here -
+/// unmeasured, or failed only on another Codex with evidence that can be read. False for every other answer (a FAIL made
+/// here, unreadable evidence, per day), where the card keeps v0.6.26's sentence.
+pub fn decided_by_check(standing: Standing, record: Option<&Record>, readable: bool) -> bool {
+    let unsettled = match standing {
+        Standing::Unsettled => true,
+        Standing::FailElsewhere => readable,
+        Standing::FailHere | Standing::Pass => false,
+    };
+    unsettled && record.and_then(|record| record.last) == Some(Outcome::Contradicted)
 }
 
 /// The route [`route_here`] keeps its records under.
@@ -448,6 +489,10 @@ impl UsageAnalytics {
         let mut projects: HashMap<String, Option<String>> = HashMap::new();
         let (mut capped, mut unreadable, mut ingested) = (false, false, false);
         let mut checks: Vec<tokens::Check> = Vec::new();
+        let checking = matches!(
+            &here,
+            Some((_, (Some(_), Standing::FailElsewhere | Standing::Unsettled)))
+        );
         let homes = (self.inner.homes)()?;
         let found = tokens::rollouts(self.inner.os.as_ref(), &homes, now, tokens::KEEP_DAYS)
             .map_err(Raised::new)?;
@@ -466,7 +511,19 @@ impl UsageAnalytics {
             let read = tokens::read(&rollout, row.as_ref(), budget, self.inner.local.as_ref())
                 .map_err(Raised::new)?;
             budget -= read.consumed;
-            checks.push(read.check);
+            // beta.6 (seat ntc): an idle conversation's last total against its tokens_used, only where the pass's check
+            // is kept (an unsettled MTOK on a known Codex).
+            let mut check = read.check;
+            if checking
+                && compares(&check, read.offset, &rollout, now)
+                && let Some(thread) = read.thread_id.as_deref()
+            {
+                let used = (self.inner.source)(&rollout.home)
+                    .ok()
+                    .and_then(|mut source| source.tokens_used(thread));
+                check.compare_used(used);
+            }
+            checks.push(check);
             let Some(thread) = read
                 .thread_id
                 .clone()
@@ -584,3 +641,7 @@ pub fn make_with(paths: &Paths, proof: ProofSeam) -> Option<Box<dyn Code>> {
 #[cfg(test)]
 #[path = "analytics_ntc_tests.rs"]
 mod ntc_tests;
+
+#[cfg(test)]
+#[path = "analytics_ntc6_tests.rs"]
+mod ntc6_tests;

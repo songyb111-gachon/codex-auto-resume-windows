@@ -124,8 +124,13 @@ namespace CodexAutoResume
             TableLayoutPanel card = NewGroup(Word("page.analytics.tokens", "Tokens in the last {n} days", "n", days), advancedStack);
             bool lifetime = Str(advancedAnalytics, "route") == "lifetime";
             if (lifetime)
-                card.Controls.Add(HelpText(Word("page.analytics.lifetime_only",
-                    "These counts were not measured to work on this Codex, so each conversation's lifetime total is shown instead.")));
+                // v0.6.27 beta.6 (seat ntc): the sentence names the route the lifetime totals came from - a measurement, or
+                // this PC's own check of the counts (route_by "check": two passes in a row did not hold up).
+                card.Controls.Add(HelpText(Str(advancedAnalytics, "route_by") == "check"
+                    ? Word("page.analytics.lifetime_checked",
+                        "These counts did not hold up in two checks in a row on this PC, so each conversation's lifetime total is shown instead until a check reads them cleanly again.")
+                    : Word("page.analytics.lifetime_only",
+                        "These counts were not measured to work on this Codex, so each conversation's lifetime total is shown instead.")));
             if (Equals(Get(advancedAnalytics, "behind"), true))
                 card.Controls.Add(HelpText(Word("page.analytics.behind", "Still reading older conversations.")));
             int shown = 0;

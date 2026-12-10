@@ -160,6 +160,7 @@
   "page.analytics.hide": "Skrýt konverzace",
   "page.analytics.lifetime": "celkem {n}",
   "page.analytics.lifetime_only": "U těchto počtů nebylo změřeno, že na tomto Codexu fungují, proto se místo toho zobrazuje celkový součet každé konverzace.",
+  "page.analytics.lifetime_checked": "Tyto počty neobstály ve dvou kontrolách po sobě na tomto počítači, proto se místo nich zobrazuje celkový součet každé konverzace, dokud je kontrola znovu nepřečte v pořádku.",
   "page.analytics.no_reading": "Měřič využití zatím využití nepřečetl.",
   "page.analytics.none": "Zatím nejsou započteny žádné tokeny.",
   "page.analytics.not_enough": "Pro tempo zatím není dost čtení.",

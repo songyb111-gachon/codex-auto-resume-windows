@@ -160,6 +160,7 @@
   "page.analytics.hide": "Sohbetleri gizle",
   "page.analytics.lifetime": "toplam {n}",
   "page.analytics.lifetime_only": "Bu sayıların bu Codex'te çalıştığı ölçülmedi; bu yüzden bunun yerine her sohbetin toplam değeri gösteriliyor.",
+  "page.analytics.lifetime_checked": "Bu sayılar bu bilgisayarda art arda iki denetimden geçemedi; bu yüzden bir denetim onları yeniden düzgün okuyana kadar bunun yerine her sohbetin toplam değeri gösteriliyor.",
   "page.analytics.no_reading": "Kullanım ölçer henüz kullanımı okumadı.",
   "page.analytics.none": "Henüz sayılmış token yok.",
   "page.analytics.not_enough": "Hız için henüz yeterli okuma yok.",

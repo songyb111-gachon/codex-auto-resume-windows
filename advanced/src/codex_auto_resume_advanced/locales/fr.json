@@ -160,6 +160,7 @@
   "page.analytics.hide": "Masquer les conversations",
   "page.analytics.lifetime": "cumulé {n}",
   "page.analytics.lifetime_only": "Ces nombres n'ont pas été mesurés comme fiables sur ce Codex : le total cumulé de chaque conversation est affiché à la place.",
+  "page.analytics.lifetime_checked": "Ces nombres n'ont pas tenu lors de deux vérifications de suite sur ce PC : le total cumulé de chaque conversation est affiché à la place, jusqu'à ce qu'une vérification les relise correctement.",
   "page.analytics.no_reading": "Le compteur d'utilisation n'a pas encore lu l'utilisation.",
   "page.analytics.none": "Aucun jeton compté pour l'instant.",
   "page.analytics.not_enough": "Pas encore assez de relevés pour un rythme.",
