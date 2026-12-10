@@ -705,6 +705,7 @@
   "installer.options.plugin": "Плагін — його панель і навичка — додається до Codex під час кожного встановлення.",
   "installer.options.advanced": "Розширені функції",
   "installer.options.advanced_help": "Сторінка в Dashboard і навичка; усе спочатку вимкнене",
+  "installer.options.advanced_help_kept": "Сторінка в Dashboard і навичка; усе повернеться таким, яким ви це залишили",
   "installer.options.dashboard": "Dashboard",
   "installer.options.dashboard_help": "Стан, відновлення в очікуванні, історія та параметри",
   "installer.options.installed": "Що встановлюється",

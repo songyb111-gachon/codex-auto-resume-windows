@@ -705,6 +705,7 @@
   "installer.options.plugin": "Il plugin, con il suo pannello e la sua skill, viene aggiunto a Codex a ogni installazione.",
   "installer.options.advanced": "Funzioni avanzate",
   "installer.options.advanced_help": "Una pagina della Dashboard e una skill; tutto parte spento",
+  "installer.options.advanced_help_kept": "Una pagina della Dashboard e una skill; tutto torna come l'avevi lasciato",
   "installer.options.dashboard": "Dashboard",
   "installer.options.dashboard_help": "Stato, recuperi in sospeso, cronologia e impostazioni",
   "installer.options.installed": "Cosa viene installato",

@@ -705,6 +705,7 @@
   "installer.options.plugin": "플러그인(패널과 스킬)은 모든 설치에서 Codex에 함께 추가됩니다.",
   "installer.options.advanced": "고급 기능",
   "installer.options.advanced_help": "대시보드 페이지와 스킬, 모든 기능은 꺼진 채로 시작",
+  "installer.options.advanced_help_kept": "대시보드 페이지와 스킬, 모든 기능은 남겨 둔 설정 그대로 돌아옴",
   "installer.options.dashboard": "대시보드",
   "installer.options.dashboard_help": "상태, 대기 중인 복구, 기록, 설정",
   "installer.options.installed": "설치되는 것",

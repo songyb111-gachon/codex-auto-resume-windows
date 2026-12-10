@@ -38,6 +38,9 @@ AMENDED += MOVED
 # the setup window's words for the uninstall's wait on Codex and for a plugin it left registered, added to every catalog
 # right after their families' keys (installer.step.unregister, installer.steps.unregister, installer.done.started_again).
 SETUP_WORDS = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.done.plugin_left")
+# Seat setupfive (v0.6.27-beta.6; the beta.2 live acceptance's second round, note 4): the Options page's line for a
+# reinstall over an advanced installation's kept choices, right after installer.options.advanced_help.
+SETUP_WORDS += ("installer.options.advanced_help_kept",)
 AMENDED += SETUP_WORDS
 
 

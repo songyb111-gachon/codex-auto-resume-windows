@@ -705,6 +705,7 @@
   "installer.options.plugin": "Plugin - gồm khung và kỹ năng của nó - được thêm vào Codex trong mọi lần cài đặt.",
   "installer.options.advanced": "Tính năng nâng cao",
   "installer.options.advanced_help": "Một trang Bảng điều khiển và một kỹ năng; tất cả ban đầu đều tắt",
+  "installer.options.advanced_help_kept": "Một trang Bảng điều khiển và một kỹ năng; tất cả trở lại như bạn đã để",
   "installer.options.dashboard": "Bảng điều khiển",
   "installer.options.dashboard_help": "Trạng thái, khôi phục đang chờ, lịch sử và cài đặt",
   "installer.options.installed": "Những gì được cài đặt",

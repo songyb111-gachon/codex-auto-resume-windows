@@ -705,6 +705,7 @@
   "installer.options.plugin": "A beépülő modul – a panelje és a készsége – minden telepítés részeként hozzáadódik a Codexhez.",
   "installer.options.advanced": "Bővített funkciók",
   "installer.options.advanced_help": "Egy Irányítópult-oldal és egy készség; minden kikapcsolva indul",
+  "installer.options.advanced_help_kept": "Egy Irányítópult-oldal és egy készség; minden úgy tér vissza, ahogy hagyta",
   "installer.options.dashboard": "Irányítópult",
   "installer.options.dashboard_help": "Állapot, függőben lévő helyreállítások, előzmények és beállítások",
   "installer.options.installed": "Ami települ",

@@ -705,6 +705,7 @@
   "installer.options.plugin": "每次安裝都會將外掛程式（含其面板與技能）加入 Codex。",
   "installer.options.advanced": "進階功能",
   "installer.options.advanced_help": "儀表板中的頁面和技能，所有功能起初都是關閉的",
+  "installer.options.advanced_help_kept": "儀表板中的頁面和技能，所有功能都按你留下的設定恢復",
   "installer.options.dashboard": "儀表板",
   "installer.options.dashboard_help": "狀態、待處理的復原、歷程記錄和設定",
   "installer.options.installed": "將安裝的內容",

@@ -705,6 +705,7 @@
   "installer.options.plugin": "התוסף – החלונית והמיומנות שלו – מתווסף ל-Codex בכל התקנה.",
   "installer.options.advanced": "תכונות מתקדמות",
   "installer.options.advanced_help": "דף בלוח המחוונים ומיומנות, הכול כבוי בהתחלה",
+  "installer.options.advanced_help_kept": "דף בלוח המחוונים ומיומנות, הכול חוזר כפי שהשארת אותו",
   "installer.options.dashboard": "לוח המחוונים",
   "installer.options.dashboard_help": "מצב, שחזורים ממתינים, היסטוריה והגדרות",
   "installer.options.installed": "מה מותקן",
