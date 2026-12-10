@@ -160,6 +160,7 @@
   "page.analytics.hide": "会話を隠す",
   "page.analytics.lifetime": "累計 {n}",
   "page.analytics.lifetime_only": "この Codex ではこの数値が正しく測定されていないため、代わりに会話ごとの累計を表示しています。",
+  "page.analytics.lifetime_checked": "この PC での 2 回続けての確認でこの数値が正しくなかったため、確認で再び正しく読めるまで、代わりに会話ごとの累計を表示しています。",
   "page.analytics.no_reading": "使用量メーターはまだ使用量を読み取っていません。",
   "page.analytics.none": "数えたトークンはまだありません。",
   "page.analytics.not_enough": "速さを出せるだけの読み取り値がまだありません。",

@@ -145,6 +145,7 @@
   "page.analytics.hide": "대화 숨기기",
   "page.analytics.lifetime": "전체 누적 {n}",
   "page.analytics.lifetime_only": "이 Codex에서는 이 수치가 맞게 측정되지 않아, 대신 대화마다의 전체 누적 값을 보여 줍니다.",
+  "page.analytics.lifetime_checked": "이 PC에서 두 번 연속 확인한 결과 이 수치가 맞지 않아, 확인에서 다시 바르게 읽힐 때까지 대신 대화마다의 전체 누적 값을 보여 줍니다.",
   "page.analytics.no_reading": "사용량 미터가 아직 사용량을 읽지 않았습니다.",
   "page.analytics.none": "아직 센 토큰이 없습니다.",
   "page.analytics.not_enough": "속도를 낼 만큼 읽은 값이 아직 없습니다.",

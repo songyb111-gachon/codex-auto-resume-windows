@@ -160,6 +160,7 @@
   "page.analytics.hide": "إخفاء المحادثات",
   "page.analytics.lifetime": "الكلي {n}",
   "page.analytics.lifetime_only": "لم يُقَس عمل هذه الأعداد على Codex هذا، لذا يُعرض بدلًا منها المجموع الكلي لكل محادثة.",
+  "page.analytics.lifetime_checked": "لم تصمد هذه الأعداد في فحصين متتاليين على هذا الكمبيوتر، لذا يُعرض بدلًا منها المجموع الكلي لكل محادثة حتى يقرأها فحص قراءة سليمة من جديد.",
   "page.analytics.no_reading": "لم يقرأ مقياس الاستخدام الاستخدام بعد.",
   "page.analytics.none": "لم تُحسب أي رموز بعد.",
   "page.analytics.not_enough": "لا توجد قراءات كافية بعد لحساب الوتيرة.",

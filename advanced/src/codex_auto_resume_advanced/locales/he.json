@@ -160,6 +160,7 @@
   "page.analytics.hide": "הסתרת שיחות",
   "page.analytics.lifetime": "סך הכול {n}",
   "page.analytics.lifetime_only": "לא נמדד שהמספרים האלה עובדים ב-Codex הזה, ולכן מוצג במקומם הסכום הכולל של כל שיחה.",
+  "page.analytics.lifetime_checked": "המספרים האלה לא עמדו בשתי בדיקות ברצף במחשב הזה, ולכן מוצג במקומם הסכום הכולל של כל שיחה עד שבדיקה תקרא אותם שוב כראוי.",
   "page.analytics.no_reading": "מד השימוש עדיין לא קרא את השימוש.",
   "page.analytics.none": "עדיין לא נספרו אסימונים.",
   "page.analytics.not_enough": "עדיין אין מספיק קריאות כדי לחשב קצב.",

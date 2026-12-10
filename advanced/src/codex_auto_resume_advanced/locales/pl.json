@@ -160,6 +160,7 @@
   "page.analytics.hide": "Ukryj rozmowy",
   "page.analytics.lifetime": "łącznie {n}",
   "page.analytics.lifetime_only": "Nie zmierzono, by te liczby działały na tym Codex, więc zamiast nich pokazywana jest łączna suma każdej rozmowy.",
+  "page.analytics.lifetime_checked": "Te liczby nie przeszły dwóch kolejnych sprawdzeń na tym komputerze, więc zamiast nich pokazywana jest łączna suma każdej rozmowy, dopóki sprawdzenie znów nie odczyta ich poprawnie.",
   "page.analytics.no_reading": "Licznik użycia nie odczytał jeszcze użycia.",
   "page.analytics.none": "Nie policzono jeszcze żadnych tokenów.",
   "page.analytics.not_enough": "Za mało odczytów, by podać tempo.",

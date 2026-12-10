@@ -9,6 +9,7 @@
   "advanced/tests/test_advanced_meter_glide.py",
   "advanced/tests/test_advanced_page_account.py",
   "advanced/tests/test_advanced_page_analytics.py",
+  "advanced/tests/test_advanced_page_analytics_route.py",
   "advanced/tests/test_advanced_page_anchor.py",
   "advanced/tests/test_advanced_page_arming.py",
   "advanced/tests/test_advanced_page_auto_check.py",

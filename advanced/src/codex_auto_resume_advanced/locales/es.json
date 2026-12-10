@@ -160,6 +160,7 @@
   "page.analytics.hide": "Ocultar conversaciones",
   "page.analytics.lifetime": "acumulado {n}",
   "page.analytics.lifetime_only": "No se ha medido que estos recuentos funcionen en este Codex, así que se muestra en su lugar el total acumulado de cada conversación.",
+  "page.analytics.lifetime_checked": "Estos recuentos no superaron dos comprobaciones seguidas en este PC, así que se muestra en su lugar el total acumulado de cada conversación hasta que una comprobación vuelva a leerlos bien.",
   "page.analytics.no_reading": "El medidor de uso aún no ha leído el uso.",
   "page.analytics.none": "Aún no hay tokens contados.",
   "page.analytics.not_enough": "Aún no hay lecturas suficientes para un ritmo.",

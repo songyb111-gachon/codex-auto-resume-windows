@@ -160,6 +160,7 @@
   "page.analytics.hide": "Ẩn cuộc trò chuyện",
   "page.analytics.lifetime": "tích lũy {n}",
   "page.analytics.lifetime_only": "Các con số này chưa được đo là dùng được trên Codex này, nên thay vào đó hiển thị tổng tích lũy của từng cuộc trò chuyện.",
+  "page.analytics.lifetime_checked": "Các con số này không đạt hai lần kiểm tra liên tiếp trên máy tính này, nên thay vào đó hiển thị tổng tích lũy của từng cuộc trò chuyện cho đến khi một lần kiểm tra đọc lại được chúng đúng.",
   "page.analytics.no_reading": "Bộ đo mức dùng chưa đọc mức dùng.",
   "page.analytics.none": "Chưa đếm được token nào.",
   "page.analytics.not_enough": "Chưa đủ số lần đọc để tính tốc độ.",

@@ -291,6 +291,19 @@ pub fn route_here(standing: Standing, record: Option<&Record>, readable: bool) -
     }
 }
 
+/// Whether [`route_here`]'s lifetime totals were decided at runtime (seat ntc, NARROW-TRY-DESIGN 2.6 "the narrower
+/// route, decided at runtime"): the last pass on the Codex in force was CONTRADICTED while MTOK did not settle it here -
+/// unmeasured, or failed only on another Codex with evidence that can be read. False for every other answer (a FAIL made
+/// here, unreadable evidence, per day), where the card keeps v0.6.26's sentence.
+pub fn decided_by_check(standing: Standing, record: Option<&Record>, readable: bool) -> bool {
+    let unsettled = match standing {
+        Standing::Unsettled => true,
+        Standing::FailElsewhere => readable,
+        Standing::FailHere | Standing::Pass => false,
+    };
+    unsettled && record.and_then(|record| record.last) == Some(Outcome::Contradicted)
+}
+
 /// The route [`route_here`] keeps its records under.
 pub const ROUTE: Route = Route::AnalyticsPerDay;
 

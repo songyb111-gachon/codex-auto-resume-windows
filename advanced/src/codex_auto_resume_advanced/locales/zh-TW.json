@@ -160,6 +160,7 @@
   "page.analytics.hide": "隱藏對話",
   "page.analytics.lifetime": "累計 {n}",
   "page.analytics.lifetime_only": "這些數字在此 Codex 上未經測量證實，因此改為顯示每個對話的累計總數。",
+  "page.analytics.lifetime_checked": "這些數字在此電腦上連續兩次檢查都不成立，因此改為顯示每個對話的累計總數，直到檢查再次正確讀取它們。",
   "page.analytics.no_reading": "使用量計尚未讀取使用量。",
   "page.analytics.none": "尚未統計到 Token。",
   "page.analytics.not_enough": "讀數還不夠，無法估算速度。",

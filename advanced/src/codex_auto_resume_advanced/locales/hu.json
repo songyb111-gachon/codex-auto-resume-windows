@@ -160,6 +160,7 @@
   "page.analytics.hide": "Beszélgetések elrejtése",
   "page.analytics.lifetime": "teljes élettartam: {n}",
   "page.analytics.lifetime_only": "Ezeknek a számoknak a működését nem mérték meg ezen a Codexen, ezért helyettük minden beszélgetés teljes élettartamra vonatkozó összege látható.",
+  "page.analytics.lifetime_checked": "Ezek a számok két egymást követő ellenőrzésen sem álltak meg ezen a gépen, ezért helyettük minden beszélgetés teljes összege látható, amíg egy ellenőrzés újra rendben be nem olvassa őket.",
   "page.analytics.no_reading": "A használatmérő még nem olvasott használatot.",
   "page.analytics.none": "Még nincs megszámolt token.",
   "page.analytics.not_enough": "Még nincs elég leolvasás az ütemhez.",
