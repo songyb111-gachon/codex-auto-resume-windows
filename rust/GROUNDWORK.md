@@ -23457,3 +23457,39 @@ test at :428, the W5 entry and the beta.3 changelog line turned round, or the ma
   42 INTENDED, 2 DIFFER, 3 STALE.
 * A wider run (diffs_mcp, diffs_bridge_commands, diffs_watcher, diffs_codex_appserver, diffs_advpolicy_words) was
   stopped after three tests (own processes only) to free the quiet PC for another seat.
+
+## Seat panicb (2026-12-11)
+
+D15's missing guard (D15-PANIC-PLAN section 4, DEFERRED 0-9) and abi.rs's D15 note, on the beta.6 integration (61c23cc58).
+
+* **`tests/test_rust_panic_boundaries.py`** (standard lane, a source scan through tests/rustscan.py; nothing built). It
+  finds every boundary in the shipped sources of both workspaces (car-harness, tests and `#[cfg(test)]` items left out):
+  thread starts (`thread::spawn`, `thread::Builder ... .spawn`, `spawn_deep`, `try_spawn_deep`), `extern "C"` /
+  `extern "system"` function definitions (the six exports of `export_core!` with `car_bridge`, console/power/EnumWindows
+  callbacks, sqlite's authorizer) and every program's `fn main` (`src/main.rs`, `src/bin/*.rs`: core, setup, link,
+  proof, the legacy stand-ins, the MCP launcher, the advanced main, measure and the Stop-hook launcher). A body is caught
+  when its first working statement (after `set_hook`, a `let` that only copies, PRELUDE) calls a catcher (`catch`,
+  `catch_unwind`, `guarded`, `quietly`) or hands the whole body to one function whose body is caught by the same rule
+  (followed up to four calls deep: `exit(car_bin::setup_main(..))`, `move || pumped(..)`, `$crate::abi::bridge` ->
+  `answer`). Tables with reasons: ANSWERED (stack.rs's own threads, run_deep's re-raise, the joins that read a panic,
+  the advanced seams handed a body built elsewhere - anchor/updatecheck/wake/flow name the function whose catch is
+  checked), RESIDUAL (`calls::answer`, plan 2.1/7.2), NOT_CATCHERS (usagestop.rs's `guarded`, core's usage guard),
+  SPANS (the tick in `run_loop`, each other home's tick and watch, `answer`'s `work`, the watcher thread's launcher).
+  Every free function named like a catcher must call `catch`/`catch_unwind`. Stale entries fail as new sites do.
+  18 planted cases (ShownToFail) fail where the catch is gone, and pass on their caught twins; a scratch-copy mutation (the catch taken out of
+  hook_launcher's `pumped` and console's `handled`) failed with 4 findings naming hook_launcher.rs:138/143/147 and
+  console.rs:64.
+* **abi.rs's D15 bullet** now says what a panic across the DLL boundary becomes (an abort with no log line, never an
+  exception in C#) and that the residual is accepted for v0.6.27 with abort reviewed in v0.6.28; abi.rs keeps its I15
+  pin of 954 lines (the bullet was rewrapped, not grown), and the longer reason is on `calls::answer`'s doc.
+* **cargo-vet blocking (D7): not runnable offline here.** cargo-vet is not installed on this PC (`cargo vet` = "no such
+  command") and neither workspace has a `supply-chain/` folder; installing it and the first `cargo vet` both need the
+  network, so nothing was fetched. What the CI step needs, for v0.6.28: (1) `cargo install --locked cargo-vet` (or a
+  pinned install action) in rust.yml's lint job; (2) once, with network, `cargo vet init` in `rust/` and in
+  `advanced/rust/` (54 registry crates in each Cargo.lock), imports of the audit sets the maintainer trusts in
+  `supply-chain/config.toml`, the rest as exemptions, and `supply-chain/{config.toml,audits.toml,imports.lock}`
+  committed; (3) the step `cargo vet --locked --frozen` beside `cargo deny` (`--frozen` reads only the committed
+  imports.lock, so the CI step itself needs no network and fails on any crate neither audited nor exempted). The comment
+  at rust.yml:121 changes with it.
+* Seen, not mine: test_rust_structure's I15 pins fail at the base 61c23cc58 already (car-adv control/analytics.rs 784
+  lines over its pin 776, car-watcher app.rs 1071 over 1062) - an integration's merges grew them.
