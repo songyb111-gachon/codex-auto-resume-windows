@@ -23214,3 +23214,36 @@ against dev 2b5160de1 first.
    11a28a9c4, v0.6.16's installer window). Kept as designed; no change.
 
 Pictures stale: test_install_motion (docs/images/install-motion.png, install-en/install-ko inputs moved).
+## Seat smallbeh (2026-12-11)
+
+Four small behaviour items of DEFERRED.md 0-3 (beta.6's "small behaviour problems").
+
+* **Start with Codex starts four MCP instances at once (four WMI starts) - kept, v0.6.26's.** Codex starts the plugin's MCP
+  server four or five times within a second (each a process of its own); each asks the watcher's mutex before it starts
+  one, as v0.6.26's `_start_for_codex` does, so every instance that asks before the first started watcher holds its mutex
+  starts one through WMI and the mutex ends the extra ones (beta.2 V20: four starts, one host; beta.3 V20: one start, four
+  "already running"). Nothing Rust added; written in plans/v0627-rust/AUDIT-v0628.md with a later version's option (a
+  start lock).
+* **`config\codex-layout.json` keeps an old app version - kept, v0.6.26's.** The file is written at a look of the app's
+  processes, and the watcher looks only where a record is checked (`Backend.app_identity`), in v0.6.26 and in the port
+  alike; after an app update with nothing waiting the file keeps the old version until the next look rewrites it.
+  `rust/crates/car-codex/tests/smallbeh_layout_rewrite.rs` holds that (a scratch home: no look, no write; the first look
+  writes the new version). AUDIT-v0628.md has it.
+* **The advanced program built in a source tree finds the tree (car-adv `product::project_root_of`).** A program under
+  `<tree>\rust\target\...` or `<tree>\advanced\rust\target\...`, `<tree>` holding `.codex-plugin\plugin.json` and
+  `src\codex_auto_resume`, answers `<tree>` as its project root (v0.6.26's `config.PROJECT_ROOT` was the tree there), read
+  from the program's path as started, never resolved (the `target` folders may be links). `package_src` looks for the
+  advanced package in `<root>\src` (an installation) or, where that has none, `<root>\advanced\src`; the plug's look and
+  the catalogs (`locales`) use it. An installation (`app\bin\<exe>`) and any other path answer the folder above `bin` as
+  before. So the m2b-try run from `advanced\rust\target\release` loads the advanced plug (beta.2 finding 2 (b): "unknown
+  command" for `measure` without a junction) and its record's `product_version` is the tree's version, not "unknown".
+  Core's own root (car-bin `project_root_of`) is unchanged: in a source tree core still reads `target`.
+* **`product_version` "unknown" on installations too (car-adv `codex/kept.rs` `live`, `codex/account.rs`
+  `Live::for_capability`).** Both read the manifest of the program's own folder (`app\bin`), which has none, so the
+  usage meter's, the account cards', the account switch's and the automatic check's Backend carried "unknown" (the
+  automatic check's records with it, and the version these sessions give Codex).
+  v0.6.26 read `config.version()`, the installation's manifest. Both now call `product::version()`.
+  `product::source_tree_tests` (3 tests) fail with either change reverted.
+* The m2b-try checklist (plans/v0627-m2btry-live-checklist.md) names the Rust bridge as it is: `codex-auto-resume.exe
+  bridge --home <home> serve`, and no junction from beta.6 on. car-measure's `bridge.ps1` has `m2b-try` in `CarIds` and a
+  Rust boot (`Invoke-CarBridge -Rust`, implied for m2b-try; `-Rust` on Invoke-CarMeasure and Set-CarMeasureVerdict).
