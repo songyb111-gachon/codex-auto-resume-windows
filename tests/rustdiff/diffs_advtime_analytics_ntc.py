@@ -30,8 +30,9 @@ KINDS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_outp
 PROOF_FILE = "config/advanced/localproof.json"
 
 
-def rollout(thread: str, totals: list, keyed: bool = True) -> bytes:
-    """A rollout of `thread` with one token count per running total (`total_tokens` among its keys where `keyed`)."""
+def rollout(thread: str, totals: list, keyed: bool = True, ended: bool = False) -> bytes:
+    """A rollout of `thread` with one token count per running total (`total_tokens` among its keys where `keyed`), and
+    where `ended` its turn's task_complete after them (seat ntc: an idle conversation)."""
     lines = [json.dumps({"timestamp": "2026-11-20T00:00:00Z", "type": "session_meta",
                          "payload": {"id": thread, "cwd": "C:\\Work\\Example"}})]
     for index, total in enumerate(totals):
@@ -40,26 +41,33 @@ def rollout(thread: str, totals: list, keyed: bool = True) -> bytes:
             usage["total_tokens"] = total * 4
         lines.append(json.dumps({"timestamp": "2026-11-20T0%d:00:00Z" % (index + 1), "type": "event_msg",
                                  "payload": {"type": "token_count", "info": {"total_token_usage": usage}}}))
+    if ended:
+        lines.append(json.dumps({"timestamp": "2026-11-20T09:00:00Z", "type": "event_msg",
+                                 "payload": {"type": "task_complete", "last_agent_message": None}}))
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def files(*rollouts) -> dict:
-    """The case home's rollouts, newest first by the times given."""
+def files(*rollouts, age: int = 10) -> dict:
+    """The case home's rollouts, newest first by the times given, the newest last written `age` seconds before NOW."""
     found = {}
     for index, (thread, data) in enumerate(rollouts):
         name = "codex/sessions/2026/11/2%d/rollout-2026-11-2%dT00-00-00-%s.jsonl" % (index, index, thread[-4:])
-        found[name] = {"hex": data.hex(), "mtime_ns": int((NOW - 10 - index) * 10 ** 9)}
+        found[name] = {"hex": data.hex(), "mtime_ns": int((NOW - age - index) * 10 ** 9)}
     return found
 
 
-def case(name, proof, steps, verdicts=None, clock=None, rollouts=()) -> dict:
+def case(name, proof, steps, verdicts=None, clock=None, rollouts=(), age: int = 10, used=None) -> dict:
     made = {"op": "ua", "capability": CAPABILITY, "now": NOW, "homes": ["codex"], "steps": steps,
-            "files": files(*rollouts), "clock": clock or [0.0], "keys": {}, "on": True, "bind": True,
+            "files": files(*rollouts, age=age), "clock": clock or [0.0], "keys": {}, "on": True, "bind": True,
             "left": [PROOF_FILE], "name": name}
     if proof is not None:
         made["proof"] = proof
     if verdicts is not None:
         made["verdicts"] = verdicts
+    if used is not None:
+        # Seat ntc: Codex's own threads.tokens_used of each conversation, as the Rust side's source answers it (the tag's
+        # code never asks).
+        made["used"] = used
     return made
 
 
@@ -72,6 +80,11 @@ def corpus() -> list:
     unkeyed = (THREAD, rollout(THREAD, [10, 25], keyed=False))
     down = (SECOND, rollout(SECOND, [40, 30]))
     unkeyed_second = (SECOND, rollout(SECOND, [5, 9], keyed=False))
+    # Seat ntc (beta.6): an idle conversation's last total (total_tokens = 4 x the last running total) against its
+    # tokens_used. A file a pass reads to its end, whose turn ended there and that was last written over a minute ago.
+    idle = (THREAD, rollout(THREAD, [10, 25, 40], ended=True))
+    idle_second = (SECOND, rollout(SECOND, [5, 9], ended=True))
+    unmeasured = {"engine": ENGINE, "measured": {}}
     return [
         # Q-B: MTOK failed on another Codex. v0.6.26 reads no rollout; the beta reads them and keeps a clean check.
         case("fail_on_another_codex_reads_the_rollouts", {"engine": ENGINE, "measured": {"mtok": ["fail", OTHER]}},
@@ -99,6 +112,21 @@ def corpus() -> list:
         # Two files, one clean: verified.
         case("one_clean_file_is_enough", {"engine": ENGINE, "measured": {}}, PASS,
              rollouts=[clean, unkeyed_second]),
+        # Seat ntc: an idle conversation whose tokens_used is its last total holds up (VERIFIED).
+        case("an_idle_conversation_matching_tokens_used_holds_up", unmeasured, PASS, rollouts=[idle], age=120,
+             used={THREAD: 160}),
+        # ... and one whose tokens_used differs does not: two such passes in a row, UNKNOWN then CONTRADICTED.
+        case("tokens_used_differing_twice_in_a_row", unmeasured, PASS + AGAIN, clock=[0.0, 0.0, 5.0, 10.0],
+             rollouts=[idle, idle_second], age=120, used={THREAD: 161, SECOND: 35}),
+        # A conversation whose turn has not ended is not compared (its tokens_used may lag): VERIFIED.
+        case("a_running_conversation_is_not_compared", unmeasured, PASS, rollouts=[clean], age=120,
+             used={THREAD: 1}),
+        # Nor one last written less than a minute ago: VERIFIED.
+        case("a_conversation_just_ended_is_not_compared", unmeasured, PASS, rollouts=[idle], age=10,
+             used={THREAD: 1}),
+        # Where MTOK failed here no rollout is read and nothing compared (EQUAL).
+        case("fail_here_compares_nothing", {"engine": ENGINE, "measured": {"mtok": ["fail", ENGINE]}}, PASS,
+             verdicts={"mtok": "fail"}, rollouts=[idle], age=120, used={THREAD: 1}),
     ]
 
 
@@ -116,6 +144,10 @@ WHY = {
     "two_failed_passes_in_a_row": "NTC-ua-check-kept",
     "an_unchanged_pass_keeps_nothing_more": "NTC-ua-check-kept",
     "one_clean_file_is_enough": "NTC-ua-check-kept",
+    "an_idle_conversation_matching_tokens_used_holds_up": "NTC6-ua-tokens-used",
+    "tokens_used_differing_twice_in_a_row": "NTC6-ua-tokens-used",
+    "a_running_conversation_is_not_compared": "NTC6-ua-tokens-used",
+    "a_conversation_just_ended_is_not_compared": "NTC6-ua-tokens-used",
 }
 
 
