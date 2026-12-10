@@ -23032,3 +23032,32 @@ The maintainer during the beta.3 live check (2026-12-10 14:23): the Welcome page
 * The tag file `tests/test_installer_page_fill.py` held each disc beside its title's first line (`assertBeside`, a
   tolerance the moved disc leaves in de at 1.0 and 1.25); it now holds the disc beside the whole point, every other
   assertion kept - amended under the new decision `welcomedisc` in `tests/tag_amendments.json` (also `maintainerword`).
+
+## Seat engask (2026-12-10)
+
+Decision 16 (the maintainer, 2026-12-10, `plans/v0627-rust/DECISIONS.md` "The maintainer's answers to the waiting list";
+a behaviour change from v0.6.26 for beta.5): while the Codex app runs, discovery asks it which engine it runs, so the
+watcher, the doctor, the live check, the Diagnostics card and the advanced Turn on dialog name the app's engine from
+the start, and seat engname's ~4.6-minute gap (the watcher taking the app's engine up only after `engine_moved` /
+`served_elsewhere`) goes.
+* One route, the existing `ask_app` of `discover_codex_exe`. The app is asked once for a whole discovery
+  (`app_engines`): where it answers - it runs, as one main - `ask_app` is set, and discovery reads that same answer, so
+  one process list serves the discovery as before (tag test_engine_moved TwoThatPassTests counts it). Rust:
+  `car_codex::compat::probes::discover_asking_app` (also says whether discovery asked, for the log line), called by
+  car-watcher `join/maker.rs` `discover` (watcher), `cliengine.rs` `discover` (doctor, status), car-codex
+  `compat::probes::discover` (live check; `ask_app_if_none` false, as before) and car-adv `codex/inuse.rs` `backend` (the
+  advanced edition's own discovery where no watcher told a Codex - "the one the watcher would find"). Python:
+  `config.answered_once`, used by `runtime/app.py` `App.backend`, `compat/probes.py` `discover`, advanced
+  `codex/inuse.py` `backend`.
+* As before: a closed app, an unreadable process list and an answer that fails (no single main) set nothing, and a named
+  engine (setting, argument, CODEX_AUTO_RESUME_CODEX_EXE) reads no process list at all; the app's engine that fails its
+  checks leaves the build in bin. New cost: one process list per discovery where none was read (the app closed, one
+  build passing); the app's engine, where it is not in bin, gets the engine checks every candidate gets. Nothing starts
+  the app or Codex. The "asked the app" log line is written where discovery used the answer (the app runs).
+* Also changed by it: with nothing in bin, the live check finds the engine a running app runs (v0.6.26: none); the
+  doctor and status of an app serving its signed package name that engine as the engine found, paired, with no
+  "which the watcher takes up" note. Tag tests amended under the new decision `engask` (tests/tag_amendments.json):
+  test_signed_engine EmptyBinTests (the reader) and test_doctor_engine_elsewhere AnotherOfficialEngineTests (two tests;
+  the entry's decision moves from "rust twins" to engask, its Rust-core skips unchanged).
+* Tests: car-codex `tests/engask_app_engine.rs` (5), `tests/test_engine_ask_app.py` (8), advanced
+  `test_advanced_inuse_asks_app.py` (2); each fails with the change reverse-applied.
