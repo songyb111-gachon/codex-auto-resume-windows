@@ -28,6 +28,9 @@ struct Starting {
     signals: AtomicU32,
     /// Whether a signal reached the stop event.
     received: Mutex<bool>,
+    /// None: the watcher in its first moments. Some("never"): its event never opens (every signal false); Some("raise"):
+    /// every signal raises.
+    refusing: Option<&'static str>,
 }
 
 impl Windows for Starting {
@@ -79,6 +82,17 @@ impl Host for Starting {
     }
     fn signal(&self, event: Event, _state_dir: &Path) -> Result<bool, Raised> {
         assert!(matches!(event, Event::Stop));
+        match self.refusing {
+            Some("never") => {
+                self.signals.fetch_add(1, Ordering::SeqCst);
+                return Ok(false);
+            }
+            Some(_) => {
+                self.signals.fetch_add(1, Ordering::SeqCst);
+                return Err(Raised::new("OSError", "the event could not be opened"));
+            }
+            None => {}
+        }
         // The first signal comes before the watcher made its event: nothing to open. Once made, a signal is received.
         if self.signals.fetch_add(1, Ordering::SeqCst) == 0 {
             return Ok(false);
@@ -151,9 +165,14 @@ fn scratch(name: &str) -> PathBuf {
     folder
 }
 
-#[test]
-fn a_stop_asked_before_the_watcher_made_its_stop_event_still_stops_it() {
-    let folder = scratch("stop-starting");
+struct Asked {
+    answer: Map,
+    signals: u32,
+    waited: f64,
+}
+
+fn stop(name: &str, refusing: Option<&'static str>) -> Asked {
+    let folder = scratch(name);
     let home = folder.join("home").to_string_lossy().into_owned();
     let no_env = |_: &str| None;
     let os = car_config::Os::here(false, Arc::new(Probe));
@@ -164,6 +183,7 @@ fn a_stop_asked_before_the_watcher_made_its_stop_event_still_stops_it() {
         clock: Mutex::new(0.0),
         signals: AtomicU32::new(0),
         received: Mutex::new(false),
+        refusing,
     });
     let control = Control::new(paths, host.clone(), Arc::new(Guarded::null()));
     let answer = control.stop_watcher();
@@ -171,6 +191,20 @@ fn a_stop_asked_before_the_watcher_made_its_stop_event_still_stops_it() {
     let Ok(Value::Object(answer)) = answer else {
         panic!("not an answer: {answer:?}");
     };
+    Asked {
+        answer,
+        signals: host.signals.load(Ordering::SeqCst),
+        waited: host.monotonic(),
+    }
+}
+
+#[test]
+fn a_stop_asked_before_the_watcher_made_its_stop_event_still_stops_it() {
+    let Asked {
+        answer,
+        signals,
+        waited,
+    } = stop("stop-starting", None);
     assert_eq!(
         answer.get("state"),
         Some(&Value::from("stopped")),
@@ -183,6 +217,33 @@ fn a_stop_asked_before_the_watcher_made_its_stop_event_still_stops_it() {
         "the stop reached the watcher's event"
     );
     // It is signalled again only until a signal lands, and the wait is a few of its own looks, not its whole time.
-    assert_eq!(host.signals.load(Ordering::SeqCst), 2);
-    assert!(host.monotonic() < 1.0, "{}", host.monotonic());
+    assert_eq!(signals, 2);
+    assert!(waited < 1.0, "{waited}");
+}
+
+#[test]
+fn a_watcher_whose_event_never_opens_is_still_finishing_after_the_whole_wait() {
+    // v0.6.26's answer stands where no signal ever lands: the wait runs its time, signalled false.
+    let Asked {
+        answer,
+        signals,
+        waited,
+    } = stop("stop-never", Some("never"));
+    assert_eq!(answer.get("state"), Some(&Value::from("still-finishing")));
+    assert_eq!(answer.get("signalled"), Some(&Value::Bool(false)));
+    assert!(waited >= 10.0, "{waited}");
+    assert!(
+        signals > 1,
+        "asked again while the mutex was held: {signals}"
+    );
+}
+
+#[test]
+fn a_signal_that_raised_is_not_asked_again() {
+    let Asked {
+        answer, signals, ..
+    } = stop("stop-raise", Some("raise"));
+    assert_eq!(answer.get("state"), Some(&Value::from("still-finishing")));
+    assert_eq!(answer.get("signalled"), Some(&Value::Bool(false)));
+    assert_eq!(signals, 1, "v0.6.26's one signal, as it was");
 }
