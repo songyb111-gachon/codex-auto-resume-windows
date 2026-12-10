@@ -23065,8 +23065,10 @@ Dev CI 48492305528 (dev c525481eb) was red on four real failures beside the pict
 
 * `test_privacy_bare_hosts` (5 of 7 lanes): `gui/HostApp.cs`'s comment named car-platform's Rust file by its name, and
   `gui/WindowReopen.cs` calls `HandOver.To` - both read as hosts under the `.rs` and `.to` endings. The comment now says
-  "car-platform's handover module"; `handover.to` joins CODE_NAMES (read in its file: the static class HandOver's method
-  To, with no other `HandOver.` chain in that file to make it a receiver). ALLOWED is unchanged. The two lanes that did
+  "car-platform's handover module". `HandOver.To` is code: the comment on `HandOverTo` in `gui/WindowReopen.cs` now
+  also names `HandOver.OpenOnce`, which the setup program's Finish goes through, so `HandOver` is a receiver in that
+  file by the scan's own rule. `tests/test_privacy_bare_hosts.py` is a tag file on the amendment list: CODE_NAMES and
+  ALLOWED are untouched (a first try that added `handover.to` to CODE_NAMES failed `test_tag_amendments`). The two lanes that did
   not report it are 3.14 and 3.15 standard: the test is dealt to part 3 there, and that part's interpreter was ended
   by make_release's SystemExit (below) before it reported anything. `test_feature_matrix` missed the same two lanes for
   the same reason.
