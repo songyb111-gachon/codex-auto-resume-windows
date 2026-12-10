@@ -725,7 +725,7 @@ impl World for App {
     fn sweep_set_aside(&mut self) -> Res<()> {
         let lines = std::cell::RefCell::new(Vec::new());
         let log = |line: &str| lines.borrow_mut().push(line.to_owned());
-        let swept = crate::setaside::sweep(&self.paths, Some(&log), &crate::setaside::ThisMachine);
+        let swept = crate::setaside::sweep_at_start(&self.paths, Some(&log));
         for line in lines.into_inner() {
             self.info(&line);
         }
@@ -982,81 +982,4 @@ impl App {
     }
 }
 
-impl App {
-    /// What a notice's route needs: the settings in force, the plug, the state folder and the card inbox.
-    fn route(&self) -> crate::notices::Route {
-        crate::notices::Route {
-            settings: Arc::clone(&self.shared_settings),
-            plug: Arc::clone(&self.plug),
-            state_dir: self.paths.state_dir.clone(),
-            events: Arc::clone(&self.events),
-        }
-    }
-
-    /// `_watcher_notice`'s queue and route.
-    fn watcher_notices(&self) -> Arc<crate::notices::WatcherNotices> {
-        Arc::clone(self.watcher_notices.get_or_init(|| {
-            let log = self.log.clone();
-            Arc::new(crate::notices::WatcherNotices::new(
-                self.route(),
-                Arc::new(move |line: &str| log.info(line)),
-            ))
-        }))
-    }
-
-    /// `_notifier(source)`'s announce (`App._deliver` included): read from the settings in force on every event, built
-    /// into one Notice and shown by exactly one route: the card where the host attached its stack and this PC's
-    /// presence probes allow it (`notices::Route::deliver`), else the toast.
-    fn announce(&self) -> crate::join::Announce {
-        let route = self.route();
-        Arc::new(
-            move |event: &str, detail: &Map, identity: &dyn Fn() -> Value| {
-                let values = route.values();
-                let fail = |class: &'static str| Failed::new(class, "");
-                if !car_policy::settings::notification_enabled(&values, event).map_err(fail)? {
-                    return Ok(false);
-                }
-                let identity = identity();
-                let field = |key: &str| match &values {
-                    Value::Object(map) => map.get(key).cloned().unwrap_or(Value::Null),
-                    _ => Value::Null,
-                };
-                let sound = event == car_policy::classify::vocab_gen::needsyou::EVENT
-                    && matches!(
-                        field(car_policy::classify::vocab_gen::needsyou::SOUND_FIELD),
-                        Value::Bool(true)
-                    );
-                let environ = |name: &str| std::env::var(name).ok();
-                let locale = car_words::interface::language(
-                    &environ,
-                    &car_platform::languages::preferred_ui_languages,
-                );
-                let clock = crate::notices::local_clock();
-                let speech = car_surface::speech::Speech::new(locale, clock.as_ref());
-                let stay = Value::Array(
-                    car_policy::settings::notice_kinds::chosen(&values)
-                        .into_iter()
-                        .map(Value::from)
-                        .collect(),
-                );
-                let built = car_surface::notifier::build(
-                    &speech,
-                    &Value::from(event),
-                    &Value::Object(detail.clone()),
-                    &identity,
-                    sound,
-                    car_surface::notifier::click_destination(&values, false),
-                    &stay,
-                )
-                .map_err(fail)?;
-                let Some(built) = built else {
-                    return Ok(false);
-                };
-                let notice = car_surface::notifier::with_open_codex(&built, false).map_err(fail)?;
-                let setting = crate::notices::card_setting(&values);
-                let shown = route.deliver(&notice, detail, true, &setting)?;
-                Ok(shown)
-            },
-        )
-    }
-}
+mod announce;

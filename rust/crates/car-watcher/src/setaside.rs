@@ -295,9 +295,83 @@ pub fn sweep_soon<M: Machine + Send + 'static>(
     .ok()
 }
 
+/// The watcher's start sweep looks again (v0.6.27-beta.6, seat setupfive; the beta.2 live acceptance's second round,
+/// note 1): where its one look at start left something set aside under the home, [`sweep_soon`] looks again after each
+/// of [`SWEEP_AFTER`]'s waits, as the Dashboard's bridge does. The watcher an install, an update or a Repair starts runs
+/// its first sweep while that installer still holds the install lock, so the gate is closed, and the copy the installer
+/// could not delete a moment before (a program file still held as it tried) stayed until the next installer run or the
+/// next Dashboard: a Repair with "Open the Dashboard" unticked left `app.old-<stamp>` about 7 minutes, until the uninstall
+/// after it. Nothing set aside: no thread. Nothing is ever ended to free a copy; one still in use waits for a later look.
+pub fn look_again<M: Machine + Send + 'static>(
+    paths: Paths,
+    machine: M,
+    wait: impl Fn(f64) + Send + 'static,
+) -> Option<std::thread::JoinHandle<()>> {
+    if candidates(&paths.home).is_empty() {
+        return None;
+    }
+    sweep_soon(paths, machine, wait)
+}
+
+/// The watcher's sweep as it starts (`sweep_set_aside`): [`sweep`] on this PC, then, where that one look left anything,
+/// [`look_again`] on a thread of its own (v0.6.27-beta.6, seat setupfive). The sweep's answer is the first look's.
+pub fn sweep_at_start(paths: &Paths, log: Option<&dyn Fn(&str)>) -> Py<(i64, i64)> {
+    let swept = sweep(paths, log, &ThisMachine);
+    if swept.is_ok() {
+        let _ = look_again(paths.clone(), ThisMachine, |seconds| {
+            std::thread::sleep(std::time::Duration::from_secs_f64(seconds))
+        });
+    }
+    swept
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An install that holds its lock for the first `closed` looks, and has ended after them.
+    struct Ending(std::sync::Arc<std::sync::atomic::AtomicUsize>, usize);
+
+    impl Machine for Ending {
+        fn installing(&self) -> Option<bool> {
+            let looked = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Some(looked < self.1)
+        }
+        fn running(&self) -> Option<Vec<String>> {
+            Some(Vec::new())
+        }
+    }
+
+    /// Seat setupfive: the watcher's start sweep ran while the Repair's installer held its lock and left `app.old-<stamp>`;
+    /// it looks again, and takes the copy once the installer has ended - with no thread where nothing was set aside.
+    #[test]
+    fn the_watchers_sweep_looks_again_once_the_installer_that_started_it_has_ended() {
+        let (home, paths) = owned_home("again");
+        assert!(
+            look_again(paths.clone(), Gate(Some(false)), |_| {}).is_none(),
+            "a thread with nothing set aside"
+        );
+        let old = home.join("app.old-20261208223737");
+        std::fs::create_dir_all(old.join("bin")).unwrap();
+        std::fs::write(old.join("bin").join("codex-auto-resume.exe"), b"old core").unwrap();
+        let looks = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let waited = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let kept = std::sync::Arc::clone(&waited);
+        look_again(
+            paths,
+            Ending(std::sync::Arc::clone(&looks), 2),
+            move |delay| kept.lock().unwrap().push(delay),
+        )
+        .expect("a look again where something is set aside")
+        .join()
+        .unwrap();
+        assert!(
+            !old.exists(),
+            "the copy stayed once the installer had ended"
+        );
+        assert_eq!(*waited.lock().unwrap(), SWEEP_AFTER[..3].to_vec());
+        let _ = std::fs::remove_dir_all(&home);
+    }
 
     struct Gate(Option<bool>);
 

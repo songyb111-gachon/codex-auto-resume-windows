@@ -202,7 +202,7 @@ namespace CodexAutoResumeSetup
                                "with (its SHA-256 differs). The file is damaged - download it again.";
 
         // The window: the archive checked as above, then SetupWindow asks what Install.cmd would ask and runs
-        // InstallFrom with the answers, which are Install.cmd's own switches and -Silent.
+        // InstallFrom with the answers, which are Install.cmd's own switches and -Silent - kept in the setup log (Logged).
         static int Windowed(string[] arguments)
         {
             byte[] archive = Carried.Read();
@@ -213,8 +213,22 @@ namespace CodexAutoResumeSetup
             return SetupWindow.Run(archive, arguments, delegate(IList<string> switches, Action<string> heard,
                                                                 Action<double> unpacked)
             {
-                return InstallFrom(archive, switches, heard, unpacked);
+                return Logged(archive, switches, heard, unpacked);
             });
+        }
+
+        // v0.6.27-beta.6 (the beta.2 live acceptance's second round, note 2): the window's run - an installation, a Repair,
+        // an uninstall - is kept in %TEMP%\CodexAutoResume-Setup.log as the setup program's handover keeps its own
+        // (rust/crates/car-bin SETUP_LOG), where until then its log lived only on the window's pages. A console run
+        // (-Silent) passes every byte to its caller, who keeps it, and leaves the temporary folder as it found it.
+        static int Logged(byte[] archive, IList<string> switches, Action<string> heard, Action<double> unpacked)
+        {
+            using (SetupLog log = SetupLog.Fresh())
+            {
+                int code = InstallFrom(archive, switches, log.Keeping(heard), unpacked);
+                log.Ended(code);
+                return code;
+            }
         }
 
         // What Started does with the archive, for the window: a fresh folder, the archive unpacked into it - its
@@ -772,6 +786,104 @@ namespace CodexAutoResumeSetup
     // A full path as the \\?\ name Windows reads without the 260-character limit that .NET Framework's file
     // functions and CreateDirectory keep for an ordinary one. The path it is given is already full and normalized
     // (GetTempPath, then GetFullPath), which is what such a name has to be: Windows takes it as it is.
+    // The setup window's log (v0.6.27-beta.6): %TEMP%\CodexAutoResume-Setup.log, made new for each run, as the setup
+    // program's handover makes it (rust/crates/car-bin SETUP_LOG). Each line the window hears but the installer's counts,
+    // which only move its bar (InstallerProgress.IsProgress), as they arrive; then the code it ended with. Where the file
+    // cannot be made or written, the run goes on without it.
+    internal sealed class SetupLog : IDisposable
+    {
+        internal const string Name = "CodexAutoResume-Setup.log";
+        readonly object gate = new object();
+        StreamWriter writer;
+
+        SetupLog(StreamWriter writer)
+        {
+            this.writer = writer;
+        }
+
+        internal static SetupLog Fresh()
+        {
+            StreamWriter writer = null;
+            try
+            {
+                FileStream file = new FileStream(LongName.Of(Path.Combine(Path.GetTempPath(), Name)), FileMode.Create,
+                                                 FileAccess.Write, FileShare.Read | FileShare.Delete);
+                writer = new StreamWriter(file, new UTF8Encoding(false));
+                // A window closed or ended in the middle leaves every line it heard.
+                writer.AutoFlush = true;
+            }
+            catch (Exception)
+            {
+                writer = null;
+            }
+            return new SetupLog(writer);
+        }
+
+        // `heard`, and each line kept here after the window has it.
+        internal Action<string> Keeping(Action<string> heard)
+        {
+            return delegate(string line)
+            {
+                heard(line);
+                Keep(line);
+            };
+        }
+
+        internal void Keep(string line)
+        {
+            if (line == null || CodexAutoResume.InstallerProgress.IsProgress(line))
+            {
+                return;
+            }
+            lock (gate)
+            {
+                if (writer == null)
+                {
+                    return;
+                }
+                try
+                {
+                    writer.Write(line + "\r\n");
+                }
+                catch (Exception)
+                {
+                    Close();
+                }
+            }
+        }
+
+        // The last line: the code, or that the window stopped waiting for an installer still running.
+        internal void Ended(int code)
+        {
+            Keep(code == CodexAutoResume.InstallerFlow.StillRunning
+                 ? "The installer was still running when the window stopped waiting for it."
+                 : "The installer ended with code " + code.ToString(CultureInfo.InvariantCulture) + ".");
+        }
+
+        void Close()
+        {
+            try
+            {
+                if (writer != null)
+                {
+                    writer.Dispose();
+                }
+            }
+            catch (Exception)
+            {
+            }
+            writer = null;
+        }
+
+        public void Dispose()
+        {
+            lock (gate)
+            {
+                Close();
+            }
+        }
+    }
+
     internal static class LongName
     {
         public static string Of(string path)

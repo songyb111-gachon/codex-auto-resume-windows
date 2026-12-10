@@ -350,9 +350,12 @@ namespace CodexAutoResume
                          : answer == "running" ? InstallerFlow.StillRunning
                          : answer == "incomplete" ? InstallerFlow.NotStarted : HeardCode == 0 ? 1 : HeardCode;
                 }, null, Font);
+            ownInstall = window;
             window.ShowDialog(this);
             updatingHere = false;
             UpdatingPage = null;
+            // Decision 15: another update asked this window to close while the finished page stood - it has closed for it.
+            if (AnsweredAfterOwn()) return;
             // v0.6.26: handed over to the release's own setup program, which opens the new version's Dashboard as it ends:
             // this one, the old version's, closes as after an update. One that did not finish ended the window on its code, with
             // the log (HandoverCode), and the card stays as it was.

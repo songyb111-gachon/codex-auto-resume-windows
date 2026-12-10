@@ -57,6 +57,8 @@ pub const LOOK_BACK: i64 = 256 * 1024;
 pub const KEEP_DAYS: i64 = 90;
 pub const TOKEN_BYTES: &[u8] = b"\"token_count\"";
 pub const TURN_BYTES: &[u8] = b"\"task_started\"";
+/// A turn's end, read for the runtime check only (beta.6, seat ntc): core's own word for it (`rollout::scan`).
+pub const ENDED_BYTES: &[u8] = b"\"task_complete\"";
 /// The four kinds kept, in the order a day holds them.
 pub const KINDS: [&str; 4] = [
     "input_tokens",
@@ -96,11 +98,19 @@ pub const CHECK_KEYS: [&str; 5] = [
 /// pass read of one file - its token count events with a `total_token_usage` object, whether every one of them holds
 /// [`CHECK_KEYS`] as whole numbers, and whether `total_tokens` never went down from one to the next. Read beside the
 /// numbers, never instead of them: nothing the reader keeps or answers changes.
+///
+/// v0.6.27 beta.6 (seat ntc; NARROW-TRY-DESIGN 2.6 "for an idle conversation the last total equal to its
+/// `tokens_used`"): beside them the last `total_tokens` read (`last`), whether the turn ended after it in the bytes read
+/// (`ended`: a `task_complete` after the last count and no `task_started` since), and what the pass found comparing that
+/// total with Codex's own `threads.tokens_used` (`used_matches`, [`Check::compare_used`]; None where it was not compared).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Check {
     pub events: i64,
     pub keyed: bool,
     pub monotone: bool,
+    pub last: Option<i64>,
+    pub ended: bool,
+    pub used_matches: Option<bool>,
 }
 
 impl Check {
@@ -109,11 +119,29 @@ impl Check {
         events: 0,
         keyed: true,
         monotone: true,
+        last: None,
+        ended: false,
+        used_matches: None,
     };
 
-    /// Whether the bytes read hold up as MTOK's PASS asks: at least one count, every one keyed, totals never down.
+    /// Whether the bytes read hold up as MTOK's PASS asks: at least one count, every one keyed, totals never down - and
+    /// (beta.6) where the last total was compared with `tokens_used`, the two equal.
     pub fn clean(&self) -> bool {
-        self.events > 0 && self.keyed && self.monotone
+        self.events > 0 && self.keyed && self.monotone && self.used_matches != Some(false)
+    }
+
+    /// Whether the conversation was idle where the bytes read end: a total read, and its turn ended after it. Only then is
+    /// the total compared with `tokens_used` (a running turn's count may be ahead of what Codex has stored).
+    pub fn idle(&self) -> bool {
+        self.ended && self.last.is_some()
+    }
+
+    /// The last total compared with Codex's own `threads.tokens_used` as MTOK compares them (`tokens_used_matches`: the
+    /// stored count equal to the last `total_tokens`); a count that cannot be read (`None`) compares nothing.
+    pub fn compare_used(&mut self, used: Option<i64>) {
+        if let (Some(used), Some(last)) = (used, self.last) {
+            self.used_matches = Some(used == last);
+        }
     }
 
     /// One token count event's `info` seen.
@@ -122,6 +150,7 @@ impl Check {
             return;
         };
         self.events += 1;
+        self.ended = false;
         self.keyed = self.keyed
             && CHECK_KEYS
                 .iter()
@@ -133,8 +162,24 @@ impl Check {
                 self.monotone = false;
             }
             *last = Some(total);
+            self.last = Some(total);
         }
     }
+}
+
+/// Whether `line` is a turn's end (`event_msg` `task_complete`) - for the runtime check only (beta.6, seat ntc).
+fn turn_ended(line: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(line) else {
+        return false;
+    };
+    let Ok(Value::Object(event)) = car_machine::compat::loads(text) else {
+        return false;
+    };
+    event
+        .get("type")
+        .is_some_and(|kind| pyval::is(kind, "event_msg"))
+        && matches!(event.get("payload"), Some(Value::Object(payload))
+            if payload.get("type").is_some_and(|kind| pyval::is(kind, "task_complete")))
 }
 
 /// What one pass read of one file: the numbers by local day - `(day, [input, cached, output, reasoning, turns])` in
@@ -528,6 +573,17 @@ pub fn read(
     let mut days: Vec<(String, [i64; 5])> = Vec::new();
     let (mut check, mut last_total) = (Check::NONE, None);
     for line in chunk[..end].split(|byte| *byte == b'\n') {
+        if line.len() <= LINE_BYTES
+            && !contains(line, TOKEN_BYTES)
+            && !contains(line, TURN_BYTES)
+            && contains(line, ENDED_BYTES)
+        {
+            // beta.6 (seat ntc): a turn's end, seen by the check alone; nothing the reader keeps changes.
+            if turn_ended(line) {
+                check.ended = true;
+            }
+            continue;
+        }
         if line.len() > LINE_BYTES || (!contains(line, TOKEN_BYTES) && !contains(line, TURN_BYTES))
         {
             continue;
@@ -538,6 +594,7 @@ pub fn read(
         let day = local_day(local, at)?;
         if kind == "task_started" {
             day_entry(&mut days, &day)[4] += 1;
+            check.ended = false;
             continue;
         }
         let Some(info) = info_of(&payload) else {

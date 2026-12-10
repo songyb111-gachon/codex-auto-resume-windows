@@ -705,6 +705,7 @@
   "installer.options.plugin": "每次安装都会将插件（含其面板和技能）添加到 Codex。",
   "installer.options.advanced": "高级功能",
   "installer.options.advanced_help": "仪表板中的页面和技能，所有功能起初都是关闭的",
+  "installer.options.advanced_help_kept": "仪表板中的页面和技能，所有功能都按你留下的设置恢复",
   "installer.options.dashboard": "仪表板",
   "installer.options.dashboard_help": "状态、待处理的恢复、历史记录和设置",
   "installer.options.installed": "将安装的内容",

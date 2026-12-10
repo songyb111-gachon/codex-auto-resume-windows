@@ -696,9 +696,13 @@ namespace CodexAutoResume
                       words.Say("installer.options.dashboard_help", "Status, pending recoveries, history and settings"));
             Installed(words.Say("installer.options.plugin_name", "Codex plugin"),
                       words.Say("installer.options.plugin_help", "A panel and a skill inside Codex"));
+            // v0.6.27-beta.6 (the beta.2 live acceptance's second round, note 4): over data an advanced installation kept,
+            // its choices come back (InstallerFlow.ChoicesComeBack), so "each feature starts off" would not be true.
             if (flow.Edition == InstallerFlow.Advanced)
                 Installed(words.Say("installer.options.advanced", "Advanced features"),
-                          words.Say("installer.options.advanced_help", "A Dashboard page and a skill; each feature starts off"));
+                          flow.ChoicesComeBack
+                          ? words.Say("installer.options.advanced_help_kept", "A Dashboard page and a skill; each feature comes back as you left it")
+                          : words.Say("installer.options.advanced_help", "A Dashboard page and a skill; each feature starts off"));
             Row(Words(words.Say("installer.options.no_admin", "No administrator rights are needed"), null, Palette.Secondary), 8);
         }
 

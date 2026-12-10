@@ -705,6 +705,7 @@
   "installer.options.plugin": "Wtyczka — jej panel i umiejętność — jest dodawana do Codex przy każdej instalacji.",
   "installer.options.advanced": "Funkcje zaawansowane",
   "installer.options.advanced_help": "Strona Dashboardu i umiejętność; wszystko startuje wyłączone",
+  "installer.options.advanced_help_kept": "Strona Dashboardu i umiejętność; wszystko wraca tak, jak zostało pozostawione",
   "installer.options.dashboard": "Dashboard",
   "installer.options.dashboard_help": "Stan, oczekujące odzyskiwania, historia i ustawienia",
   "installer.options.installed": "Co zostanie zainstalowane",

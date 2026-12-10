@@ -113,10 +113,26 @@ pub fn await_watcher(
 
 /// `await_stopped(probe, timeout=..., interval=...)`: wait, by the clock, for a signalled watcher to let go.
 pub fn await_stopped(control: &Control, timeout: f64, interval: f64) -> Map {
+    await_stopped_with(control, timeout, interval, &mut |_| {})
+}
+
+/// [`await_stopped`], with `again(running)` asked after each wait, before the next look (`running`: what the look
+/// before the wait said).
+fn await_stopped_with(
+    control: &Control,
+    timeout: f64,
+    interval: f64,
+    again: &mut dyn FnMut(Option<bool>),
+) -> Map {
     let host = &*control.host;
     let deadline = host.monotonic() + timeout;
+    let mut looked = None;
     loop {
+        if let Some(running) = looked {
+            again(running);
+        }
         let answer = control.watcher_running();
+        looked = Some(answer);
         if answer == Some(false) {
             return object(vec![
                 ("stopped", Value::Bool(true)),
@@ -306,11 +322,30 @@ impl Control {
                 ("reason", Value::from("not-running")),
             ])));
         }
-        let signalled = self
-            .host
-            .signal(Event::Stop, &self.state_dir())
-            .unwrap_or(false);
-        let mut result = await_stopped(self, WATCHER_STOP_TIMEOUT, WATCHER_STOP_INTERVAL);
+        // Signalled once, as v0.6.26 does - and again before each look while the mutex is held and no signal has found
+        // the watcher's event (seat auditbugs, REVRACE inherited 3): a watcher in its first moments holds the mutex before
+        // it makes its stop event, and a stop asked then found nothing to open, so the wait ran its whole time and said
+        // "still-finishing" while the watcher ran on. Each signal opens the event and creates none, so no stop is left
+        // lying for a later watcher; the asking stops at the first that lands, and after a signal that raised (one
+        // asked again would raise again).
+        let signal = || self.host.signal(Event::Stop, &self.state_dir());
+        let first = signal();
+        let mut signalled = matches!(first, Ok(true));
+        let mut asking = matches!(first, Ok(false));
+        let mut again = |running: Option<bool>| {
+            if asking && !signalled && running == Some(true) {
+                match signal() {
+                    Ok(landed) => signalled = landed,
+                    Err(_) => asking = false,
+                }
+            }
+        };
+        let mut result = await_stopped_with(
+            self,
+            WATCHER_STOP_TIMEOUT,
+            WATCHER_STOP_INTERVAL,
+            &mut again,
+        );
         result.insert(Str::from("signalled"), Value::Bool(signalled));
         Ok(Value::Object(result))
     }

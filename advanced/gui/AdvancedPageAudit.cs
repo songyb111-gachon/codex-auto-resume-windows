@@ -1687,6 +1687,8 @@ namespace CodexAutoResume
             look["cards"] = cards;
             // v0.6.27 beta.2 (#70): Diagnostics' goal-tries card - its title and lines - or null with none shown.
             look["goal_tries"] = GoalTriesLook();
+            // v0.6.27 beta.6: Diagnostics' card of what this PC proved of each narrowed feature, or null with none shown.
+            look["local_proof"] = LocalProofLook();
             var buttons = new Dictionary<string, object>();
             if (advancedOn != null)
             {

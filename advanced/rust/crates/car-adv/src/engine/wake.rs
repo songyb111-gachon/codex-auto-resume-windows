@@ -411,15 +411,23 @@ impl WakeForReset {
         }
         let looking = self.clone();
         let target: Box<dyn FnOnce() + Send> = Box::new(move || {
-            // A look that raised ends the thread where it stood, as the reference's uncaught raise does. A look that
-            // panicked ends it too, and lets go of the watch so the next tick starts one again (D15-PANIC-PLAN 3.2):
-            // the timer it holds is still set, moved or cancelled at every tick.
+            // A look that raised ends the thread where it stood, as the reference's uncaught raise does, and so does one
+            // that panicked; either lets go of the watch, so the next tick starts one again (D15-PANIC-PLAN 3.2 for the
+            // panic; seat auditbugs, REVRACE inherited 2, for the raise - v0.6.26's `_loop` had no `finally`, so a
+            // cancel Windows refused left `watching` set and no watch ran again until the watcher restarted). The timer
+            // it holds is still set, moved or cancelled at every tick.
             let looked = catch(|| {
-                while matches!(looking.look(), Ok(true)) {
-                    std::thread::sleep(std::time::Duration::from_secs_f64(WATCH_EVERY));
+                loop {
+                    match looking.look() {
+                        Ok(true) => {
+                            std::thread::sleep(std::time::Duration::from_secs_f64(WATCH_EVERY));
+                        }
+                        Ok(false) => return true,
+                        Err(_) => return false,
+                    }
                 }
             });
-            if looked.is_err() {
+            if !matches!(looked, Ok(true)) {
                 lock(&looking.inner.watch).watching = false;
             }
         });

@@ -93,7 +93,9 @@ fn a_read_tells_what_mtoks_automatic_half_would_see() {
         tokens::Check {
             events: 2,
             keyed: true,
-            monotone: true
+            monotone: true,
+            last: Some(14),
+            ..tokens::Check::NONE
         }
     );
     assert!(clean.clean());
@@ -176,11 +178,13 @@ fn a_pass_comes_to_verified_unknown_then_contradicted() {
         events: 2,
         keyed: true,
         monotone: true,
+        ..tokens::Check::NONE
     };
     let bad = tokens::Check {
         events: 1,
         keyed: false,
         monotone: true,
+        ..tokens::Check::NONE
     };
     // No file held a count: nothing kept (a turn still running, only task_started lines).
     assert_eq!(pass_outcome(&[], None), Outcome::Void);
@@ -257,11 +261,13 @@ fn two_failed_passes_narrow_one_engine_and_a_clean_one_widens_it_again() {
         events: 3,
         keyed: true,
         monotone: false,
+        ..tokens::Check::NONE
     }];
     let clean = [tokens::Check {
         events: 1,
         keyed: true,
         monotone: true,
+        ..tokens::Check::NONE
     }];
     let pass = |engine: &str, checks: &[tokens::Check], at: f64| {
         let record = proof.record(ROUTE, engine, at);

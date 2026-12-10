@@ -23187,3 +23187,508 @@ Dev CI 48492305528 (dev c525481eb) was red on four real failures beside the pict
   process (standard part 3 on 3.14/3.15, `test_rustdiff_private_temp` on 3.13/advanced part 5). Follow-up, not done
   here: a workflow step that fetches the runtime into `build/cache` before the tests, so the guard can hold in every
   test run, and then the guard again.
+
+## Seat setupfive (2026-12-11)
+
+The five small setup/uninstall findings of the beta.2 live acceptance's second round (DEFERRED.md 0-3), each checked
+against dev 2b5160de1 first.
+
+1. **Uninstall step list stood on "Unpacking the files"** - already fixed by seat setupsmall (43eccb34d,
+   InstallerProgress.Advance's After branch). Proven: tests/test_installer_codex_wait.py StepListTests pass, and 2 of its
+   4 tests fail with that branch reverted to `return false`. No change.
+2. **"each feature starts off" on a reinstall over kept advanced choices** - fixed (e02231221): InstallerFlow.
+   AdvancedChoicesLeftAt reads install.ps1's own rule (config\advanced plus config\edition-left.txt = `advanced`, K2),
+   SetupWindow.FlowFor sets it, the Options page says installer.options.advanced_help_kept ("each feature comes back as
+   you left it") in all 22 catalogs. Decision key `setupfive` in tests/tag_amendments.json (bridge strings golden).
+3. **No %TEMP%\CodexAutoResume-Setup.log from the Setup window** - the route was the C# Setup window (build/setup/
+   Setup.cs InstallFrom: install, Repair and uninstall alike); only the Rust handover (car-bin run_handed) wrote it.
+   Fixed (e1bb3fc5f): Setup.cs Logged/SetupLog, the same name, a fresh file each run, progress counts left out, the code
+   last. The -Silent console route is unchanged on purpose: its caller gets every byte, and the tag's tests/test_setup.py
+   holds that it leaves %TEMP% empty.
+4. **app.old-<stamp> about 7 minutes after Repair** - cause: install.ps1 deleted the moved-aside tree right after the copy
+   while bin\codex-auto-resume.exe was still held, and no later sweep ran: the watcher the Repair started swept while the
+   installer still held the install lock (gate closed, one look only), and "Open the Dashboard" was unticked, so no
+   bridge sweep_soon. Nothing held it later (0 holders). Fixed (2f3e5c2e9): car-watcher setaside::look_again runs the
+   bridge's sweep_soon (3 s .. 10 min) from the watcher's start sweep where its look left something. Nothing is killed.
+5. **"Open the Dashboard" ticked by default** - v0.6.26 ticked it too (gui/InstallerFlow.cs `OpenDashboard = true` since
+   11a28a9c4, v0.6.16's installer window). Kept as designed; no change.
+
+Pictures stale: test_install_motion (docs/images/install-motion.png, install-en/install-ko inputs moved).
+## Seat smallbeh (2026-12-11)
+
+Four small behaviour items of DEFERRED.md 0-3 (beta.6's "small behaviour problems").
+
+* **Start with Codex starts four MCP instances at once (four WMI starts) - kept, v0.6.26's.** Codex starts the plugin's MCP
+  server four or five times within a second (each a process of its own); each asks the watcher's mutex before it starts
+  one, as v0.6.26's `_start_for_codex` does, so every instance that asks before the first started watcher holds its mutex
+  starts one through WMI and the mutex ends the extra ones (beta.2 V20: four starts, one host; beta.3 V20: one start, four
+  "already running"). Nothing Rust added; written in plans/v0627-rust/AUDIT-v0628.md with a later version's option (a
+  start lock).
+* **`config\codex-layout.json` keeps an old app version - kept, v0.6.26's.** The file is written at a look of the app's
+  processes, and the watcher looks only where a record is checked (`Backend.app_identity`), in v0.6.26 and in the port
+  alike; after an app update with nothing waiting the file keeps the old version until the next look rewrites it.
+  `rust/crates/car-codex/tests/smallbeh_layout_rewrite.rs` holds that (a scratch home: no look, no write; the first look
+  writes the new version). AUDIT-v0628.md has it.
+* **The advanced program built in a source tree finds the tree (car-adv `product::project_root_of`).** A program under
+  `<tree>\rust\target\...` or `<tree>\advanced\rust\target\...`, `<tree>` holding `.codex-plugin\plugin.json` and
+  `src\codex_auto_resume`, answers `<tree>` as its project root (v0.6.26's `config.PROJECT_ROOT` was the tree there), read
+  from the program's path as started, never resolved (the `target` folders may be links). `package_src` looks for the
+  advanced package in `<root>\src` (an installation) or, where that has none, `<root>\advanced\src`; the plug's look and
+  the catalogs (`locales`) use it. An installation (`app\bin\<exe>`) and any other path answer the folder above `bin` as
+  before. So the m2b-try run from `advanced\rust\target\release` loads the advanced plug (beta.2 finding 2 (b): "unknown
+  command" for `measure` without a junction) and its record's `product_version` is the tree's version, not "unknown".
+  Core's own root (car-bin `project_root_of`) is unchanged: in a source tree core still reads `target`.
+* **`product_version` "unknown" on installations too (car-adv `codex/kept.rs` `live`, `codex/account.rs`
+  `Live::for_capability`).** Both read the manifest of the program's own folder (`app\bin`), which has none, so the
+  usage meter's, the account cards', the account switch's and the automatic check's Backend carried "unknown" (the
+  automatic check's records with it, and the version these sessions give Codex).
+  v0.6.26 read `config.version()`, the installation's manifest. Both now call `product::version()`.
+  `product::source_tree_tests` (3 tests) fail with either change reverted.
+* The m2b-try checklist (plans/v0627-m2btry-live-checklist.md) names the Rust bridge as it is: `codex-auto-resume.exe
+  bridge --home <home> serve`, and no junction from beta.6 on. car-measure's `bridge.ps1` has `m2b-try` in `CarIds` and a
+  Rust boot (`Invoke-CarBridge -Rust`, implied for m2b-try; `-Rust` on Invoke-CarMeasure and Set-CarMeasureVerdict).
+## Seat dec15 (2026-12-11)
+
+Decision 15 (DECISIONS.md "The maintainer's answers to the waiting list", 2026-12-10): the four items deferred in the
+Python days, re-checked on the Rust port with stand-ins and scratch homes (never the real Codex).
+
+1. **Why a second Codex server starts - stays (explained, held by a test).** Measured 2026-10-04 on Codex app 26.930:
+   the app runs `exec-server --remote <cloud environments>` beside `app-server`, both from the same engine file; from
+   26.1117 (#67) the app-server runs under one of the app's own helpers. The exec-server holds none of Codex's
+   databases. car-codex `pairing::desktop_pair` (src/pairing.rs, the `servers.len() > 1` branch) pairs with the one
+   Restart Manager names as the holder of the home's newest state/queue database and fails closed
+   (`desktop_server_missing_or_ambiguous`) where none can be told apart; car-engine `freshness.rs` says that wait as
+   `app_server_unmatched` - v0.6.26's `codex/pairing.py` and `engine/freshness.py` alike (diffs_codex_appserver_pairing
+   holds the layouts byte for byte). `rust/crates/car-codex/tests/dec15_second_server.rs`: the 26.930 layout, the
+   order reversed, no holder / both holding, and #67's grandchild. Nothing to change.
+2. **parse_usage at 100 % while credits remain - needs a measurement.** v0.6.26 `codex/usage.py` and car-codex
+   `usage.rs` (`parse_usage`, the `blocked` branch) read the same allowlist: any exposed window at 100 % answers
+   `available: false` (`one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed`), and neither reads the
+   snapshot's `credits` object nor the reply's `ordinaryUsageAllowed` (diffs_codex_pure holds them equal). A reply with
+   the 5-hour window at 100 %, `credits {hasCredits: true}` and `ordinaryUsageAllowed: true` reads unavailable on both, so
+   a recovery waits `usage_unavailable` until the reset (car-engine dispatch.rs / freshness.rs). Codex's schema
+   (0.159.0-alpha.12.1, plans/v0614-additions/design-reset-actions.md:55) says clients must not infer recovery from
+   percentages, but the one live record of that field (MR, docs/evidence/live/measurement-mr.json) read
+   `ordinary_usage_allowed: false` right after a consume after which messages ran - so no field is known yet to say
+   "credits still allow work". Not changed: the measurement first (the original note said "measure before changing").
+3. **The setup window's sign-in DPI - fixed (3c6ee13b5).** build/setup/SetupWindow.cs drew the window at
+   GetDpiForSystem's scale on every monitor (per-monitor v2 manifest: Windows never stretches it). It now adopts the
+   scale of the monitor under the pointer as gui/SettingsRemove.cs `Look` does (`SetupWindow.AdoptScale`, the stand-in
+   `SettingsForm.AdoptDisplayScale` / `ScaleOfMonitor` / `AtDisplayScale`, FontFactor = monitor / sign-in); a picture's
+   window takes the primary screen's. `tests/test_setup_monitor_scale.py` builds the setup program and lays the window out
+   at 100/150/200 % handed in (never the screen): the scale and the font follow the monitor, 600 logical px, every page
+   inside its card; 3 failures with the fix reverted. `InstallerWindow.WorkHeight` still reads the primary screen's
+   work area (the window is shared with the Dashboard): left as it is.
+4. **The pick's finished page and the next update's 30 seconds - fixed (7ce144703).** `updatingHere` stayed set until
+   the finished page was closed, so the next update's request was not answered: install.ps1 `Close-OwnedDashboard`
+   waited AnswerSeconds 10, its CloseMainWindow fallback is not taken while the modal page stands, CloseSeconds 20, then
+   "A Dashboard window could not be closed". gui/WindowReopen.cs `CloseForUpdate` now closes the finished page of a run
+   that has ended (`OwnRunEnded`: not running, a code) and, once `InstallUpdate` / `InstallPick` has returned, answers as
+   any window does (`AnsweredAfterOwn`: reopen record and its own close, nothing opened by itself; unsaved changes kept
+   and said). A request while its own install runs is still declined. `tests/test_update_after_own_finish.py` (compiled
+   window, reflection, nothing shown): 6 failures/errors with the fix reverted.
+
+Both fixes change C# that v0.6.26 and the Rust port share; logged in plans/v0627-rust/AUDIT-v0628.md as intended
+differences. They are window sources: every picture's render input moves (`test_screenshots`, the install motion), as
+beta.6's version bump moves it anyway.
+## Seat localproof (2026-12-11)
+
+DEFERRED.md 0-3 "진단 화면의 기능별 `local_proof` 줄 + 내보내기 수" (NARROW-TRY-DESIGN section 3: "Diagnostics: one
+`local_proof` row per capability; the export carries the counts"). The store (`engine/localproof.rs`, seat nu2) and the
+statement's `local` field were there; nothing showed the counts on Diagnostics or put them in the export. The live checks
+KG/SP/PQ/UA (DEFERRED 0-3) read these rows.
+
+* `engine/localproof_diag.rs` (new; `localproof.rs`, `arming.rs` and `surfaces.rs` are on the I15 long-files list and may
+  only shrink): `diagnostics_field(engine, table, proofs, offered)` (pure): `{"engine", "readable",
+  "capabilities": [{"capability", "route", "measurement", "standing", "wide", "because", "verified", "contradicted",
+  "unknown", "last", "last_at"}]}`, one entry per capability in ROUTES' order, counts of the engine in force only. None
+  where the file is readable and holds no record on any engine (an installation that never took a narrowed route keeps
+  v0.6.26's status and export key for key); unreadable: `readable` false and no entries. A capability the registry does
+  not offer has no entry (Diagnostics never names a hidden one). goal_continuation's Goal channel keeps its tries in
+  `goaltries.json` (its own card, seat goaldiag), so it has an entry only if localproof.json ever holds a record of it on
+  the engine in force (none is written today). Every other capability has an entry whether or not used on this engine:
+  zero counts and `last` null are "none yet".
+* `Arming::local_proof_view()` in `arming_localproof.rs`, a child module of `arming.rs` (with `keeps_local_proof`, moved there
+  from under `measured`'s doc comment) - reads `Edges::local_proofs`, and past an empty readable file the view and the
+  table as `verdict` reads them. `localproof_diag::beta_rows` gives `goal_tries` then `local_proof`; `surfaces::status` and
+  `surfaces::diagnostics` each extend with it in place of goaldiag's own `goal_tries` insert, so the export and the window
+  carry the same map (in the export `compat_data` now comes after them). Every reference world keeps no evidence (`local_proofs` None): no diff moves.
+* advanced/gui/AdvancedLocalProof.cs (new, in advanced/gui/window.sources): from each snapshot's
+  `status.advanced.local_proof`, a card across Diagnostics' grid under the compatibility card and the Goal tries card
+  (row 3; the Goal tries card keeps row 2): the title once, one line per feature - its Advanced-page name
+  (`name.<capability>`), then the Goal tries row's counts in the same result words (`page.diagnostics.goal_tries.last.*`
+  reused: verified -> worked, contradicted -> did not work, unknown) and `ClockTime`, every value `Mirror.Embed`ded - or
+  "{feature}: none yet"; the unreadable record's one line; no card and no heading while the status carries none. Joined
+  as AdvancedGoalTries.cs is (`LocalProofApplied` in SnapshotApplied, `DiagnosticsGrid()`), so gui/ gains nothing and the
+  standard build is unchanged. `Look()` reports `local_proof`. Rows show counts and the last result only; whether a
+  wider route is open (`wide`, `because`) is in the export for the live checks, not on the card.
+* Words (advanced catalogs, all 22, basis recorded): `page.diagnostics.local_proof.{title,row,none_yet,unreadable}`. The row
+  is each language's goal_tries row with `{feature}` for `{engine}` (a test holds that); the title starts from the
+  language's "Worked here" (`compat.local`), none_yet from its `compat.local.none_yet`. test_advanced_registry's
+  BETA_PAGE_KEYS counts the four (tag_amendments: beta-features).
+* Tests: Rust `localproof_diag_tests.rs` (six `diagnostics_*` tests over MemoryFile), `tests/localproof_diagnostics.rs` (status
+  and export carry the same map; none without evidence; hidden capability never named; unreadable; FAIL here) - three of
+  its four fail with the surfaces change reverted; window `advanced/tests/test_advanced_diagnostics_local_proof.py`
+  (en/ko/ar lines, right to left, none -> card -> none, unreadable, beside the Goal tries card, no id; words in every
+  language; the standard window and catalogs hold none of it).
+* Pictures: no pictured page changes (no picture is drawn with local evidence), but the advanced catalogs moved, so
+  `assets/advanced-shots.json` (which records the catalogs, as for goaldiag's 77db8950d) and test_screenshots' inputs may
+  ask for a remake - the main session's.
+## Seat ntc (2026-12-11)
+
+A BETA.6 seat (branch `car-v0627-ntc`, from dev `2b5160de1`): DEFERRED.md 0-3 "nt-c's rest" - the two things seat nt-c
+left (its section above, "Not done here"): the analytics card's own words for a lifetime route decided at runtime, and
+MTOK's `tokens_used` comparison in the runtime check (NARROW-TRY-DESIGN 2.6 "UA"). The Diagnostics rows of the local
+records are seat localproof's, not this one's.
+
+### The card names its route (NARROW-TRY-DESIGN 2.6 "the narrower route, decided at runtime")
+
+* `engine::analytics::decided_by_check(standing, record, readable)`: true only where `route_here` answers lifetime
+  because the last pass on the Codex in force was CONTRADICTED while MTOK did not settle it here (Unsettled, or
+  FailElsewhere with readable evidence). `control::analytics::aggregate` then adds `route_by: "check"` beside `route:
+  "lifetime"`; a FAIL made here, unreadable evidence, the per-day route and every world without local evidence (all
+  v0.6.26 worlds) answer without the field - no wire golden or earlier diff moves.
+* `advanced/gui/AdvancedAnalytics.cs`: with `route_by` "check" the Tokens card shows the new
+  `page.analytics.lifetime_checked` ("These counts did not hold up in two checks in a row on this PC, so each
+  conversation's lifetime total is shown instead until a check reads them cleanly again."), else
+  `page.analytics.lifetime_only` as before. 22 catalogs (placed after lifetime_only, key order kept), bases recorded,
+  `l10n.py --advanced check` clean; `BETA_PAGE_KEYS` in test_advanced_registry + its tag_amendments entry.
+* Tests: car-adv `tests/ntc_surfaces.rs` `the_analytics_card_says_which_route_its_lifetime_totals_came_from` (seven
+  worlds through the real `aggregate`, the Codex home pinned to a scratch folder with `inuse::tell`) and
+  `every_language_says_the_lifetime_totals_came_from_this_pcs_check`; GUI module
+  `advanced/tests/test_advanced_page_analytics_route.py` (3 scenarios; listed in tests/data/window_modules.json).
+  Reverted, the card test fails on route_by (control) and the GUI test on the sentence (C#).
+
+### MTOK's `tokens_used` comparison (NARROW-TRY-DESIGN 2.6 "for an idle conversation the last total equal to its tokens_used")
+
+* `codex::tokens::Check` keeps `last` (the last `total_tokens`), `ended` (a `task_complete` event after it and no
+  `task_started` since - core's own end word, `rollout::scan`; the line is read by the check alone, under LINE_BYTES,
+  so the reader's numbers, offsets and outcome never move) and `used_matches`. `compare_used(Some(n))` is MTOK's
+  `tokens_used_matches` (`measure_history.rs` mtok: the stored count equal to the last total); an unreadable count
+  compares nothing. `clean()` fails on a mismatch.
+* `engine::analytics`: `ProjectSource::tokens_used` (default none; `LocalSource` answers core's `task_facts` "tokens",
+  the very number the lifetime route shows, so the reference reading is car-codex's `task_facts`, already diffed against
+  v0.6.26's); `compares(check, read_to, rollout, now)` - idle, read to the file's end, left `IDLE_SECONDS` (60 s: Codex
+  writes the count beside the rollout, not in the same write). `ingest` asks the source only where the pass's check is
+  kept (MTOK Unsettled or FailElsewhere on a known Codex), so a v0.6.26 world never asks.
+* Tests: `engine::analytics::ntc6_tests` (4: idle or not over six rollouts, the end changes nothing kept, the
+  comparison and the pass outcome, when a file is compared); `ntc_tests`' Check literals gain the fields. Mutations
+  (each alone, restored): clean() ignoring the comparison - 1 FAIL; the end unseen - 2 FAIL.
+* The pass's wiring: `diffs_advtime_analytics_ntc` gains five cases (advtime's `ua` takes `used`, StandSource answers and
+  logs `tokens_used`): an idle conversation matching (VERIFIED), differing twice in a row (UNKNOWN then CONTRADICTED), a
+  running one and one ended less than a minute ago (not compared: VERIFIED), and a FAIL here (EQUAL). The four that
+  differ from v0.6.26 are entry `NTC6-ua-tokens-used` in intended.json.
+
+### Checks run (guards set)
+
+* advanced/rust: `cargo fmt --check` clean, `cargo clippy --locked -p car-adv --all-targets -D warnings` clean,
+  `cargo test --locked -p car-adv --no-fail-fast` 0 failed (ntc_surfaces 6, engine::analytics 9 among them).
+* rustdiff `-k analytics_ntc -k Intended` (reference v0.6.26, bundled Python): 5 EQUAL, 9 INTENDED, 0 DIFFER, 0 STALE;
+  diffs_intended OK (152 entries).
+* Python, advanced lane: test_advanced_registry (65) OK, test_tag_amendments (20) OK, test_advanced_word_keys
+  test_advanced_words_late test_unread_keys_removed test_l10n test_window_modules test_repo_hygiene test_pyword_scan (96)
+  OK; GUI modules one at a time under gui_lock: test_advanced_page_analytics_route (3) and test_advanced_page_analytics
+  (5) OK. The other window modules that read advanced/gui were not run here (the sentence is one HelpText in the Tokens
+  card; the main session's GUI set covers them).
+* Not rerun after the wiring: a revert proof of the ingest call itself (a release rebuild of the harness, about 30 min
+  on this PC); by construction its four NTC6 cases would DIFFER (no `tokens_used` in the log, VERIFIED kept).
+
+### Not done here
+
+* No pictures were made; the advanced Analytics stills show the per-day card, which is unchanged (the new sentence shows
+  only on a runtime-decided lifetime route).
+## Seat difflist (2026-12-11)
+
+Gate 1 of the v0.6.27 final as the maintainer amended it (2026-12-11): every remaining Rust/v0.6.26 difference fixed or
+accepted from one list. The list is written for the maintainer outside the repository (plans, v0627-final-difflist.md,
+Korean); this section keeps what a later seat needs. No product code and no intended.json changed here.
+
+### Where the differences were gathered
+
+* intended.json's 151 entries, grouped into one row per difference (64 rows already decided: O1-O5, F1-F22, #70's Goal
+  try, NTA/NTB/NTC, NU5-NU13, #73, pyword, nopy, cxstart, acctmask (#74), catjson, decisions 5-8 and 16, makerword, the
+  AUDIT "Intended differences the maintainer accepted" lines).
+* AUDIT-LEFT's open rows: 394 (W2, the advanced Gil) and 396 (W3, IDNA host names) are in since beta.3 (15716d131), so
+  they are no longer differences; 438 (W5) is the one product conflict below.
+* REVIEW-gate2's NOTE 1 (`run` without `--once` draws no icon, car-watcher cliengine.rs:320) and coreport2's "Seams
+  left" (pairing_of's unknown error as no identity, app_paired without server.pid, history's OSError class name,
+  activate's openers with no stderr) have no AUDIT line or decision: listed as harmless, recommend accept. coreport2's
+  third seam (`Joined::served_elsewhere` without the plug's fallback) is fixed: join/maker.rs:90-94 falls back.
+* LEDGER is empty; advledger_*.py and the proxies' ledgers record reach, not behaviour.
+
+### The one product conflict (W5 against decision 3)
+
+Decision 3 of 2026-12-10 says the relays inherit every handle as v0.6.26's .NET launchers did; car-bin launcher.rs:134-145
+`spawn_for` and car-adv-bin hook_launcher.rs:72-75 still hand the core only its three pipes (W5, intended entry
+W5-relay-hands-the-core-only-its-pipes, diffs_stdfix_launcher.py:243, held INTENDED in run D below). Either the two
+`spawn_for` get `.with_every_handle_inherited()` (car-platform spawn.rs:109) with relay_handles.rs, the hook launcher's
+test at :428, the W5 entry and the beta.3 changelog line turned round, or the maintainer re-decides 3 to keep W5.
+
+### The harness's own leftovers (product as decided, entries stale or missing)
+
+* NTB-rc-due-rule-spends: only case `due rule, untried, window lags #18` drifted - one `account/rateLimits/read` after
+  the consume where the entry holds two (733bba7c5 moved the second reading to a later check); #19, #20 and the state
+  match the entry (a CAR_RUSTDIFF_RECORD run). refstand's three STALE were the test stopping at #18.
+* ArmingScenarioDiff: six cases (arming-real eb73b35f049d, 59f8047808e6, 1cc96607fa1e, 0878de4b9fe4; arming-a
+  f490b89e9809, be983c6ec9e4) are held by two entries with different Rust answers - F7-not-utf8-catalog-* (12-05, before
+  #74's `full_email`) and acctmask-full-email-option-* (whose Rust answers still raise UnicodeDecodeError like the tag,
+  i.e. recorded without F7); `entry_for` judges the first only. Recorded now, every one of the six departs from the tag
+  exactly at the step where the tag raises UnicodeDecodeError (Rust reads English and arms, F7), and the state differs
+  only by that arming's results and `options/account_auto_switch/full_email`. Fix: one entry per case, re-recorded.
+* covhost SurfacePlugDiff (13 cases): Rust's status carries NU13's `local: ["unavailable"]`; no NU13 entry names them.
+* surface_popup WordsDiff/TrayDiff: the vocabulary is 1365 against 1350 (NU13 8 + catjson 4 + setupsmall 3); the popup
+  streams do not go through nu13.take_out.
+* makerword's `compat.meaning.CHECKED` (ko) is not in nu13's CHANGED (only COMPATIBLE): O4WordsDiff (ko),
+  CatalogsDiff (`words.catalog_text` ko) and FormatDiff (`compat.meaning.CHECKED` ko) DIFFER with no entry, and five
+  NU13/catjson entries of those tests go STALE behind them. diffs_mcp and diffs_bridge_commands were not re-run here.
+* setupsmall's three installer words are taken out (`setup_words`) without an entry judging them.
+* The six guard-only reds (LiveQuestions, ToastDiff, OpenerDiff x2, PortFixAGhDiff, SpawnDiff) failed again the same way;
+  each is a CAR_NO_REAL_* refusal in car-platform (realworld.rs:111-139, pwsh.rs:177-200, handover.rs:160-163,
+  spawn.rs:250-254) or car-adv report/github.rs:266-271. rustdiff does not run on CI, so CI does not decide them.
+
+### Runs (guarded, through wait_quiet.sh, one at a time, detached)
+
+* A, `--build --reference v0.6.26 --reference-python bundled`, the refstand reds by class name: 39 tests, 3421 s,
+  failures 24, errors 1; rails: tests 19 EQUAL, 7 INTENDED, 13 DIFFER; cases 1175 EQUAL, 206 INTENDED, 16 DIFFER, 7 STALE.
+  DamagedDiff 9 of 9 ok.
+* C, CAR_RUSTDIFF_RECORD, NarrowCreditDiff and the two arming tests: 7 DIFFER cases recorded (above).
+* D, diffs_stdfix_launcher, diffs_legacy, diffs_leaves_words, diffs_advstore, diffs_advaccount, diffs_bridge_acting:
+  74 tests, 2400 s, failures 2 (both CHECKED ko); rails: tests 63 EQUAL, 9 INTENDED, 2 DIFFER; cases 5409 EQUAL,
+  42 INTENDED, 2 DIFFER, 3 STALE.
+* A wider run (diffs_mcp, diffs_bridge_commands, diffs_watcher, diffs_codex_appserver, diffs_advpolicy_words) was
+  stopped after three tests (own processes only) to free the quiet PC for another seat.
+
+## Seat b6fix (2026-12-11)
+
+* I15 on the beta.6 integration (61c23cc58): `control/analytics.rs` (784 > 776, seat ntc) and car-watcher's `app.rs`
+  (1071 > 1062, seat setupfive) grew past their pins. The analytics card's CSV moved to `control/analytics/csv.rs`
+  (re-exported as `analytics::save_csv`); App's notice routes (`route`, `watcher_notices`, `announce`) moved to
+  `app/announce.rs`, a child module. analytics.rs is 565 lines and left the list; app.rs is pinned at 985
+  (with setupfive's single sweep call, merged from the integration at e7f314621).
+* Diagnostics' `local_proof` named routes nothing records (seat nunext): the account switch's button (the Dashboard runs
+  it; the watcher is the file's only writer) and parallel workers (a self-checked stand) - "none yet" however often they
+  worked. `engine::localproof::RECORDING`, beside `ROUTES`, is the one list of routes whose outcomes are written;
+  `localproof_diag::diagnostics_field` gives an entry to those alone (the Goal channel still only with its record), so
+  the status and the export, which share it, stay equal. The C# card keeps no list of its own (the window test holds
+  that). To make room under localproof.rs's pin, `ProofFile`, `RealFile` and `MemoryFile` moved to
+  `engine/localproof_file.rs` (re-exported); localproof.rs is pinned at 992.
+* A route that starts recording (an account switch run by the watcher, parallel workers counted) joins `RECORDING`.
+## Seat panicb (2026-12-11)
+
+D15's missing guard (D15-PANIC-PLAN section 4, DEFERRED 0-9) and abi.rs's D15 note, on the beta.6 integration (61c23cc58).
+
+* **`tests/test_rust_panic_boundaries.py`** (standard lane, a source scan through tests/rustscan.py; nothing built). It
+  finds every boundary in the shipped sources of both workspaces (car-harness, tests and `#[cfg(test)]` items left out):
+  thread starts (`thread::spawn`, `thread::Builder ... .spawn`, `spawn_deep`, `try_spawn_deep`), `extern "C"` /
+  `extern "system"` function definitions (the six exports of `export_core!` with `car_bridge`, console/power/EnumWindows
+  callbacks, sqlite's authorizer) and every program's `fn main` (`src/main.rs`, `src/bin/*.rs`: core, setup, link,
+  proof, the legacy stand-ins, the MCP launcher, the advanced main, measure and the Stop-hook launcher). A body is caught
+  when its first working statement (after `set_hook`, a `let` that only copies, PRELUDE) calls a catcher (`catch`,
+  `catch_unwind`, `guarded`, `quietly`) or hands the whole body to one function whose body is caught by the same rule
+  (followed up to four calls deep: `exit(car_bin::setup_main(..))`, `move || pumped(..)`, `$crate::abi::bridge` ->
+  `answer`). Tables with reasons: ANSWERED (stack.rs's own threads, run_deep's re-raise, the joins that read a panic,
+  the advanced seams handed a body built elsewhere - anchor/updatecheck/wake/flow name the function whose catch is
+  checked), RESIDUAL (`calls::answer`, plan 2.1/7.2), NOT_CATCHERS (usagestop.rs's `guarded`, core's usage guard),
+  SPANS (the tick in `run_loop`, each other home's tick and watch, `answer`'s `work`, the watcher thread's launcher).
+  Every free function named like a catcher must call `catch`/`catch_unwind`. Stale entries fail as new sites do.
+  18 planted cases (ShownToFail) fail where the catch is gone, and pass on their caught twins; a scratch-copy mutation (the catch taken out of
+  hook_launcher's `pumped` and console's `handled`) failed with 4 findings naming hook_launcher.rs:138/143/147 and
+  console.rs:64.
+* **abi.rs's D15 bullet** now says what a panic across the DLL boundary becomes (an abort with no log line, never an
+  exception in C#) and that the residual is accepted for v0.6.27 with abort reviewed in v0.6.28; abi.rs keeps its I15
+  pin of 954 lines (the bullet was rewrapped, not grown), and the longer reason is on `calls::answer`'s doc.
+* **cargo-vet blocking (D7): not runnable offline here.** cargo-vet is not installed on this PC (`cargo vet` = "no such
+  command") and neither workspace has a `supply-chain/` folder; installing it and the first `cargo vet` both need the
+  network, so nothing was fetched. What the CI step needs, for v0.6.28: (1) `cargo install --locked cargo-vet` (or a
+  pinned install action) in rust.yml's lint job; (2) once, with network, `cargo vet init` in `rust/` and in
+  `advanced/rust/` (54 registry crates in each Cargo.lock), imports of the audit sets the maintainer trusts in
+  `supply-chain/config.toml`, the rest as exemptions, and `supply-chain/{config.toml,audits.toml,imports.lock}`
+  committed; (3) the step `cargo vet --locked --frozen` beside `cargo deny` (`--frozen` reads only the committed
+  imports.lock, so the CI step itself needs no network and fails on any crate neither audited nor exempted). The comment
+  at rust.yml:121 changes with it.
+* Seen, not mine: test_rust_structure's I15 pins fail at the base 61c23cc58 already (car-adv control/analytics.rs 784
+  lines over its pin 776, car-watcher app.rs 1071 over 1062) - an integration's merges grew them.
+## Seat nunext (2026-12-11)
+
+A BETA.6 seat (branch `car-v0627-nunext`, from the beta.6 integration `car-v0627-b6int` `61c23cc58`): NO-UPKEEP-PLAN NU3
+(lift the narrowings), NU4 (the account switch verified) and NU12b's measurement request (DEFERRED.md 0-3, DECISIONS.md
+"The final split in two" item (c)). Paths are car-adv's (`advanced/rust/crates/car-adv/src/`) unless named otherwise.
+
+### Step 0: what was already done (read from the code at `61c23cc58`, before any change)
+
+| Route (measurement) | Narrowed in v0.6.26? | Lifted? | Where (gate; verification hook) | Tests / intended entries |
+|---|---|---|---|---|
+| keep going full count (MK) | yes, 3 at most | YES (nt-a) | `engine/keepgoing.rs:115-123` via `engine/narrowlook.rs` (`Gate::Evidence{k: K=3}`); every look's plan reading kept as verified/contradicted/unknown (`Narrowing::keep`) | `tests/narrowtry_a.rs`, `narrowlook` units; NTA-kg-* (4) |
+| parallel workers (MQ; the plan's "MP") | yes, 2 at most | YES (nt-b, Q-E: at once) | `engine/parallel.rs:100-114` (`Gate::SelfChecked`); each pooled send proven by core's receipt, an unknown trips K7 | `tests/narrowtry_parallel.rs`; NTB-pd-workers-at-once |
+| After this turn (MT) | mark only | YES (nt-c) | `runtime/moved.rs` `after_turn_seen` records each delivery; `control/prompts.rs:208` shows them | NTC-pq-* (2) |
+| subagent follow-up 5b (MS) | yes, off | YES (nt-a) | `engine/subagent.rs:491` (SelfChecked, the reading's two-look check) | `tests/narrowtry_a.rs`; NTA-sp-* (4) |
+| analytics per day (MTOK) | only on a FAIL | YES (nt-c, ntc) | `engine/analytics.rs:586` records each pass's check; `route_by: "check"` | `tests/ntc_surfaces.rs`, `analytics_ntc*_tests`; NTC-ua-*, NTC6-ua-tokens-used |
+| reset credit auto spend (MR) | yes, ask first | YES (nt-b, rcnow: `Gate::Tried`) | `engine/credits.rs:686` `begin` before the consume, `spend_seen` reading after | `tests/narrowtry_credit.rs`, `rcnow_*.rs`; NTB-rc-* (2) |
+| goal channel (M2b) | yes | YES (GF2, nt-c Q-B) | `engine/goal.rs:109`, `goaltry.rs` (try, verify, take back) | `goaltry_*.rs`; NTC-m2b-* (3) |
+| account switch button (MALR) | yes, SWITCH_UNMEASURED | YES (nt-b, ntr) | `control/account.rs:104-130` `offered`/`unmeasured` (SelfChecked); read back after the sign-in and after Restart (`NOT_FOLLOWED`, `:400-423`) | `tests/narrowtry_account.rs`, `ntr_account.rs`; NTB-as-button-offered |
+| queue for open carried marker-free (MQO) | yes, core's marker route carries it | NO | `engine/markerfree.rs:318-326` `carries_of` (MQO PASS here) | - |
+| marker-free sends pooled (MQP) | yes, one at a time | NO | `engine/markerfree.rs:269-273` `pools_of` (MQP PASS here) | - |
+| queue for open beside an active goal (MQG) | yes, the goal carries it | NO | `engine/foropen.rs:99-121` `for_goal` | - |
+| steer (MIPC, MSTEER2), open to send (MOPEN), window anchor (MANCHOR) | no: warnings only, the route runs (K6) | nothing to lift | no measurement read in `engine/steer.rs`, `engine/opentarget.rs`, `engine/anchor.rs` (as v0.6.26) | - |
+| pictures (MIMG) | only a FAIL (any Codex, C1) holds them | nothing to lift (no FAIL in the build table) | `engine/promptqueue.rs:324-331`, `control/prompts.rs:233-236` | - |
+| saved-account switch (MPROFILE + MSWAP) | hidden until both PASS on any Codex | nothing to lift (both PASS on 0.167.0-alpha.3.2, so it is offered on every engine; a hidden capability is never let out by local evidence, Q-A) | `control/autoswitch/commands.rs:132-134`; `codex/swap.rs` verifies with `account/read` and puts the previous file back (`NOT_SIGNED_IN`, `NOT_PUT_BACK`, `UNVERIFIED`, `:1085-1259`) since v0.6.26 | v0.6.26's |
+
+### NU3: the three routes still narrowed stay narrowed (decided; nothing built)
+
+Each of the three has a narrower route that still does the work, so on an unmeasured Codex the person loses nothing but
+the wider route's convenience - the "works without upkeep" goal holds without lifting them. None can be lifted the way the
+done ones were (a verified outcome on this PC, a verification hook, a fall-back) without sending on "looks similar":
+
+* **MQO (queue for open without the marker).** Narrow route: core's backend queues the same continuation with its marker,
+  proven by the marker. The narrow route produces no evidence of what MQO checks (an item left in the queue keeps its
+  client id until the person opens the conversation, days later). A try would be judged only at that opening - past the
+  store's 24 h attempt life, so most tries would end UNKNOWN - and an unproven send is held as uncertain AND trips
+  marker_free_continuation off (the submission-unknown tripwire). Needs measurement **MQO** on the Codex in force.
+* **MQP (marker-free sends pooled).** Narrow route: one at a time (every send still goes). One-at-a-time sends prove the add
+  but not what MQP checks (several adds at once each land only in their own conversation); a pooled send that lands in
+  another conversation cannot be taken back. Unlike MQ (whose narrow route already pools two, the maintainer's Q-E), no
+  pooled width is taken today, and the width is P12's (parallel_dispatch), not the channel's - a two-at-a-time ramp would
+  need a new core seam. Needs measurement **MQP**, or the maintainer's word that MQP may follow Q-E ("at once, each proven
+  by its client id, an unknown trips it").
+* **MQG (queue for open beside an active goal).** Narrow route: the goal continuation carries the record. MQG's FAIL is
+  two turns from one interruption (`GOAL_TWO_TURNS`) - a double send that cannot be taken back (A6). Needs measurement
+  **MQG**.
+
+### NU4: the account switch is verified already; no switch is refused that evidence could open (decided; nothing built)
+
+* The button (MALR) is offered on an unsettled Codex since beta.2 (nt-b) and read back twice (the sign-in's `account/read`,
+  then after Restart `NOT_FOLLOWED`). It answers SWITCH_UNMEASURED now only where MALR FAILED on the Codex in force, where
+  the engine cannot be told (AF6), and in v0.6.26's worlds. Evidence may never open the first (Q-A: never over a FAIL
+  here) and is per engine (none for the second); an evidence gate (K verified switches) would CLOSE a route the
+  maintainer opened at once (Q-A: "never close one").
+* "Switch back if it did not take" is the saved-account switch's (`codex/swap.rs`, MSWAP, since v0.6.26): verified by
+  `account/read` after the restart, the previous sign-in file put back on a definite other answer. The button's route
+  cannot switch back (the product never holds credentials, B11); its narrow route's own instruction covers the one bad end.
+  Its SWITCH_UNMEASURED (`control/autoswitch/commands.rs:133`) fires only where account_auto_switch is hidden (MPROFILE or
+  MSWAP not PASS in the table in force) - by rule never opened by local evidence.
+* **Left open (a design question, not built in the last beta):** the switch writes no evidence. The Dashboard runs it and
+  `localproof.json` has one writer, the watcher (nu2; a second process's whole-file writes would undo the watcher's). So
+  Diagnostics' local_proof card (seat localproof) shows "Account switch: none yet" - and "Several conversations at once:
+  none yet" (PD records nothing: P14 does not name a batch) - once any other route has a record, however many switches
+  worked. The routes are self-checked (the records are shown, never decide), so nothing narrows; two ways to fill it: a
+  Dashboard-owned sibling file in the same format, merged by `peek`'s readers, or the watcher reading a content-free
+  outcome the Dashboard leaves in the state. Either is a new writer path for a display-only count.
+
+### NU12b: the measurement request (for the measurement session; the main session copies it)
+
+NU12b (NU11-13-DESIGN.md 2.4-2.8) is not built: it waits for MDS and MDR and the maintainer's yes to the B4/B7 amendment
+(2.8). Neither probe exists yet (no `Mds`/`Mdr` in car-adv's `vocabulary.rs` or `measure.rs`; MQR is the model:
+`measure_route.rs`).
+
+* **On which Codex**: the engine the Codex app runs at the sitting (read `codex --version` right before and again before
+  the record, car-measure's rule); one record per measurement. A newer engine later needs nothing more unless its schema
+  drops a "Kept" field: NU12b reads each engine's own schema at runtime (NU11's `schema.rs`, one run per file stamp).
+* **MDS (documented schema; scratch home only, no conversation, no sign-in, no maintainer's yes):** run
+  car-measure's `schema_check.py --run-test --fresh` (it generates the engine's
+  `--experimental` app-server schema into `%TEMP%\car-measure\schema\<version>` on a scratch CODEX_HOME). Record, names
+  only: whether ClientRequest offers `thread/read`, `thread/turns/list`, `thread/items/list`, `thread/queue/list`; the
+  field names of their params and responses and of `Thread`, `Turn`, `TurnError`, `CodexErrorInfo`'s variants, the user
+  message item's content and the queued submission. **PASS** = every "Kept" field of 2.4's table is present:
+  `thread/read` - source, thread_source (or its equivalent), archived, history mode, rollout path; `thread/turns/list` -
+  turn id, status word, started/completed times, order, the error's `codexErrorInfo` tag, the first user item;
+  `thread/items/list` - item id, item type, the user message's text (for the marker test only); `thread/queue/list` -
+  the item's id and its text (marker test). A missing field = FAIL for that kind only (that kind stays unmapped).
+  The names become `tests/fixtures/documented_reads.json` (names only) for the nu12b seat.
+* **MDR (documented reads, live; one throwaway conversation, the maintainer's yes, about 20 min):** needs a probe first
+  (a seat: `measure mdr --thread <id>`, content-free, each field `equal: true/false`, as 2.6 lists): R1 thread facts equal
+  to core's database read; R2 the turn list equal (ids, statuses, order, completed present); R3 a failed or interrupted
+  turn's error tag equal (SKIP if none can be made safely); R4 a `codex queue` message with a marker found in the same turn
+  by both; R5 a queued item named by `thread/queue/list` with the receipt's id and its marker found; R6 the thread stays not
+  loaded (`thread/loaded/list`, the Restart Manager holder) and the state/history write stamps move no more than a control
+  helper that only initializes; R7 latency buckets and how soon a finished turn reads completed. **PASS** = R1, R2, R4, R5
+  equal, R6 clean, R3 equal or SKIP (with SKIP, failures read only through the documented source classify `unknown`, never
+  retried - B9).
+* **What opens NU12b:** MDS PASS and MDR PASS on the same engine, then the maintainer's yes to 2.8 (B4, B7, F6 amended).
+  MDR R7's lag becomes the freshness bound the identity gate uses (beyond it UNKNOWN, fail closed). A FAIL of either keeps
+  NU12b unbuilt and comes back to the maintainer; MDS alone (no yes needed) can be run at any time and tells whether MDR is
+  worth a sitting.
+
+### Checks run
+
+Nothing in the product changed (this section only), so no cargo or Python lane was run beyond the groundwork checks:
+`python rust/tools/check_groundwork.py` and the hygiene/privacy tests over this file (results in the seat's report).
+## Seat auditbugs (2026-12-11)
+
+The audit's remaining bugs for beta.6 (DECISIONS.md, "The final split in two, and beta.6 as the last beta"): OPEN-FIX rows 394, 396 and 438 of
+AUDIT-LEFT, the three races REVRACE-FINDINGS lists as inherited from v0.6.26, and HostLog's queue. Branch `car-v0627-auditbugs`
+from dev `2b5160de1`. Each fix has a test written first and red on that tip.
+
+* Row 438 (relays hand the core every handle): already fixed on dev by seat auditfix2 (`7d048810c`, test `e51c4941a`, intended entry
+  `W5-relay-hands-the-core-only-its-pipes`): car-bin `launcher::spawn_for` and car-adv-bin `hook_launcher::spawn_for` no longer ask
+  `with_every_handle_inherited`, which has no product caller left. Nothing to do; `tests/relay_handles.rs` passes here.
+* Row 396 (a non-ASCII computer name): already fixed on dev by auditfix2 (`1352af595`, test `b5b04e691`, rustdiff `c90d6cf36`,
+  `77c4d87eb`): `courier::idna::encode` and `lan_addresses_with`. Nothing to do; `tests/advhost_idna.rs` passes here.
+* Row 394 (I/O waits hold the advanced Gil): auditfix2 (`c98a091aa`) let the Gil go in car-adv's own pipe, child and network waits.
+  One wait was left, and it is reached inside a hook: a read of Codex's own databases (`codex::turns::connect`, used by the
+  sessions, turns, lineage, threads and conversation reads; `runtime.sessions()` runs under the Gil, plug.rs) waited SQLite's busy
+  time - car-codex `sql::connect`'s `busy_timeout(3 s)` - holding the Gil, where CPython runs `sqlite3_step`, its busy wait
+  included, without the GIL. car-adv now replaces that connection's busy handler with `state::session::busy_within(count,
+  sql::BUSY_TIMEOUT)`: SQLite's own delays (`sqliteDefaultBusyCallback`), the same 3 s bound, each sleep through
+  `runtime::outside_the_gil` (the advanced state's `busy` is the same function with car-store's 10 s). car-codex names the bound
+  (`sql::BUSY_TIMEOUT`); core's own reads keep `busy_timeout`. Test `advanced/.../tests/advgil_codex_reads.rs`, ordered, not timed:
+  thread one holds the Gil and reads a database another connection holds EXCLUSIVE; thread two can lift the lock only from inside
+  the Gil. Red on 2b5160de1 (`Err("database is locked")` after the 3 s), green after. Checked and left: errands (`runtime/tick.rs`
+  runs them outside the Gil), start routes and control jobs run on their own threads and enter the Gil only for short state work;
+  `codex/sessions.rs`'s rollout reads are bounded tail reads of a local file, not a wait on another party. No rustdiff case (the
+  reference's GIL release is not observable in a diff family); no intended entry (Rust moves toward v0.6.26).
+* REVRACE inherited 1 (`hook/handler.rs`, v0.6.26 `handler.py:213`): the worker checked the budget, then set `claiming`; `main`, at
+  its budget, read `claiming` and passed. A worker that stalled between its check and its flag began the claim after `main` had
+  passed - the shared claim could commit for a turn the hook never blocked, so neither the hook nor the watcher continued it.
+  `claiming` is now one door with two sides (`compare_exchange(false, true)`): the worker takes it to claim, `main` takes it when
+  its budget is over; whoever comes second does not go through (a worker finding it taken claims nothing; `main` finding it taken
+  waits the grace, as before). `decide`/`decide_within` keep their signature. Test `tests/race_stophook.rs`: the stand-in's clock
+  reads a time inside the budget and waits for the test, which lets it go only after `main_within` has passed (plus a control case
+  that the stand-in reaches the claim when nothing stalls). Red before (the claim began), green after. diffs_advhook_handler's
+  MainDiff copies the claim log when `main` returns, before the late worker could claim, so no diff family sees it: no intended
+  entry. (The reference's process ends at that point too; only a commit that beat the exit was ever visible.)
+* REVRACE inherited 2 (`engine/wake.rs`, v0.6.26 `wake.py` `_loop`): a look whose `timer.cancel()` raised ended the watch thread with
+  `watching` still set (no `finally`), so no watch started again until the watcher restarted and a wake set later was never taken
+  back. The thread now lets go of the watch after a look that raised as well as one that panicked (d15a's arm); a look that
+  answered false already let go itself. Test `tests/race_wake.rs` (the d15_engine harness, the thread real and joined): red before,
+  green after; d15_engine's 7 still pass. The rustdiff `wk` op calls `look()` directly and never runs the thread, so it is unchanged.
+* REVRACE inherited 3 (car-control `lifecycle.rs` `stop_watcher`): a watcher in its first moments holds its mutex before it makes its
+  stop event (car-watcher `watchloop::run`: `enter_mutex`, then `with_stop`'s `enter_stop`), so v0.6.26's one signal found nothing
+  to open and the wait answered "still-finishing" after ten seconds while the watcher ran on. Stop watcher now signals again after
+  each wait, before the next look, while the look said the mutex is held and no signal has landed; it stops at the first that lands
+  and after a signal that raised (one asked again would raise again). Each signal still opens and creates nothing, so no stop is
+  left for a later watcher. Test `rust/crates/car-control/tests/race_stop_watcher.rs` (a scripted host whose clock only its sleeps
+  move): the stop in the first moments is "stopped", signalled, after two signals and one wait (red before: still-finishing); a
+  watcher whose event never opens still answers still-finishing, signalled false, after the whole wait; a signal that raised is
+  asked once. diffs_bridge_acting `test_stop` now judges the Host calls through `intended.held` (`held_calls`); its case "stop: held
+  to the end" (the mutex held, every signal false) differs on purpose: intended entry `REVRACE-stop-asked-again-while-held`.
+  Left, same class, written here only: the CLI's `stop`, `uninstall` and `downgrade-state --stop-watcher` (car-bin `cli.rs`) signal
+  once too; their misses fail safe (`no running watcher found`, `a watcher is still running` - nothing removed, `watcher-running`),
+  and asking again there would add a probe to the calls of every diffs_cli stop case. The watcher-side window (a signal between
+  `CreateEventW` and the reset in car-platform `StopEvent::enter`, sync.rs:184-186) stays: the reset is what keeps a stale stop from
+  stopping a fresh watcher, and moving the event before the mutex would let a second watcher's start clear a running one's stop.
+* HostLog's queue (gui/HostMain.cs): the surfaces' log lines are posted by a thread-pool worker, a background thread, and Main
+  returned as soon as the message loop ended, so the lines said last (as the watcher ended) died with the process. `HostLog.Flush`
+  waits, bounded by `HostMain.LogDrainMilliseconds` (5 s), until every line written before it is taken by the core or noted in
+  launcher.log; Main makes the HostLog itself (`MakeSurfaces(HostLog)`; the one-argument `MakeSurfaces(home)` stays for the rustdiff
+  probe) and flushes it after `HostWindow.Loop()`. Test `tests/test_host_log_end.py`: the order in Main, and the host's sources
+  compiled with a probe whose IHostActions takes the lines only once the flushing thread is blocked (its ThreadState) - nothing
+  timed. Red before (no Flush), and with a Flush that returns at once (`0 drained`); green after. No window, no core loaded.
+
+Gates (every CAR_NO_REAL_* set, the engine's path missing):
+
+* rust/: fmt, clippy --all-targets -D warnings, `cargo deny --locked check`: rc=0. `cargo test --locked --workspace --no-fail-fast`:
+  664 passed, 9 failed, 5 ignored; the 9 are the guards' known refusals only (car-platform credman x1, detached x1, inherit x2,
+  listed x2, registry_override x1, toast_guard x1, car-watcher `api::tests` x1).
+* advanced/rust/: fmt (rustfmt per changed file: `cargo fmt --all` stops there on Windows' "os error 206"), clippy, deny: rc=0;
+  `cargo test --locked --workspace --no-fail-fast` 427 passed, 0 failed, 1 ignored. check_groundwork OK; check_rebuild on HEAD
+  exit 0 (standard binaries the same with and without the advanced tree, advanced built twice the same, no profile path).
+* rustdiff (binaries from `run.py --build`): WatcherDiff 3 of 3 with the new entry INTENDED, diffs_intended (152 entries) OK;
+  diffs_advhook_handler, diffs_advtime_wake, diffs_advcodex_readers/inuse/win, diffs_advplug, diffs_bridge_acting,
+  diffs_stdfix_host, diffs_stdfix_launcher and PortFixA*: 55 tests, 54 passed; cases 1,123,992 EQUAL, 133 INTENDED, 0 DIFFER,
+  0 STALE. The one failure, `PortFixAGhDiff.test_the_runner_answers_as_communicate`, is the network guard: car-adv
+  `report/github.rs` refuses gh's runner where CAR_NO_REAL_NETWORK is set and answers OSError (not this seat's code).
+* Python: `test_host_log_end` 2 of 2 (red before, red with Flush mutated); test_host_shell, test_host_contract, test_host_opener,
+  test_host_shape, test_host_seams, test_consumer_fields, test_rustdiff_soak, test_surface_parity, test_tooling_round2,
+  test_edition_build, test_reproducible, test_rust_updown, test_upgrade_handover: 260 tests, 4 errors under load (the soak
+  stand-in's copy of codex.exe refused, make_gui.ps1 past its 900 s while other seats built), the 4 passed alone (10 of 10).
+  The whole GUI module set was not run (only HostMain.cs changed, and it opens no window).

@@ -42,13 +42,70 @@ pub const PACKAGE: &str = car_policy::plug::edition::ADVANCED_PACKAGE;
 pub fn project_root() -> PathBuf {
     std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent()?.parent().map(Path::to_path_buf))
+        .map(|exe| project_root_of(&exe))
         .unwrap_or_default()
+}
+
+/// [`project_root`] for the program at `exe`. A program built in a source tree's cargo workspace
+/// (`<tree>\rust\target\...` or `<tree>\advanced\rust\target\...`, `<tree>` holding the plugin manifest and core's
+/// package) answers `<tree>`, as v0.6.26's `config.PROJECT_ROOT` was the source tree there: its version is the tree's
+/// manifest, never "unknown", and its advanced package is found in `<tree>\advanced\src` ([`package_src`]) - seat
+/// smallbeh, beta.2's acceptance finding 2 (b): the m2b-try run from `advanced\rust\target\release` found no plug and
+/// recorded `product_version` "unknown". Every other program answers its folder's parent, as before.
+pub fn project_root_of(exe: &Path) -> PathBuf {
+    source_tree_of(exe).unwrap_or_else(|| {
+        exe.parent()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+            .unwrap_or_default()
+    })
+}
+
+/// The source tree a program built in one of its cargo workspaces belongs to, read from the program's path as it was
+/// started (never resolved: the workspaces' `target` folders may be links to another drive).
+fn source_tree_of(exe: &Path) -> Option<PathBuf> {
+    let target = exe.ancestors().skip(1).find(|folder| {
+        folder
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("target"))
+    })?;
+    let workspace = target.parent()?;
+    if !workspace
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("rust"))
+    {
+        return None;
+    }
+    let above = workspace.parent()?;
+    let advanced = above
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("advanced"));
+    let tree = if advanced { above.parent()? } else { above };
+    let manifest = tree.join(".codex-plugin").join("plugin.json");
+    let core = tree.join("src").join("codex_auto_resume");
+    (manifest.is_file() && core.is_dir()).then(|| tree.to_path_buf())
+}
+
+/// The folder the advanced package is looked for in: `<project_root>\src` (an installation's `app\src`, beside core's),
+/// or a source tree's `advanced\src` where `src` has none and that one does (the reference found it on `sys.path`).
+pub fn package_src(project_root: &Path) -> PathBuf {
+    let src = project_root.join("src");
+    let tree = project_root.join("advanced").join("src");
+    if !car_policy::plug::edition::beside(&src) && car_policy::plug::edition::beside(&tree) {
+        tree
+    } else {
+        src
+    }
+}
+
+/// `config.version()` of the running program: its installation's (or source tree's) manifest.
+pub fn version() -> String {
+    car_config::codex::version(&project_root().to_string_lossy(), &mut |_| {})
 }
 
 /// `statement.DIRECTORY`: the package's own catalogs, `locales\<locale>.json`.
 pub fn locales(project_root: &Path) -> PathBuf {
-    project_root.join("src").join(PACKAGE).join("locales")
+    package_src(project_root).join(PACKAGE).join("locales")
 }
 
 /// `registry.on_an_installation()`'s look, in the Rust build: never a bundled runtime. v0.6.26 found its bundled
@@ -70,7 +127,7 @@ pub fn plug(paths: &Paths) -> Guarded {
 
 /// [`plug`] for an installation whose `app` is `project_root`.
 pub fn plug_in(paths: &Paths, project_root: &Path) -> Guarded {
-    load(&project_root.join("src"), PLUG_API, || {
+    load(&package_src(project_root), PLUG_API, || {
         create(paths, project_root)
     })
 }
@@ -527,3 +584,7 @@ mod languages_tests {
         assert_eq!((world.windows_languages)(), korean_first());
     }
 }
+
+#[cfg(test)]
+#[path = "source_tree_tests.rs"]
+mod source_tree_tests;

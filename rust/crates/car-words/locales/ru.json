@@ -705,6 +705,7 @@
   "installer.options.plugin": "Плагин — его панель и навык — добавляется в Codex при каждой установке.",
   "installer.options.advanced": "Расширенные функции",
   "installer.options.advanced_help": "Страница в Дашборде и навык; всё изначально выключено",
+  "installer.options.advanced_help_kept": "Страница в Дашборде и навык; всё вернётся таким, каким вы это оставили",
   "installer.options.dashboard": "Дашборд",
   "installer.options.dashboard_help": "Состояние, ожидающие восстановления, история и настройки",
   "installer.options.installed": "Что устанавливается",

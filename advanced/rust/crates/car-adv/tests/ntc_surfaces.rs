@@ -472,3 +472,143 @@ fn every_language_says_this_pcs_after_this_turn_line_in_its_own_words() {
         }
     }
 }
+
+/// Seat ntc (v0.6.27 beta.6; NARROW-TRY-DESIGN 2.6 "the narrower route, decided at runtime"): the analytics card's
+/// answer names the route its lifetime totals came from - `route_by` "check" where this PC's own check decided them (two
+/// failed passes in a row on an unmeasured Codex or one MTOK failed on only elsewhere), absent where a measurement did
+/// (a FAIL made here, unreadable evidence, a world that keeps none: v0.6.26's answer) and on the per-day route.
+/// A world of the card test: its name, MTOK's table, the evidence, the route and `route_by` wanted.
+type CardCase = (
+    &'static str,
+    Table,
+    Option<Option<Proofs>>,
+    &'static str,
+    Option<Value>,
+);
+
+#[test]
+fn the_analytics_card_says_which_route_its_lifetime_totals_came_from() {
+    let failed_twice = || {
+        let proof = car_adv::engine::localproof::LocalProof::new(Box::new(
+            car_adv::engine::localproof::MemoryFile::default(),
+        ));
+        let route = car_adv::engine::analytics::ROUTE;
+        proof.record_outcome(route, ENGINE, Outcome::Unknown, T0);
+        proof.record_outcome(route, ENGINE, Outcome::Contradicted, T0 + 600.0);
+        proof.proofs(T0 + 601.0)
+    };
+    let check = Some(Value::from("check"));
+    let cases: [CardCase; 7] = [
+        (
+            "unmeasured failed twice",
+            Table::new(),
+            Some(Some(failed_twice())),
+            "lifetime",
+            check.clone(),
+        ),
+        (
+            "fail elsewhere failed twice",
+            table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]),
+            Some(Some(failed_twice())),
+            "lifetime",
+            check.clone(),
+        ),
+        (
+            "fail here failed twice",
+            table(&[(Measurement::Mtok, Verdict::Fail, ENGINE)]),
+            Some(Some(failed_twice())),
+            "lifetime",
+            None,
+        ),
+        (
+            "unreadable fail elsewhere",
+            table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]),
+            Some(None),
+            "lifetime",
+            None,
+        ),
+        (
+            "no evidence fail elsewhere",
+            table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]),
+            None,
+            "lifetime",
+            None,
+        ),
+        (
+            "pass here failed twice",
+            table(&[(Measurement::Mtok, Verdict::Pass, ENGINE)]),
+            Some(Some(failed_twice())),
+            "per_day",
+            None,
+        ),
+        (
+            "unmeasured clean",
+            Table::new(),
+            Some(Some(Proofs::default())),
+            "per_day",
+            None,
+        ),
+    ];
+    for (name, measured, seen, wanted, by) in cases {
+        let base = home(&format!("ntc-card-{}", name.replace(' ', "-")));
+        let codex = base.join("codex");
+        std::fs::create_dir_all(&codex).expect("scratch Codex home");
+        let paths = paths_of(&base);
+        // The card reads the Codex home the watcher was told of: the scratch one, never this PC's.
+        car_adv::codex::inuse::tell(
+            &paths.home,
+            &codex.join("codex.exe").to_string_lossy(),
+            &codex.to_string_lossy(),
+            &car_config::Os::here(false, Arc::new(NoLinks)),
+        )
+        .expect("told");
+        let shared = runtime(&base, &world(Some(ENGINE), seen), measured);
+        let found = shared
+            .enter(|runtime| car_adv::control::analytics::aggregate(runtime, 7, T0))
+            .map(|(found, _)| found)
+            .unwrap_or_else(|error| panic!("{name}: {error:?}"));
+        assert_eq!(
+            found.get("route"),
+            Some(&Value::from(wanted)),
+            "{name}: route"
+        );
+        assert_eq!(found.get("route_by").cloned(), by, "{name}: route_by");
+        car_adv::codex::inuse::forget(&paths.home);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[test]
+fn every_language_says_the_lifetime_totals_came_from_this_pcs_check() {
+    let catalogs = locales_words();
+    let english = catalogs.own("en").expect("utf-8").expect("en");
+    for locale in car_words::l10n::LOCALES {
+        let own = catalogs.own(locale).expect("utf-8").expect("a catalog");
+        let words = catalogs.words(Some(locale)).expect("utf-8");
+        for key in [
+            "page.analytics.lifetime_checked",
+            "page.analytics.lifetime_only",
+        ] {
+            let said = own
+                .get(key)
+                .unwrap_or_else(|| panic!("{locale} has no {key}"));
+            assert!(
+                car_words::l10n::placeholders(said).is_empty(),
+                "{locale} {key}"
+            );
+            assert_eq!(
+                words.get(key),
+                Some(said),
+                "{locale}: advanced-words hands {key}"
+            );
+            if *locale != "en" {
+                assert_ne!(said, &english[key], "{locale} {key} is English");
+            }
+        }
+        // The two routes are told apart in every language.
+        assert_ne!(
+            own["page.analytics.lifetime_checked"], own["page.analytics.lifetime_only"],
+            "{locale}"
+        );
+    }
+}

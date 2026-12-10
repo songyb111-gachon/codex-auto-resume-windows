@@ -54,6 +54,12 @@ unsafe fn hand_out(bytes: Vec<u8>, out_len: *mut usize) -> *mut u8 {
 /// The body every reply-giving export shares: a null `out_len` does nothing; the work runs inside the panic
 /// boundary; its bytes (or the panic's refusal) are handed out.
 ///
+/// D15's accepted residual: the null check before the guard and `refused`/`hand_out` after it run outside it. Only
+/// an allocation failure can panic there, and Rust aborts on that whatever catches it; a panic reaching the `extern "C"`
+/// export would abort too (no unwinding into the CLR, no undefined behaviour), so the host ends with no log line. Accepted
+/// for v0.6.27 (D15-PANIC-PLAN 2.1, 7.2); v0.6.28 reviews whether abort stays the answer. `tests/test_rust_panic_boundaries.py`
+/// (`RESIDUAL`) holds the guard in this function.
+///
 /// # Safety
 /// `out_len` is null or writable.
 unsafe fn answer(
