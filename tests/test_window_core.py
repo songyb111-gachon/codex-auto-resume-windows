@@ -183,8 +183,10 @@ class SourceTests(unittest.TestCase):
         # (decision catjson) - added words of the strings reply, which the window looks up by key; every other bridge
         # golden is still 0622dbeb3's. From 43eccb34d (beta.5, decision codex-wait): strings.json carries the three
         # installer words of the uninstall's wait for Codex (tests/tag_amendments.json) - added words of the strings
-        # reply, every other bridge golden still 0622dbeb3's.
-        for base, paths in (("109b2b939", ["tests/test_consumer_fields.py"]), ("43eccb34d", ["tests/golden/bridge"])):
+        # reply, every other bridge golden still 0622dbeb3's. From e02231221 (beta.6, decision setupfive): strings.json
+        # carries installer.options.advanced_help_kept, the Options page's line for kept advanced choices - an added word,
+        # every other bridge golden still 0622dbeb3's.
+        for base, paths in (("109b2b939", ["tests/test_consumer_fields.py"]), ("e02231221", ["tests/golden/bridge"])):
             done = subprocess.run(["git", "diff", "--quiet", base, "--", *paths], cwd=ROOT, capture_output=True,
                                   timeout=60, creationflags=NO_WINDOW)
             if done.returncode not in (0, 1):
