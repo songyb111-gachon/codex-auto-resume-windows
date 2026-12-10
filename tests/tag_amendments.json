@@ -30,7 +30,8 @@
     "bootfix2": "seat bootfix2 (the review of the beta.2 line's installer, 2026-12-08; merged into beta.3 at 410f2888f): the bootstrap takes the install lock on every route that runs an archive's installer, not only on a pick - after the archive is unpacked and before a Rust watcher is stopped for an older version, held through the installer - so a Repair or a start at sign-in cannot start the watcher again in between; the tag's install-lock test counts that third lock and where it sits",
     "dialog-overload": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): reflection's GetMethods keeps no declaration order, and once the Compatibility card's Worked here line (2918e50f7) was in the window it listed SettingsForm's five-argument Dialog before the three-argument one, so the tag's message box test, which took the first method named Dialog, called it with three arguments (Parameter count mismatch in setUpClass); the test picks the overload it calls by its count, every assertion kept",
     "try-records": "seat b3fix (dev CI 48218251515 on the beta.3 tip, 2026-12-09; the main session's brief, listed for the maintainer's look): the first beta ships the finished beta features (maintainer 2026-12-01), #70's m2b-try among them (seat GF5), whose probe writes its record beside the measurements in docs/evidence/live; a try is never a row of the advanced table (rust/GROUNDWORK.md 'Seat GF5': measured_gen.rs gets no m2b-try row), so the tag's table test leaves the try's record out by its step, and every other record still settles into the table",
-    "open-once": "the main session 2026-12-10, listed for the maintainer's look (seats setupfin and w5page; the beta.3 live check's findings: a second Dashboard after an update and after setup's Finish, and the page an update reopens on): the Dashboard's open-once code moves from SettingsForm into the static class HandOver in gui/HostApp.cs, which the setup program compiles too, and OpenNewDashboard carries the page to open on; a tag test's source pin or reflection call that named the moved code reads it at its new place and signature, every behavioural assertion kept"
+    "open-once": "the main session 2026-12-10, listed for the maintainer's look (seats setupfin and w5page; the beta.3 live check's findings: a second Dashboard after an update and after setup's Finish, and the page an update reopens on): the Dashboard's open-once code moves from SettingsForm into the static class HandOver in gui/HostApp.cs, which the setup program compiles too, and OpenNewDashboard carries the page to open on; a tag test's source pin or reflection call that named the moved code reads it at its new place and signature, every behavioural assertion kept",
+    "welcomedisc": "the maintainer during the beta.3 live check, 2026-12-10 (seat welcomedisc): each number disc on the setup window's Welcome page is centred on its whole point - the title and the line under it - not on the title's line; a tag test that held the disc beside the title's line holds it beside the whole point, every other assertion kept"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -2350,12 +2351,16 @@
     },
     "tests/test_installer_page_fill.py": {
       "class": "W-i",
-      "decision": "maintainerword",
+      "decision": "welcomedisc",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "f7ea0a2e8"
       ],
-      "sha256": "3739ed4319d9f1795196b7ee8dec1232b30f5ebdbd56cee483fb9831ae1c2a70",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "73505023a77200b760ac7ba66c61b13c845e0a10daed048a99a660d89f98fd3c",
+      "keeps": "every test and assertion is the tag's; the Welcome points' discs are held beside the whole point (title top to its line's bottom) rather than the title alone (welcomedisc); comments, docstrings and messages name the maintainer where they named the owner (maintainerword)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_installer_progress_lines.py": {
       "class": "W-i",

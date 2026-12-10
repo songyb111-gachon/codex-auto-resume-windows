@@ -23015,3 +23015,20 @@ v0.6.26 or older (they pass no page: their new Dashboard still opens on the Over
   cut network's URLError instead of the guard's refusal).
 * A full `run.py` needs the Rust guards as paths, not "1": CAR_NO_REAL_REGISTRY an absolute folder, CAR_NO_REAL_TOAST and
   CAR_NO_REAL_IPC files (the stub exits 3 "does not name an absolute folder" otherwise, and DefaultsDiff fails on it).
+
+## Seat welcomedisc (2026-12-10)
+
+The maintainer during the beta.3 live check (2026-12-10 14:23): the Welcome page's point numbers would be better centred.
+* `gui/InstallerWindow.cs` `Lay`: a `StepMark.Kinds.Number` disc is still placed beside its title's first line as before
+  (so the rows, their gaps and the "a row beside a taller mark" push are exactly what they were), then, once its column's
+  rows are laid, `Centre` moves it to the middle of the block - the title's top to the bottom of the line under it,
+  however many lines each wraps to. A block shorter than the disc keeps the old place. Only the disc's top changes: its
+  size, x (the leading edge, mirrored for right-to-left), colours and the text column are untouched, and the step list's
+  Done/Now/Todo marks are not Number marks, so they keep their placement.
+* Test: `tests/test_welcome_disc_centred.py` (probe on the window built and never shown, en/ko/de/ja LTR and ar/he/fa RTL,
+  scalings 1.0-2.0 incl. 150%, text sizes to 2.25, wrapped help lines in both directions): each disc's centre within
+  1 px of its block's centre; red in all 8 cases with the fix reverse-applied, the text rows' boxes identical either way.
+* The setup still and the install motion are stale by this (the discs move); the main session remakes them.
+* The tag file `tests/test_installer_page_fill.py` held each disc beside its title's first line (`assertBeside`, a
+  tolerance the moved disc leaves in de at 1.0 and 1.25); it now holds the disc beside the whole point, every other
+  assertion kept - amended under the new decision `welcomedisc` in `tests/tag_amendments.json` (also `maintainerword`).
