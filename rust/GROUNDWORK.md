@@ -23065,7 +23065,7 @@ The maintainer's answers of 2026-12-10 (DECISIONS.md, the waiting list) to the b
   when the run ended well; a failure ends on the Finish page with the log. BRIDGE 4 unchanged; HandOver.OpenOnce untouched.
   Tests: `rust/crates/car-bin/tests/setup_progress_window.rs` (6) and `tests/test_setup_progress_window.py` (10; 10 red
   reverted, the Rust ones do not build reverted). `tests/test_guiscan.py` (a tag file) counts 129 window types and lists
-  SetupHandover.cs among the non-form sources, amended under the decision `setup-progress` in `tests/tag_amendments.json`.
+  SetupHandover.cs among the non-form sources, amended under the decision `setup-progress` in `tests/tag_amendments.json`; the tag file `tests/test_installer_page_fill.py` lists `codex_wait` in its uninstall runs (decision `codex-wait`).
 * Pictures: the uninstall's step list and Finish page change only on an uninstall whose Codex is slow (not pictured); the
   handover window is new and not pictured. test_screenshots' inputs (gui/*.cs, the catalogs) moved, so its staleness check
   may ask for a remake although no pictured page's words changed.

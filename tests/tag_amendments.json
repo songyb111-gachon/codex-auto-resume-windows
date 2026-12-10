@@ -2358,10 +2358,11 @@
       "decision": "welcomedisc",
       "commits": [
         "d0da80e95",
-        "f7ea0a2e8"
+        "f7ea0a2e8",
+        "09f1707bb"
       ],
-      "sha256": "73505023a77200b760ac7ba66c61b13c845e0a10daed048a99a660d89f98fd3c",
-      "keeps": "every test and assertion is the tag's; the Welcome points' discs are held beside the whole point (title top to its line's bottom) rather than the title alone (welcomedisc); comments, docstrings and messages name the maintainer where they named the owner (maintainerword)",
+      "sha256": "4c48842b287878041ad3730272ff3dc7576008c99abbb586a9fc05a8224a8920",
+      "keeps": "every test and assertion is the tag's; the Welcome points' discs are held beside the whole point (title top to its line's bottom) rather than the title alone (welcomedisc); comments, docstrings and messages name the maintainer where they named the owner (maintainerword); under decision 'codex-wait' (seat setupsmall): the uninstall runs list codex_wait after unregister and the uninstall's lines carry install.ps1's 'Asking Codex which plugins it has' line, every assertion kept",
       "also": [
         "maintainerword"
       ]
