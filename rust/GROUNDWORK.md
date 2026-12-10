@@ -23042,8 +23042,9 @@ the app read as closed, the pairing failed closed (`desktop_app_unavailable`).
 * Both languages: besides `%ProgramW6432%\WindowsApps`, the matchers accept the WindowsApps folder(s) Windows reports for
   the package - each folder `package_roots(CODEX_APP_FAMILY)` names, as written and as resolved, gives its parent where
   that parent is called WindowsApps and the folder's name has the package folder's shape (Python `codex/pairing.py`
-  `_reported_apps`, `_in_apps`, `_elsewhere`, `app_running`; Rust `car-codex` `pairing.rs` `reported_apps`, `elsewhere`,
-  `package_parts`, `app_running`). Never a WindowsApps folder of a drive Windows did not name (the report's patch
+  `_reported_apps`, `_in_apps`, `_elsewhere`, `app_running`; Rust `car-codex` `pairing/reported.rs` `reported_apps`, `elsewhere`,
+  `at`, `under`, called by `pairing.rs` `package_parts` and `app_running`; split out of pairing.rs, whose I15 pin
+  holds at 1069). Never a WindowsApps folder of a drive Windows did not name (the report's patch
   accepted any drive's; not taken). The publisher, the folder shape, `..` and the app-folder rules are unchanged; the
   package manager failing is v0.6.26.
 * Cost: asked only for a path outside `%ProgramW6432%\WindowsApps` that names a WindowsApps package, and then read once
@@ -23054,7 +23055,7 @@ the app read as closed, the pairing failed closed (`desktop_app_unavailable`).
   the process-list guard (`is_real_family`) still hides the app's processes.
 * The main session's addition: the VS Code extension's engine is matched under `%USERPROFILE%\.vscode\extensions` as
   written AND resolved (a junction to another drive), the same `openai.chatgpt-*\...\codex.exe` shape, nothing wider
-  (Python `_extension_engine`, Rust `extension_engine` / `extension_under`).
+  (Python `_extension_engine`, Rust `extension_engine` / `pairing/reported.rs` `extension_under`).
 * Tests (each fails with its change reverse-applied): `tests/test_moved_app_drive.py` (14; real junctions in scratch
   folders), `rust/crates/car-codex/tests/movedapp_reported.rs` (2). By reading the diffs, no rustdiff world names a package outside the
   world's own WindowsApps or an extensions junction, so no intended entry was needed.
@@ -23087,3 +23088,7 @@ core, keeps its buttons. Before, car-legacy refused its bridge lines, so its pag
   into car-core-world and holds its answer and code to the core's own for the same words.
 * Not this seat's: the advanced edition's chosen runtime (`runtimes\<version>\python.exe`) is not car-legacy; a window
   whose chosen interpreter does not answer falls back to `runtime\python.exe` itself (UseBundled), and so reaches this.
+
+  folders), `rust/crates/car-codex/tests/movedapp_reported.rs` (2). rustdiff `-k PairingDiff -k PackageEnginesDiff -k Nu8
+  -k Transport`: 13 tests OK, every call equal to v0.6.26 (no world names a package outside its own WindowsApps or an
+  extensions junction), so no intended entry.
