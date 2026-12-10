@@ -867904,5 +867904,25 @@
    }
   },
   "summary": "On a version MTOK has not settled, usage_analytics' check of the counts also compares an idle conversation's last total with Codex's own tokens_used (asked of the source only for a file read to its end whose turn ended and that was left a minute) and keeps what it found in localproof.json - a match verified, a mismatch failing, two such passes in a row contradicted; v0.6.26 asks nothing and keeps no such file. The numbers read and kept do not change."
+ },
+ {
+  "id": "REVRACE-stop-asked-again-while-held",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The final split in two, and beta.6 as the last beta (the maintainer, 2026-12-11 ~01:45 KST)"
+  },
+  "family": "diffs_bridge_acting",
+  "test": "WatcherDiff.test_stop",
+  "cases": {
+   "stop: held to the end": {
+    "reference": {
+     "$sha256": "411fe8d6ec425702e7848f2b4f2359ff9832867059200449a473870e6a4e0004"
+    },
+    "rust": {
+     "$sha256": "44839cfdbb0aa7b0f68779fab849623acf4f9c4d0c36a98ba7ebaaa4ef5ec645"
+    }
+   }
+  },
+  "summary": "Stop watcher asks the watcher to stop again after each wait while its mutex is held and no signal has reached its stop event (v0.6.26 asked once), so a watcher stopped in its first moments, before it made its stop event, stops instead of the answer being still-finishing; where the event never opens the answer is the same, after 41 signals instead of one."
  }
 ]

@@ -110,7 +110,11 @@ pub fn connect(
         return Err(unavailable("the database is outside the Codex home"));
     }
     let cannot = || unavailable("the database cannot be read");
-    let connection = sql::connect(Path::new(&path)).map_err(|_| cannot())?;
+    let mut connection = sql::connect(Path::new(&path)).map_err(|_| cannot())?;
+    // The same 3 s wait for Codex's lock, each sleep with the runtime's Gil let go, as CPython runs `sqlite3_step`
+    // without the GIL (seat auditbugs, AUDIT-LEFT row 394): a hook reading Codex's history while Codex writes no longer
+    // holds every other capability's hook for that wait.
+    connection.busy_handler(Some(busy)).map_err(|_| cannot())?;
     for (table, columns) in tables {
         let found = sql::columns(&connection, table).map_err(|_| cannot())?;
         if !columns
@@ -123,6 +127,11 @@ pub fn connect(
         }
     }
     Ok(connection)
+}
+
+/// `sql::connect`'s busy wait (`sql::BUSY_TIMEOUT`), outside the runtime's Gil.
+fn busy(count: i32) -> bool {
+    crate::state::session::busy_within(count, sql::BUSY_TIMEOUT)
 }
 
 /// A car-codex error the reference lets out as its own class.

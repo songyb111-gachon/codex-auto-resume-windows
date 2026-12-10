@@ -516,9 +516,16 @@ fn cannot_open() -> Error {
 /// go, as CPython runs every statement without the GIL: another thread of the runtime goes on while this one waits,
 /// and may be the very claim it waits for (REVIEW-adv F1).
 fn busy(count: i32) -> bool {
+    busy_within(count, car_store::session::BUSY_TIMEOUT)
+}
+
+/// SQLite's own busy handler (`sqliteDefaultBusyCallback`: its delays, bounded by `timeout` as `sqlite3_busy_timeout`
+/// bounds them), each sleep taken outside the runtime's Gil - for any connection a hook may wait on: the advanced
+/// state's ([`busy`]) and Codex's own databases' (`codex::turns::connect`, seat auditbugs: AUDIT-LEFT row 394's residual).
+pub(crate) fn busy_within(count: i32, timeout: std::time::Duration) -> bool {
     const DELAYS: [i64; 12] = [1, 2, 5, 10, 15, 20, 25, 25, 25, 50, 50, 100];
     const TOTALS: [i64; 12] = [0, 1, 3, 8, 18, 33, 53, 78, 103, 128, 178, 228];
-    let timeout = car_store::session::BUSY_TIMEOUT.as_millis() as i64;
+    let timeout = timeout.as_millis() as i64;
     let count = i64::from(count.max(0));
     let last = DELAYS.len() as i64 - 1;
     let (mut delay, prior) = if count <= last {

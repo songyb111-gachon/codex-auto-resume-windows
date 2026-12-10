@@ -199,6 +199,9 @@ pub fn as_uri(text: &str) -> Option<String> {
     Some(format!("file://{}", quote(&posix)))
 }
 
+/// `sqlite3.connect(uri, timeout=3)`: how long a read waits for Codex's own lock.
+pub const BUSY_TIMEOUT: Duration = Duration::from_secs(3);
+
 /// `SchemaMixin._connect(path)`: read-only by the URI, `query_only`, `trusted_schema=OFF`, a 3 s timeout.
 pub fn connect(path: &Path) -> rusqlite::Result<Connection> {
     let text = path.to_string_lossy();
@@ -211,7 +214,7 @@ pub fn connect(path: &Path) -> rusqlite::Result<Connection> {
             | OpenFlags::SQLITE_OPEN_URI
             | OpenFlags::SQLITE_OPEN_FULL_MUTEX,
     )?;
-    connection.busy_timeout(Duration::from_secs(3))?;
+    connection.busy_timeout(BUSY_TIMEOUT)?;
     connection.execute_batch("PRAGMA query_only=ON")?;
     connection.execute_batch("PRAGMA trusted_schema=OFF")?;
     Ok(connection)

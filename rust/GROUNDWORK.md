@@ -23612,3 +23612,83 @@ NU12b (NU11-13-DESIGN.md 2.4-2.8) is not built: it waits for MDS and MDR and the
 
 Nothing in the product changed (this section only), so no cargo or Python lane was run beyond the groundwork checks:
 `python rust/tools/check_groundwork.py` and the hygiene/privacy tests over this file (results in the seat's report).
+## Seat auditbugs (2026-12-11)
+
+The audit's remaining bugs for beta.6 (DECISIONS.md, "The final split in two, and beta.6 as the last beta"): OPEN-FIX rows 394, 396 and 438 of
+AUDIT-LEFT, the three races REVRACE-FINDINGS lists as inherited from v0.6.26, and HostLog's queue. Branch `car-v0627-auditbugs`
+from dev `2b5160de1`. Each fix has a test written first and red on that tip.
+
+* Row 438 (relays hand the core every handle): already fixed on dev by seat auditfix2 (`7d048810c`, test `e51c4941a`, intended entry
+  `W5-relay-hands-the-core-only-its-pipes`): car-bin `launcher::spawn_for` and car-adv-bin `hook_launcher::spawn_for` no longer ask
+  `with_every_handle_inherited`, which has no product caller left. Nothing to do; `tests/relay_handles.rs` passes here.
+* Row 396 (a non-ASCII computer name): already fixed on dev by auditfix2 (`1352af595`, test `b5b04e691`, rustdiff `c90d6cf36`,
+  `77c4d87eb`): `courier::idna::encode` and `lan_addresses_with`. Nothing to do; `tests/advhost_idna.rs` passes here.
+* Row 394 (I/O waits hold the advanced Gil): auditfix2 (`c98a091aa`) let the Gil go in car-adv's own pipe, child and network waits.
+  One wait was left, and it is reached inside a hook: a read of Codex's own databases (`codex::turns::connect`, used by the
+  sessions, turns, lineage, threads and conversation reads; `runtime.sessions()` runs under the Gil, plug.rs) waited SQLite's busy
+  time - car-codex `sql::connect`'s `busy_timeout(3 s)` - holding the Gil, where CPython runs `sqlite3_step`, its busy wait
+  included, without the GIL. car-adv now replaces that connection's busy handler with `state::session::busy_within(count,
+  sql::BUSY_TIMEOUT)`: SQLite's own delays (`sqliteDefaultBusyCallback`), the same 3 s bound, each sleep through
+  `runtime::outside_the_gil` (the advanced state's `busy` is the same function with car-store's 10 s). car-codex names the bound
+  (`sql::BUSY_TIMEOUT`); core's own reads keep `busy_timeout`. Test `advanced/.../tests/advgil_codex_reads.rs`, ordered, not timed:
+  thread one holds the Gil and reads a database another connection holds EXCLUSIVE; thread two can lift the lock only from inside
+  the Gil. Red on 2b5160de1 (`Err("database is locked")` after the 3 s), green after. Checked and left: errands (`runtime/tick.rs`
+  runs them outside the Gil), start routes and control jobs run on their own threads and enter the Gil only for short state work;
+  `codex/sessions.rs`'s rollout reads are bounded tail reads of a local file, not a wait on another party. No rustdiff case (the
+  reference's GIL release is not observable in a diff family); no intended entry (Rust moves toward v0.6.26).
+* REVRACE inherited 1 (`hook/handler.rs`, v0.6.26 `handler.py:213`): the worker checked the budget, then set `claiming`; `main`, at
+  its budget, read `claiming` and passed. A worker that stalled between its check and its flag began the claim after `main` had
+  passed - the shared claim could commit for a turn the hook never blocked, so neither the hook nor the watcher continued it.
+  `claiming` is now one door with two sides (`compare_exchange(false, true)`): the worker takes it to claim, `main` takes it when
+  its budget is over; whoever comes second does not go through (a worker finding it taken claims nothing; `main` finding it taken
+  waits the grace, as before). `decide`/`decide_within` keep their signature. Test `tests/race_stophook.rs`: the stand-in's clock
+  reads a time inside the budget and waits for the test, which lets it go only after `main_within` has passed (plus a control case
+  that the stand-in reaches the claim when nothing stalls). Red before (the claim began), green after. diffs_advhook_handler's
+  MainDiff copies the claim log when `main` returns, before the late worker could claim, so no diff family sees it: no intended
+  entry. (The reference's process ends at that point too; only a commit that beat the exit was ever visible.)
+* REVRACE inherited 2 (`engine/wake.rs`, v0.6.26 `wake.py` `_loop`): a look whose `timer.cancel()` raised ended the watch thread with
+  `watching` still set (no `finally`), so no watch started again until the watcher restarted and a wake set later was never taken
+  back. The thread now lets go of the watch after a look that raised as well as one that panicked (d15a's arm); a look that
+  answered false already let go itself. Test `tests/race_wake.rs` (the d15_engine harness, the thread real and joined): red before,
+  green after; d15_engine's 7 still pass. The rustdiff `wk` op calls `look()` directly and never runs the thread, so it is unchanged.
+* REVRACE inherited 3 (car-control `lifecycle.rs` `stop_watcher`): a watcher in its first moments holds its mutex before it makes its
+  stop event (car-watcher `watchloop::run`: `enter_mutex`, then `with_stop`'s `enter_stop`), so v0.6.26's one signal found nothing
+  to open and the wait answered "still-finishing" after ten seconds while the watcher ran on. Stop watcher now signals again after
+  each wait, before the next look, while the look said the mutex is held and no signal has landed; it stops at the first that lands
+  and after a signal that raised (one asked again would raise again). Each signal still opens and creates nothing, so no stop is
+  left for a later watcher. Test `rust/crates/car-control/tests/race_stop_watcher.rs` (a scripted host whose clock only its sleeps
+  move): the stop in the first moments is "stopped", signalled, after two signals and one wait (red before: still-finishing); a
+  watcher whose event never opens still answers still-finishing, signalled false, after the whole wait; a signal that raised is
+  asked once. diffs_bridge_acting `test_stop` now judges the Host calls through `intended.held` (`held_calls`); its case "stop: held
+  to the end" (the mutex held, every signal false) differs on purpose: intended entry `REVRACE-stop-asked-again-while-held`.
+  Left, same class, written here only: the CLI's `stop`, `uninstall` and `downgrade-state --stop-watcher` (car-bin `cli.rs`) signal
+  once too; their misses fail safe (`no running watcher found`, `a watcher is still running` - nothing removed, `watcher-running`),
+  and asking again there would add a probe to the calls of every diffs_cli stop case. The watcher-side window (a signal between
+  `CreateEventW` and the reset in car-platform `StopEvent::enter`, sync.rs:184-186) stays: the reset is what keeps a stale stop from
+  stopping a fresh watcher, and moving the event before the mutex would let a second watcher's start clear a running one's stop.
+* HostLog's queue (gui/HostMain.cs): the surfaces' log lines are posted by a thread-pool worker, a background thread, and Main
+  returned as soon as the message loop ended, so the lines said last (as the watcher ended) died with the process. `HostLog.Flush`
+  waits, bounded by `HostMain.LogDrainMilliseconds` (5 s), until every line written before it is taken by the core or noted in
+  launcher.log; Main makes the HostLog itself (`MakeSurfaces(HostLog)`; the one-argument `MakeSurfaces(home)` stays for the rustdiff
+  probe) and flushes it after `HostWindow.Loop()`. Test `tests/test_host_log_end.py`: the order in Main, and the host's sources
+  compiled with a probe whose IHostActions takes the lines only once the flushing thread is blocked (its ThreadState) - nothing
+  timed. Red before (no Flush), and with a Flush that returns at once (`0 drained`); green after. No window, no core loaded.
+
+Gates (every CAR_NO_REAL_* set, the engine's path missing):
+
+* rust/: fmt, clippy --all-targets -D warnings, `cargo deny --locked check`: rc=0. `cargo test --locked --workspace --no-fail-fast`:
+  664 passed, 9 failed, 5 ignored; the 9 are the guards' known refusals only (car-platform credman x1, detached x1, inherit x2,
+  listed x2, registry_override x1, toast_guard x1, car-watcher `api::tests` x1).
+* advanced/rust/: fmt (rustfmt per changed file: `cargo fmt --all` stops there on Windows' "os error 206"), clippy, deny: rc=0;
+  `cargo test --locked --workspace --no-fail-fast` 427 passed, 0 failed, 1 ignored. check_groundwork OK; check_rebuild on HEAD
+  exit 0 (standard binaries the same with and without the advanced tree, advanced built twice the same, no profile path).
+* rustdiff (binaries from `run.py --build`): WatcherDiff 3 of 3 with the new entry INTENDED, diffs_intended (152 entries) OK;
+  diffs_advhook_handler, diffs_advtime_wake, diffs_advcodex_readers/inuse/win, diffs_advplug, diffs_bridge_acting,
+  diffs_stdfix_host, diffs_stdfix_launcher and PortFixA*: 55 tests, 54 passed; cases 1,123,992 EQUAL, 133 INTENDED, 0 DIFFER,
+  0 STALE. The one failure, `PortFixAGhDiff.test_the_runner_answers_as_communicate`, is the network guard: car-adv
+  `report/github.rs` refuses gh's runner where CAR_NO_REAL_NETWORK is set and answers OSError (not this seat's code).
+* Python: `test_host_log_end` 2 of 2 (red before, red with Flush mutated); test_host_shell, test_host_contract, test_host_opener,
+  test_host_shape, test_host_seams, test_consumer_fields, test_rustdiff_soak, test_surface_parity, test_tooling_round2,
+  test_edition_build, test_reproducible, test_rust_updown, test_upgrade_handover: 260 tests, 4 errors under load (the soak
+  stand-in's copy of codex.exe refused, make_gui.ps1 past its 900 s while other seats built), the 4 passed alone (10 of 10).
+  The whole GUI module set was not run (only HostMain.cs changed, and it opens no window).
