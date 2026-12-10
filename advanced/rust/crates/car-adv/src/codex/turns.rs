@@ -114,9 +114,7 @@ pub fn connect(
     // The same 3 s wait for Codex's lock, each sleep with the runtime's Gil let go, as CPython runs `sqlite3_step`
     // without the GIL (seat auditbugs, AUDIT-LEFT row 394): a hook reading Codex's history while Codex writes no longer
     // holds every other capability's hook for that wait.
-    connection
-        .busy_handler(Some(busy))
-        .map_err(|_| cannot())?;
+    connection.busy_handler(Some(busy)).map_err(|_| cannot())?;
     for (table, columns) in tables {
         let found = sql::columns(&connection, table).map_err(|_| cannot())?;
         if !columns

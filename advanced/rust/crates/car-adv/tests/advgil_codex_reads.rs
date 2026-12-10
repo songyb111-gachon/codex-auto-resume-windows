@@ -14,10 +14,8 @@ use std::sync::{Arc, mpsc};
 use car_adv::runtime::Gil;
 
 fn codex_home(name: &str) -> std::path::PathBuf {
-    let home = std::env::temp_dir().join(format!(
-        "car-v0627-auditbugs-{name}-{}",
-        std::process::id()
-    ));
+    let home =
+        std::env::temp_dir().join(format!("car-v0627-auditbugs-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).expect("a scratch Codex home");
     home
