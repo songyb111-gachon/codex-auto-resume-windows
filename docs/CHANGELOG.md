@@ -11,7 +11,8 @@
 **A pre-release: the sixth of v0.6.27.** It is a GitHub pre-release, so `releases/latest` stays v0.6.26. An installation is offered it
 by *Check for updates* where pre-releases are offered - the check asks first and says it is tested less - and *Install another
 version...* lists it, in the edition you pick. It is a beta because it carries things you can notice: a Codex app that Windows moved
-to another drive is recognized again, an update this version's Dashboard starts opens the new Dashboard on the page you were on,
+to another drive is recognized again, the engine an open Codex app runs is named from the start, an earlier version's open
+Dashboard keeps working through an update, an update this version's Dashboard starts opens the new Dashboard on the page you were on,
 the setup program's Finish no longer opens a second Dashboard, and the numbers on the setup's Welcome page sit in the middle of their
 points. It runs on the alpha's Rust core, and like the alpha it is not signed. Both editions change in the first group; the second is
 the advanced edition's alone.
@@ -31,18 +32,27 @@ with everything kept.
   and the VS Code extension's engine under a `.vscode\extensions` folder that is a junction to another drive. Nothing wider is
   accepted: a `WindowsApps` folder on just any drive still is not (reported by [@wwwcome2026](https://github.com/wwwcome2026),
   [#75](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/75)).
+- **While the Codex app is open, the engine it runs is the one named from the start.** The watcher, the health check (doctor) and
+  the Diagnostics compatibility card ask the running app which engine it uses, instead of naming a command-line build for the first
+  minutes. With the app closed, or when it cannot answer, they find the engine as before.
+- **Updating from an earlier version while its Dashboard or Settings window stays open no longer leaves that window's buttons
+  dead.** The requests it sends now reach the new core, recognized by their exact words, until the window is reopened.
 - **An update or *Install another version...* started from the Dashboard opens the new Dashboard on the page the old one was on,**
   not on Overview. A Dashboard of the new installation that is open already is still only brought forward where it is.
 - **The setup program's Finish opens the Dashboard once.** A Dashboard that is open, or still starting, comes forward instead of a
   second one opening beside it.
 - **On the setup program's Welcome page each number sits in the middle of its point,** beside both the title and the line under it,
   however many lines each wraps to, in every language and text size.
+- **In Korean, the person who looks after this project is called 관리자 (maintainer) instead of 제작자 (maker),** on the
+  compatibility card and in the Korean documents.
 - **Under the hood.** A line from Codex's server too long to read goes to the watcher's log, as v0.6.26 wrote it, instead of being
   kept in memory for the watcher's whole run; only the latest 64 are kept, so memory stays flat on long runs. The comparison with
   v0.6.26 runs against the v0.6.26 release itself, and the longest window test is shared over four test files.
 
 ### Advanced edition
 
+- **Where the advanced edition's capabilities call Codex, they take the engine the open Codex app runs too,** as the watcher now
+  does, turning one on included.
 - **Reading usage starts far fewer short Codex processes.** Codex is checked once and the answer is reused for a short while, as the
   account cards already do; five usage reads started 25 Codex processes and now start 9. Any change to Codex is found and checked
   as before.
