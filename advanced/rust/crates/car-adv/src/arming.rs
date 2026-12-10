@@ -2518,6 +2518,30 @@ impl<'a> Arming<'a> {
         Some(record(shown))
     }
 
+    /// Diagnostics' `local_proof` (v0.6.27 beta.6, seat localproof; NARROW-TRY-DESIGN section 3): what this PC proved of
+    /// each narrowed capability the registry offers, on the Codex in force (`localproof::diagnostics_field` over
+    /// `Edges::local_proofs`, the table `verdict` reads and the view's engine). `None` in a world that keeps no local
+    /// evidence (every v0.6.26 world) and where nothing was ever seen, so the status and the export say nothing they did
+    /// not before; the view and the table are read only past that.
+    pub fn local_proof_view(&self) -> Option<Value> {
+        let seen = self.edges.local_proofs()?;
+        if seen
+            .as_ref()
+            .is_some_and(|proofs| proofs.records.is_empty())
+        {
+            return None;
+        }
+        let view = self.view();
+        let table = self.table(&view);
+        let engine = engine_version(&view);
+        crate::engine::localproof::diagnostics_field(
+            engine.as_deref(),
+            &table,
+            seen.as_ref(),
+            &|capability| self.registry.get(capability).is_some(),
+        )
+    }
+
     /// Diagnostics' `compat_data` (v0.6.27 beta.2, seat nu-b, NU7): the old advanced compatibility document this
     /// installation keeps, labelled `old` ([`Edges::compat_data_old`]); `None` where none is kept and in every world but the
     /// product's, so the export says nothing it did not before.

@@ -418,6 +418,12 @@ pub fn status(runtime: &Runtime) -> Result<Map> {
     if let Some(tries) = runtime.arming().goal_tries_view() {
         shown.insert(Str::new("goal_tries"), tries);
     }
+    // v0.6.27 beta.6 (NARROW-TRY-DESIGN 3, seat localproof): what this PC proved of each narrowed capability on the Codex
+    // in force, the counts Diagnostics' export carries, so the Dashboard's Diagnostics page shows them a row a capability
+    // (advanced/gui/AdvancedLocalProof.cs). Only where something was ever seen, or the record cannot be read.
+    if let Some(proved) = runtime.arming().local_proof_view() {
+        shown.insert(Str::new("local_proof"), proved);
+    }
     Ok(shown)
 }
 
@@ -701,7 +707,8 @@ pub fn account_view(runtime: &Runtime) -> Map {
 }
 
 /// `diagnostics(runtime)`: the badge, the samples, the watched capabilities' log and the automatic check's grade - and,
-/// in the v0.6.27 betas, what the Goal channel's tries came to per engine (`goal_tries`, `Arming::goal_tries_view`).
+/// in the v0.6.27 betas, what the Goal channel's tries came to per engine (`goal_tries`, `Arming::goal_tries_view`) and
+/// what this PC proved of each narrowed capability (`local_proof`, `Arming::local_proof_view`).
 pub fn diagnostics(runtime: &Runtime) -> Map {
     let mut shown = badge(runtime);
     let found = runtime.arming().samples_view();
@@ -731,6 +738,11 @@ pub fn diagnostics(runtime: &Runtime) -> Map {
     // v0.6.27 beta.2 (seat nu-b, NU7): the advanced compatibility data kept as old, only where such a document is kept.
     if let Some(old) = runtime.arming().compat_data_view() {
         shown.insert(Str::new("compat_data"), old);
+    }
+    // v0.6.27 beta.6 (NARROW-TRY-DESIGN 3, seat localproof): each narrowed capability's counts on the Codex in force,
+    // the rows the Diagnostics page shows - only where something was ever seen, or the record cannot be read.
+    if let Some(proved) = runtime.arming().local_proof_view() {
+        shown.insert(Str::new("local_proof"), proved);
     }
     shown
 }
