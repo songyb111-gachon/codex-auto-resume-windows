@@ -23032,3 +23032,29 @@ The maintainer during the beta.3 live check (2026-12-10 14:23): the Welcome page
 * The tag file `tests/test_installer_page_fill.py` held each disc beside its title's first line (`assertBeside`, a
   tolerance the moved disc leaves in de at 1.0 and 1.25); it now holds the disc beside the whole point, every other
   assertion kept - amended under the new decision `welcomedisc` in `tests/tag_amendments.json` (also `maintainerword`).
+
+## Seat movedapp (2026-12-10)
+
+Issue #75: the Codex app moved to another drive (Settings > Apps > Move) was never recognized.
+Windows keeps a junction `%ProgramW6432%\WindowsApps\<package>` -> `D:\WindowsApps\<package>` and names the running
+processes by the D: path, while every matcher took the package's paths only under `%ProgramW6432%\WindowsApps`: no main,
+the app read as closed, the pairing failed closed (`desktop_app_unavailable`).
+* Both languages: besides `%ProgramW6432%\WindowsApps`, the matchers accept the WindowsApps folder(s) Windows reports for
+  the package - each folder `package_roots(CODEX_APP_FAMILY)` names, as written and as resolved, gives its parent where
+  that parent is called WindowsApps and the folder's name has the package folder's shape (Python `codex/pairing.py`
+  `_reported_apps`, `_in_apps`, `_elsewhere`, `app_running`; Rust `car-codex` `pairing.rs` `reported_apps`, `elsewhere`,
+  `package_parts`, `app_running`). Never a WindowsApps folder of a drive Windows did not name (the report's patch
+  accepted any drive's; not taken). The publisher, the folder shape, `..` and the app-folder rules are unchanged; the
+  package manager failing is v0.6.26.
+* Cost: asked only for a path outside `%ProgramW6432%\WindowsApps` that names a WindowsApps package, and then read once
+  per INVENTORY_SECONDS, forgotten with the inventory (`forget_inventory`, Rust `reset` too) - no new cache outliving
+  today's, so an app moved while the watcher runs is followed. An app on C: asks the package manager nothing.
+* `car-platform` `realengine.rs` (the test guard's real-Codex roots) is unchanged: it decides no trust and takes no
+  engine up; a PC whose app sits on another drive is not reached by the guard's `ProgramFiles\WindowsApps` root, but
+  the process-list guard (`is_real_family`) still hides the app's processes.
+* The main session's addition: the VS Code extension's engine is matched under `%USERPROFILE%\.vscode\extensions` as
+  written AND resolved (a junction to another drive), the same `openai.chatgpt-*\...\codex.exe` shape, nothing wider
+  (Python `_extension_engine`, Rust `extension_engine` / `extension_under`).
+* Tests (each fails with its change reverse-applied): `tests/test_moved_app_drive.py` (14; real junctions in scratch
+  folders), `rust/crates/car-codex/tests/movedapp_reported.rs` (2). By reading the diffs, no rustdiff world names a package outside the
+  world's own WindowsApps or an extensions junction, so no intended entry was needed.
