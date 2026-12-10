@@ -1460,9 +1460,13 @@ The second beta of v0.6.27. In both editions: a usage limit after a turn that ma
 
 The third beta of v0.6.27. In both editions: going back to an older version holds the install lock before the watcher is stopped and puts back only the state copy its own pick made, the Codex compatibility card in Diagnostics says how this computer's own recoveries went on each version of Codex (*Worked here*), a Codex history without the reset hint's column is still recovered, and a fault in a notification or a helper thread no longer stops the rest. In the advanced edition, saved accounts whose addresses start alike are told apart and a new switch shows their whole addresses ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)), and a fault in an account job, the local API, a headless run, the self-check, the update check or the 5-hour window's early start no longer keeps that feature off until the watcher restarts.
 
-### v0.6.27-beta.4 🚧 — One Dashboard after an update, no strip above the taskbar, full addresses on the account switch too (a pre-release)
+### v0.6.27-beta.4 ✅ — One Dashboard after an update, no strip above the taskbar, full addresses on the account switch too (a pre-release)
 
 The fourth beta of v0.6.27, with what the third beta's live check found. In both editions: after an update or *Install another version...* the Dashboard you had already opened comes forward instead of a second one opening beside it, no light strip stays above the taskbar after the tray popup closes, an update from v0.6.26 removes the watcher launcher file that version left, and *Worked here* shows "-" where this computer's own log cannot tie its recoveries to one version of Codex. In the advanced edition *Show full email addresses* is on *Switch the Codex account* too, one setting for both ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)), the arming confirmation follows the Keep it on box, and the account cards no longer start a burst of short Codex processes.
+
+### v0.6.27-beta.5 🚧 — A Codex app moved to another drive, and the Dashboard keeps its page (a pre-release)
+
+The fifth beta of v0.6.27. In both editions: a Codex app that Windows moved to another drive is recognized again ([#75](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/75)), an update or *Install another version...* started from the Dashboard opens the new Dashboard on the page the old one was on, the setup program's Finish opens only one Dashboard, the numbers on the setup's Welcome page sit in the middle of their points, and an over-long line from Codex's server goes to the watcher's log instead of staying in memory. In the advanced edition reading usage starts far fewer short Codex processes.
 
 ### v0.6.27 — Rust-native restructuring and optimization
 
@@ -1767,8 +1771,13 @@ The third beta: a safer way back to an older version, what worked here on each C
 
         ↓
 
-v0.6.27-beta.4  🚧 In development → v0.6.27
+v0.6.27-beta.4  ✅ Released
 The fourth beta: one Dashboard after an update, no strip above the taskbar, full addresses on the account switch too
+
+        ↓
+
+v0.6.27-beta.5  🚧 In development → v0.6.27
+The fifth beta: a Codex app moved to another drive, and the Dashboard keeps its page
 + Rust-native restructuring and optimization, in the final
 
         ↓

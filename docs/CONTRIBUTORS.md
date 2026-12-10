@@ -101,6 +101,8 @@ Everyone below is a person outside the project who helped it, in the order they 
 - [@umeyir061](https://github.com/umeyir061) reported, with a screenshot, that two saved Codex accounts could show the same
   shortened e-mail address on the saved-accounts list, so the rows could not be told apart, and then asked for the switch that shows
   whole addresses on *Switch the Codex account* too ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+- [@wwwcome2026](https://github.com/wwwcome2026) reported that a Codex app Windows had moved to another drive was never recognized,
+  traced it to the exact path checks and proposed a fix ([#75](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/75)).
 
 ## A note on the AI contributors
 
