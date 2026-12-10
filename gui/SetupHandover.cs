@@ -51,13 +51,20 @@ namespace CodexAutoResume
                     }, null, font);
                 SettingsRemove.Present(window);
                 Application.Run(window);
-                return window.Code == int.MinValue ? 0 : window.Code;
+                return EndCode(window);
             }
             catch (Exception)
             {
                 // Nothing to show it with: the setup program goes on installing, and its log says what happened.
                 return InstallerHandover.NoEnd;
             }
+        }
+
+        /// The code the setup program is given: the window's own end, or 0 for a window closed before the install
+        /// ended (the setup program's log says that end), as the uninstall window's (SettingsRemove).
+        private static int EndCode(InstallerWindow ended)
+        {
+            return ended.Code == int.MinValue ? 0 : ended.Code;
         }
 
         private static string VersionIn(string app)

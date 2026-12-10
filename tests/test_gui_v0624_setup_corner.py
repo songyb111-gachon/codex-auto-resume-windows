@@ -558,7 +558,7 @@ class SourceTests(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             made += [path.name for _ in re.finditer(r"new InstallerWindow\(", text)]
         self.assertEqual(sorted(made), sorted(["DashboardMaintenance.cs", "DashboardVersions.cs", "SettingsRemove.cs",
-                                               "SettingsRemove.cs", "SetupWindow.cs", "SetupWindow.cs"]))
+                                               "SettingsRemove.cs", "SetupHandover.cs", "SetupWindow.cs", "SetupWindow.cs"]))
         self.assertIn("internal sealed class InstallerWindow : Form", WINDOW)
 
     def test_the_resize_bands_are_a_sizable_window_s_alone(self):

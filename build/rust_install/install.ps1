@@ -990,6 +990,7 @@ function Invoke-Codex {
         # JSON came back wrong, the parse failed, and an uninstall left the plugin registered saying there was nothing
         # to remove (v0.6.23 audit, N1). The files are named literally, as a folder with a bracket in its name needs (N7).
         return @{ Code = $p.ExitCode
+                  TimedOut = $false
                   Out  = (Get-Content -LiteralPath $out -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)
                   Err  = (Get-Content -LiteralPath $err -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) }
     } finally {
@@ -1076,7 +1077,9 @@ function Get-InstalledPluginSource {
     $script:CodexTimedOut = $false
     $script:CodexWaitSeconds = $CodexListSeconds
     try { $result = Invoke-Codex $Exe @('plugin', 'list', '--json') } finally { $script:CodexWaitSeconds = 0 }
-    if ($result.TimedOut) { $script:CodexTimedOut = $true; return $null }
+    # Read by the key: under the bootstrap's Set-StrictMode 2.0 a missing property throws, and an answer made
+    # without the key (an earlier Invoke-Codex's shape, the installer doubles') is one that did not time out.
+    if ($result['TimedOut']) { $script:CodexTimedOut = $true; return $null }
     if ($result.Code -ne 0 -or [string]::IsNullOrWhiteSpace($result.Out)) { return $null }
     try { $parsed = $result.Out | ConvertFrom-Json } catch { return $null }
     if (-not $parsed.PSObject.Properties.Match('installed').Count) { return $null }

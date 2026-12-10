@@ -63,6 +63,13 @@ foreach ($node in $ast.FindAll({ param($n) $n -is [System.Management.Automation.
     Invoke-Expression $node.Extent.Text
 }
 function Quote-Argument { param([string]$s) return $s }
+if ($env:CAR_OLD_SHAPE) {
+    # An answer without the TimedOut key, as the installer doubles (tests/test_rust_install.py) and v0.6.26 make it.
+    function Invoke-Codex { param([string]$Exe, [string[]]$Arguments)
+        return @{ Code = 0; Out = $env:CAR_SLEEP_OUT; Err = '' } }
+}
+# The bootstrap runs the installer under Set-StrictMode 2.0, where reading a property an object lacks throws.
+if ($env:CAR_STRICT) { Set-StrictMode -Version 2.0 }
 $CodexListSeconds = [int]$env:CAR_LIMIT
 $script:CodexWaitSeconds = 0
 $started = Get-Date
@@ -72,6 +79,10 @@ $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq
 @{ source = $source; timed_out = [bool]$script:CodexTimedOut; seconds = $seconds; left = $left;
    wait_after = [int]$script:CodexWaitSeconds } | ConvertTo-Json -Compress
 """
+
+
+LISTED = json.dumps({"installed": [{"name": "codex-auto-resume", "marketplaceName": "codex-auto-resume-windows",
+                                     "source": {"path": "C:\\scratch\\app"}}]})
 
 
 def last_json(output: str) -> dict:
@@ -89,7 +100,8 @@ class CodexListLimitTests(unittest.TestCase):
         (cls.work / "Sleeper.cs").write_text(SLEEPER, encoding="utf-8")
         cls.codex = cls.work / "codex.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:exe", "/out:" + str(cls.codex), str(cls.work / "Sleeper.cs")],
-                               capture_output=True, text=True, creationflags=NO_WINDOW, timeout=120)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               creationflags=NO_WINDOW, timeout=120)
         if built.returncode != 0:
             raise AssertionError(built.stdout + built.stderr)
 
@@ -97,12 +109,12 @@ class CodexListLimitTests(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.work, ignore_errors=True)
 
-    def run_list(self, sleep_ms: int, out: str, limit: int) -> dict:
+    def run_list(self, sleep_ms: int, out: str, limit: int, **extra: str) -> dict:
         done = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
                                LIFT], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                               errors="replace", timeout=180, creationflags=NO_WINDOW, cwd=str(self.work),
                               env=dict(os.environ, CAR_SCRIPT=str(INSTALL), CAR_CODEX=str(self.codex),
-                                       CAR_LIMIT=str(limit), CAR_SLEEP_MS=str(sleep_ms), CAR_SLEEP_OUT=out))
+                                       CAR_LIMIT=str(limit), CAR_SLEEP_MS=str(sleep_ms), CAR_SLEEP_OUT=out, **extra))
         self.assertEqual(done.returncode, 0, done.stdout[-3000:])
         return last_json(done.stdout)
 
@@ -120,6 +132,18 @@ class CodexListLimitTests(unittest.TestCase):
         listed = json.dumps({"installed": [{"name": "codex-auto-resume", "marketplaceName": "codex-auto-resume-windows",
                                             "source": {"path": "C:\\scratch\\app"}}]})
         answer = self.run_list(200, listed, 60)
+        self.assertFalse(answer["timed_out"])
+        self.assertEqual(answer["source"], "C:\\scratch\\app")
+
+    def test_under_the_bootstraps_strict_mode_an_answer_in_time_is_read(self):
+        # dev CI 48574274906's package lane: the uninstall stopped right after its 'Asking Codex' line, as
+        # `$result.TimedOut` threw on an answer that did not carry the key.
+        answer = self.run_list(200, LISTED, 60, CAR_STRICT="1")
+        self.assertFalse(answer["timed_out"])
+        self.assertEqual(answer["source"], "C:\\scratch\\app")
+
+    def test_an_answer_without_the_timed_out_key_is_read_under_strict_mode(self):
+        answer = self.run_list(0, LISTED, 60, CAR_STRICT="1", CAR_OLD_SHAPE="1")
         self.assertFalse(answer["timed_out"])
         self.assertEqual(answer["source"], "C:\\scratch\\app")
 

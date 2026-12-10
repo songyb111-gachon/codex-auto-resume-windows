@@ -181,8 +181,10 @@ class SourceTests(unittest.TestCase):
         # From 44fa089e3 (beta.3): strings.json carries the eight Worked here and Send route words and the longer
         # Compatible meaning (6de56802b, decision beta-features) and the three words catjson moved into every catalog
         # (decision catjson) - added words of the strings reply, which the window looks up by key; every other bridge
-        # golden is still 0622dbeb3's.
-        for base, paths in (("109b2b939", ["tests/test_consumer_fields.py"]), ("44fa089e3", ["tests/golden/bridge"])):
+        # golden is still 0622dbeb3's. From 43eccb34d (beta.5, decision codex-wait): strings.json carries the three
+        # installer words of the uninstall's wait for Codex (tests/tag_amendments.json) - added words of the strings
+        # reply, every other bridge golden still 0622dbeb3's.
+        for base, paths in (("109b2b939", ["tests/test_consumer_fields.py"]), ("43eccb34d", ["tests/golden/bridge"])):
             done = subprocess.run(["git", "diff", "--quiet", base, "--", *paths], cwd=ROOT, capture_output=True,
                                   timeout=60, creationflags=NO_WINDOW)
             if done.returncode not in (0, 1):
