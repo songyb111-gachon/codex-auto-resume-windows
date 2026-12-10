@@ -23187,3 +23187,30 @@ Dev CI 48492305528 (dev c525481eb) was red on four real failures beside the pict
   process (standard part 3 on 3.14/3.15, `test_rustdiff_private_temp` on 3.13/advanced part 5). Follow-up, not done
   here: a workflow step that fetches the runtime into `build/cache` before the tests, so the guard can hold in every
   test run, and then the guard again.
+
+## Seat setupfive (2026-12-11)
+
+The five small setup/uninstall findings of the beta.2 live acceptance's second round (DEFERRED.md 0-3), each checked
+against dev 2b5160de1 first.
+
+1. **Uninstall step list stood on "Unpacking the files"** - already fixed by seat setupsmall (43eccb34d,
+   InstallerProgress.Advance's After branch). Proven: tests/test_installer_codex_wait.py StepListTests pass, and 2 of its
+   4 tests fail with that branch reverted to `return false`. No change.
+2. **"each feature starts off" on a reinstall over kept advanced choices** - fixed (e02231221): InstallerFlow.
+   AdvancedChoicesLeftAt reads install.ps1's own rule (config\advanced plus config\edition-left.txt = `advanced`, K2),
+   SetupWindow.FlowFor sets it, the Options page says installer.options.advanced_help_kept ("each feature comes back as
+   you left it") in all 22 catalogs. Decision key `setupfive` in tests/tag_amendments.json (bridge strings golden).
+3. **No %TEMP%\CodexAutoResume-Setup.log from the Setup window** - the route was the C# Setup window (build/setup/
+   Setup.cs InstallFrom: install, Repair and uninstall alike); only the Rust handover (car-bin run_handed) wrote it.
+   Fixed (e1bb3fc5f): Setup.cs Logged/SetupLog, the same name, a fresh file each run, progress counts left out, the code
+   last. The -Silent console route is unchanged on purpose: its caller gets every byte, and the tag's tests/test_setup.py
+   holds that it leaves %TEMP% empty.
+4. **app.old-<stamp> about 7 minutes after Repair** - cause: install.ps1 deleted the moved-aside tree right after the copy
+   while bin\codex-auto-resume.exe was still held, and no later sweep ran: the watcher the Repair started swept while the
+   installer still held the install lock (gate closed, one look only), and "Open the Dashboard" was unticked, so no
+   bridge sweep_soon. Nothing held it later (0 holders). Fixed (2f3e5c2e9): car-watcher setaside::look_again runs the
+   bridge's sweep_soon (3 s .. 10 min) from the watcher's start sweep where its look left something. Nothing is killed.
+5. **"Open the Dashboard" ticked by default** - v0.6.26 ticked it too (gui/InstallerFlow.cs `OpenDashboard = true` since
+   11a28a9c4, v0.6.16's installer window). Kept as designed; no change.
+
+Pictures stale: test_install_motion (docs/images/install-motion.png, install-en/install-ko inputs moved).
