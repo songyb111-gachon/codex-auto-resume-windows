@@ -42,13 +42,70 @@ pub const PACKAGE: &str = car_policy::plug::edition::ADVANCED_PACKAGE;
 pub fn project_root() -> PathBuf {
     std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent()?.parent().map(Path::to_path_buf))
+        .map(|exe| project_root_of(&exe))
         .unwrap_or_default()
+}
+
+/// [`project_root`] for the program at `exe`. A program built in a source tree's cargo workspace
+/// (`<tree>\rust\target\...` or `<tree>\advanced\rust\target\...`, `<tree>` holding the plugin manifest and core's
+/// package) answers `<tree>`, as v0.6.26's `config.PROJECT_ROOT` was the source tree there: its version is the tree's
+/// manifest, never "unknown", and its advanced package is found in `<tree>\advanced\src` ([`package_src`]) - seat
+/// smallbeh, beta.2's acceptance finding 2 (b): the m2b-try run from `advanced\rust\target\release` found no plug and
+/// recorded `product_version` "unknown". Every other program answers its folder's parent, as before.
+pub fn project_root_of(exe: &Path) -> PathBuf {
+    source_tree_of(exe).unwrap_or_else(|| {
+        exe.parent()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+            .unwrap_or_default()
+    })
+}
+
+/// The source tree a program built in one of its cargo workspaces belongs to, read from the program's path as it was
+/// started (never resolved: the workspaces' `target` folders may be links to another drive).
+fn source_tree_of(exe: &Path) -> Option<PathBuf> {
+    let target = exe.ancestors().skip(1).find(|folder| {
+        folder
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("target"))
+    })?;
+    let workspace = target.parent()?;
+    if !workspace
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("rust"))
+    {
+        return None;
+    }
+    let above = workspace.parent()?;
+    let advanced = above
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("advanced"));
+    let tree = if advanced { above.parent()? } else { above };
+    let manifest = tree.join(".codex-plugin").join("plugin.json");
+    let core = tree.join("src").join("codex_auto_resume");
+    (manifest.is_file() && core.is_dir()).then(|| tree.to_path_buf())
+}
+
+/// The folder the advanced package is looked for in: `<project_root>\src` (an installation's `app\src`, beside core's),
+/// or a source tree's `advanced\src` where `src` has none and that one does (the reference found it on `sys.path`).
+pub fn package_src(project_root: &Path) -> PathBuf {
+    let src = project_root.join("src");
+    let tree = project_root.join("advanced").join("src");
+    if !car_policy::plug::edition::beside(&src) && car_policy::plug::edition::beside(&tree) {
+        tree
+    } else {
+        src
+    }
+}
+
+/// `config.version()` of the running program: its installation's (or source tree's) manifest.
+pub fn version() -> String {
+    car_config::codex::version(&project_root().to_string_lossy(), &mut |_| {})
 }
 
 /// `statement.DIRECTORY`: the package's own catalogs, `locales\<locale>.json`.
 pub fn locales(project_root: &Path) -> PathBuf {
-    project_root.join("src").join(PACKAGE).join("locales")
+    package_src(project_root).join(PACKAGE).join("locales")
 }
 
 /// `registry.on_an_installation()`'s look, in the Rust build: never a bundled runtime. v0.6.26 found its bundled
@@ -70,7 +127,7 @@ pub fn plug(paths: &Paths) -> Guarded {
 
 /// [`plug`] for an installation whose `app` is `project_root`.
 pub fn plug_in(paths: &Paths, project_root: &Path) -> Guarded {
-    load(&project_root.join("src"), PLUG_API, || {
+    load(&package_src(project_root), PLUG_API, || {
         create(paths, project_root)
     })
 }
@@ -525,5 +582,130 @@ mod languages_tests {
         let paths = super::Paths::new(Some(&base.to_string_lossy()), "", &env, os).expect("paths");
         let world = super::surfaces::world(&paths, &base);
         assert_eq!((world.windows_languages)(), korean_first());
+    }
+}
+
+/// Seat smallbeh (beta.2's acceptance finding 2): where a program built in a source tree finds its installation.
+#[cfg(test)]
+mod source_tree_tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let base = std::env::temp_dir().join(format!("car-adv-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        base
+    }
+
+    fn package(src: &Path) {
+        std::fs::create_dir_all(src.join(PACKAGE).join("locales")).unwrap();
+        std::fs::write(src.join(PACKAGE).join("__init__.py"), "").unwrap();
+    }
+
+    /// A tree as the repository lays it out: the manifest and core's package at the top, the advanced package in
+    /// `advanced\src`, the two cargo workspaces' programs under `rust\target` and `advanced\rust\target`.
+    fn tree(base: &Path) -> PathBuf {
+        let tree = base.join("checkout");
+        std::fs::create_dir_all(tree.join(".codex-plugin")).unwrap();
+        std::fs::write(
+            tree.join(".codex-plugin").join("plugin.json"),
+            r#"{"name": "codex-auto-resume", "version": "9.8.7-beta.6"}"#,
+        )
+        .unwrap();
+        std::fs::create_dir_all(tree.join("src").join("codex_auto_resume")).unwrap();
+        package(&tree.join("advanced").join("src"));
+        tree
+    }
+
+    #[test]
+    fn a_program_built_in_a_source_tree_finds_the_tree_its_version_and_its_package() {
+        let base = scratch("source-tree");
+        let tree = tree(&base);
+        for program in [
+            tree.join(r"advanced\rust\target\release\codex-auto-resume.exe"),
+            tree.join(r"advanced\rust\target\debug\deps\car_adv-0123.exe"),
+            tree.join(r"rust\target\release\codex-auto-resume.exe"),
+        ] {
+            assert_eq!(project_root_of(&program), tree, "{}", program.display());
+        }
+        assert_eq!(
+            car_config::codex::version(&tree.to_string_lossy(), &mut |_| {}),
+            "9.8.7-beta.6"
+        );
+        assert_eq!(package_src(&tree), tree.join("advanced").join("src"));
+        assert_eq!(
+            locales(&tree),
+            tree.join(r"advanced\src").join(PACKAGE).join("locales")
+        );
+        // The plug's look finds the package there: the factory is called (the m2b-try run found no `measure`).
+        let mut made = false;
+        let _ = load(&package_src(&tree), car_policy::plug::PLUG_API, || {
+            made = true;
+            Box::new(car_policy::plug::NullPlug)
+        });
+        assert!(made, "the advanced package of a source tree is looked at");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn an_installation_and_anything_else_keep_the_folder_above_bin() {
+        let base = scratch("installation");
+        let app = base.join("home").join("app");
+        std::fs::create_dir_all(app.join(".codex-plugin")).unwrap();
+        std::fs::write(
+            app.join(".codex-plugin").join("plugin.json"),
+            r#"{"version": "1.2.3"}"#,
+        )
+        .unwrap();
+        std::fs::create_dir_all(app.join("src").join("codex_auto_resume")).unwrap();
+        package(&app.join("src"));
+        assert_eq!(
+            project_root_of(&app.join(r"bin\codex-auto-resume.exe")),
+            app
+        );
+        assert_eq!(package_src(&app), app.join("src"));
+        assert_eq!(locales(&app), app.join("src").join(PACKAGE).join("locales"));
+        // A `target` folder outside a cargo workspace, or a workspace of a tree with no manifest, is no source tree.
+        let tree = tree(&base);
+        let elsewhere = base.join(r"target\release\codex-auto-resume.exe");
+        assert_eq!(project_root_of(&elsewhere), base.join("target"));
+        std::fs::remove_file(tree.join(".codex-plugin").join("plugin.json")).unwrap();
+        let program = tree.join(r"advanced\rust\target\release\codex-auto-resume.exe");
+        assert_eq!(
+            project_root_of(&program),
+            tree.join(r"advanced\rust\target")
+        );
+        assert_eq!(
+            package_src(&tree.join(r"advanced\rust\target")),
+            tree.join(r"advanced\rust\target\src")
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The Backend the usage meter, the account cards and the automatic check make, and the account sessions, carry
+    /// the product's version: `config.version()` of the installation (or this test's source tree), where they read
+    /// `app\bin`'s missing manifest and said "unknown" (the automatic check's records with it).
+    #[test]
+    fn the_live_discovery_and_the_account_sessions_carry_the_products_version() {
+        let manifest =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\..\..\.codex-plugin\plugin.json");
+        let tree = manifest.parent().and_then(Path::parent).unwrap();
+        let expected = car_config::codex::version(&tree.to_string_lossy(), &mut |_| {});
+        assert_ne!(expected, "unknown", "this test runs in the source tree");
+        assert_eq!(version(), expected);
+        let discovered = crate::codex::kept::live(|discovery| discovery.product_version.clone());
+        assert_eq!(discovered, expected);
+        let base = scratch("account-version");
+        let env = |name: &str| match name {
+            "USERPROFILE" | "HOME" => Some(base.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let os = car_config::Os::here(false, Arc::new(car_control::host::Probe));
+        let paths = Paths::new(Some(&base.to_string_lossy()), "", &env, os).expect("paths");
+        assert_eq!(
+            crate::codex::account::Live::new(&paths).product_version,
+            expected
+        );
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
