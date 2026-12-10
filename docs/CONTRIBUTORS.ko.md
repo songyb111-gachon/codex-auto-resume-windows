@@ -95,6 +95,8 @@
 - [@umeyir061](https://github.com/umeyir061) 님은 저장한 Codex 계정 두 개가 저장한 계정 목록에서 같은 줄인 이메일 주소로 보여
   어느 줄이 어느 계정인지 알 수 없다는 것을 화면과 함께 알려 주셨고, 이어서 주소 전체를 보여 주는 스위치를 *Codex 계정 바꾸기*에도 두자고
   청해 주셨습니다([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+- [@wwwcome2026](https://github.com/wwwcome2026) 님은 Windows가 다른 드라이브로 옮긴 Codex 앱을 워처가 전혀 알아보지 못한다는 것을, 원인이 된
+  경로 검사를 정확히 짚고 수정 방법까지 제안하며 알려 주셨습니다([#75](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/75)).
 
 ## AI 기여자에 대한 참고
 
