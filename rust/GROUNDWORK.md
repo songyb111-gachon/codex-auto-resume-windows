@@ -23463,7 +23463,8 @@ test at :428, the W5 entry and the beta.3 changelog line turned round, or the ma
 * I15 on the beta.6 integration (61c23cc58): `control/analytics.rs` (784 > 776, seat ntc) and car-watcher's `app.rs`
   (1071 > 1062, seat setupfive) grew past their pins. The analytics card's CSV moved to `control/analytics/csv.rs`
   (re-exported as `analytics::save_csv`); App's notice routes (`route`, `watcher_notices`, `announce`) moved to
-  `app/announce.rs`, a child module. analytics.rs is 565 lines and left the list; app.rs is pinned at 994.
+  `app/announce.rs`, a child module. analytics.rs is 565 lines and left the list; app.rs is pinned at 985
+  (with setupfive's single sweep call, merged from the integration at e7f314621).
 * Diagnostics' `local_proof` named routes nothing records (seat nunext): the account switch's button (the Dashboard runs
   it; the watcher is the file's only writer) and parallel workers (a self-checked stand) - "none yet" however often they
   worked. `engine::localproof::RECORDING`, beside `ROUTES`, is the one list of routes whose outcomes are written;
