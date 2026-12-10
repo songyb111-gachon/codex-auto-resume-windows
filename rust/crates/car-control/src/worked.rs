@@ -160,6 +160,30 @@ fn grade(records: &[Value]) -> (i64, i64, i64, Option<String>) {
     (recovered, failed, neither, newest)
 }
 
+/// Whether `row` is a record the log's engine lines cannot place (`evidence::placement` with `version` as the version in
+/// use now) while they name `version` around it: the last engine line before its start, any line during it, or the first
+/// line at or after its end - or, with no line after, `version` itself, the one in use now. A record they cannot place
+/// and name only other versions around is not this version's to claim, so it leaves "none yet" as it is.
+fn could_be_on(row: &Row, timeline: &[(f64, String)], version: &str) -> bool {
+    let (start, end) = evidence::span(row);
+    if evidence::placement(timeline, start, end, version)
+        .0
+        .is_some()
+    {
+        return false;
+    }
+    let before = timeline.iter().rev().find(|(when, _)| *when <= start);
+    let during = timeline
+        .iter()
+        .filter(|(when, _)| start < *when && *when < end);
+    let after = timeline.iter().find(|(when, _)| *when >= end);
+    before
+        .into_iter()
+        .chain(during)
+        .any(|(_, named)| named == version)
+        || after.is_none_or(|(_, named)| named == version)
+}
+
 impl Control {
     /// The grade of `version` (`codex-cli X`, canonical) from this home's own records, computed now.
     fn count_worked(&self, version: &str) -> Worked {
@@ -204,6 +228,18 @@ impl Control {
             return Worked::unavailable();
         }
         if placed.is_empty() {
+            // Seat v23w (beta.3 live V23): "none yet" says this product made no recovery on this version here. A record
+            // the log's engine lines cannot place (`evidence::placement`'s rule, the own report's, kept as it is) may still
+            // be on it: where the log names this version around such a record, the grade cannot say "none" - unavailable
+            // ("-"), as for a record whose route it cannot tell. On a PC with the Codex app every watcher start names the
+            // command-line engine first and the app's engine only once it is taken up, so every recovery on the app's
+            // engine that a later start follows is unplaced ("next_line_other_version") - and was read as "none yet".
+            if standard
+                .iter()
+                .any(|row| could_be_on(row, &timeline, version))
+            {
+                return Worked::unavailable();
+            }
             return Worked::of(NONE_YET);
         }
         let newest: &[Row] = &placed[placed.len().saturating_sub(NEWEST)..];

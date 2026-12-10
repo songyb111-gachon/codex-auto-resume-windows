@@ -36,3 +36,9 @@ test = true
 name = "nu11p_mqr"
 path = "tests/nu11p_mqr.rs"
 harness = false
+
+# Seat bridge43 (V15): the codex.exe an account read starts; the test binary is also the stand-in engine it counts.
+[[test]]
+name = "bridge43_starts"
+path = "tests/bridge43_starts.rs"
+harness = false

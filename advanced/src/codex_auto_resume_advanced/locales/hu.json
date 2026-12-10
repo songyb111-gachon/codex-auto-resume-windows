@@ -1248,5 +1248,6 @@
   "page.confirm.python_back": "Visszatér a programmal szállított Pythonhoz, és újraindítja rajta a figyelőt?",
   "page.refused.python_busy": "Már dolgozik. Várja meg, amíg befejezi.",
   "page.option.full_email": "Teljes e-mail-címek megjelenítése",
-  "page.option.full_email_note": "Csak ennek a gépnek a Dashboardja mutatja őket. A jelentésekben és naplókban továbbra is rejtve maradnak."
+  "page.option.full_email_note": "Csak ennek a gépnek a Dashboardja mutatja őket. A jelentésekben és naplókban továbbra is rejtve maradnak.",
+  "page.confirm.keep_choice_off": "Az alábbi Bekapcsolva tartás nincs bejelölve: magától kikapcsol, amikor valami, amire támaszkodik, elromlik. Ha bejelöli a Bekapcsolva tartás jelölését, magától nem kapcsol ki: ha megváltozik, amit csinál, figyelmeztetés jelenik meg, egy része hibázik, egy általa küldött folytatás megérkezése nem bizonyítható, vagy a Codex frissül, bekapcsolva marad, és ez a lap jelzi."
 }

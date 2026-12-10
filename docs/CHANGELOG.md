@@ -1,5 +1,57 @@
 # Changelog
 
+## v0.6.27-beta.4 — One Dashboard after an update, no strip above the taskbar, and full addresses on the account switch too
+
+> **Fewer leftovers, one switch in both places.** This beta tidies what the third beta's live check found, from a list that went black for a moment to a second Dashboard and a strip above the taskbar, and shows full email addresses wherever saved accounts are listed.
+
+**Kind:** Feature changes · Bug fixes · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.27-beta.3...v0.6.27-beta.4)
+
+**A pre-release: the fifth of v0.6.27.** It is a GitHub pre-release, so `releases/latest` stays v0.6.26. An installation is offered it
+by *Check for updates* where pre-releases are offered - the check asks first and says it is tested less - and *Install another
+version...* lists it, in the edition you pick. It is a beta because it carries things you can notice: after an update the Dashboard
+you already opened comes forward instead of a second one opening beside it, no light strip stays above the taskbar after the tray
+popup closes, and, in the advanced edition, *Show full email addresses* is on *Switch the Codex account* too. It runs on the alpha's
+Rust core, and like the alpha it is not signed. Both editions change in the first group; the second is the advanced edition's alone.
+
+**From v0.6.26, the alpha and the first three betas.** All of them install it as they install the third beta, keeping your settings,
+history, armed choices and waiting recoveries.
+
+**Going back.** Nothing that v0.6.26, the alpha or the first three betas read changes shape. *Show full email addresses* is still the
+one option it was in the third beta, kept where the third beta kept it; *Install another version...* takes you back with everything
+else kept.
+
+### Both editions
+
+- **Switching to History or Pending no longer shows the list black for a moment, in either theme.** The list now draws its column
+  header into the same paint as its rows, so nothing inside the page's one paint throws the rows away; the third beta's fix made the
+  list wait for that paint, and this one removes what still blacked it out.
+- **After an update or *Install another version...*, the Dashboard no longer opens a second window** beside the new version's
+  Dashboard you had already opened: the one you opened comes forward. A window still starting, or one from a version that answers no
+  such request, is left to open alone.
+- **No light strip stays at the bottom-left above the taskbar after the tray popup closes.** The popup's shadow stays hidden whenever
+  the popup is, whatever Windows asks of it while the popup is away.
+- **Updating from v0.6.26 removes the watcher launcher file that version left in its folder,** which nothing of this version reads.
+  Going back to v0.6.26 writes it again, as that version's installer always does.
+- **Diagnostics' *Worked here* line shows "-" instead of "none yet"** where this computer's recoveries on that Codex cannot be tied to
+  one version by its own log - for instance when a watcher start named another engine of Codex first. "None yet" is left for a version
+  the log shows nothing was recovered on.
+- **Under the hood.** The long memory test compares the two watchers only after each has sent its first continuation, so a one-time
+  start-up cost both of them pay is not read as growth.
+
+### Advanced edition
+
+- ***Show full email addresses* is now also on *Switch the Codex account*,** wherever it lists your saved accounts. It is one setting:
+  turning it on in either place shows whole addresses in both, even if the automatic switch to another saved account was never turned
+  on. A switch's ending line names the account as its row reads now (reported by [@umeyir061](https://github.com/umeyir061),
+  [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+- **Turning on an advanced feature no longer says "Keep it on, below, is ticked" after you untick it;** the confirmation says which
+  way the box is set, in every language.
+- **Opening the account cards on the Advanced features page no longer starts a burst of short Codex processes.** Codex is checked
+  once and the answer is reused for a short while; the cards still ask for the account each time, so they show it as it is now.
+- **Under the hood.** The measurement of the queue route sends its one message the way every other message is sent.
+
 ## v0.6.27-beta.3 — A safer way back to an older version, what worked here on each Codex, and saved accounts told apart
 
 > **Safer steps, clearer cards.** This beta keeps the way back to an older version safe from first step to last, says how this computer's recoveries went on each Codex, keeps one fault from stopping the rest, and tells saved accounts apart.

@@ -67,8 +67,8 @@
         "86d9012f2",
         "d0da80e95"
       ],
-      "sha256": "53f07377e9a0f75b5b8762211f4b6e3212ed0c65daf18c94081da038b213ce25",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) and #74's page.option.full_email and page.option.full_email_note (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses') (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the maintainer's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the maintainer's \"\ub2e4\uc2dc \ud655\uc778\ubc1b\uae30\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged",
+      "sha256": "aa535ed4c8fb05e6c18b9817ea83cc3b7475c206fe1d4a16e2d8d10e0843fbd0",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) and #74's page.option.full_email and page.option.full_email_note (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses') and beta.4's page.confirm.keep_choice_off, the arming question's sentence for Keep it on unticked (seat minor4) (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the maintainer's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the maintainer's \"\ub2e4\uc2dc \ud655\uc778\ubc1b\uae30\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged",
       "also": [
         "maintainerword"
       ]
@@ -579,10 +579,11 @@
       "class": "A",
       "decision": "additive",
       "commits": [
-        "1a2c262ac"
+        "1a2c262ac",
+        "e524793c2"
       ],
-      "sha256": "81f653892d9a3f7bad964f0affdeb58a8fdeb4597e19b09a40865e144cc708b8",
-      "keeps": "the tag's checks, and v0.6.26 joins the shipped tags whose changelog entries must exist (stricter)"
+      "sha256": "0ff5c9685e93ae051396f8e9beff7e6212e1dbd841ab7668865c3dd6c1b1189d",
+      "keeps": "the tag's checks, and v0.6.26 and the v0.6.27 pre-releases through beta.3 join the shipped tags whose changelog entries must exist (stricter)"
     },
     "tests/test_remote_debug_off.py": {
       "class": "W-d",

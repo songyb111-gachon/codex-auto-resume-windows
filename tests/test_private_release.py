@@ -517,7 +517,9 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
                 self.assertIn("rust/target/release/codex-auto-resume-mcp.exe", cached)
                 self.assertIn("key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', "
                               "'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', "
-                              "'rust/crates/**') }}", cached)
+                              "'rust/crates/**', '.codex-plugin/plugin.json') }}", cached)
+                # The launcher carries a version resource made from the manifest (car-bin/build.rs): a version bump
+                # must miss the cache, or a lane tests last version's launcher (dev CI 48425337082, beta.4).
                 made = _step(block, self.ADDED[1])
                 self.assertIn("if [ ! -f rust/Cargo.toml ] || [ -f rust/target/release/codex-auto-resume-mcp.exe ]; "
                               "then exit 0; fi", made)

@@ -192,6 +192,88 @@ class MemoryRuleTests(unittest.TestCase):
         self.assertEqual(kwargs["creationflags"], NO_WINDOW)
 
 
+class WarmupTests(unittest.TestCase):
+    """Seat soakgrow: both watchers pay a one-time cost on their first continuation (the Rust core's word catalogs, read
+    and cached on first use; v0.6.26 rose as much at its first send). Judged against a reference, the reference windows
+    open after the warm-up both runs share - the later of their first recoveries answered - so a run whose first send
+    fell later than the other's is not failed for when it fell."""
+
+    MIB = 1 << 20
+
+    def series(self, step_at, step=int(1.4 * (1 << 20)), base=14 << 20, total=3600, every=10, climb=0):
+        return [{"t": float(t), "private": base + (step if t >= step_at else 0) + int(climb * max(t - step_at, 0) / 60),
+                 "handles": 250, "threads": 8, "cpu_seconds": t / 100.0} for t in range(0, total + 1, every)]
+
+    def report(self, series, engine="rust", answered=None, hours=1.0):
+        events = [] if answered is None else [
+            {"index": 0, "kind": "usage_limit", "ok": True, "answered_s": answered},
+            {"index": 1, "kind": "new_conversation", "ok": True, "answered_s": 5.0},
+            {"index": 2, "kind": "transient", "ok": False, "answered_s": None}]
+        verdict = soak.verdict_of([], series, None, hours * 3600.0, [], engine=engine)
+        return {"engine": engine, "hours": hours, "slot_seconds": 150.0, "samples": series, "verdict": verdict,
+                "events": events, "started_utc": "x", "child_processes_seen": [],
+                "queue": {"continuations_sent": 0, "deletes": 0}}
+
+    def test_the_windows_never_open_before_the_warmup(self):
+        self.assertEqual(soak.windows(3600.0), (300.0, 1100.0))
+        self.assertEqual(soak.windows(3600.0, 950.0), (950.0, (3600.0 - 950.0) / 3.0))
+        self.assertEqual(soak.windows(3600.0, 120.0), (300.0, 1100.0))
+        self.assertEqual(soak.windows(24 * 3600.0, 300.0), (3600.0, 3600.0))
+        self.assertEqual(soak.windows(288.0, 400.0), (400.0, 0.0))
+
+    def test_the_first_recovery_answered_is_the_earliest_recovery_that_was_answered(self):
+        views = [{"kind": "new_conversation", "ok": True, "answered_s": 80.0},
+                 {"kind": "wake", "ok": True, "answered_s": 30.0},
+                 {"kind": "usage_limit", "ok": False, "answered_s": 90.0},
+                 {"kind": "app_cycle", "ok": True, "answered_s": 290.0},
+                 {"kind": "transient", "ok": True, "answered_s": 151.5}]
+        self.assertEqual(soak.first_recovery_answered(views), 151.5)
+        self.assertIsNone(soak.first_recovery_answered(views[:3]))
+        self.assertIsNone(soak.first_recovery_answered(None))
+
+    def test_a_first_use_step_after_the_nominal_warmup_is_not_read_as_growth(self):
+        # The Rust run's first send fell at 900 s (its step +1.4 MiB), v0.6.26's at 100 s (+1.4 MiB): the same cost.
+        rust, reference = self.report(self.series(900), answered=950.0), self.report(
+            self.series(100), engine="python", answered=150.0)
+        judged = soak.apply_reference(rust, reference)
+        memory = judged["verdict"]["memory"]
+        self.assertTrue(judged["verdict"]["passed"], memory)
+        self.assertEqual((memory["shared_warmup_s"], memory["warmup_s"]), (950.0, 950.0))
+        self.assertEqual((memory["first_recovery_answered_s"], memory["reference_first_recovery_answered_s"]),
+                         (950.0, 150.0))
+        self.assertIn("warm-up both runs share", soak.text_report(judged))
+        # the same two runs judged over the nominal windows read the step as a 1.4 MiB rise against v0.6.26's none
+        blind = soak.apply_reference(self.report(self.series(900)), self.report(self.series(100), engine="python"))
+        self.assertFalse(blind["verdict"]["passed"])
+        self.assertIn("more than its rise + 1 MiB", blind["verdict"]["memory"]["why"])
+
+    def test_growth_past_the_warmup_still_fails(self):
+        leak = self.report(self.series(900, climb=60 << 10), answered=950.0)
+        judged = soak.apply_reference(leak, self.report(self.series(100), engine="python", answered=150.0))
+        self.assertFalse(judged["verdict"]["passed"])
+        self.assertTrue(judged["verdict"]["memory"]["judged"])
+        self.assertIn("more than its rise + 1 MiB", judged["verdict"]["memory"]["why"])
+
+    def test_a_pair_too_short_past_the_warmup_is_not_judged_and_never_passed(self):
+        rust = self.report(self.series(250, total=288), answered=280.0, hours=0.08)
+        judged = soak.apply_reference(rust, self.report(self.series(100, total=288), engine="python", answered=150.0,
+                                                        hours=0.08))
+        memory = judged["verdict"]["memory"]
+        self.assertIsNone(memory["flat"])
+        self.assertFalse(memory["judged"])
+        self.assertIn("past the warm-up", memory["why"])
+        self.assertFalse(judged["verdict"]["passed"])
+
+    def test_a_run_alone_keeps_its_windows_and_says_when_its_warmup_ended(self):
+        alone = soak.apply_reference(self.report(self.series(900), answered=950.0), None)
+        memory = alone["verdict"]["memory"]
+        self.assertEqual(memory["warmup_s"], 300.0)
+        self.assertIsNone(memory["shared_warmup_s"])
+        self.assertEqual(memory["first_recovery_answered_s"], 950.0)
+        self.assertIsNone(memory["flat"])
+        self.assertFalse(alone["verdict"]["passed"])
+
+
 class VerdictTests(unittest.TestCase):
     def events(self, answered=True):
         out = [soak.Event(0, 1.0, "usage_limit"), soak.Event(1, 2.0, "wake")]
@@ -758,7 +840,13 @@ class SelfCheckTests(unittest.TestCase):
         "not judged" and its verdict never passes (exit 1), so the self-check holds every other part of the verdict and
         that the memory is not judged for exactly that reason (seat b3fix). It does not pair: five minutes is the watcher's
         warm-up (it rose 1.2-1.3 MiB here and on CI, v0.6.26 0.01 MiB, past the rule's 1 MiB), and two worlds at once on
-        one PC left two of seven events unanswered here - the parity verdict is the 24-hour soak's (gate check 6)."""
+        one PC left two of seven events unanswered here - the parity verdict is the 24-hour soak's (gate check 6).
+
+        Seat soakgrow measured that rise: it is the first continuation's one-time cost (the word catalogs read and cached,
+        and the heap's committed size after their 1.3 MiB transient), which v0.6.26 pays too; the compact script's first
+        recovery is answered at ~150-300 s, so no window of a 288-second run lies past the warm-up a pair would share
+        (`first_recovery_answered`), and a paired self-check would only ever be "not judged" for that reason. The report
+        names when the warm-up ended."""
         with tempfile.TemporaryDirectory(prefix="car-soak-selfcheck-") as folder:
             done = subprocess.run([sys.executable, "-X", "utf8", str(RUSTDIFF / "soak.py"), "--engine", "rust", "--hours",
                                    "0.08", "--sample-seconds", "10", "--drain", "60", "--report-dir", folder,
@@ -777,6 +865,8 @@ class SelfCheckTests(unittest.TestCase):
             self.assertIsNone(memory["flat"], memory)
             self.assertEqual(memory["why"], "not judged: no v0.6.26 run of the same script to compare with")
             self.assertFalse(verdict["passed"], "a Rust run alone is never passed")
+            self.assertIsNotNone(memory["first_recovery_answered_s"], memory)
+            self.assertIsNone(memory["shared_warmup_s"], memory)
             self.assertIsNone(report["reference_run"])
             self.assertEqual(verdict["answers"]["answered"], len(report["events"]))
             self.assertEqual(verdict["left_running"], [])

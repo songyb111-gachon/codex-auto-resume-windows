@@ -41,6 +41,8 @@ namespace CodexAutoResume
         internal const uint CS_DROPSHADOW = 0x00020000;
         internal const int SW_HIDE = 0, SW_SHOWNOACTIVATE = 4, SW_SHOW = 5;
         internal const uint SWP_NOSIZE = 0x0001, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
+        internal const uint SWP_SHOWWINDOW = 0x0040;
+        internal const int WM_WINDOWPOSCHANGING = 0x0046, WM_WINDOWPOSCHANGED = 0x0047, SW_RESTORE = 9;
         internal const int GWL_EXSTYLE = -20;
         internal const uint LWA_ALPHA = 0x2;
         internal static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
@@ -224,6 +226,8 @@ namespace CodexAutoResume
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern bool UnregisterClassW(string name, IntPtr instance);
         [DllImport("user32.dll")] internal static extern bool DestroyWindow(IntPtr hwnd);
         [DllImport("user32.dll")] internal static extern bool ShowWindow(IntPtr hwnd, int command);
+        [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr hwnd);
+        [DllImport("user32.dll")] internal static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] internal static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] internal static extern int GetWindowLongW(IntPtr hwnd, int index);
         [DllImport("user32.dll")] internal static extern int SetWindowLongW(IntPtr hwnd, int index, int value);

@@ -1390,9 +1390,6 @@ namespace CodexAutoResume
         [DllImport("user32.dll")]
         private static extern int MapWindowPoints(IntPtr from, IntPtr to, ref HeaderRect box, int points);
 
-        [DllImport("gdi32.dll")]
-        private static extern int ExcludeClipRect(IntPtr dc, int left, int top, int right, int bottom);
-
         [StructLayout(LayoutKind.Sequential)]
         private struct HeaderRect
         {
@@ -1558,20 +1555,37 @@ namespace CodexAutoResume
             }
         }
 
-        // The paint, answered: the list's ground, its rows as the ListView draws them (owner-drawn as ever, DrawCell) into a
-        // buffer of the list's own, then that buffer into what the paint was given - beside the header, which is a window of
-        // its own and paints itself.
+        // The paint, answered: the list's ground, its rows as the ListView draws them (owner-drawn as ever, DrawCell) and its
+        // column header as it draws itself (owner-drawn as ever, DrawHeader) into a buffer of the list's own, then that
+        // buffer into what the paint was given.
+        //
+        // v0.6.27-beta.4 (seat sk1b, the beta.3 live check V8b SK1 and SK3): the header is drawn into that buffer too, and
+        // no window is painted inside the list's paint. Until now the header was left to paint itself, and the ListView
+        // painted it there and then as it answered WM_PRINTCLIENT - a WM_PAINT of the header nested inside the list's own
+        // BeginPaint. Inside a composited pass that nested paint threw away what the list then put into the pass: its rows
+        // reached the pass's buffer (read back from the paint's own DC), yet the pass put the list's body on the window's
+        // surface pure black under a header drawn whole - at the end of every switch to History or Pending, both themes
+        // (read back from the window's own surface, tests/test_gui_list_composited_paint.py ListSurfaceTests). The ordinary
+        // paint the pass leaves after it drew the rows, so the black was seen only when the screen took a frame before that
+        // paint - the window's thread still busy with what a switch does after its pass - 1 switch in 10 on the
+        // maintainer's PC. So the header, if it waits, is made to wait no more (the ListView then paints no window in its
+        // WM_PRINTCLIENT), the list's paint is begun with its children not clipped out (WS_CLIPCHILDREN off for BeginPaint
+        // alone), and the header is drawn into the buffer after the rows, where the header window stands - as it would
+        // draw itself (WM_PRINTCLIENT to the header: its owner-drawn columns, DrawHeader). A paint of the header nested
+        // anywhere in the list's paint threw away the pass in the same way (after its EndPaint: the whole page).
         private void PaintOwn(ref Message m)
         {
+            IntPtr header = SendHeaderMessage(Handle, LVM_GETHEADER, IntPtr.Zero, IntPtr.Zero);
+            if (header != IntPtr.Zero && !IsWindowVisible(header)) header = IntPtr.Zero;
+            Rectangle headerBox = header == IntPtr.Zero ? Rectangle.Empty : HeaderBounds;
             IntPtr paint = Marshal.AllocHGlobal(128);   // a PAINTSTRUCT is 72 bytes on x64
             try
             {
-                IntPtr dc = BeginPaint(Handle, paint);
+                IntPtr dc = BeginPaintWithChildren(paint);
                 try
                 {
+                    if (header != IntPtr.Zero) ValidateRect(header, IntPtr.Zero);
                     Size size = ClientSize;
-                    Rectangle header = HeaderBounds;
-                    if (!header.IsEmpty) ExcludeClipRect(dc, header.Left, header.Top, header.Right, header.Bottom);
                     if (size.Width > 0 && size.Height > 0)
                         using (Graphics screen = Graphics.FromHdc(dc))
                         using (BufferedGraphics buffer = BufferedGraphicsManager.Current.Allocate(screen, new Rectangle(Point.Empty, size)))
@@ -1579,7 +1593,16 @@ namespace CodexAutoResume
                             Graphics g = buffer.Graphics;
                             g.FillRectangle(Soft.Fill(BackColor), 0, 0, size.Width, size.Height);
                             IntPtr into = g.GetHdc();
-                            try { SendHeaderMessage(Handle, WM_PRINTCLIENT, into, (IntPtr)PRF_CLIENT); }
+                            try
+                            {
+                                SendHeaderMessage(Handle, WM_PRINTCLIENT, into, (IntPtr)PRF_CLIENT);
+                                if (!headerBox.IsEmpty)
+                                {
+                                    SetViewportOrgEx(into, headerBox.Left, headerBox.Top, IntPtr.Zero);
+                                    try { SendHeaderMessage(header, WM_PRINTCLIENT, into, (IntPtr)PRF_CLIENT); }
+                                    finally { SetViewportOrgEx(into, 0, 0, IntPtr.Zero); }
+                                }
+                            }
                             finally { g.ReleaseHdc(into); }
                             PaintSkeleton(g);
                             buffer.Render(screen);
@@ -1590,6 +1613,31 @@ namespace CodexAutoResume
             }
             finally { Marshal.FreeHGlobal(paint); }
             m.Result = IntPtr.Zero;
+        }
+
+        private const long WS_CLIPCHILDREN = 0x02000000;
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+        private static extern IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
+
+        [DllImport("user32.dll")]
+        private static extern bool ValidateRect(IntPtr window, IntPtr rect);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("gdi32.dll")]
+        private static extern bool SetViewportOrgEx(IntPtr dc, int x, int y, IntPtr previous);
+
+        // BeginPaint with the list's children (its header) inside what the paint may draw: WS_CLIPCHILDREN taken off for the
+        // call alone, which is when the paint's region is worked out, and put back at once.
+        private IntPtr BeginPaintWithChildren(IntPtr paint)
+        {
+            long style = GetWindowLongPtr(Handle, -16).ToInt64();
+            bool clipping = (style & WS_CLIPCHILDREN) != 0;
+            if (clipping) SetWindowLongPtr(Handle, -16, new IntPtr(style & ~WS_CLIPCHILDREN));
+            try { return BeginPaint(Handle, paint); }
+            finally { if (clipping) SetWindowLongPtr(Handle, -16, new IntPtr(style)); }
         }
 
         protected override void WndProc(ref Message m)

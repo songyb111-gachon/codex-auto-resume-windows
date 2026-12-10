@@ -99,7 +99,8 @@ Everyone below is a person outside the project who helped it, in the order they 
 - [@godadom](https://github.com/godadom) reported that starting the 5-hour window early stopped working after the watcher had recovered a
   conversation, and traced it to the database waiting on its own lock ([#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)).
 - [@umeyir061](https://github.com/umeyir061) reported, with a screenshot, that two saved Codex accounts could show the same
-  shortened e-mail address on the saved-accounts list, so the rows could not be told apart ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+  shortened e-mail address on the saved-accounts list, so the rows could not be told apart, and then asked for the switch that shows
+  whole addresses on *Switch the Codex account* too ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
 
 ## A note on the AI contributors
 

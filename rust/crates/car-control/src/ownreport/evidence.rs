@@ -426,7 +426,7 @@ fn passes_checks(text: &str, version: &str) -> bool {
 }
 
 // ------------------------------------------------------------------------------ which engine
-fn span(row: &Row) -> (f64, f64) {
+pub fn span(row: &Row) -> (f64, f64) {
     let start = moment(col(row, "resumed_at"))
         .or_else(|| moment(col(row, "detected_at")))
         .unwrap_or(0.0);

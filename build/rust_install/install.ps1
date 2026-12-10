@@ -1972,6 +1972,21 @@ function Wait-WatcherEnded {
     }
 }
 
+function Remove-LeftLauncher {
+    <#
+        The watcher launcher a Python version left at the root (`watcher-launcher.py`, 36,829 bytes in v0.6.26): this version's
+        watcher is its host, and nothing here reads the file (car-control's start paths take it only where there is no
+        host; a Rust installation is told by its host and runtime.json), so a home updated from that version kept an
+        unused program file that a home made fresh never has (beta.3's live check, V4 note 4). It goes once the new setup has
+        run - after Complete-Migration, never before, so Undo-Migration still finds the Python version whole - on every
+        update and repair, so a home an earlier version of this one migrated is tidied too. Going back to v0.6.26 writes
+        its own again: its installer's install_launcher copies it on every install, whatever the home held. A file a
+        running program still holds stays, and the next run retries; nothing here says so, as nothing is wrong.
+    #>
+    $path = Join-Path $OwnedHome 'watcher-launcher.py'
+    if (Test-Path -LiteralPath $path -PathType Leaf) { $null = Remove-OwnedItem $path }
+}
+
 function Complete-Migration {
     <#
         A migration whose new setup ran (PLAN 6.5): the Python version's trees, which this run set aside, go now, through
@@ -2913,6 +2928,7 @@ try {
 
     # The new setup has run: the Python version this replaced goes now (PLAN 6.5).
     if ($fromPython) { Complete-Migration -Moved $moved }
+    Remove-LeftLauncher
     # The trees an interrupted run left aside that its journal still claimed (Restore-InterruptedCopy) were kept until
     # this run had a complete installation; it has one now, set up, so they go too, as Complete-Migration's do - one a
     # migration cut off at its setup left was the Python version, and stayed through this run (review 9, note 1).

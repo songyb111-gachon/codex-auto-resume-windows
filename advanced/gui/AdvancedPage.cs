@@ -1396,6 +1396,8 @@ namespace CodexAutoResume
             // Seat acctmask (#74): less Show full email addresses where no saved account is kept (AdvancedAccounts.cs).
             List<object> options = WithoutAccountsChoice(WithoutCourierChoices(Items(item, "options")));
             if (options != null && options.Count > 0) BuildAdvancedChoices(id, options);
+            // Seat fullemail2 (#74): account_switch's column shows Show full email addresses too, the one value both read.
+            BuildSharedFullEmail(item);
             if (Equals(Get(item, "rules_editor"), true) && advancedRules != null) BuildAdvancedRules();
             if (Equals(Get(item, "samples"), true) && advancedSamples != null) BuildAdvancedSamples();
 
@@ -1546,7 +1548,9 @@ namespace CodexAutoResume
         {
             string argument = "{\"capability\":" + Json.Escape(id) + ",\"key\":" + Json.Escape(key) + ",\"value\":" + value +
                               ",\"generation\":" + AdvancedGeneration() + "}";
-            string name = AdvancedName(id);
+            // Seat fullemail2 (#74): said in the open column's name - account_switch's, where its card pressed the automatic
+            // switch's Show full email addresses.
+            string name = AdvancedName(advancedOpen ?? id);
             AdvancedCall("advanced-option", argument, true, delegate(Dictionary<string, object> reply)
             {
                 Dictionary<string, object> result = AdvancedResult(reply);
@@ -2034,24 +2038,41 @@ namespace CodexAutoResume
                           : state == StateArmed ? Word("page.turn_on", "Turn on") : Word("page.watch", "Watch first");
             string question = ArmQuestion(name, state, statement, round > 0, needs, needed);
             CheckBox choice = null;
+            Func<bool, string> follow = null;
             if (!keep && state == StateArmed)
             {
                 bool keepable = !FailedHere(statement);
                 choice = NewCheck(Word("page.keep_on", "Keep it on"), keepable, true);
                 choice.Enabled = keepable;
+                string asked = question;
                 string line = !keepable
                     ? Word("page.confirm.keep_failed_here", "A compatibility check of what it relies on failed on this computer, so it cannot be kept on: Keep it on, below, is unticked, and it is turned on without it.")
                     : Word("page.confirm.keep_choice", "Keep it on, below, is ticked: it will not turn itself off. When what it does changes, a warning appears, a part of it fails, a continuation it sent cannot be proven to have arrived, or Codex is updated, it stays on and this page tells you. Untick Keep it on and it turns itself off when something it relies on goes wrong.");
-                if (keepable && needs.Count > 0)
-                    line += " " + Word("page.confirm.keep_needs", "What it needs is kept on with it, or not, as this one is.");
-                question = KeepChoiceQuestion(question, line);
+                // What the line says of the box is true whatever the box shows (beta.3 live check, V9 note 5: it said "is ticked"
+                // after the person had unticked it): one sentence for the box ticked, another for it unticked, the dialog
+                // switching between them as the box changes (Dialog's `follow`). Where it cannot be ticked there is only the
+                // one, which says so.
+                string unticked = line;
+                if (keepable)
+                {
+                    unticked = Word("page.confirm.keep_choice_off", "Keep it on, below, is unticked: it turns itself off when something it relies on goes wrong. Tick Keep it on and it will not turn itself off: when what it does changes, a warning appears, a part of it fails, a continuation it sent cannot be proven to have arrived, or Codex is updated, it stays on and this page tells you.");
+                    if (needs.Count > 0)
+                    {
+                        string needsLine = " " + Word("page.confirm.keep_needs", "What it needs is kept on with it, or not, as this one is.");
+                        line += needsLine;
+                        unticked += needsLine;
+                    }
+                }
+                string ticked = line;
+                if (keepable) follow = delegate(bool on) { return KeepChoiceQuestion(asked, on ? ticked : unticked); };
+                question = keepable ? follow(choice.Checked) : KeepChoiceQuestion(asked, line);
             }
             if (keep)
                 question = Word("page.confirm.keep_on", "Keep {name} on? It will not turn itself off. When what it does changes, a warning appears, a part of it fails, a continuation it sent cannot be proven to have arrived, or Codex is updated, it stays on and this page tells you; a part that fails skips only that one recovery. You can always turn it off here, from Codex or with every advanced feature at once. Its limits stay, and your administrator's policy still applies.", "name", name)
                            + Environment.NewLine + Environment.NewLine + question;
             // The safe answer is the default: Enter and Escape leave it as it is, and only the button that names the
             // action says yes (Dialog, as the update check's offer of a pre-release asks).
-            if (!AskAdvanced(question, affirm, choice)) return;
+            if (!AskAdvanced(question, affirm, choice, follow)) return;
             bool kept = keep || (choice != null && choice.Enabled && choice.Checked);
             if (kept && !keep) argument = argument.Substring(0, argument.Length - 1) + ",\"keep_on\":true}";
             AdvancedCall("advanced-arm", argument, true, delegate(Dictionary<string, object> reply)
@@ -2405,7 +2426,15 @@ namespace CodexAutoResume
         /// next position, if any, moves one that can be moved.
         private bool AskAdvanced(string question, string affirm, CheckBox choice)
         {
-            if (advancedScript == null) return Dialog(question, affirm, S("action.cancel", "Cancel"), choice);
+            return AskAdvanced(question, affirm, choice, null);
+        }
+
+        /// With `follow` (beta.4): the words for the box as it stands, asked again whenever the box changes (Dialog). In a
+        /// window a test drives, the words written down are those for the box as the test leaves it.
+        private bool AskAdvanced(string question, string affirm, CheckBox choice, Func<bool, string> follow)
+        {
+            if (advancedScript == null && follow == null) return Dialog(question, affirm, S("action.cancel", "Cancel"), choice);
+            if (advancedScript == null) return Dialog(question, affirm, S("action.cancel", "Cancel"), choice, false, follow);
             if (choice != null)
             {
                 var soft = choice as SoftCheck;
@@ -2417,6 +2446,7 @@ namespace CodexAutoResume
                     advancedSwitchAnswers.RemoveAt(0);
                 }
             }
+            if (choice != null && follow != null) question = follow(choice.Checked);
             advancedAsked.Add(question);
             bool yes = advancedAnswers.Count > 0 && advancedAnswers[0];
             if (advancedAnswers.Count > 0) advancedAnswers.RemoveAt(0);

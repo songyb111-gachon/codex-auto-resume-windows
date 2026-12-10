@@ -1248,5 +1248,6 @@
   "page.confirm.python_back": "Kembali ke Python yang disertakan program ini dan mulai ulang pemantau di sana?",
   "page.refused.python_busy": "Proses ini sedang berjalan. Tunggu sampai selesai.",
   "page.option.full_email": "Tampilkan alamat email lengkap",
-  "page.option.full_email_note": "Hanya Dashboard di PC ini yang menampilkannya. Laporan dan log tetap menyamarkannya."
+  "page.option.full_email_note": "Hanya Dashboard di PC ini yang menampilkannya. Laporan dan log tetap menyamarkannya.",
+  "page.confirm.keep_choice_off": "\"Biarkan tetap aktif\" di bawah tidak dicentang: fitur ini mati dengan sendirinya bila sesuatu yang diandalkannya bermasalah. Centang \"Biarkan tetap aktif\" dan fitur ini tidak akan mati dengan sendirinya: saat yang dilakukannya berubah, muncul peringatan, sebagian darinya gagal, tidak bisa dibuktikan bahwa pesan lanjutan yang dikirimnya sampai, atau Codex diperbarui, fitur ini tetap aktif dan halaman ini memberi tahu Anda."
 }

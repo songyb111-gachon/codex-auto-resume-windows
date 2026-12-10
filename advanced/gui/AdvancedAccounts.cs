@@ -80,7 +80,7 @@ namespace CodexAutoResume
         private string AccountsShown(Dictionary<string, object> item)
         {
             if (item == null || (Str(item, "id") != AccountsId && Str(item, "id") != AccountId)) return "";
-            return AdvancedWritten(advancedAccounts);
+            return AdvancedWritten(advancedAccounts) + "|" + SharedFullEmailShown(item);
         }
 
         /// Read advanced-accounts, keep it, and show it; `done` once it is shown.
@@ -240,6 +240,31 @@ namespace CodexAutoResume
                     "Only this PC's Dashboard shows them. Reports and logs keep them masked.")));
                 return;
             }
+        }
+
+        /// Seat fullemail2 (#74, reported by @umeyir061): on account_switch's column, wherever it shows the saved accounts,
+        /// account_auto_switch's Show full email addresses with its note - the one stored value (the automatic switch's
+        /// option, kept whether that capability is on, watched, off or never turned on), drawn and pressed as on its own
+        /// column, so a press here flips what both columns read and the page, read again, draws it in both. Hidden where
+        /// no saved account is kept.
+        private void BuildSharedFullEmail(Dictionary<string, object> item)
+        {
+            if (Str(item, "id") != AccountId || !AccountsHere(item)) return;
+            var shared = new List<object>();
+            foreach (object entry in Items(AdvancedItem(AccountsId), "options") ?? new List<object>())
+                if (Str(entry as Dictionary<string, object>, "key") == FullEmailKey) shared.Add(entry);
+            shared = WithoutAccountsChoice(shared);
+            if (shared.Count > 0) BuildAdvancedChoices(AccountsId, shared);
+        }
+
+        /// What account_switch's column draws of the automatic switch's Show full email addresses, for ShowAdvancedDetail
+        /// to build the column again when it changes.
+        private string SharedFullEmailShown(Dictionary<string, object> item)
+        {
+            if (Str(item, "id") != AccountId) return "";
+            foreach (object entry in Items(AdvancedItem(AccountsId), "options") ?? new List<object>())
+                if (Str(entry as Dictionary<string, object>, "key") == FullEmailKey) return AdvancedWritten(entry);
+            return "";
         }
 
         /// Whether any saved account is kept, by advanced-accounts' last answer.

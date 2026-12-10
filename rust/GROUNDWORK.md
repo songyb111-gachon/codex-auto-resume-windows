@@ -22514,3 +22514,319 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
   that reason, the exit code following the verdict. test_rustdiff_soak with a release core built here: 53 OK (the
   self-check ran and passed). For the main session: whether the 1.2 MiB warm-up rise is
   worth a look before the 24-hour pair.
+
+## Seat v23w (2026-12-10)
+
+Beta.3 live acceptance V23, notes 2 and 3 (`plans/v0627-beta3-live-acceptance-result.md`): *Worked here* read "none yet" on
+the app's engine (codex-cli 0.174.0-alpha.17) although History held two recoveries made on it under beta.2; and after an
+update the watcher named the command-line engine (codex-cli 0.167.0-alpha.4.1) for ~4.6 minutes before the app's.
+
+* Cause of "none yet": no field and no spelling. The grade (`car-control/src/worked.rs`) places records by the own report's
+  rule (`ownreport/evidence.rs` `placement`, the Python reference's `evidence.placement`): the last engine line before a
+  record, none other during it, and the FIRST line after it must name the same version. On a PC with the Codex app every
+  watcher start logs the command-line engine first (`car-watcher/src/join/maker.rs` `discover`, `ask_app` false until
+  the app is seen serving elsewhere) and the app's engine only when it is taken up. So every recovery on the app's engine
+  that a later watcher start follows is unplaced (`next_line_other_version`), the own report leaves it out, and the grade,
+  with none placed, said "none yet" (worked.rs, the `placed.is_empty()` branch). On the maintainer's home (the advanced
+  edition's files there) the grade could not count them in any case (every claim is beyond the Dashboard report's reach,
+  seat nufix2), so the honest answer there is "-".
+* Fix (worked.rs only; the own report's placement is unchanged, so the counts stay the own report's as NU13 promised):
+  with none placed, a standard-route record the log cannot place while it names this version around it - the last line
+  before its start, any line during it, the first line at or after its end, or (no line after) this version as the one
+  in use now - makes the grade unavailable ("-"), never "none yet". An unplaced record whose surrounding lines name only
+  other versions (a record older than every line included) leaves "none yet" alone, so a long history whose oldest
+  records predate the rotated logs does not turn every new version into "-". `evidence::span` became `pub` (no change).
+  The card already says "-" for `unavailable` (`gui/DashboardCompat.cs` `LocalLine`): no C# change.
+* Tests (`car-control/tests/nu13_worked.rs`): `v23w_recoveries_a_later_watcher_start_follows_are_never_read_as_none_yet`
+  (the two-engine log, standard and advanced home; fails without the fix: "none_yet") and
+  `v23w_unplaced_records_the_log_names_only_other_versions_around_leave_none_yet` (the rule's limit).
+* The ~4.6 minutes (note 2): a design-chosen cadence, unchanged. A watcher's first discovery does not ask the app
+  (`join/maker.rs` `discover`: `ask_app = !elsewhere_seen.is_empty()`; `runtime/app.py:175` the same) and finds the
+  command-line engine under `%LOCALAPPDATA%\OpenAI\Codex\bin`, which passes. The app's engine is taken up when a pairing
+  look sees the app serving from another official engine (`engine_moved`, maker.rs `served_elsewhere`); with nothing
+  waiting, core makes no such look, and on the advanced edition the look is the usage meter's
+  (`advanced/rust/crates/car-adv/src/engine/usage.rs` `UsageMeter::tick`, the `poll_minutes` spacing since the last read
+  kept in the state, `inuse::saw` after it). The first look after a restart is therefore due when that spacing since
+  the previous watcher's last read has passed - 4.2 and 4.6 minutes in the sitting - not a full interval from the start.
+
+## Seat mqrdisp (2026-12-10)
+
+MQR's add now goes through `Engine::dispatch_measurement`, as m2b-try's does (DEFERRED 0-3, A1 as written). Branch
+`car-v0627-mqrdisp`, from dev `abbe6fd97`.
+
+- Before: `measure_route.rs` `add` called `Backend::send_within` on the throwaway conversation itself, the one send site
+  no dispatch entry reached (`tests/test_rust_structure.py` `UNDISPATCHED_BY_DESIGN`, seat b3int).
+- Now: `advanced/rust/crates/car-adv/src/measure_route_send.rs` (split out so `measure_route.rs` stays under 700 lines,
+  I15) holds `RoutePlug`, a one-channel plug whose `sender` names `RouteChannel` for any record, and `RouteChannel::send`,
+  which is the old `send_within` with the same permitting stub guard. `add` hands the words to
+  `Engine::dispatch_measurement(&plug, {thread_id}, thread, words, None, ..)`; the engine enters its measurement guard
+  (refuses nothing) and calls the channel. The answer is the same `send_within` map, read the same way (outcome
+  `accepted`, `queue_id`). The step's backend is moved into an `Arc<Mutex<Backend>>` just before R1/R2/R3; the step's
+  deletes and reads lock it only for that call (`withdrawn`, `lock`), never across the add. R4/R4b (the helper's own
+  add, the -32600 retry) and the schema read keep `&mut Backend` untouched.
+- Behaviour equal: what is queued, its withdraw, the records, the probe never leaving its item queued (mqrfix) and the
+  route compiled off in this build are unchanged; the existing MQR tests (`car-adv/tests/nu11p_mqr.rs`) are untouched.
+- The structure test holds the rule: `UNDISPATCHED_BY_DESIGN` is empty, and `RouteChannel::send` is on `SEND_DEFINERS`.
+  A send call put back in `add` (or anywhere outside a dispatch entry's tree) fails
+  `test_rust_structure` A1 ("a message is handed to Codex from ..., which no dispatch entry reaches").
+
+## Seat bridge43 (2026-12-10)
+
+The beta.3 live acceptance (V15, note 6): while the Advanced page's account cards were opened, the Dashboard's bridge
+started 43 short codex.exe in 40 s (beta.2: 80). The watcher started none.
+
+- Cause: the bridge holds no watcher to tell it the Codex, so every `advanced-account` read (`codex::account::read` ->
+  `Live::open` -> `Live::backend` -> `codex::inuse::backend`) found Codex again: `codex --version` and
+  `codex queue --help` for each engine discovery weighs (`car_config::codex::discover_codex_exe`'s `compatible`), the
+  same two again for the one picked (`inuse::backend`'s final `compatible()`), then the App Server for `account/read`:
+  five starts a read with one engine installed, more with two. Each saved account's session (Read usage, the switch)
+  added a new Backend on that home and its own two checks (`Live::backend`'s `Some(home)` branch). The saved-accounts
+  card itself (`advanced-accounts`) starts none.
+- Now: `advanced/rust/crates/car-adv/src/codex/kept.rs` keeps the Backend `inuse::backend` made for 30 s (`KEPT_FOR`),
+  keyed by everything it was found from (installation, settings file, the `codex_exe` setting, CODEX_AUTO_RESUME_CODEX_EXE,
+  the Codex home, what the watcher told, the product's version) and checked against the engine file's stamp (size,
+  written). A hit hands out `Backend::checked_copy` (car-codex `transport/route.rs`, new): the same codex.exe and homes,
+  its version, route and `--remote` answer carried, so its `compatible()` asks the official location again and starts
+  nothing while the stamp holds - the answer every Backend already keeps for its stamp. A saved account's home gets a
+  checked copy of the installation's own on that home. A copy whose check fails, a new stamp, another setting or the
+  time run out finds and checks Codex as before; a refusal is never kept. The App Server's `account/read` is still asked
+  at every read, so what the cards show is as fresh as before.
+- Counted through a stand-in engine (`car-adv/tests/bridge43_starts.rs`, harness = false, the test binary is the
+  engine): five card reads started 25 codex.exe before (10 `--version`, 10 `queue --help`, 5 App Server), 9 now
+  (2, 2, 5); three saved homes start no check beyond the installation's one.
+- `Live` gained `backend_with` / `open_with` (the same through a given `Discovery`), which `backend` / `open` call with
+  the product's own; nothing else calls `inuse::backend` differently (`engine/usage.rs` and the reference harness
+  `examples/advcodex` still call it uncached).
+
+## Seat dash2 (2026-12-10)
+
+* beta.3 live acceptance W4 note 10 (two v0.6.26 Dashboards after Install another version... down from beta.3). Cause:
+  `SettingsForm.OpenNewDashboard` (gui/DashboardMaintenance.cs), which both the update (InstallUpdate) and a pick
+  (InstallPick) call once the installer window closes, started the new installation's Dashboard unconditionally. The
+  started process asks an open window to take its start (HandOverTo in Program.Main, v0.6.20), but only a visible
+  Windows Forms window that is already shown: the one opened from the Start menu 1.8 s earlier was still starting, so
+  both built. The old window runs from `CodexAutoResumeSettings.exe.old-<stamp>`, so no HandOverTo ever matched it.
+* Why beta.2 (V0a) differed: the same code (gui/ between the beta.2 and beta.3 tags differs on this path only in
+  comment words). V0a's Finish page closed 37 s after the Start-menu open, when that window was on screen and took the
+  started process's request, which ended before building anything. A race on timing, not a change.
+* Fix: OpenNewDashboard first asks an open window of the new program to come forward (HandOverTo, page ""), and where
+  none answers it starts nothing if a process other than this one runs that very file (new `SettingsForm.RunsAlready`,
+  gui/WindowReopen.cs: process name, then the full image path as HandOverTo compares it) - one still starting, or one
+  from before v0.6.20 that answers no open request. The old window then closes as before.
+* Test: tests/test_dashboard_not_opened_twice.py, a stand-in program copied in as a scratch installation's Dashboard
+  (an offscreen, never-activated window that takes the open request, or a windowless process), OpenNewDashboard by
+  reflection. Two behaviour tests and one source test fail with the fix reverted.
+* Left open: the setup program's Finish (build/setup/SetupWindow.cs OpenDashboard) still starts the Dashboard without
+  this look; its started Dashboard hands over to a shown one, so only the same first-seconds race remains there. It is
+  compiled without gui/WindowReopen.cs, so the look would have to move into gui/HostApp.cs first.
+
+## Seat minor4 (2026-12-10)
+
+Two small findings of the beta.3 live check (`plans/v0627-beta3-live-acceptance-result.md`, notes V4 and V9).
+
+* **V4: the launcher a Python version left.** After v0.6.26 -> beta.3 the home kept v0.6.26's `watcher-launcher.py` (36,829
+  bytes); a home made fresh has none. Nothing of the Rust version reads it: `car-control` takes the file only where there is no
+  host (`lifecycle.rs` `launch_watcher` after the host branch, `set_startup_enabled`'s else branch, `codexstart.rs` start
+  route's Python branch; `codexstart.rs` `rust_installed()` - host + runtime.json - is the rule in a Rust home), and car-bin's
+  uninstall already removes it (`setup.rs` `LAUNCHER_NAME`). Going back works: v0.6.26's `plugin_setup.install_launcher`
+  copies the launcher on every install whatever the home held (`git show v0.6.26:scripts/plugin_setup.py`, read only), so
+  v0.6.26's own installer writes it again. `build/rust_install/install.ps1` gains `Remove-LeftLauncher`, called once after
+  `Complete-Migration` (so after the new setup has run; `Undo-Migration` never meets it, a put-back still finds the Python
+  version whole), on every update and repair, so a home an earlier beta migrated is tidied too. It prints nothing (a held
+  file stays and the next run retries). Proof: `tests/test_installer_left_launcher.py` (the function run in PowerShell on a
+  scratch home with the installer's own Remove-OwnedItem; its place after Complete-Migration; the Rust readers; the tag's
+  writer); `tests/test_rust_install.py`'s pinned function set names it.
+* **V9: the arming confirmation's sentence follows the box.** The advanced Turn on dialog opens with Keep it on ticked (the
+  design, unchanged) and said "Keep it on, below, is ticked" after the person unticked it. `page.confirm.keep_choice` stays as
+  the ticked sentence in every language; the new `page.confirm.keep_choice_off` is the unticked one, written in each of the
+  22 catalogs (the English first) from each language's own words for the box and the ticked sentence. `gui/DashboardActions.cs`
+  `Dialog(..., Func<bool,string> follow)` asks for the words for the box's state when the dialog opens and again on each
+  `CheckedChanged`, and sizes the dialog for the larger of the two readings; `advanced/gui/AdvancedPage.cs` `ArmAdvanced` hands
+  it the two sentences (and what-it-needs line on both); where the box cannot be ticked (own check failed here) there is the
+  one sentence, as before. In a window a test drives the question written down is the one for the box as the test leaves it.
+  The key's other homes follow the #74 precedent: `tests/rustdiff/gen_advpolicy.py` AMENDED `page_keys` (so
+  `statement_gen.rs`'s `PAGE_KEYS` carries it; `--check` holds), the Rust side of intended.json's
+  `acctmask-full-email-page-keys` entry, `build/l10n/advanced/*.basis.json`, and `BETA_PAGE_KEYS` of the amended
+  `advanced/tests/test_advanced_registry.py` (digest and keeps text in `tests/tag_amendments.json`). Proof:
+  `advanced/tests/test_advanced_arming_keep_choice_follows.py`. Not tested: the live switch of the real modal dialog (a test
+  never shows a dialog); it is `CheckedChanged` on a plain CheckBox subclass, in the live acceptance's reach.
+* **Reported, not changed (V9): the dialog names the app's last engine while the app is closed, Diagnostics the CLI engine.**
+  The dialog's `engine_version` is `advanced/rust/crates/car-adv/src/arming.rs:84` `engine_version(view)` of the view
+  `Arming::view()` (`arming.rs:848`) reads; the view is the reader's compatibility view (`rust/crates/car-control/src/compat.rs:37`
+  `compatibility` -> `host.rs:528` `compat_view`, the watcher's report in the state folder), while Diagnostics builds its
+  own view with the explicit `codex_exe` setting (`rust/crates/car-control/src/diagnostics.rs:469` `bundle_compatibility`). Which
+  of the two names the app's engine when the app is closed was not measured here.
+
+## Seat soakgrow (2026-12-10)
+
+What grows in the Rust watcher's memory in its first minutes (DEFERRED 0-3; b3fix's paired five-minute check: Rust +1.16
+MiB, v0.6.26 +0.01, allowed 1.01). Branch `car-v0627-soakgrow`, from dev `e9ffaded2`.
+
+**Finding: a one-time cost of the first continuation, paid by both watchers; no leak.** The Rust core reads its word
+catalogs on the first continuation it writes (`car-policy/src/classify/continuation.rs:426` `metadata_for` ->
+`car-words/src/l10n.rs:375` `text` -> `with_catalog` l10n.rs:151, cached per language at l10n.rs:167, decoded at
+l10n.rs:102). The cache holds the English catalog with the language's layer on top: 1362 keys, 204,647 bytes in 2726
+blocks (the map 94,720, the values 83,160, the keys 26,767). Building it decodes both JSON files into a value tree first:
+blocks of 494,320, 423,344, 247,160, 211,672, 196,608 (x2) and 141,648 (x2) bytes, a transient peak of 1.30 MiB over what
+Rust holds, which leaves the process heap's committed size 2-3 MiB higher (Windows keeps a heap's committed pages). Bounded:
+one entry per language (`LOCALES`, 22). v0.6.26 caches its catalog the same way (l10n.py `_CACHE`) and rose ~1.5 MiB at its
+first send too. Nothing else was held past the first send cycle except the capped collections seat soakmem named.
+
+**Why b3fix's numbers differed.** The compact script's first recovery cannot be sent before ~90 s (reset hint + 60 s
+grace + a poll), and the app closes at 100 s (app_cycle). v0.6.26 sent at 96 s, inside its reference window [24 s, 112 s];
+the Rust watcher's "loaded" checks took ~5 s each on the loaded PC, its re-check at ~101 s found the app closing ("Codex
+server could not be matched"), and all its sends fell after the app reopened (231-290 s), inside the last window. So the
+two windows measured when each watcher paid its warm-up, not growth.
+
+### The runs (scratchpad `car-v0627-soakgrow-reports/`, logs `car-v0627-soakgrow-run*.log`; cores built here)
+
+Guards: CODEX_AUTO_RESUME_CODEX_EXE at a missing path and every CAR_NO_REAL_* but CAR_NO_REAL_PROCESSES (with it set the
+watcher sees no process, so it never sees its own stand-in app and nothing is recovered; the soak's lookups are meant to
+find the scratch tree's stand-ins). A reboot cut A and B at ~610 s; C, D and E ran three at once.
+
+| run | engine, script | private commit, MiB |
+|---|---|---|
+| A | host + probe core (host forces a GC every 30 s), compact | 13.75 at 0 s, 14.42 at 192 s, 15.89 at 248 s (first sends), 15.39-15.56 from 359 s to 599 s |
+| B | shipped host + release core, compact | 13.9, 14.6 at 190 s, 16.0 from 330 s to 530 s, 16.9 from 540 s (no event: the CLR's gen0, soakmem's host3) |
+| C | host + probe core, the day at `--slot-seconds 40`, 35 events | 14.21 (median, 0-90 s), then medians 15.78 / 16.29 / 16.08 / 18.59 / 16.84 over the five later spans |
+| D | v0.6.26, compact | 29.8, 31.3 at 90 s (its first send), 31.2 from 99 s to the end (rise over its windows 0.0) |
+| E | host + probe core with call sites (below), the day at slot 40 | the profiler's own symbols (~200 MiB): sizes only |
+
+The probe (A, C), MiB: Rust live 0.10-0.11 until the first send cycle, then 0.31-0.32 (blocks 1094 -> 3914 in A, 961 ->
+3830 in C), then +0.03 over C's next 30 events (`announced` 65, `passed_known` 28, `loaded_cache` 17, `skips_told` 5:
+the capped collections); peak 1.30-1.33 and the largest block 0.471 at the first send cycle, under 0.45 and 0.062 after.
+Process heap committed 2.66 -> 7.92 (A) and 2.84 -> 7.72 (C), allocated 2.06 -> 2.33 / 2.39. SQLite 0.25 -> 0.31 (the state
+page cache, capped). C's swings of up to 3 MiB (18.6-19.2 from 1078 s to 1297 s, then back to 16.x) move none of these:
+two private allocations outside the process heap (spans 4 and 2 MiB, committed up to 2.5 and 1.4 MiB) that came and went.
+Not identified further; they return, so they are not growth. The host's managed heap after a full collection stayed
+0.06 MiB (C).
+
+Call sites (E, not committed): the probe core with `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only
+CARGO_PROFILE_RELEASE_STRIP=none` in `target/soaksites`, the global allocator recording a backtrace for every block made
+after 60 s and every block of 128 KiB or more, the live ones grouped by call site at 191, 403 and later seconds
+(`_NT_SYMBOL_PATH` naming the folder of `car_core.pdb`; stopped at 815 s; scratchpad `car-v0627-soakgrow-sites.patch`). At 191 s: 254,728
+bytes live from 60 s on, 204,647 of them the catalog cache; at 403 s 309,388 and at 815 s 313,045, the catalog unchanged
+and the rest working values (settings, the compatibility report) replaced as they change.
+
+### What changed (tests/rustdiff/soak.py)
+
+* `first_recovery_answered(events)`: when a run's first recovery was answered, the end of its warm-up.
+* Judged against a reference (`--paired`, `--reference-report`), both runs' reference windows open at the later of their
+  first recoveries answered when that is past the nominal warm-up (`windows(total, warmed)`); a pair too short to hold
+  three samples in a window past it is "not judged", never passed. The report names both runs' times and the shared
+  warm-up. A run alone keeps its windows (its memory is not judged anyway). The 24-hour windows are unchanged: hour 2 is
+  long past the first recovery; the one-hour pair's nominal 300 s is too, unless the first send is delayed as above.
+* Tests: `test_rustdiff_soak.WarmupTests` (6). With the shared warm-up taken out of `apply_reference`,
+  `test_a_first_use_step_after_the_nominal_warmup_is_not_read_as_growth` and
+  `test_a_pair_too_short_past_the_warmup_is_not_judged_and_never_passed` fail.
+  `test_rustdiff_soak` with this tree's release core: 59 tests OK, the self-check run (333 s); `test_rust_structure` 58 OK.
+
+**The five-minute self-check stays "not judged".** Its first recovery is answered at ~150-300 s, so no window of a
+288-second run lies past the warm-up a pair would share: a paired self-check could only be "not judged" for that reason
+(and two worlds at once left events unanswered, b3fix). Its docstring says so; it now also holds that the report names
+`first_recovery_answered_s`. The memory verdict stays the 24-hour pair's (gate check 6).
+
+### Left open
+
+* `car-codex/src/appserver/mod.rs:234` `SAID`: the lines the app-server reader would log for an oversize line are pushed
+  and never drained outside the harness (the reference logs them). Not seen in any run here (no line over the limit);
+  unbounded only for a server that keeps sending oversize lines. Not changed.
+* Rust's "loaded" check took ~5 s against v0.6.26's ~2 s on the loaded PC (A, B), which is what moved its first sends past
+  the app_cycle. Not measured on a quiet PC.
+
+## Seat popw6 (2026-12-10)
+
+* beta.3 live W6, note 11: the popup's shadow window (the card's owner: layered, click-through, topmost, no-activate)
+  stood WS_VISIBLE at the bottom-left above the taskbar, 237 x 39 px, after the popup lost the foreground to the
+  Dashboard and the Dashboard closed. 237 x 39 is exactly SM_CXMINIMIZED x SM_CYMINIMIZED on this PC at every DPI, and
+  the PrintWindow picture of it (`a-W6-2`) is a minimized window's caption: Windows had shown the hidden window
+  minimized. No call in gui/ minimizes or shows it then; every way the popup hides (WM_ACTIVATE inactive, Esc, WM_CLOSE,
+  the Dashboard button and row item, a second click on the icon, Plain) runs PopupWindow.Hide, which hides it.
+  Which Windows path minimized it is not known (no live measurement here).
+* The fix is one place, the shadow's own window procedure (PopupMessages.ShadowProc): while the popup is hidden,
+  SWP_SHOWWINDOW is taken off any WM_WINDOWPOSCHANGING of the shadow; a WM_WINDOWPOSCHANGED that leaves it shown
+  without the popup, or minimized, posts WM_POPUP_SHADOW, and CardLayers.Settle restores it (shown again only where it
+  belongs, its picture owed whole) and hides it unless the popup is shown with it.
+* tests/test_host_popup_shadow_hidden.py (host popup with its real windows far off-screen, gui_lock): Windows
+  minimizing, showing and SetWindowPos-showing the hidden shadow; opened again, the shadow stands round the card. The
+  first two fail with the fix reverted (3 failures, subtests included). The Python reference popup (frozen src/) has
+  the same window procedure and is not changed.
+
+## Seat fullemail2 (2026-12-10)
+
+Issue #74's follow-up (reported by @umeyir061 on beta.3): Show full email addresses stood only under account_auto_switch,
+though account_switch's column shows the same saved accounts.
+
+* One setting, as before: account_auto_switch's option `full_email` in the options table (registry SWITCH: 1 on, 2 off).
+  The table keeps a capability's options whatever its arming state, and `advanced-option` / `advanced-list` read and write
+  them whatever that state, so an automatic switch that is off, watched or never turned on blocks nothing; no migration.
+  account_auto_switch waits on Mprofile + Mswap (registry.WAITING), both passed in the shipped table, so the product's
+  registry always holds it.
+* The window: `AdvancedAccounts.cs` `BuildSharedFullEmail` draws, on account_switch's column wherever it shows the saved
+  accounts (`AccountsHere`), account_auto_switch's `full_email` entry from the listing through `BuildAdvancedChoices` with
+  the automatic switch's id - the same switch and note, a press sends that capability's option, and the page read again
+  draws the one value in both columns. `WithoutAccountsChoice` hides it where no saved account is kept, in both.
+  `AccountsShown` adds the entry, so the column is built again when the value changes; the "uses this from now on" note
+  names the open column (`AdvancedName(advancedOpen ?? id)`). No new words.
+* Rust: every Dashboard surface that shows an address already read `full_email(runtime)` (the saved accounts' rows, the
+  candidate line, the account card, Switch to this account's question); the one that did not was the switch's ending
+  (`switch_mask`), kept as the row read when the switch began. `Held::switching` now keeps the profile's id too, and
+  `control::autoswitch::view` names the account as its row reads now.
+* No wire shape changed (no new field, no new command): goldens and rustdiff untouched.
+* Tests: `advanced/tests/test_advanced_page_full_email.py` (the window: account_switch's column shows the switch and note,
+  a press sends account_auto_switch's option, both columns then draw it on, hidden with none kept) and two tests in
+  `advanced/rust/crates/car-adv/tests/acctmask_card.rs` (an automatic switch never turned on does not block it; the switch's
+  ending reads as its row does now). The harness gained a scratch Codex home with a sign-in file and a put-in that switches.
+
+## Seat sk1b (2026-12-10)
+
+**What was seen.** The beta.3 live check, V8b SK1 and SK3: on a Dashboard page switch the list body of History (3 of 4
+cases) and once Pending (dark theme) pure black (0,0,0) under a header, tabs, buttons and side card drawn whole; the rows
+on the next capture. Seat sk1's fix (ListsWaitWhole) had not cured it.
+
+**The cause.** Messages were right and pixels were not. A scratch probe read the real window's own surface back (its
+window DC, the window cloaked; no screen) at the end of each switch's composited pass (the page host's WS_EX_COMPOSITED
+taken off again) and right after the click: every switch to History or Pending, light and dark, left the list's body
+100 % pure black there; 16 ms later (one pumped turn: the ordinary paint the pass leaves after it) the rows were there.
+So the black was on the window every time and was seen only when the screen took a frame before that paint - the thread
+still busy with what ShowPage does after PaintAtOnce (RefreshNow, WriteCountdowns, the loads, the answers). Bisected
+inside SoftList.PaintOwn (gui/SoftList.cs, the WM_PRINTCLIENT at the old line 1582): a red ground alone reached the
+surface; with the ListView's WM_PRINTCLIENT it was black, although PaintOwn's own buffer and the pass DC read back after
+buffer.Render held the rows. The message trace showed why: the ListView answers WM_PRINTCLIENT by painting its header
+window there and then (a WM_PAINT of the SysHeader32 nested inside the list's BeginPaint). A paint nested in the list's
+paint inside a composited pass throws away what the list put into the pass: header validated before the print, the
+rows reached the surface (the header's place black); the header painted after the list's EndPaint, the whole page was
+thrown away (the Overview still on the surface); UpdateWindow(header) before BeginPaint, the rows were lost and the
+list answered 31 paints.
+
+**The fix** (`405dc1b44`). PaintOwn validates the header before the print (the ListView then paints no window in it),
+begins its paint with WS_CLIPCHILDREN off for the BeginPaint call alone (BeginPaintWithChildren, so the header's place is
+in the paint's region), and draws the header into its own buffer after the rows where the header window stands
+(WM_PRINTCLIENT to the header at its offset: its owner-drawn columns, DrawHeader, as it draws itself). No window is
+painted inside the list's paint. Same look; the header's later paints (hover, resize) are its own as before.
+
+**The proof.** tests/test_gui_list_composited_paint.py ListSurfaceTests (probe mode `surface-light` / `surface-dark`):
+four switches each (the answers' stored theme set to the run's, `95e59e789` and the next commit, or the window opens
+again in the stored one), the window's own surface read at the end of each pass, right after the click and settled; every
+shown list's body (its clip below its header) under 5 % pure black; skipped if the window's surface cannot be read back
+(the tab strip itself black). The fix reverse-applied: FAILED, "100% of History's body pure black" at the pass end, light
+and dark; restored: the module's 10 tests OK. SourceTests pins the new order (validate, rows, header, render; no
+ExcludeClipRect, no UpdateWindow in PaintOwn). The scratch probe also ran with the fix: 6 Pending/History round trips
+and 8 fresh opens (History pressed 0-2500 ms after the first snapshot, while the pages are made ready ahead), light and
+dark, and Hebrew (mirrored) light and dark: no black read at any moment (pass end, 0, 16, 50, 150, 400, 1200 ms).
+
+## Seat cifix4 (2026-12-10)
+
+Dev CI reds on 62fc7b35f (tests 48388955192, rust 48388956275), each fixed at its cause:
+
+* **test_advanced_page_account_switch QuestionTests.test_cancel_is_the_default** (every advanced lane, and the only
+  NOT GREEN file of rust-proxy part 1): the frozen tag test pins `return Dialog(question, affirm, S("action.cancel",
+  "Cancel"), choice);`, and seat minor4's follow overload had sent every unscripted AskAdvanced through
+  `Dialog(..., choice, false, follow)`. advanced/gui/AdvancedPage.cs AskAdvanced takes the tag's call when there are no
+  follow-up words and the follow overload when there are: the same dialog, Cancel the default, no tag amendment.
+* **test_rust_ci_deal**: six core-lane files without a Rust figure (at most five allowed); each gets the lane's median
+  (2.3 s standard, 1.9 s advanced) in tests/data/rust_durations.json until rust-durations.yml measures them.
+* **test_surface_ledger**: tests/test_host_popup_shadow_hidden.py (seat popw6) imports the Python popup only to drive
+  the C# host's PopupWindow, so it joins HOST_SIDE beside test_host_popup_first_open.py rather than taking a row.
+* **test_window_modules ListTests** (3.13 lanes): advanced/tests/test_advanced_page_full_email.py (seat fullemail2) is
+  a window module - all 4 of its tests build the window; `python tests/windowscan.py --write` added it, nothing else.
