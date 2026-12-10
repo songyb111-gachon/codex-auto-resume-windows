@@ -23397,3 +23397,63 @@ records are seat localproof's, not this one's.
 
 * No pictures were made; the advanced Analytics stills show the per-day card, which is unchanged (the new sentence shows
   only on a runtime-decided lifetime route).
+## Seat difflist (2026-12-11)
+
+Gate 1 of the v0.6.27 final as the maintainer amended it (2026-12-11): every remaining Rust/v0.6.26 difference fixed or
+accepted from one list. The list is written for the maintainer outside the repository (plans, v0627-final-difflist.md,
+Korean); this section keeps what a later seat needs. No product code and no intended.json changed here.
+
+### Where the differences were gathered
+
+* intended.json's 151 entries, grouped into one row per difference (64 rows already decided: O1-O5, F1-F22, #70's Goal
+  try, NTA/NTB/NTC, NU5-NU13, #73, pyword, nopy, cxstart, acctmask (#74), catjson, decisions 5-8 and 16, makerword, the
+  AUDIT "Intended differences the maintainer accepted" lines).
+* AUDIT-LEFT's open rows: 394 (W2, the advanced Gil) and 396 (W3, IDNA host names) are in since beta.3 (15716d131), so
+  they are no longer differences; 438 (W5) is the one product conflict below.
+* REVIEW-gate2's NOTE 1 (`run` without `--once` draws no icon, car-watcher cliengine.rs:320) and coreport2's "Seams
+  left" (pairing_of's unknown error as no identity, app_paired without server.pid, history's OSError class name,
+  activate's openers with no stderr) have no AUDIT line or decision: listed as harmless, recommend accept. coreport2's
+  third seam (`Joined::served_elsewhere` without the plug's fallback) is fixed: join/maker.rs:90-94 falls back.
+* LEDGER is empty; advledger_*.py and the proxies' ledgers record reach, not behaviour.
+
+### The one product conflict (W5 against decision 3)
+
+Decision 3 of 2026-12-10 says the relays inherit every handle as v0.6.26's .NET launchers did; car-bin launcher.rs:134-145
+`spawn_for` and car-adv-bin hook_launcher.rs:72-75 still hand the core only its three pipes (W5, intended entry
+W5-relay-hands-the-core-only-its-pipes, diffs_stdfix_launcher.py:243, held INTENDED in run D below). Either the two
+`spawn_for` get `.with_every_handle_inherited()` (car-platform spawn.rs:109) with relay_handles.rs, the hook launcher's
+test at :428, the W5 entry and the beta.3 changelog line turned round, or the maintainer re-decides 3 to keep W5.
+
+### The harness's own leftovers (product as decided, entries stale or missing)
+
+* NTB-rc-due-rule-spends: only case `due rule, untried, window lags #18` drifted - one `account/rateLimits/read` after
+  the consume where the entry holds two (733bba7c5 moved the second reading to a later check); #19, #20 and the state
+  match the entry (a CAR_RUSTDIFF_RECORD run). refstand's three STALE were the test stopping at #18.
+* ArmingScenarioDiff: six cases (arming-real eb73b35f049d, 59f8047808e6, 1cc96607fa1e, 0878de4b9fe4; arming-a
+  f490b89e9809, be983c6ec9e4) are held by two entries with different Rust answers - F7-not-utf8-catalog-* (12-05, before
+  #74's `full_email`) and acctmask-full-email-option-* (whose Rust answers still raise UnicodeDecodeError like the tag,
+  i.e. recorded without F7); `entry_for` judges the first only. Recorded now, every one of the six departs from the tag
+  exactly at the step where the tag raises UnicodeDecodeError (Rust reads English and arms, F7), and the state differs
+  only by that arming's results and `options/account_auto_switch/full_email`. Fix: one entry per case, re-recorded.
+* covhost SurfacePlugDiff (13 cases): Rust's status carries NU13's `local: ["unavailable"]`; no NU13 entry names them.
+* surface_popup WordsDiff/TrayDiff: the vocabulary is 1365 against 1350 (NU13 8 + catjson 4 + setupsmall 3); the popup
+  streams do not go through nu13.take_out.
+* makerword's `compat.meaning.CHECKED` (ko) is not in nu13's CHANGED (only COMPATIBLE): O4WordsDiff (ko),
+  CatalogsDiff (`words.catalog_text` ko) and FormatDiff (`compat.meaning.CHECKED` ko) DIFFER with no entry, and five
+  NU13/catjson entries of those tests go STALE behind them. diffs_mcp and diffs_bridge_commands were not re-run here.
+* setupsmall's three installer words are taken out (`setup_words`) without an entry judging them.
+* The six guard-only reds (LiveQuestions, ToastDiff, OpenerDiff x2, PortFixAGhDiff, SpawnDiff) failed again the same way;
+  each is a CAR_NO_REAL_* refusal in car-platform (realworld.rs:111-139, pwsh.rs:177-200, handover.rs:160-163,
+  spawn.rs:250-254) or car-adv report/github.rs:266-271. rustdiff does not run on CI, so CI does not decide them.
+
+### Runs (guarded, through wait_quiet.sh, one at a time, detached)
+
+* A, `--build --reference v0.6.26 --reference-python bundled`, the refstand reds by class name: 39 tests, 3421 s,
+  failures 24, errors 1; rails: tests 19 EQUAL, 7 INTENDED, 13 DIFFER; cases 1175 EQUAL, 206 INTENDED, 16 DIFFER, 7 STALE.
+  DamagedDiff 9 of 9 ok.
+* C, CAR_RUSTDIFF_RECORD, NarrowCreditDiff and the two arming tests: 7 DIFFER cases recorded (above).
+* D, diffs_stdfix_launcher, diffs_legacy, diffs_leaves_words, diffs_advstore, diffs_advaccount, diffs_bridge_acting:
+  74 tests, 2400 s, failures 2 (both CHECKED ko); rails: tests 63 EQUAL, 9 INTENDED, 2 DIFFER; cases 5409 EQUAL,
+  42 INTENDED, 2 DIFFER, 3 STALE.
+* A wider run (diffs_mcp, diffs_bridge_commands, diffs_watcher, diffs_codex_appserver, diffs_advpolicy_words) was
+  stopped after three tests (own processes only) to free the quiet PC for another seat.
