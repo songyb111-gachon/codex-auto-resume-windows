@@ -213,6 +213,8 @@ UPDATING = _lines("Codex Auto Resume - setting up", "edition: standard",
                   "  Registering the Codex plugin", "  Setting up the watcher", "  Checking the installation")
 REMOVING = _lines("Codex Auto Resume", "  Closing the Dashboard so its files can be removed", "  [ok] The Dashboard closed",
                   "  Removing the watcher, autostart, notification identity and Start Menu entry",
+                  # v0.6.27-beta.4 (decision 6, seat setupsmall): the wait on Codex's plugin list is a step of its own.
+                  "  Asking Codex which plugins it has (this can take a few minutes)",
                   "  Removing the Codex plugin", "  Removing the marketplace this installation registered",
                   "  Removing program files", "Removed. Settings and pending recoveries were kept.")
 # Each run, the steps it lists before it starts, and the steps that leave the list as the run passes them untaken.
@@ -227,16 +229,16 @@ RUNS = [
      "listed": ["ask", "download", "verify", "prepare", "watcher", "dashboard", "files", "plugin", "setup", "check"]},
     {"name": "uninstall", "mode": "uninstall", "edition": "standard", "installed": "standard", "from": "",
      "unpacks": False, "events": REMOVING,
-     "listed": ["dashboard", "unregister", "remove_plugin", "remove_files", "finishing"]},
+     "listed": ["dashboard", "unregister", "codex_wait", "remove_plugin", "remove_files", "finishing"]},
     # Settings > Apps with no Dashboard open: the uninstall never says it closes one.
     {"name": "uninstall_closed", "mode": "uninstall", "edition": "standard", "installed": "standard", "from": "",
      "unpacks": False, "events": [REMOVING[0]] + REMOVING[3:],
-     "listed": ["dashboard", "unregister", "remove_plugin", "remove_files", "finishing"],
+     "listed": ["dashboard", "unregister", "codex_wait", "remove_plugin", "remove_files", "finishing"],
      "leaves": {"dashboard": "  Removing the watcher, autostart, notification identity and Start Menu entry"}},
     # A setup program started with -Uninstall unpacks its archive first.
     {"name": "setup_uninstall", "mode": "uninstall", "edition": "standard", "installed": "standard", "from": "",
      "unpacks": True, "events": UNPACKING + REMOVING,
-     "listed": ["unpack", "dashboard", "unregister", "remove_plugin", "remove_files", "finishing"]},
+     "listed": ["unpack", "dashboard", "unregister", "codex_wait", "remove_plugin", "remove_files", "finishing"]},
 ]
 STATE = {"done": "installer.progress.done", "now": "installer.progress.now", "todo": "installer.progress.todo"}
 MARK = {"done": "Done", "now": "Now", "todo": "Todo"}

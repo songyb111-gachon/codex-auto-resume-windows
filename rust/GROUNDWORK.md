@@ -23121,3 +23121,40 @@ the start, and seat engname's ~4.6-minute gap (the watcher taking the app's engi
   the entry's decision moves from "rust twins" to engask, its Rust-core skips unchanged).
 * Tests: car-codex `tests/engask_app_engine.rs` (5), `tests/test_engine_ask_app.py` (8), advanced
   `test_advanced_inuse_asks_app.py` (2); each fails with the change reverse-applied.
+
+## Seat setupsmall (2026-12-10)
+
+The maintainer's answers of 2026-12-10 (DECISIONS.md, the waiting list) to the beta.3 live check's findings 2, 5 and 6.
+* Decision 7 (finding 6, a reinstall after a keep-data uninstall turned "Run at Windows sign-in" back on):
+  `build/rust_install/install.ps1` `Save-SignInLeft` writes `config\sign-in-left.txt` (`on`/`off`, from the engine's
+  `removed: ... login autostart value` line) when an uninstall keeps the data, and `Remove-SignInLeft` deletes it once a
+  setup succeeded; `gui/InstallerFlow.cs` `SignInLeftAt` reads it and `build/setup/SetupWindow.cs` `FlowFor` starts the box
+  off where it says `off`. install.ps1 never overrides a choice: the window still passes -SkipStartup.
+  Test: `tests/test_installer_signin_kept.py` (11; 9 red reverted).
+* Decision 6 (finding 5, `codex plugin list --json` took 135.7 s and the step list stood on a finished step): install.ps1
+  `Invoke-Codex` waits at most `$script:CodexWaitSeconds` (set to `$CodexListSeconds` = 300 by `Get-InstalledPluginSource`
+  only; the stand-in Invoke-Codex of tests/test_rust_install.py keeps its two parameters), ends the codex.exe it started past
+  it, and the uninstall then warns `[!]  Codex did not answer within 5 minutes, so its plugin was left registered.` with the
+  two commands to run, asking nothing more of Codex. The window: a `codex_wait` step and milestone ("Asking Codex which
+  plugins it has"), `InstallerProgress.Advance` begins a later step whose place the bar has passed (an uninstall's first
+  steps lie inside the setup program's unpacking share - why the list stood still), and the Finish page's callout
+  `installer.done.plugin_left`. Three new keys in all 22 catalogs of both copies (`gen_catalogs.SETUP_WORDS`, l10n basis
+  marked, bridge golden `strings.json` rewritten - a tag file, amended under the new decision `codex-wait`); the differential harness takes them out of whole-catalog streams as it
+  takes the moved words (`nu13.SETUP`, counted as `setup_words`, not judged by an entry: no release-build run was made
+  here, so the main session's next rustdiff run is the check). Test: `tests/test_installer_codex_wait.py` (9; 8 red reverted).
+* Decision 5 (finding 2, the setup program showed no window during a handover): `rust/crates/car-bin` `setup_main` ->
+  `progress_argv` + `run_handed` start the archive's `payload\CodexAutoResumeSettings.exe --setup-progress <mode>` (not for
+  -Silent), hand it every installer line on its stdin through a writer thread (a slow window never holds the installer),
+  then `codex-auto-resume-setup: ended <code>`; install.ps1 is asked for its counts (CODEX_AUTO_RESUME_PROGRESS_LINES=1),
+  which go to the window and stay out of the setup log. The window is waited for 30 s after a run that ended well (it
+  closes itself as its bar fills) and 300 s otherwise, then ended (that one child); a window that cannot start is one log
+  line and nothing else. C#: `InstallerHandover` (gui/InstallerFlow.cs: switch, flow, relay, the log's last line
+  `update: handover <from> <version> <code>`), `SetupHandover.Run` (gui/SetupHandover.cs, dispatched in SettingsApp Main),
+  and the installer window's `ClosesWhenDone`: 480 wide and as tall as its pages need, the update's Progress page, closing
+  when the run ended well; a failure ends on the Finish page with the log. BRIDGE 4 unchanged; HandOver.OpenOnce untouched.
+  Tests: `rust/crates/car-bin/tests/setup_progress_window.rs` (6) and `tests/test_setup_progress_window.py` (10; 10 red
+  reverted, the Rust ones do not build reverted). `tests/test_guiscan.py` (a tag file) counts 129 window types and lists
+  SetupHandover.cs among the non-form sources, amended under the decision `setup-progress` in `tests/tag_amendments.json`; the tag file `tests/test_installer_page_fill.py` lists `codex_wait` in its uninstall runs (decision `codex-wait`).
+* Pictures: the uninstall's step list and Finish page change only on an uninstall whose Codex is slow (not pictured); the
+  handover window is new and not pictured. test_screenshots' inputs (gui/*.cs, the catalogs) moved, so its staleness check
+  may ask for a remake although no pictured page's words changed.

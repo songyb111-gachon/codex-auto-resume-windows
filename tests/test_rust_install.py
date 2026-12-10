@@ -697,9 +697,15 @@ class InstallerShapeTests(unittest.TestCase):
                           "Get-KeepStateSetup",
                           # The launcher file a Python version left, taken away once the new setup has run (seat
                           # minor4, tests/test_installer_left_launcher.py).
-                          "Remove-LeftLauncher"})
+                          "Remove-LeftLauncher",
+                          # The sign-in choice a keep-data uninstall leaves for the next setup window, and its removal
+                          # once a setup ran (seat setupsmall, decision 7, tests/test_installer_signin_kept.py).
+                          "Save-SignInLeft", "Remove-SignInLeft"})
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
-        self.assertEqual(changed, {"Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher"})
+        # Invoke-Codex and Get-InstalledPluginSource: the uninstall's wait on `codex plugin list --json` has a limit (seat
+        # setupsmall, decision 6, tests/test_installer_codex_wait.py).
+        self.assertEqual(changed, {"Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher",
+                                   "Invoke-Codex", "Get-InstalledPluginSource"})
 
     def test_the_outside_gate_is_v0626s_byte_for_byte(self):
         def gate(text):

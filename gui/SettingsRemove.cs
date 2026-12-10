@@ -71,7 +71,7 @@ namespace CodexAutoResume
         }
 
         /// The theme, design, motion and text size the installation at `home` stores, adopted; the window's font.
-        private static Font Look(string home)
+        internal static Font Look(string home)
         {
             string theme, design;
             bool reduce;
@@ -193,14 +193,14 @@ namespace CodexAutoResume
             HostApp.Present(window);
         }
 
-        private static string Read(string path)
+        internal static string Read(string path)
         {
             try { return File.Exists(path) ? File.ReadAllText(path, new UTF8Encoding(false)).TrimStart('\uFEFF') : null; }
             catch (Exception) { return null; }
         }
 
         // The Interface language the settings store, or null for none (InstallerLanguages.Resolve reads it).
-        private static string StoredLanguage(string home)
+        internal static string StoredLanguage(string home)
         {
             var map = InstallerFlow.ParseObject(Read(Path.Combine(Path.Combine(home, "config"), "settings.json")));
             object value;
@@ -208,7 +208,7 @@ namespace CodexAutoResume
         }
 
         // The installation's catalog of `language`, read before the uninstall removes it; English's where it has none.
-        private static Dictionary<string, object> Catalog(string app, string language)
+        internal static Dictionary<string, object> Catalog(string app, string language)
         {
             string locales = Path.Combine(Path.Combine(Path.Combine(app, "src"), "codex_auto_resume"), "locales");
             var catalog = InstallerFlow.ParseObject(Read(Path.Combine(locales, language + ".json")));
