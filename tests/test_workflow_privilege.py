@@ -33,8 +33,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 # Every workflow, named: a new one is looked at here before anything else.
-KNOWN = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "release.yml",
-         "rerun-once.yml", "rust-durations.yml", "rust.yml", "sync-ko.yml", "test.yml"]
+KNOWN = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "python-lanes.yml",
+         "release.yml", "rerun-once.yml", "rust-durations.yml", "rust.yml", "rustdiff.yml", "sync-ko.yml", "test.yml"]
 
 
 def text(name):
@@ -77,8 +77,9 @@ class WorkflowPrivilegeTests(unittest.TestCase):
 
     def test_the_build_job_cannot_write(self):
         # And the suite's parts, which run the same repository code before it: the Rust jobs rust.yml runs for the
-        # release (`rust`, a call: its token is the caller job's, never more) and the rest of the release lane (`test`).
-        for name in ("rust", "test", "build"):
+        # release (`rust`, a call: its token is the caller job's, never more) and the rest of the release lane (`test`);
+        # and the diff families' call (`rustdiff`, seat diffci), which runs the Rust builds against the v0.6.26 tag.
+        for name in ("rust", "test", "rustdiff", "build"):
             with self.subTest(name):
                 runs_code = job(text("release.yml"), name)
                 self.assertIn("contents: read", runs_code)
@@ -86,10 +87,12 @@ class WorkflowPrivilegeTests(unittest.TestCase):
                     self.assertNotIn(grant, runs_code)
                 self.assertNotIn("secrets.", runs_code, "the %s job needs no secret at all" % name)
                 self.assertNotIn("secrets: inherit", runs_code)
-        called = text("rust.yml")
-        self.assertRegex(called, r"(?m)^permissions:\n  contents: read\n")
-        self.assertNotRegex(called, r"(?m)^\s+[a-z-]+: write\s*$")
-        self.assertNotIn("secrets.", called)
+        for workflow in ("rust.yml", "rustdiff.yml"):
+            with self.subTest(workflow):
+                called = text(workflow)
+                self.assertRegex(called, r"(?m)^permissions:\n  contents: read\n")
+                self.assertNotRegex(called, r"(?m)^\s+[a-z-]+: write\s*$")
+                self.assertNotIn("secrets.", called)
 
     def test_the_publish_job_runs_no_repository_code(self):
         publish = job(text("release.yml"), "publish")
@@ -243,6 +246,9 @@ class KoSyncPrivilegeTests(unittest.TestCase):
         self.assertEqual(self.source.count("secrets.GITHUB_TOKEN"), 1)
         push = self.source[self.source.index("- name: Publish the branch"):]
         self.assertIn("secrets.GITHUB_TOKEN", push)
+        # And the one step that reads the tested run's Rust build, with a token that can only read runs (FetchJobTests).
+        self.assertEqual(self.source.count("github.token"), 1)
+        self.assertIn("github.token", job(self.source, "fetch"))
 
     def test_the_part_that_runs_the_trees_code_can_only_read(self):
         self.assertRegex(self.source, r"(?m)^permissions: \{\}\s*$")
@@ -308,6 +314,144 @@ class KoSyncPrivilegeTests(unittest.TestCase):
         self.assertIn("TESTED_TREE: ${{ needs.test.outputs.tree }}", publish)
         self.assertIn('[ "$built" != "$TESTED_TREE" ]', publish)
         self.assertLess(publish.index("TESTED_TREE"), publish.index("- name: Publish the branch"))
+
+
+class KoSyncFetchTests(unittest.TestCase):
+    """From v0.6.27-beta.3 (the maintainer's T7 of 2026-12-06) sync-ko.yml tests the tree on the Rust core, with the build the
+    tested run made: one job reads that run's artifact and hands it on. It runs nothing of the tree - no checkout, no
+    Python, gh by absolute path - and its token can only read the repository's runs; the job that runs the tree's code
+    holds no token at all, as before."""
+
+    def setUp(self):
+        self.source = text("sync-ko.yml")
+        self.fetch = job(self.source, "fetch")
+
+    def test_it_runs_nothing_of_the_tree(self):
+        self.assertNotIn("actions/checkout", self.fetch)
+        for code in ("python", ".py", ".ps1", "unittest", "pip ", "scripts/", "eval"):
+            self.assertNotIn(code, self.fetch)
+        self.assertIn("gh=/usr/bin/gh", self.fetch)
+        self.assertIn("runs-on: ubuntu-latest", self.fetch)
+
+    def test_its_token_only_reads_runs_and_nothing_else_has_one(self):
+        grants = re.findall(r"(?m)^      ([a-z-]+): (read|write|none)\s*$", self.fetch)
+        self.assertEqual(grants, [("actions", "read")])
+        self.assertIn("GH_TOKEN: ${{ github.token }}", self.fetch)
+        test = job(self.source, "test")
+        self.assertNotIn("github.token", test)
+        self.assertNotIn("GH_TOKEN", test)
+        self.assertIn("needs: fetch", test)
+
+    def test_it_is_guarded_as_the_test_job_is_and_bounded(self):
+        # The folded condition's own lines, six spaces in; a comment after it is the job's, not the condition's.
+        condition = lambda block: " ".join(re.search(r"(?m)^    if: >-\n((?:      .*\n)+)", block).group(1).split())  # noqa: E731
+        self.assertEqual(condition(self.fetch), condition(job(self.source, "test")))
+        self.assertIn("timeout-minutes: 15", self.fetch)
+
+    def test_the_build_comes_after_the_tree_is_staged_and_only_when_found(self):
+        test = job(self.source, "test")
+        take = test.index("- name: Take the Rust build of the tested run")
+        self.assertLess(test.index("- name: Stage the generated tree"), take)
+        self.assertLess(take, test.index("- name: Test the tree that is about to be published"))
+        self.assertIn("if: needs.fetch.outputs.found == 'yes'", test[take:take + 200])
+
+
+class ForkPullRequestTests(unittest.TestCase):
+    """The maintainer's T10 of 2026-12-06 (DECISIONS.md "Tests Rust-centred"): test.yml, the Rust gate, runs on every pull
+    request, a fork's included, with least privilege - the read-only token of `pull_request` (never pull_request_target,
+    WorkflowPrivilegeTests), no secret passed or inherited to the call, nothing granted to write, and no cache written:
+    rust.yml restores what dev and main cached and saves only outside a pull request."""
+
+    def test_test_yml_runs_on_pull_requests_with_a_read_only_token_and_no_secret(self):
+        source = text("test.yml")
+        on = source[source.index("\non:"):source.index("\npermissions:")]
+        self.assertRegex(on, r"(?m)^  pull_request:\s*$")
+        self.assertRegex(source, r"(?m)^permissions:\n  contents: read\n")
+        self.assertEqual(re.findall(r"(?m)^ *permissions:", source), ["permissions:"])
+        self.assertNotIn("secrets", source)
+        self.assertNotRegex(source, r"(?m)^\s+[a-z-]+: write\s*$")
+        call = job(source, "rust")
+        self.assertIn("    uses: ./.github/workflows/rust.yml\n", call)
+        self.assertNotIn("secrets", call)
+
+    def test_no_cache_is_written_from_a_pull_request(self):
+        for name in ("test.yml", "rust.yml"):
+            source = text(name)
+            with self.subTest(name):
+                self.assertNotRegex(source, r"uses: actions/cache@", "restore and save apart, so the save can be kept "
+                                                                     "from a pull request")
+                for found in re.finditer(r"(?m)^      - name: ([^\n]+)\n(?:        [^\n]*\n)*?        uses: "
+                                         r"actions/cache/save@", source):
+                    block = source[found.start():found.end()]
+                    self.assertIn("        if: github.event_name != 'pull_request'", block, found.group(1))
+        rust = text("rust.yml")
+        self.assertEqual(len(re.findall(r"uses: actions/cache/save@", rust)),
+                         len(re.findall(r"uses: actions/cache/restore@", rust)))
+        self.assertGreater(len(re.findall(r"uses: actions/cache/restore@", rust)), 0)
+
+
+class PythonLanesTests(unittest.TestCase):
+    """python-lanes.yml (seat gate; the maintainer's answer of 2026-12-07): the Python core's standard and advanced lanes once a
+    week on dev, and by hand. A schedule runs the default branch's copy, so its one job asks for a run on dev and does
+    nothing else - a token that can start a workflow, gh by absolute path, none of the repository's code. The run on dev
+    reads the repository and writes nothing; no pull request, push or fork starts it; two never overlap; and every
+    real-world guard the suite's Rust children read is set where the suite runs."""
+
+    GUARDS = ("CAR_NO_POWER_ACTION", "CAR_NO_REAL_ENGINE", "CAR_NO_REAL_POWER", "CAR_NO_REAL_LAUNCH",
+              "CAR_NO_REAL_SECRETS", "CAR_NO_REAL_NETWORK", "CAR_NO_REAL_REGISTRY")
+
+    def setUp(self):
+        self.source = text("python-lanes.yml")
+        self.start, self.lanes = job(self.source, "start"), job(self.source, "lanes")
+
+    def test_a_weekly_schedule_and_a_dispatch_and_nothing_else(self):
+        on = self.source[self.source.index("\non:"):self.source.index("\npermissions:")]
+        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):", on), ["schedule", "workflow_dispatch"])
+        self.assertEqual(re.findall(r'(?m)^    - cron: "([^"]+)"', on), ["0 17 * * 6"])
+        self.assertIn("    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && "
+                      "github.event_name == 'schedule'\n", self.start)
+        self.assertIn("    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && "
+                      "github.event_name == 'workflow_dispatch'\n", self.lanes)
+
+    def test_nothing_at_the_top_and_exactly_these_grants(self):
+        self.assertRegex(self.source, r"(?m)^permissions: \{\}\s*$")
+        grants = lambda block: re.findall(r"(?m)^      ([a-z-]+): (read|write|none)\s*$", block)  # noqa: E731
+        self.assertEqual(grants(self.start), [("actions", "write")])
+        self.assertEqual(grants(self.lanes), [("contents", "read")])
+        self.assertNotIn("secrets", self.source)
+        self.assertEqual(self.source.count("github.token"), 1)
+
+    def test_the_scheduled_job_only_asks_for_the_run_on_dev(self):
+        self.assertNotIn("actions/checkout", self.start)
+        # (the workflow's own file name, python-lanes.yml, is the one place its name holds the word)
+        for code in ("python -", "python scripts", "setup-python", ".py ", ".ps1", "unittest", "pip ", "scripts/",
+                     "eval", "uses:"):
+            self.assertNotIn(code, self.start)
+        self.assertIn('run: /usr/bin/gh workflow run python-lanes.yml --ref dev -R "$GITHUB_REPOSITORY"', self.start)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", self.start)
+        self.assertIn("runs-on: ubuntu-latest", self.start)
+        self.assertIn("timeout-minutes: 5", self.start)
+
+    def test_the_lanes_keep_no_token_and_two_runs_never_overlap(self):
+        self.assertIn("persist-credentials: false", self.lanes)
+        self.assertNotIn("GH_TOKEN", self.lanes)
+        self.assertIn("concurrency:\n  group: python-lanes\n  cancel-in-progress: false", self.source)
+        self.assertIn("timeout-minutes: 150", self.lanes)
+        save = self.lanes[self.lanes.index("- name: Keep the MCP launcher for the next run"):]
+        self.assertIn("if: github.event_name != 'pull_request' && steps.launcher.outputs.cache-hit != 'true'",
+                      save[:save.index("uses:")])
+        self.assertNotRegex(self.source, r"uses: actions/cache@")
+
+    def test_every_guard_is_set_where_the_suite_runs(self):
+        step = self.lanes[self.lanes.index("- name: Run the lane on the Python core, this part"):]
+        step = step[:step.index("\n      - name:")]
+        for guard in self.GUARDS:
+            with self.subTest(guard):
+                self.assertRegex(step, r"(?m)^          %s: \S" % guard)
+        self.assertIn("CAR_NO_REAL_REGISTRY: ${{ runner.temp }}\\no-real-registry", step)
+        self.assertIn("New-Item -ItemType Directory -Force $env:CAR_NO_REAL_REGISTRY | Out-Null", step)
+        self.assertIn("exit $LASTEXITCODE", step)
+        self.assertNotIn("CODEX_AR_LIVE:", step)
 
 
 class RerunOnceTests(unittest.TestCase):
@@ -628,9 +772,12 @@ class YamlShapeTests(unittest.TestCase):
 # A job runs the suite when it runs scripts/test_parts.py, unless all it asks is --refresh-seconds: that
 # merges a run's seconds into the durations and runs no test (durations.yml, tests/test_durations_refresh.py). So does
 # one that runs tests/rustdiff/rust_lanes.py, the Rust lanes' runner (rust.yml) and the release's rest of the release lane
-# (release.yml, from the v0.6.27 first beta), unless all it asks is --refresh-seconds, --plan or --inventory.
+# (release.yml, from the v0.6.27 first beta), unless all it asks is --refresh-seconds, --plan or --inventory. And one that
+# runs tests/rustdiff/run.py, the diff families (rustdiff.yml, seat diffci), whose reference is a tag's own source, unless
+# all it asks is --refresh-seconds or --list-parts.
 RUNS_PARTS = re.compile(r"python scripts/test_parts\.py(?! --refresh-seconds)"
-                        r"|python (?:-X utf8 )?tests/rustdiff/rust_lanes\.py(?! --(?:refresh-seconds|plan|inventory))")
+                        r"|python (?:-X utf8 )?tests/rustdiff/rust_lanes\.py(?! --(?:refresh-seconds|plan|inventory|python-share))"
+                        r"|python (?:-X utf8 )?tests/rustdiff/run\.py(?! --(?:refresh-seconds|list-parts))")
 
 
 class TagsAreFetchedWhereTheSuiteRunsTests(unittest.TestCase):
@@ -658,7 +805,7 @@ class TagsAreFetchedWhereTheSuiteRunsTests(unittest.TestCase):
 
     def test_the_set_of_workflows_that_run_the_suite_is_known(self):
         self.assertEqual([name for name, _ in self.workflows_that_run_the_suite()],
-                         ["release.yml", "rust.yml", "sync-ko.yml", "test.yml"])
+                         ["python-lanes.yml", "release.yml", "rust.yml", "rustdiff.yml", "sync-ko.yml", "test.yml"])
 
     def test_each_of_them_checks_out_the_tags(self):
         for name, text in self.workflows_that_run_the_suite():

@@ -52,9 +52,14 @@ RESTORED_BY_SEATS = {
 # date the first one's text holds: it is amended under the last of them alone (and, beside it, only a wording-only one in
 # "also"). test_split_runs pins release.yml's test job, which the first beta's release gate (maintainer 2026-12-04,
 # DECISIONS.md "첫베타") turned into rust.yml's call plus the rest of the release lane (seat relrust); and test.yml's
-# matrix, whose 3.14 and 3.15 jobs run without the window modules since the maintainer's 2026-12-08 decision (seat
-# winlane, "onewindowpython"). test_setup's one docstring names the maintainer (maintainerword, 2026-12-08: wording only).
-AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": (("first-beta-release", "onewindowpython"), "2026-12-04"),
+# matrix, whose 3.14 and 3.15 jobs ran without the window modules from the maintainer's 2026-12-08 decision (seat
+# winlane, "onewindowpython"); and test.yml's lanes, which the maintainer's T1 of 2026-12-06 (DECISIONS.md "Tests
+# Rust-centred", seat gate) turned into the Rust gate - it came to dev last, merged into v0.6.27-beta.6 on the maintainer's
+# word of 2026-12-12 (seat gate2int), so it is the last. test_build_tooling_audit pins the jobs' time limits, which that
+# same switch moved. test_setup's one docstring names the maintainer (maintainerword, 2026-12-08: wording only).
+AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": (("first-beta-release", "onewindowpython", "tests-rust-centred"),
+                                                        "2026-12-04"),
+                           "tests/test_build_tooling_audit.py": (("tests-rust-centred",), "2026-12-06"),
                            "tests/test_setup.py": (("maintainerword",), "2026-12-08")}
 # Decisions that change words alone (comments, docstrings, messages): the only ones an amended file may name in "also",
 # beside the decision it is amended under. maintainerword: the maintainer, 2026-12-08, "owner" -> "maintainer".

@@ -75,9 +75,9 @@
   "rust/crates/car-surface/src/popup/model.rs": 1233,
   "rust/crates/car-watcher/src/afterwork.rs": 741,
   "rust/crates/car-watcher/src/api.rs": 857,
-  "rust/crates/car-watcher/src/app.rs": 985,
+  "rust/crates/car-watcher/src/app.rs": 983,
   "rust/crates/car-watcher/src/checkup.rs": 1143,
-  "rust/crates/car-watcher/src/join/maker.rs": 801,
+  "rust/crates/car-watcher/src/join/maker.rs": 797,
   "rust/crates/car-watcher/src/launcher.rs": 778,
   "rust/crates/car-watcher/src/watchloop.rs": 1099
 }

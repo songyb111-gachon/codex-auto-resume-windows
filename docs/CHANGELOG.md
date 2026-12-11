@@ -47,7 +47,9 @@ back with everything kept.
 - **The MCP launcher Codex starts hands the core every handle it can inherit again, as v0.6.26 did.** The betas before this one
   handed it only its three pipes; the third beta's entry, below, tells of that as it was then.
 - **Under the hood.** A new check holds every thread start, DLL call, Windows callback and program start in the Rust core to a panic
-  catch, so a crash in one part can no longer silently stop a feature.
+  catch, so a crash in one part can no longer silently stop a feature. Every push is now tested on the Rust core the release
+  ships, the Python reference's full lanes run every week, and every release checks the Rust core against v0.6.26 before it
+  publishes.
 
 ### Advanced edition
 
