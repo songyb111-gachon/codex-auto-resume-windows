@@ -41,7 +41,7 @@ namespace CodexAutoResume
         private Thread thread;
         private volatile bool ended;
         private readonly string image;
-        private readonly string startedAs;
+        private readonly HostImage.Id startedAs;
         private bool stopAsked;
 
         internal HostPump(IntPtr hwnd) : this(hwnd, null)
@@ -53,7 +53,7 @@ namespace CodexAutoResume
         {
             this.hwnd = hwnd;
             this.image = image;
-            startedAs = image == null ? null : HostImage.Identity(image);
+            startedAs = HostImage.Identity(image);
         }
 
         /// Told once, on the pump's thread, when the program was found moved aside or replaced (before the stop is asked).
@@ -100,7 +100,7 @@ namespace CodexAutoResume
         /// The program moved aside or replaced: the stop asked, once.
         private void LookAtImage()
         {
-            if (stopAsked || startedAs == null || HostImage.Same(startedAs, HostImage.Identity(image))) return;
+            if (stopAsked || !startedAs.Found || HostImage.Same(startedAs, HostImage.Identity(image))) return;
             stopAsked = true;
             try
             {
@@ -236,20 +236,34 @@ namespace CodexAutoResume
         [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
         private static extern bool CloseHandle(IntPtr handle);
 
-        /// "<volume>:<index>" of the file at `path`, or null where nothing can be opened there (`own_image`'s None).
-        internal static string Identity(string path)
+        /// A file's volume and index (`own_image`'s pair); not Found where nothing could be opened (`own_image`'s None).
+        /// A value, so the pump's look - four times a second for as long as the host runs - leaves no garbage behind
+        /// (seat memfix: the look's strings were what grew the host's private memory between the runtime's rare
+        /// collections).
+        internal struct Id
         {
-            if (string.IsNullOrEmpty(path)) return null;
+            internal bool Found;
+            internal uint Volume;
+            internal ulong Index;
+        }
+
+        /// The volume and index of the file at `path`, or an Id not Found where nothing can be opened there.
+        internal static Id Identity(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return new Id();
             IntPtr file = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_ALL, IntPtr.Zero, OPEN_EXISTING,
                                       FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
-            if (file == INVALID_HANDLE_VALUE || file == IntPtr.Zero) return null;
+            if (file == INVALID_HANDLE_VALUE || file == IntPtr.Zero) return new Id();
             try
             {
                 BY_HANDLE_FILE_INFORMATION information;
-                if (!GetFileInformationByHandle(file, out information)) return null;
-                ulong index = ((ulong)information.FileIndexHigh << 32) | information.FileIndexLow;
-                return information.VolumeSerialNumber.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" +
-                       index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (!GetFileInformationByHandle(file, out information)) return new Id();
+                return new Id
+                {
+                    Found = true,
+                    Volume = information.VolumeSerialNumber,
+                    Index = ((ulong)information.FileIndexHigh << 32) | information.FileIndexLow,
+                };
             }
             finally
             {
@@ -258,9 +272,9 @@ namespace CodexAutoResume
         }
 
         /// Whether the file a path names now is the one it named when the host started (nothing there is never it).
-        internal static bool Same(string startedAs, string now)
+        internal static bool Same(Id startedAs, Id now)
         {
-            return now != null && string.Equals(startedAs, now, StringComparison.Ordinal);
+            return now.Found && startedAs.Found && now.Volume == startedAs.Volume && now.Index == startedAs.Index;
         }
     }
 

@@ -39,6 +39,8 @@ back with everything kept.
   --stop-watcher` now also stop a watcher that is just starting, instead of saying no watcher was running or that one
   was still running.
 - **The watcher's last log lines are no longer lost when it ends.** The lines said as it ended are written before the process goes.
+- **The watcher's memory no longer creeps up while it runs for hours.** Its window part looked at its own program four times a
+  second and left a little garbage each time, so the alpha and the betas before this one grew by about 2 MB an hour; it now stays flat.
 - **The MCP launcher Codex starts hands the core every handle it can inherit again, as v0.6.26 did.** The betas before this one
   handed it only its three pipes; the third beta's entry, below, tells of that as it was then.
 - **Under the hood.** A new check holds every thread start, DLL call, Windows callback and program start in the Rust core to a panic

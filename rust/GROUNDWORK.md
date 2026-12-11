@@ -23856,3 +23856,61 @@ Runs and gates (every CAR_NO_REAL_* set, the engine's path missing):
   stops on Windows' "os error 206"; rustfmt per file flags only the generated measured_gen.rs / registry_gen.rs.
 * check_groundwork OK; check_rebuild OK (same binaries with and without the advanced tree, no profile path). Python:
   test_rust_structure, test_rust_ci_deal, test_rust_panic_boundaries, test_tag_amendments: 131 tests OK.
+
+## Seat memfix (2026-12-12)
+
+Gate 6 of the v0.6.27 final: seat soakfix's paired one-hour soaks (`soak.py --engine rust --hours 1 --paired --reference
+v0.6.26`) failed the memory rule twice - the Rust watcher's private commit rose +2.69 MiB (v0.6.26 +0.85, allowed 1.85)
+and +1.84 MiB (v0.6.26 +0.08, allowed 1.08), climbing steadily 15.7 -> 18.0 MiB while v0.6.26 stayed at 30.2-30.3.
+Branch `car-v0627-memfix` from dev `84ddaece4`; seats memfix and memfixb (its continuation).
+
+**Cause: the C# host's pump, not the Rust core.** `HostPump.Run` looks at the file it was started from before every pull
+of the core's next event, at least four times a second (`LookAtImage` -> `HostImage.Identity`, gui/HostPump.cs, since
+`be9bc2f6b` of 2026-11-28 - after the flat trial of `bb82ba73d`, +0.5 MiB). Each look built a string,
+`"<volume>:<index>"` from two `ToString` calls; about 3 MB of managed garbage an hour. The .NET runtime of a quiet
+process almost never collects on its own, so the youngest generation's committed pages inside the CLR's 384 MiB
+reservation grew all hour, and with them the process's private commit.
+
+Evidence (probe core, `--probe`, the 64 largest writable allocations per 30 s line; viewer kept outside the repo):
+
+* diag1 - probe host forcing a full collection every 30 s, 1 h, not paired: private commit medians 15.8 -> 16.3 MiB
+  (+0.5); the CLR reservation flat at 0.33-0.39 MiB; Rust's live bytes 0.31 -> 0.33 MiB, SQLite 0.25 -> 0.29 MiB, the
+  process heap's commit stepped 5.66 -> 6.28 MiB at two sends and stayed; the managed heap after a collection 0.06 MiB.
+* diag2 - the same core, the plain host (the string look, no forced collection), 1 h: medians 16.3 -> 17.7 MiB; the CLR
+  reservation 0.14 -> 2.27 MiB, a straight climb of about 0.2 MiB every 5 minutes until the last ten; everything else as
+  in diag1. The growth is the host's managed garbage, not a Rust or SQLite collection (the probe's sizes: `announced`
+  0 -> 45, `loaded_cache` 0 -> 14, `passed_known` 0 -> 18, `skips_told` 0 -> 3, each bounded by the script's events).
+* A heap walk and `HeapCompact` of the process heap (in the probe at `180e44c0f`, taken out at `f69585a71` because they
+  put car-platform's `unsafe` lines past the ratchet's 218) showed the process heap was not the part that climbed.
+
+Fix (`3f4b8641f`): `HostImage.Identity` returns a struct `Id { Found, Volume, Index }` and `Same` compares the numbers.
+Behaviour is v0.6.26's install double's and the host's before: a host started where nothing could be opened never looks;
+a program gone or replaced asks the stop once, then pulls on until "ended".
+
+Test (`38853cfde`): tests/test_host_memory.py compiles the host's sources (gui/host.sources) with a console entry of its
+own, makes a pump over a scratch file without starting it (car_core.dll is never loaded) and runs its `LookAtImage`
+20,000 times (about 80 minutes of a running host), reading `AppDomain.MonitoringTotalAllocatedMemorySize` around them
+after a collection: at most 64 KiB. Mutation: the string look put back (the fix reverse-applied) allocates 4,016,544
+bytes - red; the fix: green. windowscan lists it as a window module (tests/data/window_modules.json).
+
+Soak with the fix (`soak.py --engine rust --hours 1 --paired --reference v0.6.26`, release core, nothing else running):
+PASSED. Rust medians 15.7 -> 15.7 MiB, rise 0.01 MiB; v0.6.26 beside it 30.2 -> 30.4 MiB, rise 0.21 MiB; allowed
+0.21 + 1 = 1.21 MiB; events answered 22 of 22 in both; handles max 268 -> 269, threads 8 -> 8; no crash. Against the two
+failing runs before the fix: +2.69 (allowed 1.85) and +1.84 (allowed 1.08). The samples stayed within 15.4-16.0 MiB from
+180 s to the end (before: a steady climb to 18.0).
+
+Runs and gates (every CAR_NO_REAL_* set, the engine's path missing):
+
+* Python: test_host_memory (fix OK; reverse-applied FAIL as above), test_host_shell and test_tray_icon_motion through
+  gui_lock.sh, test_host_shape test_consumer_fields test_guiscan test_host_look_scans test_host_seams test_host_contract
+  test_no_console_windows test_repo_hygiene test_structural_invariants test_reproducible test_tooling_round2
+  test_pyword_scan test_vocabulary test_window_modules test_split_runs: OK.
+  test_rustdiff_soak test_rust_baseline_tools test_rust_structure: 156 tests OK.
+* rust/: fmt (`62ba9e61c` laid out the probe's walk as rustfmt does, before it went), clippy --all-targets -D warnings
+  (also with car-host's soak-probe): clean. `cargo test --locked --workspace --no-fail-fast`: 671 passed, 9 failed, 5
+  ignored before `f69585a71` - the ratchet's two (car-platform unsafe 225 > 218, fixed there: ratchet 13 OK) and the
+  guards' known local refusals (credman 1, detached 1, inherit 2, listed 2, car-watcher `api::tests` 1;
+  registry_override and toast_guard passed this time). cargo deny: ok.
+* advanced/rust/ (not changed): clippy clean; tests 448 passed, 0 failed, 1 ignored; deny ok.
+* check_groundwork OK; check_rebuild OK (same binaries with and without the advanced tree, no profile path).
+* Changelog sentence (returned, not written): "The watcher's memory no longer creeps up while it runs for hours."
