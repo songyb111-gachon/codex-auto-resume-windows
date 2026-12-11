@@ -31,6 +31,9 @@ back with everything kept.
   installer set aside, so the old program folder no longer stays until the next installer run.
 - **The setup window is drawn at the scale of the monitor it opens on,** not the one Windows had when you signed in: it was twice
   too big on a 100% monitor beside a 200% laptop, and too small after the scaling was raised without signing out.
+- **While the Dashboard waits for GitHub, the places its answer will fill show the quiet placeholder bars its first reads show:**
+  *Check for updates*, the list in *Install another version...* and a refresh of the compatibility data, instead of only a line
+  saying it is asking. A wait shorter than 150 ms still shows nothing.
 - **A Dashboard whose own update or *Install another version...* has ended closes its finished page for the next update,** instead
   of leaving that update waiting about 30 seconds for an answer.
 - **Stopping the watcher just after it starts now stops it,** instead of answering that it is still finishing. A stop asked

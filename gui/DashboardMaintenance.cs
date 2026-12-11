@@ -246,6 +246,9 @@ namespace CodexAutoResume
             }
             SetBusy(true);
             diagUpdate.Text = S("diag.update_asking", "asking...");
+            // v0.6.27-beta.6 (seat skelnet): GitHub's answer can take seconds - past BusyHold, a bar in its place until it is
+            // written (updateSkeleton).
+            updateSkeleton.Begin();
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 string answer, current, latest, detail, compatibility, prerelease, releases;
@@ -257,6 +260,8 @@ namespace CodexAutoResume
                 {
                     SetBusy(false);
                     diagUpdate.Text = UpdateFact(answer, current, latest);
+                    // Its answer is written: the bar goes - before any question it asks next stands over the window.
+                    updateSkeleton.End();
                     // The check's second request, once github.com had answered: the Codex compatibility data, said on its
                     // card before the update's own answer is.
                     ReportCompatibilityLine(compatibility, live);
