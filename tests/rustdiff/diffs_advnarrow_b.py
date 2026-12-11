@@ -119,8 +119,10 @@ CREDIT = [
     # The try contradicted (two credits gone): spent once, the engine NARROWED.
     ("due rule, untried, contradicted", credit_ops(1, {"engine": ENGINE}, looks=LOOKS),
      DUE[:-1] + [reply(5, RESET5 + 18000, 0, True)], None, {"reset_credit.auto_spend": (0, 1, 0, 0)}),
-    # The window lags at the first reading after the try: read once more (the probe does not wait), then PROVEN.
-    ("due rule, untried, window lags", credit_ops(1, {"engine": ENGINE}, looks=LOOKS),
+    # The window lags at the first reading after the try: read once more, then PROVEN. Since 733bba7c5 the second
+    # reading is owed to the first check 30 s on (it no longer holds up the engine's check), so the scenario looks once
+    # more after its third look (seat gate1fix): that check reads the window moved and keeps the evidence.
+    ("due rule, untried, window lags", credit_ops(1, {"engine": ENGINE}, looks=LOOKS + (LOOKS[-1] + 39,)),
      DUE[:-1] + [reply(100, RESET5, 1, True), WORKED], None, {"reset_credit.auto_spend": (1, 0, 0, 1)}),
     # EQUAL: a NARROWED engine asks first; Ask me first on an untried one asks and tries nothing.
     ("due rule, narrowed", credit_ops(1, {"engine": ENGINE}, looks=LOOKS), DUE, narrowed(),

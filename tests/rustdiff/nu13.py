@@ -24,8 +24,17 @@ Seat setupsmall (v0.6.27-beta.4, the maintainer's decision 6 of 2026-12-10) adde
 installer window alone (`SETUP`, gen_catalogs.SETUP_WORDS): the uninstall's wait on Codex as a step, and the Finish page's
 sentence for a plugin left registered. The core never says them; a stream that carries a whole catalog carries them, and
 `take_out` takes them out as it takes the moved words, each exactly as it stands in this checkout's catalogs, counted apart
-(`setup_words`) and not judged by an entry of its own: what they say is pinned by the catalogs' own checks
-(test_catalog_copies, gen_catalogs), and what is left after them is still the reference's to the byte.
+(`setup_words`). Seat gate1fix (gate 1, 2026-12-11): that count is judged as the moved words' is, under `<label> [setup]`
+(intended.json `setup-words-*`, the maintainer's decisions 6 and 7 of 2026-12-10), where it used to be dropped unjudged.
+
+Seat makerword (the maintainer, 2026-12-10: "제작자" -> "관리자" wherever Korean text means the maintainer) changed one more
+catalog value, `MAKER` (compat.meaning.CHECKED, in Korean only). `take_out` puts the tag's value back where ours stands, as it
+does for the Compatible sentence, counted apart (`maker_sentence`); `settle` judges that count under `<label> [makerword]`
+(intended.json `makerword-checked-*`).
+
+`settle_counts(test, label, pairs)` (seat gate1fix) is for an answer that counts a catalog's words rather than carrying
+them (the popup's `words.vocabulary`, the tray's `set_strings`): each Rust count must be the reference's plus exactly this
+checkout's added words (NU13's, the moved and the installer's), judged under the same three labels.
 """
 from __future__ import annotations
 
@@ -40,6 +49,8 @@ LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 ADDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning", "compat.route",
          "compat.route.queue", "compat.route.app_server", "compat.route.meaning")
 CHANGED = "compat.meaning.COMPATIBLE"
+# Seat makerword: the Korean "maintainer" in the Checked sentence (the one other value a catalog changed).
+MAKER = "compat.meaning.CHECKED"
 # Seat catjson: the betas' words moved from car-words' beta.rs into every catalog (gen_catalogs.MOVED).
 MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
          "selfcheck.unknown_label.pointer")
@@ -135,7 +146,7 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
         if found:
             states += [each[0] for each in found]
             got = pattern.sub("", got)
-    entries = changed = moved = setup = 0
+    entries = changed = moved = setup = maker = 0
     for ours, old in pairs():
         for key in ADDED + MOVED + SETUP:
             value = ours.get(key)
@@ -174,60 +185,110 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                             setup += count
                                         else:
                                             entries += count
-        if CHANGED in ours and CHANGED in old and ours[CHANGED] != old[CHANGED]:
-            for level in LEVELS:
-                if want is None:
-                    # no reference text to read the tag's spelling from: each spelling of ours gives way to the tag's
-                    # value written the same way
-                    for modes in itertools.product((False, True), repeat=level + 1):
-                        ours_text = spelled(ours[CHANGED], level, modes)
-                        if ours_text in got:
-                            changed += got.count(ours_text)
-                            got = got.replace(ours_text, spelled(old[CHANGED], level, modes))
-                    continue
-                for new in spellings(ours[CHANGED], level):
-                    for was in spellings(old[CHANGED], level):
-                        if new in got and was in want:
-                            count = got.count(new)
-                            got = got.replace(new, was)
-                            changed += count
+        box = [got]
+        changed += put_back(ours, old, CHANGED, want, box)
+        maker += put_back(ours, old, MAKER, want, box)
+        got = box[0]
     return got, {"local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved,
-                 "setup_words": setup}
+                 "setup_words": setup, "maker_sentence": maker}
+
+
+def put_back(ours: dict, old: dict, key: str, want, box: list) -> int:
+    """The tag's value of `key` put back in `box[0]` wherever this checkout's (changed) value stands; how many times."""
+    count = 0
+    if key not in ours or key not in old or ours[key] == old[key]:
+        return 0
+    got = box[0]
+    for level in LEVELS:
+        if want is None:
+            # no reference text to read the tag's spelling from: each spelling of ours gives way to the tag's
+            # value written the same way
+            for modes in itertools.product((False, True), repeat=level + 1):
+                ours_text = spelled(ours[key], level, modes)
+                if ours_text in got:
+                    count += got.count(ours_text)
+                    got = got.replace(ours_text, spelled(old[key], level, modes))
+            continue
+        for new in spellings(ours[key], level):
+            for was in spellings(old[key], level):
+                if new in got and was in want:
+                    count += got.count(new)
+                    got = got.replace(new, was)
+    box[0] = got
+    return count
 
 
 def settle_stream(test, label: str, rust: bytes) -> bytes:
     """Seat b3int: Rust's side of a stream an intended entry judges whole (`<label>: stream`) with NU13's pieces and the
     moved words taken out, so the entry's digest holds what the entry is about; what was taken out is judged as
-    `settle` judges it, under `<label> [nu13]` and `<label> [catjson]`, each where it is not nothing."""
+    `settle` judges it (`judge`'s labels), each where it is not nothing."""
     got, made = take_out(text_of(rust))
     if not any(made.values()):
         return rust
-    from rustdiff import intended
-    made.pop("setup_words")
-    moved = {"moved_words": made.pop("moved_words")}
-    if made != NOTHING:
-        intended.held(test, "%s [nu13]" % label, NOTHING, made)
-    if moved != UNMOVED:
-        intended.held(test, "%s [catjson]" % label, UNMOVED, moved)
+    judge(test, label, made)
     return got.encode("utf-8", "surrogateescape")
 
 
 NOTHING = {"local": [], "catalog_entries": 0, "compatible_sentence": 0}
 UNMOVED = {"moved_words": 0}
+NO_SETUP = {"setup_words": 0}
+NO_MAKER = {"maker_sentence": 0}
+
+
+def judge(test, label: str, made: dict) -> None:
+    """`made` (take_out's summary) through `intended.held`, each part that is not nothing under its own label: NU13's under
+    `<label> [nu13]`, the moved words' count under `[catjson]`, the installer's words' under `[setup]` and the Korean
+    Checked sentence under `[makerword]`."""
+    from rustdiff import intended
+    made = dict(made)
+    parts = [("catjson", UNMOVED, {"moved_words": made.pop("moved_words")}),
+             ("setup", NO_SETUP, {"setup_words": made.pop("setup_words")}),
+             ("makerword", NO_MAKER, {"maker_sentence": made.pop("maker_sentence")})]
+    if made != NOTHING:
+        intended.held(test, "%s [nu13]" % label, NOTHING, made)
+    for name, nothing, found in parts:
+        if found != nothing:
+            intended.held(test, "%s [%s]" % (label, name), nothing, found)
+
+
+def added_per_catalog() -> dict | None:
+    """How many words each of this checkout's catalogs has beyond the tag's, by kind ({"catalog_entries": NU13's,
+    "moved_words", "setup_words"}); None where a catalog has a key more that none of the three kinds names, lacks one of
+    the tag's, or the languages do not all add the same (no count `settle_counts` can explain then)."""
+    found = None
+    for ours, old in pairs():
+        added = [key for key in ours if key not in old]
+        kinds = {"catalog_entries": sum(key in ADDED for key in added), "moved_words": sum(key in MOVED for key in added),
+                 "setup_words": sum(key in SETUP for key in added)}
+        if sum(kinds.values()) != len(added) or any(key not in ours for key in old) or found not in (None, kinds):
+            return None
+        found = kinds
+    return found
+
+
+def settle_counts(test, label: str, counts) -> bool:
+    """Seat gate1fix: an answer that counts a catalog's words (the popup's `vocabulary` size, the tray's `set_strings`).
+    `counts` is [(the reference's count, Rust's)]; True where every Rust count is the reference's plus exactly this
+    checkout's added words, judged as `judge` judges a stream (NU13's eight keys under `[nu13]`, the moved words under
+    `[catjson]`, the installer's under `[setup]`, each times the number of counts); False (nothing judged) otherwise."""
+    kinds = added_per_catalog()
+    if kinds is None or not counts:
+        return False
+    per = sum(kinds.values())
+    if any(not isinstance(want, int) or not isinstance(got, int) or got - want != per for want, got in counts):
+        return False
+    times = len(counts)
+    judge(test, label, {"local": [], "catalog_entries": kinds["catalog_entries"] * times, "compatible_sentence": 0,
+                        "moved_words": kinds["moved_words"] * times, "setup_words": kinds["setup_words"] * times,
+                        "maker_sentence": 0})
+    return True
 
 
 def settle(test, label: str, reference, rust) -> bool:
-    """True where the difference is NU13's (and catjson's) and `intended.held` has judged it (it fails the test on a
-    DIFFER): NU13's part under `<label> [nu13]`, the moved words' count under `<label> [catjson]`, each where it is not
-    nothing."""
+    """True where the difference is NU13's (and catjson's, the installer's words' and makerword's) and `intended.held` has
+    judged it (it fails the test on a DIFFER): `judge`'s labels, each where it is not nothing."""
     made = explain(reference, rust)
     if made is None:
         return False
-    from rustdiff import intended
-    made.pop("setup_words")
-    moved = {"moved_words": made.pop("moved_words")}
-    if made != NOTHING:
-        intended.held(test, "%s [nu13]" % label, NOTHING, made)
-    if moved != UNMOVED:
-        intended.held(test, "%s [catjson]" % label, UNMOVED, moved)
+    judge(test, label, made)
     return True

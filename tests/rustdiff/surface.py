@@ -116,7 +116,9 @@ def surface_tag() -> str:
 class Surface(Leaves):
     """A diff of car-surface: `family(script)` runs the script in the reference and the same cases in Rust."""
 
-    def family(self, script: str, *arguments, label: str, expect_ops: int = 1, chunk: int = 2000) -> dict:
+    def family(self, script: str, *arguments, label: str, expect_ops: int = 1, chunk: int = 2000, judge=None) -> dict:
+        """`judge(index, case, want, got)` (seat gate1fix), where given, is asked about a case whose two answers differ;
+        True means it judged the case through intended.held (the popup's word counts: nu13.settle_counts)."""
         profile = self.profile("reference-%s" % label)
         made = reference.run(PRELUDE + SURFACE + script, *arguments, profile=profile, tag=surface_tag())
         self.assertEqual(made.returncode, 0, made.stderr[-3000:].decode("utf-8", "replace"))
@@ -137,6 +139,8 @@ class Surface(Leaves):
         # car-harness), so they are compared as the JSON they are.
         for index, (want, got) in enumerate(zip(expected, actual)):
             wanted, gotten = (json.dumps(each, ensure_ascii=False, allow_nan=False) for each in (want, got))
+            if wanted != gotten and judge is not None and judge(index, cases[index], want, got):
+                continue
             if wanted != gotten:
                 dump = os.environ.get("CAR_SURFACE_DUMP")
                 if dump:
