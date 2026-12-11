@@ -35,6 +35,9 @@ back with everything kept.
   of leaving that update waiting about 30 seconds for an answer.
 - **Stopping the watcher just after it starts now stops it,** instead of answering that it is still finishing. A stop asked
   while the watcher is still starting is now asked again until it reaches the watcher. Version 0.6.26 had the same race.
+  The command line's `stop` (which an update uses to stop the old watcher), `uninstall` and `downgrade-state
+  --stop-watcher` now also stop a watcher that is just starting, instead of saying no watcher was running or that one
+  was still running.
 - **The watcher's last log lines are no longer lost when it ends.** The lines said as it ended are written before the process goes.
 - **The MCP launcher Codex starts hands the core every handle it can inherit again, as v0.6.26 did.** The betas before this one
   handed it only its three pipes; the third beta's entry, below, tells of that as it was then.

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use car_machine::json::{Map, Str, Value};
 
 use crate::error::{Failure, Res, refuse};
-use crate::host::{Event, Launched, Raised};
+use crate::host::{Event, Host, Launched, Raised};
 use crate::layer::Control;
 
 /// `WATCHER_START_TIMEOUT`: how long a launched watcher is waited for.
@@ -154,6 +154,93 @@ fn await_stopped_with(
         }
         host.sleep(interval);
     }
+}
+
+/// A stop asked of the watcher: signalled once, as v0.6.26 does, and again - [`StopAsking::again`] - after a look that
+/// found the mutex held while no signal has found the watcher's event (seat auditbugs, REVRACE inherited 3; seat stopfix
+/// for the command line's callers). A watcher in its first moments holds the mutex before it makes its stop event, so a
+/// stop asked then found nothing to open. Each signal opens the event and creates none, so no stop is left lying for a
+/// later watcher; the asking ends at the first that lands, and after a signal that raised (one asked again would raise
+/// again). Stop watcher, the CLI's `stop` (an update's stop of the old watcher), `uninstall` and `downgrade-state
+/// --stop-watcher` all ask through this one.
+pub struct StopAsking<'a> {
+    host: &'a dyn Host,
+    state_dir: PathBuf,
+    signalled: bool,
+    asking: bool,
+}
+
+impl<'a> StopAsking<'a> {
+    /// The first signal (`app.stop_event().signal()`).
+    pub fn first(host: &'a dyn Host, state_dir: PathBuf) -> Self {
+        let first = host.signal(Event::Stop, &state_dir);
+        StopAsking {
+            host,
+            state_dir,
+            signalled: matches!(first, Ok(true)),
+            asking: matches!(first, Ok(false)),
+        }
+    }
+
+    /// Whether a signal found the watcher's stop event.
+    pub fn signalled(&self) -> bool {
+        self.signalled
+    }
+
+    /// After a wait whose look before it said `running`: the stop asked again, while it is still being asked.
+    pub fn again(&mut self, running: Option<bool>) {
+        if self.asking && !self.signalled && running == Some(true) {
+            match self.host.signal(Event::Stop, &self.state_dir) {
+                Ok(landed) => self.signalled = landed,
+                Err(_) => self.asking = false,
+            }
+        }
+    }
+
+    /// The command line's counted wait after a first signal that found no event: look; while the mutex is held and the
+    /// stop is still asked, wait `interval`, ask again and look, at most `tries` waits. Returns the last look (None where
+    /// nothing was looked: the first signal landed or raised, as v0.6.26 looked nowhere then) and the waits taken. A
+    /// signal that lands ends it before the look after it: the caller's own wait for the mutex looks next.
+    pub fn while_held(&mut self, tries: u32, interval: f64) -> (Option<Option<bool>>, u32) {
+        if !self.asking || self.signalled {
+            return (None, 0);
+        }
+        let mut running = self.host.watcher_running(&self.state_dir);
+        let mut waited = 0;
+        while running == Some(true) && self.asking && waited < tries {
+            self.host.sleep(interval);
+            waited += 1;
+            self.again(running);
+            if self.signalled {
+                break;
+            }
+            running = self.host.watcher_running(&self.state_dir);
+        }
+        (Some(running), waited)
+    }
+}
+
+/// The CLI's `stop` and `uninstall`: the stop asked ([`StopAsking`]), then, where a signal landed, v0.6.26's wait - a
+/// look, and a wait of `interval` after each that found the mutex held, `tries` waits in all, the asking's included -
+/// and a last look. Returns whether a signal landed and the last look, if any was made.
+pub fn stop_and_wait(
+    host: &dyn Host,
+    state_dir: PathBuf,
+    tries: u32,
+    interval: f64,
+) -> (bool, Option<Option<bool>>) {
+    let mut ask = StopAsking::first(host, state_dir.clone());
+    let (looked, waited) = ask.while_held(tries, interval);
+    if !ask.signalled() {
+        return (false, looked);
+    }
+    for _ in waited..tries {
+        if host.watcher_running(&state_dir) == Some(false) {
+            break;
+        }
+        host.sleep(interval);
+    }
+    (true, Some(host.watcher_running(&state_dir)))
 }
 
 /// A `StartupError` met as the control layer meets it: the registry layer's own sentence.
@@ -322,31 +409,17 @@ impl Control {
                 ("reason", Value::from("not-running")),
             ])));
         }
-        // Signalled once, as v0.6.26 does - and again before each look while the mutex is held and no signal has found
-        // the watcher's event (seat auditbugs, REVRACE inherited 3): a watcher in its first moments holds the mutex before
-        // it makes its stop event, and a stop asked then found nothing to open, so the wait ran its whole time and said
-        // "still-finishing" while the watcher ran on. Each signal opens the event and creates none, so no stop is left
-        // lying for a later watcher; the asking stops at the first that lands, and after a signal that raised (one
-        // asked again would raise again).
-        let signal = || self.host.signal(Event::Stop, &self.state_dir());
-        let first = signal();
-        let mut signalled = matches!(first, Ok(true));
-        let mut asking = matches!(first, Ok(false));
-        let mut again = |running: Option<bool>| {
-            if asking && !signalled && running == Some(true) {
-                match signal() {
-                    Ok(landed) => signalled = landed,
-                    Err(_) => asking = false,
-                }
-            }
-        };
+        // Signalled once, and again after each wait while the mutex is held and no signal has landed ([`StopAsking`]):
+        // the wait would otherwise run its whole time and say "still-finishing" while a watcher in its first moments ran on.
+        let mut asking = StopAsking::first(&*self.host, self.state_dir());
+        let mut again = |running: Option<bool>| asking.again(running);
         let mut result = await_stopped_with(
             self,
             WATCHER_STOP_TIMEOUT,
             WATCHER_STOP_INTERVAL,
             &mut again,
         );
-        result.insert(Str::from("signalled"), Value::Bool(signalled));
+        result.insert(Str::from("signalled"), Value::Bool(asking.signalled()));
         Ok(Value::Object(result))
     }
 }
