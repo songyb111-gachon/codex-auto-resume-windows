@@ -23756,3 +23756,44 @@ while a reading is owed and due (nothing owed: DEFER as before). Test: rcnow_cre
   `project_root_of` makes the test program find the tree's `advanced\src`, so `advanced_plug` was no longer NULL. The
   look is now `plug_in` on a scratch `app` (test only).
 * `check_groundwork`: OK. `check_rebuild.sh HEAD`: OK.
+## Seat stopfix (2026-12-11)
+
+Gate 7 finding 1 (plans/v0627-rust/REVIEW-b6.md): seat auditbugs closed REVRACE inherited 3 in Stop watcher alone, and
+the command line's three stops still signalled once. Branch `car-v0627-stopfix` from dev `3c96e061e`.
+
+* car-control `lifecycle.rs` holds the asking once: `StopAsking` (`first`: v0.6.26's one signal; `again(running)`: a
+  signal again after a look that found the mutex held while none has landed, until one lands or one raises;
+  `while_held(tries, interval)`: the command line's counted form - a look, then wait, ask again, look while held) and
+  `stop_and_wait(host, state_dir, tries, interval)`: the asking, then v0.6.26's counted wait for the mutex, the
+  asking's waits counted in it. Stop watcher, car-bin `cmd_stop` (40 x 0.25 s; an update stops the old watcher through
+  it), `cmd_uninstall` (60 x 0.25 s) and `cmd_downgrade_state --stop-watcher` (`while_held(40, 0.25)`, then the mutex
+  wait of 60 s less the time asked) ask through it; `App::signal_stop` had no caller left and went. Texts, exit codes
+  and overall limits are v0.6.26's; where the first signal lands or raises the calls are v0.6.26's exactly.
+* Test car-bin `tests/race_cli_stop.rs`: a thread holds the real mutex of a scratch home's state folder and makes its
+  stop event 0.6 s later; `stop`, `uninstall --keep-state --keep-logs` and `downgrade-state --to 4 --stop-watcher` each
+  stop it (plus `stop` with no watcher answering at once). Mutations: each caller put back to one signal turns its own
+  test red (the other two stay green); `StopAsking::again` made a no-op turns all three red and race_stop_watcher's two
+  asking tests red. race_stop_watcher's three stay green.
+* rustdiff: diffs_cli now hands the Host calls of `stop`, `uninstall` and `downgrade-state --stop...` to
+  `intended.held` (a made world named by its values, the clock and paths left out). Nine cases differ, calls only, as
+  five entries beside REVRACE-stop-asked-again-while-held (same DECISIONS source): `REVRACE-cli-stop-looks-after-an-
+  unanswered-stop`, `-cli-downgrade-looks-...`, `-cli-downgrade-abbreviated-looks-...` (one more mutex look after a
+  first signal that found no event), `-cli-uninstall-asks-again-while-held` and `-cli-setup-stops-ask-again-while-held`
+  (the mutex held to the end: 61 signals over the 15 s wait, 182 calls against 2; the answer the same). diffs_covinst,
+  diffs_edfix and diffs_portfixc run these commands without comparing the probe and stay EQUAL. No diff runs the race
+  itself (a world whose later signal lands); race_cli_stop does.
+* Left: the watcher-side window auditbugs names (a signal between `CreateEventW` and the reset in `StopEvent::enter`).
+
+Runs and gates (every CAR_NO_REAL_* set, the engine's path missing):
+
+* rustdiff `--reference v0.6.26 --reference-python bundled`: R1 (`--build`; diffs_cli, diffs_covinst, diffs_edfix,
+  diffs_portfixc, WatcherDiff) 33 tests, 9 failures, all diffs_cli calls of the cases above; R2 recorded them
+  (CAR_RUSTDIFF_RECORD); R3 (diffs_cli, diffs_edfix, diffs_portfixc.Deep*, diffs_intended, WatcherDiff) 28 tests OK:
+  tests 22 EQUAL, 6 INTENDED, 0 DIFFER; cases 332 EQUAL, 15 INTENDED, 0 DIFFER, 0 STALE; 183 entries.
+* rust/: fmt, clippy --all-targets -D warnings: clean. `cargo test --locked --workspace --no-fail-fast`: 671 passed,
+  9 failed, 5 ignored; the 9 are the guards' known local refusals (credman 1, detached 1, inherit 2, listed 2,
+  registry_override 1, toast_guard 1, car-watcher `api::tests` 1).
+* advanced/rust/ (not changed here): clippy clean; tests 448 passed, 0 failed, 1 ignored. `cargo fmt --all --check`
+  stops on Windows' "os error 206"; rustfmt per file flags only the generated measured_gen.rs / registry_gen.rs.
+* check_groundwork OK; check_rebuild OK (same binaries with and without the advanced tree, no profile path). Python:
+  test_rust_structure, test_rust_ci_deal, test_rust_panic_boundaries, test_tag_amendments: 131 tests OK.
