@@ -22778,6 +22778,21 @@ compact script names its three blocked recoveries; fails on the old script) and
 `test_every_recovery_is_answered_by_the_product_s_cadence_within_its_deadline`; the paired-reference test asserts
 `--reference v0.6.26`.
 
+**Runs after the change** (`car_core.dll` built 2026-12-11 12:43 from `3c96e061e`; scratchpad `car-v0627-soak24-runs/`):
+
+* `test_rustdiff_soak test_rust_baseline_tools` (wait_quiet.sh): Ran 98 in 319 s, OK (skipped 2: no car-harness build);
+  the five-minute self-check ran (Rust alone, 7 of 7).
+* The paired five-minute self-check, twice (`pair1` on the busy PC, `pair2` on 12-12 at 00:05, quieter): **7 of 7 in both
+  engines** each time, no crash; answers 0.8-268 s (the app cycle 243-268 s, the usage limit 194-221 s); memory "not
+  judged" (the shared warm-up ends at 247 / 271 s, past the windows of a 288 s run), as designed.
+* **The one-hour paired run, twice: every event answered (22 of 22) in both engines, no crash, and memory at parity FAILED
+  for Rust both times.** `hour` (12-11 13:21, PC in use): Rust's median private commit rose 2.69 MiB (15.9 -> 18.6) against
+  v0.6.26's 0.85 (allowed 1.85); `hour2` (12-12 00:12, quieter): 1.84 MiB (16.1 -> 17.9) against 0.08 (allowed 1.08).
+  Handles and threads within their limits. The Rust samples climb through the hour (`hour2`: 15.7 at 360 s, 16.3 at
+  1440 s, 17.3 at 2520 s, 18.0 at 3420 s; one 20.7 at 3060 s), while v0.6.26 stays at 30.2-30.3. The 2026-11-28 trial's
+  Rust rose 0.5 MiB in the same hour. Not this seat's (the memory rule and the product are untouched): for a memory seat
+  before the 24-hour soak, whose gate 6 verdict would fail the same way.
+
 ## Seat popw6 (2026-12-10)
 
 * beta.3 live W6, note 11: the popup's shadow window (the card's owner: layered, click-through, topmost, no-activate)
