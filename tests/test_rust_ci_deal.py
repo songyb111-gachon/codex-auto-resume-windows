@@ -354,7 +354,7 @@ class TheRefreshTests(unittest.TestCase):
 
 
 class TheRefreshWorkflowTests(unittest.TestCase):
-    """rust-durations.yml is durations.yml's guards for rust.yml's jobs' runs - from v0.6.27-beta.3 (seat gate; the owner's
+    """rust-durations.yml is durations.yml's guards for rust.yml's jobs' runs - from v0.6.27-beta.3 (seat gate; the maintainer's
     T1 of 2026-12-06) the tests runs, which call rust.yml on dev (its own push trigger no longer names dev), so a called
     workflow's artifacts are the caller run's."""
 
@@ -444,7 +444,7 @@ class TheRefreshWorkflowTests(unittest.TestCase):
 
 
 class ThePythonShareTests(unittest.TestCase):
-    """rust_lanes.py --python-share (seat gate; the owner's answer of 2026-12-07, option 3): of a tests run, only what was
+    """rust_lanes.py --python-share (seat gate; the maintainer's answer of 2026-12-07, option 3): of a tests run, only what was
     measured on the Python core reaches the standard and advanced lanes' Python tables - a rust-core part's file every test
     of which reached no Rust (reach PYTHON or CORE-INDEPENDENT), and the release lane's rest. A file one test of which
     reached Rust, was skipped or was not recorded, a part with no reach beside its seconds, and the proxy's seconds never

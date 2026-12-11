@@ -317,7 +317,7 @@ class KoSyncPrivilegeTests(unittest.TestCase):
 
 
 class KoSyncFetchTests(unittest.TestCase):
-    """From v0.6.27-beta.3 (the owner's T7 of 2026-12-06) sync-ko.yml tests the tree on the Rust core, with the build the
+    """From v0.6.27-beta.3 (the maintainer's T7 of 2026-12-06) sync-ko.yml tests the tree on the Rust core, with the build the
     tested run made: one job reads that run's artifact and hands it on. It runs nothing of the tree - no checkout, no
     Python, gh by absolute path - and its token can only read the repository's runs; the job that runs the tree's code
     holds no token at all, as before."""
@@ -357,7 +357,7 @@ class KoSyncFetchTests(unittest.TestCase):
 
 
 class ForkPullRequestTests(unittest.TestCase):
-    """The owner's T10 of 2026-12-06 (DECISIONS.md "Tests Rust-centred"): test.yml, the Rust gate, runs on every pull
+    """The maintainer's T10 of 2026-12-06 (DECISIONS.md "Tests Rust-centred"): test.yml, the Rust gate, runs on every pull
     request, a fork's included, with least privilege - the read-only token of `pull_request` (never pull_request_target,
     WorkflowPrivilegeTests), no secret passed or inherited to the call, nothing granted to write, and no cache written:
     rust.yml restores what dev and main cached and saves only outside a pull request."""
@@ -391,7 +391,7 @@ class ForkPullRequestTests(unittest.TestCase):
 
 
 class PythonLanesTests(unittest.TestCase):
-    """python-lanes.yml (seat gate; the owner's answer of 2026-12-07): the Python core's standard and advanced lanes once a
+    """python-lanes.yml (seat gate; the maintainer's answer of 2026-12-07): the Python core's standard and advanced lanes once a
     week on dev, and by hand. A schedule runs the default branch's copy, so its one job asks for a run on dev and does
     nothing else - a token that can start a workflow, gh by absolute path, none of the repository's code. The run on dev
     reads the repository and writes nothing; no pull request, push or fork starts it; two never overlap; and every

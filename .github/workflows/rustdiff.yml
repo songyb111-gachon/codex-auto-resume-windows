@@ -1,6 +1,6 @@
 name: rustdiff
 
-# The rustdiff families on CI (seat diffci; the owner's T6 of 2026-12-06, option a, plans/v0627-rust/TESTS-RUST-DESIGN.md
+# The rustdiff families on CI (seat diffci; the maintainer's T6 of 2026-12-06, option a, plans/v0627-rust/TESTS-RUST-DESIGN.md
 # section 5 "Stage 2" and section 8 row 5). tests/rustdiff/run.py runs every diff family - one input through the v0.6.26
 # reference and through the Rust build, the outputs held equal or to an intended entry (tests/rustdiff/intended.py) - and
 # until now no workflow ran it, so the final's gate check 1 ("every rustdiff diff equal", DECISIONS.md "When the port may go

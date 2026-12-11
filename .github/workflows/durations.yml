@@ -19,9 +19,9 @@ name: durations
 # `workflow_run` runs the copy of this file on the default branch: nothing here wakes until it is on
 # main; the code it runs is the tested dev commit's scripts/test_parts.py.
 #
-# From v0.6.27-beta.3 (seat gate; the owner's T1/T2 of 2026-12-06) test.yml runs on the Python core only the release
+# From v0.6.27-beta.3 (seat gate; the maintainer's T1/T2 of 2026-12-06) test.yml runs on the Python core only the release
 # lane's files no Rust job runs (its `rest` job, in release.yml's two parts), and the standard and advanced lanes run on
-# the Rust core. Every table here stays a Python-core measurement (the owner, 2026-12-07, "권장대로"):
+# the Rust core. Every table here stays a Python-core measurement (the maintainer, 2026-12-07, "권장대로"):
 # * after a tests run, the release lane from `rest`'s seconds; and the standard and advanced lanes for the files that run
 #   measured on the Python core - every file whose tests all reached no Rust on a rust-core part (its reach.json: PYTHON
 #   or CORE-INDEPENDENT), and the rest's files - by tests/rustdiff/rust_lanes.py --python-share. A file that reached

@@ -338,9 +338,12 @@
         "2cf52fda9",
         "68f499ad4"
       ],
-      "sha256": "4f5a00d5788b664cf65f4e5aac41af8cf02b4412086509501aaabded19f09768",
+      "sha256": "0fe4cec9c13cb46e7b6b8f38e813c8c60aa5b3958b9531f1262f392f0ca2af00",
       "keeps": "every check is the tag's on the Python lane; on the Rust core EditionFromTests' four checks that hand install a Python Plug through edition.plug are skipped; and (first-beta-release, 2cf52fda9) the release's advanced tests are rust.yml's (called) and the rest's, run with the release lane's own suite environments, which the test still checks, before a build that needs [rust, test] (the commits before 68f499ad4 under rust twins); from the switch (B) each edition's lane is rust.yml's rust-core matrix and its suite step, test.yml calling rust.yml",
-      "twin": "rust/crates/car-bin/tests/twin_edition_from.rs: car-bin's command line in process, with plugs made by the edition factory it is handed and every guard and a private registry set: the standard edition notes the change and does nothing, the new edition's plug is told the edition it replaced once, a damaged package refuses the change, a plug failing to set itself up fails the install without saying why"
+      "twin": "rust/crates/car-bin/tests/twin_edition_from.rs: car-bin's command line in process, with plugs made by the edition factory it is handed and every guard and a private registry set: the standard edition notes the change and does nothing, the new edition's plug is told the edition it replaced once, a damaged package refuses the change, a plug failing to set itself up fails the install without saying why",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_edition_build.py": {
       "class": "W-i",
@@ -701,7 +704,7 @@
         "d0da80e95",
         "68f499ad4"
       ],
-      "sha256": "5b510b607633723e6f3a338870e675a7a87c7f200ad67d11d11f866b019aa583",
+      "sha256": "8da1feb97564e923037183c3f8188be480c7826ba5e8a1489d93da3c7d48d55b",
       "keeps": "the tooling checks are the tag's; a missing launcher is refused and the host is stamped -Kind 'host' (the commits before 68f499ad4 under D18); from the switch (B) the CLI smoke whose every exit code counts is rust.yml's, run against a stand-in of the program with the registry guard set; both the old and the new shape are refused without the check",
       "twin": "the stale-launcher refusal by provenance is seat gate2ci's (DECISIONS: gate check 2 Q1)",
       "also": [
@@ -729,8 +732,11 @@
         "3deb42a69",
         "e37289382"
       ],
-      "sha256": "d7a07ea338562d8bc0e0abfc81b93a079d05f48e7d37f03b6e9de528b9d93090",
-      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release) (the commits before 68f499ad4 under first-beta-release); from the switch (B) sync-ko's fetch job reads only runs, runs nothing of the tree and is guarded as its test job, which holds no token; test.yml on a fork's pull request has a read-only token, no secret, and no cache is saved from a pull request; and (commit C, 2026-12-07) python-lanes.yml is known, runs the suite with the tags, and PythonLanesTests hold its triggers, grants, guards and concurrency; --python-share is no suite run; and (seat diffci, 2026-12-07) rustdiff.yml is known, read-only with no secret, and its tests/rustdiff/run.py runs count as the suite so its jobs fetch the tags (--refresh-seconds and --list-parts are no suite run)"
+      "sha256": "7edd3178f33aed75e62a0266fc6f4110fbaf11df1a4bd520ba3495558518b04a",
+      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release) (the commits before 68f499ad4 under first-beta-release); from the switch (B) sync-ko's fetch job reads only runs, runs nothing of the tree and is guarded as its test job, which holds no token; test.yml on a fork's pull request has a read-only token, no secret, and no cache is saved from a pull request; and (commit C, 2026-12-07) python-lanes.yml is known, runs the suite with the tags, and PythonLanesTests hold its triggers, grants, guards and concurrency; --python-share is no suite run; and (seat diffci, 2026-12-07) rustdiff.yml is known, read-only with no secret, and its tests/rustdiff/run.py runs count as the suite so its jobs fetch the tags (--refresh-seconds and --list-parts are no suite run)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "advanced/tests/test_advanced_compat_data.py": {
       "class": "W-i",
@@ -837,7 +843,7 @@
         "68f499ad4",
         "3deb42a69"
       ],
-      "sha256": "dc00b13f92c41db1d4f00977432dedd77fbf38aa1cd56abba8d58c642fdecda3",
+      "sha256": "311a0275006d0f33061850c9cfa0ff759560bb9d18b14c672faeec5ce16478f2",
       "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding; a skipped subtest or setUpClass held only by its whole test or class passing, a ledger holder only once reviewed, and tests/held_ledger.json naming what each skip names); from the switch (B) the parts, seconds, names and main-tree checks read test.yml's rest (both trees, the main half stripped as a promotion does), a dev run is at most 40 jobs with rust.yml's, and the Korean sync's splitter runs the Rust lane first; and (commit C, 2026-12-07) the refresh's part counts are read past the share argument; and (onewindowpython, kept from dev) the matrix reader evaluates a job's PARTS expression per edition and Python as GitHub expands it, while test.yml's 3.13/3.14/3.15 matrix it read went with the switch (seat gate2int)",
       "also": [
         "maintainerword"
@@ -853,7 +859,7 @@
         "68f499ad4",
         "3deb42a69"
       ],
-      "sha256": "19674aed3aef4f87bd200ca963a70a8c985dfe22476b6a7c341932fe94762540",
+      "sha256": "6fd8fc449705facfc8666408fc3042f3ad27bdd9dd4e4a4ae451889dcf041486",
       "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own (the commits before 68f499ad4 under first-beta-release); from the switch (B) the only seconds a tests run keeps are the rest's, the release lane weighed at release.yml's count (2), standard and advanced at their last counts; and (commit C, 2026-12-07) durations.yml also wakes on the weekly python lanes run, takes a tests run's --python-share beside the rest's seconds and never a Rust folder, weighs the weekly run though dev moved or its head is a refresh, and writes it over a moved dev only where the table is unchanged; and (seat gate2int, the maintainer's 2026-12-12 word: gate 2 into beta.6) onewindowpython's --parts-without-window left durations.yml with test.yml's 3.14 and 3.15 jobs, since no workflow runs a lane without its window modules (tests/test_window_modules.py holds that)",
       "also": [
         "maintainerword"
@@ -867,8 +873,11 @@
         "68f499ad4",
         "e37289382"
       ],
-      "sha256": "aa040d84f889b5f4a3c7da0c66c55061d99ac825181cc99dd13b85da3f035552",
-      "keeps": "every tag check of the release workflow; the tests before publishing are the call of rust.yml and the rest (--release-rest), the build needs [rust, test], the publish job still needs the build (the commits before 68f499ad4 under first-beta-release); from the switch (B) MIN_PYTHON is the policy's minimum and no tested line is below it; and (seat diffci, 2026-12-07) the release also calls rustdiff.yml and the publish job needs [build, rustdiff]"
+      "sha256": "6a6c81b8a5217b7c563d1713012b6ef7ab84c9f289ba1802fde236cbd16155cb",
+      "keeps": "every tag check of the release workflow; the tests before publishing are the call of rust.yml and the rest (--release-rest), the build needs [rust, test], the publish job still needs the build (the commits before 68f499ad4 under first-beta-release); from the switch (B) MIN_PYTHON is the policy's minimum and no tested line is below it; and (seat diffci, 2026-12-07) the release also calls rustdiff.yml and the publish job needs [build, rustdiff]",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_edition_label.py": {
       "class": "W-i",
@@ -2753,7 +2762,7 @@
         "68f499ad4",
         "3deb42a69"
       ],
-      "sha256": "ac1171f5089b22c910860c67348800991833996b8ee042eef01211383a6201ec",
+      "sha256": "9ea6937b1e61048077b850ca21d024f162a51ee1b0abe84ed237bf569ffb8649",
       "keeps": "every policy, document and release check is the tag's; test.yml asks for the newest Python in the test job and the tooling job only, and pins the bundled patch in the main-tree and rest jobs only, each job read alone; from the switch (B): nothing tested is below the floor, check-latest wherever a line is named (the tooling job), 3.14.10 pinned in test.yml's rest and rust.yml's suites, release.yml and sync-ko.yml at the release build; and (commit C, 2026-12-07) python-lanes.yml pins the bundled patch and never asks for the newest",
       "also": [
         "maintainerword"

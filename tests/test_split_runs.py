@@ -835,9 +835,9 @@ class CompareTests(unittest.TestCase):
 
 
 class HeldTests(unittest.TestCase):
-    """--held (seat gate, the owner's T1 of 2026-12-06): a side-by-side run's artifacts, one folder each as `gh run
+    """--held (seat gate, the maintainer's T1 of 2026-12-06): a side-by-side run's artifacts, one folder each as `gh run
     download` leaves them, and for every test id an old Python-core lane ran - with its edition and its tree - the kept
-    job that ran it the same way. Proven only with no finding; a ledger entry needs a holder or the owner's word."""
+    job that ran it the same way. Proven only with no finding; a ledger entry needs a holder or the maintainer's word."""
 
     OLD = {"lane": "standard", "parts": 4, "part": "1/4", "files": ["tests/test_a.py"],
            "outcomes": {"test_a.A.test_x": "pass", "test_a.A.test_y": "skip"}}
@@ -919,12 +919,12 @@ class HeldTests(unittest.TestCase):
         code, said, report = self.held(artifacts, ledger)
         self.assertEqual(code, 0, said)
         self.assertIn("HELD-ELSEWHERE", [row["verdict"] for row in report["ids"]])
-        retired = {"test_a.A.test_x": {"kind": "RETIRED", "by": "owner 2026-12-06: given up (L1)"}}
+        retired = {"test_a.A.test_x": {"kind": "RETIRED", "by": "maintainer 2026-12-06: given up (L1)"}}
         self.assertEqual(self.held(artifacts, retired)[0], 0)
         for wrong in ({"kind": "SKIP", "by": "x"}, {"kind": "RETIRED", "by": " "}, "yes",
-                      # a holder is a file of this tree, first; a retirement is the owner's dated word
+                      # a holder is a file of this tree, first; a retirement is the maintainer's dated word
                       {"kind": "HELD-ELSEWHERE", "by": "car-bin tests::main_view_x"},
-                      {"kind": "RETIRED", "by": "the owner said so"},
+                      {"kind": "RETIRED", "by": "the maintainer said so"},
                       {"kind": "HELD-ELSEWHERE", "by": self.TWIN, "reviewed": " "}):
             with self.subTest(entry=wrong), self.assertRaises(parts.Refused):
                 self.held(artifacts, {"test_a.A.test_x": wrong})
@@ -1054,7 +1054,7 @@ class LaneTests(unittest.TestCase):
 
 
 class WorkflowPartsTests(unittest.TestCase):
-    """From v0.6.27-beta.3 (seat gate; the owner's T1/T2 of 2026-12-06, DECISIONS.md "Tests Rust-centred") test.yml
+    """From v0.6.27-beta.3 (seat gate; the maintainer's T1/T2 of 2026-12-06, DECISIONS.md "Tests Rust-centred") test.yml
     runs the suite on the Rust core through rust.yml (tests/test_rust_lanes.py holds its parts), and on the Python core
     only the release lane's files no Rust job runs (`rest`), in release.yml's parts, on dev's tree and main's."""
 
@@ -1149,7 +1149,7 @@ class WorkflowPartsTests(unittest.TestCase):
     def test_the_ko_sync_splits_with_the_runner_when_the_commit_has_it(self):
         test = job(workflow("sync-ko.yml"), "test")
         self.assertGreater(declared_parts(test), 1)
-        # On the Rust core where the tested run's build was taken (the owner's T7 of 2026-12-06), as rust.yml's rust-core
+        # On the Rust core where the tested run's build was taken (the maintainer's T7 of 2026-12-06), as rust.yml's rust-core
         # runs the standard lane; on the Python core where it was not.
         self.assertIn('if [ "$BUILT" = yes ] && [ -f tests/rustdiff/rust_lanes.py ]; then\n'
                       '            exec python tests/rustdiff/rust_lanes.py --lane standard --part "$PART/$PARTS" -v '
@@ -1187,7 +1187,7 @@ class MainTreeTests(unittest.TestCase):
         self.assertTrue(rest)
         self.assertLessEqual(set(rest), set(parts.lane_files("release")))
         self.assertEqual(lanes.release_files(), parts.lane_files("release"))
-        # The release's own Python, to the patch (the owner, 2026-10-31: main the same as the release).
+        # The release's own Python, to the patch (the maintainer, 2026-10-31: main the same as the release).
         patch = r'python-version: "(3\.\d+\.\d+)"'
         self.assertEqual(set(re.findall(patch, self.main)), set(re.findall(patch, self.release)))
         self.assertTrue(re.findall(patch, self.main))

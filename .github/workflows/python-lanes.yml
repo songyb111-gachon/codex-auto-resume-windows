@@ -1,6 +1,6 @@
 name: python lanes
 
-# The Python core's standard and advanced lanes, whole, once a week on dev (seat gate; the owner's answer of 2026-12-07,
+# The Python core's standard and advanced lanes, whole, once a week on dev (seat gate; the maintainer's answer of 2026-12-07,
 # "권장대로", to the question v0.6.27-beta.3's switch left: what keeps tests/data/durations.json's standard and advanced
 # tables a measurement of the Python core). From beta.3 test.yml, the badge, runs those lanes on the Rust core; this runs
 # them as test.yml did until then - scripts/test_parts.py, four standard parts and six advanced, on the Python the release
@@ -70,7 +70,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          # The release's own Python, to the patch, as every job that runs the suite (the owner's T2 of 2026-12-06).
+          # The release's own Python, to the patch, as every job that runs the suite (the maintainer's T2 of 2026-12-06).
           python-version: "3.14.10"
 
       - name: Install PyYAML for the workflow-shape test

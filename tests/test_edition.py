@@ -633,7 +633,7 @@ class EditionLaneTests(unittest.TestCase):
     StandardRunGuard holds one run to the edition it names; this holds CI to naming both, the runner
     (scripts/test_parts.py, LANES) to giving each lane the path it needs, and the release to running the
     advanced tests before it builds. Until v0.6.27-beta.3 that was test.yml's edition axis, on every Python;
-    from then (seat gate; the owner's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred") test.yml calls
+    from then (seat gate; the maintainer's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred") test.yml calls
     rust.yml, whose rust-core job runs each edition's lane on the Rust core with this same runner, and its
     tooling job compiles every tree. Read as text, as the other workflow tests read them: PyYAML is no
     dependency of this suite, and a test that skipped without it would guard nothing in CI. How the lanes

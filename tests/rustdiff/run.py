@@ -17,7 +17,7 @@ CAR_INTENDED_COLLECT (seat fixa's authoring aid in intended.py: an unnamed diffe
 and its case passes) makes this refuse to run (exit 2) unless --authoring is given, and on CI always (seat guardfix,
 REVIEW-gate2 NOTE 4); an authoring run that collected a difference ends with 1, never as a pass.
 
-Parts (seat diffci; the owner's T6 of 2026-12-06): a FAMILY is one module of cases (`diffs`, every `diffs_*.py`, every
+Parts (seat diffci; the maintainer's T6 of 2026-12-06): a FAMILY is one module of cases (`diffs`, every `diffs_*.py`, every
 `*_diffs.py`), the unit a part takes whole. `--part K/N` runs the K-th of N parts: scripts/test_parts.py's own `deal`
 (longest first, each to the lightest part, deterministic) over each family's seconds in tests/data/rustdiff_durations.json,
 which `--seconds` (one part's figures) and `--refresh-seconds` (every part's into the table) keep; a family the table lacks

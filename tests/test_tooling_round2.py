@@ -81,7 +81,7 @@ class SmokeStepExitCodeTests(unittest.TestCase):
     script does with it is all that decides the step.
 
     Until v0.6.27-beta.3 the step was test.yml's and ran `python src\auto_resume.py`, the Python
-    reference; from then (seat gate; the owner's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred")
+    reference; from then (seat gate; the maintainer's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred")
     it is rust.yml's rust-core step, run by test.yml's call, and runs the edition's Rust program
     named by the step's CLI variable - here the stand-in, a .cmd beside it."""
 

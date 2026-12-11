@@ -18764,7 +18764,7 @@ again, so the comparison still catches any other difference.
 
 ## Seat gate: dev and main are tested as the release is, on the Rust core (branch `car-v0627-gate`, from `1211d243c`, 2026-12-06, beta.3)
 
-Stage 1 of the Rust-centred tests (the owner's T1/T2/T7/T10 of 2026-12-06, DECISIONS.md "Tests Rust-centred";
+Stage 1 of the Rust-centred tests (the maintainer's T1/T2/T7/T10 of 2026-12-06, DECISIONS.md "Tests Rust-centred";
 `plans/v0627-rust/TESTS-RUST-DESIGN.md`). Workflows, test tooling and docs only: no product behaviour changes, `src/` and
 `advanced/src/` are byte-equal to v0.6.26, nothing under `rust/` but this page and RELEASE-TESTS.md changed (so no cargo run).
 
@@ -18808,13 +18808,13 @@ Stage 1 of the Rust-centred tests (the owner's T1/T2/T7/T10 of 2026-12-06, DECIS
 * L2: the Python CLI smoke (`python src\auto_resume.py`) is replaced by the shipped program's smoke.
 * (removed by commit C) The standard and advanced Python seconds tables would no longer have been refreshed by CI.
 
-### Commit C - the seconds tables stay a Python-core measurement (the owner, 2026-12-07, "권장대로")
+### Commit C - the seconds tables stay a Python-core measurement (the maintainer, 2026-12-07, "권장대로")
 
 What reads those tables after B: `scripts/test_parts.py --lane standard|advanced` (every local Python-core run, the house
 brief's lanes, car-ci rerun.sh's ko lane), sync-ko.yml's Python fallback, rust_deal's `core_durations` and
 `proxy_durations` for a file the Rust table lacks, and the spread checks. No CI job ran those lanes on the Python core
 after B, and a rust-core part's seconds are not Python-core seconds (Rust/Python per file: standard median 1.06, 10-90 %
-0.78-1.54; advanced 0.89, 0.61-1.37), so both of the owner's options were built:
+0.78-1.54; advanced 0.89, 0.61-1.37), so both of the maintainer's options were built:
 
 * Option 3, at each tests run, no new job: `rust_lanes.py --python-share RUST --rest SECONDS --out DIR`
   (`rust_deal.python_share`) hands durations.yml, as `--seconds` files of the standard and advanced lanes, a rust-core
@@ -18839,7 +18839,7 @@ after B, and a rust-core part's seconds are not Python-core seconds (Rust/Python
   test_workflow_privilege PythonLanesTests (5), KNOWN/GUARDED/LIMITS/pins in test_workflow_privilege, test_private_release,
   test_build_tooling_audit and test_python_support, test_split_runs' durations parse.
 
-### Proof before the switch lands (needs the owner)
+### Proof before the switch lands (needs the maintainer)
 
 Push commit A alone to a branch rust.yml does not watch (`wip/gate-side-a`), `gh workflow run test.yml --ref
 wip/gate-side-a`, `gh run download <run> -D <dir>`, `python scripts/test_parts.py --held <dir> --held-ledger
@@ -18861,7 +18861,7 @@ The 171 by class, and what `--held` (with the ledger) says of each now:
 | a subtest the Python lanes skipped, its whole test passing on Rust | 33 | HELD | test_rust_version_resources, one per program x 3 views: no build there |
 | a skipped setUpClass, its class passing on Rust | 3 | HELD | test_rust_release.EntryRunTests |
 | the Rust core's skip naming its twin | 126 + 3 | UNREVIEWED | 43 ids in 15 W-d files of tests/tag_amendments.json; test_cli's which-edition test kept only as its `[advanced]` subtest's skip |
-| 3.15 only | 4 | RETIRED | test_python315_lazy.SameWithAndWithoutTests (2 ids, both editions, dev's tree): L1, the owner's T2 of 2026-12-06 |
+| 3.15 only | 4 | RETIRED | test_python315_lazy.SameWithAndWithoutTests (2 ids, both editions, dev's tree): L1, the maintainer's T2 of 2026-12-06 |
 | the live WMI test | 2 | FAILS-NOW | fixed above; in run 2 a skip, held by the ledger's diffs_advmw MwLiveTests (UNREVIEWED) on dev's tree, a skip there and here on main's |
 
 None is a test no kept job ran: the 39 MISSING were id shapes (a subtest or setUpClass kept as a skip, a test kept as its
@@ -24024,7 +24024,7 @@ Runs and gates (every CAR_NO_REAL_* set, the engine's path missing):
 
 ## Seat diffci: the rustdiff families on CI, weekly and before every release (branch `car-v0627-diffci`, from `ad76b67e6`, 2026-12-07)
 
-The owner's T6 of 2026-12-06: the differential families under tests/rustdiff ran only on this PC. They now run on CI against
+The maintainer's T6 of 2026-12-06: the differential families under tests/rustdiff ran only on this PC. They now run on CI against
 the v0.6.26 tag, weekly on dev and inside every release run, and a release cannot publish unless they pass.
 
 ### What changed

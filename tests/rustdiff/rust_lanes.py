@@ -1,9 +1,9 @@
 """CI's Rust-core lanes (gate check 2, seat gate2ci): v0.6.26's own tests, unedited, with the product's Rust core.
 
 DECISIONS.md "When the port may go to dev and main", gate check 2: the existing tests unedited on Rust - the whole standard
-suite, and the advanced test files that remain after D8 (owner 2026-11-29, Q2) by the advanced proxy (P7 Q3 (c)). rust.yml's
+suite, and the advanced test files that remain after D8 (maintainer 2026-11-29, Q2) by the advanced proxy (P7 Q3 (c)). rust.yml's
 `rust-core` and `rust-proxy` jobs run this, after `cargo build --release --locked` in both workspaces - from v0.6.27-beta.3
-as test.yml's suite on dev, main and pull requests (it calls rust.yml; seat gate, the owner's T1 of 2026-12-06), where the
+as test.yml's suite on dev, main and pull requests (it calls rust.yml; seat gate, the maintainer's T1 of 2026-12-06), where the
 Python core's lanes ran until then.
 
     python -X utf8 tests/rustdiff/rust_lanes.py --lane standard --part 2/6 -v --annotate --outcomes F --seconds F
@@ -39,7 +39,7 @@ Python core's lanes ran until then.
   run as that lane ran them - each suite's own environment, the Python core - so the release loses no test it had.
 * `--proxy ... --outcomes F` - each GREEN file's test ids on the Rust lane (and the reference's beside them), lane
   `proxy`, for `scripts/test_parts.py --held` (seat gate).
-* `--python-share DIR --rest DIR --out DIR` - durations.yml (seat gate, the owner's answer of 2026-12-07): of a tests run's
+* `--python-share DIR --rest DIR --out DIR` - durations.yml (seat gate, the maintainer's answer of 2026-12-07): of a tests run's
   rust-core parts, the files every test of which reached no Rust (their reach PYTHON or CORE-INDEPENDENT), and the release
   lane's rest, as scripts/test_parts.py --seconds files for the standard and advanced lanes' Python tables
   (rust_deal.python_share). A file that reached Rust is never handed on: its Rust seconds stay in rust_durations.json alone.

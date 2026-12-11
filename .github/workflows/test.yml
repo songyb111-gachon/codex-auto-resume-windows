@@ -1,7 +1,7 @@
 name: tests
 
 # The README badge's workflow, and from v0.6.27-beta.3 the Rust gate (seat gate; Stage 1 of
-# plans/v0627-rust/TESTS-RUST-DESIGN.md, the owner's T1/T2/T7/T10 of 2026-12-06, DECISIONS.md "Tests Rust-centred"): dev,
+# plans/v0627-rust/TESTS-RUST-DESIGN.md, the maintainer's T1/T2/T7/T10 of 2026-12-06, DECISIONS.md "Tests Rust-centred"): dev,
 # main and pull requests run what the release runs since the first beta - the suite on the Rust core the archives ship -
 # so the badge tests what ships. Until beta.3 this file ran the Python core's lanes on three Pythons (36 jobs); a
 # side-by-side run proved every test id they ran is held by the jobs below (`python scripts/test_parts.py --held`, the
@@ -102,7 +102,7 @@ jobs:
           overwrite: true
           if-no-files-found: warn
 
-  # The newest Python, once (the owner's T2 of 2026-12-06; "CI newest", 2026-10-31): every other job runs the Python the
+  # The newest Python, once (the maintainer's T2 of 2026-12-06; "CI newest", 2026-10-31): every other job runs the Python the
   # release bundles, to the patch; this one compiles every source of the repository and runs the tools' own tests
   # (scripts/test_parts.py TOOLING) on the newest release of the newest line, so a Python that breaks the runner or the
   # tools is seen when it comes out. scripts/python_support.json names the line (tests/test_python_support.py).

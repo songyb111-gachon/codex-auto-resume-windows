@@ -7,7 +7,7 @@ name: rust
 # From the first beta (maintainer, 2026-12-04, DECISIONS.md "첫베타") release.yml calls this file (`workflow_call`) as its test
 # gate: one definition of each Rust check, run on dev's pushes and on the tagged commit before anything is built to publish
 # (rust/RELEASE-TESTS.md: which test files each job runs, and the Python job the release keeps for the rest).
-# From v0.6.27-beta.3 test.yml calls it too (seat gate; the owner's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred"):
+# From v0.6.27-beta.3 test.yml calls it too (seat gate; the maintainer's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred"):
 # dev, main and pull requests run it as the badge's run, so its own push trigger no longer names dev (a dev push would run
 # every Rust job twice); the Rust work branches keep it, for a seat's push before any test.yml run.
 on:
@@ -101,7 +101,7 @@ jobs:
           cargo -V
 
       # Restored on every run; saved (at the job's end, below) only by a run that is not a pull request: a fork's pull
-      # request reads what dev and main cached and writes nothing back (seat gate, the owner's T10 of 2026-12-06), and a
+      # request reads what dev and main cached and writes nothing back (seat gate, the maintainer's T10 of 2026-12-06), and a
       # pull request from this repository loses nothing it needs - its own push already ran.
       - name: Restore the registry, the target folder and cargo-deny
         id: cache

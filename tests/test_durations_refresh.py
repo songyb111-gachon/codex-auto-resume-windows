@@ -223,7 +223,7 @@ class WorkflowShapeTests(unittest.TestCase):
     def test_it_wakes_only_on_a_finished_tests_run_on_dev(self):
         on = self.source[self.source.index("\non:"):self.source.index("\npermissions:")]
         self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):", on), ["workflow_run"])
-        # and, from v0.6.27-beta.3 (seat gate; the owner, 2026-12-07), on the weekly run of the Python core's lanes
+        # and, from v0.6.27-beta.3 (seat gate; the maintainer, 2026-12-07), on the weekly run of the Python core's lanes
         self.assertIn('workflows: ["tests", "python lanes"]', on)
         self.assertIn("types: [completed]", on)
         self.assertIn("branches: [dev]", on)
@@ -346,7 +346,7 @@ class WorkflowShapeTests(unittest.TestCase):
         self.assertEqual(parts.parse_parts(call[0].split("--parts ")[1].split(" ")[0]), counts)
 
     def test_a_tests_run_hands_on_the_python_share_and_never_a_rust_lane(self):
-        """The owner, 2026-12-07 (option 3): after a tests run, the standard and advanced tables take only what that run
+        """The maintainer, 2026-12-07 (option 3): after a tests run, the standard and advanced tables take only what that run
         measured on the Python core - tests/rustdiff/rust_lanes.py --python-share over its rust-core parts (the files that
         reached no Rust) and the rest - and no seconds of a Rust lane are ever handed to test_parts directly."""
         read = self.measure_steps["Read the run's seconds"]
@@ -364,7 +364,7 @@ class WorkflowShapeTests(unittest.TestCase):
         self.assertNotRegex(weigh, r'--refresh-seconds[^\n]*\$RUNNER_TEMP/rust')
 
     def test_the_weekly_run_is_the_python_cores_lanes_whole(self):
-        """python-lanes.yml, the owner's option 4 of 2026-12-07: every part of both lanes on the Python core, its seconds
+        """python-lanes.yml, the maintainer's option 4 of 2026-12-07: every part of both lanes on the Python core, its seconds
         named as durations.yml reads them, once a week on dev and by hand."""
         source = (WORKFLOWS / "python-lanes.yml").read_text(encoding="utf-8")
         on = source[source.index("\non:"):source.index("\npermissions:")]

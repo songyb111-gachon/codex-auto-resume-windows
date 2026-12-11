@@ -77,7 +77,7 @@ class PolicyShapeTests(unittest.TestCase):
         self.assertEqual(len(set(POLICY["blocking"])), len(POLICY["blocking"]))
 
     def test_the_minimum_is_the_references_frozen_floor_and_nothing_tested_is_below_it(self):
-        """Until v0.6.27-beta.3 a minimum nobody ran was a guess, so the oldest blocking line was the minimum. The owner's
+        """Until v0.6.27-beta.3 a minimum nobody ran was a guess, so the oldest blocking line was the minimum. The maintainer's
         T2 of 2026-12-06 (DECISIONS.md "Tests Rust-centred") runs one tooling line, the newest, and every suite on the
         bundled patch: the minimum is now the floor the Python reference and the plugin path claim, run by no push (the
         gate seat's loss L1). So it is pinned - it may not move without a decision - and no tested line is below it."""
@@ -139,7 +139,7 @@ class WorkflowAgreementTests(unittest.TestCase):
     def test_every_python_the_ci_sets_up_is_its_lines_newest_release(self):
         """check-latest makes setup-python look past the runner's cache for the line's newest release. The maintainer's
         rule of 2026-10-31: the CI always runs the newest Python, and the bundled one stays pinned until it is moved -
-        so the tooling job asks for it, once, in its one setup (the owner's T2, 2026-12-06: one tooling lane on the newest
+        so the tooling job asks for it, once, in its one setup (the maintainer's T2, 2026-12-06: one tooling lane on the newest
         line). The `rest` job, the release lane's files no Rust job runs, runs the release's pinned patch, as release.yml
         does, and so does every job of rust.yml that runs the suite; none of them asks."""
         text = workflow("test.yml")
@@ -182,7 +182,7 @@ class WorkflowAgreementTests(unittest.TestCase):
 
     def test_the_workflows_that_pin_one_version_pin_a_supported_one(self):
         """release.yml, sync-ko.yml and community-report.yml each choose a single interpreter. The two that run the
-        suite (release.yml, sync-ko.yml) run the release's line, the one every suite job runs (the owner's T2,
+        suite (release.yml, sync-ko.yml) run the release's line, the one every suite job runs (the maintainer's T2,
         2026-12-06); community-report.yml runs the admin's check, on a line between the minimum and the newest."""
         lines = lambda: range(int(POLICY["minimum"].split(".")[1]), int(POLICY["blocking"][-1].split(".")[1]) + 1)  # noqa: E731
         for name in ("release.yml", "sync-ko.yml", "community-report.yml"):
@@ -219,7 +219,7 @@ class BundledRuntimeTests(unittest.TestCase):
 
         Adding a CI version must never move the bundled runtime, and nothing here does
         that. But shipping a runtime from a line no lane exercises would mean the code
-        users actually run is the one version nothing checks. From v0.6.27-beta.3 (the owner's T2) the suite runs on
+        users actually run is the one version nothing checks. From v0.6.27-beta.3 (the maintainer's T2) the suite runs on
         exactly that patch: test.yml's `rest` and rust.yml's suite jobs.
         """
         line = ".".join(POLICY["bundled_runtime"].split(".")[:2])
@@ -229,7 +229,7 @@ class BundledRuntimeTests(unittest.TestCase):
         for job in ("rust-core", "rust-proxy"):
             with self.subTest(job):
                 self.assertIn(pinned, job_block(workflow("rust.yml"), job))
-        # and the weekly run of the Python core's lanes (seat gate; the owner, 2026-12-07)
+        # and the weekly run of the Python core's lanes (seat gate; the maintainer, 2026-12-07)
         self.assertIn(pinned, job_block(workflow("python-lanes.yml"), "lanes"))
 
 
@@ -247,7 +247,7 @@ class ShippedRuntimeLaneTests(unittest.TestCase):
 
     def test_the_test_workflow_pins_only_the_rest_job(self):
         """Its tooling job names no patch, so it is the newest of its line; its `rest` job (the release lane's files no
-        Rust job runs, on the reference's Python - the owner's T2, 2026-12-06) names the bundled patch, as release.yml
+        Rust job runs, on the reference's Python - the maintainer's T2, 2026-12-06) names the bundled patch, as release.yml
         does. Its suite on the Rust core is rust.yml's, on the same patch (test_the_bundled_runtime_is_on_a_line...)."""
         self.assertEqual(self.patches("test.yml"), [POLICY["bundled_runtime"]])
         self.assertIn('python-version: "%s"' % POLICY["bundled_runtime"], job_block(workflow("test.yml"), "rest"))

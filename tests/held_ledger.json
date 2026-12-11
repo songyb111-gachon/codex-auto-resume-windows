@@ -1,5 +1,5 @@
 {
- "about": "test ids of the Python-core lanes test.yml dropped at beta.3 that no kept job runs to a pass, each with what holds it (TESTS-RUST-DESIGN.md section 6): HELD-ELSEWHERE names its cargo test or diff case and counts once 'reviewed' says who reproduced it; RETIRED carries the owner's dated word. scripts/test_parts.py --held --held-ledger reads it; tests/test_split_runs.py holds it to the tree.",
+ "about": "test ids of the Python-core lanes test.yml dropped at beta.3 that no kept job runs to a pass, each with what holds it (TESTS-RUST-DESIGN.md section 6): HELD-ELSEWHERE names its cargo test or diff case and counts once 'reviewed' says who reproduced it; RETIRED carries the maintainer's dated word. scripts/test_parts.py --held --held-ledger reads it; tests/test_split_runs.py holds it to the tree.",
  "test_add_remove.WiringTests.test_asked_to_keep_the_entry_the_engines_uninstall_leaves_it_for_the_installer": {
   "kind": "HELD-ELSEWHERE",
   "by": "rust/crates/car-bin/tests/twin_add_remove.rs the_engines_uninstall_removes_the_entry_unless_asked_to_keep_it (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_add_remove.rs)",
@@ -194,11 +194,11 @@
  },
  "test_python315_lazy.SameWithAndWithoutTests.test_every_table_of_every_module_is_the_same": {
   "kind": "RETIRED",
-  "by": "owner 2026-12-06, T2 (plans/v0627-rust/DECISIONS.md 'Tests Rust-centred'): every lane but the tooling one runs Python 3.14.10 - TESTS-RUST-DESIGN.md section 6, L1 (the frozen Python engine is no longer checked on 3.13 and 3.15 per push); this class runs only on 3.15 (skipUnless sys.version_info >= (3, 15))"
+  "by": "maintainer 2026-12-06, T2 (plans/v0627-rust/DECISIONS.md 'Tests Rust-centred'): every lane but the tooling one runs Python 3.14.10 - TESTS-RUST-DESIGN.md section 6, L1 (the frozen Python engine is no longer checked on 3.13 and 3.15 per push); this class runs only on 3.15 (skipUnless sys.version_info >= (3, 15))"
  },
  "test_python315_lazy.SameWithAndWithoutTests.test_the_answers_are_the_same": {
   "kind": "RETIRED",
-  "by": "owner 2026-12-06, T2 (plans/v0627-rust/DECISIONS.md 'Tests Rust-centred'): every lane but the tooling one runs Python 3.14.10 - TESTS-RUST-DESIGN.md section 6, L1 (the frozen Python engine is no longer checked on 3.13 and 3.15 per push); this class runs only on 3.15 (skipUnless sys.version_info >= (3, 15))"
+  "by": "maintainer 2026-12-06, T2 (plans/v0627-rust/DECISIONS.md 'Tests Rust-centred'): every lane but the tooling one runs Python 3.14.10 - TESTS-RUST-DESIGN.md section 6, L1 (the frozen Python engine is no longer checked on 3.13 and 3.15 per push); this class runs only on 3.15 (skipUnless sys.version_info >= (3, 15))"
  },
  "test_single_rules.InstalledHomeTests.test_the_bridge_and_the_mcp_server_find_the_same_home": {
   "kind": "HELD-ELSEWHERE",

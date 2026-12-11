@@ -19,7 +19,7 @@ in the tree only as the diff reference, and the release run tests what it ships:
   others; `publish` waits for `build` and for it (`tested == 'true'`), so gate check 1 holds at every release. The
   section "The rustdiff families" below says what it runs.
 
-## The rustdiff families (seat diffci; the owner's T6 of 2026-12-06)
+## The rustdiff families (seat diffci; the maintainer's T6 of 2026-12-06)
 
 `tests/rustdiff/run.py` runs every diff family - one input through the v0.6.26 reference (its own source from the tag, on
 the bundled Python 3.14.10) and through the Rust build, the answers held equal or to an intended entry - and the final's
@@ -61,7 +61,7 @@ parts, the live job, the gate).
 
 ## On dev, main and pull requests (from v0.6.27-beta.3)
 
-From beta.3 (seat gate; the owner's T1/T2/T7/T10 of 2026-12-06, DECISIONS.md "Tests Rust-centred") `.github/workflows/test.yml`
+From beta.3 (seat gate; the maintainer's T1/T2/T7/T10 of 2026-12-06, DECISIONS.md "Tests Rust-centred") `.github/workflows/test.yml`
 tests what the release tests, on every push to dev and main and on every pull request, a fork's included:
 
 - `rust` calls `.github/workflows/rust.yml`, the release's jobs, plus each edition's program run through install, status and
@@ -83,7 +83,7 @@ gate) keeps every part's outcomes, and `python scripts/test_parts.py --held <dow
 says, for every test id the Python lanes ran (by id, edition and tree), whether the gate's jobs ran it too and how it
 ended. It exits 0 only when none is MISSING, in an OTHER-PLACE, SKIPPED-NOW, FAILS-NOW or UNREVIEWED, except what the
 committed ledger `tests/held_ledger.json` (`--held-ledger`) holds: a skip or an absence (never a failure) held by a cargo
-test or diff case a reviewer has reproduced (its `reviewed`), or retired by the owner's dated word. A subtest the Python
+test or diff case a reviewer has reproduced (its `reviewed`), or retired by the maintainer's dated word. A subtest the Python
 lanes skipped is held by its whole test passing, a skipped setUpClass by its class's tests passing.
 
 The counts below are `python -X utf8 tests/rustdiff/rust_lanes.py --inventory --markdown` at commit 9cb1eeb7d (the

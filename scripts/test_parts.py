@@ -789,9 +789,9 @@ def compare(first: str, second: str) -> int:
 
 # --- the tooling job: the tools and the runner on the newest Python -----------------------------------
 #
-# From v0.6.27-beta.3 (Stage 1 of plans/v0627-rust/TESTS-RUST-DESIGN.md; the owner's T2 of 2026-12-06) the suite runs on
+# From v0.6.27-beta.3 (Stage 1 of plans/v0627-rust/TESTS-RUST-DESIGN.md; the maintainer's T2 of 2026-12-06) the suite runs on
 # the Python the release bundles, to the patch, and on the Rust core; one job of test.yml keeps the newest Python, so a
-# Python that breaks this runner or the repository's tools is seen when it comes out (the owner's "CI newest",
+# Python that breaks this runner or the repository's tools is seen when it comes out (the maintainer's "CI newest",
 # 2026-10-31). Not a lane: a lane is dealt by a durations table, and these files are one job of about a minute and a
 # half. They also run in every lane, so nothing here is held only here.
 TOOLING = ("test_build_tooling_audit.py", "test_durations_refresh.py", "test_private_release.py",
@@ -820,7 +820,7 @@ def run_tooling(verbose: bool, annotate: bool) -> dict:
 
 # --- the gate's proof that no test id is lost (--held) ------------------------------------------------
 #
-# Stage 1 takes test.yml's Python-core lanes off CI only once every test id they ran is held by a kept job: the owner's
+# Stage 1 takes test.yml's Python-core lanes off CI only once every test id they ran is held by a kept job: the maintainer's
 # rule (TESTS-RUST-DESIGN section 6, "all gains, no loss"). Commit A of the gate seat runs both in one run; this reads
 # that run's artifacts (`gh run download <run> -D DIR`, a folder per artifact) and answers, for every test id each old
 # lane ran - with its edition and the tree it ran on (dev's, or main's with the Korean taken off) - where a kept job ran
@@ -845,7 +845,7 @@ HELD_ARTIFACTS = (
 HELD_GOOD = frozenset({"pass", "expected-failure"})
 HELD_BAD = frozenset({"fail", "error", "unexpected-success"})
 # Kinds of a committed ledger entry (section 6; tests/held_ledger.json): a test id held by a named cargo test or diff
-# case - "by" starts with its file, a path of this tree - or retired by the owner's word with a date and a reason, never a
+# case - "by" starts with its file, a path of this tree - or retired by the maintainer's word with a date and a reason, never a
 # skip. A HELD-ELSEWHERE entry holds only once its "reviewed" says who reproduced the case (section 6: "reproduced by the
 # reviewer"); until then its id is a finding, UNREVIEWED. An entry holds a skip or an absence, never a failure.
 LEDGER_KINDS = ("HELD-ELSEWHERE", "RETIRED")
@@ -949,13 +949,13 @@ def held_ledger(path: str | None) -> dict:
         if test_id == "about" and isinstance(entry, str):
             continue
         if not (isinstance(entry, dict) and entry.get("kind") in LEDGER_KINDS and str(entry.get("by", "")).strip()):
-            raise Refused("ledger %s: %s must be {\"kind\": one of %s, \"by\": what holds it or the owner's dated "
+            raise Refused("ledger %s: %s must be {\"kind\": one of %s, \"by\": what holds it or the maintainer's dated "
                           "word}" % (path, test_id, ", ".join(LEDGER_KINDS)))
         if entry["kind"] == "HELD-ELSEWHERE" and not (ROOT / entry["by"].split()[0]).is_file():
             raise Refused("ledger %s: %s's \"by\" must start with the path of the cargo test or diff case that holds "
                           "it, a file of this tree: %r" % (path, test_id, entry["by"]))
         if entry["kind"] == "RETIRED" and not re.search(r"\b20\d\d-\d\d-\d\d\b", entry["by"]):
-            raise Refused("ledger %s: %s is retired by the owner's dated word: %r" % (path, test_id, entry["by"]))
+            raise Refused("ledger %s: %s is retired by the maintainer's dated word: %r" % (path, test_id, entry["by"]))
         if "reviewed" in entry and not str(entry["reviewed"]).strip():
             raise Refused("ledger %s: %s's \"reviewed\" says who reproduced it, or is left out" % (path, test_id))
         ledger[test_id] = entry
@@ -1455,7 +1455,7 @@ def main(argv=None) -> int:
                         help="write this run's per-file seconds to FILE, for --merge-seconds; the durations stay as they are")
     parser.add_argument("--annotate", action="store_true", help="a GitHub error annotation per failed suite")
     parser.add_argument("--held-ledger", metavar="FILE",
-                        help="with --held: test ids held by a named cargo test or diff case, or retired by the owner")
+                        help="with --held: test ids held by a named cargo test or diff case, or retired by the maintainer")
     parser.add_argument("--held-report", metavar="FILE", help="with --held: every id's verdict, as JSON")
     parser.add_argument("--report", help=argparse.SUPPRESS)
     parser.add_argument("-v", "--verbose", action="store_true", help="name every test as it runs")

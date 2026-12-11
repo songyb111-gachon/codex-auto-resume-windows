@@ -173,7 +173,7 @@ jobs:
         run: python tests/rustdiff/rust_lanes.py --release-rest --part "$env:PART/$env:PARTS" -v --annotate
 
   # Gate check 1 (DECISIONS.md "When the port may go to dev and main"): every rustdiff family against v0.6.26 on the tagged
-  # commit - rustdiff.yml's build, its parts and its live WMI holder, called here as rust.yml is (seat diffci; the owner's
+  # commit - rustdiff.yml's build, its parts and its live WMI holder, called here as rust.yml is (seat diffci; the maintainer's
   # T6 of 2026-12-06, option a). It runs beside `rust`, `test` and `build`, not before them: a dispatch builds and checks
   # whatever it finds, and only `publish` waits for this call and its gate's word (`tested`), so no release is published
   # unless every diff is equal or an intended entry. Read-only, no secret, and in the public repository only, as `rust`.

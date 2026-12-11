@@ -970,7 +970,7 @@ class PythonFloorTests(unittest.TestCase):
         return min(versions)
 
     def test_the_enforced_floor_is_the_lowest_tested_version(self):
-        """Until v0.6.27-beta.3 test.yml's matrix ran the floor on every push. The owner's T2 of 2026-12-06 (DECISIONS.md
+        """Until v0.6.27-beta.3 test.yml's matrix ran the floor on every push. The maintainer's T2 of 2026-12-06 (DECISIONS.md
         "Tests Rust-centred") runs one tooling line, the newest, and every suite on the bundled patch: the floor is then
         scripts/python_support.json's `minimum`, pinned there (tests/test_python_support.py) and run by no push - the gate
         seat's loss L1 - and no line test.yml runs is below it."""

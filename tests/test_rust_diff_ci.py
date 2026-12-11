@@ -1,4 +1,4 @@
-"""The rustdiff families on CI (seat diffci; the owner's T6 of 2026-12-06, option a): .github/workflows/rustdiff.yml runs
+"""The rustdiff families on CI (seat diffci; the maintainer's T6 of 2026-12-06, option a): .github/workflows/rustdiff.yml runs
 every family of tests/rustdiff against v0.6.26 weekly on dev and in the release run, and release.yml publishes nothing
 unless that call passed - gate check 1 (DECISIONS.md "When the port may go to dev and main") made automatic.
 

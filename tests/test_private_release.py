@@ -275,7 +275,7 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
 class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
     GUARDED = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "python-lanes.yml",
                "rerun-once.yml", "rust-durations.yml", "rust.yml", "rustdiff.yml", "sync-ko.yml"]
-    # Turned off in the private repository's own settings instead (the owner, 2026-11-29, DECISIONS.md "Gate check 2 and
+    # Turned off in the private repository's own settings instead (the maintainer, 2026-11-29, DECISIONS.md "Gate check 2 and
     # the tag's edited tests", Q5: the main session disables it with gh when that repository is made). Until the Rust gate
     # (seat gate, v0.6.27-beta.3) that kept the file in v0.6.26's shape for the tag's tests/test_split_runs.py.
     DISABLED = ["test.yml"]
@@ -291,7 +291,7 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
                          "a new workflow is decided here: guarded, disabled in the private repository, or the release")
 
     def test_the_workflow_the_private_repository_disables_is_off_there_by_its_settings_alone(self):
-        # Until the Rust gate (seat gate; the owner's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred") test.yml kept
+        # Until the Rust gate (seat gate; the maintainer's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred") test.yml kept
         # the tag's text but the launcher's steps, so the tag's tests/test_split_runs.py read it unedited. From then it is
         # the Rust gate - it calls rust.yml and runs the release lane's rest and the tooling job - and test_split_runs is
         # amended under that decision (tests/tag_amendments.json). What stays: it is off in the private repository by the

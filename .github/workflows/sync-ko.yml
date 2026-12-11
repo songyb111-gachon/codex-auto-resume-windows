@@ -51,7 +51,7 @@ concurrency:
 
 jobs:
   # The Rust build of the run that tested this commit (rust.yml's rust-build, called by test.yml), so the tree about to
-  # be published is tested on the core its archives ship (the owner's T7 of 2026-12-06, plans/v0627-rust/DECISIONS.md
+  # be published is tested on the core its archives ship (the maintainer's T7 of 2026-12-06, plans/v0627-rust/DECISIONS.md
   # "Tests Rust-centred"). No checkout and nothing of the tree runs here: gh reads one artifact with a token that can
   # only read the repository's runs, and the build is handed to the test job as this run's own artifact. A dispatch names
   # a commit, not a run: the newest green tests run of it on main is taken. When there is none - a commit from before
@@ -234,7 +234,7 @@ jobs:
       # is tested before it is published, on the platform the product supports.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          # The release's own Python, to the patch, as every job that runs the suite (the owner's T2 of 2026-12-06).
+          # The release's own Python, to the patch, as every job that runs the suite (the maintainer's T2 of 2026-12-06).
           python-version: "3.14.10"
 
       # After the tree is staged, so nothing of the build is in it (rust/target/ and advanced/rust/target/ are ignored too).
@@ -245,7 +245,7 @@ jobs:
           name: rust-release-build
           path: .
 
-      # From v0.6.27-beta.3 (the owner's T7 of 2026-12-06, DECISIONS.md "Tests Rust-centred") the standard lane runs on
+      # From v0.6.27-beta.3 (the maintainer's T7 of 2026-12-06, DECISIONS.md "Tests Rust-centred") the standard lane runs on
       # the Rust core the archives ship, as rust.yml's rust-core runs it (tests/rustdiff/rust_lanes.py, the tested run's
       # build); a commit with no build to take - from before the Rust gate, or past the build's seven days - is tested on
       # the Python core as before, so the sync never stops for want of one.
