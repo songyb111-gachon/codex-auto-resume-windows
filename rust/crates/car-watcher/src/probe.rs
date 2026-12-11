@@ -150,7 +150,13 @@ fn line(t: f64, sizes: &[(&'static str, usize)], store: &car_store::Store) -> St
     }
     use car_platform::memprobe::{IMAGE, MAPPED, PRIVATE};
     let space = car_platform::memprobe::allocations();
-    text.push_str("], \"space\": {");
+    let walked = car_platform::memprobe::walk();
+    let _ = write!(text, "], \"walk\": {walked:?}");
+    if std::env::var_os("CAR_SOAK_COMPACT").is_some() {
+        let largest = car_platform::memprobe::compact();
+        let _ = write!(text, ", \"compacted\": {largest}");
+    }
+    text.push_str(", \"space\": {");
     for (at, (name, kind)) in [("private", PRIVATE), ("mapped", MAPPED), ("image", IMAGE)]
         .into_iter()
         .enumerate()
@@ -171,7 +177,7 @@ fn line(t: f64, sizes: &[(&'static str, usize)], store: &car_store::Store) -> St
         .collect();
     biggest.sort_by_key(|each| std::cmp::Reverse(each.writable));
     text.push_str("}, \"largest_writable\": [");
-    for (at, each) in biggest.iter().take(10).enumerate() {
+    for (at, each) in biggest.iter().take(64).enumerate() {
         let _ = write!(
             text,
             "{}[{}, {}, {}, {}]",
