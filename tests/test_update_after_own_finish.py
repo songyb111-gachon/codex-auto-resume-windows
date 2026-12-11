@@ -94,7 +94,7 @@ class AnsweredAfterOwnFinishTests(unittest.TestCase):
         cls.built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
                                     "/reference:System.dll", "/reference:System.Drawing.dll",
                                     "/reference:System.Windows.Forms.dll", *[str(path) for path in guiscan.sources()]],
-                                   capture_output=True, text=True, errors="replace", timeout=300, creationflags=NO_WINDOW)
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, creationflags=NO_WINDOW)
         probe = work / "probe.ps1"
         probe.write_text(PROBE, encoding="utf-8-sig")
         cls.result = subprocess.run(

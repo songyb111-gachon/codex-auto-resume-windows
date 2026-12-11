@@ -603,10 +603,11 @@
       "commits": [
         "1a2c262ac",
         "e524793c2",
-        "c96670d9a"
+        "c96670d9a",
+        "fe34802b4"
       ],
-      "sha256": "1154210df5268405527cd05f208917b626fd0256fd9dc27d1b008f61ffa0725e",
-      "keeps": "the tag's checks, and v0.6.26 and the v0.6.27 pre-releases through beta.4 join the shipped tags whose changelog entries must exist (stricter)"
+      "sha256": "3b54a8946d22f575b6cd8946c7b26e5c11ceeb09165da69bcf97b85b2f668cf4",
+      "keeps": "the tag's checks, and v0.6.26 and the v0.6.27 pre-releases through beta.5 join the shipped tags whose changelog entries must exist (stricter)"
     },
     "tests/test_remote_debug_off.py": {
       "class": "W-d",
