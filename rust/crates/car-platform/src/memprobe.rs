@@ -151,7 +151,15 @@ pub fn walk() -> Vec<u64> {
             out[1] += size;
             out[2] += entry.cbOverhead as u64;
         } else {
-            let at = 3 + if size < 1024 { 0 } else if size < 16384 { 1 } else if size < 262144 { 2 } else { 3 } * 2;
+            let at = 3 + if size < 1024 {
+                0
+            } else if size < 16384 {
+                1
+            } else if size < 262144 {
+                2
+            } else {
+                3
+            } * 2;
             out[at.min(9)] += 1;
             out[(at + 1).min(9)] += size;
             out[13] += size;
