@@ -45,7 +45,7 @@
   "advanced/rust/crates/car-adv/src/surfaces.rs": 1530,
   "advanced/rust/crates/car-adv/src/vocabulary_gen.rs": 960,
   "rust/crates/car-bin/src/argparse.rs": 794,
-  "rust/crates/car-bin/src/cli.rs": 2320,
+  "rust/crates/car-bin/src/cli.rs": 2305,
   "rust/crates/car-bin/src/parsers_gen.rs": 777,
   "rust/crates/car-bin/src/setup.rs": 708,
   "rust/crates/car-brand/src/days.rs": 1279,

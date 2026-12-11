@@ -312,13 +312,6 @@ impl App {
         self.host().watcher_running(&self.state_dir())
     }
 
-    /// `app.stop_event().signal()`: False where nothing could be signalled.
-    pub fn signal_stop(&self) -> bool {
-        self.host()
-            .signal(Event::Stop, &self.state_dir())
-            .unwrap_or(false)
-    }
-
     fn open_with(&self, legacy: &str, hold: bool) -> Result<Opened, CliError> {
         let host = self.host();
         car_store::open::open_state(
@@ -808,16 +801,13 @@ fn cmd_run(machine: &Machine, global: &Global, args: &Namespace) -> Done {
 
 fn cmd_stop(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
-    if app.signal_stop() {
-        for _ in 0..40 {
-            if app.watcher_running() == Some(false) {
-                break;
-            }
-            app.host().sleep(0.25);
-        }
+    // Asked again while the mutex is held and no signal has landed (car-control `StopAsking`, seat stopfix).
+    let (signalled, running) =
+        car_control::lifecycle::stop_and_wait(app.host(), app.state_dir(), 40, 0.25);
+    if signalled {
         io.say(&format!(
             "stop requested{}",
-            if app.watcher_running() == Some(false) {
+            if running == Some(Some(false)) {
                 "; watcher exited"
             } else {
                 "; watcher still finishing"
@@ -1744,15 +1734,8 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
     let host = app.host();
     let mut removed: Vec<String> = Vec::new();
     let mut foreign = None;
-    if app.signal_stop() {
-        for _ in 0..60 {
-            if app.watcher_running() == Some(false) {
-                break;
-            }
-            host.sleep(0.25);
-        }
-    }
-    let running = app.watcher_running();
+    let (_, looked) = car_control::lifecycle::stop_and_wait(host, app.state_dir(), 60, 0.25);
+    let running = looked.unwrap_or_else(|| app.watcher_running());
     if running != Some(false) {
         io.say(if running == Some(true) {
             "a watcher is still running"
@@ -1954,10 +1937,12 @@ fn cmd_downgrade_state(machine: &Machine, global: &Global, args: &Namespace, io:
     let target = i64::try_from(args.get("to").int().unwrap_or(0)).unwrap_or(0);
     let links = car_control::host::Probe;
     if args.get("stop_watcher").on() {
-        if app.signal_stop() {
+        let mut asking = car_control::lifecycle::StopAsking::first(app.host(), app.state_dir());
+        let (_, waited) = asking.while_held(40, 0.25);
+        if asking.signalled() {
             app.info(io, "downgrade-state asked the watcher to stop");
         }
-        let done = with_mutex(&app, STOP_WAIT_SECONDS, || {
+        let done = with_mutex(&app, STOP_WAIT_SECONDS - f64::from(waited) * 0.25, || {
             car_store::downgrade::downgrade_state(&app.state_dir(), target, &links)
         });
         let result = match done {
