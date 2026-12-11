@@ -10,7 +10,12 @@ tests/data/rust_durations.json, which holds only Rust seconds, in three tables:
 * `proxy` - advanced/tests/<file>: both lanes of one file (the reference on the bundled Python, then Rust), as
   `rust_lanes.py --proxy --seconds` writes them.
 
-Never merged into the Python tables: tests/data/durations.json is test.yml's, and the two do not mean the same thing. A file a
+Never merged into the Python tables: tests/data/durations.json is the Python core's, and the two do not mean the same thing.
+From v0.6.27-beta.3 (seat gate; the owner's answer of 2026-12-07) `python_share` hands durations.yml the one part of a Rust
+run that is a Python-core measurement: a file every test of which reached no Rust (tests/rustdiff/reach.py: PYTHON or
+CORE-INDEPENDENT, so the Rust core was never asked and the file ran as the Python lane runs it), and the release lane's rest,
+which runs on the Python core. A file any test of which reached Rust, was skipped, or was not recorded is never handed on. A
+file a
 Rust table lacks is dealt by the Python lane's figure for it (a core file: its lane's table, then the figure for every lane;
 a proxy file: twice the advanced lane's figure, one run on each lane, and SPAWN seconds for the two interpreters and the
 server it starts), then by the median of what is known, as scripts/test_parts.py's `deal` does. The same files, count and
@@ -345,6 +350,113 @@ def refresh_seconds(paths, counts: dict, path: Path | None = None) -> tuple:
         if fresh.exists():
             fresh.unlink()
     return True, lines
+
+
+# --- the Python tables' share of a tests run (seat gate, 2026-12-07) -------------------------------------
+
+REACH_FILE = "reach.json"
+# The reach classes of a test that ran no Rust: its file's seconds on a rust-core job are what it takes on the Python core.
+PYTHON_ONLY = frozenset({"PYTHON", "CORE-INDEPENDENT"})
+# The release lane runs tests/ as the standard edition and advanced/tests as the advanced one (scripts/test_parts.py LANES).
+REST_LANES = (("advanced/tests/", "advanced"), ("tests/", "standard"))
+
+
+def _stem(name: str) -> str:
+    return Path(name).stem
+
+
+def python_share(rust_paths, rest_paths=()) -> tuple:
+    """What a tests run measured on the Python core for the standard and advanced lanes' tables: ({lane: {file: seconds}},
+    lines). From `rust_paths` (the run's `rust-outcomes-*` folders), each core part's `seconds.json` beside its `reach.json`:
+    a file is taken only when the reach holds at least one test of it and every one is PYTHON or CORE-INDEPENDENT; a part
+    without its reach gives nothing. From `rest_paths` (the `seconds-release-rest-*` folders), the release lane's rest, all
+    on the Python core: advanced/tests files to the advanced lane, tests/ files to the standard. Where several parts timed
+    one file in one lane, their median. The proxy's seconds are never read (both of a file's lanes, one of them Rust)."""
+    parts = parts_module()
+    timed, lines, runs = {}, [], set()
+    seen = set()
+
+    def folders(paths, name):
+        for given in paths:
+            path = Path(given)
+            if not path.exists():
+                continue                    # a run that kept none of these (a folder gh run download never made)
+            for found in sorted(path.rglob(name)) if path.is_dir() else [path]:
+                same = os.path.normcase(str(found.resolve()))
+                if same not in seen:
+                    seen.add(same)
+                    yield found
+
+    def document(path):
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise parts.Refused("%s cannot be read: %s" % (path, error))
+        if not isinstance(loaded, dict):
+            raise parts.Refused("%s is not a document of a run" % path)
+        return loaded
+
+    for path in folders(rust_paths, SECONDS_FILE):
+        seconds = document(path)
+        lane = seconds.get("lane")
+        if lane not in CORE_LANES or not isinstance(seconds.get("seconds"), dict):
+            continue
+        beside = path.with_name(REACH_FILE)
+        if not beside.is_file():
+            lines.append("share: %s has no %s beside it: none of its files is taken" % (path.parent.name, REACH_FILE))
+            continue
+        reach = document(beside)
+        if reach.get("lane") not in (None, lane):
+            raise parts.Refused("%s is lane %s's reach beside lane %s's seconds" % (beside, reach.get("lane"), lane))
+        classes = {}
+        for entry in (reach.get("tests") or {}).values():
+            if isinstance(entry, dict):
+                classes.setdefault(_stem(str(entry.get("file", ""))), set()).add(entry.get("class"))
+        took = reached = 0
+        for key, value in parts.seconds_table(seconds["seconds"]).items():
+            kinds = classes.get(_stem(key))
+            if kinds and kinds <= PYTHON_ONLY:
+                timed.setdefault(lane, {}).setdefault(key, []).append(value)
+                took += 1
+            else:
+                reached += 1
+        lines.append("share: lane %s, %s: %d files ran no Rust, %d reached it or were not recorded" % (
+            lane, path.parent.name, took, reached))
+        if seconds.get("run"):
+            runs.add(str(seconds["run"]))
+    for path in folders(rest_paths, SECONDS_FILE):
+        seconds = document(path)
+        if seconds.get("lane") != "release" or not isinstance(seconds.get("seconds"), dict):
+            continue
+        for key, value in parts.seconds_table(seconds["seconds"]).items():
+            lane = next((lane for prefix, lane in REST_LANES if key.startswith(prefix)), None)
+            if lane:
+                timed.setdefault(lane, {}).setdefault(key, []).append(value)
+        if seconds.get("run"):
+            runs.add(str(seconds["run"]))
+    share = {lane: {key: statistics.median(values) for key, values in sorted(table.items())}
+             for lane, table in timed.items()}
+    for lane in CORE_LANES:
+        lines.append("share: lane %s takes %d files measured on the Python core" % (lane, len(share.get(lane, {}))))
+    return share, lines, runs
+
+
+def write_share(share: dict, runs: set, out) -> list:
+    """`share` as scripts/test_parts.py's --seconds files, one for each lane, in `out`: what durations.yml hands to
+    `test_parts.py --refresh-seconds` beside the release lane's own. Returns the files written."""
+    folder = Path(out)
+    folder.mkdir(parents=True, exist_ok=True)
+    written = []
+    for lane in CORE_LANES:
+        if not share.get(lane):
+            continue
+        document = {"lane": lane, "python": sys.version.split()[0], "seconds": share[lane]}
+        if len(runs) == 1:
+            document["run"] = next(iter(runs))
+        path = folder / ("python-share-%s.json" % lane)
+        path.write_text(json.dumps(document, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        written.append(path)
+    return written
 
 
 def parse_counts(text: str) -> dict:

@@ -628,19 +628,26 @@ class StandardRunGuard(unittest.TestCase):
 
 
 class EditionLaneTests(unittest.TestCase):
-    """CI runs this suite once for each edition, on every Python, and tells each run which.
+    """CI runs this suite once for each edition and tells each run which.
 
-    StandardRunGuard holds one run to the edition it names; this holds .github/workflows/test.yml
-    to naming both, the runner (scripts/test_parts.py, LANES) to giving each lane the path it needs,
-    and the release to running the advanced tests before it builds. Read as text, as the other
-    workflow tests read them: PyYAML is no dependency of this suite, and a test that skipped without
-    it would guard nothing in CI. How the lanes are split into parts is tests/test_split_runs.py's.
+    StandardRunGuard holds one run to the edition it names; this holds CI to naming both, the runner
+    (scripts/test_parts.py, LANES) to giving each lane the path it needs, and the release to running the
+    advanced tests before it builds. Until v0.6.27-beta.3 that was test.yml's edition axis, on every Python;
+    from then (seat gate; the owner's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred") test.yml calls
+    rust.yml, whose rust-core job runs each edition's lane on the Rust core with this same runner, and its
+    tooling job compiles every tree. Read as text, as the other workflow tests read them: PyYAML is no
+    dependency of this suite, and a test that skipped without it would guard nothing in CI. How the lanes
+    are split into parts is tests/test_split_runs.py's.
     """
 
     def setUp(self):
         self.text = (WORKFLOWS / "test.yml").read_text(encoding="utf-8")
-        self.matrix = self.text[self.text.index("\n    strategy:"):self.text.index("\n    steps:")]
-        step = self.text[self.text.index("- name: Run the automated test suite"):]
+        self.assertIn("    uses: ./.github/workflows/rust.yml\n", self.text, "test.yml runs the lanes through rust.yml")
+        rust = (WORKFLOWS / "rust.yml").read_text(encoding="utf-8")
+        core = rust[rust.index("\n  rust-core:\n"):]
+        core = core[:re.search(r"\n  [a-z-]+:\n", core[1:]).start() + 1]
+        self.matrix = core[core.index("\n    strategy:"):core.index("\n    steps:")]
+        step = core[core.index("- name: Run the suite on the Rust core, this part"):]
         self.step = step[:step.index("\n      - name:")]
         spec = importlib.util.spec_from_file_location("test_parts_for_the_lanes", ROOT / "scripts" / "test_parts.py")
         self.runner = importlib.util.module_from_spec(spec)

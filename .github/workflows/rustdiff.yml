@@ -1,0 +1,254 @@
+name: rustdiff
+
+# The rustdiff families on CI (seat diffci; the owner's T6 of 2026-12-06, option a, plans/v0627-rust/TESTS-RUST-DESIGN.md
+# section 5 "Stage 2" and section 8 row 5). tests/rustdiff/run.py runs every diff family - one input through the v0.6.26
+# reference and through the Rust build, the outputs held equal or to an intended entry (tests/rustdiff/intended.py) - and
+# until now no workflow ran it, so the final's gate check 1 ("every rustdiff diff equal", DECISIONS.md "When the port may go
+# to dev and main", check 1) was a person's run, and the held ledger's diff holders (tests/held_ledger.json) were held by
+# nothing a CI job ran. Here they run:
+#
+# * weekly on dev (`schedule`): a schedule runs the default branch's copy of a workflow on the default branch, so every job
+#   checks out dev (the ref below) - the workflow's definition is main's, the code dev's, and the token reads only;
+# * in the release run (`workflow_call` from release.yml's `rustdiff` job), on the tagged commit, before anything publishes:
+#   release.yml's publish job needs this call and its gate's `tested`, so gate check 1 is automatic at every release;
+# * by hand (`workflow_dispatch`): `gh workflow run rustdiff.yml --ref <branch>`.
+#
+# One build of both workspaces' release binaries and every program the diffs start (rust.yml's rust-build pattern, with the
+# checked flags), shared with the parts as an artifact; the families in parts dealt by their seconds (run.py --part, the deal
+# of scripts/test_parts.py over tests/data/rustdiff_durations.json); one job of its own for the live WMI holder (MwLiveTests,
+# the only case that needs CODEX_AR_LIVE_WMI). Each part keeps its report and seconds; a differing case fails its part with
+# an error annotation naming the family and the case. rust/RELEASE-TESTS.md, "The rustdiff families", says more. Nothing
+# here publishes anything.
+on:
+  schedule:
+    # Wednesday 17:00 UTC: Thursday 02:00 in Korea - not python-lanes.yml's Sunday 02:00 run, so the two weekly runs never
+    # share the runners.
+    - cron: "0 17 * * 3"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        description: "Called by release.yml: release-gate then says every part passed (its `tested` output)."
+        type: boolean
+        default: false
+      ref:
+        description: "What every job checks out: the release's own `github.event.inputs.ref || github.ref`."
+        type: string
+        default: ""
+    outputs:
+      tested:
+        description: "'true' only when release-gate ran: every part and the live holder of this call passed. Empty otherwise."
+        value: ${{ jobs.release-gate.outputs.tested }}
+
+permissions:
+  contents: read
+
+# A release's call is never cancelled and never stands in for another run (its group names the release, and no group cancels
+# in progress); a dispatch or the weekly run waits for the one before it on the same ref. The group names no
+# github.workflow: a called workflow reads its caller's name there, and a group shared with release.yml's (release-<ref>)
+# would hold the release (rust.yml's header says the same of its own).
+concurrency:
+  group: rustdiff-${{ inputs.release && 'release-' || '' }}${{ github.ref }}
+  cancel-in-progress: false
+
+# The real-world guards, for every job and every process a diff starts on either side (the house rule for every diff run):
+# no power action, no real Codex engine or app, no program of ours started, no process list of the runner (the stand-in list
+# is empty), no Credential Manager, no network beyond 127.0.0.1, no Desktop pipe. CAR_NO_REAL_REGISTRY and CAR_NO_REAL_TOAST
+# name a folder and a file, so each job that runs the diffs sets them under its own runner.temp (the first step after the
+# checkout). The few cases whose subject is the very act a guard refuses (a program started, a toast, gh, the live process
+# table, the WMI helper) would only differ under it: tests/rustdiff/run.py's UNGUARDED runs each such class after the rest
+# with its own guard out of the environment, on CI only, and puts it back. CODEX_AUTO_RESUME_CODEX_EXE is left to the
+# harness, as rust.yml leaves it: refguard.py's `environment()` puts it where no codex.exe is in every environment either
+# side is started with, over whatever the runner has.
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_NET_RETRY: "5"
+  CAR_NO_POWER_ACTION: "1"
+  CAR_NO_REAL_ENGINE: "1"
+  CAR_NO_REAL_POWER: "1"
+  CAR_NO_REAL_LAUNCH: "1"
+  CAR_NO_REAL_PROCESSES: "1"
+  CAR_NO_REAL_SECRETS: "1"
+  CAR_NO_REAL_NETWORK: "1"
+  CAR_NO_REAL_IPC: "1"
+
+jobs:
+  build:
+    # Only in the public repository, where every release is built (a fork or a private copy runs none of it).
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
+    # Both release builds with fat LTO and every example a diff starts, cold: about 30 minutes on a runner.
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A release's ref; dev for the weekly run (the schedule's own ref is the default branch); else the run's own.
+          ref: ${{ inputs.ref || (github.event_name == 'schedule' && 'dev' || '') }}
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        working-directory: rust
+        shell: bash
+        run: rustup toolchain install
+      - name: Build both workspaces and every program the diffs start
+        # As rust.yml's rust-build: each workspace with its own checked flags. Then what the harness would otherwise build on
+        # demand (tests/rustdiff/core.py build_rest, advref, advcodex, platform_diffs): car-adv's examples, the advanced lane's
+        # car-core-stub, and car-platform's probe, a debug build where platform_diffs looks for it.
+        # tests/test_rust_diff_ci.py holds this list to the harness's.
+        shell: bash
+        run: |
+          (cd rust && . tools/rustflags.sh release && cargo build --release --locked)
+          (cd rust && . tools/rustflags.sh && cargo build --locked -p car-platform --example probe)
+          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
+          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv --example advprobe --example advstore --example advcodex --example advfake --example advreport --example advhook --example advtrace --example advserve --example advcourier --example advaccount --example advusage --example advturns --example advtime --example advmeasure --example advportfix)
+          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin --example car-core-stub)
+      - name: Keep the binaries for the parts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rustdiff-build
+          path: |
+            rust/target/release/*.exe
+            rust/target/release/*.dll
+            rust/target/debug/examples/probe.exe
+            advanced/rust/target/release/*.exe
+            advanced/rust/target/release/*.dll
+            advanced/rust/target/release/examples/advprobe.exe
+            advanced/rust/target/release/examples/advstore.exe
+            advanced/rust/target/release/examples/advcodex.exe
+            advanced/rust/target/release/examples/advfake.exe
+            advanced/rust/target/release/examples/advreport.exe
+            advanced/rust/target/release/examples/advhook.exe
+            advanced/rust/target/release/examples/advtrace.exe
+            advanced/rust/target/release/examples/advserve.exe
+            advanced/rust/target/release/examples/advcourier.exe
+            advanced/rust/target/release/examples/advaccount.exe
+            advanced/rust/target/release/examples/advusage.exe
+            advanced/rust/target/release/examples/advturns.exe
+            advanced/rust/target/release/examples/advtime.exe
+            advanced/rust/target/release/examples/advmeasure.exe
+            advanced/rust/target/release/examples/advportfix.exe
+            advanced/rust/target/release/examples/car-core-stub.exe
+          retention-days: 7
+          if-no-files-found: error
+
+  diff:
+    needs: build
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
+    # Every family against v0.6.26, in eight parts dealt by each family's seconds (tests/rustdiff/run.py --part; until the
+    # first refresh of tests/data/rustdiff_durations.json, by its test count at 35 s a test - the alpha's whole run, 574
+    # tests in 20,085 s on one PC - so about 45 minutes a part). A part fails when any of its cases differs, errs or leaves an
+    # intended entry stale.
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # PARTS below is the length of this list; tests/test_rust_diff_ci.py holds the two together.
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || (github.event_name == 'schedule' && 'dev' || '') }}
+          # The reference is the v0.6.26 tag's own source (git show and git archive of the tag): every tag is fetched.
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The registry and toast guards' scratch folder, for every later step
+        shell: pwsh
+        run: |
+          $guards = Join-Path $env:RUNNER_TEMP "guards"
+          New-Item -ItemType Directory -Force (Join-Path $guards "registry") | Out-Null
+          "CAR_NO_REAL_REGISTRY=$guards\registry" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CAR_NO_REAL_TOAST=$guards\toasts.txt" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # The release's own Python, to the patch, as rust.yml's suites. The reference itself runs on the bundled
+          # embeddable 3.14.10 (refpython.py, fetched by make_release.fetch_runtime on CI).
+          python-version: "3.14.10"
+      - name: Take the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rustdiff-build
+          path: .
+      - name: The diff families of this part, against v0.6.26
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: "8"
+        run: python -X utf8 tests/rustdiff/run.py --reference v0.6.26 --part "$PART/$PARTS" -v --annotate --report "$RUNNER_TEMP/rustdiff-report.json" --seconds "$RUNNER_TEMP/rustdiff-seconds.json"
+      - name: Keep this part's report and seconds
+        # The report: every test id's outcome, each differing case with its family and error, the summary. The seconds:
+        # what `run.py --refresh-seconds` merges into tests/data/rustdiff_durations.json, the next deal.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rustdiff-part-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/rustdiff-report.json
+            ${{ runner.temp }}/rustdiff-seconds.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  live-wmi:
+    needs: build
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
+    # The one case that runs only with CODEX_AR_LIVE_WMI=1: tests/rustdiff/diffs_advmw.py MwLiveTests, the reference's
+    # probe() and car-adv's chain (codex-auto-resume-measure) both through the real WMI escape on this runner, which must
+    # agree. It is the held ledger's holder of advanced test_advanced_measure's live WMI test (the advanced proxy cannot run
+    # it: proxy5d_wmi.py). In the parts it skips; here --no-skips fails it where it skips.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || (github.event_name == 'schedule' && 'dev' || '') }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The registry and toast guards' scratch folder, for every later step
+        shell: pwsh
+        run: |
+          $guards = Join-Path $env:RUNNER_TEMP "guards"
+          New-Item -ItemType Directory -Force (Join-Path $guards "registry") | Out-Null
+          "CAR_NO_REAL_REGISTRY=$guards\registry" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CAR_NO_REAL_TOAST=$guards\toasts.txt" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.10"
+      - name: Take the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rustdiff-build
+          path: .
+      - name: The live WMI holder, on the reference and on Rust
+        # The only step that sets CODEX_AR_LIVE_WMI. The case IS a program of ours started through WMI (the measurement
+        # helper and its heartbeat), which car-platform's launch guard refuses (spawn.rs start_detached): run.py's UNGUARDED
+        # runs this class alone without that one guard, on CI only.
+        shell: bash
+        env:
+          CODEX_AR_LIVE_WMI: "1"
+        run: python -X utf8 tests/rustdiff/run.py --reference v0.6.26 -k MwLiveTests --no-skips -v --annotate --report "$RUNNER_TEMP/rustdiff-live-report.json"
+      - name: Keep the live holder's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rustdiff-live-wmi
+          path: ${{ runner.temp }}/rustdiff-live-report.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  # release.yml's word that every part and the live holder passed. A job that `needs` others and has no status function in
+  # its `if` runs only when every one of them succeeded, so `tested` is 'true' only then; a call whose jobs were all skipped
+  # (a fork) says nothing, and release.yml's publish refuses that. Outside a release's call it is skipped and starts no
+  # runner. It runs nothing of the repository's.
+  release-gate:
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && inputs.release
+    needs: [build, diff, live-wmi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tested: ${{ steps.passed.outputs.tested }}
+    steps:
+      - name: Every diff part and the live holder passed
+        id: passed
+        shell: bash
+        run: echo "tested=true" >> "$GITHUB_OUTPUT"

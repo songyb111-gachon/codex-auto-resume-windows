@@ -78,15 +78,21 @@ class SmokeStepExitCodeTests(unittest.TestCase):
     """Run the step's own script the way the runner does (pwsh, `$ErrorActionPreference = 'stop'`
     first, `exit $LASTEXITCODE` last) against a stand-in for the CLI that exits with a chosen
     code on each call: a native program's non-zero exit is not a PowerShell error, so what the
-    script does with it is all that decides the step."""
+    script does with it is all that decides the step.
+
+    Until v0.6.27-beta.3 the step was test.yml's and ran `python src\auto_resume.py`, the Python
+    reference; from then (seat gate; the owner's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred")
+    it is rust.yml's rust-core step, run by test.yml's call, and runs the edition's Rust program
+    named by the step's CLI variable - here the stand-in, a .cmd beside it."""
 
     NATIVE = re.compile(r"^\s*(python|py|git|gh|pip|node|npm|cmd|csc)(\.exe)?\s")
 
     def _step_script(self) -> str:
-        for runs_on, step in _steps("test.yml"):
+        for runs_on, step in _steps("rust.yml"):
             if "name: CLI smoke test in an isolated home" in step:
+                self.assertIn("CLI: ", step, "the step names the program it runs")
                 return _run_script(step)
-        raise AssertionError("test.yml has no CLI smoke test step")
+        raise AssertionError("rust.yml has no CLI smoke test step")
 
     def _powershell(self):
         found = shutil.which("pwsh") or shutil.which("powershell")
@@ -105,12 +111,16 @@ class SmokeStepExitCodeTests(unittest.TestCase):
                 "n = int(count.read_text()) if count.exists() else 0\n"
                 "count.write_text(str(n + 1))\n"
                 "sys.exit(%r[n])\n" % (list(codes),), encoding="utf-8")
+            # The program the step runs, as rust.yml's step names it in CLI: a stand-in that exits as the Python one does.
+            (work / "standin.cmd").write_text('@python "%~dp0src\\auto_resume.py" %*\r\n@exit /b %ERRORLEVEL%\r\n',
+                                              encoding="utf-8")
             script = script.replace("${{ runner.temp }}", str(work / "temp"))
             (work / "step.ps1").write_text(
                 "$ErrorActionPreference = 'stop'\n" + script
                 + "\nif ((Test-Path -LiteralPath variable:\\LASTEXITCODE)) { exit $LASTEXITCODE }\n",
                 encoding="utf-8")
-            env = dict(os.environ, PYTHONPATH="src")
+            env = dict(os.environ, PYTHONPATH="src", CLI=str(work / "standin.cmd"),
+                       CAR_NO_REAL_REGISTRY=str(work / "temp" / "smoke-registry"))
             env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
             done = subprocess.run([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "step.ps1"],
                                   cwd=work, env=env, capture_output=True, text=True, encoding="utf-8",
@@ -135,11 +145,13 @@ class SmokeStepExitCodeTests(unittest.TestCase):
 
     def test_the_old_shape_is_what_the_stand_in_catches(self):
         """The stand-in is only worth believing if it reproduces the bug: the step's former five
-        bare lines, run the same way, exit 0 over a first command that exited 3."""
-        old = "".join('python src\\auto_resume.py --home "x" --quiet %s\n' % verb
-                      for verb in ("install", "status", "install", "uninstall", "uninstall"))
-        code, calls = self._run(old, [3, 0, 0, 0, 0])
-        self.assertEqual((code, calls), (0, 5))
+        bare lines, run the same way, exit 0 over a first command that exited 3 - as the Python
+        reference's lines did, and as the Rust program's would."""
+        for line in ('python src\\auto_resume.py --home "x" --quiet %s\n', '& $env:CLI --home "x" --quiet %s\n'):
+            with self.subTest(line=line):
+                old = "".join(line % verb for verb in ("install", "status", "install", "uninstall", "uninstall"))
+                code, calls = self._run(old, [3, 0, 0, 0, 0])
+                self.assertEqual((code, calls), (0, 5))
 
     def test_no_pwsh_step_of_any_workflow_leaves_a_native_exit_code_unread(self):
         for workflow in sorted(p.name for p in WORKFLOWS.glob("*.yml")):

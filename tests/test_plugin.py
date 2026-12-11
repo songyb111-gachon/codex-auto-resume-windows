@@ -835,7 +835,10 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("    uses: ./.github/workflows/rust.yml\n", self.text)
         self.assertIn("python tests/rustdiff/rust_lanes.py --release-rest", self.text)
         self.assertIn("\n    needs: [rust, test]\n", self.text[self.text.index("\n  build:"):])
-        self.assertIn("\n    needs: build\n", self.text[self.text.index("\n  publish:"):])
+        # And the rustdiff families against v0.6.26 (`rustdiff`, rustdiff.yml called; seat diffci): publish waits for the
+        # build and for them.
+        self.assertIn("    uses: ./.github/workflows/rustdiff.yml\n", self.text)
+        self.assertIn("\n    needs: [build, rustdiff]\n", self.text[self.text.index("\n  publish:"):])
 
     def test_it_refuses_a_tag_that_disagrees_with_the_manifest(self):
         self.assertIn("does not match plugin.json version", self.text)
@@ -967,7 +970,13 @@ class PythonFloorTests(unittest.TestCase):
         return min(versions)
 
     def test_the_enforced_floor_is_the_lowest_tested_version(self):
-        self.assertEqual(self.bridge.MIN_PYTHON, self.lowest_tested())
+        """Until v0.6.27-beta.3 test.yml's matrix ran the floor on every push. The owner's T2 of 2026-12-06 (DECISIONS.md
+        "Tests Rust-centred") runs one tooling line, the newest, and every suite on the bundled patch: the floor is then
+        scripts/python_support.json's `minimum`, pinned there (tests/test_python_support.py) and run by no push - the gate
+        seat's loss L1 - and no line test.yml runs is below it."""
+        policy = json.loads((ROOT / "scripts" / "python_support.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.bridge.MIN_PYTHON, tuple(int(part) for part in policy["minimum"].split(".")))
+        self.assertGreaterEqual(self.lowest_tested(), self.bridge.MIN_PYTHON)
 
     def test_the_message_names_the_same_version(self):
         wanted = "%d.%d" % self.bridge.MIN_PYTHON

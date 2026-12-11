@@ -87,13 +87,19 @@ class SidecarLineEndingTests(unittest.TestCase):
 
 class JobTimeoutTests(unittest.TestCase):
     LIMITS = {
-        ("test.yml", "test"): 150,
-        ("test.yml", "main-tree"): 150,
+        # From v0.6.27-beta.3 test.yml's suite is rust.yml's jobs, each with its own limit (seat gate); its rest of the
+        # release lane keeps the Python parts' limit, and the tooling job is one interpreter's compile and tools' tests.
+        ("test.yml", "rest"): 150,
+        ("test.yml", "tooling"): 30,
         ("release.yml", "test"): 150,
         ("release.yml", "build"): 150,
         ("release.yml", "publish"): 15,
         ("sync-ko.yml", "test"): 90,
+        ("sync-ko.yml", "fetch"): 15,
         ("sync-ko.yml", "publish"): 15,
+        # The weekly run of the Python core's lanes keeps the Python parts' limit; its scheduled start only asks for it.
+        ("python-lanes.yml", "lanes"): 150,
+        ("python-lanes.yml", "start"): 5,
     }
 
     def test_each_job_has_its_limit(self):
@@ -300,8 +306,9 @@ class WindowBuildInputTests(unittest.TestCase):
 class DurationsCommentTests(unittest.TestCase):
     def test_the_comment_names_the_counts_the_refresh_passes(self):
         text = (WORKFLOWS / "durations.yml").read_text(encoding="utf-8")
-        said = re.search(r"deals the standard lane into (\d+) and the advanced into (\d+),\s*#\s*"
-                         r"and release\.yml and the main-tree job deal the release lane into (\d+)\.", text)
+        # From v0.6.27-beta.3 (seat gate) no tests run times the standard and advanced lanes: they keep their counts.
+        said = re.search(r"the standard lane keeps (\d+) and the advanced (\d+),\s*#\s*"
+                         r"and release\.yml and test\.yml's rest deal the release lane into (\d+)\.", text)
         passed = re.search(r"--parts standard=(\d+),advanced=(\d+),release=(\d+)", text)
         self.assertIsNotNone(said)
         self.assertIsNotNone(passed)

@@ -1,9 +1,10 @@
 """CI's Rust-core lanes (gate check 2, seat gate2ci): v0.6.26's own tests, unedited, with the product's Rust core.
 
 DECISIONS.md "When the port may go to dev and main", gate check 2: the existing tests unedited on Rust - the whole standard
-suite, and the advanced test files that remain after D8 (maintainer 2026-11-29, Q2) by the advanced proxy (P7 Q3 (c)). No lane of
-test.yml runs anything with CODEX_AR_CORE=rust (TEST-EDITS.md "Lanes"); rust.yml's `rust-core` and `rust-proxy` jobs run this,
-after `cargo build --release --locked` in both workspaces.
+suite, and the advanced test files that remain after D8 (owner 2026-11-29, Q2) by the advanced proxy (P7 Q3 (c)). rust.yml's
+`rust-core` and `rust-proxy` jobs run this, after `cargo build --release --locked` in both workspaces - from v0.6.27-beta.3
+as test.yml's suite on dev, main and pull requests (it calls rust.yml; seat gate, the owner's T1 of 2026-12-06), where the
+Python core's lanes ran until then.
 
     python -X utf8 tests/rustdiff/rust_lanes.py --lane standard --part 2/6 -v --annotate --outcomes F --seconds F
     python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --part 2/6 ...   # tests/ with the advanced package beside core
@@ -11,12 +12,13 @@ after `cargo build --release --locked` in both workspaces.
     python -X utf8 tests/rustdiff/rust_lanes.py --proxy [--part K/N] --report F --seconds F  # the advanced proxy's GREEN files
     python -X utf8 tests/rustdiff/rust_lanes.py --plan [--parts standard=7,advanced=7,proxy=4] [--before]   # the deal, dry
     python -X utf8 tests/rustdiff/rust_lanes.py --refresh-seconds DIR --parts standard=7,advanced=7,proxy=4  # the table
+    python -X utf8 tests/rustdiff/rust_lanes.py --python-share RUSTDIR --rest RESTDIR --out DIR  # the Python tables' share
 
-* `--lane standard|advanced --part K/N` - scripts/test_parts.py's own run of one part of tests/, as test.yml's lanes run it
+* `--lane standard|advanced --part K/N` - scripts/test_parts.py's own run of one part of tests/, as test.yml's Python lanes ran it
   (the same workers, outcomes and annotations; dealt by tests/data/rust_durations.json's seconds on Rust and, for a file
   that table lacks, by the Python lane's: tests/rustdiff/rust_deal.py), with CODEX_AR_CORE=rust
   in every worker's environment, so the shim (tests/rustdiff/shim.py) sends the entry points, the engine, the popup's halves
-  and the advanced package to the Rust builds. The advanced lane is test.yml's advanced lane without its second suite: the
+  and the advanced package to the Rust builds. The advanced lane is test_parts' advanced lane without its second suite: the
   advanced half is the proxy's (`--proxy`), file by file against the reference, which a whole advanced/tests run on Rust would
   not be (most of its files drive Python internals, P7-DESIGN 3.1).
 * `--files` - the named files alone, through the same workers (a file the proxy does not cover but whose Rust half must be
@@ -31,9 +33,16 @@ after `cargo build --release --locked` in both workspaces.
   the deal as it was), and the release run's (`release.yml`: rust.yml called, the rest beside it, then build and
   publish); `--refresh-seconds DIR` - the table refreshed from a finished run's seconds files
   (.github/workflows/rust-durations.yml).
-* `--release-rest [--part K/N]` - release.yml's `test` job (seat relrust): the files of the Python release lane
+* `--release-rest [--part K/N] [--outcomes F] [--seconds F]` - release.yml's `test` job (seat relrust), and from
+  v0.6.27-beta.3 test.yml's `rest` on dev, main and pull requests (seat gate): the files of the Python release lane
   (`scripts/test_parts.py --lane release`, what the release ran before the first beta) that no Rust job of rust.yml runs,
   run as that lane ran them - each suite's own environment, the Python core - so the release loses no test it had.
+* `--proxy ... --outcomes F` - each GREEN file's test ids on the Rust lane (and the reference's beside them), lane
+  `proxy`, for `scripts/test_parts.py --held` (seat gate).
+* `--python-share DIR --rest DIR --out DIR` - durations.yml (seat gate, the owner's answer of 2026-12-07): of a tests run's
+  rust-core parts, the files every test of which reached no Rust (their reach PYTHON or CORE-INDEPENDENT), and the release
+  lane's rest, as scripts/test_parts.py --seconds files for the standard and advanced lanes' Python tables
+  (rust_deal.python_share). A file that reached Rust is never handed on: its Rust seconds stay in rust_durations.json alone.
 * `--inventory [--markdown]` - every file of that lane and the Rust job that runs it, or why none does
   (rust/RELEASE-TESTS.md is its --markdown, written at a commit).
 * `--reach FILE` (with `--lane`, `--files` or `--proxy`; rust.yml names it by CODEX_AR_REACH in each step's environment) -
@@ -396,15 +405,20 @@ def release_plan(counts: dict) -> list:
     return lines
 
 
-def run_release_rest(part, verbose: bool, annotate: bool) -> int:
-    """release.yml's `test` job: release_rest(), or part K of N of it dealt by the release lane's Python seconds, each suite
-    in one of test_parts' workers with the release lane's environment for it - the Python core, as the lane ran them."""
+def run_release_rest(part, verbose: bool, annotate: bool, outcomes: str | None = None,
+                     seconds: str | None = None) -> int:
+    """release.yml's `test` job, and test.yml's `rest` (from v0.6.27-beta.3): release_rest(), or part K of N of it dealt by
+    the release lane's Python seconds, each suite in one of test_parts' workers with the release lane's environment for
+    it - the Python core, as the lane ran them. `outcomes` and `seconds`: test_parts' files of the run, lane `release`
+    (durations.yml takes the seconds into the release lane's table; test_parts --held reads the outcomes)."""
     parts = parts_module()
     names = release_rest()
     if part:
         names = parts.deal(names, part[1], dict(parts.python_load_durations("release")))[part[0] - 1]
     where = "the release's rest" + (" part %d of %d" % part if part else "")
-    ok, ran = True, 0
+    merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "files": list(names)}
+    if part:
+        merged["part"] = "%d/%d" % part
     for suite, environment in parts.LANES["release"]:
         mine = [name.split("/")[-1] for name in names if name.rsplit("/", 1)[0] == suite]
         if not mine:
@@ -412,11 +426,20 @@ def run_release_rest(part, verbose: bool, annotate: bool) -> int:
         parts.say("%s: %s, %d of its files" % (where, suite, len(mine)))
         code, output, record = parts.run_worker(suite, mine, environment, verbose)
         passed = code == 0 and record.get("ok") is True
-        ok = ok and passed
-        ran += record.get("counts", {}).get("run", 0)
+        merged["ok"] = merged["ok"] and passed
+        merged["outcomes"].update(record.get("outcomes", {}))
+        merged["seconds"].update(record.get("seconds", {}))
+        for name, value in record.get("counts", {}).items():
+            merged["counts"][name] = merged["counts"].get(name, 0) + value
         if not passed and annotate:
             parts.say(parts.annotation(suite, where, output))
-    code = 0 if ok and ran else 1
+    ran = merged["counts"].get("run", 0)
+    count = part[1] if part else 1
+    if outcomes:
+        parts.write_outcomes(outcomes, "release", count, merged)
+    if seconds:
+        parts.write_seconds(seconds, "release", count, merged)
+    code = 0 if merged["ok"] and ran else 1
     parts.say("%s: %d files, %d tests: %s" % (where, len(names), ran, "OK" if code == 0 else "FAILED"))
     return code
 
@@ -481,13 +504,46 @@ def proxy_reach(ledger, scratch: Path, workers: list, outcomes: dict):
     return undo
 
 
+def proxy_outcomes(ledger, kept: dict):
+    """ledger.py's `_lane` (unedited) wrapped for the run: each lane's outcomes, test by test, into `kept` ("rust" and
+    "reference"). Returns the function that puts it back."""
+    lane = ledger._lane
+
+    def wrapped_lane(files, proxied, scratch_, debug):
+        found = lane(files, proxied, scratch_, debug)
+        kept["rust" if proxied else "reference"].update(ledger._outcomes(found[0]))
+        return found
+
+    ledger._lane = wrapped_lane
+
+    def undo():
+        ledger._lane = lane
+    return undo
+
+
+def write_proxy_outcomes(path: str, part, names: list, kept: dict, intended: dict) -> None:
+    """The proxy's outcomes as test_parts writes a lane's (lane `proxy`): the Rust lane's in `outcomes`, the reference's
+    beside them, and the ledger's intended differences (RUN_INTENDED), for test_parts --held."""
+    document = {"lane": "proxy", "parts": part[1] if part else 1, "python": sys.version.split()[0]}
+    if part:
+        document["part"] = "%d/%d" % part
+    document.update({"files": [deal.PROXY_PREFIX + name for name in names],
+                     "outcomes": dict(sorted(kept["rust"].items())),
+                     "reference": dict(sorted(kept["reference"].items())),
+                     "intended": dict(sorted(intended.items()))})
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
+
+
 def run_proxy(part, report: str | None, reference_python: str, seconds: str | None = None,
-              reach: str | None = None) -> int:
+              reach: str | None = None, outcomes_file: str | None = None) -> int:
     os.environ.update({name: value for name, value in ENVIRONMENT.items() if name != "CODEX_AR_CORE"})
     ledger = _load("rustdiff_advproxy_ledger", HERE / "advproxy" / "ledger.py")
     ledger.refpython.select(reference_python)
     names = proxy_files(part)
     took = {} if seconds else None
+    kept = {"rust": {}, "reference": {}}
+    collected = proxy_outcomes(ledger, kept) if outcomes_file else None
     scratch = tempfile.TemporaryDirectory(prefix="car-rust-proxy-reach-") if reach else None
     workers, outcomes = [], {}
     undo = proxy_reach(ledger, Path(scratch.name), workers, outcomes) if reach else None
@@ -511,6 +567,9 @@ def run_proxy(part, report: str | None, reference_python: str, seconds: str | No
             document["workers"] = len(workers)
             reach_module().write_part(reach, document)
             scratch.cleanup()
+        if collected is not None:
+            collected()
+            write_proxy_outcomes(outcomes_file, part, names, kept, dict(getattr(ledger, "RUN_INTENDED", {})))
         if seconds:
             write_seconds(seconds, "proxy", part, took)
 
@@ -538,9 +597,15 @@ def main(argv=None) -> int:
                        help="write the Rust durations table from a run's seconds files, when worth it (rust_deal.py)")
     which.add_argument("--release-rest", action="store_true",
                        help="release.yml's test job: the release lane's files no Rust job runs, on Python")
+    which.add_argument("--python-share", nargs="+", metavar="DIR",
+                       help="a tests run's rust-outcomes-* folders: the files that ran no Rust, as Python-core seconds "
+                            "(with --rest and --out; durations.yml)")
     which.add_argument("--inventory", action="store_true",
                        help="every file of the release lane and the Rust job that runs it; run nothing")
     parser.add_argument("--markdown", action="store_true", help="with --inventory: as rust/RELEASE-TESTS.md's table")
+    parser.add_argument("--rest", nargs="*", default=[], metavar="DIR",
+                        help="with --python-share: the run's seconds-release-rest-* folders (the Python core)")
+    parser.add_argument("--out", metavar="DIR", help="with --python-share: where its --seconds files go")
     parser.add_argument("--parts", metavar="standard=N,advanced=N,proxy=N", default="standard=7,advanced=7,proxy=4",
                         help="with --plan or --refresh-seconds: each lane's part count (rust.yml's)")
     parser.add_argument("--before", action="store_true", help="with --plan: the deal as it was, by the Python durations")
@@ -570,6 +635,15 @@ def main(argv=None) -> int:
         for line in inventory_lines(args.markdown):
             print(line)
         return 0
+    if args.python_share:
+        if not args.out:
+            parser.error("--python-share writes into --out DIR")
+        share, lines, runs = deal.python_share(args.python_share, args.rest)
+        for line in lines:
+            print(line)
+        for path in deal.write_share(share, runs, args.out):
+            print("written: %s" % path)
+        return 0
     if args.refresh_seconds:
         written, lines = deal.refresh_seconds(args.refresh_seconds, deal.parse_counts(args.parts))
         for line in lines:
@@ -586,9 +660,11 @@ def main(argv=None) -> int:
         return 0
     part = parts_module().parse_part(args.part) if args.part else None
     if args.release_rest:
-        if args.files or args.must_run or args.outcomes or args.seconds or args.report or args.reach:
-            parser.error("--release-rest takes --part, -v and --annotate only")
-        return run_release_rest(part, args.verbose, args.annotate)
+        if args.files or args.must_run or args.report or args.reach:
+            parser.error("--release-rest takes --part, -v, --annotate, --outcomes and --seconds only")
+        return run_release_rest(part, args.verbose, args.annotate, args.outcomes, args.seconds)
+    if args.proxy and (args.files or args.must_run):
+        parser.error("--proxy takes --part, --report, --seconds, --outcomes and --reference-python only")
     for path in args.must_run:
         if not (ROOT / path).is_file():
             parser.error("--must-run %s: no such file" % path)
@@ -596,9 +672,7 @@ def main(argv=None) -> int:
         print("::error title=rust lane::" + line)
         return 1
     if args.proxy:
-        if args.files or args.must_run or args.outcomes:
-            parser.error("--proxy takes --part, --report, --seconds and --reference-python only")
-        return run_proxy(part, args.report, args.reference_python, args.seconds, args.reach)
+        return run_proxy(part, args.report, args.reference_python, args.seconds, args.reach, args.outcomes)
     if args.files:
         if part or args.seconds:
             parser.error("--files runs the files named, not a part")

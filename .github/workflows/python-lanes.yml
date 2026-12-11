@@ -1,0 +1,153 @@
+name: python lanes
+
+# The Python core's standard and advanced lanes, whole, once a week on dev (seat gate; the owner's answer of 2026-12-07,
+# "권장대로", to the question v0.6.27-beta.3's switch left: what keeps tests/data/durations.json's standard and advanced
+# tables a measurement of the Python core). From beta.3 test.yml, the badge, runs those lanes on the Rust core; this runs
+# them as test.yml did until then - scripts/test_parts.py, four standard parts and six advanced, on the Python the release
+# bundles - so every file of both lanes is timed on the Python core each week (durations.yml refreshes both tables from
+# this run's seconds) and the frozen Python engine runs every one of its tests again, weekly. A red run here is a red run
+# of this workflow in the repository's Actions, beside the tests runs; it is not the badge's.
+#
+# A schedule runs the default branch's copy of a workflow on the default branch. The lanes are dev's, so the scheduled run
+# only asks for a run of this workflow on dev and ends; that run (workflow_dispatch, head branch dev) is the one that tests
+# and the one durations.yml weighs. A dispatch by hand does the same: `gh workflow run python-lanes.yml --ref dev`.
+
+on:
+  schedule:
+    # Saturday 17:00 UTC: Sunday 02:00 in Korea, when nobody pushes and no release or ko sync holds the runners.
+    - cron: "0 17 * * 6"
+  workflow_dispatch:
+
+permissions: {}
+
+# Two weekly runs never overlap: a run waits for the one before it, and a newer pending one stands in for an older one.
+concurrency:
+  group: python-lanes
+  cancel-in-progress: false
+
+jobs:
+  # The scheduled run's only job: ask for this workflow on dev. Its token can start a workflow and nothing else; it runs
+  # gh by absolute path and none of the repository's code, and only in this repository (a fork's schedule does nothing).
+  start:
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Ask for the lanes on dev
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: /usr/bin/gh workflow run python-lanes.yml --ref dev -R "$GITHUB_REPOSITORY"
+
+  lanes:
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    # As test.yml's Python lanes were bounded until beta.3: healthy parts took 65-67 minutes, once 85-92.
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [standard, advanced]
+        # The advanced lane's parts; the standard lane has four (its parts 5 and 6 are excluded). PARTS below is each
+        # lane's count, durations.yml's --parts names the same two (tests/test_durations_refresh.py holds all three).
+        part: [1, 2, 3, 4, 5, 6]
+        exclude:
+          - edition: standard
+            part: 5
+          - edition: standard
+            part: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The upgrade and downgrade tests build their databases with the store code of real tagged releases.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # The release's own Python, to the patch, as every job that runs the suite (the owner's T2 of 2026-12-06).
+          python-version: "3.14.10"
+
+      - name: Install PyYAML for the workflow-shape test
+        # tests/test_workflow_privilege.py YamlShapeTests parses every workflow with it; nothing shipped imports it.
+        run: python -m pip install PyYAML==6.0.3
+
+      # build/make_gui.ps1's standard run places car-bin's MCP launcher from the standard Rust workspace's release build,
+      # as test.yml's lanes made it until beta.3: kept by the cache under the digest of what it is built from.
+      - name: Restore the MCP launcher make_gui places
+        id: launcher
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            rust/target/release/codex-auto-resume-mcp.exe
+            rust/target/release/codex-auto-resume-mcp.d
+          key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', 'rust/crates/**', '.codex-plugin/plugin.json') }}
+
+      - name: Build the MCP launcher make_gui places where the cache has none
+        shell: bash
+        run: |
+          if [ ! -f rust/Cargo.toml ] || [ -f rust/target/release/codex-auto-resume-mcp.exe ]; then exit 0; fi
+          cd rust
+          rustup toolchain install
+          . tools/rustflags.sh release
+          cargo build --release --locked -p car-bin --bin codex-auto-resume-mcp
+
+      - name: Keep the MCP launcher for the next run
+        if: github.event_name != 'pull_request' && steps.launcher.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            rust/target/release/codex-auto-resume-mcp.exe
+            rust/target/release/codex-auto-resume-mcp.d
+          key: ${{ steps.launcher.outputs.cache-primary-key }}
+
+      - name: Run the lane on the Python core, this part
+        # scripts/test_parts.py's own part, as test.yml's Python lanes ran it until beta.3: fakes and temp dirs, the live
+        # checks skipped (CODEX_AR_LIVE unset). The real-world guards the suite's Rust children read are set for the whole
+        # step, as rust.yml's smoke step sets them (tests/sitecustomize.py sets the first two for every interpreter too),
+        # and the registry they may write is a folder of the run's own.
+        shell: pwsh
+        env:
+          CODEX_AR_EDITION: ${{ matrix.edition }}
+          # The advanced lane's one live WMI test and its app-server schema, as test.yml's advanced lane set them.
+          CODEX_AR_LIVE_WMI: ${{ matrix.edition == 'advanced' && '1' || '' }}
+          CODEX_AR_SCHEMA_DIR: ${{ matrix.edition == 'advanced' && format('{0}/advanced/tests/data/app-server-schema', github.workspace) || '' }}
+          CAR_NO_POWER_ACTION: "1"
+          CAR_NO_REAL_ENGINE: "1"
+          CAR_NO_REAL_POWER: "1"
+          CAR_NO_REAL_LAUNCH: "1"
+          CAR_NO_REAL_SECRETS: "1"
+          CAR_NO_REAL_NETWORK: "1"
+          CAR_NO_REAL_REGISTRY: ${{ runner.temp }}\no-real-registry
+          PART: ${{ matrix.part }}
+          PARTS: ${{ matrix.edition == 'standard' && '4' || '6' }}
+        run: |
+          New-Item -ItemType Directory -Force $env:CAR_NO_REAL_REGISTRY | Out-Null
+          python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --seconds "$env:RUNNER_TEMP\seconds.json"
+          exit $LASTEXITCODE
+
+      - name: Keep this part's seconds per file
+        # durations.yml reads every seconds-* of a green run of this workflow into both lanes' tables.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: seconds-${{ matrix.edition }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/seconds.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: warn
+
+      - name: Keep this part's outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: outcomes-${{ matrix.edition }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/outcomes.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: warn

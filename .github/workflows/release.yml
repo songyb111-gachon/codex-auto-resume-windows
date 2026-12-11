@@ -24,7 +24,8 @@ name: release
 # step of `build`, and `build` started only once every part had passed. From the v0.6.27 first beta (maintainer, 2026-12-04,
 # DECISIONS.md "첫베타") the release's tests are the Rust core's: `rust` calls rust.yml, the same jobs dev runs, and `test`
 # keeps, in two parts, only the files of the old release lane that no Rust job runs (rust/RELEASE-TESTS.md). `build`
-# starts only once both have passed; neither runs repository code with more than a read-only token.
+# starts only once both have passed; neither runs repository code with more than a read-only token. `rustdiff` calls
+# rustdiff.yml, every diff family against v0.6.26, beside them; `publish` waits for it too (seat diffci).
 #
 # Two editions, one version, one release (v0.6.11). The standard archive is the one every
 # installed bootstrap updates to, under the name it has always had; the advanced archive is
@@ -170,6 +171,20 @@ jobs:
           PART: ${{ matrix.part }}
           PARTS: "2"
         run: python tests/rustdiff/rust_lanes.py --release-rest --part "$env:PART/$env:PARTS" -v --annotate
+
+  # Gate check 1 (DECISIONS.md "When the port may go to dev and main"): every rustdiff family against v0.6.26 on the tagged
+  # commit - rustdiff.yml's build, its parts and its live WMI holder, called here as rust.yml is (seat diffci; the owner's
+  # T6 of 2026-12-06, option a). It runs beside `rust`, `test` and `build`, not before them: a dispatch builds and checks
+  # whatever it finds, and only `publish` waits for this call and its gate's word (`tested`), so no release is published
+  # unless every diff is equal or an intended entry. Read-only, no secret, and in the public repository only, as `rust`.
+  rustdiff:
+    if: ${{ github.event.repository.private != true }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/rustdiff.yml
+    with:
+      release: true
+      ref: ${{ github.event.inputs.ref || github.ref }}
 
   build:
     # Only once every Rust job and every part of the rest has passed, and rust.yml's release-gate said so (`tested`: a call
@@ -495,12 +510,14 @@ jobs:
           Write-Host "The archives and setup programs are attached to this run as a workflow artifact."
 
   publish:
-    needs: build
+    needs: [build, rustdiff]
     # A tag push, and only a tag push. A dispatch whose ref happens to be a tag satisfies
     # startsWith(github.ref, 'refs/tags/v') too, which is how the old single job could
     # publish from a "dry run". And only after a build that passed: written out, because the default
     # success() reads every job before this one, and in a private repository the suite's job is skipped.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.build.result == 'success'
+    # And only once the rustdiff call passed and its gate said so (a call whose jobs were all skipped succeeds and says
+    # nothing) - or, in a private repository, where it does not run, with it skipped.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.build.result == 'success' && ((needs.rustdiff.result == 'success' && needs.rustdiff.outputs.tested == 'true') || (needs.rustdiff.result == 'skipped' && github.event.repository.private == true))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

@@ -7,9 +7,12 @@ name: rust
 # From the first beta (maintainer, 2026-12-04, DECISIONS.md "첫베타") release.yml calls this file (`workflow_call`) as its test
 # gate: one definition of each Rust check, run on dev's pushes and on the tagged commit before anything is built to publish
 # (rust/RELEASE-TESTS.md: which test files each job runs, and the Python job the release keeps for the rest).
+# From v0.6.27-beta.3 test.yml calls it too (seat gate; the owner's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred"):
+# dev, main and pull requests run it as the badge's run, so its own push trigger no longer names dev (a dev push would run
+# every Rust job twice); the Rust work branches keep it, for a seat's push before any test.yml run.
 on:
   push:
-    branches: [dev, "car-v0627-*", "wip/rust*"]
+    branches: ["car-v0627-*", "wip/rust*"]
   # rust-durations.yml asks for a run of the table it committed (a push made with the workflow token wakes no workflow).
   workflow_dispatch:
   # release.yml's `rust` job (seat relrust, the maintainer's decision of 2026-12-04, DECISIONS.md "첫베타"): from the v0.6.27
@@ -29,6 +32,14 @@ on:
         description: "What every job checks out: the release's own `github.event.inputs.ref || github.ref`, the commit its build builds."
         type: string
         default: ""
+      gate:
+        description: "Called by test.yml (the badge's run, from v0.6.27-beta.3): a concurrency group of its own, beside a push's."
+        type: boolean
+        default: false
+      main_view:
+        description: "Also run the standard lane and the proxy on main's tree, the Korean taken off (test.yml: where the tree is not main's)."
+        type: boolean
+        default: false
     outputs:
       tested:
         description: "'true' only when release-gate ran: every Rust job of this call passed. Empty when any failed or none ran."
@@ -45,8 +56,12 @@ permissions:
 # name there, and a group shared with release.yml's would cancel the release (reusing-workflow-configurations, "Supported
 # keywords for jobs that call a reusable workflow"); release.yml's group is release-<ref>. Whether or not GitHub applies a
 # called file's own workflow-level group, a release's Rust jobs can then neither cancel nor be cancelled by another run.
+#
+# test.yml's call (seat gate, v0.6.27-beta.3: test.yml, the README badge's workflow, calls this file as release.yml does) is
+# rust-gate-<ref>: a push of a branch this file's own trigger takes (car-v0627-*, wip/rust*) and a dispatched test.yml run on
+# that branch are two groups, so neither cancels the other.
 concurrency:
-  group: rust-${{ inputs.release && 'release-' || '' }}${{ github.ref }}
+  group: rust-${{ inputs.release && 'release-' || inputs.gate && 'gate-' || '' }}${{ github.ref }}
   cancel-in-progress: ${{ !inputs.release }}
 
 env:
@@ -85,8 +100,12 @@ jobs:
           rustc -Vv
           cargo -V
 
-      - name: Cache the registry, the target folder and cargo-deny
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restored on every run; saved (at the job's end, below) only by a run that is not a pull request: a fork's pull
+      # request reads what dev and main cached and writes nothing back (seat gate, the owner's T10 of 2026-12-06), and a
+      # pull request from this repository loses nothing it needs - its own push already ran.
+      - name: Restore the registry, the target folder and cargo-deny
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
@@ -125,6 +144,17 @@ jobs:
         if: matrix.workspace == 'rust'
         working-directory: .
         run: python rust/tools/check_groundwork.py
+
+      - name: Save the registry, the target folder and cargo-deny
+        if: github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/bin/cargo-deny.exe
+            ${{ matrix.workspace }}/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   rebuild:
     if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
@@ -203,7 +233,7 @@ jobs:
         run: python -m unittest test_rust_release test_rust_install
 
   # Gate check 2 (DECISIONS.md "When the port may go to dev and main"; plans/v0627-rust/TEST-EDITS.md "Lanes"): v0.6.26's own
-  # tests, unedited, with the Rust core. No lane of test.yml runs anything with CODEX_AR_CORE=rust, so these do: one build of
+  # tests, unedited, with the Rust core. From v0.6.27-beta.3 these are test.yml's suite (it calls this file); one build of
   # both workspaces, then the whole standard suite (tests/) in each edition's lane on that build, in parts, and the advanced
   # half by the advanced proxy (P7 Q3 (c)). tests/rustdiff/rust_lanes.py runs them through scripts/test_parts.py's own
   # functions - the same deal by tests/data/durations.json, the same workers and annotations - with CODEX_AR_CORE=rust in
@@ -250,8 +280,8 @@ jobs:
   rust-core:
     needs: rust-build
     if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
-    # The standard suite on the Rust core, in each edition's lane (the advanced lane is test.yml's with the advanced
-    # package beside core; its own suite is the proxy job's). Seven parts each, dealt by the Rust seconds: the standard lane
+    # The standard suite on the Rust core, in each edition's lane (the advanced lane is scripts/test_parts.py's, with the
+    # advanced package beside core; its own suite is the proxy job's). Seven parts each, dealt by the Rust seconds: the standard lane
     # is 12117 s of tests on Rust (1731 s a part), the advanced 14124 s (run 47100024302), and in the advanced lane one file,
     # tests/test_surface_windows.py, takes 2148 s alone: its part is the longest, 37 minutes with its start-up, the rest 34.
     # (Dealt by the Python lanes' seconds in eight parts they took 18 to 58 minutes: the Rust core starts a process where
@@ -298,6 +328,30 @@ jobs:
           # Stage 0 of plans/v0627-rust/TESTS-RUST-DESIGN.md): rust_lanes.py's --reach, kept with the outcomes below.
           CODEX_AR_REACH: ${{ runner.temp }}/reach.json
         run: python tests/rustdiff/rust_lanes.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --seconds "$env:RUNNER_TEMP\seconds.json" --must-run tests/test_hook_launcher.py
+      - name: CLI smoke test in an isolated home, the edition's Rust program
+        # Once per edition, in its first part (seat gate, v0.6.27-beta.3): the program the archive ships, where test.yml's
+        # lanes ran `python src\auto_resume.py` (the Python reference, which no archive ships since the alpha). Every
+        # command's exit code counts: under pwsh a native program's non-zero exit is no error, so each is checked. The
+        # real-world guards are set, the registry is a folder of the run's own (car-platform registry.rs), and the home is
+        # a scratch one.
+        if: matrix.part == 1
+        shell: pwsh
+        env:
+          CLI: ${{ matrix.edition == 'advanced' && 'advanced\rust\target\release\codex-auto-resume.exe' || 'rust\target\release\codex-auto-resume.exe' }}
+          CAR_NO_REAL_REGISTRY: ${{ runner.temp }}\smoke-registry
+          CAR_NO_REAL_ENGINE: "1"
+          CAR_NO_POWER_ACTION: "1"
+          CAR_NO_REAL_POWER: "1"
+          CAR_NO_REAL_LAUNCH: "1"
+          CAR_NO_REAL_SECRETS: "1"
+          CAR_NO_REAL_NETWORK: "1"
+        run: |
+          $home_dir = "${{ runner.temp }}\ar-home"
+          New-Item -ItemType Directory -Force $env:CAR_NO_REAL_REGISTRY | Out-Null
+          foreach ($verb in 'install', 'status', 'install', 'uninstall', 'uninstall') {
+            & $env:CLI --home $home_dir --quiet $verb
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Keep this part's outcomes and seconds
         # Every test id's outcome on Rust and what each file took: what gate check 2 is read from, and the deal of a later
         # count. Named rust-*, so durations.yml's `seconds-*` never merges a Rust lane into the Python tables: rust-durations.yml
@@ -353,7 +407,13 @@ jobs:
           PARTS: "4"
           # The reach of the proxy's Rust lane, test by test (tests/rustdiff/reach.py; rust_lanes.py's --reach).
           CODEX_AR_REACH: ${{ runner.temp }}/reach-proxy.json
-        run: python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" --reference-python bundled --report "$env:RUNNER_TEMP\proxy-report.txt" --seconds "$env:RUNNER_TEMP\seconds.json"
+          # What test.yml's advanced lane opted its suite into (seat gate): the app-server schema the refusal table is held
+          # to (advanced/tests/test_advanced_measure.py), so it runs here, on both lanes, rather than skip. Not its live
+          # WMI test (CODEX_AR_LIVE_WMI): the proxy forwards wmi_escape.probe to car-adv, which makes no job or process
+          # there (tests/rustdiff/advproxy/proxy5d_wmi.py), so on Rust it can only fail (run 47680504022). It skips on
+          # both lanes, as before; tests/held_ledger.json names what holds it.
+          CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema
+        run: python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" --reference-python bundled --report "$env:RUNNER_TEMP\proxy-report.txt" --seconds "$env:RUNNER_TEMP\seconds.json" --outcomes "$env:RUNNER_TEMP\proxy-outcomes.json"
       - name: The advanced window test that reads the real MCP launcher
         # advanced/tests/test_advanced_page_standard.py holds car-bin's launcher to the Rust audit's (d) only where it is
         # built; --must-run refuses to run it without the build, and fails where its tests skip. In the last part only: once
@@ -372,10 +432,127 @@ jobs:
           name: rust-proxy-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/proxy-report.txt
+            ${{ runner.temp }}/proxy-outcomes.json
             ${{ runner.temp }}/page-standard.json
             ${{ runner.temp }}/seconds.json
             ${{ runner.temp }}/reach-proxy.json
             ${{ runner.temp }}/reach-page-standard.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  # main's tree on the Rust core (seat gate, v0.6.27-beta.3; plans/v0627-rust/TESTS-RUST-DESIGN.md section 5): test.yml's
+  # main-tree job ran the release lane on dev's tree with every Korean source taken off, on the Python core. A promotion to
+  # main deletes every *.ko.md (scripts/promote.py), so a test that reads a Korean source without asking tests/languages.py
+  # passes dev and fails main and the release (2026-10-02, docs/GUIDE.ko.md). Here the same lane on the Rust core: the
+  # standard suite as rust-core's standard lane runs it, and the advanced suite as the proxy and test.yml's `rest` run it
+  # (rest's main-tree half is test.yml's), on dev's tree with the Korean off. Only when test.yml asks (`main_view`: a push
+  # or pull request whose tree is not already main's); a release's call and a push of this file's own never do. The
+  # build is rust-build's, so the view starts with the other lanes, not after them. Its artifacts are rust-main-view-*,
+  # which rust-durations.yml does not read: the tables are dealt by dev's tree's seconds.
+  rust-main-view:
+    needs: rust-build
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && inputs.main_view
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # PARTS below is the length of this list, rust-core's count; tests/test_rust_lanes.py holds the three together.
+        part: [1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.10"
+      - name: Install PyYAML for the workflow-shape test
+        run: python -m pip install PyYAML==6.0.3
+      - name: Take every Korean source off, as a promotion to main does
+        # Removed from the index too: the suite lists files with `git ls-files`, and main's index has none of them.
+        shell: bash
+        run: |
+          git rm -q --ignore-unmatch -- '*.ko.md'
+          test -z "$(git ls-files -- '*.ko.md')"
+      - name: Take the Rust build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-release-build
+          path: .
+      - name: Run the standard lane on main's tree on the Rust core, this part
+        # CODEX_AR_TREE tells tests/languages.py this tree is main's, so the branch check holds it to main's rule.
+        shell: pwsh
+        env:
+          CODEX_AR_EDITION: standard
+          CODEX_AR_TREE: main
+          PART: ${{ matrix.part }}
+          PARTS: "7"
+        run: python tests/rustdiff/rust_lanes.py --lane standard --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --must-run tests/test_hook_launcher.py
+      - name: Keep this part's outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-main-view-${{ matrix.part }}
+          path: ${{ runner.temp }}/outcomes.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  rust-main-view-proxy:
+    needs: rust-build
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && inputs.main_view
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # PARTS below is the length of this list, rust-proxy's count; tests/test_rust_lanes.py holds them together.
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.10"
+      - name: Take every Korean source off, as a promotion to main does
+        shell: bash
+        run: |
+          git rm -q --ignore-unmatch -- '*.ko.md'
+          test -z "$(git ls-files -- '*.ko.md')"
+      - name: Take the Rust build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-release-build
+          path: .
+      - name: The advanced proxy's GREEN files on main's tree, on the reference and on Rust, this part
+        shell: pwsh
+        env:
+          CODEX_AR_TREE: main
+          PART: ${{ matrix.part }}
+          PARTS: "4"
+          CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema
+        run: python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" --reference-python bundled --report "$env:RUNNER_TEMP\proxy-report.txt" --outcomes "$env:RUNNER_TEMP\proxy-outcomes.json"
+      - name: The advanced window test that reads the real MCP launcher, on main's tree
+        if: always() && matrix.part == 4
+        shell: pwsh
+        env:
+          CODEX_AR_TREE: main
+        run: python tests/rustdiff/rust_lanes.py --lane advanced --files advanced/tests/test_advanced_page_standard.py -v --outcomes "$env:RUNNER_TEMP\page-standard.json" --must-run advanced/tests/test_advanced_page_standard.py
+      - name: Keep this part's report and outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-main-view-proxy-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/proxy-report.txt
+            ${{ runner.temp }}/proxy-outcomes.json
+            ${{ runner.temp }}/page-standard.json
           retention-days: 30
           if-no-files-found: warn
 
