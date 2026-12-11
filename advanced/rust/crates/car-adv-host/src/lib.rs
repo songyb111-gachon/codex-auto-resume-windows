@@ -39,13 +39,15 @@ mod tests {
         (base, paths)
     }
 
-    /// The test program is no installation (no advanced package beside a `src`): `edition.load` finds the standard
-    /// edition, as an advanced core copied out of its archive would.
+    /// An `app` with no advanced package beside its `src` is no installation: `edition.load` finds the standard
+    /// edition, as an advanced core copied out of its archive would. The look is made on a scratch `app`: the test
+    /// program itself is built in the source tree, whose `advanced\src` it finds (seat smallbeh, `project_root_of`).
     #[test]
     fn the_factory_is_edition_load() {
         let (base, paths) = scratch("load");
-        assert!(advanced_plug(&paths).is_null());
         let app = base.join("app");
+        std::fs::create_dir_all(app.join("src")).expect("src");
+        assert!(car_adv::product::plug_in(&paths, &app).is_null());
         let package = app.join("src").join(car_adv::product::PACKAGE);
         std::fs::create_dir_all(&package).expect("package");
         std::fs::write(package.join("__init__.py"), "").expect("init");
