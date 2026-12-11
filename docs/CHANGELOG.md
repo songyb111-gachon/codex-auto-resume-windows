@@ -1,5 +1,67 @@
 # Changelog
 
+## v0.6.27-beta.6 — A setup that logs every run, a stop that stops, and what worked here for each feature
+
+> **Sturdier setup and stops, a readable record.** This last beta before the final logs every run of the setup program, makes a stop asked in the watcher's first moments stop, and, in the advanced edition, shows what each narrowed feature did on your Codex.
+
+**Kind:** Feature changes · Bug fixes · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.27-beta.5...v0.6.27-beta.6)
+
+**A pre-release: the seventh of v0.6.27, and the last beta before it.** It is a GitHub pre-release, so `releases/latest` stays v0.6.26.
+An installation is offered it by *Check for updates* where pre-releases are offered - the check asks first and says it is tested less -
+and *Install another version...* lists it, in the edition you pick. It is a beta because it carries things you can notice: the setup
+program keeps a log of every run of its window, the folder a Repair sets aside goes soon after nothing holds it, the setup window is
+drawn at the scale of the monitor it opens on, stopping the watcher just after it starts now stops it, and, in the advanced edition,
+Diagnostics counts how often each narrowed feature worked on your version of Codex. It runs on the alpha's Rust core, and like the
+alpha it is not signed. Both editions change in the first group; the second is the advanced edition's alone.
+
+**From v0.6.26, the alpha and the first five betas.** All of them install it as they install the fifth beta, keeping your settings,
+history, armed choices and waiting recoveries.
+
+**Going back.** Nothing that v0.6.26, the alpha or the first five betas read changes shape; *Install another version...* takes you
+back with everything kept.
+
+### Both editions
+
+- **The setup program keeps its log in `%TEMP%\CodexAutoResume-Setup.log` on every run of its window,** Repair, uninstall and
+  reinstall included: a fresh file each run, with every line the window hears and the installer's exit code last. Until now only the
+  setup program's hand-over wrote that file.
+- **The folder a Repair sets aside goes soon after nothing holds it.** The watcher the Repair starts looks again at what the
+  installer set aside, so the old program folder no longer stays until the next installer run.
+- **The setup window is drawn at the scale of the monitor it opens on,** not the one Windows had when you signed in: it was twice
+  too big on a 100% monitor beside a 200% laptop, and too small after the scaling was raised without signing out.
+- **A Dashboard whose own update or *Install another version...* has ended closes its finished page for the next update,** instead
+  of leaving that update waiting about 30 seconds for an answer.
+- **Stopping the watcher just after it starts now stops it,** instead of answering that it is still finishing. A stop asked
+  while the watcher is still starting is now asked again until it reaches the watcher. Version 0.6.26 had the same race.
+- **The watcher's last log lines are no longer lost when it ends.** The lines said as it ended are written before the process goes.
+- **The MCP launcher Codex starts hands the core every handle it can inherit again, as v0.6.26 did.** The betas before this one
+  handed it only its three pipes; the third beta's entry, below, tells of that as it was then.
+- **Under the hood.** A new check holds every thread start, DLL call, Windows callback and program start in the Rust core to a panic
+  catch, so a crash in one part can no longer silently stop a feature.
+
+### Advanced edition
+
+- **Diagnostics shows, feature by feature, what worked here on your version of Codex.** A new card, *Worked here, by feature*, lists
+  for each narrowed feature how many times it worked, did not work or could not be confirmed on the Codex in force, and when it last
+  did; a feature with no record says so. It lists only the features whose tries are recorded, so the account switch and several
+  conversations at once are not shown as "none yet". The status and the diagnostics export carry the same counts.
+- **Usage and token analytics says why it shows lifetime totals when this PC's own checks of the counts failed twice in a row,**
+  instead of saying the counts were not measured. Each check also compares a finished conversation's last total with the count Codex
+  itself stores for it.
+- **Sessions with Codex give the product's real version instead of "unknown",** for the usage meter, the account cards and the
+  switch, and the automatic check. A build run from the source tree finds its advanced features and its version.
+- **The Stop hook no longer claims a turn after it has given up on it.** A handler that stalled past its time limit and then began a
+  claim left a turn that nothing continued. Version 0.6.26 had the same race.
+- **The wake timer keeps watching after Windows refuses to cancel it,** so the next check starts a watch again and a wake is still
+  taken back. Version 0.6.26 had the same race.
+- **Advanced hooks that read Codex's history no longer hold up other capabilities while Codex writes.** They let go while the
+  database waits for Codex's lock, as v0.6.26 did.
+- **The Stop hook's launcher hands the core every handle it can inherit again,** as v0.6.26 did, like the MCP launcher above.
+- **A reinstall over choices an advanced installation kept says its features come back as they were left,** where the Options page
+  said each feature starts off.
+
 ## v0.6.27-beta.5 — A Codex app moved to another drive, and the Dashboard keeps its page
 
 > **Found on any drive, back on your page.** This beta finds a Codex app Windows moved to another drive, opens the Dashboard an update restarts on the page you left, and opens only one Dashboard after setup.
