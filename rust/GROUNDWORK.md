@@ -24074,3 +24074,81 @@ the v0.6.26 tag, weekly on dev and inside every release run, and a release canno
   `run.py --refresh-seconds` for the next deal.
 * Whether UNGUARDED's six classes are all and only those that need it on GitHub's runner is shown by the first run.
 * The weekly schedule fires only once rustdiff.yml is on main (a schedule runs the default branch's copy).
+
+## Seat gate2int: gate 2's Rust-centred CI merged into beta.6 (branch `car-v0627-gate2int`, from dev `37078f2e1`, 2026-12-12)
+
+The maintainer, 2026-12-12 ("지금 beta.6에"): gate 2's Rust-centred CI, made 2026-12-07 on two remote branches and moved
+to v0.6.28 on 2026-12-11, comes back into v0.6.27 and is merged into the beta.6 candidate. Workflows, test tooling, tests
+and notes only: no Rust and no product code changed (so no cargo run).
+
+### What was merged
+
+* `origin/wip/rust-diffci` (`b3535c6fa`, line B), merge `1764dd04c`: seat gate's commits A, B and C (test.yml the Rust gate
+  alone, the seconds tables a Python-core measurement, python-lanes.yml weekly) and seat diffci (rustdiff.yml, in every
+  release before it publishes).
+* `origin/wip/gate-side-a` (`7d913af65`, line A), merge `92b828663`: nothing new. Its commits A `93a38d8d4` and
+  `37e383fc9` are line B's own; `4810d1566` is line B's `1035db232` (same code, B adds the notes); the rest are merges of
+  dev. Line B supersedes A's workflow layout, every file merged to line B's text, and the tree did not change.
+* Seat heldrev's five ledger commits (`0f5c1a69f` to `569e25c6b`, on `car-v0627-heldrev`, based on line A's tip), cherry
+  picked: dev's heldland merge (`483ed59ee`) said "the held ledger's reviews ride with seat gate's lines", and neither wip
+  branch had them. tests/held_ledger.json now names the holders seat heldfix made run what their Python tests check, and
+  40 of the 44 holders carry `reviewed`.
+
+### Conflicts, and how each was resolved
+
+* .github/workflows/test.yml: line B's (`rust` calling rust.yml, `rest` on both trees, `tooling`).
+* .github/workflows/durations.yml: line B's refresh (`--python-share`, release=2). Dev's `--parts-without-window
+  standard=4,advanced=5` went with the 3.14 and 3.15 jobs it weighed: no workflow runs a lane without its window modules.
+* tests/test_split_runs.py, test_durations_refresh.py, test_private_release.py, test_python_support.py: line B's tests of
+  the new shape; dev's matrix reader (`exclude` per Python, PARTS evaluated per job) stays under `declared_parts`; its
+  helpers for test.yml's 3.13/3.14/3.15 matrix (`edition_parts`, `window_shape`, `without_window_parts`) went with it.
+* tests/tag_amendments.json, tests/test_tag_amendments.py: both sides' decisions and entries. `tests-rust-centred`'s text
+  says "maintainer" as every other decision does; test_split_runs is amended under first-beta-release, onewindowpython and
+  then tests-rust-centred (it came to dev last), test_build_tooling_audit under tests-rust-centred; every merged entry names
+  both lines' commits, keeps both "keeps", and holds its digest now.
+* rust/GROUNDWORK.md: both sides' sections; seat gate's after seat nopy's follow-up (dev had named that follow-up nopy's,
+  and line B had put its section between them), seat diffci's after the last dev section, then this one.
+* scripts/ko_branch.json: dev's, with docs/CONTRIBUTING.md reviewed again (`ko_sync.py --reviewed`); the CONTRIBUTING pair
+  itself merged without a conflict. tests/rustdiff/rust_lanes.py: line B's words, with "maintainer".
+
+### What dev gained since 2026-12-07, and where it is now
+
+* The window modules on one Python per edition (onewindowpython, 2026-12-08): every job that runs the suite now runs the
+  release's Python alone - rust.yml's lanes, test.yml's rest, python-lanes.yml's whole lanes - so the decision holds by
+  itself and `--window-modules without` is a run by hand's. tests/test_window_modules.py WorkflowTests hold that (the
+  release's Python, python-lanes' whole lanes, no `--window-modules` or `WINDOW_MODULES` in any workflow, no deal without
+  them weighed); its ListTests run on the release's line (`release_build`), where the window modules run.
+* The MCP launcher's cache key on the manifest (`2bf193d89`, test.yml's two Python-core jobs): python-lanes.yml, which makes
+  the launcher as those jobs did; test_private_release `test_the_weekly_python_lanes_make_the_launcher_keyed_on_the_manifest_too`.
+* "owner" -> "maintainer" (maintainerword, 2026-12-08): the 67 lines line B added that name the person (`b9d8982ab`).
+* Everything else dev changed in these files (dependabot, community-file, rust.yml's and release.yml's words, the tag
+  tests' wording) merged without a conflict and is kept.
+* Line B's own losses stay as seat gate named them: L1 (the Python core per push and on 3.13 and 3.15; weekly on 3.14.10
+  instead), L2 (the Python CLI smoke, replaced by the program's), and test.yml's `quick` input.
+
+### Proof
+
+* Standard lane, every CAR_NO_REAL_* guard set and the engine path missing: seat diffci's 13 modules with
+  test_window_modules, test_rust_structure, test_korean, test_repo_hygiene, test_structural_invariants,
+  test_released_calls, test_rustdiff_soak and the modules that read CONTRIBUTING, RELEASE-TESTS or this page (test_community_file,
+  test_engine_ask_app, test_privacy_claims, test_review9_install, test_rust_install_undo_state, test_rust_release,
+  test_tooling_round2, test_community_check, test_feature_matrix): 980 tests OK, 25 skipped. test_window_modules on
+  Python 3.14 (its ListTests run there): 19 OK.
+* `scripts/test_parts.py --list`: standard 697 files in 4 parts, advanced 985 in 6, release 985 in 2, each part even;
+  `tests/rustdiff/rust_lanes.py --inventory`: of the release lane's 985 files, rust-core runs 697 in each edition,
+  rust-proxy 221, and the rest's 66 run on Python; none is left out.
+* 13 mutations, each alone, all red: rustdiff.yml on python-lanes' day, on a push, contents: write, cancel-in-progress, in
+  seven parts, on another Python, the live WMI step without --no-skips, a job without its time limit; release.yml's
+  publish needing only the build, without the gate's word, and rustdiff called with release: false; python-lanes.yml's
+  launcher key without the manifest, and a lane run there without its window modules.
+* `python -X utf8 rust/tools/check_groundwork.py`: OK. No Rust file changed.
+
+### Left (the main session's)
+
+* Push to dev. test.yml's checks are now `rust / ...` (rust.yml's jobs, called), `rest (dev|main, 1|2)` and `tooling
+  (3.15, false)`: a required check of ruleset 24835571 that names a job of the old matrix (`test (...)`, `main-tree (...)`)
+  waits for ever.
+* python-lanes.yml's and rustdiff.yml's schedules fire only from main's copy; until then a run by hand (`gh workflow run
+  python-lanes.yml --ref dev`, `gh workflow run rustdiff.yml --ref dev`) times both, and rustdiff's first run writes the
+  seconds tests/data/rustdiff_durations.json is made from.
+* `--held` proven is exit 0 on two side-by-side runs: 4 of the 44 holders still wait for a reviewer.
