@@ -730,8 +730,6 @@ impl World for App {
             self.info(&line);
         }
         swept
-            .map(|_| ())
-            .map_err(|class| Failed::new(class, car_machine::compat::RECURSION_TEXT.to_owned()))
     }
     fn uncaught(&mut self, failed: &Failed) {
         eprintln!(
