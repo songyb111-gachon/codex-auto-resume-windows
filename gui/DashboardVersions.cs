@@ -119,8 +119,8 @@ namespace CodexAutoResume
             // After FitColumns, which List asked first: held to the list's width however narrow Windows makes the dialog.
             view.ClientSizeChanged += delegate { HoldVersionColumns(view); };
             // v0.6.27-beta.6 (seat skelnet; the maintainer, 2026-12-12): while GitHub is asked for the releases, a skeleton of
-            // the rows they will be (versionsSkeleton) over the line that says it is asking - begun by the listing alone
-            // (StartVersionsListing), so a dialog built for an audit shows none.
+            // the rows they will be (versionsSkeleton) over the line that says it is asking - begun only as the listing
+            // starts, so a dialog built for an audit shows none.
             ((SoftList)view).Skeleton = versionsSkeleton;
             // On History's card, on the soft scroll bar, as the lists in the window are (DialogListCard).
             Control listGround = DialogListCard(view);
