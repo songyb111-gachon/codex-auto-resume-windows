@@ -6,7 +6,7 @@
 //! `System`, the blocks, every allocation so far, the most held at once and the largest block since the last line), what
 //! SQLite holds (all connections, its high-water mark since the last line, the
 //! state connection's page cache), every heap's `HeapSummary` (the process heap first), the address space by kind (private,
-//! mapped, image: allocations, committed, writable-committed) and the ten private or mapped allocations with most
+//! mapped, image: allocations, committed, writable-committed) and the 64 private or mapped allocations with most
 //! writable-committed (kind, base, bytes, span), and the size of every long-lived
 //! collection of the engine and of car-codex's caches. Numbers and field names only: no id, no text, no path.
 
@@ -150,13 +150,7 @@ fn line(t: f64, sizes: &[(&'static str, usize)], store: &car_store::Store) -> St
     }
     use car_platform::memprobe::{IMAGE, MAPPED, PRIVATE};
     let space = car_platform::memprobe::allocations();
-    let walked = car_platform::memprobe::walk();
-    let _ = write!(text, "], \"walk\": {walked:?}");
-    if std::env::var_os("CAR_SOAK_COMPACT").is_some() {
-        let largest = car_platform::memprobe::compact();
-        let _ = write!(text, ", \"compacted\": {largest}");
-    }
-    text.push_str(", \"space\": {");
+    text.push_str("], \"space\": {");
     for (at, (name, kind)) in [("private", PRIVATE), ("mapped", MAPPED), ("image", IMAGE)]
         .into_iter()
         .enumerate()

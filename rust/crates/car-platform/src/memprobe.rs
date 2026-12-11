@@ -120,67 +120,6 @@ pub fn allocations() -> Vec<Allocation> {
     found
 }
 
-/// The process heap walked (`HeapWalk`, the heap locked meanwhile): busy blocks (count, bytes, overhead), free blocks
-/// (count, bytes) under 1 KiB, under 16 KiB, under 256 KiB and larger, the regions' committed bytes and the
-/// uncommitted ranges' bytes. Numbers only.
-pub fn walk() -> Vec<u64> {
-    use windows::Win32::System::Memory::{HeapLock, HeapUnlock, HeapWalk, PROCESS_HEAP_ENTRY};
-    // SAFETY: no argument.
-    let Ok(heap) = (unsafe { GetProcessHeap() }) else {
-        return Vec::new();
-    };
-    let mut out = vec![0u64; 14];
-    // SAFETY: this process's own heap; locked while walked, unlocked after.
-    if unsafe { HeapLock(heap) }.is_err() {
-        return out;
-    }
-    let mut entry = PROCESS_HEAP_ENTRY::default();
-    // SAFETY: the entry is ours and starts zeroed, as HeapWalk's first call asks.
-    while unsafe { HeapWalk(heap, &mut entry) }.is_ok() {
-        let flags = entry.wFlags as u32;
-        let size = entry.cbData as u64;
-        if flags & 1 != 0 {
-            // SAFETY: a region entry's union member is the region's.
-            let region = unsafe { entry.Anonymous.Region };
-            out[10] += region.dwCommittedSize as u64;
-            out[11] += region.dwUnCommittedSize as u64;
-        } else if flags & 2 != 0 {
-            out[12] += size;
-        } else if flags & 4 != 0 {
-            out[0] += 1;
-            out[1] += size;
-            out[2] += entry.cbOverhead as u64;
-        } else {
-            let at = 3 + if size < 1024 {
-                0
-            } else if size < 16384 {
-                1
-            } else if size < 262144 {
-                2
-            } else {
-                3
-            } * 2;
-            out[at.min(9)] += 1;
-            out[(at + 1).min(9)] += size;
-            out[13] += size;
-        }
-    }
-    // SAFETY: locked above.
-    let _ = unsafe { HeapUnlock(heap) };
-    out
-}
-
-/// `HeapCompact` of the process heap (an experiment's, `CAR_SOAK_COMPACT`): the largest free block it reports.
-pub fn compact() -> u64 {
-    use windows::Win32::System::Memory::{HEAP_FLAGS, HeapCompact};
-    // SAFETY: no argument.
-    let Ok(heap) = (unsafe { GetProcessHeap() }) else {
-        return 0;
-    };
-    // SAFETY: this process's own heap.
-    unsafe { HeapCompact(heap, HEAP_FLAGS(0)) as u64 }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
