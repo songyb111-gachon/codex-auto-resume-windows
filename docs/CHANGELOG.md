@@ -113,8 +113,6 @@ with everything kept.
 - **Reinstalling after an uninstall that kept your data keeps your choice to start at sign-in.**
 - **On the setup program's Welcome page each number sits in the middle of its point,** beside both the title and the line under it,
   however many lines each wraps to, in every language and text size.
-- **In Korean, the person who looks after this project is called 관리자 (maintainer) instead of 제작자 (maker),** on the
-  compatibility card and in the Korean documents.
 - **Under the hood.** A line from Codex's server too long to read goes to the watcher's log, as v0.6.26 wrote it, instead of being
   kept in memory for the watcher's whole run; only the latest 64 are kept, so memory stays flat on long runs. The comparison with
   v0.6.26 runs against the v0.6.26 release itself, and the longest window test is shared over four test files.
@@ -230,8 +228,7 @@ with everything else kept.
   second beta's live check, after the update reopened the Dashboard.
 - **Under the hood.** The core carries a second way to send a continuation, through Codex's app server, for a Codex whose `codex
   queue` no longer takes its options; it is switched off in this build and changes nothing until it is proven. The window's host
-  spells its installation folder as v0.6.26 did, whatever spelling - a short 8.3 name, another letter case - it was started by. The
-  documents call the person who runs the project the maintainer.
+  spells its installation folder as v0.6.26 did, whatever spelling - a short 8.3 name, another letter case - it was started by.
 
 ### Advanced edition
 
