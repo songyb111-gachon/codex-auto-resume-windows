@@ -6,6 +6,9 @@
                    its test a method of that module; every case states both sides' results,
                    and they differ.
 * IntendedVerdicts - EQUAL, INTENDED, DIFFER (no entry, a drift, a moved reference) and STALE, on entries made here.
+* Nu13Parts      - nu13's parts beyond NU13's own (seat gate1fix): a whole Korean catalog of this checkout is the tag's
+                   once NU13's words, the moved words, the installer's words and the Checked sentence are taken out, each
+                   counted under its own label; the popup's counts are explained only by exactly the words added.
 
 The plans folder (AUDIT-v0628.md, DECISIONS.md) is outside the repository: CODEX_AR_PLANS, else
 <worktree>/../plans/v0627-rust. On CI, where it is not checked out, the source check is skipped and says so; anywhere
@@ -188,3 +191,33 @@ class IntendedVerdicts(unittest.TestCase):
         finally:
             intended.REACHED.clear()
             intended.REACHED.update(reached)
+
+
+class Nu13Parts(unittest.TestCase):
+    def test_a_korean_catalog_is_the_tags_once_every_part_is_taken_out(self):
+        from rustdiff import nu13
+        korean = [(ours, old) for ours, old in nu13.pairs() if ours.get(nu13.MAKER) != old.get(nu13.MAKER)]
+        self.assertEqual(len(korean), 1, "makerword changed the Checked sentence in Korean only")
+        ours, old = korean[0]
+        made = nu13.explain(json.dumps(old, ensure_ascii=False), json.dumps(ours, ensure_ascii=False))
+        self.assertEqual(made, {"local": [], "catalog_entries": len(nu13.ADDED), "compatible_sentence": 1,
+                                "moved_words": len(nu13.MOVED), "setup_words": len(nu13.SETUP), "maker_sentence": 1})
+
+    def test_counts_are_explained_only_by_exactly_the_words_added(self):
+        from rustdiff import nu13
+        kinds = nu13.added_per_catalog()
+        self.assertEqual(kinds, {"catalog_entries": len(nu13.ADDED), "moved_words": len(nu13.MOVED),
+                                 "setup_words": len(nu13.SETUP)})
+        per = sum(kinds.values())
+        judged = []
+
+        class Judge:
+            def id(self):
+                return "rustdiff.diffs_intended.Nu13Parts.test_counts_are_explained_only_by_exactly_the_words_added"
+
+            def fail(self, message):
+                judged.append(message)
+
+        self.assertFalse(nu13.settle_counts(Judge(), "x", [(1350, 1350 + per + 1)]))
+        self.assertFalse(nu13.settle_counts(Judge(), "x", []))
+        self.assertEqual(judged, [], "nothing judged where the counts are not explained")

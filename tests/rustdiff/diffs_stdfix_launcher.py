@@ -171,9 +171,11 @@ class McpStartDiff(diffs.Base):
         self.assertFalse(text.endswith("."), text)
 
 
-# AUDIT-LEFT W5 (row 438): a launcher Codex ended while the core it started still runs. The tag's Process.Start handed
-# the core every inheritable handle of the launcher, Codex's pipe among them, so Codex read the end of the launcher's
-# output only when the core ended too; car-bin's relay hands the core only its own pipes (an intended difference).
+# A launcher Codex ended while the core it started still runs. The tag's Process.Start handed the core every inheritable
+# handle of the launcher, Codex's pipe among them, so Codex read the end of the launcher's output only when the core ended
+# too; car-bin's relay does the same again (the maintainer's decision 3 of 2026-12-10, DECISIONS.md "Gate 1: the seven
+# harmless differences accepted, decision 3 carried out in beta.6"; beta.3's AUDIT-LEFT W5 entry is gone), so the two
+# answers are EQUAL.
 CORE_SECONDS = 8
 SLEEPER = r"""
 internal static class CarRelaySleeper

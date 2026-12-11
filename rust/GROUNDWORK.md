@@ -23692,3 +23692,67 @@ Gates (every CAR_NO_REAL_* set, the engine's path missing):
   test_edition_build, test_reproducible, test_rust_updown, test_upgrade_handover: 260 tests, 4 errors under load (the soak
   stand-in's copy of codex.exe refused, make_gui.ps1 past its 900 s while other seats built), the 4 passed alone (10 of 10).
   The whole GUI module set was not run (only HostMain.cs changed, and it opens no window).
+## Seat gate1fix (2026-12-11)
+
+Gate 1's last fixes (plans, v0627-final-difflist.md section 3; DECISIONS.md "Gate 1: the seven harmless differences
+accepted, decision 3 carried out in beta.6"). From the beta.6 integration 61c23cc58.
+
+### 3-1, product: decision 3 in the launchers
+
+* car-bin launcher.rs `spawn_for` and car-adv-bin hook_launcher.rs `spawn_for` start the core with
+  `Spawn::with_every_handle_inherited()` again (bInheritHandles TRUE, no list: .NET's `Process.Start` at v0.6.26), the
+  three piped streams, CREATE_NO_WINDOW (the starter ORs it in for the hook launcher), the folder and the quoted program
+  kept. beta.3's W5 (only the core's own pipes) is undone; `W5-relay-hands-the-core-only-its-pipes` is gone and
+  diffs_stdfix_launcher `McpRelayEndDiff` compares EQUAL ("when the core ended" on both sides).
+* relay_handles.rs (both tests) and hook_launcher's `the_relay_hands_the_core_every_inheritable_handle_as_process_start_did`
+  hold v0.6.26's behaviour; with `with_every_handle_inherited` taken out of either `spawn_for` they fail (checked).
+* No tag file changed, so tests/tag_amendments.json needed no "spawnfix-decision3" entry.
+
+### A product bug the rerun found: the owed second reading was never taken
+
+733bba7c5 moved a lagging window's second reading to "the first check from 30 s on" (`Inner.owed`), but the watcher
+reaches the credit code only through `ResetCredit::tick` (P8), which handed an errand only while a rule waited; the rule
+that spent is done by then, so the reading never came and the try stayed in flight. `tick` now also hands an errand
+while a reading is owed and due (nothing owed: DEFER as before). Test: rcnow_credit
+`rt1_the_watchers_tick_reaches_a_second_reading_owed_once_it_is_due` (red without the fix). diffs_advnarrow_b's
+"due rule, untried, window lags" looks a fourth time (+39 s) so the rustdiff scenario keeps its evidence again.
+
+### 3-2 .. 3-7, the comparison ledger
+
+* nu13.py: `MAKER` (compat.meaning.CHECKED, Korean only, seat makerword) is put back like the Compatible sentence and
+  counted as `maker_sentence`; `judge` holds every part under its own label - `[nu13]`, `[catjson]`, `[setup]` (the
+  installer words, no longer dropped) and `[makerword]`; `settle_counts` explains a count of a catalog's words (the
+  popup's vocabulary size, the tray's set_strings) only where Rust's is the reference's plus exactly the words added.
+* surface.py `Surface.family(judge=...)`; diffs_surface_popup's WordsDiff/TrayDiff judge their counts through it.
+* diffs_bridge_commands WorldDiff names each world's stream (`world {...}`): the Korean count differs by world.
+* intended.json (177 entries): setup-words-* and makerword-checked-* (DECISIONS "The maintainer's answers to the waiting
+  list (2026-12-10 ~17:30 KST)"), NU13-status-local-covhost-plug-tools-and-calls, NU13-catalog-words-surface-popup-*,
+  catjson-moved-words-surface-popup-*; NTB-rc #18 re-recorded and the fourth look's cases added; the six arming cases
+  held by the #74 entries alone (the stale F7 copies dropped). Written from a CAR_RUSTDIFF_RECORD run of A, B and D.
+* diffs_intended `Nu13Parts`: a whole Korean catalog is the tag's once every part is taken out; counts that are not
+  exactly the words added are not explained.
+
+### Runs (guarded, wait_quiet.sh, one at a time, detached, --reference v0.6.26 --reference-python bundled)
+
+* R (recording), A without the guard-only tests + B + D: 148 tests, 8246 s; 942 DIFFER cases recorded, all of them
+  setup / makerword / popup counts; one test red (the owed reading above).
+* A (`--build`): 39 tests, 1481 s: tests 19 EQUAL, 14 INTENDED, 6 DIFFER; cases 1368 EQUAL, 659 INTENDED, 0 DIFFER,
+  0 STALE. The six DIFFER tests are the guard-only refusals the list names (LiveQuestions, ToastDiff, OpenerDiff x2,
+  PortFixAGhDiff, SpawnDiff).
+* D (+ diffs_intended): 82 tests, 1969 s, OK: tests 72 EQUAL, 10 INTENDED, 0 DIFFER; cases 5410 EQUAL, 195 INTENDED,
+  0 DIFFER, 0 STALE.
+* B: 60 tests, 2364 s, OK: tests 36 EQUAL, 24 INTENDED, 0 DIFFER; cases 14267 EQUAL, 1671 INTENDED, 0 DIFFER, 0 STALE.
+* Mutation (car-bin `spawn_for` without `with_every_handle_inherited`, `--build`, McpRelayEndDiff): DIFFER (Codex read
+  the end "at once" against the reference's "when the core ended"); restored, rebuilt: EQUAL. The same mutation in
+  both launchers turns relay_handles (both tests) and hook_launcher's inheritance test red.
+
+### Gates
+
+* rust/ and advanced/rust/: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo deny
+  --locked check`: clean. `cargo test --locked --no-fail-fast`: advanced/rust/ all ok; rust/ ok but for the known local
+  guard refusals (car-platform credman 1, detached 1, inherit 2, listed 2, registry_override 1, toast_guard 1;
+  car-watcher `api::tests` 1), none on a path this seat changed.
+* car-adv-host `the_factory_is_edition_load` was red on the base in every source-tree run: seat smallbeh's
+  `project_root_of` makes the test program find the tree's `advanced\src`, so `advanced_plug` was no longer NULL. The
+  look is now `plug_in` on a scratch `app` (test only).
+* `check_groundwork`: OK. `check_rebuild.sh HEAD`: OK.

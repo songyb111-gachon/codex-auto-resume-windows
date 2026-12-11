@@ -47,6 +47,11 @@ def golden_now() -> float:
     return float(make_screenshots.ENVELOPE_NOW)
 
 
+def world_label(world: dict) -> str:
+    """A WorldDiff stream's case name: its world, as JSON with sorted keys."""
+    return "world %s" % json.dumps(world, sort_keys=True, ensure_ascii=False)
+
+
 class QuietBase(BridgeBase):
     def asked(self, kind: str, requests, *, world=None, tune=None, label="", files=True):
         """One `serve` stream of `requests` (JSON objects, or a function of the workspace giving them) on both sides."""
@@ -159,6 +164,8 @@ class WorldDiff(QuietBase):
                                world={"install_in_progress": lock, "superseded": superseded})
 
     def test_languages_and_environment(self):
+        # Each world its own case name (seat gate1fix): Korean is asked for once in every world and is the system's
+        # language in the first, so how many Korean Checked sentences a stream carries (makerword) differs by world.
         worlds = [{"languages": ["ko-KR"]}, {"languages": ["ja", "en"]}, {"languages": ["zh-Hant-TW"]},
                   {"languages": ["pt-BR"]}, {"languages": ["xx-YY"]}, {"languages": []},
                   {"environ": {"CODEX_AUTO_RESUME_LANG": "de"}}, {"environ": {"CODEX_AUTO_RESUME_LANG": " fr "}},
@@ -176,7 +183,7 @@ class WorldDiff(QuietBase):
                                       request("strings", ident=9),
                                       request("update", {"continuation_language": "ja"}, ident=10),
                                       request("preview-continuation", {"category": "network_transient"}, ident=11)],
-                           world=world)
+                           world=world, label=world_label(world))
 
     def test_host_app_and_access(self):
         inside = {"state": "inside", "family": "OpenAI.Codex_2p2nqsd0c76g0", "app": "OpenAI.Codex"}
