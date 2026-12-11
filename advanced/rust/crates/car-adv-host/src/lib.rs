@@ -17,10 +17,15 @@ use car_policy::plug::Guarded;
 
 /// The advanced edition's plug for a home, made once per watcher process (`edition.plug(paths)`).
 pub fn advanced_plug(paths: &car_adv::product::Paths) -> Guarded {
+    advanced_plug_in(paths, &car_adv::product::project_root())
+}
+
+/// [`advanced_plug`] for the installation (or source tree) whose `app` is `project_root`.
+fn advanced_plug_in(paths: &car_adv::product::Paths, project_root: &std::path::Path) -> Guarded {
     // Windows' preferred UI languages for the plug's cards and catalogs: the reader the standard core reads (portfixb),
     // installed before the plug is made.
     car_adv::product::install_windows_languages(car_platform::languages::preferred_ui_languages);
-    car_adv::product::plug(paths)
+    car_adv::product::plug_in(paths, project_root)
 }
 
 car_host_lib::export_core!(advanced_plug);
@@ -39,21 +44,33 @@ mod tests {
         (base, paths)
     }
 
-    /// The test program is no installation (no advanced package beside a `src`): `edition.load` finds the standard
-    /// edition, as an advanced core copied out of its archive would.
+    /// An `app` with no advanced package beside its `src` is no advanced installation: `edition.load` finds the
+    /// standard edition, as an advanced core copied out of its archive would. The test program itself is no such
+    /// `app` any more: built in the source tree's cargo workspace, it finds the tree's `advanced\src` (seat smallbeh),
+    /// so the factory's look is held on a scratch `app` of its own, and the exported factory on the program's own root.
     #[test]
     fn the_factory_is_edition_load() {
         let (base, paths) = scratch("load");
-        assert!(advanced_plug(&paths).is_null());
         let app = base.join("app");
+        std::fs::create_dir_all(app.join("src")).expect("src");
+        assert!(advanced_plug_in(&paths, &app).is_null());
         let package = app.join("src").join(car_adv::product::PACKAGE);
         std::fs::create_dir_all(&package).expect("package");
         std::fs::write(package.join("__init__.py"), "").expect("init");
-        let plug = car_adv::product::plug_in(&paths, &app);
+        let plug = advanced_plug_in(&paths, &app);
         assert_eq!(plug.edition(), Edition::Advanced);
         assert_eq!(plug.badge(), "Advanced");
         assert!(!plug.is_null());
         assert_eq!(plug.held().damaged(), None);
+        // The exported factory looks where the program's own root says: NULL exactly where no package is there.
+        let root = car_adv::product::project_root();
+        let found = car_policy::plug::edition::beside(&car_adv::product::package_src(&root));
+        assert_eq!(
+            advanced_plug(&paths).is_null(),
+            !found,
+            "{}",
+            root.display()
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 
