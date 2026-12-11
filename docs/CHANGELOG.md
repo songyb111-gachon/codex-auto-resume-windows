@@ -59,6 +59,9 @@ back with everything kept.
 - **Advanced hooks that read Codex's history no longer hold up other capabilities while Codex writes.** They let go while the
   database waits for Codex's lock, as v0.6.26 did.
 - **The Stop hook's launcher hands the core every handle it can inherit again,** as v0.6.26 did, like the MCP launcher above.
+- **When *Use a reset credit at the limit you pick* has spent a credit and the window has not reset yet, the second look at the window
+  now happens at the next check,** so the try is settled and keeps what it found. In the betas before this one that look never came
+  and the try stayed open.
 - **A reinstall over choices an advanced installation kept says its features come back as they were left,** where the Options page
   said each feature starts off.
 
