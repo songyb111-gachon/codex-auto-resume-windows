@@ -2,7 +2,7 @@
 
 ## v0.6.27-beta.6 — A setup that logs every run, a stop that stops, and what worked here for each feature
 
-> **Sturdier setup and shutdown, and a record you can read.** This last beta before the final logs every run of the setup program, makes a stop asked in the watcher's first moments stop, and, in the advanced edition, shows what each narrowed feature did on your Codex.
+> **Sturdier setup and stops, a readable record.** This last beta before the final logs every run of the setup program, makes a stop asked in the watcher's first moments stop, and, in the advanced edition, shows what each narrowed feature did on your Codex.
 
 **Kind:** Feature changes · Bug fixes · Under the hood
 
