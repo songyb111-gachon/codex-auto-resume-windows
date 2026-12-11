@@ -22734,6 +22734,65 @@ and the rest working values (settings, the compatibility report) replaced as the
 * Rust's "loaded" check took ~5 s against v0.6.26's ~2 s on the loaded PC (A, B), which is what moved its first sends past
   the app_cycle. Not measured on a quiet PC.
 
+## Soak fix (2026-12-11)
+
+Seat soakfix, branch `car-v0627-soak24` from dev `3c96e061e` (the beta.6 candidate). The main session's paired five-minute
+self-check (`soak.py --engine rust --hours 0.08 --drain 60 --paired --reference v0.6.26`) answered 4 of 7 in both engines,
+identically: usage_limit (3 s) and settings (30 s) "no answer (record turn_completed, 1 sends)", the app_cycle (100 s) no
+answer, the transient (44 s) answered 281 s after it. No product code was changed here.
+
+**Cause: the compact script, not the product and not load.** It closed the app (app_cycle) at 100 s for 108 s, exactly when
+its three earlier recoveries fell due, and the product's own cadence then made each wait past its deadline:
+
+* a tick every 30 s (the state's `poll_seconds`, `src/codex_auto_resume/store/schema.py` `INSERT INTO settings ... 30`,
+  `runtime/loop.py` `DEFAULT_POLL`; `rust/crates/car-watcher/src/watchloop.rs` `DEFAULT_POLL`);
+* a usage-limit record is due 60 s after its reset (`engine/options.py` `reset_grace_seconds`; `car-engine/src/options.rs`);
+* a due record that finds no app (`engine/dispatch.py` `_no_app_reason()` -> `waiting_for_app`; `dispatch.rs` `no_app_reason`)
+  or loses it mid-dispatch (`loaded_recheck_failed`, delay 60) looks again 60 s later (`state_poll_seconds`), not when the
+  app opens;
+* a recovery turn that ended goes to `turn_completed` at the first tick that sees it and to `recovered` at a later one
+  `settle_seconds` (10) after it ended (`engine/outcome.py` `observe`; `car-engine/src/outcome.rs` `observe`): two ticks.
+
+Evidence (scratchpad `car-v0627-soak24-runs/`, the state file and Codex's turns read every 0.5 s by `car-v0627-soak24-poll2.py`):
+v0.6.26 alone (`py626`): the 3 s usage limit was sent at 94 s, just before the close, and recovered at 161 s; the transient's
+dispatch at 99 s met the closing app (`loaded_recheck_failed`), then `desktop_app_unavailable` until the app opened at 209 s,
+sent at 232 s, recovered at 308 s (264 s after its event); the settings record, due at 109 s, waited the same way, sent at 270 s, its
+turn completed at 277 s, `turn_completed` at the 308 s tick, `recovered` at 338 s: 308 s after its event, 8 s past 300. With
+the PC busier (two worlds, other seats) the main session's run lost the 3 s one too. `blocked_by_app` (below) names exactly
+those three recoveries in the first compact script.
+
+**Changed (tests/rustdiff/soak.py).** The product's cadence is named (`POLL_SECONDS`, `RESET_GRACE_SECONDS`,
+`STATE_POLL_SECONDS`, `SETTLE_SECONDS`, and `SEND_SECONDS` 10, measured: a send costs its tick 8-10 s here in both engines),
+with `send_window`, `worst_answer` and `blocked_by_app`. The compact script now closes the app first and lets every other
+recovery fall due after it opened: `(3 app_cycle, 10 new_conversation, 16 unauthorized, 24 wake, 50 usage_limit, 56 settings,
+120 transient)`; a short run keeps an event when its worst answer fits (was `at + 130`). Same kinds, same answer rules, same
+deadlines. The app cycle's closed time is `APP_CLOSED_SECONDS` (6 + 12 + 60 + 30, as before). The day's script was already
+clear (`blocked_by_app` empty for 1 h and 24 h). And `--paired` always runs a tag's Python, v0.6.26 unless `--reference`
+names another: this tree's `src` is v0.6.27's since beta.5's #75, whose `_reported_apps` asks Windows' package manager
+for the Codex app's folders and so sees this PC's own Codex app whenever it runs (a run of this tree's Python here: "Codex
+layout: 2 main", every recovery `app_server_unmatched`, 3 of 7, 0 sends). The Rust watcher lists none of this PC's Codex
+(`CAR_NO_REAL_ENGINE`, car-platform `realengine`), and v0.6.26 has no #75.
+
+Tests (`test_rustdiff_soak`): `ScriptTests.test_no_recovery_falls_due_while_an_app_cycle_keeps_the_app_closed` (the first
+compact script names its three blocked recoveries; fails on the old script) and
+`test_every_recovery_is_answered_by_the_product_s_cadence_within_its_deadline`; the paired-reference test asserts
+`--reference v0.6.26`.
+
+**Runs after the change** (`car_core.dll` built 2026-12-11 12:43 from `3c96e061e`; scratchpad `car-v0627-soak24-runs/`):
+
+* `test_rustdiff_soak test_rust_baseline_tools` (wait_quiet.sh): Ran 98 in 319 s, OK (skipped 2: no car-harness build);
+  the five-minute self-check ran (Rust alone, 7 of 7).
+* The paired five-minute self-check, twice (`pair1` on the busy PC, `pair2` on 12-12 at 00:05, quieter): **7 of 7 in both
+  engines** each time, no crash; answers 0.8-268 s (the app cycle 243-268 s, the usage limit 194-221 s); memory "not
+  judged" (the shared warm-up ends at 247 / 271 s, past the windows of a 288 s run), as designed.
+* **The one-hour paired run, twice: every event answered (22 of 22) in both engines, no crash, and memory at parity FAILED
+  for Rust both times.** `hour` (12-11 13:21, PC in use): Rust's median private commit rose 2.69 MiB (15.9 -> 18.6) against
+  v0.6.26's 0.85 (allowed 1.85); `hour2` (12-12 00:12, quieter): 1.84 MiB (16.1 -> 17.9) against 0.08 (allowed 1.08).
+  Handles and threads within their limits. The Rust samples climb through the hour (`hour2`: 15.7 at 360 s, 16.3 at
+  1440 s, 17.3 at 2520 s, 18.0 at 3420 s; one 20.7 at 3060 s), while v0.6.26 stays at 30.2-30.3. The 2026-11-28 trial's
+  Rust rose 0.5 MiB in the same hour. Not this seat's (the memory rule and the product are untouched): for a memory seat
+  before the 24-hour soak, whose gate 6 verdict would fail the same way.
+
 ## Seat popw6 (2026-12-10)
 
 * beta.3 live W6, note 11: the popup's shadow window (the card's owner: layered, click-through, topmost, no-activate)

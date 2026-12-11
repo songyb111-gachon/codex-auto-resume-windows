@@ -63,9 +63,46 @@ class ScriptTests(unittest.TestCase):
         script = soak.build_script(0.08)
         self.assertEqual([(e.at, e.kind) for e in script], [(float(at), kind) for at, kind in soak.COMPACT])
         self.assertEqual({e.kind for e in script}, soak.RECOVERIES | {"new_conversation", "unauthorized", "wake"})
-        self.assertTrue(all(e.at + 130 <= 0.08 * 3600 for e in script))
+        self.assertTrue(all(soak.worst_answer(e.kind, e.at) <= 0.08 * 3600 for e in script if e.kind in soak.RECOVERIES))
         # shorter still: only the events that can be answered
         self.assertLess(len(soak.build_script(0.05)), len(script))
+
+    def test_no_recovery_falls_due_while_an_app_cycle_keeps_the_app_closed(self):
+        """Seat soakfix (2026-12-11): the first compact script closed the app at 100 s, while its usage limit (3 s), settings
+        (30 s) and transient (44 s) fell due; each then waited for the app and the product's state poll past its opening,
+        and was answered 280-310 s after its event in v0.6.26 and in Rust alike. In every script the app cycles answer for
+        themselves alone."""
+        for hours in (0.08, 1.0, 24.0):
+            with self.subTest(hours=hours):
+                self.assertEqual(soak.blocked_by_app(soak.build_script(hours)), [])
+        first = [soak.Event(n, float(at), kind) for n, (at, kind) in enumerate(
+            [(3, "usage_limit"), (10, "new_conversation"), (16, "unauthorized"), (24, "wake"), (30, "settings"),
+             (44, "transient"), (100, "app_cycle")])]
+        self.assertEqual(soak.blocked_by_app(first), [(0, "usage_limit"), (4, "settings"), (5, "transient")])
+
+    def test_every_recovery_is_answered_by_the_product_s_cadence_within_its_deadline(self):
+        """The cadence is the product's (runtime/loop.py DEFAULT_POLL 30, options reset_grace_seconds 60,
+        state_poll_seconds 60, settle_seconds 10; the same in the port): the latest answer it allows, with the time a tick
+        takes left out, is inside each event's deadline in every script, and the compact script's inside its run."""
+        self.assertEqual((soak.POLL_SECONDS, soak.RESET_GRACE_SECONDS, soak.STATE_POLL_SECONDS, soak.SETTLE_SECONDS),
+                         (30.0, 60.0, 60.0, 10.0))
+        self.assertLess(soak.SETTLE_SECONDS, soak.POLL_SECONDS)
+        self.assertEqual(soak.APP_CLOSED_SECONDS, 6.0 + soak.RESET_AHEAD + 60.0 + 30.0)
+        for hours in (0.08, 1.0, 24.0):
+            for event in soak.build_script(hours):
+                if event.kind not in soak.RECOVERIES:
+                    continue
+                deadline = soak.ANSWER_SECONDS + (150 if event.kind == "app_cycle" else 0)
+                self.assertLessEqual(soak.worst_answer(event.kind, event.at) - event.at, deadline, (hours, event.kind))
+        # the compact script's latest answer, with every one of its sends made in one tick (as measured), inside the
+        # run and the self-check's drain (60 s)
+        compact = soak.build_script(0.08)
+        recoveries = [event for event in compact if event.kind in soak.RECOVERIES]
+        latest = max(soak.worst_answer(event.kind, event.at) for event in recoveries)
+        self.assertLessEqual(latest + soak.SEND_SECONDS * len(recoveries), 0.08 * 3600 + 60)
+        # a usage limit fired at 0: due at 72 s, sent by 102 s, its turn 7 s, two ticks: 169 s
+        self.assertEqual(soak.worst_answer("usage_limit", 0.0), 169.0)
+        self.assertEqual(soak.send_window("app_cycle", 0.0), (108.0, 198.0))
 
 
 class MemoryRuleTests(unittest.TestCase):
@@ -190,6 +227,9 @@ class MemoryRuleTests(unittest.TestCase):
         self.assertNotIn("--paired", command)
         self.assertNotIn("--probe", command)
         self.assertEqual(kwargs["creationflags"], NO_WINDOW)
+        # the reference is a tag's Python, v0.6.26 unless named: this tree's src is v0.6.27's, which pairs with this PC's
+        # own Codex app where one runs (seat soakfix)
+        self.assertEqual(command[command.index("--reference") + 1], "v0.6.26")
 
 
 class WarmupTests(unittest.TestCase):
