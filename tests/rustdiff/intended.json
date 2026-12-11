@@ -869091,6 +869091,253 @@
   "summary": "Stop watcher asks the watcher to stop again after each wait while its mutex is held and no signal has reached its stop event (v0.6.26 asked once), so a watcher stopped in its first moments, before it made its stop event, stops instead of the answer being still-finishing; where the event never opens the answer is the same, after 41 signals instead of one."
  },
  {
+  "id": "REVRACE-cli-downgrade-looks-after-an-unanswered-stop",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The final split in two, and beta.6 as the last beta (the maintainer, 2026-12-11 ~01:45 KST)"
+  },
+  "family": "diffs_cli",
+  "test": "CommandsDiff.test_activate_diagnostics_downgrade",
+  "cases": {
+   "--home H downgrade-state --to 3 --stop-watcher [acts] {\"watcher_mutex\": \"mutex_busy\"} (calls)": {
+    "reference": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_mutex",
+      60.0
+     ]
+    ],
+    "rust": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_running"
+     ],
+     [
+      "watcher_mutex",
+      60.0
+     ]
+    ]
+   },
+   "--home H downgrade-state --to 3 --stop-watcher [acts] {\"watcher_mutex\": \"other\"} (calls)": {
+    "reference": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_mutex",
+      60.0
+     ]
+    ],
+    "rust": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_running"
+     ],
+     [
+      "watcher_mutex",
+      60.0
+     ]
+    ]
+   }
+  },
+  "summary": "Where the first stop finds no watcher's event, `downgrade-state --stop-watcher` now looks at the watcher's mutex once before it waits for it (one more probe); the answers and the 60-second wait are the same, and a watcher stopped in its first moments is now asked again until the stop reaches it."
+ },
+ {
+  "id": "REVRACE-cli-uninstall-asks-again-while-held",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The final split in two, and beta.6 as the last beta (the maintainer, 2026-12-11 ~01:45 KST)"
+  },
+  "family": "diffs_cli",
+  "test": "CommandsDiff.test_install_and_uninstall",
+  "cases": {
+   "--home H uninstall [acts] {\"watcher_running\": true} (calls)": {
+    "reference": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_running"
+     ]
+    ],
+    "rust": {
+     "$sha256": "0572905469f3ff61fa3ed16f33b076052e206e9be9077892011846323ef880dd"
+    }
+   }
+  },
+  "summary": "Where the first stop finds no watcher's event and the mutex is held, `uninstall` asks the watcher to stop again after each wait; where the event never opens the answer is the same - a watcher is still running, nothing removed - after the whole 15-second wait and 61 signals instead of one, and a watcher stopped in its first moments is now stopped and the uninstall goes on."
+ },
+ {
+  "id": "REVRACE-cli-stop-looks-after-an-unanswered-stop",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The final split in two, and beta.6 as the last beta (the maintainer, 2026-12-11 ~01:45 KST)"
+  },
+  "family": "diffs_cli",
+  "test": "CommandsDiff.test_records",
+  "cases": {
+   "--home H stop [acts] {\"watcher_running\": false} (calls)": {
+    "reference": [
+     [
+      "signal",
+      "stop"
+     ]
+    ],
+    "rust": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_running"
+     ]
+    ]
+   }
+  },
+  "summary": "Where the first stop finds no watcher's event, `stop` now looks at the watcher's mutex once before it answers (one more probe); with no watcher the answer is the same, \"no running watcher found\", and a watcher stopped in its first moments, before it made its stop event, is now stopped instead of that answer."
+ },
+ {
+  "id": "REVRACE-cli-downgrade-abbreviated-looks-after-an-unanswered-stop",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The final split in two, and beta.6 as the last beta (the maintainer, 2026-12-11 ~01:45 KST)"
+  },
+  "family": "diffs_cli",
+  "test": "ParserDiff.test_lines_and_errors",
+  "cases": {
+   "downgrade-state --to 3 --stop [acts] {\"watcher_running\": false} (calls)": {
+    "reference": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_mutex",
+      60.0
+     ]
+    ],
+    "rust": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_running"
+     ],
+     [
+      "watcher_mutex",
+      60.0
+     ]
+    ]
+   }
+  },
+  "summary": "`downgrade-state --to 3 --stop` (an abbreviation of --stop-watcher) now looks at the watcher's mutex once after a first stop that found no event (one more probe); the answer is the same."
+ },
+ {
+  "id": "REVRACE-cli-setup-stops-ask-again-while-held",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The final split in two, and beta.6 as the last beta (the maintainer, 2026-12-11 ~01:45 KST)"
+  },
+  "family": "diffs_cli",
+  "test": "SetupDiff.test_every_command",
+  "cases": {
+   "stop [acts] {\"watcher_running\": false} (calls)": {
+    "reference": [
+     [
+      "signal",
+      "stop"
+     ]
+    ],
+    "rust": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_running"
+     ]
+    ]
+   },
+   "downgrade-state --to 3 --stop-watcher [acts] {} (calls)": {
+    "reference": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_mutex",
+      60.0
+     ]
+    ],
+    "rust": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_running"
+     ],
+     [
+      "watcher_mutex",
+      60.0
+     ]
+    ]
+   },
+   "downgrade-state --to 4 --stop-watcher [acts] {\"watcher_mutex\": \"mutex_busy\"} (calls)": {
+    "reference": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_mutex",
+      60.0
+     ]
+    ],
+    "rust": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_running"
+     ],
+     [
+      "watcher_mutex",
+      60.0
+     ]
+    ]
+   },
+   "uninstall [acts] {\"watcher_running\": true} (calls)": {
+    "reference": [
+     [
+      "signal",
+      "stop"
+     ],
+     [
+      "watcher_running"
+     ]
+    ],
+    "rust": {
+     "$sha256": "0572905469f3ff61fa3ed16f33b076052e206e9be9077892011846323ef880dd"
+    }
+   }
+  },
+  "summary": "Where the first stop finds no watcher's event, `stop` and `downgrade-state --stop-watcher` now look at the watcher's mutex once (one more probe), and `uninstall` asks again after each wait while the mutex is held; with no watcher the answers are the same, and where the mutex stays held with no event the uninstall still answers that a watcher is still running and removes nothing, after its whole 15-second wait and 61 signals instead of at once."
+ },
+ {
   "id": "setup-words-auditleft-the-strings-answer-in-every-language",
   "source": {
    "file": "DECISIONS.md",

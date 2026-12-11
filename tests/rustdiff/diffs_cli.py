@@ -31,6 +31,20 @@ import wiregolden as wg
 T1, T2, T3 = wg.T1, wg.T2, wg.T3
 RESET, BACKOFF, RECOVERED, EXHAUSTED = wg.WAITING_RESET, wg.WAITING_BACKOFF, wg.RECOVERED, wg.EXHAUSTED
 COUNTS = {"runs": 0, "calls": 0}
+# Seat stopfix (REVRACE inherited 3 in the command line): `stop`, `uninstall` and `downgrade-state --stop-watcher` (or an
+# abbreviation of it) ask the watcher to stop again while its mutex is held and no signal has landed (car-control
+# `StopAsking`), so their Host calls go through the intended differences' rails.
+STOP_ASKING = ("stop", "uninstall")
+
+
+def stop_asking(argv) -> bool:
+    return any(each in STOP_ASKING or str(each).startswith("--stop") for each in argv)
+
+
+def made_shown(made: dict) -> str:
+    """A world a case made for itself, as the case's name: without the clock, every absolute path as `<path>`."""
+    return json.dumps({key: "<path>" if isinstance(value, str) and value[1:3] in (":\\", ":/") else value
+                       for key, value in made.items() if key != "now"}, sort_keys=True, default=str)
 
 
 def make(*relatives):
@@ -92,7 +106,10 @@ class CliBase(ActingBase):
                              "%s: stderr differs" % label)
         for what, mine, theirs in (("the files written", files2, files), ("the state written", state2, state),
                                    ("the Host and Outside calls", calls2, calls)):
-            if mine != theirs:
+            if what == "the Host and Outside calls" and stop_asking(asked):
+                intended.held(self, "%s [%s] %s (calls)" % (named, kind, made_shown(made) if callable(world) else shown),
+                              theirs, mine, "%s: %s" % (label, what))
+            elif mine != theirs:
                 self.fail("%s: %s differ at %s (reference stderr %r)" % (label, what, first_difference(theirs, mine),
                                                                        err[-600:]))
         COUNTS["runs"] += 1
