@@ -94,6 +94,12 @@ class ScriptTests(unittest.TestCase):
                     continue
                 deadline = soak.ANSWER_SECONDS + (150 if event.kind == "app_cycle" else 0)
                 self.assertLessEqual(soak.worst_answer(event.kind, event.at) - event.at, deadline, (hours, event.kind))
+        # the compact script's latest answer, with every one of its sends made in one tick (as measured), inside the
+        # run and the self-check's drain (60 s)
+        compact = soak.build_script(0.08)
+        recoveries = [event for event in compact if event.kind in soak.RECOVERIES]
+        latest = max(soak.worst_answer(event.kind, event.at) for event in recoveries)
+        self.assertLessEqual(latest + soak.SEND_SECONDS * len(recoveries), 0.08 * 3600 + 60)
         # a usage limit fired at 0: due at 72 s, sent by 102 s, its turn 7 s, two ticks: 169 s
         self.assertEqual(soak.worst_answer("usage_limit", 0.0), 169.0)
         self.assertEqual(soak.send_window("app_cycle", 0.0), (108.0, 198.0))

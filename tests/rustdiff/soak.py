@@ -112,8 +112,9 @@ DAY = ["usage_limit", "new_conversation", "transient", "usage_limit", "unauthori
        "usage_limit", "new_conversation", "settings", "usage_limit", "wake", "usage_limit",
        "transient", "app_cycle", "usage_limit", "other_error", "usage_limit", "new_conversation"]
 # The product's own cadence, by which the script is timed - the same numbers in v0.6.26 and in the port:
-# * a tick every POLL_SECONDS (src/codex_auto_resume/runtime/loop.py DEFAULT_POLL = 30; rust/crates/car-watcher/src/
-#   watchloop.rs DEFAULT_POLL): failures are detected, due records sent and recovery turns observed only at a tick;
+# * a tick every POLL_SECONDS (the state's poll_seconds, 30: src/codex_auto_resume/store/schema.py and runtime/loop.py
+#   DEFAULT_POLL; rust/crates/car-watcher/src/watchloop.rs DEFAULT_POLL): failures are detected, due records sent and
+#   recovery turns observed only at a tick;
 # * a usage-limit record falls due RESET_GRACE_SECONDS after its reset (engine/options.py reset_grace_seconds = 60;
 #   car-engine options.rs reset_grace_seconds);
 # * a due record that finds no app waits STATE_POLL_SECONDS before it looks again (engine/options.py state_poll_seconds =
@@ -125,6 +126,10 @@ POLL_SECONDS = 30.0
 RESET_GRACE_SECONDS = 60.0
 STATE_POLL_SECONDS = 60.0
 SETTLE_SECONDS = 10.0
+# What one send costs the tick it is made in, measured (2026-12-11, this PC in use): the "loaded" look, the claim and the
+# queue's receipt took 8-10 s a send in both engines, and a tick sends every record that is due before its next look -
+# the compact script's four sends fell in one tick (146-184 s) and were answered together at 243-247 s.
+SEND_SECONDS = 10.0
 # The settings event's failure comes this long after the style is written; the app cycle's this long after the app closed.
 SETTINGS_FAILURE_AFTER = 8.0
 APP_FAILURE_AFTER = 6.0
@@ -205,7 +210,8 @@ def send_window(kind: str, at: float) -> tuple:
 def worst_answer(kind: str, at: float) -> float:
     """When the recovery event `kind` fired at `at` is answered at the latest by the product's cadence: its latest send,
     the app's start and the turn (START_AFTER, TURN_SECONDS), then the tick that sees the turn end and the tick
-    SETTLE_SECONDS after it (two polls, SETTLE_SECONDS < POLL_SECONDS). Pure."""
+    SETTLE_SECONDS after it (two polls, SETTLE_SECONDS < POLL_SECONDS). The time the ticks themselves take is left out:
+    SEND_SECONDS for each send made in one (a caller adds it). Pure."""
     return send_window(kind, at)[1] + START_AFTER + TURN_SECONDS + 2 * POLL_SECONDS
 
 
