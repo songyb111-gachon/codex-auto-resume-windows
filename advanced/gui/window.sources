@@ -51,5 +51,6 @@ advanced/gui/AdvancedAccounts.cs
 advanced/gui/AdvancedFleet.cs
 advanced/gui/AdvancedRemote.cs
 advanced/gui/AdvancedGoalTries.cs
+advanced/gui/AdvancedLocalProof.cs
 advanced/gui/AdvancedPageAudit.cs
 advanced/gui/AdvancedRender.cs

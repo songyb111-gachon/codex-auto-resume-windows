@@ -486,18 +486,11 @@ impl Live {
 
     /// `capability`'s own sessions for the installation of `paths`.
     pub fn for_capability(paths: &car_config::Paths, capability: &'static str) -> Live {
-        let root = std::env::current_exe()
-            .ok()
-            .and_then(|exe| {
-                exe.parent()
-                    .map(|folder| folder.to_string_lossy().into_owned())
-            })
-            .unwrap_or_default();
         Live {
             installation: paths.home.clone(),
             settings_file: std::path::PathBuf::from(&paths.settings_file),
             capability,
-            product_version: car_config::codex::version(&root, &mut |_| {}),
+            product_version: crate::product::version(),
         }
     }
 

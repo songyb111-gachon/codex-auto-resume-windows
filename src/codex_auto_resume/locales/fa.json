@@ -687,6 +687,7 @@
   "installer.options.plugin": "افزونه، شامل پنل و مهارتش، در هر نصب به Codex اضافه می‌شود.",
   "installer.options.advanced": "قابلیت‌های پیشرفته",
   "installer.options.advanced_help": "یک صفحه در داشبورد و یک مهارت؛ همه در ابتدا خاموش‌اند",
+  "installer.options.advanced_help_kept": "یک صفحه در داشبورد و یک مهارت؛ همه همان‌طور که گذاشته بودید برمی‌گردند",
   "installer.options.dashboard": "داشبورد",
   "installer.options.dashboard_help": "وضعیت، بازیابی‌های در انتظار، تاریخچه و تنظیمات",
   "installer.options.installed": "آنچه نصب می‌شود",

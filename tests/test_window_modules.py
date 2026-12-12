@@ -1,8 +1,13 @@
 """The window modules run on one Python per edition (the maintainer, 2026-12-08: "하나로 줄이자").
 
-tests/data/window_modules.json lists the test files every test of which needs the settings window compiled; test.yml runs
-them on Python 3.13 alone - the quick run's Python - in each edition's lane, and 3.14 and 3.15 deal only the rest of the
-lane into their parts (scripts/test_parts.py --window-modules without). What is held here:
+tests/data/window_modules.json lists the test files every test of which needs the settings window compiled. Until the
+Rust gate came to dev (gate 2, merged into v0.6.27-beta.6 on the maintainer's word of 2026-12-12, seat gate2int) test.yml
+ran them on Python 3.13 alone - the quick run's Python - in each edition's lane, and 3.14 and 3.15 dealt only the rest of
+the lane into their parts (scripts/test_parts.py --window-modules without). From then every job that runs the suite runs
+it on one Python, the release's (python_support.json's release_build): test.yml calls rust.yml's lanes and runs the
+release lane's rest, and python-lanes.yml runs the Python core's lanes whole once a week - so the window modules run on
+one Python in each edition, as the decision asked, and no workflow runs a lane without them. `--window-modules without`
+stays for a run by hand. What is held here:
 
 * ListTests - the list is exactly what tests/windowscan.py finds in each edition's environment: every file whose every
   test needs a window build, and no other. A file with one test that does not need it is not a window module.
@@ -12,9 +17,9 @@ lane into their parts (scripts/test_parts.py --window-modules without). What is 
   module no window module.
 * RunnerTests - test_parts' two shapes: the lane less the list, a part of it, the whole of it naming its files, --list,
   the seconds and outcomes it writes, and a list it cannot read.
-* WorkflowTests - test.yml: the window modules on the first Python of the axis alone, the quick run's, in both editions
-  and every part; every other Python without them; a quick run's 3.13 jobs the whole run's; and the refresh weighs both
-  shapes (durations.yml).
+* WorkflowTests - the suite's jobs on the release's Python alone; python-lanes.yml runs each edition's whole lane, the
+  window modules in it; no workflow passes `--window-modules without`, and the refresh weighs no deal without them
+  (durations.yml) - and the expression reader test_split_runs keeps reads as GitHub does.
 
 That the parts of each shape are exactly the discovered suite, and the suite less the list's tests, for every count a
 workflow uses, is scripts/test_parts.py --check's, run by tests/test_split_runs.py DiscoveredSuiteTests.
@@ -25,6 +30,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -57,7 +63,8 @@ def listed() -> list[str]:
 
 
 POLICY = json.loads((ROOT / "scripts" / "python_support.json").read_text(encoding="utf-8"))
-WINDOW_PYTHON = POLICY["blocking"][0]
+# The Python the window modules run on: every job that runs the suite runs the release's (seat gate2int).
+WINDOW_PYTHON = POLICY["release_build"]
 
 
 @unittest.skipUnless("%d.%d" % sys.version_info[:2] == WINDOW_PYTHON,
@@ -65,8 +72,8 @@ WINDOW_PYTHON = POLICY["blocking"][0]
 class ListTests(unittest.TestCase):
     """The list against the scan: two fresh interpreters at once, one in each edition's environment, each importing only
     the files that can reach a window build at all (windowscan.candidates); about two minutes. It runs on the Python that
-    runs the window modules (in both editions' lanes on every push), not again on 3.14's and 3.15's: the list is data, the
-    same whichever Python reads it, and the scan is a sixth of a lane's imports."""
+    runs the window modules (the release's, in every job that runs the suite), not on another: the list is data, the same
+    whichever Python reads it, and the scan is a sixth of a lane's imports."""
 
     @classmethod
     def setUpClass(cls):
@@ -325,44 +332,36 @@ class RunnerTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
-    """test.yml runs the window modules on the quick run's Python alone, in both editions, and the rest everywhere."""
+    """The window modules run on one Python in each edition: the release's, the one every job that runs the suite runs.
+    Until gate 2 came to dev (seat gate2int, 2026-12-12) test.yml ran them on 3.13 alone and 3.14 and 3.15 without them;
+    from then test.yml runs no Python lane of its own, python-lanes.yml runs both lanes whole each week on the release's
+    Python, and no workflow runs a lane without its window modules."""
 
     def setUp(self):
-        self.test = split.job(split.workflow("test.yml"), "test")
-        self.matrix = self.test[self.test.index("\n    strategy:"):self.test.index("\n    steps:")]
-        self.suite = split.step(self.test, "Run the automated test suite")
+        self.lanes = split.job(split.workflow("python-lanes.yml"), "lanes")
+        self.suite = split.step(self.lanes, "Run the lane on the Python core, this part")
         self.policy = POLICY
 
-    def test_the_window_modules_run_on_the_quick_runs_python_alone(self):
-        jobs = split.matrix_jobs(self.matrix)
-        shapes = {(job["python-version"], job["edition"], job["part"]): split.window_shape(self.suite, job) for job in jobs}
-        self.assertEqual(set(shapes.values()), {"with", "without"})
-        whole = sorted({python for (python, _, _), shape in shapes.items() if shape == "with"})
-        quick = sorted({job["python-version"] for job in split.matrix_jobs(self.matrix, quick=True)})
-        self.assertEqual(whole, ["3.13"])
-        self.assertEqual(whole, [WINDOW_PYTHON], "ListTests runs where the window modules run")
-        self.assertEqual(quick, whole, "the window modules' Python is the quick run's")
-        self.assertEqual(whole, [self.policy["blocking"][0]], "the oldest Python held to, the first of the axis")
-        # Every edition's whole lane, every part of it, on that Python; every other Python without the window modules.
-        for edition in split.matrix_axis(self.matrix, "edition"):
-            with self.subTest(edition):
-                count = split.declared_parts(self.test, edition, "3.13")
-                self.assertEqual(sorted(int(part) for (python, name, part), shape in shapes.items()
-                                        if python == "3.13" and name == edition and shape == "with"),
-                                 list(range(1, count + 1)))
-                for python in self.policy["blocking"][1:]:
-                    self.assertTrue(all(shape == "without" for (found, name, _), shape in shapes.items()
-                                        if found == python and name == edition))
-                    split.declared_parts(self.test, edition, python)    # its own parts are 1..its PARTS
+    def test_the_window_modules_run_on_the_releases_python_alone(self):
+        self.assertEqual(WINDOW_PYTHON, self.policy["release_build"])
+        self.assertTrue(self.policy["bundled_runtime"].startswith(WINDOW_PYTHON + "."))
+        # python-lanes.yml: one Python, the release's to the patch, and each edition's lane in every part of it.
+        self.assertEqual(re.findall(r'(?m)^\s+python-version: "?([^"\s]+)"?\s*$', self.lanes),
+                         [self.policy["bundled_runtime"]])
+        self.assertEqual(split.matrix_axis(self.lanes, "edition"), ["standard", "advanced"])
+        self.assertNotIn("python-version: [", self.lanes)
+        # test.yml's suite jobs: rust.yml's (tests/test_python_support.py holds their Python) and the rest, on the same.
+        rest = split.job(split.workflow("test.yml"), "rest")
+        self.assertIn('python-version: "%s"' % self.policy["bundled_runtime"], rest)
 
-    def test_a_quick_run_is_the_whole_runs_jobs_on_its_python(self):
-        """A quick run is no reason to run a part the whole matrix leaves out, nor to leave one out it runs."""
-        whole = [job for job in split.matrix_jobs(self.matrix) if job["python-version"] == "3.13"]
-        self.assertEqual(split.matrix_jobs(self.matrix, quick=True), whole)
-
-    def test_the_part_runner_is_told_the_shape(self):
-        self.assertIn("--window-modules $env:WINDOW_MODULES", self.suite)
-        self.assertIn("WINDOW_MODULES: ${{ matrix.python-version == '3.13' && 'with' || 'without' }}", self.suite)
+    def test_no_workflow_runs_a_lane_without_its_window_modules(self):
+        self.assertIn('python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS" -v',
+                      self.suite)
+        for path in sorted(WORKFLOWS.glob("*.y*ml")):
+            with self.subTest(path.name):
+                text = path.read_text(encoding="utf-8")
+                self.assertNotIn("--window-modules", text)
+                self.assertNotIn("WINDOW_MODULES", text)
 
     def test_the_expressions_read_as_github_reads_them(self):
         values = {"python-version": "3.14", "edition": "advanced"}
@@ -373,12 +372,12 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             split.evaluate("matrix.edition = 'standard'", values)
 
-    def test_the_refresh_weighs_the_parts_of_both_shapes(self):
+    def test_the_refresh_weighs_no_deal_without_them(self):
+        """--parts-without-window weighed the 3.14 and 3.15 parts; with no lane run without its window modules there is
+        no such deal to weigh or hold even, and the refresh passes none."""
         durations = (WORKFLOWS / "durations.yml").read_text(encoding="utf-8")
-        counts = split.without_window_parts(self.test)
-        self.assertIn("--parts-without-window %s" % ",".join("%s=%d" % (lane, counts[lane])
-                                                             for lane in ("standard", "advanced")), durations)
-        self.assertIn("^lane [a-z]+( without the window modules)?: longest of", durations)
+        self.assertNotIn("--parts-without-window", durations)
+        self.assertIn("--parts standard=4,advanced=6,release=2", durations)
 
 
 if __name__ == "__main__":

@@ -82,6 +82,10 @@ PLACED = {
     "arming_nu9_tests": POLICY, "compatdata_nu7_tests": TOOLING,
     # seat nur (merged with nufix): arming.rs's NUR reproductions, a test-only file beside arming as the NU9 tests are
     "arming_nur_tests": POLICY,
+    # seat localproof (9c266e8f0, I15 split): arming.rs's reads of engine::localproof for a surface (Diagnostics'
+    # local_proof rows), a child of it (`#[path] mod localproof_view`) - beside arming, on the item the Python
+    # placement gives arming.py
+    "arming_localproof": POLICY,
     # seat nu11p (eec9034c9): the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
     # files; it asks the vocabulary, the policy's registry and the autocheck's schema judging, and writes evidence's file
     "measure_route": TOOLING,
@@ -91,6 +95,9 @@ PLACED = {
     "measure_route_send": TOOLING,
     # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
     "product": ENGINE, "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
+    # seat smallbeh (b8b766f35): product's source-tree tests, a test-only file of their own (`#[cfg(test)] #[path] mod
+    # source_tree_tests`) that keeps product/mod.rs under its pin - beside product, on its item
+    "product::source_tree_tests": ENGINE,
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,
     # seat b3int (I15 split): product::measuring's MSWAP hand, a child of it
     "product::measuring::mswap": TOOLING,

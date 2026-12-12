@@ -39,6 +39,9 @@ namespace CodexAutoResume
         private const uint LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR = 0x00000100;
         private const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800;
         private const int LaunchLogLines = 200;
+        /// How long the host's end waits for the surfaces' log lines still queued (HostLog.Flush): long enough for the
+        /// core to take each one, or for launcher.log to note it once the core has ended; a Post that hangs ends no later.
+        internal const int LogDrainMilliseconds = 5000;
 
         [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
         private static extern bool SetDefaultDllDirectories(uint directoryFlags);
@@ -90,13 +93,17 @@ namespace CodexAutoResume
             pump.MovedAside = () => Note(home, "watcher host: " + image +
                                                " was moved aside or replaced; stopping as on the stop event");
             window.Pump = pump;
-            window.Surfaces = MakeSurfaces(home);
+            var log = new HostLog(home, new HostActionsPost());
+            window.Surfaces = MakeSurfaces(log);
             window.Ended = code => exitCode = code;
 #if SOAK_PROBE
             HostSoakProbe.Start();
 #endif
             pump.Start();
             HostWindow.Loop();
+            // The lines the surfaces said last (as the watcher ended) are still on their worker, a background thread the
+            // process's end would cut off: they are handed on before it ends (seat auditbugs).
+            log.Flush(LogDrainMilliseconds);
             return exitCode;
         }
 
@@ -104,8 +111,14 @@ namespace CodexAutoResume
         /// goes to the watcher's log through the core's `log` action, in the order the surfaces said them.
         internal static HostSurfaces MakeSurfaces(string home)
         {
+            return MakeSurfaces(new HostLog(home, new HostActionsPost()));
+        }
+
+        /// The surfaces with `log` their log line, for the caller to flush at its end (Main does).
+        internal static HostSurfaces MakeSurfaces(HostLog log)
+        {
             var surfaces = new HostSurfaces();
-            surfaces.Log = new HostLog(home, new HostActionsPost()).Write;
+            surfaces.Log = log.Write;
             return surfaces;
         }
 
@@ -338,7 +351,8 @@ namespace CodexAutoResume
 
     /// The surfaces' log lines, posted in order on one worker at a time (an action never runs on the UI thread): each one
     /// is the core's `log` action, which writes it into the watcher's log (Watcher::info). A line the core does not take
-    /// (not started, no home, or the call failed) is noted in launcher.log as HostMain.Note notes, so it is never lost.
+    /// (not started, no home, or the call failed) is noted in launcher.log as HostMain.Note notes, so it is never lost -
+    /// also at the host's end, which waits for the lines still queued (Flush) before the process ends.
     internal sealed class HostLog
     {
         private readonly string home;
@@ -375,11 +389,29 @@ namespace CodexAutoResume
                     if (waiting.Count == 0)
                     {
                         draining = false;
+                        System.Threading.Monitor.PulseAll(waiting);
                         return;
                     }
                     line = waiting.Dequeue();
                 }
                 if (!Taken(line)) HostMain.Note(home, "watcher host: " + line);
+            }
+        }
+
+        /// Waits, at most `milliseconds`, until every line written before this call has been handed on (taken by the core,
+        /// or noted in launcher.log): true when none is left. The worker is a background thread, so the host's end calls
+        /// this before its process ends (HostMain.Main).
+        internal bool Flush(int milliseconds)
+        {
+            DateTime until = DateTime.UtcNow.AddMilliseconds(milliseconds);
+            lock (waiting)
+            {
+                while (draining || waiting.Count > 0)
+                {
+                    int left = (int)(until - DateTime.UtcNow).TotalMilliseconds;
+                    if (left <= 0 || !System.Threading.Monitor.Wait(waiting, left)) return !draining && waiting.Count == 0;
+                }
+                return true;
             }
         }
 

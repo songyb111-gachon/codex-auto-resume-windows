@@ -700,6 +700,17 @@ def hex_of(data: bytes) -> str:
     return data.hex()
 
 
+# A holder the core started keeps the core's output open past the core's end, and writes once after HOLD ms of its own.
+# Each launcher waits for the core's end, then gives its output relay 2 s and its error relay 2 s, one after the other,
+# while the holder holds both: what was read 4 s after the end is what is relayed (the hook launcher's answer; the MCP
+# launcher has gone by then). A hold of 4 s - the case until seat rdfix - wrote within some tens of milliseconds of that
+# moment, so which side relayed "late" was the holder's start-up time against each launcher's timers, not the rule
+# (rustdiff run 48917070890: Rust relayed it, v0.6.26 did not; the run before, both alike). Each hold now stands a
+# second or more clear of it: 2 s past both joins (never relayed), and a second inside the first (relayed by both, the
+# holder's end ending it).
+HELD_PAST, HELD_WITHIN = 6000, 1000
+
+
 @unittest.skipUnless(CSC.is_file(), "needs the in-box C# compiler")
 class LaunchersDiff(diffs.Base):
     @classmethod
@@ -773,8 +784,10 @@ class LaunchersDiff(diffs.Base):
                                       ["outmany", hex_of(bytes(range(256)) * 4), 1024], ["exit", 0]], noise)
         self.pair("mcp", "never-reads", [["out", hex_of(b"early")], ["exit", 3]], noise)
         self.pair("mcp", "slow-end", [["read"], ["out", hex_of(b"done")], ["sleep", 1500], ["exit", 0]], b"x" * 10)
-        self.pair("mcp", "held-past-join", [["read"], ["out", hex_of(b"first")], ["hold", 4000, hex_of(b"late")],
+        self.pair("mcp", "held-past-join", [["read"], ["out", hex_of(b"first")], ["hold", HELD_PAST, hex_of(b"late")],
                                             ["exit", 0]], b"x")
+        self.pair("mcp", "held-within-join", [["read"], ["out", hex_of(b"first")],
+                                              ["hold", HELD_WITHIN, hex_of(b"late")], ["exit", 0]], b"x")
         self.pair("mcp", "not-installed", [], b"", installed=False)
 
     def test_the_hook_launcher_relays_as_the_tags(self):
@@ -786,8 +799,12 @@ class LaunchersDiff(diffs.Base):
         self.pair("hook", "never-reads", [["out", answer], ["exit", 0]], b"{}" * 300000)
         self.pair("hook", "noisy", [["errmany", hex_of(b"e" * 1024), 300], ["read"], ["out", answer], ["exit", 0]],
                   b"{}")
-        self.pair("hook", "held-past-join", [["read"], ["out", answer], ["hold", 4000, hex_of(b"late")], ["exit", 0]],
-                  b"{}")
+        past = self.pair("hook", "held-past-join", [["read"], ["out", answer], ["hold", HELD_PAST, hex_of(b"late")],
+                                                    ["exit", 0]], b"{}")
+        self.assertNotIn(b"late", past["out"], "written after both joins: neither launcher relays it")
+        within = self.pair("hook", "held-within-join", [["read"], ["out", answer],
+                                                        ["hold", HELD_WITHIN, hex_of(b"late")], ["exit", 0]], b"{}")
+        self.assertTrue(within["out"].endswith(b"late"), "written and let go inside the first join: both relay it")
         bound = self.pair("hook", "past-the-bound", [["out", answer], ["sleep", 12000], ["exit", 0]], b"{}")
         self.assertGreater(bound["took"], 7.5)
         self.pair("hook", "not-installed", [], b"{}", installed=False)

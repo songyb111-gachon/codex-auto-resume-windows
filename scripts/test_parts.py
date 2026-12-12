@@ -10,7 +10,7 @@ written: CI's lanes (.github/workflows/test.yml), the release's suite (release.y
     python scripts/test_parts.py --parallel 8             # the same suite in 8 parts at once
     python scripts/test_parts.py --part 2/8               # only the second of 8 parts
     python scripts/test_parts.py --lane advanced ...      # the advanced edition's lane
-    python scripts/test_parts.py --window-modules without ...  # the lane less its window modules (3.14, 3.15)
+    python scripts/test_parts.py --window-modules without ...  # the lane less its window modules (by hand)
     python scripts/test_parts.py --outcomes FILE ...      # every test id's outcome, as JSON
     python scripts/test_parts.py --compare A.json B.json  # two outcome files, test by test
     python scripts/test_parts.py --record-durations ...   # write this run's per-file times
@@ -19,6 +19,8 @@ written: CI's lanes (.github/workflows/test.yml), the release's suite (release.y
     python scripts/test_parts.py --refresh-seconds DIR    # the same, when the parts get much shorter or a figure is stale
     python scripts/test_parts.py --list --parts 8         # show how 8 parts are dealt
     python scripts/test_parts.py --check                  # prove the parts are the discovered suite
+    python scripts/test_parts.py --tooling                # test.yml's tooling job: TOOLING's files, newest Python
+    python scripts/test_parts.py --held DIR               # a side-by-side run: is every old lane's test id held?
 
 With neither --part nor --parallel it runs the whole suite as CI always ran it: `python -m unittest
 discover -s <suite>` itself (unittest.main, as `-m unittest` calls it), one fresh interpreter for each suite,
@@ -56,8 +58,10 @@ run, and a module run alone compiles as it always did.
 A lane runs in one of two shapes (the maintainer, 2026-12-08): whole, as above, or without its window modules - the files of
 tests/data/window_modules.json, every test of which needs the settings window compiled (tests/windowscan.py says which;
 tests/test_window_modules.py holds the list to it). The window is C#, the same bytes whichever Python compiles it, so
-test.yml runs each edition's window modules on Python 3.13 alone (`--window-modules with`, the default: the whole lane)
-and deals 3.14's and 3.15's parts from the rest (`--window-modules without`). `--check` proves both shapes: for every
+test.yml ran each edition's window modules on Python 3.13 alone (`--window-modules with`, the default: the whole lane)
+and dealt 3.14's and 3.15's parts from the rest (`--window-modules without`); since gate 2 came to dev (seat gate2int,
+2026-12-12) every job that runs the suite runs it on the release's Python alone, whole, and `without` is a run by hand's.
+`--check` proves both shapes: for every
 count, the whole lane's parts are exactly the discovered suite, and the parts without the window modules exactly the
 suite less their tests; so every test id still runs at least once per edition. A tree with no list (the release archive
 ships this file without tests/) has no window modules, and both shapes are the whole lane.
@@ -166,8 +170,8 @@ def suite_files(suite: str) -> list[str]:
 def window_modules(path: Path | None = None) -> frozenset:
     """The window modules, as `<suite>/<name>`: tests/data/window_modules.json's `modules`, or none when there is no such
     file (a tree without tests/). A list that cannot be read, or that names something other than a test file, is refused:
-    a window module dropped silently would run on no Python of 3.14's and 3.15's and still on 3.13's, but one taken
-    for a window module by a broken list would run on 3.13 alone."""
+    a window module dropped silently would be left out of a lane run without them and still run in the whole lane, but one
+    taken for a window module by a broken list would be left out of that run too."""
     path = path or WINDOW_MODULES
     if not path.is_file():
         return frozenset()
@@ -783,6 +787,311 @@ def compare(first: str, second: str) -> int:
     return 1 if differ else 0
 
 
+# --- the tooling job: the tools and the runner on the newest Python -----------------------------------
+#
+# From v0.6.27-beta.3 (Stage 1 of plans/v0627-rust/TESTS-RUST-DESIGN.md; the maintainer's T2 of 2026-12-06) the suite runs on
+# the Python the release bundles, to the patch, and on the Rust core; one job of test.yml keeps the newest Python, so a
+# Python that breaks this runner or the repository's tools is seen when it comes out (the maintainer's "CI newest",
+# 2026-10-31). Not a lane: a lane is dealt by a durations table, and these files are one job of about a minute and a
+# half. They also run in every lane, so nothing here is held only here.
+TOOLING = ("test_build_tooling_audit.py", "test_durations_refresh.py", "test_private_release.py",
+           "test_python_support.py", "test_rust_ci_deal.py", "test_rust_lanes.py", "test_rustdiff_*.py",
+           "test_split_runs.py", "test_tag_amendments.py", "test_workflow_*.py")
+
+
+def tooling_files() -> list[str]:
+    """The files of tests/ the tooling job runs, `tests/<name>`, in discover's order: those TOOLING names."""
+    return ["tests/%s" % name for name in suite_files("tests") if any(fnmatch.fnmatch(name, each) for each in TOOLING)]
+
+
+def run_tooling(verbose: bool, annotate: bool) -> dict:
+    """The tooling files in one worker, as the standard lane runs tests/ (its environment, its workers)."""
+    names = [name.split("/", 1)[1] for name in tooling_files()]
+    if not names:
+        raise Refused("no file of tests/ is one of TOOLING")
+    say("tooling: tests, %d of its files" % len(names))
+    code, output, record = run_worker("tests", names, dict(LANES["standard"])["tests"], verbose)
+    passed = code == 0 and record.get("ok") is True
+    if not passed and annotate:
+        say(annotation("tests", "the tooling job", output))
+    return {"outcomes": record.get("outcomes", {}), "seconds": record.get("seconds", {}),
+            "counts": record.get("counts", {}), "ok": passed, "files": tooling_files()}
+
+
+# --- the gate's proof that no test id is lost (--held) ------------------------------------------------
+#
+# Stage 1 takes test.yml's Python-core lanes off CI only once every test id they ran is held by a kept job: the maintainer's
+# rule (TESTS-RUST-DESIGN section 6, "all gains, no loss"). Commit A of the gate seat runs both in one run; this reads
+# that run's artifacts (`gh run download <run> -D DIR`, a folder per artifact) and answers, for every test id each old
+# lane ran - with its edition and the tree it ran on (dev's, or main's with the Korean taken off) - where a kept job ran
+# it with the same edition on the same tree, and how it came out there.
+#
+# Each artifact's folder says what it holds. An outcomes file in a folder of no name here refuses the proof, so no
+# file is left unread; a folder that holds no outcomes (seconds, the Rust build) is passed over.
+HELD_ARTIFACTS = (
+    # the Python-core lanes Stage 1 removes
+    (r"outcomes-(?:standard|advanced)-3\.\d+-\d+", "old", "dev", "python"),
+    (r"outcomes-release-main-tree-\d+", "old", "main", "python"),
+    # the kept jobs: rust.yml's, called by test.yml, and test.yml's rest and tooling
+    (r"rust-outcomes-(?:standard|advanced)-\d+", "new", "dev", "rust"),
+    (r"rust-proxy-\d+", "new", "dev", "rust"),
+    (r"rust-main-view-\d+", "new", "main", "rust"),
+    (r"rust-main-view-proxy-\d+", "new", "main", "rust"),
+    (r"outcomes-rest-dev-\d+", "new", "dev", "python"),
+    (r"outcomes-rest-main-\d+", "new", "main", "python"),
+    (r"outcomes-tooling", "new", "dev", "python"),
+)
+# What a test can come out as, and which of them are a test that ran and held.
+HELD_GOOD = frozenset({"pass", "expected-failure"})
+HELD_BAD = frozenset({"fail", "error", "unexpected-success"})
+# Kinds of a committed ledger entry (section 6; tests/held_ledger.json): a test id held by a named cargo test or diff
+# case - "by" starts with its file, a path of this tree - or retired by the maintainer's word with a date and a reason, never a
+# skip. A HELD-ELSEWHERE entry holds only once its "reviewed" says who reproduced the case (section 6: "reproduced by the
+# reviewer"); until then its id is a finding, UNREVIEWED. An entry holds a skip or an absence, never a failure.
+LEDGER_KINDS = ("HELD-ELSEWHERE", "RETIRED")
+FINDINGS = ("MISSING", "OTHER-PLACE", "SKIPPED-NOW", "FAILS-NOW", "UNREVIEWED")
+# The ids unittest gives what is not one whole test: a subtest, "<id> [<params>]" (the recorder keeps one only where it
+# skipped or failed, and a failed one fails its test too), and a class whose setUpClass skipped, "setUpClass (<class>)".
+SUBTEST = re.compile(r"(?P<parent>\S+) \[.*\]")
+SET_UP_CLASS = re.compile(r"setUpClass \((?P<cls>[\w.]+)\)")
+
+
+def held_artifact(folder: str):
+    """(old|new, tree, core, job) for an artifact's folder name, or None for one no rule names."""
+    for pattern, kind, tree, core in HELD_ARTIFACTS:
+        if re.fullmatch(pattern, folder):
+            return kind, tree, core, re.sub(r"-\d+$", "", folder)
+    return None
+
+
+def held_suite(document: dict, module: str) -> str:
+    """The suite a test id's module came from: the document's own file list, else where such a file is."""
+    for name in document.get("files") or ():
+        suite, _, file = name.rpartition("/")
+        if file[:-3] == module:
+            return suite
+    return "advanced/tests" if (ROOT / "advanced" / "tests" / (module + ".py")).is_file() else "tests"
+
+
+def held_edition(document: dict, suite: str) -> str:
+    """The edition a document's suite ran as: its lane's environment (LANES), the proxy's advanced lane, the tooling
+    job's standard one."""
+    lane = document.get("lane")
+    if lane == "proxy":
+        return "advanced"
+    if lane == "tooling":
+        return "standard"
+    if lane not in LANES:
+        raise Refused("an outcomes file of no lane there is: %r" % lane)
+    environment = dict(LANES[lane]).get(suite)
+    if environment is None:
+        raise Refused("lane %s runs no suite %s" % (lane, suite))
+    return environment["CODEX_AR_EDITION"]
+
+
+def held_read(paths) -> tuple[dict, dict, dict, dict, list]:
+    """Every outcomes and reach file under the artifacts' folders. Returns old {(id, edition, tree): {outcome: [job]}},
+    new {(id, edition, tree): {job: outcome}}, intended {id: why}, reach {(id, edition, tree): class} and the folders
+    read."""
+    old, new, intended, reach, read = {}, {}, {}, {}, []
+    for given in paths:
+        base = Path(given)
+        if not base.is_dir():
+            raise Refused("%s is not a folder of a run's artifacts (gh run download <run> -D %s)" % (given, given))
+        for path in sorted(base.rglob("*.json")):
+            try:
+                document = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(document, dict):
+                continue
+            is_reach = "reach" in document and isinstance(document.get("tests"), dict)
+            is_outcomes = isinstance(document.get("outcomes"), dict) and "lane" in document
+            if not (is_reach or is_outcomes):
+                continue
+            folder = path.relative_to(base).parts[0] if len(path.relative_to(base).parts) > 1 else base.name
+            found = held_artifact(folder)
+            if found is None:
+                raise Refused("%s holds test outcomes, and no rule says which job's (HELD_ARTIFACTS): %s"
+                              % (folder, path))
+            kind, tree, core, label = found
+            if is_reach:
+                if kind == "new" and core == "rust":
+                    for test_id, entry in document["tests"].items():
+                        edition = "advanced" if document.get("lane") == "proxy" else held_edition(
+                            document, held_suite(document, module_of(test_id)))
+                        reach[(test_id, edition, tree)] = entry.get("class", "?")
+                continue
+            read.append("%s/%s" % (folder, path.name))
+            intended.update(document.get("intended") or {})
+            for test_id, outcome in document["outcomes"].items():
+                key = (test_id, held_edition(document, held_suite(document, module_of(test_id))), tree)
+                if kind == "old":
+                    old.setdefault(key, {}).setdefault(outcome, []).append(label)
+                else:
+                    held = new.setdefault(key, {})
+                    # one job's parts never run an id twice; were it so, the worse outcome is the job's
+                    if label not in held or RANK.get(outcome, 0) > RANK.get(held[label], 0):
+                        held[label] = outcome
+    return old, new, intended, reach, read
+
+
+def held_ledger(path: str | None) -> dict:
+    """A committed ledger of test ids held elsewhere or retired: {id: {"kind": ..., "by": ..., "reviewed": ...}}, an
+    "about" line beside them."""
+    if not path:
+        return {}
+    document = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(document, dict):
+        raise Refused("ledger %s: not an object of test ids" % path)
+    ledger = {}
+    for test_id, entry in document.items():
+        if test_id == "about" and isinstance(entry, str):
+            continue
+        if not (isinstance(entry, dict) and entry.get("kind") in LEDGER_KINDS and str(entry.get("by", "")).strip()):
+            raise Refused("ledger %s: %s must be {\"kind\": one of %s, \"by\": what holds it or the maintainer's dated "
+                          "word}" % (path, test_id, ", ".join(LEDGER_KINDS)))
+        if entry["kind"] == "HELD-ELSEWHERE" and not (ROOT / entry["by"].split()[0]).is_file():
+            raise Refused("ledger %s: %s's \"by\" must start with the path of the cargo test or diff case that holds "
+                          "it, a file of this tree: %r" % (path, test_id, entry["by"]))
+        if entry["kind"] == "RETIRED" and not re.search(r"\b20\d\d-\d\d-\d\d\b", entry["by"]):
+            raise Refused("ledger %s: %s is retired by the maintainer's dated word: %r" % (path, test_id, entry["by"]))
+        if "reviewed" in entry and not str(entry["reviewed"]).strip():
+            raise Refused("ledger %s: %s's \"reviewed\" says who reproduced it, or is left out" % (path, test_id))
+        ledger[test_id] = entry
+    return ledger
+
+
+def held_by_ledger(entry: dict, holders: str = "") -> tuple[str, str]:
+    """A ledger entry's verdict: its kind, or UNREVIEWED for a HELD-ELSEWHERE no reviewer has reproduced yet."""
+    said = "%s%s" % (holders + "; " if holders else "", entry["by"])
+    if entry["kind"] == "HELD-ELSEWHERE" and not str(entry.get("reviewed", "")).strip():
+        return "UNREVIEWED", said
+    return entry["kind"], said + ("; reviewed: %s" % entry["reviewed"] if entry.get("reviewed") else "")
+
+
+def held_shapes(new: dict) -> tuple[dict, dict]:
+    """From the kept jobs' outcomes: {(test id, edition, tree): {job: worst word}} of the subtests each kept, by their
+    test, and {(class, edition, tree): {job: word}} of every whole test each ran, by its class."""
+    subtests, classes = {}, {}
+    for (test_id, edition, tree), jobs in new.items():
+        found = SUBTEST.fullmatch(test_id)
+        if found:
+            kept = subtests.setdefault((found["parent"], edition, tree), {})
+            for job, word in jobs.items():
+                if job not in kept or RANK.get(word, 0) > RANK.get(kept[job], 0):
+                    kept[job] = word
+        elif not SET_UP_CLASS.fullmatch(test_id):
+            ran = classes.setdefault((test_id.rsplit(".", 1)[0], edition, tree), {})
+            for job, word in jobs.items():
+                ran.setdefault(job, set()).add(word)
+    return subtests, classes
+
+
+def held_verdict(key, outcomes: dict, new: dict, intended: dict, ledger: dict, elsewhere: dict,
+                 shapes: tuple[dict, dict] = ({}, {})) -> tuple[str, str]:
+    """One old (id, edition, tree)'s verdict and what holds it."""
+    test_id, edition, tree = key
+    subtests, classes = shapes
+    there = new.get(key)
+    was = set(outcomes)
+    note = ""
+    if not there and was <= {"skip"}:
+        # What the old lane skipped and a kept job runs whole, to a pass: a subtest it kept as a skip whose test passes
+        # there (a subtest that failed or skipped would have kept that test from a pass), and a class whose setUpClass
+        # skipped, whose tests run there with no setUpClass of theirs kept.
+        sub, cls = SUBTEST.fullmatch(test_id), SET_UP_CLASS.fullmatch(test_id)
+        whole = new.get((sub["parent"], edition, tree)) if sub else None
+        if whole and set(whole.values()) <= HELD_GOOD:
+            return "HELD", "%s (its test, whole)" % ", ".join("%s %s" % each for each in sorted(whole.items()))
+        ran = classes.get((cls["cls"], edition, tree)) if cls else None
+        if ran and any(words & HELD_GOOD for words in ran.values()):
+            return "HELD", "%s (its class's tests run)" % ", ".join(
+                "%s %s" % (job, "/".join(sorted(words))) for job, words in sorted(ran.items()))
+    if not there and (test_id, edition, tree) in subtests:
+        # a test the recorder kept only as its subtests: what they came out as is the test's, never a pass
+        there, note = subtests[(test_id, edition, tree)], " (its subtests)"
+    if not there:
+        if test_id in ledger:
+            return held_by_ledger(ledger[test_id])
+        places = elsewhere.get(test_id)
+        if places:
+            return "OTHER-PLACE", "; ".join(sorted(places))
+        return "MISSING", ""
+    holders = ", ".join("%s %s" % (job, word) for job, word in sorted(there.items())) + note
+    words = set(there.values())
+    if words & HELD_GOOD:
+        return "HELD", holders
+    if was <= {"skip"} and words <= {"skip"}:
+        return "HELD", holders + " (a skip there and here)"
+    if test_id in intended and words & HELD_BAD and not words - HELD_BAD:
+        return "HELD", holders + " (intended: %s)" % intended[test_id]
+    if words <= {"skip"}:
+        if test_id in ledger:
+            return held_by_ledger(ledger[test_id], holders)
+        return "SKIPPED-NOW", holders
+    if was <= HELD_BAD:
+        return "HELD", holders + " (failed in the old lanes too)"
+    return "FAILS-NOW", holders
+
+
+def held(paths, ledger_path: str | None = None, report: str | None = None) -> int:
+    """--held: every test id of the old lanes in a side-by-side run, and where the kept jobs hold it. 0 only when every
+    one is held - by a kept job with the same edition on the same tree, or by the ledger - and none is a finding."""
+    old, new, intended, reach, read = held_read(paths)
+    if not old:
+        raise Refused("no outcomes of an old Python-core lane in %s: a side-by-side run keeps them as "
+                      "outcomes-<edition>-<python>-<part> and outcomes-release-main-tree-<part>" % ", ".join(map(str, paths)))
+    if not new:
+        raise Refused("no outcomes of a kept job in %s" % ", ".join(map(str, paths)))
+    ledger = held_ledger(ledger_path)
+    shapes = held_shapes(new)
+    elsewhere = {}
+    for (test_id, edition, tree), jobs in new.items():
+        elsewhere.setdefault(test_id, set()).add("%s on %s's tree: %s" % (edition, tree, ", ".join(sorted(jobs))))
+    verdicts, tally, by_job, by_reach = {}, {}, {}, {}
+    for key in sorted(old):
+        verdict, holders = held_verdict(key, old[key], new, intended, ledger, elsewhere, shapes)
+        verdicts[key] = (verdict, holders)
+        tally[verdict] = tally.get(verdict, 0) + 1
+        if verdict == "HELD":
+            jobs = new.get(key) or {}
+            for job in jobs:
+                by_job[job] = by_job.get(job, 0) + 1
+            kind = reach.get(key) or ("by its whole test or its class" if not jobs else "on Python" if all(
+                job.startswith("outcomes-") for job in jobs) else "not measured")
+            by_reach[kind] = by_reach.get(kind, 0) + 1
+    gains = sorted(set(new) - set(old))
+    say("read %d outcomes files; the old lanes ran %d test ids (%d with their edition and tree)" % (
+        len(read), len({key[0] for key in old}), len(old)))
+    say("held by a kept job, same edition, same tree: %d (%s)" % (
+        tally.get("HELD", 0), ", ".join("%s %d" % (job, number) for job, number in sorted(by_job.items()))))
+    say("  what they reached there (tests/rustdiff/reach.py): %s" % ", ".join(
+        "%s %d" % (kind, number) for kind, number in sorted(by_reach.items())))
+    for kind in LEDGER_KINDS:
+        if tally.get(kind):
+            say("held by the ledger as %s: %d" % (kind, tally[kind]))
+    say("the kept jobs ran %d (id, edition, tree) the old lanes did not" % len(gains))
+    findings = [(key, verdicts[key]) for key in sorted(verdicts) if verdicts[key][0] in FINDINGS]
+    say("findings: %s" % (", ".join("%s %d" % (kind, tally[kind]) for kind in FINDINGS if tally.get(kind)) or "none"))
+    for (test_id, edition, tree), (verdict, holders) in findings[:300]:
+        say("  %s: %s [%s, %s's tree] was %s%s" % (verdict, test_id, edition, tree, "/".join(sorted(old[(test_id, edition,
+            tree)])), "; " + holders if holders else ""))
+    if len(findings) > 300:
+        say("  ... and %d more (--held-report has every one)" % (len(findings) - 300))
+    if report:
+        Path(report).write_text(json.dumps({
+            "read": read, "tally": tally, "held_by_job": by_job, "held_by_reach": by_reach,
+            "ids": [{"id": key[0], "edition": key[1], "tree": key[2], "was": sorted(old[key]),
+                     "verdict": verdicts[key][0], "where": verdicts[key][1], "reach": reach.get(key)}
+                    for key in sorted(old)],
+            "gains": [list(key) for key in gains]}, indent=0) + "\n", encoding="utf-8")
+        say("every id: %s" % report)
+    proven = not findings
+    say("PROVEN: every test id of the old lanes is held" if proven else "NOT PROVEN: %d finding(s)" % len(findings))
+    return 0 if proven else 1
+
+
 def record_durations(seconds: dict, lane: str, path: Path | None = None) -> None:
     """This run's seconds into its lane's table, over what that table held for the same files; the other
     lanes' tables as they were; and in the figures for every lane, this run's for a file they lack. A file
@@ -951,7 +1260,7 @@ def uneven_lanes(counts, path: Path | None = None, window: bool = True) -> list[
     SPREAD, naming the file that takes most of its longest part. None when every lane is even. `counts` is
     the counts to try every lane at, or a dict of the counts to try each lane at (a lane it lacks is not
     tried): a workflow that deals one lane into 3 parts and another into 4 asks for exactly those. With `window`
-    False, each lane's files less its window modules (the 3.14 and 3.15 parts)."""
+    False, each lane's files less its window modules."""
     found = []
     for lane in LANES:
         seconds = load_durations(lane, path)
@@ -1024,8 +1333,8 @@ def parse_parts(text: str) -> int | dict[str, int]:
 
 
 def parse_parts_without_window(text: str) -> dict[str, int]:
-    """--parts-without-window: each lane's part count without its window modules, for the lanes test.yml runs in that
-    shape (3.14 and 3.15): `standard=3,advanced=5`. A lane it does not name has no such shape."""
+    """--parts-without-window: each lane's part count without its window modules, for lanes run in that shape:
+    `standard=3,advanced=5`. A lane it does not name has no such shape (no workflow runs one since seat gate2int)."""
     return named_counts(text, "--parts-without-window")
 
 
@@ -1052,7 +1361,7 @@ def refresh_seconds(paths, count, path: Path | None = None, without: dict | None
     written. Returns whether the durations were written, and a line for each lane saying what its longest
     part would be, then a `refused:` line for each lane the fresh table leaves uneven. `count` is every
     lane's part count, or each lane's own: test.yml deals the standard lane into 3 and the others into 4.
-    `without` is each lane's part count without its window modules (test.yml's 3.14 and 3.15 parts): those deals are
+    `without` is each lane's part count without its window modules (none in CI since seat gate2int): those deals are
     weighed and held even too, a line each (`lane X without the window modules: ...`)."""
     counts = lane_counts(count)
     without = dict(without or {})
@@ -1121,6 +1430,11 @@ def main(argv=None) -> int:
     which.add_argument("--refresh-seconds", nargs="+", metavar="PATH",
                        help="--merge-seconds, only when some lane's longest of --parts parts shrinks by 10%% "
                             "and 3 minutes (.github/workflows/durations.yml)")
+    which.add_argument("--tooling", action="store_true",
+                       help="the tooling job: TOOLING's files of tests/, as the standard lane runs them")
+    which.add_argument("--held", nargs="+", metavar="DIR",
+                       help="a side-by-side run's artifacts (gh run download <run> -D DIR): every test id of the old "
+                            "Python-core lanes and the kept job that holds it; 0 only when every one is held")
     which.add_argument("--worker", metavar="SUITE", help=argparse.SUPPRESS)
     which.add_argument("--check-suite", metavar="SUITE", help=argparse.SUPPRESS)
     parser.add_argument("--parts", type=parse_parts, default=4,
@@ -1128,7 +1442,7 @@ def main(argv=None) -> int:
                              "--refresh-seconds each lane's own: standard=3,advanced=4,release=4")
     parser.add_argument("--window-modules", choices=SHAPES, default="with",
                         help="with --part, --parallel or --list: the whole lane (with, the default), or the lane less "
-                             "its window modules, tests/data/window_modules.json (without: test.yml's 3.14 and 3.15)")
+                             "its window modules, tests/data/window_modules.json (without: a run by hand's)")
     parser.add_argument("--parts-without-window", type=parse_parts_without_window, default=None,
                         help="with --refresh-seconds: each lane's part count without its window modules, for the "
                              "lanes run in that shape: standard=3,advanced=5")
@@ -1140,6 +1454,9 @@ def main(argv=None) -> int:
     parser.add_argument("--seconds", metavar="FILE",
                         help="write this run's per-file seconds to FILE, for --merge-seconds; the durations stay as they are")
     parser.add_argument("--annotate", action="store_true", help="a GitHub error annotation per failed suite")
+    parser.add_argument("--held-ledger", metavar="FILE",
+                        help="with --held: test ids held by a named cargo test or diff case, or retired by the maintainer")
+    parser.add_argument("--held-report", metavar="FILE", help="with --held: every id's verdict, as JSON")
     parser.add_argument("--report", help=argparse.SUPPRESS)
     parser.add_argument("-v", "--verbose", action="store_true", help="name every test as it runs")
     parser.add_argument("names", nargs="*", help=argparse.SUPPRESS)
@@ -1154,6 +1471,17 @@ def main(argv=None) -> int:
         return 0
     if options.compare:
         return compare(*options.compare)
+    if options.held:
+        return held(options.held, options.held_ledger, options.held_report)
+    if options.tooling:
+        started = time.perf_counter()
+        merged = run_tooling(options.verbose, options.annotate)
+        if options.outcomes:
+            write_outcomes(options.outcomes, "tooling", 1, merged)
+        if not merged["counts"].get("run"):
+            merged["ok"] = False
+        say(summary(merged, time.perf_counter() - started))
+        return 0 if merged["ok"] else 1
     if options.merge_seconds:
         for name, count in merge_seconds(options.merge_seconds).items():
             say("lane %s: %d files timed, written into its table" % (name, count))

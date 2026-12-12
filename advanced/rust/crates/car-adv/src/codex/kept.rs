@@ -108,7 +108,8 @@ pub fn backend(
 }
 
 /// `act` with the live discovery (seat usagecache, moved from `engine::usage::system_backend`): this machine, this
-/// process's environment, the version of the product beside this executable.
+/// process's environment, the version of the product this executable belongs to (`config.version()`: the manifest at
+/// `app`, never `app\bin`, where none is - seat smallbeh).
 pub fn live<T>(act: impl FnOnce(&Discovery) -> T) -> T {
     #[derive(Debug)]
     struct Links;
@@ -119,18 +120,11 @@ pub fn live<T>(act: impl FnOnce(&Discovery) -> T) -> T {
     }
     let os = car_config::Os::here(false, std::sync::Arc::new(Links));
     let env = |name: &str| std::env::var(name).ok();
-    let root = std::env::current_exe()
-        .ok()
-        .and_then(|exe| {
-            exe.parent()
-                .map(|folder| folder.to_string_lossy().into_owned())
-        })
-        .unwrap_or_default();
     act(&Discovery {
         system: std::sync::Arc::new(car_codex::system::Platform::new()),
         env: &env,
         os: &os,
-        product_version: car_config::codex::version(&root, &mut |_| {}),
+        product_version: crate::product::version(),
     })
 }
 

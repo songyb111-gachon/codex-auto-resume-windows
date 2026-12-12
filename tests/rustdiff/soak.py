@@ -11,7 +11,9 @@ What it starts, all on a scratch tree under %TEMP% (never the real install, Code
   tests/test_host_shell.py builds it) beside this tree's `car_core.dll` (rust/target/release); `--engine python` is the
   v0.6.26 product (`--engine rust-console`, seat soakmem: the same Rust watcher loop run by the console core
   `codex-auto-resume.exe --home H run` from `--core-dir`, with no C# host and no .NET runtime in the process - the control
-  that tells the host's runtime from the core's memory; `--engine python`: the v0.6.26 product (this tree's `src` is the tag's: `git diff v0.6.26 HEAD -- src` is empty) on the bundled Python 3.14.10
+  that tells the host's runtime from the core's memory; `--engine python`: the Python product of `--reference TAG`
+  taken out of git (the paired run's: v0.6.26 unless `--reference` names another), or else this tree's `src` - no longer the v0.6.26 tag's since
+  v0.6.27-beta.5's #75, which pairs with this PC's own Codex app where one runs - on the bundled Python 3.14.10
   (tests/rustdiff/refpython.py), with no reference guard - the soak is no reference run, its process lookups are the
   point, and they find only the stand-in processes below because ProgramW6432 and LOCALAPPDATA name the scratch tree;
 * the Codex stand-in (tests/rustdiff/SoakWorld.cs, compiled by csc): `ChatGPT.exe`, the app's main, in the scratch
@@ -109,9 +111,38 @@ DAY = ["usage_limit", "new_conversation", "transient", "usage_limit", "unauthori
        "usage_limit", "bad_request", "wake", "usage_limit", "app_cycle", "transient",
        "usage_limit", "new_conversation", "settings", "usage_limit", "wake", "usage_limit",
        "transient", "app_cycle", "usage_limit", "other_error", "usage_limit", "new_conversation"]
-# The compact script of a run too short for a day (the self-check): offset seconds, event.
-COMPACT = [(3, "usage_limit"), (10, "new_conversation"), (16, "unauthorized"), (24, "wake"), (30, "settings"),
-           (44, "transient"), (100, "app_cycle")]
+# The product's own cadence, by which the script is timed - the same numbers in v0.6.26 and in the port:
+# * a tick every POLL_SECONDS (the state's poll_seconds, 30: src/codex_auto_resume/store/schema.py and runtime/loop.py
+#   DEFAULT_POLL; rust/crates/car-watcher/src/watchloop.rs DEFAULT_POLL): failures are detected, due records sent and
+#   recovery turns observed only at a tick;
+# * a usage-limit record falls due RESET_GRACE_SECONDS after its reset (engine/options.py reset_grace_seconds = 60;
+#   car-engine options.rs reset_grace_seconds);
+# * a due record that finds no app waits STATE_POLL_SECONDS before it looks again (engine/options.py state_poll_seconds =
+#   60, engine/dispatch.py `waiting_for_app` ... poll; car-engine options.rs state_poll_seconds) - it is not woken when
+#   the app opens;
+# * a recovery turn that ended goes to turn_completed at the first tick that sees it, and to recovered at a later tick
+#   SETTLE_SECONDS after it ended (engine/outcome.py `observe`, settle_seconds = 10; car-engine outcome.rs): two ticks.
+POLL_SECONDS = 30.0
+RESET_GRACE_SECONDS = 60.0
+STATE_POLL_SECONDS = 60.0
+SETTLE_SECONDS = 10.0
+# What one send costs the tick it is made in, measured (2026-12-11, this PC in use): the "loaded" look, the claim and the
+# queue's receipt took 8-10 s a send in both engines, and a tick sends every record that is due before its next look -
+# the compact script's four sends fell in one tick (146-184 s) and were answered together at 243-247 s.
+SEND_SECONDS = 10.0
+# The settings event's failure comes this long after the style is written; the app cycle's this long after the app closed.
+SETTINGS_FAILURE_AFTER = 8.0
+APP_FAILURE_AFTER = 6.0
+# How long the app cycle keeps the app closed: its failure falls due while it is closed, and a tick sees it so.
+APP_CLOSED_SECONDS = APP_FAILURE_AFTER + RESET_AHEAD + RESET_GRACE_SECONDS + POLL_SECONDS
+# The compact script of a run too short for a day (the self-check): offset seconds, event. The app cycle comes first and
+# every other recovery falls due after the app has opened again (`blocked_by_app` is empty): a record that falls due while
+# the app is closed waits STATE_POLL_SECONDS past the opening, then two ticks for its outcome, and the first compact script
+# (3 usage_limit, 30 settings, 44 transient, 100 app_cycle) put all three early recoveries into the app cycle's closed
+# window - answered 280-310 s after their events in both engines (the paired self-check of 2026-12-11, rust/GROUNDWORK.md
+# "Soak fix (2026-12-11)").
+COMPACT = [(3, "app_cycle"), (10, "new_conversation"), (16, "unauthorized"), (24, "wake"), (50, "usage_limit"),
+           (56, "settings"), (120, "transient")]
 # The self-check must end ANSWER time after its last event: a run shorter than this takes the compact script.
 COMPACT_BELOW_SECONDS = 1200.0
 
@@ -148,7 +179,8 @@ def build_script(hours: float, slot_seconds: float = SLOT_SECONDS, drain: float 
     script where the run is shorter than COMPACT_BELOW_SECONDS. Pure: the same arguments, the same script."""
     total = hours * 3600.0
     if total < COMPACT_BELOW_SECONDS:
-        return [Event(number, float(at), kind) for number, (at, kind) in enumerate(COMPACT) if at + 130 <= total]
+        return [Event(number, float(at), kind) for number, (at, kind) in enumerate(COMPACT)
+                if (worst_answer(kind, at) if kind in RECOVERIES else at + SILENCE_SECONDS) <= total]
     events, number, slot = [], 0, 0
     while True:
         at = 20.0 + slot * slot_seconds
@@ -157,6 +189,45 @@ def build_script(hours: float, slot_seconds: float = SLOT_SECONDS, drain: float 
         events.append(Event(number, at, DAY[slot % len(DAY)]))
         number, slot = number + 1, slot + 1
     return events
+
+
+def send_window(kind: str, at: float) -> tuple:
+    """(earliest, latest): when the product may send the one continuation of the recovery event `kind` fired at `at`, by
+    the product's cadence above, the time a tick itself takes left out. A usage limit (and the settings and app cycle's)
+    falls due RESET_GRACE after its reset and is sent at the first tick from then; a transient is detected at the first
+    tick after it and sent at the next (its ladder's first wait is shorter than a poll). The app cycle's record is due
+    while the app is closed; the look that found it so comes back STATE_POLL later, at a tick. Pure."""
+    if kind == "transient":
+        return at, at + 2 * POLL_SECONDS
+    if kind == "app_cycle":
+        opened = at + APP_CLOSED_SECONDS
+        return opened, opened + STATE_POLL_SECONDS + POLL_SECONDS
+    failure = at + (SETTINGS_FAILURE_AFTER if kind == "settings" else 0.0)
+    due = failure + RESET_AHEAD + RESET_GRACE_SECONDS
+    return due, due + POLL_SECONDS
+
+
+def worst_answer(kind: str, at: float) -> float:
+    """When the recovery event `kind` fired at `at` is answered at the latest by the product's cadence: its latest send,
+    the app's start and the turn (START_AFTER, TURN_SECONDS), then the tick that sees the turn end and the tick
+    SETTLE_SECONDS after it (two polls, SETTLE_SECONDS < POLL_SECONDS). The time the ticks themselves take is left out:
+    SEND_SECONDS for each send made in one (a caller adds it). Pure."""
+    return send_window(kind, at)[1] + START_AFTER + TURN_SECONDS + 2 * POLL_SECONDS
+
+
+def blocked_by_app(events: list) -> list:
+    """The recovery events of a script, other than the app cycles, whose send window meets a window an app cycle keeps the
+    app closed: each such record waits for the app and STATE_POLL past its opening, which is the app cycle's question, not
+    theirs. A script's events should leave this empty. Pure: (index, kind) of each."""
+    closed = [(event.at, event.at + APP_CLOSED_SECONDS) for event in events if event.kind == "app_cycle"]
+    found = []
+    for event in events:
+        if event.kind not in RECOVERIES or event.kind == "app_cycle":
+            continue
+        low, high = send_window(event.kind, event.at)
+        if any(low <= opened and shut <= high for shut, opened in closed):
+            found.append((event.index, event.kind))
+    return found
 
 
 # ------------------------------------------------------------------------------------ the verdict, pure
@@ -195,6 +266,8 @@ def first_recovery_answered(events: list):
 # HANDLE_SLACK / THREAD_SLACK. (The first rule, +10 % and +1 MiB against the run's own second hour, was retired by the
 # maintainer: the soak's world grows without end, and v0.6.26 rises the same way.)
 PARITY_SLACK_BYTES = 1 << 20
+# The release the rule compares with: the paired run's Python is this tag's (`start_reference`).
+PARITY_REFERENCE = "v0.6.26"
 HANDLE_SLACK = 25
 THREAD_SLACK = 8
 
@@ -939,7 +1012,7 @@ class Soak:
             style = STYLES[(STYLES.index(current) + 1) % len(STYLES)]
             self.world.write_settings(style)
             event.detail["style"] = style
-            self.later.append((now + 8.0, lambda e=event: self.settings_failure(e)))
+            self.later.append((now + SETTINGS_FAILURE_AFTER, lambda e=event: self.settings_failure(e)))
             event.thread = None
         elif kind == "wake":
             event.detail["beat_before"] = (self.state.beat() or {}).get("at")
@@ -948,8 +1021,8 @@ class Soak:
         elif kind == "app_cycle":
             self.world.app_close()
             event.detail["closed"] = True
-            self.later.append((now + 6.0, lambda e=event: self.app_cycle_failure(e)))
-            self.later.append((now + 6.0 + RESET_AHEAD + 60 + 30, lambda e=event: self.app_cycle_open(e)))
+            self.later.append((now + APP_FAILURE_AFTER, lambda e=event: self.app_cycle_failure(e)))
+            self.later.append((now + APP_CLOSED_SECONDS, lambda e=event: self.app_cycle_open(e)))
             event.thread = None
         self.say("event %d %s fired" % (event.index, kind))
 
@@ -1335,8 +1408,11 @@ def start_reference(options, report_dir: Path, name: str) -> subprocess.Popen:
                "--hours", repr(options.hours), "--slot-seconds", repr(options.slot_seconds),
                "--sample-seconds", repr(options.sample_seconds), "--drain", repr(options.drain),
                "--report-dir", str(report_dir), "--report-name", name + "-reference"]
-    if options.reference:
-        command += ["--reference", options.reference]
+    # Always a tag's Python, v0.6.26 unless --reference names another: this tree's src is the v0.6.27 Python since the
+    # beta's #75 (git diff v0.6.26 HEAD -- src is no longer empty), which asks Windows' package manager for the Codex
+    # app's folders and so pairs with this PC's own Codex app whenever one runs - two app mains, every recovery waiting
+    # (rust/GROUNDWORK.md "Soak fix (2026-12-11)"). The Rust watcher lists none of this PC's Codex (CAR_NO_REAL_ENGINE).
+    command += ["--reference", options.reference or PARITY_REFERENCE]
     if options.work:
         command += ["--work", options.work]
     log = open(report_dir / (name + "-reference.log"), "w", encoding="utf-8")

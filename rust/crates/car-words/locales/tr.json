@@ -705,6 +705,7 @@
   "installer.options.plugin": "Eklenti; paneli ve becerisiyle birlikte her kurulumda Codex'e eklenir.",
   "installer.options.advanced": "Gelişmiş özellikler",
   "installer.options.advanced_help": "Bir Gösterge Paneli sayfası ve bir beceri; hepsi kapalı başlar",
+  "installer.options.advanced_help_kept": "Bir Gösterge Paneli sayfası ve bir beceri; hepsi bıraktığınız gibi geri gelir",
   "installer.options.dashboard": "Gösterge Paneli",
   "installer.options.dashboard_help": "Durum, bekleyen kurtarmalar, geçmiş ve ayarlar",
   "installer.options.installed": "Kurulacaklar",

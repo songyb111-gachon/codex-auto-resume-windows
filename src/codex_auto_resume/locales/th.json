@@ -705,6 +705,7 @@
   "installer.options.plugin": "ปลั๊กอิน ซึ่งได้แก่แผงและสกิล จะถูกเพิ่มลงใน Codex เป็นส่วนหนึ่งของทุกการติดตั้ง",
   "installer.options.advanced": "ฟีเจอร์ขั้นสูง",
   "installer.options.advanced_help": "หน้าในแดชบอร์ดและสกิล ทุกอย่างปิดไว้ตอนเริ่มต้น",
+  "installer.options.advanced_help_kept": "หน้าในแดชบอร์ดและสกิล ทุกอย่างกลับมาตามที่คุณตั้งไว้",
   "installer.options.dashboard": "แดชบอร์ด",
   "installer.options.dashboard_help": "สถานะ การกู้คืนที่รอดำเนินการ ประวัติ และการตั้งค่า",
   "installer.options.installed": "สิ่งที่จะติดตั้ง",

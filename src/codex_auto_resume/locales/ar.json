@@ -705,6 +705,7 @@
   "installer.options.plugin": "يُضاف المكوّن الإضافي، بلوحته ومهارته، إلى Codex مع كل تثبيت.",
   "installer.options.advanced": "الميزات المتقدمة",
   "installer.options.advanced_help": "صفحة في لوحة المعلومات ومهارة، وكلها متوقفة في البداية",
+  "installer.options.advanced_help_kept": "صفحة في لوحة المعلومات ومهارة، وتعود كلها كما تركتها",
   "installer.options.dashboard": "لوحة المعلومات",
   "installer.options.dashboard_help": "الحالة والاستعادات المعلّقة والسجل والإعدادات",
   "installer.options.installed": "ما يُثبَّت",

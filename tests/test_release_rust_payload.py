@@ -67,14 +67,19 @@ def _condition(job: str) -> str | None:
 
 
 def _evaluate(condition: str, private=False, test="success", build="success", cancelled=False, event="push",
-              tagged=True, rust="success", tested="true") -> bool:
+              tagged=True, rust="success", tested="true", rustdiff=None, rustdiff_tested=None) -> bool:
     """A job condition as the runner reads it (tests/workflow_conditions.py: read, never run as code), for the values
     given: the repository's `private`, the needed jobs' results, whether the run was cancelled, the event, whether
     the ref is a v-tag, and the Rust call's result and its `tested` word (rust.yml's release-gate)."""
     values = {"github.event.repository.private": private, "needs.test.result": test, "needs.build.result": build,
               "cancelled()": cancelled, "github.event_name": event,
               "github.ref": "refs/tags/v1.2.3" if tagged else "refs/heads/main",
-              "needs.rust.result": rust, "needs.rust.outputs.tested": tested}
+              "needs.rust.result": rust, "needs.rust.outputs.tested": tested,
+              # The rustdiff call (seat diffci), which publish waits for: unless a test says otherwise it ran and passed
+              # where the repository is public, and was skipped in a private one, where it does not run.
+              "needs.rustdiff.result": rustdiff if rustdiff is not None else ("skipped" if private else "success"),
+              "needs.rustdiff.outputs.tested": (rustdiff_tested if rustdiff_tested is not None
+                                                else ("" if private else "true"))}
     return bool(workflow_conditions.evaluate(condition, values))
 
 
@@ -305,7 +310,8 @@ class ThePrivateRunBuildsAndChecksOnlyTests(unittest.TestCase):
                                            tested=tested), builds)
 
     def test_publishing_still_needs_a_tag_push_and_a_build_that_passed(self):
-        self.assertIn("    needs: build\n", self.jobs["publish"])
+        # And the rustdiff call (seat diffci; tests/test_rust_diff_ci.py ReleaseTests holds its own cases).
+        self.assertIn("    needs: [build, rustdiff]\n", self.jobs["publish"])
         condition = _condition(self.jobs["publish"])
         for private, build, event, tagged, cancelled, publishes in (
                 (False, "success", "push", True, False, True), (True, "success", "push", True, False, True),

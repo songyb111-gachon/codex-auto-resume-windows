@@ -6,7 +6,7 @@
 //! `System`, the blocks, every allocation so far, the most held at once and the largest block since the last line), what
 //! SQLite holds (all connections, its high-water mark since the last line, the
 //! state connection's page cache), every heap's `HeapSummary` (the process heap first), the address space by kind (private,
-//! mapped, image: allocations, committed, writable-committed) and the ten private or mapped allocations with most
+//! mapped, image: allocations, committed, writable-committed) and the 64 private or mapped allocations with most
 //! writable-committed (kind, base, bytes, span), and the size of every long-lived
 //! collection of the engine and of car-codex's caches. Numbers and field names only: no id, no text, no path.
 
@@ -171,7 +171,7 @@ fn line(t: f64, sizes: &[(&'static str, usize)], store: &car_store::Store) -> St
         .collect();
     biggest.sort_by_key(|each| std::cmp::Reverse(each.writable));
     text.push_str("}, \"largest_writable\": [");
-    for (at, each) in biggest.iter().take(10).enumerate() {
+    for (at, each) in biggest.iter().take(64).enumerate() {
         let _ = write!(
             text,
             "{}[{}, {}, {}, {}]",

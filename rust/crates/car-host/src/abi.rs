@@ -25,10 +25,10 @@
 //!   [`car_next_event`](next_event), which the host's pump pulls.
 //! * **No export sends.** `car_post_action` takes only the closed [`ActionKind`] table (a `popup` call only one of
 //!   [`POPUP_CALLS`]); any other name is answered `{"ok":false,"error":"unknown_action"}`.
-//! * **Panics (D15).** Every export body runs inside `catch_unwind` (car-machine's `caught::catch`, the one
-//!   catcher). A caught panic is answered `{"ok":false,"error":"panic"}` (`car_start`'s with `"abi": 1` first;
-//!   `car_stop` returns -1; `car_free` frees nothing more) and counted ([`panics`]). The exports stay `extern "C"`, not `"C-unwind"`: anything that still
-//!   escapes aborts the process instead of unwinding into the CLR.
+//! * **Panics (D15).** Every export body runs inside `catch_unwind` (car-machine's `caught::catch`, the one catcher). A caught panic is answered
+//!   `{"ok":false,"error":"panic"}` (`car_start`'s with `"abi": 1` first; `car_stop` returns -1; `car_free` frees nothing more) and counted ([`panics`]).
+//!   The exports stay `extern "C"`, not `"C-unwind"`: a panic that still crosses the boundary is never an exception in C#; it aborts the process, which
+//!   ends with no log line. That residual (`calls::answer`'s lines outside the guard, a `Drop` panicking while unwinding) is accepted for v0.6.27; v0.6.28 reviews abort (D15).
 //! * **A null `out_len`.** The call does nothing and answers NULL: a reply the host cannot measure is a reply it
 //!   cannot free.
 //!

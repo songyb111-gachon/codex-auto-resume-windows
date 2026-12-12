@@ -85,6 +85,9 @@ namespace CodexAutoResume
             // the listing's 430 seconds; the listing, which only reads, runs on, and its answer is dropped (the token).
             versionsToken++;
             EndVersionsWait();
+            // v0.6.27-beta.6 (seat skelnet): and its skeleton's wait is over with the list that showed it, so the next
+            // listing's begins afresh.
+            versionsSkeleton.End();
             versionsPicked = null;
             if (picked == null || listed == null || picked[2] != "offered") return;
             if (!ConfirmPick(picked, listed)) return;
@@ -115,6 +118,10 @@ namespace CodexAutoResume
                             Col(S("pick.col_note", "What it means"), 300));
             // After FitColumns, which List asked first: held to the list's width however narrow Windows makes the dialog.
             view.ClientSizeChanged += delegate { HoldVersionColumns(view); };
+            // v0.6.27-beta.6 (seat skelnet; the maintainer, 2026-12-12): while GitHub is asked for the releases, a skeleton of
+            // the rows they will be (versionsSkeleton) over the line that says it is asking - begun only as the listing
+            // starts, so a dialog built for an audit shows none.
+            ((SoftList)view).Skeleton = versionsSkeleton;
             // On History's card, on the soft scroll bar, as the lists in the window are (DialogListCard).
             Control listGround = DialogListCard(view);
 
@@ -175,6 +182,7 @@ namespace CodexAutoResume
             int mine = ++versionsToken;
             SetBusy(true);
             versionsWaiting = true;
+            versionsSkeleton.Begin();
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 string printed, errors;
@@ -240,6 +248,8 @@ namespace CodexAutoResume
             versionsList.EndUpdate();
             MeasureCells(versionsList);
             HoldVersionColumns(versionsList);
+            // v0.6.27-beta.6 (seat skelnet): the answer is in the list (or said under it) - the skeleton fades over it.
+            versionsSkeleton.End();
             versionsNotes.Text = shown
                 ? S("pick.floor", "Versions before {version} are not offered: from them, the Dashboard could not bring you back.", "version", listed[3]) +
                   Environment.NewLine +
@@ -550,6 +560,7 @@ namespace CodexAutoResume
                     // A handover that did not finish ends the window on that program's code, with the log (HandoverCode).
                     return outcome == "handover-unfinished" ? HandoverCode(reason) : PickCode(ran, outcome, code);
                 }, null, Font);
+            ownInstall = window;
             window.ShowDialog(this);
             // WinForms ends a modal window's loop once the window is hidden, with no close asked - the Dashboard
             // minimized under it hid it (v0.6.18 acceptance, B2). The pick follows its run to the end all the same: this
@@ -563,6 +574,8 @@ namespace CodexAutoResume
             updatingHere = false;
             UpdatingPage = null;
             SetBusy(false);
+            // Decision 15: another update asked this window to close while the finished page stood - it has closed for it.
+            if (AnsweredAfterOwn()) return;
             // The window stays until the run has ended (InstallerWindow.OnFormClosing); only Windows ending the session
             // closes it sooner, and then the bootstrap may still be at work: said so, never as a failure with nothing
             // under it (v0.6.18 acceptance).

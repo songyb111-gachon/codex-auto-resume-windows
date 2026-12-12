@@ -705,6 +705,7 @@
   "installer.options.plugin": "Plugin - panel dan skill-nya - ditambahkan ke Codex di setiap instalasi.",
   "installer.options.advanced": "Fitur tingkat lanjut",
   "installer.options.advanced_help": "Halaman Dasbor dan skill; semuanya mulai dalam keadaan mati",
+  "installer.options.advanced_help_kept": "Halaman Dasbor dan skill; semuanya kembali seperti yang Anda tinggalkan",
   "installer.options.dashboard": "Dasbor",
   "installer.options.dashboard_help": "Status, pemulihan tertunda, riwayat, dan pengaturan",
   "installer.options.installed": "Yang diinstal",

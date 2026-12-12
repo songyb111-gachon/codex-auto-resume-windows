@@ -57,7 +57,9 @@ class SourceTests(unittest.TestCase):
         self.assertLess(load.index("finally"), load.index("statsSkeleton.End();"))
         self.assertLess(load.index("statsSkeleton.End();"), load.index("LayOutHeld(held);"))
         shown = declared("DashboardCompat.cs", "private void ShowCompatibility(")
-        self.assertIn("if (compatView != null || compatLive != null || compatUnreadable) compatSkeleton.End();", shown)
+        self.assertIn("EndCompatWait();", shown)
+        ended = declared("DashboardCompat.cs", "private void EndCompatWait(")
+        self.assertIn("if (compatView != null || compatLive != null || compatUnreadable) compatSkeleton.End();", ended)
 
     def test_a_layout_audit_and_a_pinned_picture_never_show_a_skeleton(self):
         waits = declared("Dashboard.cs", "private void SetUpWaits(")
@@ -72,6 +74,75 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("S(\"", skeleton)
         for forbidden in ("PrintWindow", "BitBlt", "CopyFromScreen", "DrawToBitmap"):
             self.assertNotIn(forbidden, skeleton)
+
+
+class NetworkWaitTests(unittest.TestCase):
+    """v0.6.27-beta.6 (seat skelnet; the maintainer, 2026-12-12: "통신이 이루어지는 부분 / 업데이트 확인이나 호환성 데이터 받아오기"):
+    the skeleton where the window waits for GitHub - Check for updates' answer, Install another version...'s list, the
+    compatibility refresh's new values. The same SkeletonWait (150 ms, from first on screen, the fade, reduced motion, Off);
+    the words that say what is asked stay, and a screen reader hears them as before."""
+
+    def test_check_for_updates_shows_a_bar_where_its_answer_goes_while_github_is_asked(self):
+        steps = declared("DashboardPages.cs", "private IEnumerator<bool> DiagnosticsSteps(")
+        self.assertIn("ShowWaiting(updateSkeleton, 112, diagUpdate);", steps)
+        check = declared("DashboardMaintenance.cs", "private void CheckForUpdates(")
+        asking = check.index('diagUpdate.Text = S("diag.update_asking", "asking...");')
+        begun = check.index("updateSkeleton.Begin();")
+        self.assertLess(asking, begun, "the words a screen reader hears are written as the wait begins")
+        self.assertLess(begun, check.index("QueueUserWorkItem"))
+        # Ended as the answer is written - before the question to install an update or a pre-release stands over the window.
+        written = check.index("diagUpdate.Text = UpdateFact(answer, current, latest);")
+        ended = check.index("updateSkeleton.End();")
+        self.assertLess(written, ended)
+        self.assertLess(ended, check.index("OfferUpdate("))
+        self.assertLess(ended, check.index("ReportCompatibilityLine("))
+        # A check refused at once (no bootstrap) begins nothing.
+        self.assertLess(check.index('ReportUpdate("incomplete"'), begun)
+
+    def test_install_another_version_shows_skeleton_rows_while_github_is_asked_for_the_list(self):
+        build = declared("DashboardVersions.cs", "private Form BuildVersions(")
+        self.assertIn("((SoftList)view).Skeleton = versionsSkeleton;", build)
+        # Built for an audit, the dialog asks nothing and begins no wait; the asking line stays under the list.
+        self.assertNotIn("versionsSkeleton.Begin();", build)
+        self.assertIn('S("pick.asking", "Asking GitHub for the list of releases...")', build)
+        start = declared("DashboardVersions.cs", "private void StartVersionsListing(")
+        self.assertLess(start.index("versionsSkeleton.Begin();"), start.index("QueueUserWorkItem"))
+        rows = declared("DashboardVersions.cs", "private void ShowVersionRows(")
+        self.assertLess(rows.index("versionsList.EndUpdate();"), rows.index("versionsSkeleton.End();"),
+                        "the bars fade over the rows, not over an empty list before them")
+        # Closed before its answer: the wait ends with the dialog, so the next listing's begins afresh (Begin does nothing
+        # while a wait is on).
+        opened = declared("DashboardVersions.cs", "private void OpenVersions(")
+        self.assertLess(opened.index("ShowDialog(this)"), opened.index("versionsSkeleton.End();"))
+        self.assertLess(opened.index("versionsSkeleton.End();"), opened.index("ConfirmPick("))
+
+    def test_the_compatibility_refresh_holds_the_cards_values_in_their_bars_until_its_answer(self):
+        refresh = declared("DashboardCompat.cs", "private void RefreshCompatibility(")
+        note = refresh.index('SetCompatNote(S("diag.compat_refreshing", "Asking GitHub for the compatibility data..."));')
+        begun = refresh.index("compatSkeleton.Begin();")
+        self.assertLess(note, begun)
+        self.assertLess(begun, refresh.index("QueueUserWorkItem"))
+        # The answer: refreshing over first, then the new view written (ShowCompatibility ends the wait), or, with none,
+        # the wait ended on what the card held.
+        self.assertLess(refresh.index("compatRefreshing = false;"), refresh.index("ApplyCompatibility(view"))
+        self.assertIn("else EndCompatWait();", refresh)
+        # The watcher's report, read again while the page shows, does not end the refresh's wait.
+        ended = declared("DashboardCompat.cs", "private void EndCompatWait(")
+        self.assertLess(ended.index("if (compatRefreshing) return;"), ended.index("compatSkeleton.End();"))
+
+    def test_every_value_of_the_compatibility_card_waits_with_the_rest(self):
+        build = declared("DashboardCompat.cs", "private TableLayoutPanel BuildCompatibility(")
+        waiting = build[build.index("ShowWaiting(compatSkeleton"):]
+        waiting = waiting[:waiting.index(";")]
+        for value in ("compatOverall", "compatEngine", "compatReported", "compatLocal", "compatServer", "compatRoute",
+                      "compatChecked", "compatData"):
+            self.assertIn(value, waiting)
+
+    def test_the_new_waits_are_held_off_for_audits_and_pictures_and_go_with_the_window(self):
+        waits = declared("Dashboard.cs", "private void SetUpWaits(")
+        listed = waits[waits.index("new[] {"):waits.index("})")]
+        for wait in ("snapshotSkeleton", "statsSkeleton", "compatSkeleton", "updateSkeleton", "versionsSkeleton"):
+            self.assertIn(wait, listed)
 
 
 PROBE = r"""
@@ -313,6 +384,40 @@ namespace CodexAutoResume
                 Pump(Motion.Duration + 200, null);
             }
 
+            // ---- a wait whose owner went with its dialog, ended, and begun again for a new one (Install another version...)
+            {
+                var again = new Dictionary<string, object>();
+                var wait = new SkeletonWait();
+                wait.Off = delegate { return false; };
+                SoftList one = MakeList(form, new Rectangle(0, 0, 700, 300));
+                one.BringToFront();
+                one.Skeleton = wait;
+                wait.Begin();
+                Pump(3000, delegate { return wait.OnScreen; });
+                again["first_on_screen"] = wait.OnScreen;
+                one.Dispose();
+                again["owners_after_dispose"] = (double)wait.Owners.Count;
+                wait.End();
+                again["fading_without_owner"] = wait.Fading;
+                Pump(100, null);
+                again["count_after_end"] = (double)Skeleton.Count;
+                SoftList two = MakeList(form, new Rectangle(0, 0, 700, 300));
+                two.BringToFront();
+                two.Skeleton = wait;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                wait.Begin();
+                again["seen_at_once"] = wait.OnScreen;
+                Pump(3000, delegate { return wait.OnScreen; });
+                again["second_on_screen_ms"] = (double)clock.ElapsedMilliseconds;
+                again["second_on_screen"] = wait.OnScreen;
+                wait.End();
+                two.Skeleton = null;
+                two.Dispose();
+                wait.Dispose();
+                said["again"] = again;
+                Pump(Motion.Duration + 200, null);
+            }
+
             // ---- the rows: the list's own row height, its columns, the height that shows; mirrored, the other way
             {
                 var rows = new Dictionary<string, object>();
@@ -480,6 +585,17 @@ class SkeletonProbeTests(unittest.TestCase):
         self.assertTrue(hidden["running_shown"])
         self.assertFalse(hidden["running_hidden_again"], "the sweep's timer runs for a hidden list")
         self.assertTrue(hidden["running_shown_again"])
+
+    def test_a_wait_ended_with_its_dialog_begins_afresh_for_the_next(self):
+        # Install another version...: each dialog's list is a new owner of the one wait, the last gone with its dialog.
+        again = self.answer["again"]
+        self.assertTrue(again["first_on_screen"])
+        self.assertEqual(again["owners_after_dispose"], 0)
+        self.assertFalse(again["fading_without_owner"], "a fade with nothing to draw it on")
+        self.assertEqual(again["count_after_end"], 0)
+        self.assertFalse(again["seen_at_once"], "the next wait skipped its 150 ms")
+        self.assertTrue(again["second_on_screen"])
+        self.assertGreaterEqual(again["second_on_screen_ms"], 140)
 
     def test_the_rows_are_the_lists_own_rows(self):
         rows = self.answer["rows"]

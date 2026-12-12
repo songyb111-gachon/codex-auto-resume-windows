@@ -34,7 +34,9 @@
     "welcomedisc": "the maintainer during the beta.3 live check, 2026-12-10 (seat welcomedisc): each number disc on the setup window's Welcome page is centred on its whole point - the title and the line under it - not on the title's line; a tag test that held the disc beside the title's line holds it beside the whole point, every other assertion kept",
     "engask": "the maintainer 2026-12-10 (DECISIONS.md 'The maintainer's answers to the waiting list', item 16, \"16\ub9cc \uc9c0\uae08 \uac19\uc774\"; seat engask): a behaviour change from v0.6.26 for beta.5 - while the Codex app runs, the watcher's first discovery, the doctor and status, the live check and the advanced edition's own discovery ask it which engine it runs, so every place names the app's engine from the start; a tag test that held the engine found in bin, or a per-call reader that asks the app nothing, while the app runs another official engine holds the app's engine, every other assertion kept",
     "setup-progress": "the maintainer 2026-12-10 (DECISIONS.md, the answers to the waiting list, decision 5; the beta.3 live check's finding 2): while codex-auto-resume-setup.exe installs an update handed over to it, the archive's window program shows a small installer window (InstallerHandover in gui/InstallerFlow.cs and gui/SetupHandover.cs, seat setupsmall); a tag file that counts or lists the window's types and sources names its two new types and its file, every assertion kept",
-    "codex-wait": "the maintainer 2026-12-10 (DECISIONS.md, the answers to the waiting list, decision 6; the beta.3 live check's finding 5): the uninstall waits at most five minutes for codex plugin list --json, shows that wait as a step of its own and says on its Finish page what a plugin left registered needs (seat setupsmall); three installer words join every catalog (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left), and a tag file that holds a whole catalog carries them, every tag string kept"
+    "codex-wait": "the maintainer 2026-12-10 (DECISIONS.md, the answers to the waiting list, decision 6; the beta.3 live check's finding 5): the uninstall waits at most five minutes for codex plugin list --json, shows that wait as a step of its own and says on its Finish page what a plugin left registered needs (seat setupsmall); three installer words join every catalog (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left), and a tag file that holds a whole catalog carries them, every tag string kept",
+    "setupfive": "the maintainer 2026-12-11 (DECISIONS.md, the final split in two and beta.6 as the last beta: beta.6 carries the setup/uninstall five; DEFERRED.md section 0-3; the beta.2 live acceptance's second round, note 4): a reinstall of the advanced edition over data an advanced installation kept says its features come back as they were left, not that each starts off (seat setupfive); one installer word joins every catalog (installer.options.advanced_help_kept), and a tag file that holds a whole catalog carries it, every tag string kept",
+    "tests-rust-centred": "maintainer 2026-12-06 (DECISIONS.md 'Tests Rust-centred', T1/T2/T7/T10; seat gate, v0.6.27-beta.3): test.yml, the README badge's workflow, becomes the Rust gate - it calls rust.yml (the suite on the Rust core in each edition's lane, the advanced proxy, and on main's tree too), runs the release lane's files no Rust job runs on both trees and one tooling job on the newest Python - and the Python-core lanes leave CI once `scripts/test_parts.py --held` proves every test id they ran is held; a tag test that pins test.yml's or python_support.json's shape reads the new shape, every assertion on what gates a merge kept or made stricter (it continues first-beta-release, 2026-12-04)"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -70,10 +72,12 @@
         "2a7894819",
         "d0500fd24",
         "86d9012f2",
-        "d0da80e95"
+        "d0da80e95",
+        "77394c4e9",
+        "58f0ccb0b"
       ],
-      "sha256": "aa535ed4c8fb05e6c18b9817ea83cc3b7475c206fe1d4a16e2d8d10e0843fbd0",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) and #74's page.option.full_email and page.option.full_email_note (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses') and beta.4's page.confirm.keep_choice_off, the arming question's sentence for Keep it on unticked (seat minor4) (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the maintainer's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the maintainer's \"\ub2e4\uc2dc \ud655\uc778\ubc1b\uae30\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged",
+      "sha256": "4130860fd840c768495b6c4082e475c22330b01133e27c014d5fc4d4dcce0178",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', the Timeline's page.timeline.channel_not_taken (seat tl) and the Diagnostics page's six page.diagnostics.goal_tries.* keys (seat goaldiag, #70) and #74's page.option.full_email and page.option.full_email_note (seat acctmask, DECISIONS.md 'Issue #74: saved accounts told apart under the mask, and a switch that shows full addresses') and beta.4's page.confirm.keep_choice_off, the arming question's sentence for Keep it on unticked (seat minor4) and beta.6's four page.diagnostics.local_proof.* keys, Diagnostics' rows of what this PC proved of each narrowed feature (seat localproof, NARROW-TRY-DESIGN 3) and beta.6's page.analytics.lifetime_checked, the analytics card's sentence for lifetime totals this PC's own check decided (seat ntc, NARROW-TRY-DESIGN 2.6) (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the maintainer's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the maintainer's \"\ub2e4\uc2dc \ud655\uc778\ubc1b\uae30\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged",
       "also": [
         "maintainerword"
       ]
@@ -328,14 +332,18 @@
     },
     "tests/test_edition.py": {
       "class": "W-d",
-      "decision": "rust twins",
+      "decision": "tests-rust-centred",
       "commits": [
         "1ac72804a",
-        "2cf52fda9"
+        "2cf52fda9",
+        "68f499ad4"
       ],
-      "sha256": "df135c9d2adbd0395c3bf83f4294fb86028afde5b5ddcb498fcb67a0a8fda4d7",
-      "keeps": "every check is the tag's on the Python lane; on the Rust core EditionFromTests' four checks that hand install a Python Plug through edition.plug are skipped; and (first-beta-release, 2cf52fda9) the release's advanced tests are rust.yml's (called) and the rest's, run with the release lane's own suite environments, which the test still checks, before a build that needs [rust, test]",
-      "twin": "rust/crates/car-bin/tests/twin_edition_from.rs: car-bin's command line in process, with plugs made by the edition factory it is handed and every guard and a private registry set: the standard edition notes the change and does nothing, the new edition's plug is told the edition it replaced once, a damaged package refuses the change, a plug failing to set itself up fails the install without saying why"
+      "sha256": "0fe4cec9c13cb46e7b6b8f38e813c8c60aa5b3958b9531f1262f392f0ca2af00",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core EditionFromTests' four checks that hand install a Python Plug through edition.plug are skipped; and (first-beta-release, 2cf52fda9) the release's advanced tests are rust.yml's (called) and the rest's, run with the release lane's own suite environments, which the test still checks, before a build that needs [rust, test] (the commits before 68f499ad4 under rust twins); from the switch (B) each edition's lane is rust.yml's rust-core matrix and its suite step, test.yml calling rust.yml",
+      "twin": "rust/crates/car-bin/tests/twin_edition_from.rs: car-bin's command line in process, with plugs made by the edition factory it is handed and every guard and a private registry set: the standard edition notes the change and does nothing, the new edition's plug is told the edition it replaced once, a damaged package refuses the change, a plug failing to set itself up fails the install without saying why",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_edition_build.py": {
       "class": "W-i",
@@ -600,10 +608,11 @@
       "commits": [
         "1a2c262ac",
         "e524793c2",
-        "c96670d9a"
+        "c96670d9a",
+        "fe34802b4"
       ],
-      "sha256": "1154210df5268405527cd05f208917b626fd0256fd9dc27d1b008f61ffa0725e",
-      "keeps": "the tag's checks, and v0.6.26 and the v0.6.27 pre-releases through beta.4 join the shipped tags whose changelog entries must exist (stricter)"
+      "sha256": "3b54a8946d22f575b6cd8946c7b26e5c11ceeb09165da69bcf97b85b2f668cf4",
+      "keeps": "the tag's checks, and v0.6.26 and the v0.6.27 pre-releases through beta.5 join the shipped tags whose changelog entries must exist (stricter)"
     },
     "tests/test_remote_debug_off.py": {
       "class": "W-d",
@@ -686,16 +695,17 @@
     },
     "tests/test_tooling_round2.py": {
       "class": "W-d",
-      "decision": "D18",
+      "decision": "tests-rust-centred",
       "commits": [
         "604c87c20",
         "a3d767467",
         "0c4eab0b5",
         "607c9d598",
-        "d0da80e95"
+        "d0da80e95",
+        "68f499ad4"
       ],
-      "sha256": "e56d9bef0bc98f7593205742c8c7ea6a02435a2103e39c214d99bb0775594048",
-      "keeps": "the tooling checks are the tag's; a missing launcher is refused and the host is stamped -Kind 'host'",
+      "sha256": "8da1feb97564e923037183c3f8188be480c7826ba5e8a1489d93da3c7d48d55b",
+      "keeps": "the tooling checks are the tag's; a missing launcher is refused and the host is stamped -Kind 'host' (the commits before 68f499ad4 under D18); from the switch (B) the CLI smoke whose every exit code counts is rust.yml's, run against a stand-in of the program with the registry guard set; both the old and the new shape are refused without the check",
       "twin": "the stale-launcher refusal by provenance is seat gate2ci's (DECISIONS: gate check 2 Q1)",
       "also": [
         "maintainerword"
@@ -713,14 +723,20 @@
     },
     "tests/test_workflow_privilege.py": {
       "class": "S",
-      "decision": "first-beta-release",
+      "decision": "tests-rust-centred",
       "commits": [
         "1f54de0b6",
         "86f21535f",
-        "2cf52fda9"
+        "2cf52fda9",
+        "68f499ad4",
+        "3deb42a69",
+        "e37289382"
       ],
-      "sha256": "42ee8be7c919653cc08a80516e4321e98e1fb6b48faad50cea1cf4434ad68e24",
-      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release)"
+      "sha256": "7edd3178f33aed75e62a0266fc6f4110fbaf11df1a4bd520ba3495558518b04a",
+      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release) (the commits before 68f499ad4 under first-beta-release); from the switch (B) sync-ko's fetch job reads only runs, runs nothing of the tree and is guarded as its test job, which holds no token; test.yml on a fork's pull request has a read-only token, no secret, and no cache is saved from a pull request; and (commit C, 2026-12-07) python-lanes.yml is known, runs the suite with the tags, and PythonLanesTests hold its triggers, grants, guards and concurrency; --python-share is no suite run; and (seat diffci, 2026-12-07) rustdiff.yml is known, read-only with no secret, and its tests/rustdiff/run.py runs count as the suite so its jobs fetch the tags (--refresh-seconds and --list-parts are no suite run)",
+      "also": [
+        "maintainerword"
+      ]
     },
     "advanced/tests/test_advanced_compat_data.py": {
       "class": "W-i",
@@ -818,40 +834,50 @@
     },
     "tests/test_split_runs.py": {
       "class": "S",
-      "decision": "onewindowpython",
+      "decision": "tests-rust-centred",
       "commits": [
         "2cf52fda9",
         "42c6e4982",
-        "d0da80e95"
+        "d0da80e95",
+        "93a38d8d4",
+        "68f499ad4",
+        "3deb42a69"
       ],
-      "sha256": "ecf51f46f935bd4f34e10e2cc5bf343b4c2005f2a49a3a7ca2615efe92cb486b",
-      "keeps": "every tag check of the runner and test.yml; release.yml's test job is the rest in 2 parts (was the release lane in 6), its build needs [rust, test] and runs neither test_parts nor rust_lanes; main-tree stays the release lane in 6 parts on the release's Python, and the release's rest is a subset of that lane (first-beta-release); and (onewindowpython) the matrix is read as GitHub expands it - its exclude per Python, PARTS and WINDOW_MODULES evaluated per job - so each edition's parts are 1..PARTS on every Python (3.13: standard 4, advanced 6; 3.14 and 3.15 without the window modules: 4 and 5), the counts --check proves include both shapes', the parts without them are held even too, the run is 34 jobs (at most 37), and every seconds artifact name is still unique",
+      "sha256": "311a0275006d0f33061850c9cfa0ff759560bb9d18b14c672faeec5ce16478f2",
+      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding; a skipped subtest or setUpClass held only by its whole test or class passing, a ledger holder only once reviewed, and tests/held_ledger.json naming what each skip names); from the switch (B) the parts, seconds, names and main-tree checks read test.yml's rest (both trees, the main half stripped as a promotion does), a dev run is at most 40 jobs with rust.yml's, and the Korean sync's splitter runs the Rust lane first; and (commit C, 2026-12-07) the refresh's part counts are read past the share argument; and (onewindowpython, kept from dev) the matrix reader evaluates a job's PARTS expression per edition and Python as GitHub expands it, while test.yml's 3.13/3.14/3.15 matrix it read went with the switch (seat gate2int)",
       "also": [
         "maintainerword"
       ]
     },
     "tests/test_durations_refresh.py": {
       "class": "S",
-      "decision": "onewindowpython",
+      "decision": "tests-rust-centred",
       "commits": [
         "2cf52fda9",
         "42c6e4982",
-        "fc87bd17f"
+        "fc87bd17f",
+        "68f499ad4",
+        "3deb42a69"
       ],
-      "sha256": "ba5d707038f8c1d6bd3508191467ab81a29b5d62639cf656675cda411c7f762d",
+      "sha256": "6fd8fc449705facfc8666408fc3042f3ad27bdd9dd4e4a4ae451889dcf041486",
+      "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own (the commits before 68f499ad4 under first-beta-release); from the switch (B) the only seconds a tests run keeps are the rest's, the release lane weighed at release.yml's count (2), standard and advanced at their last counts; and (commit C, 2026-12-07) durations.yml also wakes on the weekly python lanes run, takes a tests run's --python-share beside the rest's seconds and never a Rust folder, weighs the weekly run though dev moved or its head is a refresh, and writes it over a moved dev only where the table is unchanged; and (seat gate2int, the maintainer's 2026-12-12 word: gate 2 into beta.6) onewindowpython's --parts-without-window left durations.yml with test.yml's 3.14 and 3.15 jobs, since no workflow runs a lane without its window modules (tests/test_window_modules.py holds that)",
       "also": [
         "maintainerword"
-      ],
-      "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own (first-beta-release); and (onewindowpython) the refresh also passes --parts-without-window, held to test.yml's 3.14 and 3.15 part counts"
+      ]
     },
     "tests/test_plugin.py": {
       "class": "S",
-      "decision": "first-beta-release",
+      "decision": "tests-rust-centred",
       "commits": [
-        "2cf52fda9"
+        "2cf52fda9",
+        "68f499ad4",
+        "e37289382"
       ],
-      "sha256": "c8a33768740bae44e8df6c271a3e369bdc97e05b1a5d6d306bb3dc3b33ff1d0f",
-      "keeps": "every tag check of the release workflow; the tests before publishing are the call of rust.yml and the rest (--release-rest), the build needs [rust, test], the publish job still needs the build"
+      "sha256": "6a6c81b8a5217b7c563d1713012b6ef7ab84c9f289ba1802fde236cbd16155cb",
+      "keeps": "every tag check of the release workflow; the tests before publishing are the call of rust.yml and the rest (--release-rest), the build needs [rust, test], the publish job still needs the build (the commits before 68f499ad4 under first-beta-release); from the switch (B) MIN_PYTHON is the policy's minimum and no tested line is below it; and (seat diffci, 2026-12-07) the release also calls rustdiff.yml and the publish job needs [build, rustdiff]",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_edition_label.py": {
       "class": "W-i",
@@ -931,10 +957,11 @@
         "33434e951",
         "6de56802b",
         "44fa089e3",
-        "43eccb34d"
+        "43eccb34d",
+        "e02231221"
       ],
-      "sha256": "ef13050e8c15dd8b94a9b09559f29285fe0ee295c6ca54bc891834104d90085d",
-      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places"
+      "sha256": "628d23b4e715ebefc3232c55948943fad4deefff6aa7a6d5946e77db0d6f96dd",
+      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places; and, under decision 'setupfive': installer.options.advanced_help_kept after installer.options.advanced_help"
     },
     "advanced/tests/test_advanced_page_accounts.py": {
       "class": "W-i",
@@ -2727,13 +2754,19 @@
       "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
     },
     "tests/test_python_support.py": {
-      "class": "W-i",
-      "decision": "maintainerword",
+      "class": "S",
+      "decision": "tests-rust-centred",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "93a38d8d4",
+        "68f499ad4",
+        "3deb42a69"
       ],
-      "sha256": "aa5a2d760069e78ad59b5b4043b23aab53e7e6ca4a70d5c747a8871ee397ae7c",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "9ea6937b1e61048077b850ca21d024f162a51ee1b0abe84ed237bf569ffb8649",
+      "keeps": "every policy, document and release check is the tag's; test.yml asks for the newest Python in the test job and the tooling job only, and pins the bundled patch in the main-tree and rest jobs only, each job read alone; from the switch (B): nothing tested is below the floor, check-latest wherever a line is named (the tooling job), 3.14.10 pinned in test.yml's rest and rust.yml's suites, release.yml and sync-ko.yml at the release build; and (commit C, 2026-12-07) python-lanes.yml pins the bundled patch and never asks for the newest",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_release_kinds.py": {
       "class": "W-i",
@@ -3149,6 +3182,16 @@
       ],
       "sha256": "c2a0a2c3820a9ea2bbee189e97f4043cd42f83d3a3efc25d709bae3798cdec25",
       "keeps": "every test and assertion is the tag's but one: EmptyBinTests' reader with nothing in bin finds nothing and reads no signature with the app closed, and finds the running app's engine from one process list while it runs (engask); the direct discover_codex_exe checks after it are the tag's"
+    },
+    "tests/test_build_tooling_audit.py": {
+      "class": "S",
+      "decision": "tests-rust-centred",
+      "commits": [
+        "68f499ad4",
+        "3deb42a69"
+      ],
+      "keeps": "every tag check; from the switch (B) the time limits are test.yml's rest (150) and tooling (30) and sync-ko's fetch (15) where the Python test and main-tree jobs were, and the durations comment names the counts the refresh passes; and (commit C, the maintainer's 2026-12-07 answer) python-lanes.yml's lanes 150 and start 5",
+      "sha256": "9ed8cc5731413ce6fe0b77030e8a714d8baec5ef3c389dc16115bd87db084052"
     }
   },
   "restored": {},

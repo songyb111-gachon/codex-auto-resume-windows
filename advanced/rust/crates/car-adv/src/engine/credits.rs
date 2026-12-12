@@ -1049,15 +1049,18 @@ impl Code for ResetCredit {
         })
     }
 
-    /// P8: an errand, while a rule of this capability waits; DEFER otherwise.
+    /// P8: an errand while a rule of this capability waits, or (seat gate1fix) while a second reading is owed and due -
+    /// the rule that spent is done by then, and without it the try stays in flight (v0.6.26 had no such reading).
     fn tick(&mut self, _view: &dyn View) -> Spoke {
         let pending = {
             let inner = self.lock();
             let Some(handle) = inner.resets() else {
                 return Ok(Said::Defer);
             };
+            let now = handle.now();
+            let owed = inner.owed.iter().any(|one| now >= one.due);
             match handle.reset_rules(Some(CAPABILITY), &Value::Bool(true)) {
-                Ok(found) => !found.is_empty(),
+                Ok(found) => !found.is_empty() || owed,
                 Err(_) => return Ok(Said::Defer),
             }
         };
@@ -1075,11 +1078,8 @@ impl Code for ResetCredit {
 /// harness that installed a refusing world opens nothing.
 pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
     let world = super::usage::World::installed();
-    Some(Box::new(ResetCredit::new(
-        paths.clone(),
-        world.open,
-        world.keys,
-    )))
+    let code = ResetCredit::new(paths.clone(), world.open, world.keys);
+    Some(Box::new(code))
 }
 
 /// `make(paths)` with the product's narrowing (seat nt-b): the installed edition's maker hands it.

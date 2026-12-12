@@ -246,6 +246,9 @@ namespace CodexAutoResume
             }
             SetBusy(true);
             diagUpdate.Text = S("diag.update_asking", "asking...");
+            // v0.6.27-beta.6 (seat skelnet): GitHub's answer can take seconds - past BusyHold, a bar in its place until it is
+            // written (updateSkeleton).
+            updateSkeleton.Begin();
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 string answer, current, latest, detail, compatibility, prerelease, releases;
@@ -257,6 +260,8 @@ namespace CodexAutoResume
                 {
                     SetBusy(false);
                     diagUpdate.Text = UpdateFact(answer, current, latest);
+                    // Its answer is written: the bar goes - before any question it asks next stands over the window.
+                    updateSkeleton.End();
                     // The check's second request, once github.com had answered: the Codex compatibility data, said on its
                     // card before the update's own answer is.
                     ReportCompatibilityLine(compatibility, live);
@@ -350,9 +355,12 @@ namespace CodexAutoResume
                          : answer == "running" ? InstallerFlow.StillRunning
                          : answer == "incomplete" ? InstallerFlow.NotStarted : HeardCode == 0 ? 1 : HeardCode;
                 }, null, Font);
+            ownInstall = window;
             window.ShowDialog(this);
             updatingHere = false;
             UpdatingPage = null;
+            // Decision 15: another update asked this window to close while the finished page stood - it has closed for it.
+            if (AnsweredAfterOwn()) return;
             // v0.6.26: handed over to the release's own setup program, which opens the new version's Dashboard as it ends:
             // this one, the old version's, closes as after an update. One that did not finish ended the window on its code, with
             // the log (HandoverCode), and the card stays as it was.

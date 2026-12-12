@@ -50,6 +50,63 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The Rust build of the run that tested this commit (rust.yml's rust-build, called by test.yml), so the tree about to
+  # be published is tested on the core its archives ship (the maintainer's T7 of 2026-12-06, plans/v0627-rust/DECISIONS.md
+  # "Tests Rust-centred"). No checkout and nothing of the tree runs here: gh reads one artifact with a token that can
+  # only read the repository's runs, and the build is handed to the test job as this run's own artifact. A dispatch names
+  # a commit, not a run: the newest green tests run of it on main is taken. When there is none - a commit from before
+  # the Rust gate, or a build past its seven days - `found` is empty and the test job runs the standard lane on the
+  # Python core as before, so the sync never stops for want of a build.
+  fetch:
+    if: >-
+      github.repository == 'songyb111-gachon/codex-auto-resume-windows' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    timeout-minutes: 15
+    outputs:
+      found: ${{ steps.take.outputs.found }}
+    steps:
+      - name: Take the Rust build the tested run made
+        id: take
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.inputs.sha }}
+        run: |
+          set -uo pipefail
+          gh=/usr/bin/gh
+          export GH_REPO="$GITHUB_REPOSITORY"
+          if [ -z "$RUN" ]; then
+            if [ -z "$SHA" ]; then
+              SHA=$("$gh" api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha || true)
+            fi
+            if [[ $SHA =~ ^[0-9a-f]{40}$ ]]; then
+              RUN=$("$gh" run list -w test.yml -b main -c "$SHA" -s success -L 1 --json databaseId --jq '.[0].databaseId' || true)
+            fi
+          fi
+          found=
+          if [[ $RUN =~ ^[0-9]+$ ]] && "$gh" run download "$RUN" -n rust-release-build -D "$RUNNER_TEMP/build"; then
+            found=yes
+          else
+            echo "::warning::no Rust build of the tested run; the tree is tested on the Python core"
+          fi
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the build to the test job
+        if: steps.take.outputs.found == 'yes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-release-build
+          path: ${{ runner.temp }}/build
+          retention-days: 1
+          if-no-files-found: error
+
   test:
     # Only a green tests run, only from this repository, and only from main. A fork's
     # pull request cannot satisfy `head_repository.full_name == github.repository`, and
@@ -64,6 +121,7 @@ jobs:
     # Windows, because that is where this product's tests run. The step below runs the
     # suite against the tree about to be published, and a suite that ran somewhere the
     # product does not support would prove nothing about the branch it is guarding.
+    needs: fetch
     runs-on: windows-latest
     permissions:
       contents: read
@@ -76,7 +134,9 @@ jobs:
     # round-robin, the four parts took 9, 18, 18 and 32 minutes; scripts/test_parts.py deals them by
     # each file's measured duration, so each takes about an equal share and the suite can grow
     # several times over before this limit is near. 60 was still under a slow runner: on 2026-10-19
-    # one standard part took 85 minutes against its usual 25, so the limit is 90.
+    # one standard part took 85 minutes against its usual 25, so the limit is 90. From v0.6.27-beta.3 the
+    # parts run on the Rust core, two to three times slower a file than the Python core: seven of them, as
+    # rust.yml's rust-core deals the standard lane, about half an hour each.
     timeout-minutes: 90
     strategy:
       # Every part runs to the end, so one run shows every failure there is.
@@ -84,7 +144,7 @@ jobs:
       matrix:
         # PARTS below is the length of this list; tests/test_workflow_privilege.py holds the two
         # together, so no part of the suite can be dropped by changing one of them.
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7]
     outputs:
       tree: ${{ steps.stage.outputs.tree }}
 
@@ -174,8 +234,22 @@ jobs:
       # is tested before it is published, on the platform the product supports.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
+          # The release's own Python, to the patch, as every job that runs the suite (the maintainer's T2 of 2026-12-06).
+          python-version: "3.14.10"
 
+      # After the tree is staged, so nothing of the build is in it (rust/target/ and advanced/rust/target/ are ignored too).
+      - name: Take the Rust build of the tested run
+        if: needs.fetch.outputs.found == 'yes'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-release-build
+          path: .
+
+      # From v0.6.27-beta.3 (the maintainer's T7 of 2026-12-06, DECISIONS.md "Tests Rust-centred") the standard lane runs on
+      # the Rust core the archives ship, as rust.yml's rust-core runs it (tests/rustdiff/rust_lanes.py, the tested run's
+      # build); a commit with no build to take - from before the Rust gate, or past the build's seven days - is tested on
+      # the Python core as before, so the sync never stops for want of one.
+      #
       # What `python -m unittest discover -s tests` runs, dealt out by file. scripts/test_parts.py is
       # the one place the suite is split (CONTRIBUTING.md): balanced by each file's measured duration,
       # and its parts together are exactly the discovered suite (tests/test_split_runs.py). A main
@@ -189,8 +263,12 @@ jobs:
         env:
           PYTHONPATH: src
           PART: ${{ matrix.part }}
-          PARTS: "4"
+          PARTS: "7"
+          BUILT: ${{ needs.fetch.outputs.found }}
         run: |
+          if [ "$BUILT" = yes ] && [ -f tests/rustdiff/rust_lanes.py ]; then
+            exec python tests/rustdiff/rust_lanes.py --lane standard --part "$PART/$PARTS" -v --annotate --must-run tests/test_hook_launcher.py
+          fi
           if [ -f scripts/test_parts.py ]; then
             exec python scripts/test_parts.py --lane standard --part "$PART/$PARTS"
           fi

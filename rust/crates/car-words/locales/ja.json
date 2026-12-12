@@ -705,6 +705,7 @@
   "installer.options.plugin": "プラグイン (パネルとスキル) は、どのインストールでも Codex に追加されます。",
   "installer.options.advanced": "高度な機能",
   "installer.options.advanced_help": "ダッシュボードのページとスキル。機能はすべてオフで始まります",
+  "installer.options.advanced_help_kept": "ダッシュボードのページとスキル。機能は残しておいた設定のまま戻ります",
   "installer.options.dashboard": "ダッシュボード",
   "installer.options.dashboard_help": "状態、保留中の復旧、履歴、設定",
   "installer.options.installed": "インストールされるもの",

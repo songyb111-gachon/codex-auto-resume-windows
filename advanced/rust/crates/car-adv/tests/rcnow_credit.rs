@@ -431,6 +431,54 @@ fn rt1_a_window_that_lags_is_read_once_more_thirty_seconds_on() {
     );
 }
 
+/// Seat gate1fix: the watcher reaches a credit's code only through its tick (P8), and once the due rule has spent no rule
+/// of this capability waits any more - so while a second reading is owed the tick still hands an errand from its due
+/// time on (before it, DEFER as ever), or the check 30 s on never reads the lagging window and the try stays in flight.
+#[test]
+fn rt1_the_watchers_tick_reaches_a_second_reading_owed_once_it_is_due() {
+    use car_adv::capabilities::{Code, Said};
+
+    let home = home("rt1-tick");
+    let narrowed = narrowing(&home, Some(ENGINE), Table::new());
+    home.rule(1, false);
+    let shared = world(&[
+        reply(50, RESET5, 2, false),
+        reply(100, RESET5, 2, false),
+        reply(100, RESET5, 2, false),
+        RESET.to_owned(),
+        reply(100, RESET5, 1, true),
+        reply(5, RESET5 + 18_000, 1, true),
+    ]);
+    let mut code = code(&home, &shared, Some(narrowed));
+    for at in LOOKS {
+        home.at(at);
+        look(&code, &shared);
+    }
+    assert_eq!(home.spends().len(), 1);
+    let view = world::ScriptView(&shared);
+    home.at(LOOKS[2] + SECOND - 1.0);
+    assert!(
+        matches!(code.tick(&view), Ok(Said::Defer)),
+        "not due yet: no errand"
+    );
+    home.at(LOOKS[2] + SECOND);
+    let Ok(Said::Errand(errand)) = code.tick(&view) else {
+        panic!("a second reading owed and due: the tick hands an errand");
+    };
+    let mut guards = shared.guards();
+    errand.run(&view, &mut guards).expect("the errand");
+    assert_eq!(
+        record(&home),
+        Some((1, 0, 0, 1)),
+        "PROVEN at the watcher's check 30 s on"
+    );
+    home.at(LOOKS[2] + SECOND + 60.0);
+    assert!(
+        matches!(code.tick(&view), Ok(Said::Defer)),
+        "nothing owed any more: DEFER as v0.6.26"
+    );
+}
+
 #[test]
 fn rt2_an_untried_engines_try_contradicted_narrows_it_and_the_next_due_rule_asks() {
     for (label, after) in [

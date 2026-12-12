@@ -215,6 +215,11 @@ pub fn reason_for(failure: &Map, values: &Value, hands: &dyn Hands) -> Result<St
 
 /// `decide(picked, hands, started=, claiming=)`: the block's reason, or None to pass. `started` is when the handler began
 /// (the budget runs from it), and `claiming` is set the moment a claim begins - past it, the answer is let finish.
+///
+/// `claiming` is one door with two sides (seat auditbugs, REVRACE inherited 1): the worker sets it to begin its claim, and
+/// `main` sets it when its budget is over with no claim begun - whichever comes first. A worker that finds it set by
+/// `main` begins no claim: the handler has passed and its process is ending, so a claim then could commit with no answer
+/// written (v0.6.26's `claiming.set()` came after the budget check with nothing between them and `main`'s look).
 pub fn decide(
     picked: &Map,
     hands: &dyn Hands,
@@ -260,8 +265,13 @@ pub fn decide_within(
     if now - started > limits.budget - limits.margin {
         return Ok(None);
     }
-    if let Some(claiming) = claiming {
-        claiming.store(true, Ordering::SeqCst);
+    if let Some(claiming) = claiming
+        && claiming
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+    {
+        // `main` passed at its budget first: no claim begins now.
+        return Ok(None);
     }
     let turn_id = failure
         .get("turn_id")
@@ -412,9 +422,16 @@ pub fn main_within(
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *held
     };
-    if !wait(limits.budget) && (!claiming.load(Ordering::SeqCst) || !wait(limits.grace)) {
-        let _ = begun;
-        return 0;
+    // Past the budget, the door is closed unless the worker began its claim first: a worker past its own check that has
+    // not yet begun finds it closed and claims nothing (REVRACE inherited 1).
+    if !wait(limits.budget) {
+        let closed = claiming
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok();
+        if closed || !wait(limits.grace) {
+            let _ = begun;
+            return 0;
+        }
     }
     let reason = found
         .lock()

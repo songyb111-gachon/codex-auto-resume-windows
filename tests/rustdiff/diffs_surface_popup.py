@@ -15,9 +15,18 @@
   action against a recording control layer and Dashboard; `select_action`; `busy_key`.
 * TrayDiff - `snapshot_from` over stores of every shape, and `StoredMixin` over scripted settings files (a stamp
   that changes or not, a missing file, a read that fails, a control layer without the calls, Reduce motion said once).
+
+Two answers count a catalog's words rather than carry them: `vocabulary`'s `n` and the tray's `set_strings` record. Rust's
+catalogs hold this checkout's words beyond the tag's (NU13's eight, the four moved words, the installer's); a case whose
+only difference is those counts, each larger by exactly that many, is judged by nu13.settle_counts under
+`<case digest> [nu13]`, `[catjson]` and `[setup]` (seat gate1fix; intended.json `*-surface-popup-*`). Anything else still
+fails as before.
 """
 from __future__ import annotations
 
+import copy
+
+from rustdiff import intended, nu13
 from rustdiff.surface import Surface, counted
 
 RECORD: list[str] = []
@@ -530,9 +539,46 @@ finish(cases, ops)
 '''
 
 
+def vocabulary_counts(test, label: str):
+    """The judge of `popup.vocabulary` cases: the two answers equal but for `n`, which nu13.settle_counts judges."""
+    def judge(_index, case, want, got) -> bool:
+        if case[0] != "popup.vocabulary" or not isinstance(want.get("ok"), dict) or not isinstance(got.get("ok"), dict):
+            return False
+        mine = copy.deepcopy(got)
+        mine["ok"]["n"] = want["ok"].get("n")
+        if mine != want:
+            return False
+        return nu13.settle_counts(test, intended.case_digest(label, case), [(want["ok"].get("n"), got["ok"].get("n"))])
+    return judge
+
+
+def tray_counts(test, label: str):
+    """The judge of `tray.stored` scripts: the two records equal but for each `set_strings` count, which
+    nu13.settle_counts judges."""
+    def judge(_index, case, want, got) -> bool:
+        if case[0] != "tray.stored":
+            return False
+        try:
+            theirs, mine = want["ok"]["record"], copy.deepcopy(got["ok"]["record"])
+        except (KeyError, TypeError):
+            return False
+        if len(theirs) != len(mine):
+            return False
+        counts = []
+        for left, right in zip(theirs, mine):
+            if (isinstance(left, list) and isinstance(right, list) and len(left) == len(right) == 3
+                    and left[0] == right[0] == "set_strings"):
+                counts.append((left[2], right[2]))
+                right[2] = left[2]
+        if not counts or dict(got["ok"], record=mine) != want["ok"] or set(got) != set(want):
+            return False
+        return nu13.settle_counts(test, intended.case_digest(label, case), counts)
+    return judge
+
+
 class WordsDiff(Surface):
     def test_words(self):
-        done = self.family(WORDS, label="popup-words")
+        done = self.family(WORDS, label="popup-words", judge=vocabulary_counts(self, "popup-words"))
         RECORD.append("popup words: %d say, locale_of, kept, vocabulary and one_line cases equal the tag's"
                       % len(done["cases"]))
 
@@ -564,6 +610,6 @@ class ModelDiff(Surface):
 
 class TrayDiff(Surface):
     def test_tray(self):
-        done = self.family(TRAY, label="tray")
+        done = self.family(TRAY, label="tray", judge=tray_counts(self, "tray"))
         RECORD.append("tray: %d snapshot_from and %d StoredMixin scripts equal the tag's"
                       % (counted(done, "tray.snapshot"), counted(done, "tray.stored")))

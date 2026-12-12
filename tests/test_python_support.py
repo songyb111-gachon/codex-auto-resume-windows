@@ -51,6 +51,14 @@ def workflow(name: str) -> str:
     return (WORKFLOWS / name).read_text(encoding="utf-8")
 
 
+def job_block(text: str, job: str) -> str:
+    """One job's lines of a workflow's text: from `  <job>:` to the next job (two-space key) or the end."""
+    found = re.search(r"(?ms)^  %s:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)" % re.escape(job), text)
+    if found is None:
+        raise AssertionError("the workflow has no job %s" % job)
+    return found.group(1)
+
+
 class PolicyShapeTests(unittest.TestCase):
     def test_every_version_is_a_python_minor(self):
         for key in ("minimum", "release_build"):
@@ -68,9 +76,16 @@ class PolicyShapeTests(unittest.TestCase):
         self.assertEqual(POLICY["blocking"], ordered)
         self.assertEqual(len(set(POLICY["blocking"])), len(POLICY["blocking"]))
 
-    def test_the_minimum_is_the_oldest_version_that_is_actually_tested(self):
-        """A minimum nobody runs is a guess, not a minimum."""
-        self.assertEqual(POLICY["minimum"], POLICY["blocking"][0])
+    def test_the_minimum_is_the_references_frozen_floor_and_nothing_tested_is_below_it(self):
+        """Until v0.6.27-beta.3 a minimum nobody ran was a guess, so the oldest blocking line was the minimum. The maintainer's
+        T2 of 2026-12-06 (DECISIONS.md "Tests Rust-centred") runs one tooling line, the newest, and every suite on the
+        bundled patch: the minimum is now the floor the Python reference and the plugin path claim, run by no push (the
+        gate seat's loss L1). So it is pinned - it may not move without a decision - and no tested line is below it."""
+        self.assertEqual(POLICY["minimum"], "3.13")
+        floor = int(POLICY["minimum"].split(".")[1])
+        for version in POLICY["blocking"] + [POLICY["release_build"]]:
+            with self.subTest(version):
+                self.assertGreaterEqual(int(version.split(".")[1]), floor)
 
     def test_support_does_not_reach_below_the_minimum(self):
         """Old interpreters are not added for the version count.
@@ -124,13 +139,17 @@ class WorkflowAgreementTests(unittest.TestCase):
     def test_every_python_the_ci_sets_up_is_its_lines_newest_release(self):
         """check-latest makes setup-python look past the runner's cache for the line's newest release. The maintainer's
         rule of 2026-10-31: the CI always runs the newest Python, and the bundled one stays pinned until it is moved -
-        so every lane of the test job asks for it, once, in its one setup. The main-tree job is the release lane on
-        main's tree and runs the release's pinned patch, as release.yml does (the maintainer, 2026-10-31); neither asks."""
+        so the tooling job asks for it, once, in its one setup (the maintainer's T2, 2026-12-06: one tooling lane on the newest
+        line). The `rest` job, the release lane's files no Rust job runs, runs the release's pinned patch, as release.yml
+        does, and so does every job of rust.yml that runs the suite; none of them asks."""
         text = workflow("test.yml")
         asked = re.findall(r"(?m)^\s+check-latest: (.+?)\s*$", text)
         self.assertEqual(asked, ["true"])
+        self.assertNotIn("check-latest", workflow("rust.yml"))
+        tooling = job_block(text, "tooling")
+        self.assertEqual(re.findall(r"(?m)^\s+check-latest: (.+?)\s*$", tooling), ["true"])
         self.assertIn("python-version: ${{ matrix.python-version }}", text)
-        for name in ("release.yml", "sync-ko.yml", "community-report.yml"):
+        for name in ("release.yml", "sync-ko.yml", "community-report.yml", "python-lanes.yml"):
             with self.subTest(name):
                 self.assertNotIn("check-latest", workflow(name), "a release's Python is a pin, not the newest")
 
@@ -162,14 +181,18 @@ class WorkflowAgreementTests(unittest.TestCase):
             self.assertIn("allow-prereleases: true", text)
 
     def test_the_workflows_that_pin_one_version_pin_a_supported_one(self):
-        """release.yml, sync-ko.yml and community-report.yml each choose a single interpreter."""
+        """release.yml, sync-ko.yml and community-report.yml each choose a single interpreter. The two that run the
+        suite (release.yml, sync-ko.yml) run the release's line, the one every suite job runs (the maintainer's T2,
+        2026-12-06); community-report.yml runs the admin's check, on a line between the minimum and the newest."""
+        lines = lambda: range(int(POLICY["minimum"].split(".")[1]), int(POLICY["blocking"][-1].split(".")[1]) + 1)  # noqa: E731
         for name in ("release.yml", "sync-ko.yml", "community-report.yml"):
             with self.subTest(name):
                 pinned = re.findall(r'python-version:\s*"(3\.\d+)(?:\.\d+)?"', workflow(name))
                 self.assertTrue(pinned, "%s pins no Python" % name)
                 for version in pinned:
-                    self.assertIn(version, POLICY["blocking"],
-                                  "%s builds on a version nothing tests" % name)
+                    self.assertIn(int(version.split(".")[1]), lines(), "%s builds on a version no one supports" % name)
+                    if name != "community-report.yml":
+                        self.assertEqual(version, POLICY["release_build"], "%s runs the suite on another line" % name)
 
     def test_the_release_workflow_uses_the_version_the_policy_names(self):
         """The archive's bytes depend on it, so it is named rather than incidental - and the suite's
@@ -196,10 +219,18 @@ class BundledRuntimeTests(unittest.TestCase):
 
         Adding a CI version must never move the bundled runtime, and nothing here does
         that. But shipping a runtime from a line no lane exercises would mean the code
-        users actually run is the one version nothing checks.
+        users actually run is the one version nothing checks. From v0.6.27-beta.3 (the maintainer's T2) the suite runs on
+        exactly that patch: test.yml's `rest` and rust.yml's suite jobs.
         """
         line = ".".join(POLICY["bundled_runtime"].split(".")[:2])
-        self.assertIn(line, POLICY["blocking"])
+        self.assertEqual(line, POLICY["release_build"])
+        pinned = 'python-version: "%s"' % POLICY["bundled_runtime"]
+        self.assertIn(pinned, job_block(workflow("test.yml"), "rest"))
+        for job in ("rust-core", "rust-proxy"):
+            with self.subTest(job):
+                self.assertIn(pinned, job_block(workflow("rust.yml"), job))
+        # and the weekly run of the Python core's lanes (seat gate; the maintainer, 2026-12-07)
+        self.assertIn(pinned, job_block(workflow("python-lanes.yml"), "lanes"))
 
 
 class ShippedRuntimeLaneTests(unittest.TestCase):
@@ -214,10 +245,12 @@ class ShippedRuntimeLaneTests(unittest.TestCase):
     def patches(self, name):
         return re.findall(r"3\.\d+\.\d+", workflow(name))
 
-    def test_the_test_workflow_pins_only_the_main_tree_job(self):
-        """Its lanes name no patch, so each is the newest of its line; its main-tree job, the release lane on main's
-        tree, names the bundled patch, as release.yml does."""
+    def test_the_test_workflow_pins_only_the_rest_job(self):
+        """Its tooling job names no patch, so it is the newest of its line; its `rest` job (the release lane's files no
+        Rust job runs, on the reference's Python - the maintainer's T2, 2026-12-06) names the bundled patch, as release.yml
+        does. Its suite on the Rust core is rust.yml's, on the same patch (test_the_bundled_runtime_is_on_a_line...)."""
         self.assertEqual(self.patches("test.yml"), [POLICY["bundled_runtime"]])
+        self.assertIn('python-version: "%s"' % POLICY["bundled_runtime"], job_block(workflow("test.yml"), "rest"))
 
     def test_the_release_workflow_tests_and_builds_on_the_bundled_patch(self):
         self.assertEqual(self.patches("release.yml"), [POLICY["bundled_runtime"]] * 2)

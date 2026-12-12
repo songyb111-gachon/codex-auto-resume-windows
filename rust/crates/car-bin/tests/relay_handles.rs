@@ -1,9 +1,10 @@
-//! The MCP launcher relay starts the core with only the core's own three pipes (AUDIT-LEFT W5, row 438). At v0.6.26
-//! gui/McpLauncher.cs's `Process.Start` handed the core every inheritable handle of the launcher (.NET's
-//! `bInheritHandles` TRUE, no list) - Codex's pipes to the launcher among them - so a launcher that ended first left
-//! Codex waiting for the end of its output until the core ended too. The relay's start (`launcher::spawn_for`) now hands
-//! the core nothing of the launcher's, as Popen's start of the same program does: a marker of this process is not
-//! inherited, and Codex reads the end of the launcher's output as soon as the launcher ends.
+//! The MCP launcher relay starts the core as gui/McpLauncher.cs's `Process.Start` did at v0.6.26: .NET hands the child
+//! every inheritable handle of the launcher (`bInheritHandles` TRUE, no list), so the core holds what the launcher holds -
+//! Codex's pipes to the launcher among them - and a launcher that ends first leaves Codex waiting for the end of its
+//! output until the core ends too. The maintainer's decision 3 of 2026-12-10 keeps that (DECISIONS.md "Gate 1: the seven
+//! harmless differences accepted, decision 3 carried out in beta.6"; beta.3's AUDIT-LEFT W5, which handed the core only
+//! its own three pipes, is undone): the relay's own start (`launcher::spawn_for`) hands the child an inheritable marker of
+//! this process, where Popen's start of the same program does not.
 //!
 //! The children are this binary again in their `helper` roles (an ignored test run by name, the role in a `car-role=`
 //! argument); what one says comes after `MARK`.
@@ -62,7 +63,7 @@ fn said(spawn: &Spawn) -> String {
 }
 
 #[test]
-fn the_relay_hands_the_core_nothing_of_the_launchers() {
+fn the_relay_hands_the_core_every_inheritable_handle_as_process_start_did() {
     let marker = Marker::new().unwrap();
     let argv: Vec<String> = vec![
         std::env::current_exe()
@@ -78,11 +79,11 @@ fn the_relay_hands_the_core_nothing_of_the_launchers() {
     ];
     let home = std::env::temp_dir();
     let relay = car_bin::launcher::spawn_for(argv.clone(), &home.to_string_lossy());
-    assert!(!relay.every_handle_inherited());
-    assert_eq!(said(&relay), "not inherited");
-    assert!(!marker.is_set(), "the core set the launcher's marker");
+    assert!(relay.every_handle_inherited());
+    assert_eq!(said(&relay), "inherited");
+    assert!(marker.is_set(), "the core set the launcher's marker");
 
-    // The control: the same program through Popen's start holds nothing of the launcher's either.
+    // The control: the same program through Popen's start (the handle list) holds nothing of the launcher's.
     let marker = Marker::new().unwrap();
     let mut argv = argv;
     *argv.last_mut().unwrap() = format!("car-marker={}", marker.value());
@@ -123,7 +124,7 @@ fn launcher_helper() {
 }
 
 #[test]
-fn codex_reads_the_end_of_the_output_when_the_launcher_ends_before_its_core() {
+fn codex_reads_the_end_of_the_output_only_when_the_core_ends_as_v0626_did() {
     let argv: Vec<String> = vec![
         std::env::current_exe()
             .unwrap()
@@ -148,8 +149,9 @@ fn codex_reads_the_end_of_the_output_when_the_launcher_ends_before_its_core() {
         text.contains(MARK),
         "the launcher started its core: {text:?}"
     );
+    // The core holds Codex's pipe (every handle inherited), so Codex reads the end only once the core has ended.
     assert!(
-        took < Duration::from_secs(CORE_SECONDS / 2),
-        "Codex read the end of the launcher's output only after {took:?}: the core held it"
+        took >= Duration::from_secs(CORE_SECONDS / 2),
+        "Codex read the end of the launcher's output after {took:?}, before its core ended: the core did not hold it"
     );
 }

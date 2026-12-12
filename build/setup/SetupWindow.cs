@@ -50,9 +50,15 @@ namespace CodexAutoResumeSetup
             Soft.ReduceMotionSetting = look[2] == "reduce";
             Palette.AdoptDesign(look[1]);
             Palette.Adopt(Theme.Current(look[0]));
-            double read = TextScale.Read();
-            SettingsForm.AdoptTextSize(TextScale.Fitting(read, Screen.PrimaryScreen.WorkingArea.Size, SettingsForm.SystemScale));
-            Font font = TextScale.Apply(SystemFonts.MessageBoxFont, read, SettingsForm.TextSize);
+            // At the scale of the monitor it opens on - CenterScreen puts it on the pointer's - as the uninstall window and
+            // the Dashboard are drawn (gui/SettingsRemove.cs Look), not the one Windows had at sign-in (decision 15). A
+            // picture's window opens on the primary screen (InstallerWindow), and is drawn at that screen's scale.
+            Rectangle primary = Screen.PrimaryScreen.WorkingArea;
+            Point opening = Soft.StillReady == null ? Cursor.Position
+                          : new Point(primary.Left + primary.Width / 2, primary.Top + primary.Height / 2);
+            Rectangle pointer = new Rectangle(opening.X, opening.Y, 1, 1);
+            Font font = AdoptScale(SettingsForm.ScaleOfMonitor(pointer), TextScale.Read(),
+                                   Screen.FromRectangle(pointer).WorkingArea.Size);
 
             Archive carried = new Archive(archive);
             string installed = InstallerFlow.InstalledAt(home);
@@ -80,19 +86,37 @@ namespace CodexAutoResumeSetup
             return window.Code == int.MinValue ? Codes.Cancelled : window.Code;
         }
 
+        /// The window drawn from here on at `monitor`, the scale of the monitor it opens on (SettingsForm.ScaleOfMonitor),
+        /// and Windows' text size `read` as far as that monitor's work area (`work`, in its pixels) holds it; the window's
+        /// font. Decision 15 (2026-12-11, OPEN-ITEMS 2026-10-22): the setup window was drawn at the scale Windows had at
+        /// sign-in (GetDpiForSystem) on every monitor - the manifest says per-monitor v2, so Windows never stretches it -
+        /// twice too big on a 100% monitor beside a 200% laptop, half size the other way, and too small on a screen whose
+        /// scaling was raised without signing out. Now as the uninstall window (gui/SettingsRemove.cs Look) and the
+        /// installer's pictures at a pinned scale (build/motion/InstallerRender.cs) are drawn: every size at that scale,
+        /// the fonts in points that much larger than Windows makes them (FontFactor).
+        internal static Font AdoptScale(double monitor, double read, Size work)
+        {
+            SettingsForm.AdoptDisplayScale(monitor);
+            SettingsForm.AdoptTextSize(TextScale.Fitting(read, work, SettingsForm.DisplayScale));
+            return SettingsForm.AtDisplayScale(TextScale.Apply(SystemFonts.MessageBoxFont, read, SettingsForm.TextSize));
+        }
+
         /// What the window shows for the command line it was started with: the uninstall with -Uninstall, as Install.cmd
         /// runs it (the switch is the window's answer from then on, so it shows the uninstall rather than dropping it),
         /// and the installation otherwise; -SkipStartup, -AllowEditionChange and -Purge as its first answers. Over its
         /// own version (`from`, the installed one), installed already in its edition, it asks Repair or Remove first,
         /// as an ordinary program's installer does (v0.6.16, the maintainer); a newer version updates, as before.
         /// "Run at Windows sign-in" starts as the uninstall that kept this home's data left it (InstallerFlow.SignInLeftAt,
-        /// decision 7 of 2026-12-10), on where nothing says otherwise. Pure but for that one record it reads.
+        /// decision 7 of 2026-12-10), on where nothing says otherwise; and the Options page says what becomes of the advanced
+        /// choices the kept data holds (InstallerFlow.AdvancedChoicesLeftAt, v0.6.27-beta.6). Pure but for those records it
+        /// reads.
         internal static InstallerFlow FlowFor(string[] arguments, string home, string edition, string installed, string version,
                                               string from)
         {
             string mode = InstallerFlow.Has(arguments, "-Uninstall") ? InstallerFlow.Uninstall : InstallerFlow.Install;
             var flow = new InstallerFlow(mode, home, edition, installed, version);
             flow.StartAtSignIn = !InstallerFlow.Has(arguments, "-SkipStartup") && InstallerFlow.SignInLeftAt(home) != false;
+            flow.AdvancedChoicesLeft = InstallerFlow.AdvancedChoicesLeftAt(home);
             flow.ChangeEdition = InstallerFlow.Has(arguments, "-AllowEditionChange");
             flow.DeleteSavedAccounts = InstallerFlow.Has(arguments, "-DeleteSavedAccounts");
             flow.Purge = InstallerFlow.Has(arguments, "-Purge");
@@ -230,7 +254,53 @@ namespace CodexAutoResume
         internal static void AdoptTextSize(double drawn)
         {
             TextSize = Math.Max(1.0, drawn);
-            scale = SystemScale * TextSize;
+            scale = displayScale * TextSize;
+        }
+
+        /// Draws the window from here on at `monitorScale`, the scale of the monitor it opens on (ScaleOfMonitor), in place
+        /// of the one Windows had at sign-in (SystemScale), as SettingsForm.AdoptDisplayScale in gui/SettingsApp.cs does;
+        /// the controls' steps in points with it (FontFactor). Before AdoptTextSize, and before the window is made.
+        internal static void AdoptDisplayScale(double monitorScale)
+        {
+            displayScale = monitorScale >= 0.5 ? monitorScale : SystemScale;
+            scale = displayScale * TextSize;
+            FontFactor = (float)(displayScale / SystemScale);
+        }
+
+        /// `font` at FontFactor: itself where that is 1 (SettingsForm.AtDisplayScale in gui/SettingsApp.cs).
+        internal static Font AtDisplayScale(Font font)
+        {
+            if (font == null || Math.Abs(FontFactor - 1f) < 0.001f) return font;
+            return new Font(font.FontFamily, font.SizeInPoints * FontFactor, font.Style, GraphicsUnit.Point);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromRect(ref NativeRect rect, int flags);
+
+        [DllImport("shcore.dll")]
+        private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
+
+        /// The scale of the monitor most of `area` is on (1 at 96 DPI), as Windows has it now; SystemScale where it cannot
+        /// say (SettingsForm.ScaleOfMonitor in gui/SettingsApp.cs).
+        internal static double ScaleOfMonitor(Rectangle area)
+        {
+            try
+            {
+                var rect = new NativeRect();
+                rect.Left = area.Left;
+                rect.Top = area.Top;
+                rect.Right = Math.Max(area.Right, area.Left + 1);
+                rect.Bottom = Math.Max(area.Bottom, area.Top + 1);
+                IntPtr monitor = MonitorFromRect(ref rect, 2);              // MONITOR_DEFAULTTONEAREST
+                uint x, y;
+                if (monitor != IntPtr.Zero && GetDpiForMonitor(monitor, 0, out x, out y) == 0 && x >= 48)  // MDT_EFFECTIVE_DPI
+                    return x / 96.0;
+            }
+            catch (Exception) { /* no shcore.dll: the sign-in scale */ }
+            return SystemScale;
         }
 
         /// Stands another scaling in, for the layout audit (InstallerAudit).

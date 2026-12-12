@@ -86,6 +86,13 @@ DECIDED = {
     "src/codex_auto_resume/store/claims.py": "issue #73 (maintainer, 2026-12-05): the claim's price read with its parent",
     "src/codex_auto_resume/store/validate.py": "issue #73 (maintainer, 2026-12-05): a usage limit after progress spends no "
                                                "link of its chain (progress_link)",
+    # Decision 16 (maintainer, 2026-12-10; engask, 6daf4d571, in dev since beta.5 - after these groups were last run): a
+    # discovery asks the running app once which engine it runs (config.answered_once). Only discovery reads it, and a
+    # named engine asks nothing more than before: every process of this family runs with CODEX_AUTO_RESUME_CODEX_EXE named
+    # (refguard.environment), and the groups' engines are car-engine's through the proxy. Seat rdfix.
+    "src/codex_auto_resume/compat/probes.py": "decision 16 (maintainer, 2026-12-10): discover asks the running app once",
+    "src/codex_auto_resume/config.py": "decision 16 (maintainer, 2026-12-10): answered_once, the app asked once per discovery",
+    "src/codex_auto_resume/runtime/app.py": "decision 16 (maintainer, 2026-12-10): App.backend asks the running app once",
     # O4 (maintainer, 2026-11-28, audit O1-O5 as recommended): one key added to every catalog, power.unavailable.no_power_action,
     # which only the Dashboard's power card reads; no engine scenario reads a catalog word. catjson (maintainer, 2026-12-09):
     # three more, the beta words car-words' beta.rs held (reason.channel_not_taken, selfcheck.unknown_label and .pointer),

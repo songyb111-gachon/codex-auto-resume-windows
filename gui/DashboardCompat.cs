@@ -73,7 +73,9 @@ namespace CodexAutoResume
             compatRoute = Fact(facts, S("compat.route", "Send route"));
             compatChecked = Fact(facts, S("compat.checked", "Evaluated"));
             compatData = Fact(facts, S("compat.data", "Data in force"));
-            ShowWaiting(compatSkeleton, 120, compatOverall, compatEngine, compatReported, compatServer, compatChecked, compatData);
+            // v0.6.27-beta.6 (seat skelnet): Worked here and Send route, which came after the skeleton (beta.3), wait with the rest.
+            ShowWaiting(compatSkeleton, 120, compatOverall, compatEngine, compatReported, compatLocal, compatServer, compatRoute,
+                        compatChecked, compatData);
             // What the view cannot vouch for - no report, one too old, an engine that changed, a watcher still acting on
             // what it found when it started, refreshed data that expired - each notice a callout of its own, as the
             // panel sets the same notices apart (SoftCallout, v0.6.10). Until then they were one block of help text in
@@ -205,7 +207,7 @@ namespace CodexAutoResume
             // v0.6.23: the page laid out once, after the card has been written (HoldPages).
             List<Control> held = HoldPages();
             // v0.6.27-beta.2 (seat skel): a view, or a read that failed, written now - the first read's wait is over.
-            if (compatView != null || compatLive != null || compatUnreadable) compatSkeleton.End();
+            EndCompatWait();
             // v0.6.24-beta.2 (M-CORNER re-check 8, odd item 1): and Diagnostics on screen too, as ShowPage shows a page -
             // its painting paused, everything in it that lays others out held while the card is written, let go innermost
             // first, then painted whole. Written line by line into the page on screen, each line laid the whole page out
@@ -474,6 +476,15 @@ namespace CodexAutoResume
             foreach (Control callout in made) SoftReveal.EnterSoon(callout);
         }
 
+        /// The card's wait is over (compatSkeleton): something to show is in hand - a view, or a read that failed - and no
+        /// refresh is asking GitHub for newer data (v0.6.27-beta.6, seat skelnet: the watcher's report, read again every few
+        /// seconds while the page shows, does not end the refresh's wait; the refresh's own answer does).
+        private void EndCompatWait()
+        {
+            if (compatRefreshing) return;
+            if (compatView != null || compatLive != null || compatUnreadable) compatSkeleton.End();
+        }
+
         /// Lines of text in a label that says nothing, and takes no room, while it has none. Its own visibility, not
         /// Visible's answer, which is false for every label on a page that is not on screen - a card updated while
         /// another page was showing kept a line it no longer had.
@@ -555,6 +566,9 @@ namespace CodexAutoResume
             compatRefreshing = true;
             SetBusy(true);
             SetCompatNote(S("diag.compat_refreshing", "Asking GitHub for the compatibility data..."));
+            // v0.6.27-beta.6 (seat skelnet; the maintainer, 2026-12-12): the refresh takes seconds - past BusyHold, the card's
+            // values show their bars (compatSkeleton) until the new values are written; the note above says what it asks.
+            compatSkeleton.Begin();
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 string outcome;
@@ -566,6 +580,8 @@ namespace CodexAutoResume
                     SetBusy(false);
                     var view = Map(result, "compatibility");
                     if (view != null) ApplyCompatibility(view, Equals(Get(view, "live"), true));
+                    // No view in the answer: what the card held stands until the read below writes the watcher's report.
+                    else EndCompatWait();
                     object sequence = Get(result, "sequence") ?? Get(Map(view, "data"), "cache_sequence");
                     SetCompatNote(CompatibilitySaid(outcome, sequence is double ? ((int)(double)sequence).ToString(CultureInfo.InvariantCulture) : "?",
                                                     Str(result, "reason")));

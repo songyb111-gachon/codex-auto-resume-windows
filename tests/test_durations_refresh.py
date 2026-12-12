@@ -25,7 +25,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
-from test_split_runs import declared_parts, edition_parts, without_window_parts  # noqa: E402
+from test_split_runs import declared_parts  # noqa: E402
 from test_workflow_privilege import job, steps  # noqa: E402
 
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -223,10 +223,12 @@ class WorkflowShapeTests(unittest.TestCase):
     def test_it_wakes_only_on_a_finished_tests_run_on_dev(self):
         on = self.source[self.source.index("\non:"):self.source.index("\npermissions:")]
         self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):", on), ["workflow_run"])
-        self.assertIn('workflows: ["tests"]', on)
+        # and, from v0.6.27-beta.3 (seat gate; the maintainer, 2026-12-07), on the weekly run of the Python core's lanes
+        self.assertIn('workflows: ["tests", "python lanes"]', on)
         self.assertIn("types: [completed]", on)
         self.assertIn("branches: [dev]", on)
         self.assertIn("name: tests\n", (WORKFLOWS / "test.yml").read_text(encoding="utf-8"))
+        self.assertIn("name: python lanes\n", (WORKFLOWS / "python-lanes.yml").read_text(encoding="utf-8"))
 
     def test_only_a_green_run_of_dev_from_here_that_is_not_its_own_refresh(self):
         guard = self.measure[self.measure.index("if: >-"):self.measure.index("runs-on:")]
@@ -237,8 +239,12 @@ class WorkflowShapeTests(unittest.TestCase):
             self.assertIn(condition, guard)
         check = self.measure_steps["Check what the run tested"]
         self.assertIn('git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/dev', check)
-        self.assertIn('if [ "$dev" != "$HEAD_SHA" ]; then', check)
-        self.assertIn("grep -qx '%s'" % TRAILER, check)
+        # The weekly run alone is weighed though dev moved or its head is a refresh: no refresh asks for one (it cannot
+        # loop), and its seconds are the only whole ones. Every tests run keeps both rules.
+        self.assertIn('if [ "$dev" != "$HEAD_SHA" ] && [ "$WORKFLOW" != "python lanes" ]; then', check)
+        self.assertIn("""if [ "$WORKFLOW" != "python lanes" ] && git log -1 --format=%%B | grep -qx '%s'""" % TRAILER, check)
+        self.assertIn("(github.event.workflow_run.name == 'python lanes' ||", guard)
+        self.assertNotIn("python-lanes.yml", self.commit)
         for name in ("Read the run's seconds", "Set up Python", "Weigh a new deal"):
             self.assertIn("if: steps.check.outputs.go == 'yes'", self.measure_steps[name])
         self.assertIn("needs.measure.outputs.refresh == 'yes'", self.write)
@@ -250,11 +256,23 @@ class WorkflowShapeTests(unittest.TestCase):
         self.assertLess(weigh.index("--refresh-seconds"), weigh.index("git diff --quiet -- tests/data/durations.json"))
 
     def test_the_commit_it_writes_carries_the_trailer_it_stops_at(self):
-        self.assertIn("\\n\\n%s' \"$RUN\"" % TRAILER, self.commit)
+        self.assertIn("\\n\\n%s' \"$WORKFLOW\" \"$RUN\"" % TRAILER, self.commit)
+        self.assertIn('[[ $WORKFLOW =~ ^[a-z][a-z\\ ]*$ ]] || fail "no workflow of ours"', self.commit)
 
     def test_dev_moves_only_from_the_tested_commit_only_forward_and_once_more_at_most(self):
         first = self.commit.index('if [ "$dev" != "$HEAD_SHA" ]; then')
         self.assertLess(first, self.commit.index('commit=$(commit_on "$dev")'))
+        # past a moved dev only for the weekly run, and only where dev left the table as the tested commit had it
+        moved = self.commit[first:self.commit.index('commit=$(commit_on "$dev")')]
+        self.assertIn('if [ "$WEEKLY" != yes ]; then', moved)
+        self.assertIn("WEEKLY: ${{ needs.measure.outputs.weekly }}", self.commit)
+        check = self.measure_steps["Check what the run tested"]
+        self.assertIn('weekly=no\n          if [ "$WORKFLOW" = "python lanes" ]; then weekly=yes; fi', check)
+        self.assertIn('echo "weekly=$weekly" >> "$GITHUB_OUTPUT"', check)
+        self.assertIn("weekly: ${{ steps.check.outputs.weekly }}", self.measure)
+        self.assertIn('same_table "$dev" || {', moved)
+        self.assertIn('same_table() { [ "$(api "repos/$repo/contents/$table?ref=$1" --jq .sha)" = '
+                      '"$(api "repos/$repo/contents/$table?ref=$HEAD_SHA" --jq .sha)" ]; }', self.commit)
         self.assertIn('api -X PATCH "repos/$repo/git/refs/heads/dev" -f sha="$1" -F force=false', self.commit)
         self.assertEqual(self.commit.count('move "$commit"'), 2, "one move, and one retry at most")
         self.assertEqual(self.source.count("git/refs/heads/"), 1)
@@ -303,25 +321,65 @@ class WorkflowShapeTests(unittest.TestCase):
     def test_it_deals_as_many_parts_as_test_yml_runs_and_runs_no_test(self):
         weigh = self.measure_steps["Weigh a new deal"]
         call = re.findall(r"python scripts/test_parts\.py (.*)", weigh)
-        self.assertEqual(call, ['--refresh-seconds "$RUNNER_TEMP/seconds" --parts standard=4,advanced=6,release=6 '
-                                '--parts-without-window standard=4,advanced=5 > "$out/report.txt"'])
-        # Each lane's own count: test.yml's test job gives each edition one, and its main-tree job and
-        # release.yml deal the release lane into theirs.
+        self.assertEqual(call, ['--refresh-seconds "$RUNNER_TEMP/seconds" "${share[@]}" --parts standard=4,advanced=6,'
+                                'release=2 > "$out/report.txt"'])
+        # Each lane's own count. From v0.6.27-beta.3 (seat gate) the only seconds a tests run keeps are its `rest` job's,
+        # the release lane's files no Rust job runs, in release.yml's parts: the release lane is weighed at that count.
+        # The standard and advanced lanes are timed whole on the Python core by python-lanes.yml, in its parts.
         tests = (WORKFLOWS / "test.yml").read_text(encoding="utf-8")
-        counts = edition_parts(job(tests, "test"))
-        counts["release"] = declared_parts(job(tests, "main-tree"))
+        self.assertNotRegex(tests, r"(?m)^  (test|main-tree):\s*$")
+        self.assertEqual(re.findall(r"(?m)^          name: (seconds-\S+)", tests),
+                         ["seconds-release-rest-${{"], "the rest's seconds are the only ones a tests run keeps")
+        lanes = job((WORKFLOWS / "python-lanes.yml").read_text(encoding="utf-8"), "lanes")
+        self.assertIn("PARTS: ${{ matrix.edition == 'standard' && '4' || '6' }}", lanes)
+        self.assertIn("        part: [1, 2, 3, 4, 5, 6]\n", lanes)
+        self.assertEqual(re.findall(r"(?m)^            part: (\d+)$", lanes), ["5", "6"], "the standard lane's 5 and 6 only")
+        counts = {"standard": 4, "advanced": 6, "release": declared_parts(job(tests, "rest"))}
         # From the v0.6.27 first beta release.yml's `test` job deals only the release lane's files no Rust job runs
-        # (tests/rustdiff/rust_lanes.py --release-rest), by this same release table, in parts of its own: the release lane
-        # whose parts this refresh weighs is main-tree's alone.
+        # (tests/rustdiff/rust_lanes.py --release-rest), by this same release table, in the parts test.yml's `rest` runs.
         release = job((WORKFLOWS / "release.yml").read_text(encoding="utf-8"), "test")
         self.assertIn("python tests/rustdiff/rust_lanes.py --release-rest --part", release)
         self.assertNotIn("scripts/test_parts.py", release)
         source = (ROOT / "tests" / "rustdiff" / "rust_lanes.py").read_text(encoding="utf-8")
         self.assertIn('parts.deal(names, part[1], dict(parts.python_load_durations("release")))', source)
+        self.assertEqual(declared_parts(release), counts["release"])
         self.assertEqual(parts.parse_parts(call[0].split("--parts ")[1].split(" ")[0]), counts)
-        # And 3.14's and 3.15's, which deal each edition's lane without its window modules (maintainer, 2026-12-08).
-        self.assertEqual(parts.parse_parts_without_window(call[0].split("--parts-without-window ")[1].split(" ")[0]),
-                         without_window_parts(job(tests, "test")))
+
+    def test_a_tests_run_hands_on_the_python_share_and_never_a_rust_lane(self):
+        """The maintainer, 2026-12-07 (option 3): after a tests run, the standard and advanced tables take only what that run
+        measured on the Python core - tests/rustdiff/rust_lanes.py --python-share over its rust-core parts (the files that
+        reached no Rust) and the rest - and no seconds of a Rust lane are ever handed to test_parts directly."""
+        read = self.measure_steps["Read the run's seconds"]
+        self.assertIn("gh run download \"$RUN\" -R \"$GITHUB_REPOSITORY\" -p 'seconds-*' -D \"$RUNNER_TEMP/seconds\"", read)
+        self.assertIn("if [ \"$WORKFLOW\" = \"tests\" ]; then\n            gh run download \"$RUN\" -R \"$GITHUB_REPOSITORY\" "
+                      "-p 'rust-outcomes-*' -D \"$RUNNER_TEMP/rust\"", read)
+        self.assertEqual(re.findall(r"-p '([^']+)'", self.source), ["seconds-*", "rust-outcomes-*"])
+        weigh = self.measure_steps["Weigh a new deal"]
+        share = weigh.index('python tests/rustdiff/rust_lanes.py --python-share "$RUNNER_TEMP/rust" --rest '
+                            '"$RUNNER_TEMP/seconds" --out "$RUNNER_TEMP/share"')
+        self.assertLess(weigh.index('if [ -d "$RUNNER_TEMP/rust" ]; then'), share)
+        self.assertLess(share, weigh.index('share=("$RUNNER_TEMP/share")'))
+        self.assertLess(weigh.index('share=("$RUNNER_TEMP/share")'), weigh.index("--refresh-seconds"))
+        # the Rust parts' folder is never one test_parts reads
+        self.assertNotRegex(weigh, r'--refresh-seconds[^\n]*\$RUNNER_TEMP/rust')
+
+    def test_the_weekly_run_is_the_python_cores_lanes_whole(self):
+        """python-lanes.yml, the maintainer's option 4 of 2026-12-07: every part of both lanes on the Python core, its seconds
+        named as durations.yml reads them, once a week on dev and by hand."""
+        source = (WORKFLOWS / "python-lanes.yml").read_text(encoding="utf-8")
+        on = source[source.index("\non:"):source.index("\npermissions:")]
+        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):", on), ["schedule", "workflow_dispatch"])
+        self.assertIn('    - cron: "0 17 * * 6"', on)
+        start, lanes = job(source, "start"), job(source, "lanes")
+        self.assertIn("/usr/bin/gh workflow run python-lanes.yml --ref dev", start)
+        self.assertIn("github.event_name == 'schedule'", start)
+        self.assertIn("github.event_name == 'workflow_dispatch'", lanes)
+        self.assertIn("python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part \"$env:PART/$env:PARTS\"", lanes)
+        self.assertIn('--seconds "$env:RUNNER_TEMP\\seconds.json"', lanes)
+        self.assertIn("name: seconds-${{ matrix.edition }}-${{ matrix.part }}", lanes)
+        self.assertIn("edition: [standard, advanced]", lanes)
+        self.assertNotIn("CODEX_AR_CORE", source)
+        self.assertNotIn("rust_lanes", source)
 
     def test_what_it_greps_for_is_what_the_script_prints(self):
         pattern = re.search(r"grep -E '([^']+)'", self.commit).group(1)

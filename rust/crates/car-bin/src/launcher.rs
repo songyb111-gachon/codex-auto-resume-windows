@@ -3,6 +3,7 @@
 
 use std::io::{Read, Write};
 use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -114,31 +115,38 @@ fn say(text: &str) {
     };
 }
 
+/// One direction's relay on a thread of its own, and the word of its end: the thread holds the sender, which goes when
+/// the thread ends, so [`join_within`] is woken by the end itself.
 fn relay(
     mut from: impl Read + Send + 'static,
     mut to: impl Write + Send + 'static,
-) -> JoinHandle<()> {
+) -> (Receiver<()>, JoinHandle<()>) {
+    let (ended, end) = mpsc::channel::<()>();
     // D15: a panic ends this direction's relay as a closed stream would, rather than as an unjoined panic.
-    std::thread::spawn(move || {
+    let thread = std::thread::spawn(move || {
+        let _ended = ended;
         let _ = car_machine::caught::catch(|| pump(&mut from, &mut to));
-    })
+    });
+    (end, thread)
 }
 
-fn join_within(handle: JoinHandle<()>, wait: Duration) {
-    let deadline = std::time::Instant::now() + wait;
-    while !handle.is_finished() && std::time::Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(20));
-    }
+/// `Thread.Join(wait)`: the relay's end, or `wait`, whichever is first; never more. A wait on the end, as .NET's is,
+/// not a poll: seat rdfix found a 20 ms poll here letting a relay run some tens of milliseconds past v0.6.26's
+/// `output.Join(2000)` (rustdiff run 48917070890, diffs_covinst held-past-join, the hook launcher's twin).
+fn join_within(end: &Receiver<()>, wait: Duration) {
+    let _ = end.recv_timeout(wait);
 }
 
-/// The core's start as gui/McpLauncher.cs's `Process.Start` made it - three redirected streams, no window, the
-/// installation's folder, the program in quotes - but with only the core's own three pipes handed down. .NET handed it
-/// every inheritable handle of this launcher (`bInheritHandles` TRUE with no list), Codex's pipes to this launcher among
-/// them, so a launcher that ended first left Codex waiting for the end of its output until the core ended too
-/// (AUDIT-LEFT W5, row 438: an intended difference from v0.6.26).
+/// The core's start as gui/McpLauncher.cs's `Process.Start` made it: three redirected streams, no window, the
+/// installation's folder, the program in quotes, and every inheritable handle of this launcher handed down (.NET's
+/// `bInheritHandles` TRUE with no list - Codex's pipes to this launcher among them, so a launcher that ends first leaves
+/// Codex reading its output until the core ends too, as v0.6.26's did). The maintainer's decision 3 of 2026-12-10
+/// (DECISIONS.md "Gate 1: the seven harmless differences accepted, decision 3 carried out in beta.6") undoes beta.3's
+/// AUDIT-LEFT W5, which had handed the core only its own three pipes.
 pub fn spawn_for(argv: Vec<String>, home: &str) -> Spawn {
     Spawn::new(argv)
         .with_program_quoted()
+        .with_every_handle_inherited()
         .with_flags(CREATE_NO_WINDOW)
         .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
         .with_cwd(home)
@@ -175,11 +183,11 @@ pub fn run() -> i32 {
     let output = child
         .stdout
         .take()
-        .map(|from| relay(from, std::io::stdout()));
+        .map(|from| relay(from, std::io::stdout()).0);
     let errors = child
         .stderr
         .take()
-        .map(|from| relay(from, std::io::stderr()));
+        .map(|from| relay(from, std::io::stderr()).0);
     if let Some(mut to) = child.stdin.take() {
         pump(&mut std::io::stdin(), &mut to);
         drop(to);
@@ -189,8 +197,8 @@ pub fn run() -> i32 {
         .ok()
         .and_then(|status| status.code())
         .unwrap_or(1);
-    for handle in [output, errors].into_iter().flatten() {
-        join_within(handle, Duration::from_secs(2));
+    for end in [output, errors].iter().flatten() {
+        join_within(end, Duration::from_secs(2));
     }
     code
 }
@@ -218,9 +226,14 @@ mod tests {
     /// D15: a relay whose source panics ends that direction quietly: its thread finishes and joins clean.
     #[test]
     fn a_relay_whose_source_panics_ends_quietly() {
-        let handle = super::relay(Panicking, std::io::sink());
-        super::join_within(handle, std::time::Duration::from_secs(5));
-        let handle = super::relay(Panicking, std::io::sink());
-        assert!(handle.join().is_ok(), "the relay's panic was not caught");
+        let (end, _) = super::relay(Panicking, std::io::sink());
+        let started = std::time::Instant::now();
+        super::join_within(&end, std::time::Duration::from_secs(5));
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(4),
+            "the join was not woken by the relay's end"
+        );
+        let (_, thread) = super::relay(Panicking, std::io::sink());
+        assert!(thread.join().is_ok(), "the relay's panic was not caught");
     }
 }

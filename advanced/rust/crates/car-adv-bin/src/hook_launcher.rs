@@ -15,9 +15,9 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
@@ -65,13 +65,15 @@ pub fn installed(home: &str) -> bool {
     car_bin::launcher::core_of(home).is_file() && Path::new(home).join("app").join("src").is_dir()
 }
 
-/// The child as it is started: three piped streams, no window, the installation's folder, the program in quotes, as
-/// gui/HookLauncher.cs's `Process.Start` started it - but with only its own three pipes handed down, where .NET handed
-/// it every inheritable handle of this launcher (`bInheritHandles` TRUE with no list), Codex's pipes among them
-/// (AUDIT-LEFT W5, row 438: an intended difference from v0.6.26).
+/// The child as it is started: three piped streams, no window, the installation's folder, the program in quotes, and
+/// every inheritable handle of this launcher handed down, as gui/HookLauncher.cs's `Process.Start` started it (.NET's
+/// `bInheritHandles` TRUE with no list, Codex's pipes among them). The maintainer's decision 3 of 2026-12-10 (DECISIONS.md
+/// "Gate 1: the seven harmless differences accepted, decision 3 carried out in beta.6") undoes beta.3's AUDIT-LEFT W5,
+/// which had handed the core only its own three pipes.
 pub fn spawn_for(argv: Vec<String>, cwd: &str) -> Spawn {
     Spawn::new(argv)
         .with_program_quoted()
+        .with_every_handle_inherited()
         .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
         .with_cwd(PathBuf::from(cwd))
 }
@@ -100,12 +102,26 @@ fn pumped(from: &mut dyn Read, to: &mut dyn Write) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pump(from, to)));
 }
 
-/// `Thread.Join(wait)`: waits for the thread to end, or for `wait`, whichever is first; never more.
-fn join_within(handle: JoinHandle<()>, wait: Duration) {
-    let deadline = Instant::now() + wait;
-    while !handle.is_finished() && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(10));
-    }
+/// A relay's thread ([`pumped`], so a panic ends it as a closed stream would) and the word of its end: the thread
+/// holds the sender, which goes when the thread ends, so [`join_within`] is woken by the end itself.
+fn relay_thread(
+    mut from: impl Read + Send + 'static,
+    mut to: impl Write + Send + 'static,
+) -> Receiver<()> {
+    let (ended, end) = mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        let _ended = ended;
+        pumped(&mut from, &mut to);
+    });
+    end
+}
+
+/// `Thread.Join(wait)`: waits for the thread to end, or for `wait`, whichever is first; never more. A wait on the
+/// thread's end, as .NET's is, not a poll: seat rdfix found a 10 ms poll here (and on the exit) taking the answer up to
+/// some tens of milliseconds after the C# launcher's `answer.ToArray()`, so a held pipe's late bytes were relayed where
+/// v0.6.26 had already let them go (rustdiff run 48917070890, diffs_covinst held-past-join).
+fn join_within(end: &Receiver<()>, wait: Duration) {
+    let _ = end.recv_timeout(wait);
 }
 
 /// The output read so far (the C# launcher's `MemoryStream answer`), written by the relay as it reads.
@@ -133,14 +149,14 @@ impl Write for Kept {
 pub fn answer(spawn: &Spawn, input: Box<dyn Read + Send>, bound: Duration) -> Option<Vec<u8>> {
     let mut child = SystemStarter.start_listed(spawn).ok()?;
     let kept = Kept::default();
-    let output = child.stdout.take().map(|mut from| {
-        let mut to = kept.clone();
-        std::thread::spawn(move || pumped(&mut from, &mut to))
-    });
+    let output = child
+        .stdout
+        .take()
+        .map(|from| relay_thread(from, kept.clone()));
     let errors = child
         .stderr
         .take()
-        .map(|mut from| std::thread::spawn(move || pumped(&mut from, &mut std::io::sink())));
+        .map(|from| relay_thread(from, std::io::sink()));
     if let Some(mut to) = child.stdin.take() {
         let mut input = input;
         // A thread of its own, never joined: an input that never ends must not keep the launcher past its bound.
@@ -149,20 +165,17 @@ pub fn answer(spawn: &Spawn, input: Box<dyn Read + Send>, bound: Duration) -> Op
             drop(to);
         });
     }
-    let deadline = Instant::now() + bound;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
+    // `process.WaitForExit(BoundMilliseconds)`: woken by the exit itself.
+    let status = match child.wait_timeout(bound) {
+        Ok(Some(status)) => status,
+        _ => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
         }
     };
-    for handle in [output, errors].into_iter().flatten() {
-        join_within(handle, JOIN);
+    for end in [output, errors].iter().flatten() {
+        join_within(end, JOIN);
     }
     // Only a handler that finished is relayed: a decision cut short at the bound is no decision, and an exit other
     // than 0 is a doubt, which passes.
@@ -198,6 +211,7 @@ pub fn run() -> i32 {
 mod tests {
     use super::*;
     use car_platform::spawn::CREATE_NO_WINDOW;
+    use std::time::Instant;
 
     fn cmd(script: &[&str]) -> Spawn {
         let mut argv = vec!["cmd.exe".to_owned(), "/d".to_owned(), "/c".to_owned()];
@@ -370,9 +384,10 @@ mod tests {
         assert_eq!(answer(&spawn, given(b""), BOUND), None);
     }
 
-    // AUDIT-LEFT W5 (row 438): gui/HookLauncher.cs's `Process.Start` handed the core every inheritable handle of the
-    // launcher (`bInheritHandles` TRUE, no list), Codex's pipes among them; the relay's start now hands it only its own
-    // three pipes, as Popen's start of the same program does. The child is this test binary in its marker role.
+    // Decision 3 (2026-12-10; DECISIONS.md "Gate 1: ... decision 3 carried out in beta.6"): gui/HookLauncher.cs's
+    // `Process.Start` handed the core every inheritable handle of the launcher (`bInheritHandles` TRUE, no list), Codex's
+    // pipes among them, and the relay's start does too again (beta.3's AUDIT-LEFT W5 undone); Popen's start of the same
+    // program holds nothing of it. The child is this test binary in its marker role.
     const MARK: &str = "\u{1}car-hook-relay\u{1}";
 
     fn argument(name: &str) -> Option<String> {
@@ -409,7 +424,7 @@ mod tests {
     }
 
     #[test]
-    fn the_relay_hands_the_core_nothing_of_the_launchers() {
+    fn the_relay_hands_the_core_every_inheritable_handle_as_process_start_did() {
         use car_platform::spawn::marker::Marker;
         let marker = Marker::new().unwrap();
         let mut argv: Vec<String> = vec![
@@ -425,9 +440,9 @@ mod tests {
             format!("car-marker={}", marker.value()),
         ];
         let relay = spawn_for(argv.clone(), &std::env::temp_dir().to_string_lossy());
-        assert!(!relay.every_handle_inherited());
-        assert_eq!(marker_said(&relay), "not inherited");
-        assert!(!marker.is_set(), "the core set the launcher's marker");
+        assert!(relay.every_handle_inherited());
+        assert_eq!(marker_said(&relay), "inherited");
+        assert!(marker.is_set(), "the core set the launcher's marker");
 
         let marker = Marker::new().unwrap();
         *argv.last_mut().unwrap() = format!("car-marker={}", marker.value());
