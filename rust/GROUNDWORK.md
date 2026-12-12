@@ -24152,3 +24152,38 @@ and notes only: no Rust and no product code changed (so no cargo run).
   python-lanes.yml --ref dev`, `gh workflow run rustdiff.yml --ref dev`) times both, and rustdiff's first run writes the
   seconds tests/data/rustdiff_durations.json is made from.
 * `--held` proven is exit 0 on two side-by-side runs: 4 of the 44 holders still wait for a reviewer.
+
+## Seat rdfix: rustdiff.yml's first run made green without weakening a diff (branch `car-v0627-rdfix`, from dev `ffae77bee`, 2026-12-12)
+
+The first run of rustdiff.yml (48893220292, workflow_dispatch on dev ffae77bee) failed 5 of its 8 parts. Each failure was
+reproduced on this PC before it was fixed, by a run with the runner's environment (TEMP and TMP an 8.3 short name of a
+scratch folder, no PYTHONDONTWRITEBYTECODE, SYSTEMROOT `C:\Windows`, every guard set): the five non-power failures came
+back with the CI's own case names and hashes; the advanced surfaces passed there (this PC offers sleep and hibernation).
+
+| Part | Failure | Class | Cause | Fix |
+|---|---|---|---|---|
+| 2 | diffs_covadv SameSource: extra files | b | no PYTHONDONTWRITEBYTECODE on the runner: `__pycache__` written into the tag's extracted trees (the bundled embeddable runtime honours the variable) | run.py `steady_environment` sets it |
+| 5 | diffs_finalport PackageEnginesDiff case 0: reference [], Rust five engines | b | TEMP `C:\Users\RUNNER~1\...`: the package folder as written (short) and as resolved (long) differ, which #75's reported-folder reading takes as an app moved behind a junction; v0.6.26 matches the text alone | run.py spells TEMP/TMP out (GetLongPathNameW) |
+| 8 | diffs_codex_nu11 RouteAutocheckDiff: NU11-autocheck-on-route STALE | b | the same short TEMP: the route's engine was outside every supported place on both sides (`unsupported_codex_location`), so the case never reached the autocheck | the same |
+| 5 | diffs_covcases_engine, all seven groups: same_source lists three files | c | decision 16 (maintainer 2026-12-10, engask 6daf4d571) changed compat/probes.py, config.py, runtime/app.py after the groups were last run | DECIDED names the three; a named engine (refguard's, in every process of the family) asks nothing more |
+| 6 | diffs_leaves_config OwnedDiff: F1 case unnamed | b | the case is named by its template with SYSTEMROOT in it: `C:\WINDOWS` here, where the entry was recorded, `C:\Windows` on the runner | ENV's SYSTEMROOT upper-cased: one folder, one name |
+| 7 | diffs_advsurface: the reference's script ended (power-tasks.json missing) | b | a runner offers no sleep state and no hibernation (powerdown.available on both sides), so both refused the two armings and wrote no list | each read says ABSENT where the file is not there (still compared); a shut-down arming (offered wherever SeShutdownPrivilege is held) is written, read and turned off after the old lines, the capability on again for it and off after |
+
+No intended entry was added or widened, no comparison dropped, no Rust file changed: every difference was the runner's
+environment or a ledger out of date. No difference needs the maintainer's acceptance.
+
+### Proof
+
+* Reproduction, base code, runner environment, the failing classes: 11 tests, 5 FAIL - the CI's five, same cases.
+* Fixed code, runner environment, the six families whole (diffs_covadv, diffs_covcases_engine, diffs_finalport,
+  diffs_leaves_config, diffs_advsurface, diffs_codex_nu11): 27 tests OK in 1224 s; intended 586 EQUAL, 300 INTENDED,
+  0 DIFFER, 0 STALE (F1-ensure-junction-at-config and NU11-autocheck-on-route among the INTENDED again).
+* Checks that fail without the fix: test_rust_diff_ci SteadyEnvironmentTests (3, red with run.py's change reverted);
+  same_source names a src file DECIDED does not (a comment added to engine/delivery.py); AdvSurfaceDiff with the Rust
+  lane's power-tasks.json removed before the read: `6.list [...] != 6.list "ABSENT"`.
+* The power refusal itself cannot be made on this PC (no seam for Windows' power capabilities on the Rust side): part 7 is
+  the one to watch on the next run.
+
+### Left (the main session's)
+
+* Push, then `gh workflow run rustdiff.yml --ref dev`: watch parts 2, 5, 6, 7 and 8 (part 7 above all).
