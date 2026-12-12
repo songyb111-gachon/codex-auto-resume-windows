@@ -412,12 +412,43 @@ for action, grace in (("sleep", 5), ("hibernate", 30)):
     bridge("6.arm %s" % action, runtime, "advanced-power-tasks-arm",
            dict(good, action=action, grace_minutes=grace, failed=True, generation=generation(runtime)))
     bridge("6.view %s" % action, runtime, "advanced-power-tasks", {})
-say("6.list", json.loads((Path(paths.advanced_dir) / "power-tasks.json").read_text(encoding="utf-8"))["tasks"])
-say("6.armed", {key: (json.loads(paths.power_action_file.read_text(encoding="utf-8"))["armed"] or {}).get(key)
-                for key in ("action", "after", "repeat", "grace_seconds", "carried", "tasks")})
+
+
+# Seat rdfix: whether an arming is written is Windows' answer on the PC that runs this (win/powerdown.py `available`, on
+# both sides). A GitHub runner offers no sleep state and no hibernation, so there both sides refuse those two armings and
+# write no list; each read says ABSENT then instead of ending the scenario, and is still compared line by line.
+def stored(path, key):
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return "ABSENT"
+    return json.loads(text)[key]
+
+
+def armed_fields(label):
+    armed = stored(paths.power_action_file, "armed")
+    say(label, armed if armed == "ABSENT" else {key: (armed or {}).get(key) for key in
+                                                ("action", "after", "repeat", "grace_seconds", "carried", "tasks")})
+
+
+say("6.list", stored(Path(paths.advanced_dir) / "power-tasks.json", "tasks"))
+armed_fields("6.armed")
 runtime.arming.disarm("power_after_tasks", actor="dashboard")
-say("6.armed after off", json.loads(paths.power_action_file.read_text(encoding="utf-8"))["armed"])
+say("6.armed after off", stored(paths.power_action_file, "armed"))
 bridge("6.view off", runtime, "advanced-power-tasks", {})
+# Shut down, which Windows offers wherever the account holds SeShutdownPrivilege - a runner too: an arming for tasks that
+# is written, read back and turned off on every PC (seat rdfix). The capability is turned on again for it and off after, so
+# scenario 7 starts from what it had.
+arm("6.arm capability again", runtime, "power_after_tasks")
+bridge("6.arm shut_down", runtime, "advanced-power-tasks-arm",
+       dict(good, action="shut_down", grace_minutes=15, generation=generation(runtime)))
+bridge("6.view shut_down", runtime, "advanced-power-tasks", {})
+say("6.list shut_down", stored(Path(paths.advanced_dir) / "power-tasks.json", "tasks"))
+armed_fields("6.armed shut_down")
+runtime.arming.disarm("power_after_tasks", actor="dashboard")
+say("6.armed after shut_down off", stored(paths.power_action_file, "armed"))
+say("6.list after shut_down off", stored(Path(paths.advanced_dir) / "power-tasks.json", "tasks"))
+bridge("6.view shut_down off", runtime, "advanced-power-tasks", {})
 
 # ---------------------------------------------------------------- 7. the saved accounts (S7.3a2)
 EXTRA = tuple(SHIPPED[name] for name in ("account_switch", "account_auto_switch", "usage_analytics") if name in SHIPPED)
