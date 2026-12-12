@@ -11,7 +11,8 @@ What these tests hold, each as text (no PyYAML: the YAML itself is parsed by tes
 - the release run: its `rustdiff` job calls this workflow, and `publish` waits for it and its gate's word;
 - the parts: the matrix is PARTS long, every family lands in exactly one part, and the deal is run.py's, by the seconds;
 - every held-ledger holder under tests/rustdiff is run by a part or by the live job;
-- the build makes every program the harness would otherwise build on demand, and hands it to the parts.
+- the build makes every program the harness would otherwise build on demand, and hands it to the parts;
+- run.py's steady environment (seat rdfix): a short TEMP spelled out and no bytecode written, before any family loads.
 """
 from __future__ import annotations
 
@@ -571,6 +572,46 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(len(kept), 1)
                 self.assertIn("if: always()", kept[0])
                 self.assertIn("name: %s\n" % report, kept[0])
+
+
+class SteadyEnvironmentTests(unittest.TestCase):
+    """Seat rdfix: the first rustdiff run (48893220292) failed parts on a runner's 8.3 short TEMP and on __pycache__
+    written into the tag's extracted trees; run.py gives every run this PC's environment before a family is imported."""
+
+    def setUp(self):
+        self.run = harness_run()
+
+    def test_a_short_temp_is_spelled_out_and_no_bytecode_is_written(self):
+        short = "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp"
+        spell = {short: "C:\\Users\\runneradmin\\AppData\\Local\\Temp"}.get
+        environ = {"TEMP": short, "TMP": short, "PATH": "x"}
+        changed = self.run.steady_environment(environ, spell=lambda path: spell(path, path))
+        self.assertEqual(environ, {"TEMP": "C:\\Users\\runneradmin\\AppData\\Local\\Temp",
+                                   "TMP": "C:\\Users\\runneradmin\\AppData\\Local\\Temp", "PATH": "x",
+                                   "PYTHONDONTWRITEBYTECODE": "1"})
+        self.assertEqual(set(changed), {"TEMP", "TMP", "PYTHONDONTWRITEBYTECODE"})
+        self.assertEqual(self.run.steady_environment(environ, spell=lambda path: path), {}, "a long TEMP is kept as it is")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows' own short names")
+    def test_windows_spells_out_its_own_short_name(self):
+        import ctypes
+        from ctypes import wintypes
+
+        with tempfile.TemporaryDirectory(prefix="rdfix-a-folder-name-longer-than-eight-") as folder:
+            shorten = ctypes.WinDLL("kernel32").GetShortPathNameW
+            shorten.argtypes, shorten.restype = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD), wintypes.DWORD
+            buffer = ctypes.create_unicode_buffer(1024)
+            if not shorten(folder, buffer, 1024) or buffer.value.lower() == folder.lower():
+                self.skipTest("this volume makes no 8.3 names")
+            self.assertEqual(self.run.long_path(buffer.value).lower(), self.run.long_path(folder).lower())
+            self.assertNotIn("~", Path(self.run.long_path(buffer.value)).name)
+        self.assertEqual(self.run.long_path("C:\\no\\such\\FOLDER~1"), "C:\\no\\such\\FOLDER~1", "unanswered: as given")
+
+    def test_the_run_settles_it_before_any_family_is_imported(self):
+        source = (HARNESS / "run.py").read_text(encoding="utf-8")
+        main = source[source.index("def main("):]
+        self.assertLess(main.index("steady_environment()"), main.index("import_module(\"rustdiff.\" + name)"))
+        self.assertLess(main.index("steady_environment()"), main.index("from rustdiff import core"))
 
 
 if __name__ == "__main__":

@@ -231,6 +231,57 @@ def authored(code: int, before: int, environ=None) -> int:
     return code
 
 
+# Seat rdfix: rustdiff.yml's first run (48893220292) failed parts on two things a GitHub runner has and the PC the families
+# were written and gate 1 was run on has not. Every run now has this PC's, before any family is imported, and every process
+# either side starts inherits them (reference.scratch_environment copies os.environ):
+# * TEMP and TMP in their long form. A runner's are 8.3 short names (C:\Users\RUNNER~1\AppData\Local\Temp), so every scratch
+#   folder a family makes was named one way as written and another as resolved: a package folder read as an app moved
+#   behind a junction (#75, diffs_finalport PackageEnginesDiff), a route's engine outside every place an engine may be on
+#   both sides (diffs_codex_nu11 RouteAutocheckDiff). The long form is the same folder; nothing else of the path changes.
+# * PYTHONDONTWRITEBYTECODE=1: no __pycache__ is written into the tag's trees advref extracts (the bundled embeddable
+#   runtime honours the variable), which diffs_covadv SameSource holds to be the tag's files, every one.
+STEADY = {"PYTHONDONTWRITEBYTECODE": "1"}
+TEMP_VARIABLES = ("TEMP", "TMP")
+
+
+def long_path(path: str) -> str:
+    """`path` with every 8.3 short name in it spelled out (GetLongPathNameW); itself where Windows cannot answer."""
+    if os.name != "nt" or not path:
+        return path
+    import ctypes
+    from ctypes import wintypes
+
+    call = ctypes.WinDLL("kernel32", use_last_error=True).GetLongPathNameW
+    call.argtypes, call.restype = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD), wintypes.DWORD
+    size = call(path, None, 0)
+    if not size:
+        return path
+    buffer = ctypes.create_unicode_buffer(size)
+    written = call(path, buffer, size)
+    return buffer.value if 0 < written < size else path
+
+
+def steady_environment(environ=None, spell=None) -> dict:
+    """Give `environ` (os.environ) this PC's TEMP, TMP and bytecode setting (STEADY); {name: value} of what changed. In
+    os.environ, tempfile's folder is looked for again, so the harness's own scratch folders follow."""
+    own = environ is None
+    environ = os.environ if own else environ
+    spell = spell or long_path
+    changed = {}
+    for name in TEMP_VARIABLES:
+        value = environ.get(name)
+        if value and spell(value) != value:
+            changed[name] = environ[name] = spell(value)
+    for name, value in STEADY.items():
+        if environ.get(name) != value:
+            changed[name] = environ[name] = value
+    if own:
+        import tempfile
+
+        tempfile.tempdir = None
+    return changed
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="tests/rustdiff/run.py", description=__doc__.split("\n\n")[0])
     parser.add_argument("--build", action="store_true",
@@ -272,6 +323,8 @@ def main(argv=None) -> int:
         print(refusal, file=sys.stderr)
         return 2
     before = collected()
+    for name, value in steady_environment().items():
+        print("this run's %s: %s (run.py steady_environment)" % (name, value), flush=True)
     if args.reference:
         os.environ["CODEX_AR_REFERENCE"] = args.reference
     # The script's own folder first on the path would make its modules top-level names; the harness is a
