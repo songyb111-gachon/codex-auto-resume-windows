@@ -234,7 +234,7 @@ def authored(code: int, before: int, environ=None) -> int:
 # Seat rdfix: rustdiff.yml's first run (48893220292) failed parts on two things a GitHub runner has and the PC the families
 # were written and gate 1 was run on has not. Every run now has this PC's, before any family is imported, and every process
 # either side starts inherits them (reference.scratch_environment copies os.environ):
-# * TEMP and TMP in their long form. A runner's are 8.3 short names (C:\Users\RUNNER~1\AppData\Local\Temp), so every scratch
+# * TEMP and TMP in their long form. A runner's are 8.3 short names (the home folder as RUNNER~1), so every scratch
 #   folder a family makes was named one way as written and another as resolved: a package folder read as an app moved
 #   behind a junction (#75, diffs_finalport PackageEnginesDiff), a route's engine outside every place an engine may be on
 #   both sides (diffs_codex_nu11 RouteAutocheckDiff). The long form is the same folder; nothing else of the path changes.
