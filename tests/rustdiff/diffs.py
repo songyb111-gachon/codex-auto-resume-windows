@@ -15,9 +15,11 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 import released
@@ -28,6 +30,23 @@ GOLDEN = ROOT / "tests" / "golden" / "bridge"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # What each diff saw, for run.py to print and README.md to record.
 RECORD: list[str] = []
+
+
+def removed(folder: Path, within: float) -> None:
+    """`shutil.rmtree(folder)` when it exists, tried again while Windows still holds a file in it: a program a case ran
+    from the folder can hold it a moment past the call that ran it (a launcher's held output outlives the launcher by up
+    to two seconds; a just-ended image can stay open briefly on a runner), and Windows refuses to delete a running
+    program or a folder whose file is still pending deletion. Raises as before once `within` seconds pass - a holder
+    that never ends is not waited out. (The beta.6 release run's part 7: `[WinError 5]` on a case's runtime\\python.exe;
+    the dispatch after it: a workspace the silent removal left behind, so the next copy met `[WinError 183]`.)"""
+    deadline = time.monotonic() + within
+    while folder.exists():
+        try:
+            shutil.rmtree(folder)
+        except OSError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.25)
 
 
 def canonical(data: bytes, *homes: Path) -> bytes:

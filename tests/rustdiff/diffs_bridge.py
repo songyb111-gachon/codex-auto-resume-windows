@@ -22,7 +22,7 @@ import unittest
 
 from rustdiff import bridgeworld as bw
 from rustdiff import core, intended, nu13, reference
-from rustdiff.diffs import RECORD, Base
+from rustdiff.diffs import RECORD, Base, removed
 
 ROOT = core.ROOT
 TEMPLATES: dict = {}
@@ -91,7 +91,7 @@ class BridgeBase(Base):
     def workspace(self, kind: str, tune=None) -> Path:
         """A fresh copy of the `kind` template at the one path both sides use, `tune` applied."""
         target = self.scratch / "ws"
-        shutil.rmtree(target, ignore_errors=True)
+        removed(target, 30)
         shutil.copytree(self.template(kind), target)
         (target / "profile").mkdir(exist_ok=True)
         if tune is not None:
