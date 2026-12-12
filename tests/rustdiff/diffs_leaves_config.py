@@ -268,7 +268,11 @@ class ConfigBase(Leaves):
         return expected
 
 
-ENV = {"SYSTEMROOT": os.environ.get("SYSTEMROOT", "C:\\Windows"), "USERPROFILE": "@\\profile", "USERNAME": "ExampleUser",
+# SYSTEMROOT in one spelling (seat rdfix): Windows names the same folder C:\WINDOWS on a PC that was upgraded (the one the
+# intended entries were recorded on) and C:\Windows on a GitHub runner, and a case is named by its template, environment
+# included - so the one folder made two case names and the runner's matched no entry. Upper case is the same folder to
+# every Windows call either side makes.
+ENV = {"SYSTEMROOT": os.environ.get("SYSTEMROOT", "C:\\Windows").upper(), "USERPROFILE": "@\\profile", "USERNAME": "ExampleUser",
        "LOCALAPPDATA": "@\\local"}
 
 
