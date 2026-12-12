@@ -24187,3 +24187,28 @@ environment or a ledger out of date. No difference needs the maintainer's accept
 ### Left (the main session's)
 
 * Push, then `gh workflow run rustdiff.yml --ref dev`: watch parts 2, 5, 6, 7 and 8 (part 7 above all).
+
+### The second run (48917070890, dev ee14d564c): part 7, diffs_covinst held-past-join
+
+Every part passed but 7: `LaunchersDiff.test_the_hook_launcher_relays_as_the_tags`, held-past-join, Rust relayed the
+holder's `late` and v0.6.26 did not (the first run had both alike, 4.1 s / 4.1 s).
+
+* Cause. After the child's end each launcher gives its output relay 2 s and then its error relay 2 s (v0.6.26
+  gui/HookLauncher.cs `WaitForExit(BoundMilliseconds)` then `output.Join(2000)`, `errors.Join(2000)`, then
+  `answer.ToArray()`; McpLauncher.cs the same two joins), so with a holder on both pipes the answer is what was read 4 s
+  after the end. The case's holder wrote 4000 ms after its own start: within tens of milliseconds of that mark, decided
+  by its start-up time. Both sides race; Rust leaned late: car-adv-bin hook_launcher.rs polled the exit (`try_wait`
+  every 10 ms) and each join (`is_finished` every 10 ms), car-bin launcher.rs each join every 20 ms, so Rust took the
+  answer up to some tens of milliseconds after .NET's kernel waits did.
+* Rust (port rule: as v0.6.26 waits): the hook launcher waits for the exit with `Child::wait_timeout(bound)`
+  (WaitForSingleObject, `WaitForExit(8000)`'s wait); both launchers' relays hold a channel's sender, and `join_within`
+  is `recv_timeout(wait)` - woken by the relay's end, as `Thread.Join` is. No rule changed: the same bound, the same two
+  joins one after the other, the same bytes.
+* The case: a hold of 4 s compared the race, not the rule. diffs_covinst `HELD_PAST` 6000 (2 s past both joins: neither
+  relays `late`, asserted) and a new `held-within-join` at 1000 for both launchers (inside the first join: both relay it,
+  asserted); the comparison of every stream is kept. The reference's race is one line in AUDIT-v0628.md.
+* Proof: diffs_covinst whole on the runner-like environment beside 16 busy loops: 9 OK (hook past 6.9 s / 6.9 s, within
+  1.9 s / 1.9 s; mcp past 7.1 / 6.8, within 2.0 / 1.8). Mutations of the hook launcher's JOIN, each rebuilt: 4000 ms
+  relays the held output (held-past-join DIFFER: `...}late` against `...}`), 200 ms drops it (held-within-join DIFFER).
+  The race itself did not come back on this PC (12 rounds of the old case beside 24 busy loops: v0.6.26 and Rust both
+  dropped `late` every time): it is the runner's timing.

@@ -15,9 +15,9 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
@@ -102,12 +102,23 @@ fn pumped(from: &mut dyn Read, to: &mut dyn Write) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pump(from, to)));
 }
 
-/// `Thread.Join(wait)`: waits for the thread to end, or for `wait`, whichever is first; never more.
-fn join_within(handle: JoinHandle<()>, wait: Duration) {
-    let deadline = Instant::now() + wait;
-    while !handle.is_finished() && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(10));
-    }
+/// A relay's thread and the word of its end: the thread holds the sender, which goes when the thread ends (a panic
+/// included), so [`join_within`] is woken by the end itself.
+fn relay_thread(body: impl FnOnce() + Send + 'static) -> Receiver<()> {
+    let (ended, end) = mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        let _ended = ended;
+        body();
+    });
+    end
+}
+
+/// `Thread.Join(wait)`: waits for the thread to end, or for `wait`, whichever is first; never more. A wait on the
+/// thread's end, as .NET's is, not a poll: seat rdfix found a 10 ms poll here (and on the exit) taking the answer up to
+/// some tens of milliseconds after the C# launcher's `answer.ToArray()`, so a held pipe's late bytes were relayed where
+/// v0.6.26 had already let them go (rustdiff run 48917070890, diffs_covinst held-past-join).
+fn join_within(end: &Receiver<()>, wait: Duration) {
+    let _ = end.recv_timeout(wait);
 }
 
 /// The output read so far (the C# launcher's `MemoryStream answer`), written by the relay as it reads.
@@ -137,12 +148,12 @@ pub fn answer(spawn: &Spawn, input: Box<dyn Read + Send>, bound: Duration) -> Op
     let kept = Kept::default();
     let output = child.stdout.take().map(|mut from| {
         let mut to = kept.clone();
-        std::thread::spawn(move || pumped(&mut from, &mut to))
+        relay_thread(move || pumped(&mut from, &mut to))
     });
     let errors = child
         .stderr
         .take()
-        .map(|mut from| std::thread::spawn(move || pumped(&mut from, &mut std::io::sink())));
+        .map(|mut from| relay_thread(move || pumped(&mut from, &mut std::io::sink())));
     if let Some(mut to) = child.stdin.take() {
         let mut input = input;
         // A thread of its own, never joined: an input that never ends must not keep the launcher past its bound.
@@ -151,20 +162,17 @@ pub fn answer(spawn: &Spawn, input: Box<dyn Read + Send>, bound: Duration) -> Op
             drop(to);
         });
     }
-    let deadline = Instant::now() + bound;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
+    // `process.WaitForExit(BoundMilliseconds)`: woken by the exit itself.
+    let status = match child.wait_timeout(bound) {
+        Ok(Some(status)) => status,
+        _ => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
         }
     };
-    for handle in [output, errors].into_iter().flatten() {
-        join_within(handle, JOIN);
+    for end in [output, errors].iter().flatten() {
+        join_within(end, JOIN);
     }
     // Only a handler that finished is relayed: a decision cut short at the bound is no decision, and an exit other
     // than 0 is a doubt, which passes.
@@ -200,6 +208,7 @@ pub fn run() -> i32 {
 mod tests {
     use super::*;
     use car_platform::spawn::CREATE_NO_WINDOW;
+    use std::time::Instant;
 
     fn cmd(script: &[&str]) -> Spawn {
         let mut argv = vec!["cmd.exe".to_owned(), "/d".to_owned(), "/c".to_owned()];
