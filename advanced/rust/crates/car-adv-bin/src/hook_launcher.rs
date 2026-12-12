@@ -102,13 +102,16 @@ fn pumped(from: &mut dyn Read, to: &mut dyn Write) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pump(from, to)));
 }
 
-/// A relay's thread and the word of its end: the thread holds the sender, which goes when the thread ends (a panic
-/// included), so [`join_within`] is woken by the end itself.
-fn relay_thread(body: impl FnOnce() + Send + 'static) -> Receiver<()> {
+/// A relay's thread ([`pumped`], so a panic ends it as a closed stream would) and the word of its end: the thread
+/// holds the sender, which goes when the thread ends, so [`join_within`] is woken by the end itself.
+fn relay_thread(
+    mut from: impl Read + Send + 'static,
+    mut to: impl Write + Send + 'static,
+) -> Receiver<()> {
     let (ended, end) = mpsc::channel::<()>();
     std::thread::spawn(move || {
         let _ended = ended;
-        body();
+        pumped(&mut from, &mut to);
     });
     end
 }
@@ -146,14 +149,14 @@ impl Write for Kept {
 pub fn answer(spawn: &Spawn, input: Box<dyn Read + Send>, bound: Duration) -> Option<Vec<u8>> {
     let mut child = SystemStarter.start_listed(spawn).ok()?;
     let kept = Kept::default();
-    let output = child.stdout.take().map(|mut from| {
-        let mut to = kept.clone();
-        relay_thread(move || pumped(&mut from, &mut to))
-    });
+    let output = child
+        .stdout
+        .take()
+        .map(|from| relay_thread(from, kept.clone()));
     let errors = child
         .stderr
         .take()
-        .map(|mut from| relay_thread(move || pumped(&mut from, &mut std::io::sink())));
+        .map(|from| relay_thread(from, std::io::sink()));
     if let Some(mut to) = child.stdin.take() {
         let mut input = input;
         // A thread of its own, never joined: an input that never ends must not keep the launcher past its bound.

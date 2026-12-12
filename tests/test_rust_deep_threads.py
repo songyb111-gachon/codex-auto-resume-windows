@@ -40,7 +40,8 @@ ORDINARY = {
     "advanced/rust/crates/car-adv/src/engine/updatecheck.rs": (2, "a child's pipes read as bytes; a late child waited for"),
     "advanced/rust/crates/car-adv/src/report/github.rs": (1, "`drained`: gh's standard output or error read to its end as "
                                                           "bytes (portfixa a2 writes the input on the calling thread)"),
-    "advanced/rust/crates/car-adv-bin/src/hook_launcher.rs": (3, "the hook launcher's relays and its child's wait: bytes"),
+    "advanced/rust/crates/car-adv-bin/src/hook_launcher.rs": (2, "the hook launcher's relays (one start, relay_thread) "
+                                                               "and its input's writer: bytes"),
 }
 
 
