@@ -711,22 +711,6 @@ def hex_of(data: bytes) -> str:
 HELD_PAST, HELD_WITHIN = 6000, 1000
 
 
-def removed(folder: Path, within: float) -> None:
-    """`shutil.rmtree(folder)`, tried again while a program the case started still runs from it: a holder held past the
-    launcher's joins (HELD_PAST) outlives the launcher by up to two seconds, and Windows refuses to delete a running
-    program (the beta.6 release run's part 7: `[WinError 5]` on the case's runtime\\python.exe as the Rust run began).
-    Raises as before once `within` seconds pass - a holder that never ends is not waited out."""
-    deadline = time.monotonic() + within
-    while True:
-        try:
-            shutil.rmtree(folder)
-            return
-        except PermissionError:
-            if time.monotonic() > deadline:
-                raise
-            time.sleep(0.25)
-
-
 @unittest.skipUnless(CSC.is_file(), "needs the in-box C# compiler")
 class LaunchersDiff(diffs.Base):
     @classmethod
@@ -755,7 +739,7 @@ class LaunchersDiff(diffs.Base):
     def run_launcher(self, program: Path, folder: Path, steps: list, stdin: bytes, installed: bool = True) -> dict:
         home = folder / "home"
         if folder.exists():
-            removed(folder, HELD_PAST / 1000 + 30)
+            diffs.removed(folder, HELD_PAST / 1000 + 30)
         (folder / "profile").mkdir(parents=True)
         if installed:
             (home / "app" / "src").mkdir(parents=True)
