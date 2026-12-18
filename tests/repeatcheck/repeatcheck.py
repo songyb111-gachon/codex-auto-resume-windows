@@ -41,6 +41,7 @@ import test_host_shell  # noqa: E402
 
 HARNESS = ("RepeatCheck.cs", "RepeatActions.cs")
 # Beside a person's work and, on the maintainer's PC, beside a measurement: never in front of either.
+# One process of ours at a time, the runner itself included: see lowered().
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 # Each action: N for the test, and the calls it must be seen to make. N is a whole number of turns of the variants and the
@@ -56,6 +57,17 @@ ACTIONS = {
     "card": (6, ("card", "breath")),
     "stack": (6, ("card", "UpdateLayeredWindow", "focus line", "waited")),
     "look": (3000, ()),
+    "refused": (12, ("refused",)),
+    "asked": (6, ("answered",)),
+}
+# Growth the product is known to have, each until its fix: the action that meets it, the collection (and what its entries
+# hold), the numbers those entries move, why, and the version that fixes it. Exactly this may grow: anything else fails,
+# and so does the collection once it no longer grows, so an entry cannot outlive its fix.
+KNOWN = {
+    "refused": {"path": "action.stack.notices", "numbers": ("managed",), "fix": "v0.6.28",
+                "why": "CardStack.Show ends and drops a card that could not be placed and leaves its notice in the table"},
+    "asked": {"path": "SurfaceAccess.made", "numbers": ("managed", "heap", "heaps"), "fix": "v0.6.28",
+              "why": "the object made for a screen reader is kept by a static table, and its popup with it, after the popup is gone"},
 }
 JUDGED = ("managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps")
 # The least growth from 2N to 4N that is more than the reading's own movement, in all (not per repetition).
@@ -109,6 +121,16 @@ PLANT_SOURCE = """namespace CodexAutoResume
 
 class CheckError(RuntimeError):
     pass
+
+
+def lowered() -> None:
+    """This process below the others on the PC: the check runs beside a person's work, or a measurement."""
+    if sys.platform == "win32":
+        import ctypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel.SetPriorityClass.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
+        kernel.SetPriorityClass(kernel.GetCurrentProcess(), subprocess.BELOW_NORMAL_PRIORITY_CLASS)
 
 
 def ended(command: list, seconds: float) -> subprocess.CompletedProcess:
@@ -234,16 +256,25 @@ def quantum(found: dict, name: str) -> int:
     return max(QUANTUM[name], int(abs(found["empty"][name][1])))
 
 
+def under(path: str, known: str) -> bool:
+    """Whether `path` is the collection `known` or something its entries hold."""
+    return path == known or path.startswith((known + "[", known + " ("))
+
+
 def judge(found: dict) -> list[str]:
-    """What is wrong with an action's readings, one line each; [] for an action that keeps nothing."""
+    """What is wrong with an action's readings, one line each; [] for an action that keeps nothing but what KNOWN says."""
     wrong = []
     reps = 2 * found["times"]
+    known = KNOWN.get(found["action"])
     for name in JUDGED + (("given",) if found["quiet"] else ()):
         grew, most = int(found["growth"][name][1]), quantum(found, name)
-        if grew > most:
+        if grew > most and not (known and name in known["numbers"]):
             wrong.append("%s grew by %d over %d repetitions (%.1f each; quantum %d)" % (name, grew, reps, grew / reps, most))
     for one in sorted(found["rising"], key=lambda each: (len(each["path"]), each["path"])):
-        wrong.append("%s rose: %d, %d, %d" % (one["path"], one["n"], one["2n"], one["4n"]))
+        if not (known and under(one["path"], known["path"])):
+            wrong.append("%s rose: %d, %d, %d" % (one["path"], one["n"], one["2n"], one["4n"]))
+    if known and known["path"] not in [one["path"] for one in found["rising"]]:
+        wrong.append("%s no longer grows: take it out of KNOWN (%s)" % (known["path"], known["fix"]))
     wrong += ["the walk of the object graph was cut short: " + limit for limit in found["limits"]]
     wrong += ["the surface logged: " + line for line in found["said"]]
     wrong += ["never did: " + call for call in ACTIONS[found["action"]][1] if not found["calls"].get(call)]
@@ -266,6 +297,7 @@ def main(arguments=None) -> int:
     parser.add_argument("--coverage", action="store_true", help="what in the app repeats and is not repeated here yet")
     options = parser.parse_args(arguments)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    lowered()
     if options.coverage:
         import test_repeat_coverage
         return 0 if test_repeat_coverage.report() else 1

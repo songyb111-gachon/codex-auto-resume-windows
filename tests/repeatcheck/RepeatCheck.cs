@@ -56,6 +56,9 @@ namespace CodexAutoResume
         private static Dictionary<string, object> Check(string name, int times, Dictionary<string, object> task)
         {
             AppDomain.MonitoringIsEnabled = true;
+            // No background collection: its thread, started at the first one it finds worth it, is five handles and 8 KiB that
+            // would come in the middle of a count.
+            System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.Batch;
             RepeatAction action = RepeatAction.Make(name);
             var empty = new RepeatEmpty();
             // The empty loop first, over the same task and as many times: what the readings move with nothing done.

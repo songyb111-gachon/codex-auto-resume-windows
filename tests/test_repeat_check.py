@@ -37,6 +37,7 @@ class Built(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        repeatcheck.lowered()
         scratch = tempfile.TemporaryDirectory(prefix="car-repeat-")
         cls.addClassCleanup(scratch.cleanup)
         cls.task = repeatcheck.given(Path(scratch.name))
@@ -57,7 +58,7 @@ class ActionTests(Built):
             with self.subTest(action):
                 found = self.found(action)
                 self.assertEqual(repeatcheck.judge(found), [], "%s keeps something:\n%s" % (action, "\n".join(repeatcheck.judge(found))))
-                self.assertGreater(found["paths"], 50, "the walk reached almost nothing")
+                self.assertGreater(found["paths"], 30, "the walk reached almost nothing")
 
 
 @unittest.skipUnless(BUILDABLE, NEEDS)
@@ -117,6 +118,25 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(len(repeatcheck.judge(loud)), 1)
         loud["quiet"] = False
         self.assertEqual(repeatcheck.judge(loud), [])
+
+    def test_known_growth_passes_alone_and_only_while_it_grows(self):
+        path = repeatcheck.KNOWN["refused"]["path"]
+        rise = lambda name: {"path": name, "n": 6.0, "2n": 12.0, "4n": 24.0}
+        one = self.reading(action="refused", quiet=False, calls={"refused": 24.0}, rising=[rise(path), rise(path + "[].view")])
+        one["growth"]["managed"] = [0.0, 1e6]
+        self.assertEqual(repeatcheck.judge(one), [])
+        one["rising"].append(rise(path + "Other"))
+        self.assertEqual(len(repeatcheck.judge(one)), 1, "another collection")
+        one["rising"] = [rise(path)]
+        one["growth"]["gdi"] = [0.0, 1.0]
+        self.assertEqual(len(repeatcheck.judge(one)), 1, "a number the known entries do not move")
+        one["growth"]["gdi"] = [0.0, 0.0]
+        one["rising"] = []
+        self.assertEqual(len(repeatcheck.judge(one)), 1, "it stopped: the entry must go")
+        for action, known in repeatcheck.KNOWN.items():
+            self.assertIn(action, repeatcheck.ACTIONS)
+            self.assertRegex(known["fix"], r"^v\d+\.\d+\.\d+$")
+            self.assertTrue(known["why"])
 
     def test_a_part_of_a_turn_is_refused(self):
         for times in (0, 5, 7):

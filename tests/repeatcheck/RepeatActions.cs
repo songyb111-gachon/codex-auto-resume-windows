@@ -42,6 +42,8 @@ namespace CodexAutoResume
                 case "card": return new RepeatCard();
                 case "stack": return new RepeatStack();
                 case "look": return new RepeatLook();
+                case "refused": return new RepeatRefused();
+                case "asked": return new RepeatAsked();
             }
             throw new ArgumentException("no action " + name);
         }
@@ -388,14 +390,19 @@ namespace CodexAutoResume
         protected override void Begin()
         {
             variant = At(0);
-            popup = new PopupWindow(Map(variant, "strings"), Text(variant, "locale"), null, true, () => false)
+            popup = Made(Log, () => Clock, () => Today, () => variant);
+        }
+
+        internal static PopupWindow Made(Action<string> log, Func<double> clock, Func<double> today, Func<Dictionary<string, object>> variant)
+        {
+            return new PopupWindow(Map(variant(), "strings"), Text(variant(), "locale"), null, true, () => false)
             {
-                Log = Log, Monotonic = () => Clock, Now = () => Today, Actions = new RepeatPosts(), Worker = work => work(),
+                Log = log, Monotonic = clock, Now = today, Actions = new RepeatPosts(), Worker = work => work(),
                 ScreenReader = window => new PopupWindow.PopupScreen { Icon = RepeatIconBox, Cursor = new[] { 3320, 2130 }, Work = RepeatWork,
-                                                                       Monitor = RepeatMonitor, Dpi = Dpi(variant) },
-                AskContrast = () => Is(variant, "contrast"), AskReduced = () => Is(variant, "reduced"), AskAppsLight = () => true,
-                AskTextScale = () => (double)variant["text"],
-                MakeMenu = () => RepeatMenu.Made(Log, () => Clock, () => variant),
+                                                                       Monitor = RepeatMonitor, Dpi = Dpi(variant()) },
+                AskContrast = () => Is(variant(), "contrast"), AskReduced = () => Is(variant(), "reduced"), AskAppsLight = () => true,
+                AskTextScale = () => (double)variant()["text"],
+                MakeMenu = () => RepeatMenu.Made(log, clock, variant),
             };
         }
 
@@ -595,23 +602,29 @@ namespace CodexAutoResume
 
     /// The card stack as the icon hosts it: four cards, one in the place of another about the same conversation, one pushed out
     /// by the newest; the pointer over one, a button pressed, and the rest held until they leave.
-    internal sealed class RepeatStack : RepeatAction
+    internal class RepeatStack : RepeatAction
     {
-        private CardStack stack;
-        private Dictionary<string, object> variant;
+        protected CardStack stack;
+        protected Dictionary<string, object> variant;
         private int looked, number;
 
         protected override void Begin()
         {
             stack = new CardStack
             {
-                Log = line => { if (!line.StartsWith("notification card: the keyboard moved", StringComparison.Ordinal)) Log(line); else Did("focus line"); },
+                Log = Hear,
                 Actions = new RepeatPosts(), Worker = work => work(), Clock = () => Clock, Appearance = () => Drawn(variant),
                 Locate = () => new CardStack.CardScreen { Anchor = RepeatIconBox, Work = RepeatWork, Monitor = RepeatMonitor, Dpi = Dpi(variant) },
                 Focus = () => new Dictionary<string, object> { { "front_class", "Window" + looked++ % 2 }, { "front_process", "a.exe" }, { "focus_class", null } },
                 Holding = () => 3000,
             };
             stack.Create();
+        }
+
+        protected virtual void Hear(string line)
+        {
+            if (line.StartsWith("notification card: the keyboard moved", StringComparison.Ordinal)) Did("focus line");
+            else Log(line);
         }
 
         private void Run(double ms, double step)
@@ -625,11 +638,15 @@ namespace CodexAutoResume
             }
         }
 
+        protected Dictionary<string, object> Notice(string key)
+        {
+            return new Dictionary<string, object> { { "id", "n" + number++ % 8 }, { "key", key }, { "title", "t" }, { "stays", false },
+                                                    { "view", variant["card"] }, { "letters", null } };
+        }
+
         private NoticeCard Show(string key)
         {
-            var notice = new Dictionary<string, object> { { "id", "n" + number++ % 8 }, { "key", key }, { "title", "t" }, { "stays", false },
-                                                          { "view", variant["card"] }, { "letters", null } };
-            NoticeCard card = stack.Show(notice);
+            NoticeCard card = stack.Show(Notice(key));
             if (card == null) throw new InvalidOperationException("no card");
             Did("card");
             return card;
@@ -659,6 +676,56 @@ namespace CodexAutoResume
         }
 
         protected override void End() { stack.Dispose(); }
+    }
+
+    /// A card made and then refused its place (here: a screen with no monitor rectangle to place it on), one a repetition.
+    internal sealed class RepeatRefused : RepeatStack
+    {
+        protected override void Hear(string line)
+        {
+            if (line.StartsWith("notification card unavailable (", StringComparison.Ordinal)) Did("refused");
+            else Log(line);
+        }
+
+        internal override void Once(int i)
+        {
+            variant = At(i);
+            var nowhere = new CardStack.CardScreen { Anchor = RepeatIconBox, Work = RepeatWork, Monitor = null, Dpi = Dpi(variant) };
+            if (stack.Show(Notice("a"), nowhere) != null || stack.Cards.Count > 0) throw new InvalidOperationException("the card found a place");
+        }
+    }
+
+    /// A popup a screen reader asked for its object, then the popup gone, as one remade after a failure is. The object is asked
+    /// for as WM_GETOBJECT's answer makes it, and taken as the screen reader's side takes it; the one hook of Attach's that
+    /// would raise a real accessibility event (Speaking) is put back as it was.
+    internal sealed class RepeatAsked : RepeatAction
+    {
+        [System.Runtime.InteropServices.DllImport("oleacc.dll")]
+        private static extern int ObjectFromLresult(IntPtr answer, ref Guid riid, IntPtr wParam, out IntPtr found);
+
+        internal override void Once(int i)
+        {
+            Dictionary<string, object> variant = At(i);
+            Look(variant);
+            using (PopupWindow popup = RepeatPopup.Made(Log, () => Clock, () => Today, () => variant))
+            {
+                var speaking = popup.Speaking;
+                SurfaceAccess.Attach(popup);
+                popup.Speaking = speaking;
+                popup.Snapshot(Map(variant, "popup"));
+                popup.Show();
+                IntPtr? answer = popup.Accessible(popup, IntPtr.Zero, new IntPtr(SurfaceAccess.OBJID_CLIENT));
+                if (!answer.HasValue || answer.Value.ToInt64() <= 0) throw new InvalidOperationException("no accessible object");
+                Guid iid = SurfaceAccess.IidAccessible;
+                IntPtr found;
+                if (ObjectFromLresult(answer.Value, ref iid, IntPtr.Zero, out found) != 0) throw new InvalidOperationException("not taken");
+                System.Runtime.InteropServices.Marshal.Release(found);
+                Did("answered");
+                popup.Hide();
+            }
+        }
+
+        protected override void End() { SurfaceAccessHooks.Disconnecting = null; }
     }
 
     /// The pump's look at the file it was started from, four times a second for as long as the host runs: it changes nothing.
