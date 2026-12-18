@@ -1,5 +1,7 @@
-// The fast check's actions (tests/repeatcheck/RepeatCheck.cs): each surface driven as Windows and the pump drive it, by the
-// messages its own window procedure takes and the clocks it reads, with nothing shown.
+// The fast check's actions on the host's side (tests/repeatcheck/RepeatCheck.cs): each surface driven as Windows and the pump drive it, by the
+// messages its own window procedure takes and the clocks it reads. Nothing is shown: every call that would reach the screen
+// goes through gui/SurfaceScreen.cs, whose Probe is set (the windows are made and never shown), the icon's shell calls are
+// records, and the clocks are the surfaces' own fields.
 //
 // `Once(i)` is one repetition, the i-th variant (language, theme, design, day, size, what it says) of a list the Python
 // hands over, so a whole turn of the list is the same work each time. N is a whole number of turns: what is remembered by
@@ -11,29 +13,18 @@ using System.Reflection;
 
 namespace CodexAutoResume
 {
-    internal abstract class RepeatAction
+    /// What RepeatCheck.cs asks of the sources it is compiled with: here the host's.
+    internal static class RepeatSide
     {
-        /// How often each call that would have reached the screen was asked for: the proof the action did its work.
-        internal readonly Dictionary<string, int> Calls = new Dictionary<string, int>();
-        /// What the surfaces logged, each line once.
-        internal readonly SortedSet<string> Said = new SortedSet<string>(StringComparer.Ordinal);
-        protected Dictionary<string, object> Task;
-        protected List<object> Variants;
-        private const double Began = 1000.0;
-        protected double Clock = Began;
-        protected double Today = 1800000000.0;
-        private List<string> record;
-
-        /// Steady work that changes nothing: it may hand out no memory either, not only keep none.
-        internal virtual bool Quiet { get { return false; } }
-        /// Whether the screen's calls are records (false: the icon's real frames, which need no window).
-        protected virtual bool Probed { get { return true; } }
+        internal static Dictionary<string, object> Read(string text) { return (Dictionary<string, object>)Json.ParseDocument(text); }
+        internal static long GdipObjects { get { return SurfaceGdip.GdipObjects; } }
+        internal static IEnumerable<KeyValuePair<string, object>> Inside(object value) { yield break; }
+        internal static IEnumerable<KeyValuePair<string, object>> Roots() { yield break; }
 
         internal static RepeatAction Make(string name)
         {
             switch (name)
             {
-                case "empty": return new RepeatEmpty();
                 case "frames": return new RepeatFrames();
                 case "icon": return new RepeatIcon();
                 case "tip": return new RepeatTip();
@@ -47,21 +38,33 @@ namespace CodexAutoResume
             }
             throw new ArgumentException("no action " + name);
         }
+    }
 
-        internal void Start(Dictionary<string, object> task)
+    /// An action of the host's surfaces.
+    internal abstract class RepeatSurface : RepeatAction
+    {
+        protected List<object> Variants;
+        private const double Began = 1000.0;
+        protected double Clock = Began;
+        protected double Today = 1800000000.0;
+        private List<string> record;
+
+        /// Whether the screen's calls are records (false: the icon's real frames, which need no window).
+        protected virtual bool Probed { get { return true; } }
+
+        internal override void Start(Dictionary<string, object> task)
         {
-            Task = task;
             Variants = (List<object>)task["variants"];
             record = Probed ? new List<string>() : null;
             SurfaceScreen.Probe = record;
-            Begin();
+            base.Start(task);
         }
 
-        internal void Stop()
+        internal override void Stop()
         {
             try
             {
-                End();
+                base.Stop();
             }
             finally
             {
@@ -73,14 +76,14 @@ namespace CodexAutoResume
 
         /// One repetition. Each turn of the variants starts the surfaces' clock again, so a light or a day's scene is at the same
         /// moment in every turn, and a reading never differs from another by where a twinkle was.
-        internal void Repeat(int i)
+        internal override void Repeat(int i)
         {
             if (i % Variants.Count == 0) Clock = Began;
             Once(i);
         }
 
         /// Between two repetitions: the probe's own record counted and emptied, so it is no growth of the surfaces'.
-        internal void Between()
+        internal override void Between()
         {
             if (record == null) return;
             foreach (string line in record)
@@ -94,21 +97,6 @@ namespace CodexAutoResume
             record.Clear();
             SurfaceScreen.Posted.Clear();
             SurfaceScreen.Styles.Clear();
-        }
-
-        protected virtual void Begin() { }
-        internal abstract void Once(int i);
-        /// Before a reading: nothing left half way.
-        internal virtual void Settle() { }
-        protected virtual void End() { }
-
-        protected void Log(string line) { Said.Add(line); }
-
-        protected void Did(string what)
-        {
-            int count;
-            Calls.TryGetValue(what, out count);
-            Calls[what] = count + 1;
         }
 
         // ------------------------------------------------------------------ one variant
@@ -147,15 +135,9 @@ namespace CodexAutoResume
         protected static int[] Middle(int[] rect) { return new[] { (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2 }; }
     }
 
-    /// The empty loop: the same harness round nothing.
-    internal sealed class RepeatEmpty : RepeatAction
-    {
-        internal override void Once(int i) { }
-    }
-
     /// The icon's frames as its frame timer makes them: real icons (CreateIconIndirect, destroyed as they are replaced), in
     /// every state, over each day's look at a small and a large icon. The icon itself is never created.
-    internal sealed class RepeatFrames : RepeatAction
+    internal sealed class RepeatFrames : RepeatSurface
     {
         // Each state through one whole watching loop (five breaths of 4.4 s): every position and level it has.
         private const double StateMs = 22000;
@@ -206,7 +188,7 @@ namespace CodexAutoResume
     /// changed, the day turning over (the frame table built again), the shell that says no hover word (its probe timer), and
     /// its menu opened with each entry chosen in turn. The menu and the popup it opens are stand-ins: theirs are actions of
     /// their own, and the icon's half is what is done with the choice.
-    internal sealed class RepeatIcon : RepeatAction
+    internal sealed class RepeatIcon : RepeatSurface
     {
         private TrayIcon tray;
 
@@ -313,7 +295,7 @@ namespace CodexAutoResume
     }
 
     /// The icon's tooltip card: shown and faded in, its light's frames, its one-second ticks, the pointer gone, faded out.
-    internal sealed class RepeatTip : RepeatAction
+    internal sealed class RepeatTip : RepeatSurface
     {
         private TipCard tip;
         private Dictionary<string, object> variant, snapshot;
@@ -382,7 +364,7 @@ namespace CodexAutoResume
 
     /// The popup: opened, its opening, its light's and its day's frames, the pointer over every target, a switch pressed and
     /// answered, a tick, a new view while it is open, a row's own menu opened and left, the Tab key, and closed.
-    internal sealed class RepeatPopup : RepeatAction
+    internal sealed class RepeatPopup : RepeatSurface
     {
         private PopupWindow popup;
         private Dictionary<string, object> variant;
@@ -501,7 +483,7 @@ namespace CodexAutoResume
 
     /// The icon's menu: opened at the pointer and faded in, the pointer over every item, a submenu rested on, the arrow keys,
     /// and closed - by a choice, by Escape or quietly, in turn.
-    internal sealed class RepeatMenu : RepeatAction
+    internal sealed class RepeatMenu : RepeatSurface
     {
         private MenuWindow menu;
         private Dictionary<string, object> variant;
@@ -579,7 +561,7 @@ namespace CodexAutoResume
     }
 
     /// One notification card drawn offscreen: made, entered, breathing, a button pointed at, left and let go.
-    internal sealed class RepeatCard : RepeatAction
+    internal sealed class RepeatCard : RepeatSurface
     {
         internal override void Once(int i)
         {
@@ -602,7 +584,7 @@ namespace CodexAutoResume
 
     /// The card stack as the icon hosts it: four cards, one in the place of another about the same conversation, one pushed out
     /// by the newest; the pointer over one, a button pressed, and the rest held until they leave.
-    internal class RepeatStack : RepeatAction
+    internal class RepeatStack : RepeatSurface
     {
         protected CardStack stack;
         protected Dictionary<string, object> variant;
@@ -698,7 +680,7 @@ namespace CodexAutoResume
     /// A popup a screen reader asked for its object, then the popup gone, as one remade after a failure is. The object is asked
     /// for as WM_GETOBJECT's answer makes it, and taken as the screen reader's side takes it; the one hook of Attach's that
     /// would raise a real accessibility event (Speaking) is put back as it was.
-    internal sealed class RepeatAsked : RepeatAction
+    internal sealed class RepeatAsked : RepeatSurface
     {
         [System.Runtime.InteropServices.DllImport("oleacc.dll")]
         private static extern int ObjectFromLresult(IntPtr answer, ref Guid riid, IntPtr wParam, out IntPtr found);
@@ -729,7 +711,7 @@ namespace CodexAutoResume
     }
 
     /// The pump's look at the file it was started from, four times a second for as long as the host runs: it changes nothing.
-    internal sealed class RepeatLook : RepeatAction
+    internal sealed class RepeatLook : RepeatSurface
     {
         private HostPump pump;
         private Action look;

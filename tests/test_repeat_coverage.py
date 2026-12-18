@@ -213,7 +213,8 @@ def listed() -> dict:
 
 def actions() -> set:
     import repeatcheck
-    return set(repeatcheck.ACTIONS)
+    import repeatwindow
+    return set(repeatcheck.ACTIONS) | set(repeatwindow.ACTIONS)
 
 
 def problems(code: list[str], answers: dict, known: set) -> list[str]:

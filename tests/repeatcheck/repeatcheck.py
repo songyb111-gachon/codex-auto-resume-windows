@@ -261,23 +261,33 @@ def under(path: str, known: str) -> bool:
     return path == known or path.startswith((known + "[", known + " ("))
 
 
-def judge(found: dict) -> list[str]:
-    """What is wrong with an action's readings, one line each; [] for an action that keeps nothing but what KNOWN says."""
+def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bounded: dict | None = None) -> list[str]:
+    """What is wrong with an action's readings, one line each; [] for an action that keeps nothing but what KNOWN says.
+
+    `table` is the known growth (KNOWN by default), `musts` what the action must be seen to do (ACTIONS' by default), and
+    `bounded` the caches that let everything go at a size of their own (path: most), whose rise below it is no growth."""
     wrong = []
     reps = 2 * found["times"]
-    known = KNOWN.get(found["action"])
+    known = (KNOWN if table is None else table).get(found["action"])
+    paths = (known["path"],) if known and isinstance(known["path"], str) else (known["path"] if known else ())
+    bounded = bounded or {}
     for name in JUDGED + (("given",) if found["quiet"] else ()):
         grew, most = int(found["growth"][name][1]), quantum(found, name)
         if grew > most and not (known and name in known["numbers"]):
             wrong.append("%s grew by %d over %d repetitions (%.1f each; quantum %d)" % (name, grew, reps, grew / reps, most))
     for one in sorted(found["rising"], key=lambda each: (len(each["path"]), each["path"])):
-        if not (known and under(one["path"], known["path"])):
-            wrong.append("%s rose: %d, %d, %d" % (one["path"], one["n"], one["2n"], one["4n"]))
-    if known and known["path"] not in [one["path"] for one in found["rising"]]:
-        wrong.append("%s no longer grows: take it out of KNOWN (%s)" % (known["path"], known["fix"]))
+        if any(under(one["path"], path) for path in paths):
+            continue
+        if one["path"] in bounded and one["4n"] <= bounded[one["path"]]:
+            continue
+        wrong.append("%s rose: %d, %d, %d" % (one["path"], one["n"], one["2n"], one["4n"]))
+    for path in paths:
+        if path not in [one["path"] for one in found["rising"]]:
+            wrong.append("%s no longer grows: take it out of KNOWN (%s)" % (path, known["fix"]))
     wrong += ["the walk of the object graph was cut short: " + limit for limit in found["limits"]]
     wrong += ["the surface logged: " + line for line in found["said"]]
-    wrong += ["never did: " + call for call in ACTIONS[found["action"]][1] if not found["calls"].get(call)]
+    musts = ACTIONS[found["action"]][1] if musts is None else musts
+    wrong += ["never did: " + call for call in musts if not found["calls"].get(call)]
     return wrong
 
 

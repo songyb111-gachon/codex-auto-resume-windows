@@ -1,9 +1,9 @@
 // The fast check's harness (v0.6.28, plans/v0628-fastcheck, stage 1): the host's surfaces made as the host makes them, each
 // of their actions repeated N, 2N and 4N times, what the process HOLDS read after each, and whatever grew named.
 //
-// Compiled by tests/repeatcheck/repeatcheck.py with the host's own sources (gui/host.sources) and an entry of its own; never
-// shipped. Nothing is shown: every call that would reach the screen goes through gui/SurfaceScreen.cs, whose Probe is set
-// (the windows are made and never shown), the icon's shell calls are records, and the clocks are the surfaces' own fields.
+// Compiled by tests/repeatcheck/repeatcheck.py with the host's own sources (gui/host.sources) and RepeatActions.cs, and by
+// repeatwindow.py with the settings window's and RepeatWindow.cs; never shipped. Each of the two gives RepeatSide: its
+// actions, and what only its sources or framework know. Nothing is shown (each of the two files says how).
 //
 // Three things are said for an action, and repeatcheck.py judges them:
 //   numbers  managed bytes after a full collection, GDI and USER objects, kernel handles, GDI+ objects and the bytes the
@@ -30,7 +30,7 @@ namespace CodexAutoResume
         {
             try
             {
-                var task = (Dictionary<string, object>)Json.ParseDocument(File.ReadAllText(args[0]));
+                var task = RepeatSide.Read(File.ReadAllText(args[0]));
                 string action = args[1];
                 int times = int.Parse(args[2], CultureInfo.InvariantCulture);
                 if (args.Length > 3) Plant(args[3]);
@@ -59,18 +59,66 @@ namespace CodexAutoResume
             // No background collection: its thread, started at the first one it finds worth it, is five handles and 8 KiB that
             // would come in the middle of a count.
             System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.Batch;
-            RepeatAction action = RepeatAction.Make(name);
+            RepeatAction action = RepeatSide.Make(name);
             var empty = new RepeatEmpty();
             // The empty loop first, over the same task and as many times: what the readings move with nothing done.
             RepeatMeasure quiet = RepeatMeasure.Of(empty, times, task);
             RepeatMeasure found = RepeatMeasure.Of(action, times, task);
             var answer = found.ToJson();
+            foreach (KeyValuePair<string, object> more in action.Extra) answer[more.Key] = more.Value;
+            if (RepeatGraph.Holders.Count > 0) answer["holders"] = new List<object>(RepeatGraph.Holders);
             answer["action"] = name;
             answer["times"] = (double)times;
             answer["quiet"] = action.Quiet;
             answer["empty"] = quiet.Growth();
             return answer;
         }
+    }
+
+    /// One thing repeated.
+    internal abstract class RepeatAction
+    {
+        /// How often each thing the action must do was done: the proof it did its work.
+        internal readonly Dictionary<string, int> Calls = new Dictionary<string, int>();
+        /// What the sources logged, each line once.
+        internal readonly SortedSet<string> Said = new SortedSet<string>(StringComparer.Ordinal);
+        /// What else the action measured, for the answer.
+        internal readonly Dictionary<string, object> Extra = new Dictionary<string, object>();
+        protected Dictionary<string, object> Task;
+
+        /// Steady work that changes nothing: it may hand out no memory either, not only keep none.
+        internal virtual bool Quiet { get { return false; } }
+
+        internal virtual void Start(Dictionary<string, object> task)
+        {
+            Task = task;
+            Begin();
+        }
+
+        internal virtual void Stop() { End(); }
+        internal virtual void Repeat(int i) { Once(i); }
+        /// Between two repetitions: the harness's own records emptied, so they are no growth of the action's.
+        internal virtual void Between() { }
+        protected virtual void Begin() { }
+        internal abstract void Once(int i);
+        /// Before a reading: nothing left half way.
+        internal virtual void Settle() { }
+        protected virtual void End() { }
+
+        protected void Log(string line) { Said.Add(line); }
+
+        protected void Did(string what)
+        {
+            int count;
+            Calls.TryGetValue(what, out count);
+            Calls[what] = count + 1;
+        }
+    }
+
+    /// The empty loop: the same harness round nothing.
+    internal sealed class RepeatEmpty : RepeatAction
+    {
+        internal override void Once(int i) { }
     }
 
     /// One reading of what the process holds.
@@ -93,6 +141,7 @@ namespace CodexAutoResume
             internal UIntPtr PeakWorking, Working, PeakPaged, Paged, PeakNonPaged, NonPaged, Pagefile, PeakPagefile, Private;
         }
 
+        [DllImport("gdi32.dll")] private static extern bool GdiFlush();
         [DllImport("user32.dll")] private static extern uint GetGuiResources(IntPtr process, uint flags);
         [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
         [DllImport("kernel32.dll")] private static extern IntPtr GetProcessHeap();
@@ -117,7 +166,7 @@ namespace CodexAutoResume
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
             }
-            SurfaceNative.GdiFlush();
+            GdiFlush();
             var found = new RepeatReading();
             long[] v = found.Values;
             v[0] = GC.GetTotalMemory(true);
@@ -127,7 +176,7 @@ namespace CodexAutoResume
             uint handles;
             if (!GetProcessHandleCount(self, out handles)) throw new InvalidOperationException("GetProcessHandleCount");
             v[3] = handles;
-            v[4] = SurfaceGdip.GdipObjects;
+            v[4] = RepeatSide.GdipObjects;
             v[5] = Allocated(GetProcessHeap());
             var heaps = new IntPtr[256];
             uint count = Math.Min(GetProcessHeaps(256, heaps), 256);
@@ -237,6 +286,10 @@ namespace CodexAutoResume
         internal readonly SortedSet<string> Unfollowed = new SortedSet<string>(StringComparer.Ordinal);
         internal string Limit;
         internal int Objects;
+        /// Objects an action wants to know the holder of (something it let go of and found still alive), and the first path
+        /// each walk met them on.
+        internal static readonly HashSet<object> Sought = new HashSet<object>(new Same());
+        internal static readonly SortedSet<string> Holders = new SortedSet<string>(StringComparer.Ordinal);
 
         private sealed class Same : IEqualityComparer<object>
         {
@@ -295,6 +348,7 @@ namespace CodexAutoResume
 
         private void Go(object action)
         {
+            foreach (KeyValuePair<string, object> held in RepeatSide.Roots()) Meet(held.Value, root.To(held.Key));
             foreach (Type type in Ours.GetTypes())
             {
                 if (type.ContainsGenericParameters || type.IsEnum || Harness(type)) continue;
@@ -382,6 +436,7 @@ namespace CodexAutoResume
             }
             if (!seen.Add(value)) return;
             Objects++;
+            if (Sought.Contains(value)) Holders.Add(place.Path());
             var array = value as Array;
             if (array != null && Plain(value.GetType().GetElementType()))
             {
@@ -427,6 +482,8 @@ namespace CodexAutoResume
                 if (type.Assembly == Ours) Fields(value, place);
                 return;
             }
+            // A framework object the side knows the inside of: a control's children, what listens to it.
+            foreach (KeyValuePair<string, object> inside in RepeatSide.Inside(value)) Meet(inside.Value, place.To(inside.Key));
             var text = value as System.Text.StringBuilder;
             if (text != null)
             {
