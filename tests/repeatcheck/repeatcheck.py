@@ -1,0 +1,285 @@
+"""The fast check (v0.6.28): every action of the host's surfaces repeated, what the process holds read, the grower named.
+
+A 24-hour run finds growth late and cannot say what grew. This repeats each action N, 2N and 4N times in seconds, over the
+host's own sources (gui/host.sources) compiled with an entry of their own (RepeatCheck.cs, RepeatActions.cs), and judges
+
+* what is HELD after a full collection, from 2N to 4N: managed bytes, GDI and USER objects, kernel handles, GDI+ objects,
+  and the bytes the heaps' blocks hold (HeapSummary's allocated, not committed). Each number's quantum is what it moved over
+  an empty loop of the same shape in the same process, or QUANTUM's floor where that is more. Private memory is printed,
+  never judged: it moves by whole segments;
+* every collection, array, chain or event whose count rose from 2N to 4N, by its path, found by walking the object graph
+  (RepeatGraph): nobody lists what may grow. A walk cut short by its limits is a failure, never a pass;
+* that the action did its work: nothing in the surfaces' log (they log their own errors and go on), the calls it must make made;
+* for an action that changes nothing (`look`), the bytes handed out too: garbage nobody keeps, made four times a second, is
+  what the host's private memory climbed with between two rare collections (tests/test_host_memory.py). What is held
+  cannot see it.
+
+It is a filter before a pre-release, not the judge: a leak smaller than a quantum over 2N repetitions that is in no
+collection passes, and so does one in an action not here (tests/data/repeat_coverage.json says which those are). Nothing is
+shown: no window on screen, no notification-area icon, no registry write, no network.
+
+    python tests/repeatcheck/repeatcheck.py [--action popup ...] [--times 24] [--json] [--plant NAME]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+for _folder in (ROOT / "tests", ROOT / "build", ROOT / "src"):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))
+
+import test_host_shell  # noqa: E402
+
+HARNESS = ("RepeatCheck.cs", "RepeatActions.cs")
+# Beside a person's work and, on the maintainer's PC, beside a measurement: never in front of either.
+FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+
+# Each action: N for the test, and the calls it must be seen to make. N is a whole number of turns of the variants and the
+# snapshots (TURN), so each of the three readings is taken on the same variant with every look met at least once.
+TURN = 6
+ACTIONS = {
+    "frames": (6, ("frame",)),
+    "icon": (24, ("Shell_NotifyIconW", "CreateIconIndirect", "DestroyIcon")),
+    "tip": (24, ("UpdateLayeredWindow", "ShowWindow", "NotifyWinEvent")),
+    "popup": (6, ("update", "ShowWindow", "pressed", "row menu", "SetWindowPos")),
+    "menu": (12, ("UpdateLayeredWindow", "submenu", "chosen")),
+    "card": (6, ("card", "breath")),
+    "stack": (6, ("card", "UpdateLayeredWindow", "focus line")),
+    "look": (3000, ()),
+}
+JUDGED = ("managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps")
+# The least growth from 2N to 4N that is more than the reading's own movement, in all (not per repetition).
+QUANTUM = {"managed": 4096, "gdi": 0, "user": 0, "handles": 0, "gdiplus": 0, "heap": 4096, "heaps": 4096, "given": 65536}
+
+# Leaks planted in a scratch copy of the sources, each behind its own switch (RepeatPlant.On): the action that meets it, the
+# file, a text that is there once, and what takes its place. The first two are this host's own past causes put back; the
+# rest are one of each kind a surface could keep.
+PLANTS = {
+    "names": ("icon", "gui/TrayIcon.cs", "            iconNames.Remove(handle.ToInt64());",
+              "            if (!RepeatPlant.Is(\"names\")) iconNames.Remove(handle.ToInt64());"),
+    "strings": ("look", "gui/HostPump.cs", "                return new Id\n                {",
+                "                if (RepeatPlant.Is(\"strings\")) GC.KeepAlive(information.VolumeSerialNumber + \":\" + information.FileIndexLow);\n"
+                "                return new Id\n                {"),
+    "list": ("popup", "gui/PopupWindow.cs", "            ReadLook();\n            RequestRead();",
+             "            if (RepeatPlant.Is(\"list\")) openings.Add(Keyboard);\n            ReadLook();\n            RequestRead();"),
+    "event": ("menu", "gui/MenuWindow.cs", "            OnChoose = onChoose;\n            Owner = owner;",
+              "            if (RepeatPlant.Is(\"event\")) Opened += Destroy;\n            OnChoose = onChoose;\n            Owner = owner;"),
+    "gdi": ("card", "gui/CardWindow.cs", "                DrawCard();\n                if (windows) CreateWindows();",
+            "                if (RepeatPlant.Is(\"gdi\")) SurfaceNative.CreateRoundRectRgn(0, 0, 9, 9, 3, 3);\n"
+            "                DrawCard();\n                if (windows) CreateWindows();"),
+    "window": ("menu", "gui/MenuWindow.cs", "            Entries = new List<object>(entries);",
+               "            if (RepeatPlant.Is(\"window\"))\n"
+               "                SurfaceNative.CreateWindowExW(0, \"STATIC\", \"\", 0, 0, 0, 0, 0, new IntPtr(-3), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);\n"
+               "            Entries = new List<object>(entries);"),
+    "timer": ("menu", "gui/MenuWindow.cs", "            renderer.Letters = Letters;\n            Selected = null;",
+              "            if (RepeatPlant.Is(\"timer\")) SurfaceNative.SetTimer(IntPtr.Zero, UIntPtr.Zero, 0x7FFFFFFF, IntPtr.Zero);\n"
+              "            renderer.Letters = Letters;\n            Selected = null;"),
+    "handle": ("look", "gui/HostPump.cs", "                CloseHandle(file);",
+               "                if (!RepeatPlant.Is(\"handle\")) CloseHandle(file);"),
+    "native": ("icon", "gui/TrayIcon.cs", "            string name = \"frame\" + (++iconsMade);",
+               "            if (RepeatPlant.Is(\"native\")) Marshal.AllocHGlobal(48);\n            string name = \"frame\" + (++iconsMade);"),
+}
+# What the planted text needs declared: file, the text it goes after, the declaration.
+DECLARED = (
+    ("gui/PopupWindow.cs", "        internal bool Days;\n", "        private readonly List<object> openings = new List<object>();\n"),
+    ("gui/MenuWindow.cs", "        private static int made;\n", "#pragma warning disable 67\n        private static event Action Opened;\n#pragma warning restore 67\n"),
+)
+PLANT_SOURCE = """namespace CodexAutoResume
+{
+    internal static class RepeatPlant
+    {
+        internal static string On = "";
+        internal static bool Is(string name) { return On == name; }
+    }
+}
+"""
+
+
+class CheckError(RuntimeError):
+    pass
+
+
+def ended(command: list, seconds: float) -> subprocess.CompletedProcess:
+    done = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace", timeout=seconds, creationflags=FLAGS)
+    if done.returncode != 0:
+        raise CheckError((done.stdout + done.stderr)[-4000:])
+    return done
+
+
+def planted(folder: Path) -> list[Path]:
+    """The host's sources copied to `folder` with every leak of PLANTS in them, each behind its own switch."""
+    texts = {name: (ROOT / name).read_text(encoding="utf-8") for name in test_host_shell.sources()}
+    edits = [(name, old, new) for _action, name, old, new in PLANTS.values()]
+    edits += [(name, after, after + added) for name, after, added in DECLARED]
+    for name, old, new in edits:
+        if texts[name].count(old) != 1:
+            raise CheckError("the planted leak's place in %s is there %d times, not once: %r" % (name, texts[name].count(old), old))
+        texts[name] = texts[name].replace(old, new)
+    paths = []
+    for name, text in texts.items():
+        path = folder / "planted" / Path(name).name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        paths.append(path)
+    plant = folder / "planted" / "RepeatPlant.cs"
+    plant.write_text(PLANT_SOURCE, encoding="utf-8")
+    return paths + [plant]
+
+
+def build(folder: Path, plants: bool = False) -> Path:
+    """The harness compiled with the host's sources as make_gui.ps1 compiles them, under the host's own manifest (its heap)."""
+    exe = folder / ("RepeatPlanted.exe" if plants else "RepeatCheck.exe")
+    sources = planted(folder) if plants else [ROOT / name for name in test_host_shell.sources()]
+    ended([str(test_host_shell.CSC), "-nologo", "-utf8output", "-target:exe", "-platform:x64", "-optimize+", "-warnaserror",
+           "-reference:System.dll", "-reference:System.Core.dll", "-reference:System.Drawing.dll",
+           "-win32manifest:" + str(test_host_shell.GUI / "host.manifest"),
+           "-main:CodexAutoResume.RepeatCheck", "-out:" + str(exe)]
+          + [str(path) for path in sources] + [str(HERE / name) for name in HARNESS], 120)
+    return exe
+
+
+# ---------------------------------------------------------------------------------------------- what the surfaces are given
+NOW = 1_800_000_000.0                                  # an ordinary day (2027-01-15)
+CHRISTMAS, NEW_YEAR = 1_798_200_000.0, 1_798_804_800.0  # noon-ish of 2026-12-25 and 2027-01-01, UTC
+LOOKS = (None, "christmas", "new_year", "birthday", "seollal", "chuseok")
+
+
+def plain(value):
+    """As the core's JSON gives it: objects, lists, and every number a double."""
+    if hasattr(value, "items"):
+        return {str(key): plain(one) for key, one in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [plain(one) for one in value]
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    return value if value is None or isinstance(value, bool) else str(value)
+
+
+def _rows(count: int) -> list:
+    return [{"interruption_id": "interruption-%d" % n, "thread_id": "thread-%d" % n, "state": "waiting_reset",
+             "category": "usage_limit", "eligible_at": NOW + 600 * (n + 1), "overlays": [], "thread_enabled": True,
+             "hold": None, "tier": None} for n in range(count)]
+
+
+def _popup(strings: dict, count: int) -> dict:
+    from codex_auto_resume.ui.popup.model import row_menu, view_model
+    status = {"watcher_running": True, "enabled": True, "watcher": {"ticking": True}, "pending": count, "codes": {}}
+    view = view_model(_rows(count), status, strings, NOW)
+    for task in view["tasks"]:
+        task["busy"] = False
+    view["toggle_busy"] = False
+    return {"view": view, "menus": [[task["interruption_id"], row_menu(task, strings, "automatic")] for task in view["tasks"]],
+            "read": True, "attention": False}
+
+
+def given(folder: Path) -> Path:
+    """What the core hands the surfaces, as one JSON file: six variants of language, look, date, size and content."""
+    import make_screenshots as shots
+    from codex_auto_resume import l10n, notice_card
+    looks = (
+        {"locale": "en", "theme": "light", "design": "soft", "now": NOW, "day": None, "dpi": 144, "text": 1.0},
+        {"locale": "ko", "theme": "dark", "design": "soft", "now": CHRISTMAS, "day": "christmas", "dpi": 96, "text": 1.0},
+        {"locale": "ar", "theme": "light", "design": "classic", "now": NOW, "day": None, "dpi": 120, "text": 1.0},
+        {"locale": "en", "theme": "dark", "design": "soft", "now": NOW, "day": None, "dpi": 96, "text": 1.0, "contrast": True},
+        {"locale": "ja", "theme": "dark", "design": "classic", "now": NOW, "day": None, "dpi": 96, "text": 1.5, "reduced": True},
+        {"locale": "ko", "theme": "light", "design": "soft", "now": NEW_YEAR, "day": "new_year", "dpi": 144, "text": 1.0},
+    )
+    variants = []
+    for index, look in enumerate(looks):
+        strings = dict(l10n.catalog(look["locale"]))
+        variants.append(dict({"contrast": False, "reduced": False, "edition": ("standard", "advanced")[index % 2]}, **look,
+                             strings=strings, popup=_popup(strings, (2, 0, 3, 1, 5, 2)[index]),
+                             card=notice_card.view(shots.card_notice(look["locale"]))))
+    meter = {"windows": [{"window_minutes": 300, "used_percent": 12.5}, {"window_minutes": 10080, "used_percent": 99.6}]}
+    snapshots = [{"enabled": True, "waiting": 0, "running": 0, "watcher_running": True},
+                 {"enabled": True, "waiting": 2, "running": 1, "next_at": NOW + 200},
+                 {"enabled": False, "waiting": 3},
+                 {"enabled": True, "waiting": 1, "failures": 1, "failure_unseen": True},
+                 {"enabled": True, "failures": 1, "unconfirmed_unseen": True, "unconfirmed": True},
+                 {"enabled": True, "waiting": 1, "next_at": NOW + 3725, "advanced": {"meter": meter}}]
+    submenu = [{"id": 91, "text": "One", "enabled": True, "checked": True}, None,
+               {"id": 92, "text": "Two", "enabled": True, "checked": False}]
+    assert len(variants) == len(snapshots) == len(LOOKS) == TURN
+    program = folder / "CodexAutoResume.exe"
+    program.write_bytes(b"MZ")
+    path = folder / "given.json"
+    path.write_text(json.dumps({"variants": plain(variants), "snapshots": plain(snapshots), "submenu": plain(submenu),
+                                "looks": LOOKS, "program": str(program),
+                                "icon": str(ROOT / "assets" / "codex-auto-resume.ico")}, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+# ---------------------------------------------------------------------------------------------- one action, and its verdict
+def run(exe: Path, task: Path, action: str, times: int | None = None, plant: str | None = None, seconds: float = 900) -> dict:
+    times = ACTIONS[action][0] if times is None else times
+    if times < TURN or times % TURN:
+        raise CheckError("N is a whole number of turns of the %d variants: %d is not" % (TURN, times))
+    return json.loads(ended([str(exe), str(task), action, str(times)] + ([plant] if plant else []), seconds).stdout)
+
+
+def quantum(found: dict, name: str) -> int:
+    """What `name` may move from 2N to 4N with nothing kept: the empty loop's own movement, or the floor."""
+    return max(QUANTUM[name], int(abs(found["empty"][name][1])))
+
+
+def judge(found: dict) -> list[str]:
+    """What is wrong with an action's readings, one line each; [] for an action that keeps nothing."""
+    wrong = []
+    reps = 2 * found["times"]
+    for name in JUDGED + (("given",) if found["quiet"] else ()):
+        grew, most = int(found["growth"][name][1]), quantum(found, name)
+        if grew > most:
+            wrong.append("%s grew by %d over %d repetitions (%.1f each; quantum %d)" % (name, grew, reps, grew / reps, most))
+    for one in sorted(found["rising"], key=lambda each: (len(each["path"]), each["path"])):
+        wrong.append("%s rose: %d, %d, %d" % (one["path"], one["n"], one["2n"], one["4n"]))
+    wrong += ["the walk of the object graph was cut short: " + limit for limit in found["limits"]]
+    wrong += ["the surface logged: " + line for line in found["said"]]
+    wrong += ["never did: " + call for call in ACTIONS[found["action"]][1] if not found["calls"].get(call)]
+    return wrong
+
+
+def line(found: dict) -> str:
+    grew = ", ".join("%s %+d/%d" % (name, found["growth"][name][1], quantum(found, name))
+                     for name in JUDGED + (("given",) if found["quiet"] else ()))
+    return "%-7s N=%-5d %5.1f s  %s  | private %+d KiB, %d objects, %d paths" % (
+        found["action"], found["times"], found["seconds"], grew, found["growth"]["private"][1] / 1024, found["objects"], found["paths"])
+
+
+def main(arguments=None) -> int:
+    parser = argparse.ArgumentParser(description="Repeat the host's surfaces and name what grows.")
+    parser.add_argument("--action", action="append", choices=sorted(ACTIONS), help="one action (again for more); all by default")
+    parser.add_argument("--times", type=int, help="N, a multiple of %d (4N repetitions in all); each action's own by default" % TURN)
+    parser.add_argument("--json", action="store_true", help="every reading, as JSON")
+    parser.add_argument("--plant", choices=sorted(PLANTS), help="with a leak planted in a scratch copy of the sources")
+    options = parser.parse_args(arguments)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    failed, every = False, []
+    with tempfile.TemporaryDirectory(prefix="car-repeat-") as scratch:
+        folder = Path(scratch)
+        started = time.monotonic()
+        exe, task = build(folder, plants=options.plant is not None), given(folder)
+        print("built in %.1f s" % (time.monotonic() - started), file=sys.stderr)
+        for action in options.action or list(ACTIONS):
+            found = run(exe, task, action, options.times, options.plant)
+            found["wrong"] = judge(found)
+            failed = failed or bool(found["wrong"])
+            every.append(found)
+            if not options.json:
+                print(line(found))
+                for wrong in found["wrong"]:
+                    print("    " + wrong)
+    if options.json:
+        print(json.dumps(every, ensure_ascii=False, indent=1))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
