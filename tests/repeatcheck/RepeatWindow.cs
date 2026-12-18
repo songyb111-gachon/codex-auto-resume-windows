@@ -149,6 +149,13 @@ namespace CodexAutoResume
                 at += some;
                 return some;
             }
+            /// There at once. The base class hands each read to a worker of the pool, and on a machine of few processors the
+            /// window's reads wait for this one's answer on every worker there is. With seven reads at once and four processors
+            /// the first answer took 4 s in a probe, not 0.1. The product's own pipe does the same; that is not for this check.
+            public override System.Threading.Tasks.Task<int> ReadAsync(byte[] buffer, int offset, int count, System.Threading.CancellationToken stop)
+            {
+                return System.Threading.Tasks.Task.FromResult(Read(buffer, offset, count));
+            }
         }
 
         private readonly Dictionary<string, byte[]> lines = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -201,7 +208,7 @@ namespace CodexAutoResume
                     Missing.Add(command + " " + argument);
                     return new Dictionary<string, object> { { "ok", false }, { "error", "not answered in the check" } };
                 }
-                // The process's bytes for the text, whose reader hands the pipe's reads to another thread; the window waits.
+                // The process's bytes for the text; the window waits.
                 long before = AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize;
                 pipe.Give(line);
                 string text = reader.ReadLineAsync().Result;
