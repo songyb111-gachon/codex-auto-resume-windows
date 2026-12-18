@@ -19,6 +19,7 @@ collection passes, and so does one in an action not here (tests/data/repeat_cove
 shown: no window on screen, no notification-area icon, no registry write, no network.
 
     python tests/repeatcheck/repeatcheck.py [--action popup ...] [--times 24] [--json] [--plant NAME]
+    python tests/repeatcheck/repeatcheck.py --coverage
 """
 from __future__ import annotations
 
@@ -58,6 +59,8 @@ ACTIONS = {
 }
 JUDGED = ("managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps")
 # The least growth from 2N to 4N that is more than the reading's own movement, in all (not per repetition).
+# The bytes: the runtime takes a block of 1.7 KiB now and then, and Windows keeps 56 bytes of every start of GDI+, which the
+# last surface to let it go shuts down (`card`, `stack`: 56 a repetition, 0 with GDI+ held through the action).
 QUANTUM = {"managed": 4096, "gdi": 0, "user": 0, "handles": 0, "gdiplus": 0, "heap": 4096, "heaps": 4096, "given": 65536}
 
 # Leaks planted in a scratch copy of the sources, each behind its own switch (RepeatPlant.On): the action that meets it, the
@@ -260,8 +263,12 @@ def main(arguments=None) -> int:
     parser.add_argument("--times", type=int, help="N, a multiple of %d (4N repetitions in all); each action's own by default" % TURN)
     parser.add_argument("--json", action="store_true", help="every reading, as JSON")
     parser.add_argument("--plant", choices=sorted(PLANTS), help="with a leak planted in a scratch copy of the sources")
+    parser.add_argument("--coverage", action="store_true", help="what in the app repeats and is not repeated here yet")
     options = parser.parse_args(arguments)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if options.coverage:
+        import test_repeat_coverage
+        return 0 if test_repeat_coverage.report() else 1
     failed, every = False, []
     with tempfile.TemporaryDirectory(prefix="car-repeat-") as scratch:
         folder = Path(scratch)

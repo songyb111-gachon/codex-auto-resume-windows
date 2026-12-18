@@ -1,5 +1,5 @@
 {
- "about": "What repeats in the app, as tests/test_repeat_coverage.py reads it from the code, and the fast check's action that repeats each (tests/repeatcheck/repeatcheck.py ACTIONS), or `not yet: stage N` (2 the Dashboard offscreen, 3 the Rust side and what only reads, 4 the mixes of every action, with the commands that change something), or `excluded: <why>`. `python tests/test_repeat_coverage.py --missing` says what to add or take out.",
+ "about": "What repeats in the app, as tests/test_repeat_coverage.py reads it from the code, and the fast check's action that repeats each (tests/repeatcheck/repeatcheck.py ACTIONS), or `not yet: stage N` (2 the Dashboard offscreen, 3 the Rust side and what only reads, 4 the mixes of every action, with the commands that change something), or `excluded: <why>`. `python tests/repeatcheck/repeatcheck.py --coverage` says what to add or take out.",
  "items": {
   "thread: gui/CardStack.cs | CardStack | internal Action<Action> Worker = work => ThreadPool.QueueUserWorkItem(unused => work());": "excluded: the default hand-off to the thread pool; the action does the same work on its own thread",
   "timer: gui/CardStack.cs | CardStack | SurfaceScreen.SetTimer(hwnd, TimerFocus, (int)(FocusAfter * 1000));": "stack",

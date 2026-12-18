@@ -12,8 +12,7 @@ gives each one an answer:
 Red when the code has one the file lacks, when the file has one the code no longer has, when an answer names no action and
 is neither of the other two, and when a reason is empty. The gap is printed, so it is always in sight:
 
-    python tests/test_repeat_coverage.py            the totals, and every item not covered yet
-    python tests/test_repeat_coverage.py --missing  the items the file lacks, and the stale ones
+    python tests/repeatcheck/repeatcheck.py --coverage    the totals, what is wrong with the file, and what is not covered yet
 
 This module only reads files. An item is named by its kind, its file, the type it is in and its text, never by a line number.
 """
@@ -248,6 +247,14 @@ def table(answers: dict) -> str:
     return "\n".join(["%-12s %8s %8s %9s" % ("", "covered", "not yet", "excluded")] + rows)
 
 
+def report() -> bool:
+    """The totals, what is wrong with the file and every item not covered yet, printed; whether the file is right."""
+    answers = listed()
+    wrong = problems(scan(), answers, actions())
+    print("\n".join([table(answers)] + wrong + sorted("%s  %s" % (answer, name) for name, answer in answers.items() if "not yet" in answer)))
+    return not wrong
+
+
 class CoverageTests(unittest.TestCase):
     def test_everything_that_repeats_has_an_answer_and_every_answer_is_for_something(self):
         answers = listed()
@@ -283,20 +290,5 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(found, ["thread::spawn(", "try_spawn_deep("])
 
 
-def main() -> None:
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    answers, code = listed() if LIST.is_file() else {}, scan()
-    if "--missing" in sys.argv:
-        print("\n".join(one for one in problems(code, answers, actions())))
-        return
-    print(table(answers))
-    for name, answer in answers.items():
-        if "not yet" in answer:
-            print("%-18s %s" % (answer, name))
-
-
 if __name__ == "__main__":
-    if sys.argv[1:] in ([], ["--missing"]):
-        main()
-    else:
-        unittest.main()
+    unittest.main()
