@@ -33,9 +33,9 @@
     "signature is refused whole until something verifies one."
   ],
   "format": "codex-auto-resume-compat/1",
-  "sequence": 14,
-  "published_at": "2026-11-14T18:40:06Z",
-  "expires_at": "2027-02-12T18:40:06Z",
+  "sequence": 15,
+  "published_at": "2026-12-18T20:40:41Z",
+  "expires_at": "2027-03-18T20:40:41Z",
   "min_product": "0.6.5",
   "signature": null,
   "key_id": null,
@@ -1556,6 +1556,159 @@
             "docs/evidence/compat/codex-cli-0.167.0-alpha.4.1.json"
           ],
           "verified_at": "2026-11-14"
+        }
+      }
+    },
+    {
+      "version": "codex-cli 0.169.0-alpha.11.1",
+      "capabilities": {
+        "engine_present": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.169.0-alpha.11.1.json"
+          ]
+        },
+        "exact_thread_recovery": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.169.0-alpha.11.1.json"
+          ]
+        }
+      }
+    },
+    {
+      "version": "codex-cli 0.169.1",
+      "capabilities": {
+        "engine_present": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.169.1.json"
+          ]
+        },
+        "exact_thread_recovery": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.169.1.json"
+          ]
+        }
+      }
+    },
+    {
+      "version": "codex-cli 0.171.0-alpha.13",
+      "capabilities": {
+        "engine_present": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.171.0-alpha.13.json"
+          ]
+        },
+        "exact_thread_recovery": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.171.0-alpha.13.json"
+          ]
+        }
+      }
+    },
+    {
+      "version": "codex-cli 0.171.0-alpha.13.2",
+      "capabilities": {
+        "engine_present": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.171.0-alpha.13.2.json"
+          ]
+        },
+        "exact_thread_recovery": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.171.0-alpha.13.2.json"
+          ]
+        }
+      }
+    },
+    {
+      "version": "codex-cli 0.173.0-alpha.4.1",
+      "capabilities": {
+        "engine_present": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.173.0-alpha.4.1.json"
+          ]
+        },
+        "exact_thread_recovery": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.173.0-alpha.4.1.json"
+          ]
+        }
+      }
+    },
+    {
+      "version": "codex-cli 0.174.0-alpha.17",
+      "capabilities": {
+        "engine_present": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.174.0-alpha.17.json"
+          ]
+        },
+        "exact_thread_recovery": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.174.0-alpha.17.json"
+          ]
+        }
+      }
+    },
+    {
+      "version": "codex-cli 0.177.4",
+      "capabilities": {
+        "engine_present": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.177.4.json"
+          ]
+        },
+        "exact_thread_recovery": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.177.4.json"
+          ]
+        }
+      }
+    },
+    {
+      "version": "codex-cli 0.178.0-alpha.5",
+      "capabilities": {
+        "engine_present": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.178.0-alpha.5.json"
+          ]
+        },
+        "exact_thread_recovery": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.178.0-alpha.5.json"
+          ]
+        }
+      }
+    },
+    {
+      "version": "codex-cli 0.179.0-alpha.5.1",
+      "capabilities": {
+        "engine_present": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.179.0-alpha.5.1.json"
+          ]
+        },
+        "exact_thread_recovery": {
+          "state": "CHECKED",
+          "evidence": [
+            "docs/evidence/compat/codex-cli-0.179.0-alpha.5.1.json"
+          ]
         }
       }
     }
