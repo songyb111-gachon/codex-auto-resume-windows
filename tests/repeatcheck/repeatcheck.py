@@ -47,12 +47,13 @@ FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_
 TURN = 6
 ACTIONS = {
     "frames": (6, ("frame",)),
-    "icon": (24, ("Shell_NotifyIconW", "CreateIconIndirect", "DestroyIcon")),
+    "icon": (24, ("Shell_NotifyIconW", "CreateIconIndirect", "DestroyIcon", "popup opened")
+                 + tuple("menu entry %d" % entry for entry in range(7))),
     "tip": (24, ("UpdateLayeredWindow", "ShowWindow", "NotifyWinEvent")),
-    "popup": (6, ("update", "ShowWindow", "pressed", "row menu", "SetWindowPos")),
+    "popup": (6, ("update", "ShowWindow", "pressed", "row menu", "first read waited for", "SetWindowPos")),
     "menu": (12, ("UpdateLayeredWindow", "submenu", "chosen")),
     "card": (6, ("card", "breath")),
-    "stack": (6, ("card", "UpdateLayeredWindow", "focus line")),
+    "stack": (6, ("card", "UpdateLayeredWindow", "focus line", "waited")),
     "look": (3000, ()),
 }
 JUDGED = ("managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps")

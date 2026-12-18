@@ -201,7 +201,9 @@ namespace CodexAutoResume
     }
 
     /// The whole icon by its messages: a snapshot, the one-second tick, its frames, the session locked and unlocked, the words
-    /// changed, and the day turning over (the frame table built again).
+    /// changed, the day turning over (the frame table built again), the shell that says no hover word (its probe timer), and
+    /// its menu opened with each entry chosen in turn. The menu and the popup it opens are stand-ins: theirs are actions of
+    /// their own, and the icon's half is what is done with the choice.
     internal sealed class RepeatIcon : RepeatAction
     {
         private TrayIcon tray;
@@ -212,9 +214,10 @@ namespace CodexAutoResume
             {
                 Log = Log, Days = true, Worker = work => work(), Monotonic = () => Clock, Now = () => Today, PerfCounter = () => 0.0,
                 IconPath = (string)Task["icon"], Epoch = Clock, Actions = new RepeatPosts(),
-                IconRectReader = () => RepeatIconBox, Cursor = () => new[] { 3320, 2130 }, AskContrast = () => false,
+                IconRectReader = () => RepeatIconBox, Cursor = () => new[] { 10, 10 }, AskContrast = () => false,
                 AskReduced = () => false, AskBatterySaver = () => false, AskPlacement = () => false, AskOverflowOpen = () => false,
-                Metric = index => 20,
+                Metric = index => 20, Pending = true, PowerArmed = () => "sleep", AskAppsLight = () => true,
+                PreferAppModeCall = mode => true, MakeMenu = () => new RepeatChooser { Did = Did }, MakePopup = () => new RepeatOpened { Did = Did },
             };
             Look(At(0));
             tray.Create();
@@ -250,6 +253,10 @@ namespace CodexAutoResume
                     }
                 }
             }
+            tray.Message(tray.Hwnd, TrayIcon.CALLBACK, 0, SurfaceNative.WM_MOUSEMOVE);
+            Clock += TrayIcon.TipProbeS;
+            tray.Message(tray.Hwnd, TrayIcon.WM_TIMER, TrayIcon.TIMER_TIP, 0);
+            tray.Message(tray.Hwnd, TrayIcon.CALLBACK, 0, SurfaceNative.WM_CONTEXTMENU);
             tray.Message(tray.Hwnd, TrayIcon.WM_WTSSESSION_CHANGE, TrayIcon.WTS_SESSION_LOCK, 0);
             tray.Message(tray.Hwnd, TrayIcon.WM_WTSSESSION_CHANGE, TrayIcon.WTS_SESSION_UNLOCK, 0);
             if (tray.Frames == null || tray.FramesBroken) throw new InvalidOperationException("the icon has no frames");
@@ -260,6 +267,41 @@ namespace CodexAutoResume
             tray.Dispose();
             tray.Unregister();
         }
+    }
+
+    /// The icon's menu as a person who tries every entry: each enabled one chosen, by its id.
+    internal sealed class RepeatChooser : ITrayMenu
+    {
+        internal Action<string> Did;
+        public bool Visible { get { return false; } }
+        public bool Open(List<object> items, Dictionary<string, object> strings, string locale, string letters, Action<object> chosen)
+        {
+            foreach (object entry in items)
+            {
+                var item = entry as Dictionary<string, object>;
+                if (item == null) continue;
+                Did("menu entry " + item["id"]);
+                if ((bool)item["enabled"]) chosen(item["id"]);
+            }
+            return true;
+        }
+        public void Destroy() { }
+    }
+
+    /// The popup the icon's menu opens.
+    internal sealed class RepeatOpened : ITrayPopup
+    {
+        internal Action<string> Did;
+        public bool Visible { get { return false; } }
+        public bool Attention() { return false; }
+        public void OnSelect(bool keyboard) { }
+        public void OnDoubleClick() { }
+        public void Show() { Did("popup opened"); }
+        public void Hide() { }
+        public void Destroy() { }
+        public void SetStrings(Dictionary<string, object> strings, string locale, string letters) { }
+        public void Snapshot(Dictionary<string, object> popup) { }
+        public void FollowSettings(Dictionary<string, object> values) { }
     }
 
     /// The core's answer to every action posted.
@@ -367,6 +409,13 @@ namespace CodexAutoResume
             }
         }
 
+        private static Dictionary<string, object> Unread(Dictionary<string, object> given)
+        {
+            var found = new Dictionary<string, object>(given);
+            found["read"] = false;
+            return found;
+        }
+
         private void Frames(int count)
         {
             for (int i = 0; i < count; i++)
@@ -389,8 +438,14 @@ namespace CodexAutoResume
             Look(variant);
             popup.SetStrings(Map(variant, "strings"), Text(variant, "locale"), null);
             Deliver();
-            popup.Snapshot(Map(variant, "popup"));
+            // Asked for before the core's read is in: it waits its second for it, opens on what there is, then the read comes.
+            popup.Snapshot(Unread(Map(variant, "popup")));
             popup.Show();
+            Deliver();
+            if (popup.PendingShow == null) throw new InvalidOperationException("the popup did not wait");
+            Did("first read waited for");
+            popup.Message(SurfaceNative.WM_TIMER, PopupWindow.TimerFirst, 0);
+            popup.Snapshot(Map(variant, "popup"));
             Deliver();
             if (!popup.Visible) throw new InvalidOperationException("the popup did not open");
             Frames(16);
@@ -564,7 +619,9 @@ namespace CodexAutoResume
             for (double gone = 0; gone < ms && stack.Cards.Count > 0; gone += step)
             {
                 Clock += step;
-                stack.Message(stack.Hwnd, SurfaceNative.WM_TIMER, CardStack.TimerFrame, 0);
+                // A still card waits on the one timer, a moving one on the other: each as the stack set it.
+                stack.Message(stack.Hwnd, SurfaceNative.WM_TIMER, stack.FrameRunning ? CardStack.TimerFrame : CardStack.TimerWait, 0);
+                if (!stack.FrameRunning) Did("waited");
             }
         }
 
