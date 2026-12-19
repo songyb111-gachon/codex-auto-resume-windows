@@ -67,3 +67,18 @@ car-watcher = { path = "../car-watcher" }
 car-host = { path = "../car-host" }
 # D5: serde to read (the harness's requests).
 serde_json = "1"
+
+# The repeat check (tests/repeat_engine.rs, tests/repeat_host.rs): its scratch Codex is SQLite files, and it reads what
+# SQLite and the process's heaps hold through the soak probe's counters. Only the tests are built with the counters;
+# car-watcher's `soak-probe` stays off, because it brings an allocator of its own and the check records with its own.
+[dev-dependencies]
+car-codex = { path = "../car-codex", features = ["soak-probe"] }
+car-engine = { path = "../car-engine", features = ["soak-probe"] }
+car-platform = { path = "../car-platform", features = ["soak-probe"] }
+car-store = { path = "../car-store", features = ["soak-probe"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+[[test]]
+name = "repeat_host"
+path = "tests/repeat_host.rs"
+harness = false
