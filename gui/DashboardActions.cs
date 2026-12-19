@@ -1178,7 +1178,7 @@ namespace CodexAutoResume
             if (weekly != null)
             {
                 said.Add(weekly);
-                said.Add(S("usage.weekly_credit", "If your account has a reset credit, /usage in Codex can redeem it."));
+                said.Add(S("usage.weekly_credit", "If your account has a banked reset, you can use it in Codex: Settings > Usage & billing in the desktop app, or /usage in the CLI."));
             }
             if (line != null) said.Add(line);
             string asked = UsageReadText(Map(row, "usage_check"));
