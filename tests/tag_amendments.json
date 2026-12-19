@@ -58,7 +58,8 @@
       "decision": "D8",
       "commits": [
         "acf64574b",
-        "d0da80e95"
+        "d0da80e95",
+        "ef23a5a16"
       ],
       "sha256": "9689c579091fbc586c4ffa6cdc7a16c50c6e54477a2f468b362c0d4e0c93239c",
       "keeps": "every reset-page scenario and assertion but the retired Python version card's (scenario_python_limits and its one test) is the tag's; and, under decision 'resetname': the reset card's count line is read as 'Banked resets: 3 · ' where the tag read 'Reset credits: 3 · ', the same assertion on the new words",
@@ -973,7 +974,8 @@
         "c355cf25a",
         "d8b732a1a",
         "343b7cc25",
-        "1ed106322"
+        "1ed106322",
+        "ef23a5a16"
       ],
       "sha256": "dff4f5c456092646849577a93f76e57e9064c0a2e81916a713f016c36fa4697b",
       "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places; and, under decision 'setupfive': installer.options.advanced_help_kept after installer.options.advanced_help; and, under decision '#76' (76878b81f, seat hist76): History's six filter words history.filter.all_conversations, .all_kinds, .all_outcomes, .clear, .day and .none after history.empty; and, under decision 'beta-features' (c355cf25a; DECISIONS.md 'Discussion #76 goes into beta.8', seat logs76): logs.view, a feature card's View logs... button, after logs.note; and, under decision 'histrange' (d8b732a1a and 343b7cc25, seat histrange, the maintainer 2026-12-15): the fourteen words of History's date filter's own period, history.filter.apply, .count, .custom, .days, .from, .last, .last_days, .last_days_one, .last_hours, .last_hours_one, .period, .range, .range_refused and .to, among History's filter words in key order, every tag string unchanged; and, under decision 'memnow' (1ed106322, seat memnow, the maintainer 2026-12-16): diag.memory_now, Diagnostics' Current memory row, after diag.memory_peak, every tag string unchanged; and, under decision 'resetname': usage.weekly_credit says a banked reset and where Codex uses one (the desktop app's Settings > Usage & billing, /usage in the CLI) where the tag said a reset credit /usage redeems, its key and place unchanged, every other string the tag's"
