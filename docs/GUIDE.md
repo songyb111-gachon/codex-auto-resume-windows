@@ -529,14 +529,14 @@ share used, so 0% only once a window is used up (99.6% used leaves 1%) - where t
 bar is as full as what is left and empties as the window is used. Places about pace, history, diagnosis and the limits
 you set say what is used, with the word: the Diagnostics check, the advanced analytics' last hour, and the limits. On the
 Overview it is one line, ending in "..." where the card is too narrow; the others say it whole. When a
-weekly limit is used up, **Why it is waiting** also says the day and time it resets, and that Codex's
-`/usage` can redeem a reset credit if your account has one - this product never knows whether it does.
+weekly limit is used up, **Why it is waiting** also says the day and time it resets, and that, if your account has a banked reset,
+Codex can use it (the desktop app's Settings > Usage & billing, or `/usage` in the CLI) - this product never knows whether it does.
 A reset that has already passed is not said: the reading is older than it. Nothing is read
 for this: usage is read only when a recovery is due, as it always was, and what is shown is the last
 of those readings - so it can be hours old, and its age says so. Only the numbers are kept, with the
 time they were read: which window, how much is used, its length and its reset time. No account,
 plan or credit. (The advanced edition's two reset actions read usage on their own while one of their
-rules waits, and one of them keeps how many reset credits you have; its usage meter, when you turn it on,
+rules waits, and one of them keeps how many banked resets you have; its usage meter, when you turn it on,
 reads usage on its own at the spacing you choose, and its newest reading is what this line and the icon's
 tooltip then show - on the icon's card a bar for each window, as full as what is left of it, in the warning colour
 with 10% or less left - with a notice near the limit you set, which says what is left too; the limits you set stay
@@ -691,7 +691,7 @@ One that needs another turns that one on with it, in the same confirmation and w
 shown, and turning the needed one off turns off first what needs it.
 You turn one on in the Dashboard, on the page that edition adds, **Advanced features**, and nowhere
 else; from v0.6.14 that page can also send one waiting recovery now, while Send now is on, and have a
-reset credit used, or a message of your own sent, at a usage reset you pick, each shown as a row of
+banked reset used, or a message of your own sent, at a usage reset you pick, each shown as a row of
 Pending's list until it acts (a queued message is scheduled from that page's card or from Pending's Schedule..., and managed on Pending) - and, from v0.6.19, while chat with a conversation is on, a **Chat** tab beside
 **Advanced features** opens a page of its own that reads a conversation the Codex app has open and sends it a message
 of yours: the reply shows

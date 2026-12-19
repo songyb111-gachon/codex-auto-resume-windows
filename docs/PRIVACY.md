@@ -921,14 +921,14 @@ and is never offered: the product is no longer Python.
   pinned ChatGPT address - that call, after `initialize`, only the methods that capability declares (the advanced core's `codex/protocol.rs`): `thread/queue/add` (the continuation's
   words, under a client id derived from the interruption), `thread/goal/set` (a goal's status), and, for the capabilities that run, compact or
   re-model a conversation here, `thread/resume`, `turn/start`, `turn/interrupt`, `thread/compact/start`, `model/list`,
-  `thread/settings/update` and `thread/unsubscribe`, and, for usage and a reset credit, `account/rateLimits/read` and
-  the account's request that spends one reset credit; nothing else.
+  `thread/settings/update` and `thread/unsubscribe`, and, for usage and a banked reset, `account/rateLimits/read` and
+  the account's request that uses one banked reset; nothing else.
 - **What reaches OpenAI.** Nothing new from a capability, except the turn run while Codex is closed
   (the next bullet) and that Codex is asked about your usage on a schedule while one of these is on: the early
   usage-reset check every five minutes while a conversation waits for a reset, the usage meter every 5 to 60 minutes
-  (15 by default), and a waiting reset-credit rule or reset message about every 15 minutes
-  (`account/rateLimits/read`, as the standard edition asks when a recovery is due); a reset credit the credit capability
-  spends is one of your own, used on your account: the resumed
+  (15 by default), and a waiting banked-reset rule or reset message about every 15 minutes
+  (`account/rateLimits/read`, as the standard edition asks when a recovery is due); a banked reset the banked-reset capability
+  uses is one of your own, used on your account: the resumed
   turn still runs in your Codex desktop app. A marker-free continuation arrives without the `[codex-auto-resume:…]` marker,
   and Codex keeps the client id on the message. A goal set active is left for Codex to carry on when
   the app next opens the conversation, under your own Codex settings. A measurement is the
