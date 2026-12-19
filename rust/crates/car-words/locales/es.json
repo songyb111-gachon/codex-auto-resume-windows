@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n} minutos",
   "usage.weekly": "semanal",
   "usage.weekly_block": "El límite semanal se agotó. Se restablece {time}.",
-  "usage.weekly_credit": "Si tu cuenta tiene un crédito de restablecimiento, puedes canjearlo en Codex con /usage.",
+  "usage.weekly_credit": "Si tu cuenta tiene un restablecimiento acumulado, puedes usarlo en Codex: en la configuración de la app de escritorio o con /usage en la CLI.",
   "usage.window": "{window}: queda {percent} %",
   "usage.window_resets": "{window}: queda {percent} %, se restablece {time}",
   "warn.high_limits": "Estos límites son altos: una tarea que sigue fallando puede continuarse muchas veces antes de detenerse, y cada continuación consume tu uso de Codex.",

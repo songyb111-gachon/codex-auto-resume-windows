@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n} menit",
   "usage.weekly": "mingguan",
   "usage.weekly_block": "Batas mingguan sudah habis. Direset {time}.",
-  "usage.weekly_credit": "Jika akun Anda punya kredit reset, /usage di Codex dapat menukarnya.",
+  "usage.weekly_credit": "Jika akun Anda punya reset tersimpan, Anda dapat memakainya di Codex: di pengaturan aplikasi desktop atau dengan /usage di CLI.",
   "usage.window": "{window} sisa {percent}%",
   "usage.window_resets": "{window} sisa {percent}%, direset {time}",
   "warn.high_limits": "Batas ini tinggi: tugas yang terus gagal dapat dilanjutkan berkali-kali sebelum berhenti, dan setiap lanjutan memakai kuota penggunaan Codex Anda.",

@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n} 分鐘",
   "usage.weekly": "每週",
   "usage.weekly_block": "每週限制已用完，將於 {time} 重設。",
-  "usage.weekly_credit": "如果您的帳戶有重設額度，可以在 Codex 中用 /usage 兌換。",
+  "usage.weekly_credit": "如果您的帳戶有可用的重設次數，可以在 Codex 桌面應用程式的設定或 CLI 的 /usage 中使用。",
   "usage.window": "{window} 剩餘 {percent}%",
   "usage.window_resets": "{window} 剩餘 {percent}%，{time} 重設",
   "warn.high_limits": "這些限制偏高：持續失敗的任務在停止前可能會接續很多次，每次接續都會用掉您的 Codex 使用量。",

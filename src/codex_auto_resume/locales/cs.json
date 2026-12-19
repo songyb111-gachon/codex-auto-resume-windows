@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n}minutový",
   "usage.weekly": "týdenní",
   "usage.weekly_block": "Týdenní limit je vyčerpaný. Obnoví se {time}.",
-  "usage.weekly_credit": "Pokud má váš účet kredit na obnovení, můžete ho uplatnit příkazem /usage v Codexu.",
+  "usage.weekly_credit": "Pokud má váš účet uložený reset, můžete ho použít v Codexu: v nastavení desktopové aplikace nebo příkazem /usage v CLI.",
   "usage.window": "{window}: zbývá {percent} %",
   "usage.window_resets": "{window}: zbývá {percent} %, obnovení {time}",
   "warn.high_limits": "Tyto limity jsou vysoké: úloha, která stále selhává, může pokračovat mnohokrát, než se zastaví, a každé pokračování spotřebuje vaše využití Codexu.",
