@@ -92,6 +92,7 @@ dependencies = [
  "car-surface",
  "car-watcher",
  "car-words",
+ "rusqlite",
  "serde_json",
 ]
 

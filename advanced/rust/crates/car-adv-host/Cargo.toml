@@ -41,3 +41,18 @@ serde_json = { version = "1", default-features = false, features = ["std"] }
 # The integration tests' requests and replies (tests/common, a copy of car-host's), written and read by car-machine's
 # JSON as the core's own.
 car-machine = { path = "../../../../rust/crates/car-machine" }
+# The repeat check (tests/repeat_engine.rs, tests/repeat_host.rs): see car-harness's Cargo.toml, whose files it shares.
+car-codex = { path = "../../../../rust/crates/car-codex", features = ["soak-probe"] }
+car-config = { path = "../../../../rust/crates/car-config" }
+car-control = { path = "../../../../rust/crates/car-control" }
+car-engine = { path = "../../../../rust/crates/car-engine", features = ["soak-probe"] }
+car-platform = { path = "../../../../rust/crates/car-platform", features = ["soak-probe"] }
+car-store = { path = "../../../../rust/crates/car-store", features = ["soak-probe"] }
+car-watcher = { path = "../../../../rust/crates/car-watcher" }
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde_json = { version = "1", default-features = false, features = ["std"] }
+
+[[test]]
+name = "repeat_host"
+path = "tests/repeat_host.rs"
+harness = false
