@@ -59,6 +59,8 @@ ACTIONS = {
     "look": (3000, ()),
     "refused": (12, ("refused",)),
     "asked": (6, ("answered",)),
+    # All of them in one process, in an order CAR_REPEAT_SEED replays (the answer's "seed").
+    "mixed": (6, ("icon", "tip", "popup", "menu", "card", "stack", "look")),
 }
 # Growth the product is known to have, each until its fix: the action that meets it, the collection (and what its entries
 # hold), the numbers those entries move, why, and the version that fixes it. Exactly this may grow: anything else fails,

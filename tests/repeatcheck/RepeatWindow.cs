@@ -40,6 +40,9 @@ namespace CodexAutoResume
                 case "late": return new RepeatRefresh("late");
                 case "pages": return new RepeatPages();
                 case "opened": return new RepeatOpened();
+                case "widgets": return new RepeatWidgets();
+                case "questions": return new RepeatQuestions();
+                case "mixed": return new RepeatWindowMixed();
             }
             throw new ArgumentException("no action " + name);
         }

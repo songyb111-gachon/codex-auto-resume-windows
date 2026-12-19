@@ -86,6 +86,13 @@ class PlantTests(Built):
                 named = [one for one in wrong if " rose: " in one]
                 self.assertEqual(len(named), 1 if " rose: " in says else 0, named)
 
+    def test_a_planted_leak_is_caught_in_the_mixture_too(self):
+        for plant in ("names", "gdi", "window"):
+            with self.subTest(plant):
+                wrong = repeatcheck.judge(self.found("mixed", plant))
+                says = self.CAUGHT[plant].replace("action.", "action.every[].")
+                self.assertTrue([one for one in wrong if one.startswith(says)], "%s was not caught: %s" % (plant, wrong))
+
 
 class JudgeTests(unittest.TestCase):
     """The verdict itself, on readings made by hand."""

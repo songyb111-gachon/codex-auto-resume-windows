@@ -49,10 +49,23 @@ class WindowTests(unittest.TestCase):
     def test_a_window_opened_in_another_language_and_theme_keeps_what_is_known_and_no_more(self):
         self.kept_nothing("opened")
 
-    def test_a_planted_leak_is_found_and_named(self):
+    def test_every_control_that_moves_by_a_timer_of_its_own_keeps_nothing(self):
+        self.kept_nothing("widgets")
+
+    def test_the_questions_and_the_dialogs_keep_nothing(self):
+        self.kept_nothing("questions")
+
+    def test_all_of_it_in_a_random_order_keeps_nothing(self):
+        found = self.kept_nothing("mixed")
+        print("\nCAR_REPEAT_SEED=%d replays this order" % found["seed"], file=sys.stderr)
+
+    def test_each_planted_leak_is_found_and_named(self):
         exe = repeatwindow.build(self.folder, plant=True)
-        wrong = repeatwindow.judge(repeatwindow.run(exe, self.task, "unchanged", 6))
-        self.assertTrue([line for line in wrong if line.startswith(repeatwindow.PLANT[3])], wrong)
+        for action, (_name, _there, _then, path) in repeatwindow.PLANTS.items():
+            with self.subTest(action):
+                times = repeatwindow.ACTIONS[action][0]
+                wrong = repeatwindow.judge(repeatwindow.run(exe, self.task, action, 6 if action == "unchanged" else times))
+                self.assertTrue([line for line in wrong if line.startswith(path)], wrong)
 
 
 if __name__ == "__main__":

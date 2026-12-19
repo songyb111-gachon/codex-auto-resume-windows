@@ -35,6 +35,7 @@ namespace CodexAutoResume
                 case "look": return new RepeatLook();
                 case "refused": return new RepeatRefused();
                 case "asked": return new RepeatAsked();
+                case "mixed": return new RepeatMixed();
             }
             throw new ArgumentException("no action " + name);
         }
@@ -725,5 +726,46 @@ namespace CodexAutoResume
         }
 
         internal override void Once(int i) { look(); }
+    }
+
+    /// Every surface alive in one process, as in the host, each driven once a repetition and in another order each time: what
+    /// only one after the other keeps. Without the two whose growth is known.
+    internal sealed class RepeatMixed : RepeatAction
+    {
+        private static readonly string[] Names = { "icon", "tip", "popup", "menu", "card", "stack", "look" };
+        private readonly RepeatAction[] every = new RepeatAction[Names.Length];
+        private readonly RepeatOrder order = new RepeatOrder();
+
+        protected override void Begin()
+        {
+            Extra["seed"] = (double)order.Seed;
+            for (int at = 0; at < every.Length; at++)
+            {
+                every[at] = RepeatSide.Make(Names[at]);
+                every[at].Start(Task);
+            }
+        }
+
+        internal override void Once(int i)
+        {
+            foreach (int at in order.Of(every.Length))
+            {
+                every[at].Repeat(i);
+                // The record is the one the last to start set; each one's own is emptied.
+                foreach (RepeatAction each in every) each.Between();
+                Did(Names[at]);
+            }
+        }
+
+        internal override void Settle() { foreach (RepeatAction each in every) each.Settle(); }
+
+        protected override void End()
+        {
+            foreach (RepeatAction each in every)
+            {
+                each.Stop();
+                foreach (string line in each.Said) Log(line);
+            }
+        }
     }
 }

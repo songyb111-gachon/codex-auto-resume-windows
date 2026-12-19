@@ -115,6 +115,33 @@ namespace CodexAutoResume
         }
     }
 
+    /// The order a mixture is done in: the seed CAR_REPEAT_SEED names (or the check's own), said in the answer, gives the same again.
+    internal sealed class RepeatOrder
+    {
+        internal readonly int Seed;
+        private readonly Random next;
+
+        internal RepeatOrder()
+        {
+            if (!int.TryParse(Environment.GetEnvironmentVariable("CAR_REPEAT_SEED"), NumberStyles.None, CultureInfo.InvariantCulture, out Seed))
+                Seed = 20261219;
+            next = new Random(Seed);
+        }
+
+        /// 0 to `count` - 1, each once, in another order each time.
+        internal int[] Of(int count)
+        {
+            var order = new int[count];
+            for (int at = 0; at < count; at++)
+            {
+                int other = next.Next(at + 1);
+                order[at] = order[other];
+                order[other] = at;
+            }
+            return order;
+        }
+    }
+
     /// The empty loop: the same harness round nothing.
     internal sealed class RepeatEmpty : RepeatAction
     {

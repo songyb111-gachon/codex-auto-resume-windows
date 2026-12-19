@@ -33,8 +33,17 @@ ACTIONS = {
     "late": (6, 6, ("refresh", "late")),
     "pages": (4, 1, tuple("page " + page for page in PAGES)),
     "opened": (2, 2, ("opened",)),
+    "widgets": (3, 1, ("Transition", "AsideLabel", "AsideLabel aside", "HaloDot", "SoftDayScene", "PillHint", "BusyHold", "SkeletonWait",
+                       "Skeleton", "SoftPage", "SoftScrollBar", "SoftReveal")),
+    "questions": (4, 1, ("failure seen", "failure read", "called", "preview", "power off seen", "conversation message", "once words",
+                         "logs", "detection check")),
+    "mixed": (6, 6, tuple("page " + page for page in PAGES) + ("changed", "failed", "late", "preview", "logs")),
 }
+HARNESS = ("RepeatCheck.cs", "RepeatWindow.cs", "RepeatWidgets.cs")
 # Growth known to be there, and why; judged as repeatcheck.KNOWN is.
+LOGS_KEPT = {"path": ("action.Form.wholeColumns", "action.Form.columnWeights"), "numbers": ("managed", "heap", "heaps"), "fix": "v0.6.28",
+             "why": "a closed Logs dialog's list stays in two tables of the window (gui/Dashboard.cs FitColumns' columnWeights, "
+                    "gui/DashboardTools.cs wholeColumns), 8 KB a dialog, until the window closes"}
 KNOWN = {
     "opened": {"path": ("windows kept after Dispose", "NavButton.widths"), "numbers": ("managed", "gdi", "handles", "heap", "heaps"),
                "fix": "v0.6.28 decides",
@@ -42,6 +51,8 @@ KNOWN = {
                       "follows (no static of ours, no message filter, idle handler or SystemEvents listener), and NavButton's "
                       "widths are remembered by the Font object, which each window makes anew; harmless where a closed window "
                       "ends its process, which a person's always does (a language or theme change opens a new process)"},
+    "questions": LOGS_KEPT,
+    "mixed": LOGS_KEPT,
 }
 # Caches that let everything go at a size of their own: a rise below it is them filling, not growth.
 BOUNDED = {"Soft.wrapped": 4097, "Soft.measured": 4097, "WrapLabel.remembered": 8192}
@@ -56,20 +67,34 @@ def sources(advanced: bool) -> list[Path]:
     return found
 
 
-# A leak put into a scratch copy of the window's sources, which `unchanged` must find and name: each snapshot applied listens
-# to the window's clock, and is held by it.
-PLANT = ("gui/DashboardData.cs", "            snapshot = reply;\n", "            snapshot = reply;\n            clock.Tick += delegate { GC.KeepAlive(reply); };\n",
-         "action.Form.clock.{tick}")
+# Leaks put together into one scratch copy of the window's sources, each met by its own action, which must name it: the file,
+# the text there once, what takes its place, the path that says it. A snapshot applied listens to the window's clock and is
+# held by it; a hint and a question listen to what outlives them.
+PLANTS = {
+    "unchanged": ("gui/DashboardData.cs", "            snapshot = reply;\n",
+                  "            snapshot = reply;\n            clock.Tick += delegate { GC.KeepAlive(reply); };\n", "action.Form.clock.{tick}"),
+    "widgets": ("gui/SoftEggs.cs", "            timer.Tick += delegate { Beat(); };\n",
+                "            timer.Tick += delegate { Beat(); };\n            Application.Idle += delegate { GC.KeepAlive(pill); };\n",
+                "Application.idleHandler"),
+    "questions": ("gui/DashboardActions.cs", "            acknowledging = true;\n",
+                  "            acknowledging = true;\n            Disposed += delegate { GC.KeepAlive(this); };\n", "action.Form.{events}"),
+}
+# The mixture meets every one of them but the widgets'.
+PLANTS["mixed"] = PLANTS["questions"]
 
 
 def planted(folder: Path) -> list[Path]:
-    name, there, then, _path = PLANT
-    text = (ROOT / name).read_text(encoding="utf-8")
-    if text.count(there) != 1:
-        raise CheckError("the plant's place is there %d times in %s" % (text.count(there), name))
-    copy_of = folder / Path(name).name
-    copy_of.write_text(text.replace(there, then), encoding="utf-8")
-    return [copy_of if path == ROOT / name else path for path in sources(False)]
+    copies = {}
+    for name, there, then, _path in dict(PLANTS, mixed=PLANTS["unchanged"]).values():
+        text = copies.get(name) or (ROOT / name).read_text(encoding="utf-8")
+        if then in text:
+            continue
+        if text.count(there) != 1:
+            raise CheckError("the plant's place is there %d times in %s" % (text.count(there), name))
+        copies[name] = text.replace(there, then)
+    for name, text in copies.items():
+        (folder / Path(name).name).write_text(text, encoding="utf-8")
+    return [folder / path.name if path.relative_to(ROOT).as_posix() in copies else path for path in sources(False)]
 
 
 def build(folder: Path, advanced: bool = False, plant: bool = False) -> Path:
@@ -78,7 +103,7 @@ def build(folder: Path, advanced: bool = False, plant: bool = False) -> Path:
                        "-reference:System.dll", "-reference:System.Core.dll", "-reference:System.Drawing.dll",
                        "-reference:System.Windows.Forms.dll", "-win32manifest:" + str(ROOT / "gui" / "app.manifest"),
                        "-main:CodexAutoResume.RepeatCheck", "-out:" + str(exe)]
-                      + [str(path) for path in (planted(folder) if plant else sources(advanced))] + [str(HERE / "RepeatCheck.cs"), str(HERE / "RepeatWindow.cs")]
+                      + [str(path) for path in (planted(folder) if plant else sources(advanced))] + [str(HERE / name) for name in HARNESS]
                       + ([str(ROOT / "advanced" / "tests" / "RepeatAdvanced.cs")] if advanced else []), 120)
     return exe
 
@@ -96,6 +121,10 @@ def form(answers: list, theme: str, design: str) -> dict:
             lines.append({"key": one["command"], "line": line_of(one["reply"])})
         if one["argument"] is not None:
             lines.append({"key": one["command"] + " " + one["argument"], "line": line_of(one["reply"])})
+    # What `questions` asks that no picture does: the plain yes of an action.
+    for command in ("failure-seen", "home-suggestion"):
+        if command not in [each["key"] for each in lines]:
+            lines.append({"key": command, "line": line_of({"ok": True})})
     return {"theme": theme, "design": design, "answers": lines}
 
 

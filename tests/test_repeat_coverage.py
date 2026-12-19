@@ -2,11 +2,12 @@
 
 The fast check (tests/repeatcheck) can only find growth in what it repeats, and a list a person keeps forgets. So the code
 says what repeats: every timer, thread and piece of thread-pool work of gui/ and advanced/gui/, every entry of the icon's menu, every Dashboard page,
-every command of the bridge (both editions'), and every thread the shipped Rust crates start. tests/data/repeat_coverage.json
+every command of the bridge (both editions'), every state of a recovery, every kind of failure, every action the host posts to the core, and every thread
+the shipped Rust crates start. tests/data/repeat_coverage.json
 gives each one an answer:
 
-* an action of tests/repeatcheck/repeatcheck.py (ACTIONS), or several;
-* `not yet: stage 2`, `3` or `4` - the stage of the plan that will repeat it (after the actions, where they repeat a part);
+* an action of tests/repeatcheck (ACTIONS) or of the Rust checks (rust/crates/car-harness/tests/repeat, rust_actions), or several;
+* `not yet: <why>` - it repeats, no action here repeats it, and why (after the actions, where they repeat a part);
 * `excluded: <why>` - nothing that repeats in the app.
 
 Red when the code has one the file lacks, when the file has one the code no longer has, when an answer names no action and
@@ -30,7 +31,7 @@ for _folder in (ROOT / "tests", ROOT / "tests" / "repeatcheck"):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
 
-KINDS = ("timer", "thread", "menu", "page", "bridge", "rust-thread")
+KINDS = ("timer", "thread", "menu", "page", "bridge", "state", "failure", "post", "rust-thread")
 # A timer, or a piece of work on another thread. `void SetTimer(` and its like declare one and set none.
 CSHARP = re.compile(r"new\s+(?:[\w.]+\.)?Timer\s*[({]|(?<!void )(?<!UIntPtr )\bSetTimer\s*\("
                     r"|new\s+(?:System\.Threading\.)?Thread\s*[({]|\bQueueUserWorkItem\s*\("
@@ -38,7 +39,7 @@ CSHARP = re.compile(r"new\s+(?:[\w.]+\.)?Timer\s*[({]|(?<!void )(?<!UIntPtr )\bS
 TYPE = re.compile(r"\b(?:class|struct|interface)\s+(\w+)")
 RUST = re.compile(r"\bthread::spawn\s*\(|\bthread::Builder::new\s*\(|\bthread::scope\s*\(|\bscope\.spawn\s*\("
                   r"|\b(?:try_)?spawn_deep\s*\(|\brun_deep\s*\(")
-NOT_YET = re.compile(r"not yet: stage [234]$")
+NOT_YET = re.compile(r"not yet: (?!stage)\S[^,]{9,}$")
 EXCLUDED = re.compile(r"excluded: \S.{9,}")
 
 
@@ -149,6 +150,24 @@ def bridge(items: Items) -> None:
         items.add("bridge", name + " (advanced)")
 
 
+def vocabulary(items: Items) -> None:
+    """What the engine and the tray are driven by: each state a recovery can be in, each kind of failure, each action posted."""
+    words = (ROOT / "rust/crates/car-machine/src/vocab_gen.rs").read_text(encoding="utf-8")
+    for kind, name in (("state", "RecordState"), ("failure", "FailureCategory")):
+        members = re.search(r'EnumDef \{ name: "%s"[^\[]*\[(.*?)\]' % name, words, re.S)
+        found = re.findall(r'\("\w+", "([\w-]+)"\)', members.group(1)) if members else []
+        if len(found) < 10:
+            raise ScanError("%d members of %s read" % (len(found), name))
+        for one in found:
+            items.add(kind, one)
+    abi = (ROOT / "rust/crates/car-host/src/abi.rs").read_text(encoding="utf-8")
+    found = list(dict.fromkeys(re.findall(r'\bActionKind::\w+ => "(\w+)"', abi)))
+    if len(found) < 10:
+        raise ScanError("%d posted actions read" % len(found))
+    for one in found:
+        items.add("post", one)
+
+
 def without_tests(code: str) -> str:
     """Rust code with every `#[cfg(test)]` item made blank (a `mod x;` is its file's: see test_files)."""
     at = 0
@@ -202,7 +221,7 @@ def rust(items: Items) -> None:
 def scan() -> list[str]:
     """Every item the code has, in a stable order."""
     items = Items()
-    for read in (csharp, menu, pages, bridge, rust):
+    for read in (csharp, menu, pages, bridge, vocabulary, rust):
         read(items)
     return items.names
 
@@ -211,10 +230,24 @@ def listed() -> dict:
     return json.loads(LIST.read_text(encoding="utf-8"))["items"]
 
 
+def rust_actions() -> set:
+    """The Rust side's actions, read where each is declared: the engine's events, the watcher's posts and bridge commands."""
+    shared = ROOT / "rust" / "crates" / "car-harness" / "tests" / "repeat"
+    events = re.findall(r'\bname: "(event-[a-z-]+)"', (shared / "events.rs").read_text(encoding="utf-8"))
+    host = (shared / "host.rs").read_text(encoding="utf-8")
+    added = (ROOT / "advanced/rust/crates/car-adv-host/tests/repeat_host.rs").read_text(encoding="utf-8")
+    commands = re.findall(r'\bcommand\(\s*"([a-z-]+)"', host + added)
+    watcher = re.findall(r'"(host-[a-z-]+)"', host)
+    if len(events) < 15 or len(commands) < 40 or len(watcher) < 5:
+        raise ScanError("%d events, %d commands and %d watcher actions read: the Rust checks changed shape"
+                        % (len(events), len(commands), len(watcher)))
+    return set(events) | {"bridge-" + name for name in commands} | (set(watcher) - set(commands))
+
+
 def actions() -> set:
     import repeatcheck
     import repeatwindow
-    return set(repeatcheck.ACTIONS) | set(repeatwindow.ACTIONS)
+    return set(repeatcheck.ACTIONS) | set(repeatwindow.ACTIONS) | rust_actions()
 
 
 def problems(code: list[str], answers: dict, known: set) -> list[str]:
@@ -223,13 +256,13 @@ def problems(code: list[str], answers: dict, known: set) -> list[str]:
     wrong += ["stale, the code has no such thing: " + name for name in answers if name not in set(code)]
     for name, answer in answers.items():
         named = answer.split(", ") if isinstance(answer, str) and answer else []
-        # An action that repeats a part, and the stage that will repeat the rest: `look, not yet: stage 3`.
+        # An action that repeats a part, and why nothing repeats the rest: `look, not yet: <why>`.
         part = named[:-1] if len(named) > 1 and NOT_YET.match(named[-1]) else named
         if part and all(one in known for one in part):
             continue
         if isinstance(answer, str) and (NOT_YET.match(answer) or EXCLUDED.match(answer)):
             continue
-        wrong.append("neither an action, nor a stage, nor a reason: %s -> %r" % (name, answer))
+        wrong.append("neither an action nor a reason: %s -> %r" % (name, answer))
     return wrong
 
 
@@ -265,20 +298,23 @@ class CoverageTests(unittest.TestCase):
 
     def test_every_action_is_the_answer_to_something(self):
         named = {one for answer in listed().values() for one in answer.split(", ")}
-        self.assertEqual(sorted(actions() - named), [], "an action that covers nothing the code has")
+        # A mixture is the others again, in another order, and these events end in no record: they cover nothing the list has.
+        spare = {"mixed", "host-mixed", "event-tick", "event-watch", "event-new-conversation", "event-history-unreadable",
+                 "event-turned-off-and-on"}
+        self.assertEqual(sorted(actions() - named - spare), [], "an action that covers nothing the code has")
 
 
 class RuleTests(unittest.TestCase):
     """The rules themselves, on small lists: each way the file can be wrong is said."""
 
     def test_each_way_to_be_wrong_is_said(self):
-        good = {"timer: a": "popup", "timer: b": "popup, menu", "page: c": "not yet: stage 2", "menu: d": "excluded: it ends the program",
-                "thread: e": "menu, not yet: stage 3"}
+        good = {"timer: a": "popup", "timer: b": "popup, menu", "page: c": "not yet: it needs a screen", "menu: d": "excluded: it ends the program",
+                "thread: e": "menu, not yet: it needs a screen"}
         self.assertEqual(problems(list(good), good, {"popup", "menu"}), [])
         self.assertEqual(len(problems(list(good) + ["timer: new"], good, {"popup", "menu"})), 1, "a new one with no answer")
         self.assertEqual(len(problems(["timer: a", "timer: b", "page: c", "thread: e"], good, {"popup", "menu"})), 1, "a stale one")
-        for answer in ("", "pop", "popup, nothing", "excluded:", "excluded: ", "not yet", "not yet: ", "not yet: stage 1",
-                       "not yet: stage 9", "nothing, not yet: stage 3", None, []):
+        for answer in ("", "pop", "popup, nothing", "excluded:", "excluded: ", "not yet", "not yet: ", "not yet: stage 3",
+                       "not yet: later", "nothing, not yet: it needs a screen", None, []):
             with self.subTest(answer=answer):
                 self.assertEqual(len(problems(["timer: a"], {"timer: a": answer}, {"popup", "menu"})), 1)
 
