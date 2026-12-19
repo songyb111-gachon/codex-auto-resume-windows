@@ -215,7 +215,8 @@ pub const EVENTS: [Event; 21] = [
     },
     Event {
         name: "event-recovery-turn-fails",
-        seam: "backend.send",
+        // Not backend.send: the advanced edition's daily limit on sends lets only some rounds reach it.
+        seam: "log",
         round: |world| sends(world, world::TURN_FAILS),
     },
     Event {
@@ -277,7 +278,11 @@ pub const ROUNDS: u64 = 4;
 const PLANTED: usize = 2;
 
 /// The engine's own memories that have a limit.
-pub const BOUNDED: [(&str, &str); 9] = [
+pub const BOUNDED: [(&str, &str); 10] = [
+    (
+        "Engine::collect_one",
+        "the newest 20000 turns taken up (car-engine detect.rs SKIPS_KEPT, `passed_known`)",
+    ),
     (
         "Engine::sighted",
         "REMEMBERED proofs seen in the queue, then it starts again (car-engine resend.rs `seen_queued`)",
