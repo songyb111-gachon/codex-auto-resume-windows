@@ -265,7 +265,7 @@ not use the file at all and re-runs setup instead, unless you also pass `-Force`
 The v0.6.3 archive is checked like any other, before it is extracted: the steps above, with
 v0.6.3's own file and values. v0.6.2's pin on `main` vouches for v0.6.2's file and nothing
 else. v0.6.3 is published and its own pin is committed, so step 3 has a digest to compare
-with, and so are v0.6.4, v0.6.5, v0.6.6, v0.6.7, v0.6.8, v0.6.9, v0.6.10, v0.6.11, v0.6.12, v0.6.13, v0.6.14, v0.6.15, v0.6.16, v0.6.17, v0.6.18, v0.6.19, v0.6.20, v0.6.21, v0.6.22, v0.6.23, v0.6.24, v0.6.25, v0.6.26 and their pins. A release that has just been published has no
+with, and so are v0.6.4, v0.6.5, v0.6.6, v0.6.7, v0.6.8, v0.6.9, v0.6.10, v0.6.11, v0.6.12, v0.6.13, v0.6.14, v0.6.15, v0.6.16, v0.6.17, v0.6.18, v0.6.19, v0.6.20, v0.6.21, v0.6.22, v0.6.23, v0.6.24, v0.6.25, v0.6.26, v0.6.27 and their pins. A release that has just been published has no
 pin for a little while - until the pin is committed, step 3 has nothing to compare its archive
 with, which is the case [a new release has no pin for a while](#what-is-not-verified)
 describes.
@@ -361,7 +361,7 @@ bundled any more. Besides what is listed above, you need:
 
 - rustup. Each workspace's `rust-toolchain.toml` pins the toolchain (Rust 1.100.0, target
   `x86_64-pc-windows-msvc`); `rustup toolchain install`, run in `rust\` and in
-  `advancedust\`, installs it, as the release workflow does.
+  `advanced\rust\`, installs it, as the release workflow does.
 - The Microsoft C++ build tools (MSVC), whose `link.exe` Rust's Windows target links with.
   Installing them may need administrator rights; building does not. Different MSVC linker
   builds give different bytes, so a digest comparison needs the one GitHub's `windows-latest`

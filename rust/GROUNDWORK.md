@@ -24886,3 +24886,24 @@ memory**. Reading it must cost no noticeable memory or CPU: no new timer, thread
   re-exporting it); the read lives in ownprocess.rs. host.rs names no Python (test_rust_structure's table).
 * **Stale, expected.** test_screenshots and test_advanced_shots' Diagnostics pictures (render inputs changed: the page, the strings);
   the row is hidden in the pictures' envelope, which has no running watcher. Never remade here.
+
+## anchor-left-look: the weekly wait of window_anchor across a watcher restart (dev, 2026-12-19)
+
+The maintainer ("지금 넣기", 2026-12-19, with the final's first release run cancelled for it): found on the maintainer's PC, whose weekly
+limit reset at 15:08 and no window started.
+
+* **The cause (v0.6.26 has it too).** A reset seen under a full weekly window is held open until a window's length past that
+  weekly reset (`past_weekly`, audit A1) - in `held_open`, the process's memory. A watcher started again in those days holds nothing;
+  its first look reads usage, finds the weekly window full and holds it anew. Where that look fails (a PC just started:
+  `unreadable`, no Codex yet: `home`, ...), `held` counted the span from the old reset, days ago: over at once, the
+  occasion done, `anchor_stopped_at` stamped. An idle window teaches no new reset, so nothing started until Codex was used.
+* **The fix.** The earlier process had stamped its next look (`anchor_next_look`, written for wake_for_reset). `held::left_look` reads it while this
+  process has told none of its own: a RESET occasion's first passing failure is then held until a window's length past the
+  weekly reset that look stands for (look - RETRY_EVERY + WINDOW_SECONDS), tried again every RETRY_EVERY; the look stays stamped
+  while it is ahead, so a second start, and wake_for_reset, still know it. A first look that reads usage decides as before.
+* **Kept as v0.6.26 has it.** With no next look left, a reset seen more than five hours ago whose first look fails still ends at
+  once with one line (the tag's `test_a_reset_seen_long_ago_ends_at_once_with_one_line`); a wait whose own span is over too.
+* **Where.** `engine/anchor/held.rs` is new: the holding functions moved out of anchor.rs unchanged (its long-file pin 2644 -> the
+  new length), then the fix.
+* **Tests.** car-adv `tests/anchor_left_look.rs` (4); `tests/rustdiff/diffs_advtime_anchor_left.py` (two cases EQUAL, two under the
+  intended entry `anchor-left-look`).

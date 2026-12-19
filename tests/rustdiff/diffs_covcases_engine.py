@@ -93,6 +93,10 @@ DECIDED = {
     "src/codex_auto_resume/compat/probes.py": "decision 16 (maintainer, 2026-12-10): discover asks the running app once",
     "src/codex_auto_resume/config.py": "decision 16 (maintainer, 2026-12-10): answered_once, the app asked once per discovery",
     "src/codex_auto_resume/runtime/app.py": "decision 16 (maintainer, 2026-12-10): App.backend asks the running app once",
+    # The compatibility data is published between releases (the maintainer, 2026-12-19: sequence 15 before the v0.6.27 final,
+    # over the tag's 14), and v0.6.26 itself takes it from main when asked. It is data, no code: what it makes of a scenario
+    # is in the traces, which are held equal whole.
+    "src/codex_auto_resume/data/codex_compat.json": "published data (maintainer, 2026-12-19): newer than the tag's by design",
     # O4 (maintainer, 2026-11-28, audit O1-O5 as recommended): one key added to every catalog, power.unavailable.no_power_action,
     # which only the Dashboard's power card reads; no engine scenario reads a catalog word. catjson (maintainer, 2026-12-09):
     # three more, the beta words car-words' beta.rs held (reason.channel_not_taken, selfcheck.unknown_label and .pointer),

@@ -12773,6 +12773,52 @@
   "summary": "With Start the 5-hour window early on, the advanced edition starts the window after the watcher has recovered a conversation; v0.6.26 refused it (state) from the first recovery claim until the watcher restarted (#72)."
  },
  {
+  "id": "anchor-left-look",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-19, anchor-left-look: a watcher started again while window_anchor waits for the weekly limit takes that wait up from the next look the earlier one stamped, instead of ending it where its first usage read fails (a defect no user relies on; found on the maintainer's PC; the maintainer's \"지금 넣기\")"
+  },
+  "family": "diffs_advtime_anchor_left",
+  "test": "AnchorLeftDiff.test_a_restart_in_a_weekly_wait",
+  "cases": {
+   "the weekly reset still ahead": {
+    "reference": {
+     "began": 0,
+     "journal": [
+      "anchor.skip_unreadable"
+     ],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   },
+   "the PC off through the weekly reset": {
+    "reference": {
+     "began": 0,
+     "journal": [
+      "anchor.skip_unreadable"
+     ],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   }
+  },
+  "summary": "With Start the 5-hour window early on, the advanced edition still starts the window when the weekly limit resets after the watcher was started again during the wait and its first usage read failed; v0.6.26 gave the wait up."
+ },
+ {
   "id": "NU6-snapshot-spent",
   "source": {
    "file": "DECISIONS.md",

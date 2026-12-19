@@ -120,6 +120,10 @@ and its *Show full email addresses* switch among its other options; v0.6.26 does
   the Diagnostics compatibility card ask the running app which engine it uses, instead of naming a command-line build for the first
   minutes. With the app closed, or when it cannot answer, they find the engine as before.
 - **The Codex compatibility card in Diagnostics has a *Worked here* line:** how many recoveries this product made on this computer with that exact version of Codex were recovered, failed or neither, or "none yet". It is counted from this computer's own records, is sent nowhere and changes no verdict: a version it worked on is still not verified. It never says "none yet" over recoveries made on that Codex version: where the log cannot place them - for instance when a watcher start named another engine of Codex first, or where the advanced edition's files are in the Codex home and a recovery's route cannot be told - it shows "-", and "none yet" is left for a version the log shows nothing was recovered on. A *Send route* line under the server line says how continuations reach Codex, `codex queue` in this build.
+- **The compatibility data is sequence 15**, with nine more Codex builds, from codex-cli 0.169.0-alpha.11.1 to 0.179.0-alpha.5.1
+  (32 in all), published 2026-12-18 and valid until 2027-03-18 ([#77](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/77)). Each of the
+  nine is checked in two capabilities - the engine is there, and it can be told to continue one exact conversation - and verified in
+  none, because the records they are built from hold no recovery on those builds.
 - **`watcher-running` ends with 1 where it can prove that no watcher runs,** and with 2 only where it cannot tell (it ended with 2 for
   both).
 - **The command line writes UTF-8 when its output goes into a pipe or a file.** It wrote the system code page, and failed on text
@@ -260,6 +264,9 @@ and its *Show full email addresses* switch among its other options; v0.6.26 does
   start the window now (state)" until the watcher restarted; the reset message carried by a forced stop's own turn is sent after a
   recovery too (reported by [@godadom](https://github.com/godadom),
   [#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)).
+- **Start the 5-hour window early still starts the window at the weekly reset when the watcher was started again while it waited.**
+  If the first usage read after that start failed, as on a PC that has just been turned on, it gave the wait up, and nothing
+  started when the weekly limit reset. It now keeps the wait and reads again every five minutes.
 - ***Start the 5-hour window early* says when it last started a window and how that request ended,** with the tokens the turn used
   where Codex reported them. (suggested by [@cervinho](https://github.com/cervinho),
   [Discussion #76](https://github.com/songyb111-gachon/codex-auto-resume-windows/discussions/76))

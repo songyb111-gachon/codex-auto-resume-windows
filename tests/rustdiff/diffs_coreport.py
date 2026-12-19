@@ -33,6 +33,8 @@ HELP_CHANGED = "Usage: codex queue [OPTIONS] --session <SESSION>\n"
 VERSION = "codex-cli 0.155.0"
 KEY = "a" * 64
 THREAD = "0a1b2c3d-0001-7000-8000-000000000001"
+# The compatibility data the Rust side carries: the stub reads this checkout's, so the reference is handed the same file.
+DATA = core.ROOT / "src" / "codex_auto_resume" / "data" / "codex_compat.json"
 
 # The reference's command line, with Windows' toast a recorder (no toast reaches this PC from a reference run).
 CLI = r'''
@@ -40,6 +42,11 @@ import sys
 from codex_auto_resume import config
 if config.installed_home() is not None:
     raise SystemExit("the reference must run from a source tree, never an installed one")
+# The compatibility data both sides read is this checkout's (argv[1], taken out again): it is published between releases
+# (sequence 15 after v0.6.26's 14), so what is compared is what each side says of the same data, whichever it is.
+from pathlib import Path
+from codex_auto_resume.compat import files
+files.load_bundled.__defaults__ = (Path(sys.argv.pop(1)),)
 # Seat coreport2: the process list is the tag's own with every row outside the scratch profile left out (refguard's
 # documented way), as the stub's CAR_NO_REAL_ENGINE leaves this PC's Codex out of its list: both read the app closed.
 import os
@@ -123,7 +130,7 @@ class CliEngineBase(diffs.Base):
                 words += ["--codex-exe", str(self.engine)]
             words += list(argv)
             if side == "reference":
-                done = reference.run(CLI, *words, profile=self.place)
+                done = reference.run(CLI, str(DATA), *words, profile=self.place)
                 found = re.findall(rb"TOASTS (\d+)", done.stderr)
                 toasts = int(found[-1]) if found else None
             else:
@@ -234,6 +241,7 @@ class CompatLiveDiff(CliEngineBase):
         self.assertEqual(mine["code"], theirs["code"], mine["err"])
         view = json.loads("\n".join(theirs["out"]))
         self.assertEqual((view["overall"], view["live"]), ("structurally_compatible", True))
+        self.assertEqual(view["data"]["bundled_sequence"], json.loads(DATA.read_text(encoding="utf-8"))["sequence"])
         self.assertEqual(self.stripped(json.loads("\n".join(mine["out"]))), self.stripped(view))
         theirs, mine = self.both("compat", "--live")
         self.assertEqual((mine["code"], mine["out"]), (theirs["code"], theirs["out"]), mine["err"])
@@ -254,8 +262,7 @@ class ImportDiff(CliEngineBase):
     that is not JSON; and the next status's engine line, which reads that cache."""
 
     def document(self, **extra):
-        bundled = json.loads((core.ROOT / "src" / "codex_auto_resume" / "data" / "codex_compat.json")
-                             .read_text(encoding="utf-8"))
+        bundled = json.loads(DATA.read_text(encoding="utf-8"))
         value = {"format": bundled["format"], "sequence": bundled["sequence"] + 5,
                  "published_at": "2026-09-18T00:00:00Z", "expires_at": "2099-06-01T00:00:00Z", "min_product": "0.6.4",
                  "requires_signature": False, "engines": [], "advisories": []}
