@@ -126,36 +126,43 @@ mod tests {
 
     #[test]
     fn the_process_heap_holds_what_is_allocated_on_it() {
-        let before = heaps();
-        assert!(!before.is_empty());
-        let held: Vec<Vec<u8>> = (0..64).map(|_| vec![7u8; 64 * 1024]).collect();
-        let after = heaps();
-        assert!(
-            after[0].0 >= before[0].0 + 60 * 64 * 1024,
-            "{before:?} -> {after:?}"
-        );
-        assert!(after[0].1 >= after[0].0 && after[0].2 >= after[0].1);
-        drop(held);
+        // The heap is the whole process's: a test beside this one may free its own blocks between the two readings, so a
+        // pair that such a free disturbed is taken again. A probe that does not see the blocks fails every time.
+        let mut seen = Vec::new();
+        for _ in 0..20 {
+            let before = heaps();
+            assert!(!before.is_empty());
+            let held: Vec<Vec<u8>> = (0..64).map(|_| vec![7u8; 64 * 1024]).collect();
+            let after = heaps();
+            assert!(after[0].1 >= after[0].0 && after[0].2 >= after[0].1);
+            drop(held);
+            if after[0].0 >= before[0].0 + 60 * 64 * 1024 {
+                return;
+            }
+            seen.push((before[0], after[0]));
+        }
+        panic!("{seen:?}");
     }
 
     #[test]
     fn a_private_allocation_is_found_with_what_it_commits() {
-        let private = || -> u64 {
-            allocations()
-                .iter()
-                .filter(|each| each.kind == PRIVATE)
-                .map(|each| each.committed)
-                .sum()
-        };
-        let before = private();
+        // The one allocation that holds these bytes, by its address: the process's sum moves with whatever the tests beside
+        // this one allocate and free.
         let held = vec![7u8; 8 << 20];
-        let after = private();
+        let at = held.as_ptr() as u64;
+        let all = allocations();
+        let found: Vec<&Allocation> = all
+            .iter()
+            .filter(|each| each.base <= at && at < each.base + each.span)
+            .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].kind, PRIVATE, "{found:?}");
+        assert!(found[0].committed >= 8 << 20, "{found:?}");
+        assert!(found[0].writable >= 8 << 20, "{found:?}");
         assert!(
-            allocations()
-                .iter()
+            all.iter()
                 .any(|each| each.kind == IMAGE && each.writable > 0)
         );
-        assert!(after >= before + (8 << 20) - 65536, "{before} -> {after}");
         drop(held);
     }
 }
