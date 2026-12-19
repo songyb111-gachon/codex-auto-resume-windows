@@ -4,6 +4,7 @@
 //! Its own harness (`harness = false`), as the standard edition's: it opens no window and takes no argument of its own.
 
 mod armed;
+#[path = "../../car-adv-host/tests/common/mod.rs"]
 mod common;
 #[path = "../../../../../rust/crates/car-harness/tests/repeat/host.rs"]
 mod host;

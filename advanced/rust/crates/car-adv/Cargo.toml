@@ -30,6 +30,19 @@ car-words = { path = "../../../../rust/crates/car-words" }
 # D4, as car-store: the advanced state is its own SQLite file, and the claim ledger works on core's connection.
 rusqlite = { version = "0.43", features = ["bundled"] }
 
+# The repeat check (tests/repeat_engine.rs, tests/repeat_host.rs; v0.6.28 fast check): the standard edition's files in
+# car-harness's tests/repeat, over this edition's plug and, for the whole watcher, car-adv-host's six exports
+# (tests/common there). They live here because only the watcher, this crate and the dev harness may depend on car-engine
+# (STANDARDS A1, tests/test_rust_structure.py ENGINE_DEPENDENTS), and the engine check's world is an engine. The memory
+# probes (soak-probe) of the crates it reads, as car-harness's; car-watcher's stays off, as there.
+[dev-dependencies]
+car-adv-host = { path = "../car-adv-host" }
+car-codex = { path = "../../../../rust/crates/car-codex", features = ["soak-probe"] }
+car-engine = { path = "../../../../rust/crates/car-engine", features = ["soak-probe"] }
+car-platform = { path = "../../../../rust/crates/car-platform", features = ["soak-probe"] }
+car-store = { path = "../../../../rust/crates/car-store", features = ["soak-probe"] }
+serde_json = { version = "1", default-features = false, features = ["std"] }
+
 # advserve's own tests (refused.rs: no code it makes reaches this PC) run with `cargo test`.
 [[example]]
 name = "advserve"
@@ -46,4 +59,10 @@ harness = false
 [[test]]
 name = "bridge43_starts"
 path = "tests/bridge43_starts.rs"
+harness = false
+
+# The repeat check over a whole watcher (see [dev-dependencies]): its own harness, as car-harness's repeat_host.
+[[test]]
+name = "repeat_host"
+path = "tests/repeat_host.rs"
 harness = false

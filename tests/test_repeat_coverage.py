@@ -235,7 +235,7 @@ def rust_actions() -> set:
     shared = ROOT / "rust" / "crates" / "car-harness" / "tests" / "repeat"
     events = re.findall(r'\bname: "(event-[a-z-]+)"', (shared / "events.rs").read_text(encoding="utf-8"))
     host = (shared / "host.rs").read_text(encoding="utf-8")
-    added = (ROOT / "advanced/rust/crates/car-adv-host/tests/repeat_host.rs").read_text(encoding="utf-8")
+    added = (ROOT / "advanced/rust/crates/car-adv/tests/repeat_host.rs").read_text(encoding="utf-8")
     commands = re.findall(r'\bcommand\(\s*"([a-z-]+)"', host + added)
     watcher = re.findall(r'"(host-[a-z-]+)"', host)
     if len(events) < 15 or len(commands) < 40 or len(watcher) < 5:
