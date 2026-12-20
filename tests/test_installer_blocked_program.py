@@ -94,6 +94,13 @@ class WordsTests(unittest.TestCase):
                 self.assertNotIn(word, spoken)
 
 
+class LaneTests(unittest.TestCase):
+    def test_the_job_that_builds_every_program_runs_these_proofs(self):
+        # The split parts have no probe program, so InstallerTests skip there, as test_rust_install's do.
+        workflow = (ROOT / ".github" / "workflows" / "rust.yml").read_text(encoding="utf-8")
+        self.assertIn("run: python -m unittest test_rust_release test_rust_install test_installer_blocked_program", workflow)
+
+
 # Where each line is added to the staged script: text both the script before issue #80's change and this one have.
 BEFORE_CLAIM = "# 'Continue' for this call, as for verify-home above: the exit code decides, never a stderr line (M1).\n"
 AFTER_COPY = "    foreach ($stale in (Get-ChildItem -LiteralPath $OwnedHome -File -Filter '*.old-*' -ErrorAction SilentlyContinue)) {\n"

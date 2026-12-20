@@ -100,6 +100,8 @@
   청해 주셨습니다([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
 - [@wwwcome2026](https://github.com/wwwcome2026) 님은 Windows가 다른 드라이브로 옮긴 Codex 앱을 워처가 전혀 알아보지 못한다는 것을, 원인이 된
   경로 검사를 정확히 짚고 수정 방법까지 제안하며 알려 주셨습니다([#75](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/75)).
+- [@qiuyu07215](https://github.com/qiuyu07215) 님은 워처 자신의 프로그램이 빠져 있어도 설치 프로그램이 알아차리지 못한다는 것을 찾고, 그 수정과 Codex 앱의 두 엔진 프로세스를
+  구별하는 수정을 보내 주셨습니다([#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81)).
 
 ## AI 기여자에 대한 참고
 
