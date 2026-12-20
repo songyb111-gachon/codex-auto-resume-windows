@@ -2460,6 +2460,13 @@ namespace CodexAutoResume
             prepareQueued = true;
             HearInput(true);
             EventHandler idle = null;
+            stopPreparing = delegate
+            {
+                Application.Idle -= idle;
+                HearInput(false);
+                prepareQueued = false;
+                stopPreparing = null;
+            };
             idle = delegate
             {
                 bool more;
@@ -2469,14 +2476,20 @@ namespace CodexAutoResume
                     PrepareFailed(error);
                     more = true;
                 }
-                if (!more)
-                {
-                    Application.Idle -= idle;
-                    HearInput(false);
-                    prepareQueued = false;
-                }
+                if (!more) stopPreparing();
             };
             Application.Idle += idle;
+        }
+
+        // Ends the pages made ready ahead before they are done; null while none are.
+        private Action stopPreparing;
+
+        /// The window's idle turns end with it (v0.6.28). Application.Idle is the process's, and its handler held a closed
+        /// window, every page of it, until the next idle turn found it gone.
+        private void StopIdleTurns()
+        {
+            if (stopPreparing != null) stopPreparing();
+            StopUrgent();
         }
 
         /// v0.6.23 (F2): starts or stops listening for the window's keys and mouse (PrepareInput) for an idle handler; the
@@ -3257,6 +3270,14 @@ namespace CodexAutoResume
             // the last one - the Auto-resume box - is never pushed past a scroll bar.
             columnWeights[list] = weights;
             list.ClientSizeChanged += delegate { FitColumns(list); };
+            // A dialog's list is gone before the window is (v0.6.28: each opening of View logs left its list, and through it
+            // the dialog, in these until the Dashboard closed).
+            list.Disposed += delegate
+            {
+                columnWeights.Remove(list);
+                wholeColumns.Remove(list);
+                cellWidths.Remove(list);
+            };
             return list;
         }
 

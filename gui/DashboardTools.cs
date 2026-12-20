@@ -619,6 +619,12 @@ namespace CodexAutoResume
             dialog.FormClosed += delegate { again.Stop(); again.Dispose(); };
             logsList = view;
             logsQuery = query;
+            dialog.Disposed += delegate
+            {
+                if (logsList != view) return;
+                logsList = null;
+                logsQuery = null;
+            };
             return dialog;
         }
 

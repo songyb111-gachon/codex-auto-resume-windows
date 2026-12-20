@@ -74,6 +74,12 @@ class WindowTests(unittest.TestCase):
         found = self.kept_nothing("mixed")
         print("\nCAR_REPEAT_SEED=%d replays this order" % found["seed"], file=sys.stderr)
 
+    def test_a_window_closed_while_it_makes_its_pages_ready_is_held_by_nothing_of_the_application_s(self):
+        """v0.6.28: its idle handler and its message filter held a closed Dashboard until the next idle turn."""
+        found = json.loads(repeatcheck.ended([str(self.exe), str(self.task), "closed", "1"], 600).stdout)
+        self.assertEqual(found["before"] + 2, found["during"], "the idle handler and the filter")
+        self.assertEqual(found["before"], found["left"])
+
     def test_each_planted_leak_is_found_and_named(self):
         exe = repeatwindow.build(self.folder, plant=True)
         for action, (_name, _there, _then, path) in repeatwindow.PLANTS.items():

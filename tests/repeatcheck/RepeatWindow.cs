@@ -41,6 +41,7 @@ namespace CodexAutoResume
                 case "pages": return new RepeatPages();
                 case "opened": return new RepeatOpened();
                 case "facts": return new RepeatFacts();
+                case "closed": return new RepeatClosed();
                 case "widgets": return new RepeatWidgets();
                 case "questions": return new RepeatQuestions();
                 case "mixed": return new RepeatWindowMixed();
@@ -427,6 +428,15 @@ namespace CodexAutoResume
             }
         }
 
+        internal bool RepeatMaking { get { return prepareQueued || buildQueued; } }
+
+        /// The pages not yet shown being made ready, as a window just opened has them: waiting for the next idle turn.
+        internal void RepeatPreparing()
+        {
+            PreparePagesLater();
+            if (!prepareQueued) throw new InvalidOperationException("no page is being made ready");
+        }
+
         internal static List<string> RepeatPagesThere()
         {
             var pages = new List<string>(PageOrder);
@@ -747,6 +757,45 @@ namespace CodexAutoResume
                 End();
             }
             Extra["differs"] = differs;
+        }
+    }
+
+    /// A window closed before its pages were all made ready, no idle turn coming after: what the application still calls.
+    internal sealed class RepeatClosed : RepeatDashboard
+    {
+        internal override void Once(int i)
+        {
+            if (Extra.ContainsKey("left")) return;
+            Open(FormAt(0));
+            // Whatever the opening left queued is done first, so what is counted is this. What stays is the process's own (one
+            // filter for every window's focus rings).
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (Form.RepeatMaking)
+            {
+                if (waited.ElapsedMilliseconds > 120000) throw new InvalidOperationException("the pages were not made ready");
+                Application.DoEvents();
+                Application.RaiseIdle(EventArgs.Empty);
+                System.Threading.Thread.Sleep(1);
+            }
+            int before = Held();
+            Form.RepeatPreparing();
+            int during = Held();
+            End();
+            Extra["before"] = (double)before;
+            Extra["during"] = (double)during;
+            Extra["left"] = (double)Held();
+            Did("closed");
+        }
+
+        // The window's idle handlers and the messages it listens to, of all the application has.
+        private static int Held()
+        {
+            const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            Type contexts = typeof(Application).GetNestedType("ThreadContext", BindingFlags.NonPublic);
+            object context = contexts.GetMethod("FromCurrent", any).Invoke(null, null);
+            var idle = (Delegate)contexts.GetField("idleHandler", any).GetValue(context);
+            var filters = (System.Collections.ArrayList)contexts.GetField("messageFilters", any).GetValue(context);
+            return (idle == null ? 0 : idle.GetInvocationList().Length) + (filters == null ? 0 : filters.Count);
         }
     }
 
