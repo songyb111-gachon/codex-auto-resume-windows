@@ -155,6 +155,12 @@ namespace CodexAutoResume
             return thread;
         }
 
+        private static bool Replaced()
+        {
+            string errors = Path.Combine(home, "logs", "errors.log");
+            return File.Exists(errors) && File.ReadAllText(errors).Contains(" was replaced: ");
+        }
+
         private static void Until(string line)
         {
             var clock = Stopwatch.StartNew();
@@ -251,10 +257,12 @@ namespace CodexAutoResume
             Ask("status", "{\"mark\":\"b\"}");
             Done();
 
-            // One that never answers, though it runs.
+            // One that never answers, though it runs: asked until it is replaced, and the new one given the time to start in.
             Scene("silent");
-            Limits(100, 100, 700);
-            for (int i = 0; i < 6; i++) Ask("dashboard", i == 0 ? "{\"ms\":60000}" : i < 5 ? "{\"ms\":60000}" : "{}");
+            Limits(100, 100, 3000);
+            for (int i = 0; i < 100 && !Replaced(); i++) Answer("dashboard", "{\"ms\":60000}");
+            Limits(100, 60000, 300000);
+            Ask("dashboard", "{\"mark\":\"b\"}");
             Done();
 
             Scene("advanced");
@@ -448,8 +456,9 @@ class LateTests(unittest.TestCase):
 
     def test_one_that_never_answers_is_replaced_once_in_its_time(self):
         self.assertEqual([line for line in self.scenes["silent"]["log"] if line.startswith("once")], [])
-        self.assertLessEqual(self.scenes["silent"]["log"].count("start"), 2)
+        self.assertEqual(self.scenes["silent"]["log"].count("start"), 2, "the silent one and the one after it")
         self.assertEqual(self.records("silent").count("was replaced: timeout (dashboard, S s)"), 1, self.scenes["silent"]["record"])
+        self.assertEqual(self.answers("silent"), ["serve|dashboard|b|1|"], "which answers the next question")
 
     def test_the_edition_s_calls_keep_a_late_helper_too_and_never_go_one_shot(self):
         self.assertEqual(self.answers("advanced"), ["||||reconnecting", "||||reconnecting", "serve|advanced-list||1|"])
