@@ -100,10 +100,11 @@ namespace CodexAutoResume
         private const int NotSent = 0, Lost = 1, Late = 2;
 
         /// Every command of the bridge that changes something or does something once: never sent a second time when the
-        /// first may have been carried out. Every other is a read (tests/test_gui_bridge_late.py holds this to the core's).
+        /// first may have been carried out. Every other is a read (tests/test_gui_bridge_late.py holds this to the core's),
+        /// but for the compatibility refresh, which goes over the one-shot bridge alone (CallOnce).
         internal static readonly string[] Actions =
         {
-            "cancel", "cancel-all", "cancel-thread", "clear-history", "compat-import", "compat-refresh", "conversation-message",
+            "cancel", "cancel-all", "cancel-thread", "clear-history", "compat-import", "conversation-message",
             "demo", "diagnostics", "enabled", "failure-seen", "home-dismiss", "interruption-recovery", "once-words",
             "postpone", "power-arm", "power-disarm", "project-rule", "release-hold", "rescan", "reset-budget", "retry-now",
             "start-watcher", "startup", "stop-watcher", "thread-enabled", "thread-tier", "unpostpone", "update"

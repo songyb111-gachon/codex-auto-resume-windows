@@ -365,6 +365,9 @@ class LateTests(unittest.TestCase):
              "state-access", "power-action", "detection-check", "host-app", "home-suggestion", "own-report", "timeline", "statistics",
              "preview-continuation", "compatibility", "logs", "check-setting"}
 
+    # Never on the helper's pipe (tests/test_gui_compat.py), so in neither list.
+    ONE_SHOT = {"compat-refresh"}
+
     @classmethod
     def setUpClass(cls):
         folder = tempfile.TemporaryDirectory(prefix="car-late-", ignore_cleanup_errors=True)
@@ -548,7 +551,7 @@ class LateTests(unittest.TestCase):
         self.assertGreater(len(commands), 40)
         bridge = guiscan.type_body("PersistentBridge")
         actions = re.findall(r'"([a-z-]+)"', re.search(r"string\[\] Actions =\s*\{(.*?)\};", bridge, re.S).group(1))
-        self.assertEqual(sorted(actions + sorted(self.READS)), sorted(commands), "each command once, in one list")
+        self.assertEqual(sorted(actions + [*self.READS, *self.ONE_SHOT]), sorted(commands), "each command once, in one list")
 
 
 if __name__ == "__main__":
