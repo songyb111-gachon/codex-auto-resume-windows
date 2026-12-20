@@ -11,7 +11,8 @@ account/rateLimits/read: idle windows whose reset moves with the clock, running,
 (`thread.started`, `turn.completed` with token counts, a refusal of the switch on stderr, an exit code), its argument
 list written down by the child and compared. A walk ticks, runs the errand and moves the clock through the two reads,
 the start, the settling and the verifying reads; held occasions, their retries and their spans' ends. Compared: every
-answer, call, log line, row and file.
+answer, call, log line, row and file; the walks whose old reset is tried on after a failed read, or looked at after a
+sleep (v0.6.28), are named in intended.json (anchor-late-look-walks) by `course`.
 
 Alone: `cd tests && PYTHONPATH="../src;." python -X utf8 -m unittest rustdiff.diffs_advtime_anchor_code`.
 """
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import sys
 import time
 import unittest
@@ -74,6 +76,17 @@ def child_out(rng: random.Random) -> tuple:
             "input_tokens": rng.choice([24000, 0, 5]), "cached_input_tokens": 12000, "output_tokens": rng.choice([5, 0])}}))
     err = rng.choice(["", "", "Error: Unknown feature flag apps", "Error loading config.toml: invalid transport", "x"])
     return "\n".join(lines), err
+
+
+def course(side: dict) -> dict:
+    """What a walk did, for the walks intended.json names (anchor-late-look): every answer, the calls in order - a line's
+    local time left out - and the capability's own journal words."""
+    result = side["result"].get("ok") or {}
+    return {"answers": ["errand" if isinstance(each, dict) else each for each in result.get("answers") or ()],
+            "log": [re.sub(r"\d{4}-\d\d-\d\d \d\d:\d\d", "<time>", " ".join(map(str, each)))
+                    for each in result.get("log") or ()],
+            "journal": [cell for row in (side["dump"] or {}).get("journal", ()) for cell in row
+                        if isinstance(cell, str) and cell.startswith("anchor.")]}
 
 
 class AnchorTomlDiff(unittest.TestCase):
@@ -191,7 +204,7 @@ class AnchorCodeDiff(unittest.TestCase):
         cases.append(self.full(files={"out.txt": "", "err.txt": "Error loading config.toml: invalid transport",
                                       "codex/config.toml": quiet}, code=1))
         cases.append(self.full(begin_runs=False))
-        found = advtime.Scene(self, "anchor code").run(cases)
+        found = advtime.Scene(self, "anchor code").run(cases, outcome=course)
         fixed = sum(1 for each in found for row in (each["dump"] or {}).get("journal", ()) if "anchor.fixed" in row)
         started = sum(1 for each in found if each["left"].get("argv.txt"))
         self.assertGreater(fixed, 0)

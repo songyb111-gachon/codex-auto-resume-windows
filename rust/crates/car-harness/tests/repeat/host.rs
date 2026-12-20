@@ -332,6 +332,7 @@ const POSTS: &[(&str, &[&str])] = &[
             r#"{"action": "toggle", "paused": true}"#,
             r#"{"action": "disarm_power"}"#,
             r#"{"action": "log", "line": "a line of the surfaces"}"#,
+            r#"{"action": "numbers", "managed": 4194304, "collections": 3, "popups": 2}"#,
             r#"{"action": "notice_action", "uri": "codex-auto-resume:none"}"#,
         ],
     ),

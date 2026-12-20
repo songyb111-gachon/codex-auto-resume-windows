@@ -22,7 +22,7 @@ import sqlite3
 import subprocess
 import tempfile
 
-from rustdiff import advref, diffs
+from rustdiff import advref, diffs, intended
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 NOW = 1_800_000_000.0
@@ -869,7 +869,9 @@ class Scene:
     def __init__(self, test, label: str):
         self.test, self.label = test, label
 
-    def run(self, cases: list, chunk: int = 200, tz: str | None = None) -> list:
+    def run(self, cases: list, chunk: int = 200, tz: str | None = None, outcome=None) -> list:
+        """Each case equal on both sides. With `outcome` a case that differs may be named in intended.json as
+        "<label> <index>", by what `outcome` makes of each side; one whose outcomes are equal still fails here."""
         root = Path(tempfile.mkdtemp(prefix="advtime-"))
         before = os.environ.get("TZ")
         if tz is not None:
@@ -895,6 +897,9 @@ class Scene:
             self.test.assertEqual(len(expected), len(actual))
             for index, (want, got) in enumerate(zip(expected, actual)):
                 if diffs.encode(want) != diffs.encode(got):
+                    if outcome is not None and outcome(want) != outcome(got):
+                        intended.held(self.test, "%s %d" % (self.label, index), outcome(want), outcome(got))
+                        continue
                     self.test.fail("%s: case %d differs at %s\n  case      %s\n  reference %s\n  rust      %s" % (
                         self.label, index, first_difference(want, got),
                         json.dumps(cases[index], ensure_ascii=False)[:2500],

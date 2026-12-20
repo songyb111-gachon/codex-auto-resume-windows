@@ -294,3 +294,31 @@ pub unsafe fn free(buffer: *mut u8, length: usize) {
         drop(unsafe { Box::from_raw(slice) });
     });
 }
+
+/// What a panic carried, as text.
+fn said(payload: &car_machine::caught::Payload) -> String {
+    if let Some(text) = payload.downcast_ref::<&str>() {
+        (*text).to_owned()
+    } else if let Some(text) = payload.downcast_ref::<String>() {
+        text.clone()
+    } else {
+        String::new()
+    }
+}
+
+/// `body()`, a panic caught, counted and recorded under the export's name.
+pub(super) fn guarded<T>(name: &str, body: impl FnOnce() -> T) -> Option<T> {
+    match car_machine::caught::catch(body) {
+        Ok(value) => Some(value),
+        Err(payload) => {
+            PANICS.fetch_add(1, Ordering::Relaxed);
+            let detail = said(&payload);
+            let _ = car_machine::caught::catch(|| {
+                if let Some(watcher) = watcher() {
+                    watcher.record_failure(name, "panic", &detail);
+                }
+            });
+            None
+        }
+    }
+}

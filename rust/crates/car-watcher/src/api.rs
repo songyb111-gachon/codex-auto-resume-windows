@@ -251,14 +251,19 @@ impl Watcher {
     /// snapshot drawn from the outcome; `open_dashboard` and `open_chat` as `ui/tray/dashboard.py` opens the window,
     /// `notice_action` as `App._notice_action` (`notifier.activate`, actor "toast"); `cards_attached`/`cards_detached`
     /// attach and detach the card stack's inbox, and `notice_complete {id, shown}` ends a card's notice
-    /// (`notifier.complete`).
+    /// (`notifier.complete`); `numbers` is the host's part of the number line (`numbers`).
     pub fn post_action(&self, action: &str, fields: &Map) -> Value {
         let answer = |ok: bool| {
             let mut map = Map::new();
             map.insert("ok".into(), Value::Bool(ok));
             Value::Object(map)
         };
+        crate::numbers::COUNTS.action(action, fields);
         match action {
+            "numbers" => {
+                crate::numbers::COUNTS.host(fields, crate::clock::monotonic());
+                answer(true)
+            }
             "tray_started" => {
                 self.events.tray_started(true);
                 answer(true)
@@ -550,28 +555,6 @@ impl Watcher {
             .take()
         {
             let _ = thread.join();
-        }
-    }
-}
-
-/// One line in the log of the watcher at `paths`.
-fn log_line(paths: &car_config::Paths, line: &str) {
-    let log = car_config::logbook::Logbook::open(&paths.log_file, "", &[])
-        .with_rename(car_platform::files::rename);
-    log.info(line, &crate::clock::LogClock::here());
-}
-
-/// The card stack's `_complete(notice, False)` for each notice it never took, each through its `_quietly`
-/// (`ui/card/stack.py:259`, D15): a panic costs that notice alone and is the line the reference wrote for it.
-fn complete_untaken<T>(waiting: Vec<T>, complete: impl Fn(&T) -> bool, log: impl Fn(&str)) {
-    for notice in waiting {
-        if let Err(failed) = crate::fail::guarded(|| Ok(complete(&notice))) {
-            crate::fail::quietly(|| {
-                log(&format!(
-                    "notification card callback failed ({})",
-                    failed.class
-                ))
-            });
         }
     }
 }

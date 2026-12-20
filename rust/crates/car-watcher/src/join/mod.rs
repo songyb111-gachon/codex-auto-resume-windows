@@ -49,6 +49,7 @@ impl SharedLog {
 
     /// `EngineLog(logger)(thread_id, code, detail)`.
     pub fn engine(&self, thread_id: Option<&str>, code: &str, detail: &Value) {
+        crate::numbers::COUNTS.reached(code);
         let thread = thread_id.map_or(Value::Null, Value::from);
         let _ = self
             .book

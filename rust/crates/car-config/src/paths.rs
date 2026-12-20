@@ -589,9 +589,9 @@ impl Paths {
     }
 }
 
-/// `(auto-resume|errors)\.log(\.\d+)?` fullmatched, `\d` being any script's decimal digit.
+/// `(auto-resume|errors)\.log(\.\d+)?` (v0.6.28: `numbers` too) fullmatched, `\d` being any script's decimal digit.
 fn log_name(name: &str) -> bool {
-    for stem in ["auto-resume.log", "errors.log"] {
+    for stem in ["auto-resume.log", "errors.log", "numbers.log"] {
         if let Some(rest) = name.strip_prefix(stem) {
             if rest.is_empty() {
                 return true;

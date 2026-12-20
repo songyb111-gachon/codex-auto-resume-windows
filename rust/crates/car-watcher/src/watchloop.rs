@@ -165,6 +165,11 @@ pub trait World: crate::homes::HomesApp {
     fn new_afterwork(&mut self) -> Res<AfterWork>;
     /// The raise of a watcher notice (`_watcher_notice`).
     fn watcher_notice(&self, event: &str, detail: Map, last: bool) -> Res<()>;
+    /// The watcher's number line (`numbers`), written when it is due, between two ticks: the seconds until the next one,
+    /// or None in a world that keeps none (every stand-in).
+    fn numbers(&mut self) -> Option<f64> {
+        None
+    }
     /// `_start_tray(stop)`: whether an icon was started.
     fn start_tray(&mut self) -> bool;
     fn update_tray(&mut self, store: &Store, blocked: bool);
@@ -636,6 +641,7 @@ fn between_ticks(
 ) -> Fired {
     let deadline = world.monotonic() + interval;
     loop {
+        let line_due = world.numbers();
         let remaining = deadline - world.monotonic();
         if remaining <= 0.0 {
             return Fired::Timeout;
@@ -649,23 +655,30 @@ fn between_ticks(
             Ok(watching)
         })
         .unwrap_or(false);
+        // A number line that falls due inside a long wait cuts it, and the wait goes on after it: the next tick comes
+        // when it would have come. While Codex's queue is watched the loop is here every second anyway.
+        let cut = line_due.filter(|due| !watching && *due < remaining);
         let fired = world.wait_for(
             wake,
             if watching {
                 remaining.min(WATCH_SECONDS)
             } else {
-                remaining
+                cut.unwrap_or(remaining)
             },
         );
         if fired == Fired::Stop {
             return Fired::Stop;
         }
         if fired == Fired::Wake {
+            crate::numbers::COUNTS.ran(crate::numbers::Work::Wake);
             let gap = WAKE_COALESCE_SECONDS - (world.monotonic() - last_tick);
             if gap > 0.0 && world.wait_for(false, gap) == Fired::Stop {
                 return Fired::Stop;
             }
             return Fired::Wake;
+        }
+        if cut.is_some() {
+            continue;
         }
         if !watching {
             return Fired::Timeout;
@@ -838,6 +851,7 @@ fn run_loop(
                 waking.as_mut(),
             )
         });
+        crate::numbers::COUNTS.tick(result.is_ok());
         match result {
             Ok(()) => ok = true,
             Err(failed) if failed.newer() => {
@@ -957,143 +971,4 @@ fn run_loop(
 /// The store's own refusals (`except StoreError`), which say "tick" whether or not an engine was built.
 fn store_error(failed: &Failed) -> bool {
     matches!(failed.class.as_str(), "StoreError" | "UpgradePending")
-}
-
-/// NU5 (v0.6.27 beta.2): `_unknown_labels(engine, now)`: the newest label of Codex's (a `thread_source` or an
-/// originator) that no list of this version knows, among the conversations passed over for their kind in the last day,
-/// with how many conversations carry it - `{kind, word, count}` - or null. A look that fails keeps what was kept.
-fn unknown_labels(engine: &mut dyn TickEngine, now: f64, kept: &Value) -> Value {
-    let Ok(rows) = guarded(|| engine.passed_over((now - 86_400.0).max(0.0))) else {
-        return kept.clone();
-    };
-    car_codex::unknown::newest(&rows)
-        .map_or(Value::Null, |counted| car_codex::unknown::cell(&counted))
-}
-
-/// NU5: the note's `unknown_label` - the count's `{kind, word, count}` with the Codex version it was seen on and whether
-/// the edition has a way to take such a conversation up - or null.
-fn labelled(counted: &Value, engine: &Value, pointer: bool) -> Value {
-    let Value::Object(cell) = counted else {
-        return Value::Null;
-    };
-    let mut label = cell.clone();
-    label.insert("engine".into(), engine.clone());
-    label.insert("pointer".into(), Value::Bool(pointer));
-    Value::Object(label)
-}
-
-/// How many labels' notices a watcher remembers (the plug's notices are held to 64 as well).
-const TOLD_LABELS: usize = 64;
-
-/// NU5: one notice per Codex version and label, in this watcher's life: told the first time the label is seen on that
-/// engine, never again while it lasts however its count moves.
-fn told_label(world: &mut dyn World, state: &mut Loop, label: &Value) {
-    let Value::Object(cell) = label else {
-        return;
-    };
-    let word = |name: &str| match cell.get(name) {
-        Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
-    };
-    let key = format!("{}|{}|{}", word("engine"), word("kind"), word("word"));
-    if state.told_labels.contains(&key) {
-        return;
-    }
-    state.told_labels.push(key);
-    while state.told_labels.len() > TOLD_LABELS {
-        state.told_labels.remove(0);
-    }
-    if let Err(failed) = world.watcher_notice("unknown_label", cell.clone(), false) {
-        world.record_failure("the unknown-label notice", &failed);
-    }
-}
-
-/// `_unknown_errors(engine, now)`: the newest error code Codex reported in the last day that this version does not
-/// know, with how many of the latest turns failed with it, or None.
-fn unknown_errors(engine: &mut dyn TickEngine, now: f64, kept: &Value) -> Value {
-    let Ok(read) = guarded(|| engine.latest_failures((now - 86_400.0).max(0.0))) else {
-        return kept.clone();
-    };
-    let mut found: Vec<(Value, Value)> = Vec::new();
-    for entry in &read {
-        let Ok(code) = car_policy::classify::failures::unknown_code(entry) else {
-            continue;
-        };
-        if matches!(code, Value::Null) {
-            continue;
-        }
-        let at = match entry {
-            Value::Object(map) => map.get("completed_at").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
-        let at = if car_machine::pyval::truthy(&at) {
-            at
-        } else {
-            Value::from(0)
-        };
-        found.push((at, code));
-    }
-    if found.is_empty() {
-        return Value::Null;
-    }
-    // max(found): by time, then by code.
-    let mut newest = 0;
-    for (index, each) in found.iter().enumerate().skip(1) {
-        let best = &found[newest];
-        let later = car_machine::pyval::greater(&each.0, &best.0).unwrap_or(false)
-            || (car_machine::pyval::eq(&each.0, &best.0)
-                && car_machine::pyval::greater(&each.1, &best.1).unwrap_or(false));
-        if later {
-            newest = index;
-        }
-    }
-    let code = found[newest].1.clone();
-    let count = found
-        .iter()
-        .filter(|(_, each)| car_machine::pyval::eq(each, &code))
-        .count();
-    let mut map = Map::new();
-    map.insert("code".into(), code);
-    map.insert("count".into(), Value::from(count as i64));
-    Value::Object(map)
-}
-
-#[cfg(test)]
-mod nu5_tests {
-    use super::*;
-
-    fn counted() -> Value {
-        let mut cell = Map::new();
-        cell.insert("kind".into(), Value::from("thread_source"));
-        cell.insert("word".into(), Value::from("brand_new"));
-        cell.insert("count".into(), Value::from(3_i64));
-        Value::Object(cell)
-    }
-
-    #[test]
-    fn nu5_a_counted_label_carries_its_engine_and_the_editions_pointer() {
-        let said = labelled(&counted(), &Value::from("26.1.2"), true);
-        let Value::Object(cell) = said else {
-            panic!("a counted label is an object");
-        };
-        assert_eq!(cell.get("kind"), Some(&Value::from("thread_source")));
-        assert_eq!(cell.get("word"), Some(&Value::from("brand_new")));
-        assert_eq!(cell.get("count"), Some(&Value::from(3_i64)));
-        assert_eq!(cell.get("engine"), Some(&Value::from("26.1.2")));
-        assert_eq!(cell.get("pointer"), Some(&Value::Bool(true)));
-        let plain = labelled(&counted(), &Value::Null, false);
-        let Value::Object(cell) = plain else {
-            panic!("a counted label is an object");
-        };
-        assert_eq!(cell.get("engine"), Some(&Value::Null));
-        assert_eq!(cell.get("pointer"), Some(&Value::Bool(false)));
-    }
-
-    #[test]
-    fn nu5_nothing_counted_is_no_label() {
-        assert_eq!(
-            labelled(&Value::Null, &Value::from("26.1.2"), true),
-            Value::Null
-        );
-    }
 }

@@ -31,6 +31,7 @@ pub mod claims;
 pub mod columns;
 pub mod downgrade;
 pub mod errors;
+pub mod heldmemory;
 pub mod journal;
 pub mod ledger;
 pub mod legacy;
