@@ -8,7 +8,9 @@ is never asked, nothing is written outside a temporary folder, and no test file 
 """
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -36,6 +38,10 @@ if words[0] == "-SignatureUpdate":
     print("Signature update finished.")
     raise SystemExit(0)
 path = words[words.index("-File") + 1]
+if not os.path.isabs(path):
+    # The service that scans has a working directory of its own (the real answer to a relative path).
+    print("CmdTool: Failed with hr = 0x80508023. Check MpCmdRun.log for more information")
+    raise SystemExit(2)
 hit = plan.get("hit")
 target = Path(path) / hit if hit and os.path.isdir(path) else None
 if plan.get("take") and target:
@@ -95,6 +101,26 @@ class ScanTests(unittest.TestCase):
             self.assertEqual((words[:4], words[5:]), (["-Scan", "-ScanType", "3", "-File"], ["-DisableRemediation"]))
         self.assertEqual({Path(words[4]).name for words in asked[:4]}, {path.name for path in self.dist.iterdir()})
         self.assertIn("unpacked: no threats in 2 files", self.said[-1])
+
+    def test_a_relative_dist_is_handed_to_the_scanner_as_full_paths(self):
+        # As both workflows call it: --dist build/dist, from the repository's root. The unpacked folders too, where the
+        # temporary folder itself is a relative one.
+        before = os.getcwd()
+        self.addCleanup(os.chdir, before)
+        os.chdir(self.work)
+        self.dist, folders = Path("dist"), iter(("one", "two"))
+
+        @contextlib.contextmanager
+        def relative_folder(prefix):
+            folder = next(folders)
+            os.mkdir(folder)
+            yield folder
+
+        with mock.patch.object(defender_scan.tempfile, "TemporaryDirectory", relative_folder):
+            self.scan()
+        asked = [words[words.index("-File") + 1] for words in self.asked()]
+        self.assertEqual(len(asked), 6)
+        self.assertEqual([path for path in asked if not os.path.isabs(path)], [])
 
     def test_a_detection_fails_with_the_files_name_whatever_the_exit_code(self):
         for code in (2, 0):
