@@ -689,7 +689,12 @@ default (or wherever `CODEX_AUTO_RESUME_PLUGIN_HOME`, or failing that
   `errors.log`, the error's record when something goes wrong (up to v0.6.26 a Python traceback); `launcher.log`, a line
   per launch (and why, if one failed); and, from v0.6.9, `codex-start.log`, a line each time Codex
   starts the plugin's MCP server, holding that process's id, what Windows wrapped it in and which
-  of a fixed set of decisions was taken - no path, no file name, nothing from a conversation.
+  of a fixed set of decisions was taken - no path, no file name, nothing from a conversation. From v0.6.28,
+  `numbers.log` too: every ten minutes one line of the watcher's own numbers - when it was written and when the watcher
+  started, its version, how much memory, how many handles, drawing objects and threads it holds, and how often each
+  kind of its work ran since the line before, by fixed words (a tick, a card shown, a popup opened, a recovery that
+  reached a state). Never a conversation, a title, a path, an account or an id. It is at most 1 MB, with one older copy of
+  the same size (about two weeks at the least); nothing sends it, and Export diagnostics does not take it.
 
 Engine events are written from a fixed message table. The main log also records the state
 directory's path, which normally includes your Windows user name, and the version string

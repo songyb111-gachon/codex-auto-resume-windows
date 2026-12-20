@@ -77,10 +77,13 @@ namespace CodexAutoResume
         /// line: one line of the watcher's log from the surfaces (the reference's log=self.logger.info); not ok where
         /// the watcher has no home to log in, and the host then notes the line in launcher.log (HostMain.HostLog).
         internal const string Log = "log";
+        /// managed, collections, popups: once a minute, the host's managed bytes, its full collections and the popup's
+        /// openings so far, for the watcher's number line (HostMain.cs HostNumbers; car-watcher's numbers.rs).
+        internal const string Numbers = "numbers";
 
         internal static readonly string[] All = {
             TrayStarted, Closed, CardsAttached, CardsDetached, Toggle, Stop, OpenDashboard, OpenChat, NoticeAction,
-            NoticeComplete, Popup, DisarmPower, MarkSeen, FailureSeen, Log };
+            NoticeComplete, Popup, DisarmPower, MarkSeen, FailureSeen, Log, Numbers };
 
         /// The whole of what the popup may ask of the control layer (car-host's abi::POPUP_CALLS, CONTROL_CALLS today).
         internal static readonly string[] PopupCalls = {

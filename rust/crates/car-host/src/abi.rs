@@ -285,11 +285,14 @@ pub enum ActionKind {
     /// by `Watcher::info`; `{"ok": false}` where the watcher has no home to log in (the host then notes it in
     /// launcher.log).
     Log,
+    /// `{managed, collections, popups}`: once a minute, the host's managed bytes, its full collections and the popup's
+    /// openings so far, for the watcher's number line (car-watcher `numbers`).
+    Numbers,
 }
 
 impl ActionKind {
     /// Every action, in the table's order.
-    pub const ALL: [ActionKind; 15] = [
+    pub const ALL: [ActionKind; 16] = [
         ActionKind::TrayStarted,
         ActionKind::Closed,
         ActionKind::CardsAttached,
@@ -305,6 +308,7 @@ impl ActionKind {
         ActionKind::MarkSeen,
         ActionKind::FailureSeen,
         ActionKind::Log,
+        ActionKind::Numbers,
     ];
 
     /// Its `action` on the wire.
@@ -325,6 +329,7 @@ impl ActionKind {
             ActionKind::MarkSeen => "mark_seen",
             ActionKind::FailureSeen => "failure_seen",
             ActionKind::Log => "log",
+            ActionKind::Numbers => "numbers",
         }
     }
 
@@ -338,6 +343,7 @@ impl ActionKind {
             ActionKind::NoticeComplete => &["id", "shown"],
             ActionKind::Popup => &["call", "args"],
             ActionKind::Log => &["line"],
+            ActionKind::Numbers => &["managed", "collections", "popups"],
             _ => &[],
         }
     }
@@ -499,34 +505,6 @@ fn tripwire(_name: &str) {
         panic!("tripped in {_name}");
     }
     car_watcher::trip::wire(_name);
-}
-
-/// What a panic carried, as text.
-fn said(payload: &car_machine::caught::Payload) -> String {
-    if let Some(text) = payload.downcast_ref::<&str>() {
-        (*text).to_owned()
-    } else if let Some(text) = payload.downcast_ref::<String>() {
-        text.clone()
-    } else {
-        String::new()
-    }
-}
-
-/// `body()`, a panic caught, counted and recorded under the export's name.
-fn guarded<T>(name: &str, body: impl FnOnce() -> T) -> Option<T> {
-    match car_machine::caught::catch(body) {
-        Ok(value) => Some(value),
-        Err(payload) => {
-            PANICS.fetch_add(1, Ordering::Relaxed);
-            let detail = said(&payload);
-            let _ = car_machine::caught::catch(|| {
-                if let Some(watcher) = watcher() {
-                    watcher.record_failure(name, "panic", &detail);
-                }
-            });
-            None
-        }
-    }
 }
 
 /// The six exports of [`EXPORTS`] over one edition's [`Factory`]: the generic entry (Q3). car-host's own build is

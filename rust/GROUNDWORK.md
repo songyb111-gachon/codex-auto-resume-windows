@@ -24907,3 +24907,32 @@ limit reset at 15:08 and no window started.
   new length), then the fix.
 * **Tests.** car-adv `tests/anchor_left_look.rs` (4); `tests/rustdiff/diffs_advtime_anchor_left.py` (two cases EQUAL, two under the
   intended entry `anchor-left-look`).
+
+## Seat line: the watcher's number line, and a first look that fails after a start or a sleep (branch `car-v0628-line`, 2026-12-20)
+
+**The number line (both editions; DEFERRED 0-11 step 1).** Every ten minutes the watcher adds one JSON line of its own numbers to
+`logs\numbers.log`. The format, key by key, is the module comment of car-watcher `numbers.rs`; a reader takes these rules from it:
+
+* a line is one object; a key that is missing was not read (never read it as 0); lines of one process share `start`, and another `start`
+  began `ran` and `reached` again; `ran`/`reached` count since the line before (since the process began counting in its first line);
+* a gap between two `at` much longer than `awake` is a PC that slept; a file begins in the middle of a process's life after a rotation
+  (`numbers.log.1` is the older one); a line that does not parse (a power cut) is skipped.
+
+*Its place.* A file of its own: auto-resume.log is rotated by size, so 144 lines a day would push a person's lines out of it, it is what
+Search the log shows, and the diffs hold it to v0.6.26. At most 1,000,000 bytes and one older copy; where the turn cannot be made the line
+is not written. `car_config::Paths::owned_log_files` names it, so the command line's `uninstall` deletes it with the other logs; the
+installer's `-Purge` deletes the whole folder. Export diagnostics does not take it (its document is held to v0.6.26's).
+
+*Its seams.* `World::numbers` (default None) is asked between two ticks, and a long wait is cut for a due line and goes on after it, so
+no tick is moved; only `App` has one. `numbers::COUNTS` is added to at `events::event`, `Watcher::post_action`, `SharedLog::engine` and
+in the loop. `numbers::Readings` is the port (private bytes, heaps, SQLite, handles, GDI, USER, threads); car-platform `ownnumbers` is new
+(`heaps` moved there from the soak's `memprobe`), car-store `heldmemory` reads `sqlite3_memory_used`. The host hands its managed heap, full
+collections and popup openings over once a minute: a **16th action, `numbers`** (P6-DESIGN 4.1's table; no signature changed; a host or a
+core without it loses those three numbers and nothing else).
+
+*Not countable here, so not in the line:* Rust's live bytes by themselves (a shipped build has no counting allocator: `heap` is Rust, the C
+runtime and SQLite together, `sqlite` its part), and why the Dashboard's helper was replaced and its refresh answers - another process; the
+Dashboard's own line is another seat's.
+
+*Room in the long files.* watchloop.rs 974 (unknown labels moved to `watchloop/selfcheck.rs`), app.rs 976 (`app/traystore.rs`), api.rs 840
+(`api/system.rs`), abi.rs 932 (`abi/calls.rs`), anchor.rs 2352 (`anchor/held.rs`).

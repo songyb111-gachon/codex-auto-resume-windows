@@ -43,6 +43,7 @@ pub struct Events {
 }
 
 fn event<const N: usize>(kind: &str, fields: [(&str, Value); N]) -> Value {
+    crate::numbers::COUNTS.event(kind);
     let mut map = Map::new();
     map.insert("kind".into(), Value::from(kind));
     for (name, value) in fields {

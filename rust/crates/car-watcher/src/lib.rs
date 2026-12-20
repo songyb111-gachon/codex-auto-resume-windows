@@ -22,6 +22,7 @@ pub mod homes;
 pub mod join;
 pub mod launcher;
 pub mod notices;
+pub mod numbers;
 pub mod plugnotices;
 #[cfg(feature = "soak-probe")]
 pub mod probe;
