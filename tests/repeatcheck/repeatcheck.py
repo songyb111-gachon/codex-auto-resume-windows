@@ -58,7 +58,7 @@ ACTIONS = {
     "stack": (6, ("card", "UpdateLayeredWindow", "focus line", "waited")),
     "look": (3000, ()),
     "refused": (12, ("refused",)),
-    "asked": (6, ("answered",)),
+    "asked": (48, ("answered",)),
     # All of them in one process, in an order CAR_REPEAT_SEED replays (the answer's "seed").
     "mixed": (6, ("icon", "tip", "popup", "menu", "card", "stack", "look")),
 }
@@ -67,6 +67,13 @@ ACTIONS = {
 # and so does the collection once it no longer grows, so an entry cannot outlive its fix.
 # None now: v0.6.28 ended the two there were (a refused card's notice, the object made for a screen reader).
 KNOWN = {}
+# What Windows holds for a while and gives back by itself: the most a repetition may add on top of the quantum, in bytes.
+# `asked`: the process heap rises by about 250 bytes for each popup whose object was handed to a screen reader, and falls back
+# in one step now and then: four long runs of 24 popups a round (2026-12-21) rose by 80 to 160 KB between two falls, the longest
+# by 230 KB in 65 rounds with no fall before its end. It does so whether or not the object is disconnected, and as much for five
+# questions as for one; our object alone, handed to nobody, stays within 75 KB, and the managed memory never moved. So it is
+# Windows' side of the handing over. 96 popups moved 33 KB, the steepest 96 of the long runs about 51 KB.
+HELD = {"asked": {"heap": 1024, "heaps": 1024}}
 JUDGED = ("managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps")
 # The least growth from 2N to 4N that is more than the reading's own movement, in all (not per repetition).
 # The bytes: the runtime takes a block of 1.7 KiB now and then, and Windows keeps 56 bytes of every start of GDI+, which the
@@ -270,7 +277,8 @@ def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bo
     paths = (known["path"],) if known and isinstance(known["path"], str) else (known["path"] if known else ())
     bounded = bounded or {}
     for name in JUDGED + (("given",) if found["quiet"] else ()):
-        grew, most = int(found["growth"][name][1]), quantum(found, name)
+        grew = int(found["growth"][name][1])
+        most = quantum(found, name) + reps * HELD.get(found["action"], {}).get(name, 0)
         if grew > most and not (known and name in known["numbers"]):
             wrong.append("%s grew by %d over %d repetitions (%.1f each; quantum %d)" % (name, grew, reps, grew / reps, most))
     for one in sorted(found["rising"], key=lambda each: (len(each["path"]), each["path"])):
