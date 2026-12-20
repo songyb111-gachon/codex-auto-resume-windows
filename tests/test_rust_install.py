@@ -700,7 +700,10 @@ class InstallerShapeTests(unittest.TestCase):
                           "Remove-LeftLauncher",
                           # The sign-in choice a keep-data uninstall leaves for the next setup window, and its removal
                           # once a setup ran (seat setupsmall, decision 7, tests/test_installer_signin_kept.py).
-                          "Save-SignInLeft", "Remove-SignInLeft"})
+                          "Save-SignInLeft", "Remove-SignInLeft",
+                          # A program of ours that did not start - a security program took it, or Windows refused it -
+                          # said in plain words (issue #80, tests/test_installer_blocked_program.py).
+                          "Get-StartRefusal", "Get-NoAnswer", "Write-StartRefusal", "Write-EngineRefusal"})
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
         # Invoke-Codex and Get-InstalledPluginSource: the uninstall's wait on `codex plugin list --json` has a limit (seat
         # setupsmall, decision 6, tests/test_installer_codex_wait.py).

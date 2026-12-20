@@ -694,6 +694,7 @@
   "installer.done.left_stopped": "Hlídač předtím neběžel, proto zůstal zastavený a zatím se nic nesleduje. Spusťte ho tlačítkem Spustit hlídač v okně Dashboard, nebo otevřete Codex Auto Resume z nabídky Start a spusťte ho tam.",
   "installer.done.started_again": "Hlídač předtím nečekaně skončil, proto byl znovu spuštěn a běží.",
   "installer.done.plugin_left": "Codex neodpověděl do {minutes} minut, takže plugin v něm zůstal zaregistrovaný a odkazuje na odebranou složku. Až Codex znovu odpoví, odeberte plugin v Codexu, nebo spusťte dva příkazy z protokolu níže.",
+  "installer.done.blocked": "Bezpečnostní program v tomto počítači mohl zastavit nebo odebrat {file}. Protokol níže uvádí, zda se něco změnilo a kde se dozvíte více.",
   "installer.done.not_started": "Instalační program nebylo možné spustit.",
   "installer.done.open": "Otevřít Dashboard",
   "installer.done.previous_running": "Předchozí hlídač ještě dokončuje, co dělal. Jakmile se zastaví, spusťte hlídač z okna Dashboard.",

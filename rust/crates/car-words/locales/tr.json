@@ -694,6 +694,7 @@
   "installer.done.left_stopped": "İzleyici daha önce çalışmıyordu, bu yüzden durdurulmuş olarak bırakıldı ve henüz hiçbir şey izlenmiyor. Gösterge Paneli'ndeki “İzleyiciyi başlat” ile başlatın ya da Başlat menüsünden Codex Auto Resume uygulamasını açıp orada başlatın.",
   "installer.done.started_again": "İzleyici daha önce beklenmedik şekilde sona ermişti, bu yüzden yeniden başlatıldı ve çalışıyor.",
   "installer.done.plugin_left": "Codex {minutes} dakika içinde yanıt vermedi, bu yüzden eklenti orada kayıtlı kaldı ve kaldırılan klasörü gösteriyor. Codex yeniden yanıt verdiğinde eklentiyi Codex'te kaldırın veya aşağıdaki günlükteki iki komutu çalıştırın.",
+  "installer.done.blocked": "Bu bilgisayardaki bir güvenlik programı {file} dosyasını durdurmuş veya kaldırmış olabilir. Bir şeyin değişip değişmediğini ve nereden daha fazla okunabileceğini aşağıdaki günlük söyler.",
   "installer.done.not_started": "Yükleyici başlatılamadı.",
   "installer.done.open": "Gösterge Paneli'ni aç",
   "installer.done.previous_running": "Önceki izleyici yaptığı işi hâlâ bitiriyor. Durduğunda izleyiciyi Gösterge Paneli'nden başlatın.",

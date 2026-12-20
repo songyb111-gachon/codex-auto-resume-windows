@@ -694,6 +694,7 @@
   "installer.done.left_stopped": "El monitor no estaba en marcha antes, así que se dejó detenido y todavía no se vigila nada. Inícialo con Iniciar monitor en el Panel, o abre Codex Auto Resume desde el menú Inicio e inícialo allí.",
   "installer.done.started_again": "El monitor había terminado de forma inesperada antes, así que se ha vuelto a iniciar y está en ejecución.",
   "installer.done.plugin_left": "Codex no respondió en {minutes} minutos, así que el plugin sigue registrado allí y apunta a la carpeta eliminada. Cuando Codex vuelva a responder, quite el plugin en Codex o ejecute los dos comandos del registro de abajo.",
+  "installer.done.blocked": "Es posible que un programa de seguridad de este PC haya detenido o eliminado {file}. El registro de abajo indica si se cambió algo y dónde leer más.",
   "installer.done.not_started": "No se pudo iniciar el instalador.",
   "installer.done.open": "Abrir el Panel",
   "installer.done.previous_running": "El monitor anterior sigue terminando lo que estaba haciendo. Cuando se haya detenido, inicia el monitor desde el Panel.",
