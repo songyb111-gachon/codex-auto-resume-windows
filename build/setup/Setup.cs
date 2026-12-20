@@ -14,7 +14,7 @@
 //      the archive into it, refusing any entry that would land anywhere else. A long temporary folder does not
 //      stop it: the files are written by their \\?\ names, which have no 260-character limit;
 //   5. asks that archive's own setup program, codex-auto-resume-setup.exe -Answers, which starts the new core once for the
-//      home's claim (v0.6.28-beta.2, rust/crates/car-bin/src/answers.rs) - so a security program that stops it stops the
+//      home's claim (v0.6.28-beta.2, car-bin's module answers) - so a security program that stops it stops the
 //      run here, before anything has changed - and hands its answer on to install.ps1 in two variables;
 //   6. runs that archive's own Install.cmd by its full path, in that folder, with the arguments given here passed
 //      on, and with no window of its own (CREATE_NO_WINDOW): what it prints is passed on to this program's own
@@ -375,7 +375,7 @@ namespace CodexAutoResumeSetup
 
         // install.ps1's own code for an installation that stopped, which is what a block before it starts is.
         const int Refused = 1;
-        // The setup program's question (car-bin answers.rs): its switch, the first of the three lines of an answer, and the
+        // The setup program's question (car-bin's module answers): its switch, the first of the three lines of an answer, and the
         // two variables the other two go on in, which install.ps1 believes only where its own look agrees.
         const string AnswersSwitch = "-Answers";
         const string Answered = "answers: home, core";

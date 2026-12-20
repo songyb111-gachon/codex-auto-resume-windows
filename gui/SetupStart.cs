@@ -180,7 +180,7 @@ namespace CodexAutoResume
 
         private static string OwnId()
         {
-            using (Process own = Process.GetCurrentProcess()) return own.Id.ToString(CultureInfo.InvariantCulture);
+            using (Process self = Process.GetCurrentProcess()) return self.Id.ToString(CultureInfo.InvariantCulture);
         }
     }
 }

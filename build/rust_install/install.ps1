@@ -387,7 +387,7 @@ $script:ProgressSaid = @{}
 $script:StartRefused = $null
 $script:RefusalsSaid = @{}
 $env:CODEX_AUTO_RESUME_PROGRESS_LINES = $null
-# What the setup program answered before it started this script (car-bin answers.rs): the root the new core said is ours,
+# What the setup program answered before it started this script (car-bin's module answers): the root the new core said is ours,
 # and that core's own path. Read here once and taken out of the environment at once, for the same reason as the counts;
 # believed only where Get-SetupClaim agrees, below the lock.
 $script:SetupClaimedHome = $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME
