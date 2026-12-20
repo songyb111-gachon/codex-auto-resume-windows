@@ -2940,7 +2940,7 @@
       "class": "W-i",
       "decision": "maintainerword",
       "commits": [
-        "d0da80e95"
+        "d0da80e95", "6dc11d638"
       ],
       "sha256": "b76ff101df46474e99fb6cc116a2c0581cfa72ee0cc04541e438bd392326d753",
       "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner; and, under decision 'nopowershell': the Setup's source check held one start, cmd.exe's, and now holds two, cmd.exe's unchanged and the archive's own setup program by its full path with the switch that only asks; no shell and no window is held for each",
