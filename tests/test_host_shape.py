@@ -213,8 +213,8 @@ class ReachTests(unittest.TestCase):
 
     def test_they_use_nothing_that_can_submit(self):
         allowed = {"Microsoft.Win32", "System", "System.Collections", "System.Collections.Generic", "System.Drawing",
-                   "System.Globalization", "System.IO", "System.Runtime.InteropServices", "System.Security.Cryptography",
-                   "System.Text", "System.Text.RegularExpressions", "System.Threading"}
+                   "System.Globalization", "System.IO", "System.Runtime.CompilerServices", "System.Runtime.InteropServices",
+                   "System.Security.Cryptography", "System.Text", "System.Text.RegularExpressions", "System.Threading"}
         used = {}
         for name in surfaces():
             for namespace in re.findall(r"(?m)^using ([\w\.]+);", code(source(name))):

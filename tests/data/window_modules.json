@@ -94,6 +94,7 @@
   "tests/test_host_tray_open_popup.py",
   "tests/test_host_tray_power.py",
   "tests/test_host_tray_story.py",
+  "tests/test_kept_surface_objects.py",
   "tests/test_pinned_header_held.py",
   "tests/test_surface_windows.py",
   "tests/test_usage_clicks_window.py",
