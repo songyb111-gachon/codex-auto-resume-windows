@@ -166,6 +166,11 @@ impl Host for WatcherHost {
     fn boot(&self) -> Boot {
         self.inner.boot()
     }
+    /// The running watcher's memory now, for the Dashboard's Diagnostics (`memory_now`). The bridge's host is this
+    /// wrapper, so without this line the trait's default answered None and v0.6.27's *Current memory* row never showed.
+    fn watcher_memory(&self, pid: u32, started_at: f64) -> Option<u64> {
+        self.inner.watcher_memory(pid, started_at)
+    }
     fn compat_view(&self, state_dir: &Path, settings: &Map) -> Value {
         self.inner.compat_view(state_dir, settings)
     }

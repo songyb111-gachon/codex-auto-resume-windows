@@ -12,6 +12,7 @@
 // is the window's own click on the target that was drawn.
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace CodexAutoResume
@@ -216,8 +217,10 @@ namespace CodexAutoResume
         private const uint COINIT_APARTMENTTHREADED = 0x2;
         private const int RPC_E_CHANGED_MODE = -2147417850;
 
-        /// The client objects made, by surface: each kept for as long as its window lives (access.py's popup._access).
-        private static readonly Dictionary<object, AccessObject> made = new Dictionary<object, AccessObject>();
+        /// The client objects made, by surface: each kept for as long as its window's object lives and no longer (access.py's
+        /// popup._access, an attribute of the window itself). A weak table, since an object holds its window through its source:
+        /// in an ordinary one a window made again left the old one, and all it draws with, for the life of the process.
+        private static readonly ConditionalWeakTable<object, AccessObject> made = new ConditionalWeakTable<object, AccessObject>();
 
         /// Fill the hooks of the host's surfaces: WM_GETOBJECT's answer, what changed told, the hold cut as a window goes.
         internal static void Attach(PopupWindow popup)
@@ -265,10 +268,12 @@ namespace CodexAutoResume
             {
                 if (CoInitializeEx(IntPtr.Zero, COINIT_APARTMENTTHREADED) == RPC_E_CHANGED_MODE) return null;
                 found = new AccessObject(source());
-                made[surface] = found;
+                made.Add(surface, found);
             }
             Guid iid = IidAccessible;
-            return LresultFromObject(ref iid, wParam, found.Pointer);
+            IntPtr answer = LresultFromObject(ref iid, wParam, found.Pointer);
+            GC.KeepAlive(found);
+            return answer;
         }
 
         /// disconnect: every screen reader's hold on the surface's object cut; the object is kept.
@@ -283,6 +288,7 @@ namespace CodexAutoResume
             catch (Exception)
             {
             }
+            GC.KeepAlive(found);
         }
 
         /// tell: `winEvent` happened to the window (a menu opening or closing); nothing where it cannot be said.
@@ -430,6 +436,20 @@ namespace CodexAutoResume
                 Marshal.WriteIntPtr(Pointer, table);
             }
 
+            /// Its window is gone and nothing here reaches it: the table it answered through goes too - but never under a
+            /// screen reader that still holds it (References past our own one), which keeps it until it lets go.
+            ~AccessObject()
+            {
+                if (Environment.HasShutdownStarted || Pointer == IntPtr.Zero) return;
+                if (References > 1)
+                {
+                    GC.ReRegisterForFinalize(this);
+                    return;
+                }
+                Marshal.FreeHGlobal(Marshal.ReadIntPtr(Pointer));
+                Marshal.FreeHGlobal(Pointer);
+            }
+
             private static int Safe(Func<int> body)
             {
                 try
@@ -475,7 +495,7 @@ namespace CodexAutoResume
 
             private uint Release(IntPtr self)
             {
-                References = Math.Max(0, References - 1);   // never freed here: kept for as long as its window lives
+                References = Math.Max(0, References - 1);   // never freed here: kept for as long as its window lives (the finalizer)
                 return (uint)References;
             }
 

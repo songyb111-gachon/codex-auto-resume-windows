@@ -1525,6 +1525,15 @@ Bugs found during this restructuring will be fixed with regression tests.
 
 This is not intended to be the final full-system bug hunt.
 
+### v0.6.28-beta 🚧 — A steadier Dashboard, a clearer installer, and a watcher that notes its own numbers (a pre-release)
+
+The first beta of v0.6.28, with what v0.6.27's last measurements and its first report found, before the restructuring starts. In both
+editions: the installer says when a security program stopped or removed one of our programs
+([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80)), every release is scanned with Windows Defender before it is
+published, Diagnostics shows the watcher's current memory, the open Dashboard keeps its helper and does less when nothing has changed,
+and the watcher notes its own numbers every ten minutes. In the advanced edition *Start the 5-hour window early* looks again after a PC
+that was off or asleep.
+
 ---
 
 ## v0.6.29 — Final Rust audit and stabilization: the Rust bug hunt
@@ -1844,6 +1853,11 @@ The ninth beta: a watcher that stays light, a period of your own in History, and
 
 v0.6.27  ✅ Released
 The final: the Rust core as the betas carry it, with the last beta's small items
+
+        ↓
+
+v0.6.28-beta  🚧 In development
+The first beta: a steadier Dashboard, a clearer installer, and a watcher that notes its own numbers
 
         ↓
 

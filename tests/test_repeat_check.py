@@ -1,0 +1,184 @@
+"""The host's surfaces repeated, each alone, and nothing kept (v0.6.28, the fast check; tests/repeatcheck/repeatcheck.py).
+
+The 24-hour measurement finds growth a day later and cannot name it. This repeats each action of the tray host - the icon's
+frames and the icon itself, the tooltip card, the popup, the menu, a notification card, the card stack, the pump's look at
+its program - N, 2N and 4N times, and fails on what is held more at 4N than at 2N, naming the collection that grew by its
+path. The numbers, their quanta and what it cannot see are in repeatcheck.py.
+
+By hand, with larger sizes (the tests' own N are the smallest that fill every cache):
+
+    python tests/repeatcheck/repeatcheck.py --action popup --times 36
+
+PlantTests is the check checked: leaks put into a scratch copy of the sources, one at a time, each caught by the number it
+moves and, where it is a collection, named. The first two are this host's own past causes (tests/test_host_tray_memory.py,
+tests/test_host_memory.py), found here with no test of their own.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+for _folder in (ROOT / "tests", ROOT / "tests" / "repeatcheck"):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))
+
+import repeatcheck  # noqa: E402
+import test_host_shell  # noqa: E402
+
+BUILDABLE = sys.platform == "win32" and test_host_shell.CSC.is_file()
+NEEDS = "compiles and runs the host's own sources with the in-box csc"
+
+
+class Built(unittest.TestCase):
+    PLANTS = False
+
+    @classmethod
+    def setUpClass(cls):
+        repeatcheck.lowered()
+        scratch = tempfile.TemporaryDirectory(prefix="car-repeat-")
+        cls.addClassCleanup(scratch.cleanup)
+        cls.task = repeatcheck.given(Path(scratch.name))
+        cls.exe = repeatcheck.build(Path(scratch.name), plants=cls.PLANTS)
+
+    def found(self, action: str, plant: str | None = None) -> dict:
+        # One turn of the variants is enough to catch a leak that is there; the look has no variants, and its own N.
+        times = repeatcheck.TURN if plant and action != "look" else None
+        found = repeatcheck.run(self.exe, self.task, action, times, plant, seconds=240)
+        print("\n" + (plant + ": " if plant else "") + repeatcheck.line(found), file=sys.stderr)
+        return found
+
+
+@unittest.skipUnless(BUILDABLE, NEEDS)
+class ActionTests(Built):
+    def test_no_action_keeps_anything(self):
+        for action in repeatcheck.ACTIONS:
+            with self.subTest(action):
+                found = self.found(action)
+                self.assertEqual(repeatcheck.judge(found), [], "%s keeps something:\n%s" % (action, "\n".join(repeatcheck.judge(found))))
+                self.assertGreater(found["paths"], 30, "the walk reached almost nothing")
+
+
+@unittest.skipUnless(BUILDABLE, NEEDS)
+class PlantTests(Built):
+    """Each planted leak, what says it, and the path that names it where it is a collection. The walk is told no name."""
+    PLANTS = True
+    CAUGHT = {
+        "names": "action.tray.iconNames rose: ",
+        "strings": "given grew by ",
+        "list": "action.popup.openings rose: ",
+        "event": "MenuWindow.Opened rose: ",
+        "gdi": "gdi grew by ",
+        "window": "user grew by ",
+        "timer": "user grew by ",
+        "handle": "handles grew by ",
+        "native": "heap grew by ",
+    }
+
+    def test_each_planted_leak_is_caught_and_nothing_else_is_blamed(self):
+        self.assertEqual(sorted(self.CAUGHT), sorted(repeatcheck.PLANTS))
+        for plant, says in self.CAUGHT.items():
+            with self.subTest(plant):
+                wrong = repeatcheck.judge(self.found(repeatcheck.PLANTS[plant][0], plant))
+                self.assertTrue([one for one in wrong if one.startswith(says)], "%s was not caught: %s" % (plant, wrong))
+                named = [one for one in wrong if " rose: " in one]
+                self.assertEqual(len(named), 1 if " rose: " in says else 0, named)
+
+    def test_a_planted_leak_is_caught_in_the_mixture_too(self):
+        for plant in ("names", "gdi", "window"):
+            with self.subTest(plant):
+                wrong = repeatcheck.judge(self.found("mixed", plant))
+                says = self.CAUGHT[plant].replace("action.", "action.every[].")
+                self.assertTrue([one for one in wrong if one.startswith(says)], "%s was not caught: %s" % (plant, wrong))
+
+
+class JudgeTests(unittest.TestCase):
+    """The verdict itself, on readings made by hand."""
+
+    def reading(self, **given) -> dict:
+        flat = {name: [0.0, 0.0] for name in repeatcheck.QUANTUM}
+        found = {"action": "look", "times": 6.0, "quiet": True, "growth": dict(flat), "empty": dict(flat), "rising": [],
+                 "limits": [], "said": [], "calls": {}}
+        found.update(given)
+        return found
+
+    def test_growth_is_judged_against_the_empty_loop_and_the_floor(self):
+        self.assertEqual(repeatcheck.judge(self.reading()), [])
+        one = self.reading()
+        one["growth"]["handles"] = [0.0, 1.0]
+        self.assertEqual(len(repeatcheck.judge(one)), 1)
+        one["empty"]["handles"] = [0.0, 1.0]
+        self.assertEqual(repeatcheck.judge(one), [], "the empty loop moved as much")
+        one["growth"]["managed"] = [0.0, 4096.0]
+        self.assertEqual(repeatcheck.judge(one), [])
+        one["growth"]["managed"] = [0.0, 4097.0]
+        self.assertEqual(len(repeatcheck.judge(one)), 1)
+
+    def test_a_cut_walk_a_logged_line_and_a_missing_call_are_failures_and_garbage_only_where_nothing_changes(self):
+        self.assertEqual(len(repeatcheck.judge(self.reading(limits=["deeper than 60: x"]))), 1)
+        self.assertEqual(len(repeatcheck.judge(self.reading(said=["the popup failed"]))), 1)
+        self.assertEqual(len(repeatcheck.judge(self.reading(action="card"))), len(repeatcheck.ACTIONS["card"][1]))
+        loud = self.reading()
+        loud["growth"]["given"] = [0.0, 1e9]
+        self.assertEqual(len(repeatcheck.judge(loud)), 1)
+        loud["quiet"] = False
+        self.assertEqual(repeatcheck.judge(loud), [])
+
+    def test_known_growth_passes_alone_and_only_while_it_grows(self):
+        path = "action.stack.notices"
+        table = {"refused": {"path": path, "numbers": ("managed",), "fix": "v0.6.28", "why": "a card that could not be placed"}}
+        rise = lambda name: {"path": name, "n": 6.0, "2n": 12.0, "4n": 24.0}
+        one = self.reading(action="refused", quiet=False, calls={"refused": 24.0}, rising=[rise(path), rise(path + "[].view")])
+        one["growth"]["managed"] = [0.0, 1e6]
+        self.assertEqual(repeatcheck.judge(one, table), [])
+        one["rising"].append(rise(path + "Other"))
+        self.assertEqual(len(repeatcheck.judge(one, table)), 1, "another collection")
+        one["rising"] = [rise(path)]
+        one["growth"]["gdi"] = [0.0, 1.0]
+        self.assertEqual(len(repeatcheck.judge(one, table)), 1, "a number the known entries do not move")
+        one["growth"]["gdi"] = [0.0, 0.0]
+        one["rising"] = []
+        self.assertEqual(len(repeatcheck.judge(one, table)), 1, "it stopped: the entry must go")
+        for action, known in {**table, **repeatcheck.KNOWN}.items():
+            self.assertIn(action, repeatcheck.ACTIONS)
+            self.assertRegex(known["fix"], r"^v\d+\.\d+\.\d+$")
+            self.assertTrue(known["why"])
+
+    def test_what_windows_holds_for_a_while_has_a_most_of_its_own_and_only_in_its_own_numbers(self):
+        self.assertEqual(repeatcheck.HELD, {"asked": {"heap": 1024, "heaps": 1024}})
+        one = self.reading(action="asked", quiet=False, calls={"answered": 24.0})
+        most = 2 * one["times"] * 1024 + repeatcheck.QUANTUM["heap"]
+        for name in ("heap", "heaps"):
+            with self.subTest(name):
+                one["growth"][name] = [0.0, float(most)]
+                self.assertEqual(repeatcheck.judge(one), [])
+                one["growth"][name] = [0.0, float(most + 1)]
+                self.assertEqual(len(repeatcheck.judge(one)), 1)
+                one["growth"][name] = [0.0, 0.0]
+        for name in ("managed", "gdi", "user", "handles", "gdiplus"):
+            with self.subTest(name):
+                one["growth"][name] = [0.0, float(repeatcheck.QUANTUM[name] + 1)]
+                self.assertEqual(len(repeatcheck.judge(one)), 1)
+                one["growth"][name] = [0.0, 0.0]
+        other = self.reading(action="popup", quiet=False, calls={call: 24.0 for call in repeatcheck.ACTIONS["popup"][1]})
+        other["growth"]["heap"] = [0.0, float(repeatcheck.QUANTUM["heap"] + 1)]
+        self.assertEqual(len(repeatcheck.judge(other)), 1, "another action's heap has the quantum alone")
+
+    def test_a_part_of_a_turn_is_refused(self):
+        for times in (0, 5, 7):
+            with self.subTest(times), self.assertRaises(repeatcheck.CheckError):
+                repeatcheck.run(Path("none.exe"), Path("none.json"), "look", times)
+
+
+class EditionTests(unittest.TestCase):
+    def test_both_editions_hosts_are_the_one_list_of_sources(self):
+        # One host in both editions (gui/host.sources); the advanced edition's own list is its window's. If it ever gets a
+        # host list, this check must run over it too.
+        lists = {path.relative_to(ROOT).as_posix() for folder in ("gui", "advanced/gui") for path in (ROOT / folder).glob("*.sources")}
+        self.assertEqual({name for name in lists if "host" in name}, {"gui/host.sources"})
+
+
+if __name__ == "__main__":
+    unittest.main()

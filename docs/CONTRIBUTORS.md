@@ -55,7 +55,8 @@ Everyone below is a person outside the project who helped it, in the order they 
   command lines ([#65](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/65)), and came back to confirm the
   fix on v0.6.25, with the power action tried end to end. They later suggested History as one timeline with sorting and filters, a line telling when each
   scheduled feature last ran, and a button that opens the log at that feature's lines
-  ([discussion #76](https://github.com/songyb111-gachon/codex-auto-resume-windows/discussions/76)).
+  ([discussion #76](https://github.com/songyb111-gachon/codex-auto-resume-windows/discussions/76)), and reported, with the exact line it stopped at, how their
+  antivirus took the new Rust program away during an update ([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80)).
 - [@barkshah2002-pixel](https://github.com/barkshah2002-pixel) reported a usage-limit interruption that was not
   detected ([#27](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/27)) and suggested logging every failed turn the watcher does not take up, with why.
 - [@ZionZhang42](https://github.com/ZionZhang42) proved the cause of that missed detection ([#27](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/27)).
@@ -105,6 +106,8 @@ Everyone below is a person outside the project who helped it, in the order they 
   whole addresses on *Switch the Codex account* too ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
 - [@wwwcome2026](https://github.com/wwwcome2026) reported that a Codex app Windows had moved to another drive was never recognized,
   traced it to the exact path checks and proposed a fix ([#75](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/75)).
+- [@qiuyu07215](https://github.com/qiuyu07215) found that the installer does not notice when the watcher's own program is missing, and sent changes for that and for
+  telling the Codex app's two engine processes apart ([#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81)).
 
 ## A note on the AI contributors
 

@@ -24907,3 +24907,101 @@ limit reset at 15:08 and no window started.
   new length), then the fix.
 * **Tests.** car-adv `tests/anchor_left_look.rs` (4); `tests/rustdiff/diffs_advtime_anchor_left.py` (two cases EQUAL, two under the
   intended entry `anchor-left-look`).
+
+## inst: a program a security program took away, the release's scan, two kept objects (v0.6.28 stage 1, issue #80, 2026-12-20)
+
+* **The cause.** Avast removed `payload\app\bin\codex-auto-resume.exe` between install.ps1's look and its start. PowerShell raises
+  CommandNotFoundException for a program that is gone and ApplicationFailedException (a Win32Exception inside, its NativeErrorCode)
+  for one Windows will not start; both leave `$LASTEXITCODE` as the call before left it, so the installer read an old 0 as the answer.
+* **The words.** build/rust_install/install.ps1 sets `$LASTEXITCODE` to a failure before every start of ours and asks
+  `Get-StartRefusal`: 225/226 are sure ("stopped or removed"), 1260/4551 "or a policy set on it", anything else "may have". Every sentence
+  begins "A security program on this PC", which the setup window reads (`InstallerFlow.BlockedLine`) for its Finish page's
+  `installer.done.blocked`; a change of the one needs the other. claim-home and verify-home print two lines before they end, so a
+  failure with fewer is no answer, not a foreign directory. scripts/bootstrap.ps1 has its own short copy for the setup program and repair.
+* **A failed migration.** Where the new program never ran, the state was never converted: `$SetupNeverRan` makes Undo-Migration skip the
+  conversion back, which needs that program, and v0.6.26 is put back whole. A Rust to Rust update has removed the old trees by
+  then: it says so and cannot put them back.
+* **The scan.** build/defender_scan.py, in release.yml before the files are kept and in rust.yml's package job. Clean is exit 0 AND "found
+  no threats"; MpCmdRun's exit 2 means a detection or an error alike, so the detections' lines decide which is said. Whether GitHub's
+  Windows image lets MpCmdRun scan (its setup turns real-time protection off and excludes C:\ and D:\; -DisableRemediation ignores file
+  exclusions) is known only from a run there.
+* **Kept objects.** gui/CardStack.cs Show drops the notice of a card it could not place; gui/SurfaceAccess.cs holds its client objects in a
+  weak table, with a finalizer that leaves the native table alone while a reader still counts a reference.
+* **Tests.** tests/test_installer_blocked_program.py (scratch PCs: gone or denied at each start), tests/test_defender_scan.py (a stand-in
+  scanner; no detection was ever made), tests/test_kept_surface_objects.py. Each fails with its fix reverted.
+
+## Seat dash of v0.6.28: the open Dashboard keeps its helper, and a refresh that says nothing new costs less (branch `car-v0628-dash`, from `6fd7d4990`, 2026-12-20)
+
+No Rust changed. C#: gui/Dashboard.cs (PersistentBridge, the idle turns, List), DashboardData.cs (SteadyFact), DashboardTools.cs
+(BuildLogs), one line of SettingsApp.cs.
+
+* **Why the helper was replaced.** The recorders of 2026-12-18 (a sample every 10 s) show five replacements - four just after midnight
+  and at 03:23, one at 12:31 - of helpers that were alive and using CPU, each at the window's own 30 s limit plus its 2 s stop; the
+  one-shot call beside the 12:31 one lived exactly its 60 s. So: timeout, not closed, not unreadable. The pool was not starved there (22
+  processors). What made the helper slow for a minute is NOT known: the PC's CPU was at 56 %, its disk queue near 0, and the recorder
+  itself lost 25 s at that moment. The run of 2026-12-18 19:02 to 12-19 21:02 had none.
+* **The pipe now** (PersistentBridge). One thread a helper reads its output (`Hear`) and hands the line over under `gate`; callers wait
+  with Monitor.Wait, which lets go of it. At most one request is on the pipe (`askedId`, 0 for none). `Ask` says through `went` whether a
+  request it has no answer to was never sent (NotSent), was with a helper that is gone (Lost) or is still with one that is late
+  (Late); CallCounted asks the one-shot bridge only for NotSent, and for Lost when the command is a read.
+* **Limits** (static, not readonly: the tests' seams). ReplyMilliseconds 30000 (late from here), LateMilliseconds 60000 (how much longer
+  the call waits), SilentMilliseconds 300000 (one request unanswered so long: replaced, reason `timeout`, not counted to MaxFailures).
+  A call's wait is the sum of its looks, each LookMilliseconds at the most (`WaitLocked`), not a clock's: a PC that slept is not a wait.
+* **Actions.** `PersistentBridge.Actions` lists every bridge command that changes something; any other is a read. A NEW BRIDGE COMMAND
+  goes into it or into READS of tests/test_gui_bridge_late.py, which holds the two to bridge.rs' PLAIN and WITH_ARGUMENT.
+* **The record.** One line of logs/errors.log through UiFaults.Trace: `the helper (bridge serve) was replaced: timeout|closed|unreadable
+  (dashboard, 35.2 s)`, `... answered late and was kept (...)`, `... is late and was kept (...)`, `... did not start (...)`. The command's
+  name only. No sentence in the window, so no catalog changed.
+* **A refresh.** `Envelope` reads the dashboard's reply member by member and takes a member whose text has not changed from the last
+  reply; replies may therefore SHARE values: nothing may write into one. `SteadyFact` writes "Last check" with only the facts laid out.
+  Bytes handed out for a refresh with the same answer (tests/repeatcheck `unchanged`), before and after: 1,372,460 -> 628,206; Last check
+  441,872 -> 33,963; reading the answer 283,064 -> 2,216. Whether the open Dashboard's floor of 2026-12-18 (58 to 78 MiB over a night)
+  is lower for it is NOT measured: it needs hours of a person's Dashboard.
+* **Kept objects.** A list made by `List(...)` leaves columnWeights, wholeColumns and cellWidths as it is disposed. `StopIdleTurns` (on
+  Disposed) ends PreparePagesLater and the urgent page. BuildEditorsLater's handler (gui/SettingsPage.cs, not this seat's) has the same
+  shape and is as it was.
+
+## Seat line: the watcher's number line, and a first look that fails after a start or a sleep (branch `car-v0628-line`, 2026-12-20)
+
+**The number line (both editions; DEFERRED 0-11 step 1).** Every ten minutes the watcher adds one JSON line of its own numbers to
+`logs\numbers.log`. The format, key by key, is the module comment of car-watcher `numbers.rs`; a reader takes these rules from it:
+
+* a line is one object; a key that is missing was not read (never read it as 0); lines of one process share `start`, and another `start`
+  began `ran` and `reached` again; `ran`/`reached` count since the line before (since the process began counting in its first line);
+* a gap between two `at` much longer than `awake` is a PC that slept; a file begins in the middle of a process's life after a rotation
+  (`numbers.log.1` is the older one); a line that does not parse (a power cut) is skipped.
+
+*Its place.* A file of its own: auto-resume.log is rotated by size, so 144 lines a day would push a person's lines out of it, it is what
+Search the log shows, and the diffs hold it to v0.6.26. At most 1,000,000 bytes and one older copy; where the turn cannot be made the line
+is not written. `car_config::Paths::owned_log_files` names it, so the command line's `uninstall` deletes it with the other logs; the
+installer's `-Purge` deletes the whole folder. Export diagnostics does not take it (its document is held to v0.6.26's).
+
+*Its seams.* `World::numbers` (default None) is asked between two ticks, and a long wait is cut for a due line and goes on after it, so
+no tick is moved; only `App` has one. `numbers::COUNTS` is added to at `events::event`, `Watcher::post_action`, `SharedLog::engine` and
+in the loop. `numbers::Readings` is the port (private bytes, heaps, SQLite, handles, GDI, USER, threads); car-platform `ownnumbers` is new
+(`heaps` moved there from the soak's `memprobe`), car-store `heldmemory` reads `sqlite3_memory_used`. The host hands its managed heap, full
+collections and popup openings over once a minute: a **16th action, `numbers`** (P6-DESIGN 4.1's table; no signature changed; a host or a
+core without it loses those three numbers and nothing else).
+
+*Not countable here, so not in the line:* Rust's live bytes by themselves (a shipped build has no counting allocator: `heap` is Rust, the C
+runtime and SQLite together, `sqlite` its part), and why the Dashboard's helper was replaced and its refresh answers - another process; the
+Dashboard's own line is another seat's.
+
+*Room in the long files.* watchloop.rs 974 (unknown labels moved to `watchloop/selfcheck.rs`), app.rs 976 (`app/traystore.rs`), api.rs 840
+(`api/system.rs`), abi.rs 932 (`abi/calls.rs`), anchor.rs 2352 (`anchor/held.rs`).
+
+**window_anchor (advanced).** Two ends v0.6.27 left as v0.6.26 has them, now the intended difference `anchor-late-look`:
+
+* a RESET occasion whose first look could not read usage (`unreadable`) is held for at least SLOT_GRACE (30 min) from that look,
+  however old the reset is; a pause, a signed-out Codex and the other passing words end an old reset at once, as the tag does;
+* a held RESET whose next look is more than SLOT_GRACE overdue was slept through: it is looked at before its span is judged over
+  (`held::span_over`), and where that read fails too it has SLOT_GRACE again - at most LATE_LOOKS (8) times for one reset, so a PC that
+  sleeps every day, or a poll of an hour, still ends it. A time picked keeps its own 30 minutes. `before`'s `once` and the two steady
+  reads are untouched: never a second start in one window, never one for a window already running.
+
+## resetname: the reset credit by OpenAI's own name (branch `car-v0628-resetname`, 2026-12-20)
+
+* **What changed.** Words only: the advanced edition's reset credit is called what the Codex app calls it ("banked reset"; Korean
+  사용 한도 초기화) in the 22 catalogs, the window's C# fallbacks and the documents. No key, stored value, command or protocol word moved.
+* **The comparisons.** The term sits in the weekly sentences, so nu13 lists 14 `resetname-weekly-*` entries in intended.json over 386
+  cases. A word changed in a standard catalog always needs both: tests/rustdiff/nu13.py and intended.json.

@@ -41,6 +41,9 @@ SETUP_WORDS = ("installer.step.codex_wait", "installer.steps.codex_wait", "insta
 # Seat setupfive (v0.6.27-beta.6; the beta.2 live acceptance's second round, note 4): the Options page's line for a
 # reinstall over an advanced installation's kept choices, right after installer.options.advanced_help.
 SETUP_WORDS += ("installer.options.advanced_help_kept",)
+# Seat inst (v0.6.28, issue #80): the Finish page's sentence where a security program may have stopped or removed one of our
+# programs, right after installer.done.plugin_left. The setup window alone says it.
+SETUP_WORDS += ("installer.done.blocked",)
 AMENDED += SETUP_WORDS
 # Seat hist76 (v0.6.27-beta.8; DECISIONS.md "Discussion #76 goes into beta.8"): History's filter row - its three "all"
 # choices, Clear filters, the last day's range and the line for a list the filters have emptied - added to every catalog
@@ -66,6 +69,10 @@ AMENDED += MEMNOW_WORDS
 # The maintainer's word of 2026-12-08 (makerword): Korean alone names the maintainer ‘관리자’ in the compatibility card's
 # Checked sentence where the tag said ‘제작자’ (nu13.MAKER, intended.json makerword-*). A value changed in place, in one catalog.
 CHANGED_IN = {"ko": ("compat.meaning.CHECKED",)}
+# Seat resetname (v0.6.28; the maintainer 2026-12-20, "공식 명칭대로 해줘"): the weekly-limit line names Codex's saved reset by
+# OpenAI's own name - a banked reset, used in the desktop app's Settings or with /usage - where the tag said "reset credit".
+# A value changed in place, in every catalog.
+CHANGED_EVERYWHERE = ("usage.weekly_credit",)
 
 
 def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:
@@ -73,7 +80,7 @@ def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:
     with those values added or changed in place."""
     ours, theirs = json.loads(wanted.decode("utf-8")), json.loads(tagged.decode("utf-8"))
     found = ["%s lacks the amended key %s" % (name, key) for key in AMENDED if key not in ours]
-    beside = AMENDED + CHANGED_IN.get(name.removesuffix(".json"), ())
+    beside = AMENDED + CHANGED_IN.get(name.removesuffix(".json"), ()) + CHANGED_EVERYWHERE
     kept = {key: value for key, value in ours.items() if key not in beside}
     old = {key: value for key, value in theirs.items() if key not in beside}
     if kept != old or list(kept) != list(old):

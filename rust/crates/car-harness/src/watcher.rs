@@ -256,6 +256,7 @@ struct ScriptWorld {
     self_check_file: String,
     script: Rc<Script>,
     whole: Map,
+    line_due: Option<f64>,
     clock: Clock,
     calls: Calls,
     lines: Rc<RefCell<Vec<Value>>>,
@@ -468,6 +469,18 @@ impl World for ScriptWorld {
     fn compatibility_tick(&mut self) {
         call(&self.calls, vec!["compat".into()]);
     }
+    /// `line_every` seconds: a number line written that often by the script's clock, each logged ("numbers"); a script
+    /// without it has none, as every world but the product's.
+    fn numbers(&mut self) -> Option<f64> {
+        let every = number(self.whole.get("line_every")?);
+        let now = self.clock.now();
+        let due = self.line_due.get_or_insert(now + every);
+        if now >= *due {
+            *due += every;
+            call(&self.calls, vec!["numbers".into(), Value::Float(now)]);
+        }
+        Some(*due - now)
+    }
     fn refresh_settings(&mut self, _engine: Option<Reload<'_>>) {
         call(&self.calls, vec!["refresh".into()]);
     }
@@ -621,6 +634,7 @@ pub fn run_loop(request: &Map) -> Value {
         state_dir,
         script: Rc::new(Script::new(&script, &keys)),
         whole: script.clone(),
+        line_due: None,
         clock: clock.clone(),
         calls: Rc::clone(&calls),
         lines: Rc::clone(&lines),

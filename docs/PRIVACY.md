@@ -689,7 +689,12 @@ default (or wherever `CODEX_AUTO_RESUME_PLUGIN_HOME`, or failing that
   `errors.log`, the error's record when something goes wrong (up to v0.6.26 a Python traceback); `launcher.log`, a line
   per launch (and why, if one failed); and, from v0.6.9, `codex-start.log`, a line each time Codex
   starts the plugin's MCP server, holding that process's id, what Windows wrapped it in and which
-  of a fixed set of decisions was taken - no path, no file name, nothing from a conversation.
+  of a fixed set of decisions was taken - no path, no file name, nothing from a conversation. From v0.6.28,
+  `numbers.log` too: every ten minutes one line of the watcher's own numbers - when it was written and when the watcher
+  started, its version, how much memory, how many handles, drawing objects and threads it holds, and how often each
+  kind of its work ran since the line before, by fixed words (a tick, a card shown, a popup opened, a recovery that
+  reached a state). Never a conversation, a title, a path, an account or an id. It is at most 1 MB, with one older copy of
+  the same size (about two weeks at the least); nothing sends it, and Export diagnostics does not take it.
 
 Engine events are written from a fixed message table. The main log also records the state
 directory's path, which normally includes your Windows user name, and the version string
@@ -921,14 +926,14 @@ and is never offered: the product is no longer Python.
   pinned ChatGPT address - that call, after `initialize`, only the methods that capability declares (the advanced core's `codex/protocol.rs`): `thread/queue/add` (the continuation's
   words, under a client id derived from the interruption), `thread/goal/set` (a goal's status), and, for the capabilities that run, compact or
   re-model a conversation here, `thread/resume`, `turn/start`, `turn/interrupt`, `thread/compact/start`, `model/list`,
-  `thread/settings/update` and `thread/unsubscribe`, and, for usage and a reset credit, `account/rateLimits/read` and
-  the account's request that spends one reset credit; nothing else.
+  `thread/settings/update` and `thread/unsubscribe`, and, for usage and a banked reset, `account/rateLimits/read` and
+  the account's request that uses one banked reset; nothing else.
 - **What reaches OpenAI.** Nothing new from a capability, except the turn run while Codex is closed
   (the next bullet) and that Codex is asked about your usage on a schedule while one of these is on: the early
   usage-reset check every five minutes while a conversation waits for a reset, the usage meter every 5 to 60 minutes
-  (15 by default), and a waiting reset-credit rule or reset message about every 15 minutes
-  (`account/rateLimits/read`, as the standard edition asks when a recovery is due); a reset credit the credit capability
-  spends is one of your own, used on your account: the resumed
+  (15 by default), and a waiting banked-reset rule or reset message about every 15 minutes
+  (`account/rateLimits/read`, as the standard edition asks when a recovery is due); a banked reset the banked-reset capability
+  uses is one of your own, used on your account: the resumed
   turn still runs in your Codex desktop app. A marker-free continuation arrives without the `[codex-auto-resume:…]` marker,
   and Codex keeps the client id on the message. A goal set active is left for Codex to carry on when
   the app next opens the conversation, under your own Codex settings. A measurement is the

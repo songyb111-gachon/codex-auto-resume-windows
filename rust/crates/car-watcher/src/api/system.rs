@@ -202,3 +202,29 @@ fn python_os_error(error: &car_platform::spawn::SpawnError) -> String {
         other => other.to_string(),
     }
 }
+
+/// One line in the log of the watcher at `paths`.
+pub(super) fn log_line(paths: &car_config::Paths, line: &str) {
+    let log = car_config::logbook::Logbook::open(&paths.log_file, "", &[])
+        .with_rename(car_platform::files::rename);
+    log.info(line, &crate::clock::LogClock::here());
+}
+
+/// The card stack's `_complete(notice, False)` for each notice it never took, each through its `_quietly`
+/// (`ui/card/stack.py:259`, D15): a panic costs that notice alone and is the line the reference wrote for it.
+pub(super) fn complete_untaken<T>(
+    waiting: Vec<T>,
+    complete: impl Fn(&T) -> bool,
+    log: impl Fn(&str),
+) {
+    for notice in waiting {
+        if let Err(failed) = crate::fail::guarded(|| Ok(complete(&notice))) {
+            crate::fail::quietly(|| {
+                log(&format!(
+                    "notification card callback failed ({})",
+                    failed.class
+                ))
+            });
+        }
+    }
+}

@@ -1401,6 +1401,8 @@ struct Held {
     said_weekly: bool,
     /// The next look an earlier watcher process stamped, kept while it is ahead (`held::left_look`).
     left: Option<i64>,
+    /// How often a look the PC slept through made its span longer (`held::LATE_LOOKS` at most).
+    late: u8,
 }
 
 #[derive(Clone, Debug)]
@@ -1742,16 +1744,6 @@ impl WindowAnchor {
             Some((_, held)) if now < held.next => None,
             _ => Some(occasion),
         })
-    }
-
-    /// `_span_over(now)`: the occasions held open whose span is over.
-    fn span_over(&self, now: f64) -> Vec<(&'static str, i64)> {
-        self.memory()
-            .held_open
-            .iter()
-            .filter(|(_, held)| now >= held.until)
-            .map(|(occasion, _)| *occasion)
-            .collect()
     }
 
     /// `_learn_due(now)`.

@@ -49,6 +49,13 @@ now (`MEMNOW`, gen_catalogs.MEMNOW_WORDS). A stream that carries a whole catalog
 takes View logs, counted apart (`memnow_words`), and `judge` judges that count under `<label> [memnow]` (intended.json
 `memnow-words-*`, DECISIONS.md "Diagnostics shows the watcher's memory now beside its peak").
 
+Seat resetname (v0.6.28, the maintainer 2026-12-20: "공식 명칭대로 해줘") changed one value in every catalog, the sentence shown
+where a weekly limit is used up (`WEEKLY`, usage.weekly_credit; gen_catalogs.CHANGED_EVERYWHERE): it calls Codex's saved
+usage-limit reset by its official name. `take_out` puts the tag's value back where ours stands, as it does for the Checked
+sentence, counted apart (`weekly_sentence`), and `judge` judges that count under `<label> [resetname]` (intended.json
+`resetname-weekly-*`, DECISIONS.md "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)").
+A value changed in place moves no count, so `settle_counts` has none of it.
+
 `settle_counts(test, label, pairs)` (seat gate1fix) is for an answer that counts a catalog's words rather than carrying
 them (the popup's `words.vocabulary`, the tray's `set_strings`): each Rust count must be the reference's plus exactly this
 checkout's added words (NU13's, the moved and the installer's), judged under the same three labels.
@@ -68,13 +75,17 @@ ADDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat
 CHANGED = "compat.meaning.COMPATIBLE"
 # Seat makerword: the Korean "maintainer" in the Checked sentence (the one other value a catalog changed).
 MAKER = "compat.meaning.CHECKED"
+# Seat resetname: the saved usage-limit reset by its official name, in every catalog (gen_catalogs.CHANGED_EVERYWHERE).
+WEEKLY = "usage.weekly_credit"
 # Seat catjson: the betas' words moved from car-words' beta.rs into every catalog (gen_catalogs.MOVED).
 MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
          "selfcheck.unknown_label.pointer")
 # Seat setupsmall: the installer window's words of decision 6 (gen_catalogs.SETUP_WORDS).
 SETUP = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.done.plugin_left",
          # seat setupfive: the Options page's line for a reinstall over kept advanced choices
-         "installer.options.advanced_help_kept")
+         "installer.options.advanced_help_kept",
+         # seat inst (v0.6.28, issue #80): the Finish page names a program a security program may have taken
+         "installer.done.blocked")
 # Seat hist76: History's filter row (gen_catalogs.HISTORY_WORDS).
 HISTORY = ("history.filter.all_conversations", "history.filter.all_kinds", "history.filter.all_outcomes",
            "history.filter.clear", "history.filter.day", "history.filter.none",
@@ -175,7 +186,7 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
         if found:
             states += [each[0] for each in found]
             got = pattern.sub("", got)
-    entries = changed = moved = setup = maker = history = logs76 = memnow = 0
+    entries = changed = moved = setup = maker = history = logs76 = memnow = weekly = 0
     for ours, old in pairs():
         for key in ADDED + MOVED + SETUP + HISTORY + LOGS76 + MEMNOW:
             value = ours.get(key)
@@ -229,10 +240,11 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
         box = [got]
         changed += put_back(ours, old, CHANGED, want, box)
         maker += put_back(ours, old, MAKER, want, box)
+        weekly += put_back(ours, old, WEEKLY, want, box)
         got = box[0]
     return got, {"local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved,
                  "setup_words": setup, "maker_sentence": maker, "history_words": history, "logs76_words": logs76,
-                 "memnow_words": memnow}
+                 "memnow_words": memnow, "weekly_sentence": weekly}
 
 
 def put_back(ours: dict, old: dict, key: str, want, box: list) -> int:
@@ -278,12 +290,14 @@ NO_MAKER = {"maker_sentence": 0}
 NO_HISTORY = {"history_words": 0}
 NO_LOGS76 = {"logs76_words": 0}
 NO_MEMNOW = {"memnow_words": 0}
+NO_WEEKLY = {"weekly_sentence": 0}
 
 
 def judge(test, label: str, made: dict) -> None:
     """`made` (take_out's summary) through `intended.held`, each part that is not nothing under its own label: NU13's under
     `<label> [nu13]`, the moved words' count under `[catjson]`, the installer's words' under `[setup]`, the Korean
-    Checked sentence under `[makerword]` and History's filter words under `[hist76]`."""
+    Checked sentence under `[makerword]`, History's filter words under `[hist76]` and the saved reset's sentence under
+    `[resetname]`."""
     from rustdiff import intended
     made = dict(made)
     parts = [("catjson", UNMOVED, {"moved_words": made.pop("moved_words")}),
@@ -291,7 +305,8 @@ def judge(test, label: str, made: dict) -> None:
              ("makerword", NO_MAKER, {"maker_sentence": made.pop("maker_sentence")}),
              ("hist76", NO_HISTORY, {"history_words": made.pop("history_words", 0)}),
              ("logs76", NO_LOGS76, {"logs76_words": made.pop("logs76_words", 0)}),
-             ("memnow", NO_MEMNOW, {"memnow_words": made.pop("memnow_words", 0)})]
+             ("memnow", NO_MEMNOW, {"memnow_words": made.pop("memnow_words", 0)}),
+             ("resetname", NO_WEEKLY, {"weekly_sentence": made.pop("weekly_sentence", 0)})]
     if made != NOTHING:
         intended.held(test, "%s [nu13]" % label, NOTHING, made)
     for name, nothing, found in parts:
@@ -332,7 +347,7 @@ def settle_counts(test, label: str, counts) -> bool:
                         "moved_words": kinds["moved_words"] * times, "setup_words": kinds["setup_words"] * times,
                         "maker_sentence": 0, "history_words": kinds["history_words"] * times,
                         "logs76_words": kinds["logs76_words"] * times,
-                        "memnow_words": kinds["memnow_words"] * times})
+                        "memnow_words": kinds["memnow_words"] * times, "weekly_sentence": 0})
     return True
 
 

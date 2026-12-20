@@ -129,8 +129,8 @@ namespace CodexAutoResume
             if (state == "ready")
             {
                 if (reason == "ask_first") return Word("page.resets.state.ask_first", "due: waiting for your click");
-                if (reason == "count_unknown") return Word("page.resets.state.count_unknown", "due: how many reset credits you have cannot be read");
-                if (reason == "expiry_unknown") return Word("page.resets.state.expiry_unknown", "due: when your reset credits expire cannot be read");
+                if (reason == "count_unknown") return Word("page.resets.state.count_unknown", "due: how many banked resets you have cannot be read");
+                if (reason == "expiry_unknown") return Word("page.resets.state.expiry_unknown", "due: when your banked resets expire cannot be read");
                 if (reason == "bound") return Word("page.resets.state.bound", "due: two were used today or seven this week");
                 if (reason == "no_method") return Word("page.resets.state.no_method", "due: this Codex cannot use one from here; /usage in Codex can");
                 if (reason == "nothing_waiting") return Word("page.resets.state.nothing_waiting", "due: no recovery is waiting for usage");
@@ -154,9 +154,9 @@ namespace CodexAutoResume
                 if (reason == "turned_off") return Word("page.resets.state.turned_off", "cancelled: the feature was turned off");
                 return Word("page.resets.state.by_person", "cancelled");
             }
-            if (reason == "spent") return Word("page.resets.state.spent", "a reset credit was used");
+            if (reason == "spent") return Word("page.resets.state.spent", "a banked reset was used");
             if (reason == "nothing_to_reset") return Word("page.resets.state.nothing_to_reset", "nothing was used: no window needed a reset");
-            if (reason == "no_credit") return Word("page.resets.state.no_credit", "nothing was used: there was no reset credit");
+            if (reason == "no_credit") return Word("page.resets.state.no_credit", "nothing was used: there was no banked reset");
             if (reason == "lapsed") return Word("page.resets.state.lapsed", "nothing was used: the window reset first");
             if (reason == "delivered") return Word("page.resets.state.delivered", "sent");
             if (reason == "expired") return Word("page.resets.state.expired", "not sent: it waited too long");
@@ -171,8 +171,8 @@ namespace CodexAutoResume
             int minutes = Whole(Get(rule, "minutes")), ordinal = Whole(Get(rule, "ordinal"));
             if (Str(rule, "capability") == ResetCreditId)
                 return ordinal == 0
-                    ? Word("page.resets.rule.now", "A reset credit now, for {window}", "window", WindowWord(minutes))
-                    : Word("page.resets.rule.credit", "A reset credit when {window} is reached ({which})", "window", WindowWord(minutes))
+                    ? Word("page.resets.rule.now", "A banked reset now, for {window}", "window", WindowWord(minutes))
+                    : Word("page.resets.rule.credit", "A banked reset when {window} is reached ({which})", "window", WindowWord(minutes))
                           .Replace("{which}", OrdinalWord(ordinal));
             return Word("page.resets.rule.message", "A message to {conversation} when {window} resets ({which})", "window", WindowWord(minutes))
                 .Replace("{which}", OrdinalWord(ordinal)).Replace("{conversation}", ConversationOf(Str(rule, "thread_id")));
@@ -280,7 +280,7 @@ namespace CodexAutoResume
             if (!IsResets(id) || !Standing(item) || advancedResets == null) return;
             bool credit = id == ResetCreditId;
             string kind = credit ? "credit." : "message.";
-            TableLayoutPanel card = NewGroup(credit ? Word("page.resets.credit.title", "Reset credit rules")
+            TableLayoutPanel card = NewGroup(credit ? Word("page.resets.credit.title", "Banked reset rules")
                                                     : Word("page.resets.message.title", "Messages at a reset"), advancedStack);
             if (credit)
             {
@@ -297,7 +297,7 @@ namespace CodexAutoResume
             {
                 List<Dictionary<string, object>> full = FullFamilies();
                 if (full.Count == 0)
-                    card.Controls.Add(HelpText(Word("page.resets.now.none", "Use a reset credit now is offered while a usage limit is reached.")));
+                    card.Controls.Add(HelpText(Word("page.resets.now.none", "Use a banked reset now is offered while a usage limit is reached.")));
                 foreach (Dictionary<string, object> family in full)
                 {
                     string window = WindowWord(Whole(Get(family, "minutes")));
@@ -306,9 +306,9 @@ namespace CodexAutoResume
                     line.Margin = Pad(0, 6, 0, 2);
                     card.Controls.Add(line);
                     string value = FamilyValue(family);
-                    Button now = CardButton(card, Word("page.resets.now", "Use a reset credit now..."), delegate { CreditNow(null, value, window); });
+                    Button now = CardButton(card, Word("page.resets.now", "Use a banked reset now..."), delegate { CreditNow(null, value, window); });
                     now.Tag = value;
-                    now.AccessibleName = Word("page.resets.now", "Use a reset credit now...") + " " + window;
+                    now.AccessibleName = Word("page.resets.now", "Use a banked reset now...") + " " + window;
                     creditNowButtons.Add(now);
                 }
             }
@@ -397,9 +397,9 @@ namespace CodexAutoResume
                 card.Controls.Add(NewRow(ask, resetAsk));
                 card.Controls.Add(HelpText(Equals(Get(advancedResets, "credit_failed"), true)
                     ? Word("page.resets.ask.note_failed",
-                        "Because using a reset credit from here failed its measurement on this Codex, each one waits for your click. None is used unless a recovery is waiting for usage.")
+                        "Because using a banked reset from here failed its measurement on this Codex, each one waits for your click. None is used unless a recovery is waiting for usage.")
                     : Word("page.resets.ask.note",
-                        "Until using a reset credit from here has been measured on your version of Codex, the app tries it on its own at the first limit you set and checks that the window reset and exactly one credit was taken. If so, later ones are used on their own; if not, or if the result cannot be known, each one waits for your click again and that spend is not asked of Codex a second time. Ask me first still asks, and none is used unless a recovery is waiting for usage.")));
+                        "Until using a banked reset from here has been measured on your version of Codex, the app tries it on its own at the first limit you set and checks that the window reset and exactly one banked reset was taken. If so, later ones are used on their own; if not, or if the result cannot be known, each one waits for your click again and that spend is not asked of Codex a second time. Ask me first still asks, and none is used unless a recovery is waiting for usage.")));
             }
             resetAdd = CardButton(card, credit ? Word("page.resets.credit.button", "Add rule...") : Word("page.resets.message.button", "Add message..."),
                                   delegate { AddReset(credit); });
@@ -444,9 +444,9 @@ namespace CodexAutoResume
             if (Str(rule, "capability") == ResetCreditId && Str(rule, "state") == "ready" && Str(rule, "reason") == "ask_first")
             {
                 string window = WindowWord(Whole(Get(rule, "minutes")));
-                Button now = CardButton(card, Word("page.resets.now", "Use a reset credit now..."), delegate { CreditNow(ruleId, null, window); });
+                Button now = CardButton(card, Word("page.resets.now", "Use a banked reset now..."), delegate { CreditNow(ruleId, null, window); });
                 now.Tag = (double)ruleId;
-                now.AccessibleName = Word("page.resets.now", "Use a reset credit now...") + " " + line;
+                now.AccessibleName = Word("page.resets.now", "Use a banked reset now...") + " " + line;
                 creditNowButtons.Add(now);
             }
             if (!Equals(Get(rule, "being_sent"), true))
@@ -464,11 +464,11 @@ namespace CodexAutoResume
             Dictionary<string, object> reading = Map(advancedResets, "reading");
             object count = Get(reading, "credits"), soonest = Get(reading, "nearest_expiry");
             string text = !(count is double)
-                ? Word("page.resets.reading.unknown", "How many reset credits you have has not been read yet.")
+                ? Word("page.resets.reading.unknown", "How many banked resets you have has not been read yet.")
                 : soonest is double
-                    ? Word("page.resets.reading", "Reset credits: {n} · the soonest expires {time}", "time", When((double)soonest))
+                    ? Word("page.resets.reading", "Banked resets: {n} · the soonest expires {time}", "time", When((double)soonest))
                           .Replace("{n}", Mirror.Embed(Whole(count).ToString(CultureInfo.CurrentCulture)))
-                    : Word("page.resets.reading.no_expiry", "Reset credits: {n}", "n", Whole(count));
+                    : Word("page.resets.reading.no_expiry", "Banked resets: {n}", "n", Whole(count));
             Dictionary<string, object> last = Map(advancedResets, "last_spend");
             object at = Get(last, "at");
             if (Str(last, "outcome") == "reset" && at is double)
@@ -607,7 +607,7 @@ namespace CodexAutoResume
                 bool every = often != null && often.Value == "every", first = ask != null && ask.Value == "ask";
                 argument.Append(",\"repeat\":").Append(every ? "true" : "false").Append(",\"ask_first\":").Append(first ? "true" : "false");
                 question = Word("page.confirm.reset_credit",
-                    "Use a reset credit when {window} is reached ({which}), if a recovery is waiting for usage then? A reset credit used cannot be given back.",
+                    "Use a banked reset when {window} is reached ({which}), if a recovery is waiting for usage then? A banked reset used cannot be given back.",
                     "window", window).Replace("{which}", which);
             }
             else
@@ -671,8 +671,8 @@ namespace CodexAutoResume
         private void CreditNow(int? rule, string family, string window)
         {
             if (busy > 0 || advancedListing == null) return;
-            if (!AskAdvanced(Word("page.confirm.credit_now", "Use one reset credit now for {window}? It cannot be undone.", "window", window),
-                             Affirm(Word("page.resets.now", "Use a reset credit now...")))) return;
+            if (!AskAdvanced(Word("page.confirm.credit_now", "Use one banked reset now for {window}? It cannot be undone.", "window", window),
+                             Affirm(Word("page.resets.now", "Use a banked reset now...")))) return;
             var argument = new System.Text.StringBuilder("{");
             if (rule.HasValue) argument.Append("\"rule\":").Append(rule.Value.ToString(CultureInfo.InvariantCulture)).Append(',');
             else if (family != null)

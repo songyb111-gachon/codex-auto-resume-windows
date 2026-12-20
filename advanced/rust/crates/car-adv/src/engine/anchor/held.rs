@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// How many looks slept through may each give one reset another [`SLOT_GRACE`], so that a reset whose usage never reads
+/// ends whatever the PC's days are like - and under a poll of an hour, where every look comes this late.
+const LATE_LOOKS: u8 = 8;
+
 impl WindowAnchor {
     /// `_past_weekly(why, reading, now)`.
     pub(super) fn past_weekly(&self, why: &str, reading: &Value, now: f64) -> Answer<Option<f64>> {
@@ -66,7 +70,46 @@ impl WindowAnchor {
         int_value(&self.stamped(OptionKey::AnchorNextLook).ok()?).filter(|look| *look >= 1)
     }
 
+    /// A reset's look that was due more than [`SLOT_GRACE`] ago: the PC slept through it (or its clock jumped), so what it
+    /// would have found is not known. [`LATE_LOOKS`] of them count.
+    fn looked_late(why: &str, held: &Held, now: f64) -> bool {
+        why == RESET
+            && held.late < LATE_LOOKS
+            && held.until != f64::INFINITY
+            && now - held.next >= SLOT_GRACE as f64
+    }
+
+    /// `_span_over(now)`: the occasions held open whose span is over. One whose last look the PC slept through is looked
+    /// at once more before it ends, while it is still the reset to start after (v0.6.28).
+    pub(super) fn span_over(&self, now: f64) -> Vec<(&'static str, i64)> {
+        let mut over: Vec<((&'static str, i64), bool)> = self
+            .memory()
+            .held_open
+            .iter()
+            .filter(|(_, held)| now >= held.until)
+            .map(|(occasion, held)| (*occasion, Self::looked_late(occasion.0, held, now)))
+            .collect();
+        if over.iter().any(|(_, late)| *late) {
+            let due = self.reset_open(now);
+            over.retain(|((_, at), late)| !(*late && due == Some(*at)));
+        }
+        over.into_iter().map(|(occasion, _)| occasion).collect()
+    }
+
+    /// The reset seen that a start is still due after, by the stamps and the options as they are now.
+    fn reset_open(&self, now: f64) -> Option<i64> {
+        let options = self.options().ok()?;
+        let seen = self.stamped(OptionKey::AnchorSeenReset).ok()?;
+        let done = self.stamped(OptionKey::AnchorResetDone).ok()?;
+        reset_due(&options, now, &seen, &done).ok()?
+    }
+
     /// `_held(why, occurrence, reason, longer)`: a passing failure, tried again in RETRY_EVERY while its span lasts.
+    ///
+    /// A reset whose usage could not be read is tried for at least [`SLOT_GRACE`] from the first look after a start or a
+    /// sleep (v0.6.28): counted from the reset alone, the span of a PC that was off for more than five hours was over at
+    /// that look, and one read that failed while Windows was still starting ended the chain. Any other failure (paused,
+    /// signed out) is a state, not a start's bad moment, and ends there as before.
     fn held(
         &self,
         why: &'static str,
@@ -91,25 +134,29 @@ impl WindowAnchor {
         } else {
             None
         };
+        let unread = why == RESET && reason == UNREADABLE;
+        let at_least = (now + SLOT_GRACE as f64).trunc();
         let (first, held) = {
             let mut memory = self.memory();
-            let first = !memory.held_open.iter().any(|(known, _)| *known == occasion);
+            let mut first = !memory.held_open.iter().any(|(known, _)| *known == occasion);
             if first {
                 // An earlier process's wait goes on past its look as `past_weekly` has it: a window's length past the reset.
                 let own = occurrence + span;
                 let until = left.map_or(own, |look| {
                     own.max(look.saturating_add(WINDOW_SECONDS - RETRY_EVERY as i64))
-                });
+                }) as f64;
+                let until = if unread { until.max(at_least) } else { until };
                 memory.held_open.push((
                     occasion,
                     Held {
                         next: 0.0,
-                        until: until as f64,
+                        until,
                         reason: String::new(),
                         weekly: false,
                         wake: None,
                         said_weekly: false,
                         left,
+                        late: 0,
                     },
                 ));
             }
@@ -119,6 +166,11 @@ impl WindowAnchor {
                 .find(|(known, _)| *known == occasion)
                 .expect("held")
                 .1;
+            if !first && unread && Self::looked_late(why, held, now) && held.until < at_least {
+                held.until = at_least;
+                held.late += 1;
+                first = true; // said again, with its new end
+            }
             held.next = now + RETRY_EVERY;
             held.reason = reason.to_owned();
             if let Some(longer) = longer {
@@ -199,6 +251,7 @@ impl WindowAnchor {
                     wake: None,
                     said_weekly: false,
                     left: None,
+                    late: 0,
                 },
             ));
         }

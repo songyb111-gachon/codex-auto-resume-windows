@@ -209,6 +209,8 @@ pub struct App {
     /// `self._codex_exe_arg`: the command line's `--codex-exe` (`run`, seat coreport); the watcher the host starts has
     /// none.
     codex_exe_arg: Option<String>,
+    /// The number line, from the first wait between two ticks on.
+    pub(crate) numbers: Option<crate::numbers::Numbers>,
 }
 
 /// `logging.StreamHandler(sys.stderr)`: a line as the text stream writes it (each newline as CR LF), flushed; nothing
@@ -301,6 +303,7 @@ impl App {
             popup: start.popup,
             watcher_notices: std::sync::OnceLock::new(),
             codex_exe_arg,
+            numbers: None,
         };
         let stored = app.read_settings();
         app.settings_good = stored.is_some();
@@ -770,6 +773,22 @@ impl World for App {
             .notice(event, detail, last)
             .map(|_| ())
     }
+    fn numbers(&mut self) -> Option<f64> {
+        let now = crate::clock::monotonic();
+        if self.numbers.is_none() {
+            self.numbers = Some(crate::numbers::Numbers::new(
+                &self.paths.logs_dir,
+                &World::version(self),
+                !self.plug.is_null(),
+                &crate::numbers::COUNTS,
+                Box::new(crate::numbers::ThisProcess),
+                now,
+            ));
+        }
+        self.numbers
+            .as_mut()
+            .map(|numbers| numbers.look(now, crate::clock::wall()))
+    }
     fn start_tray(&mut self) -> bool {
         if !self
             .settings
@@ -901,34 +920,6 @@ impl World for App {
     }
 }
 
-/// car-store's `Store` as the icon's snapshot reads it (`ui/tray/model.py`'s `store`).
-struct StoreTray<'a>(&'a Store);
-
-impl car_surface::seam::TrayStore for StoreTray<'_> {
-    fn pending(&self) -> car_machine::pyval::Py<Vec<Value>> {
-        Ok(self
-            .0
-            .pending()
-            .map_err(|error| error.class())?
-            .into_iter()
-            .map(Value::Object)
-            .collect())
-    }
-    fn disabled_threads(&self) -> car_machine::pyval::Py<Vec<Value>> {
-        self.0.disabled_threads().map_err(|error| error.class())
-    }
-    fn settings(&self) -> car_machine::pyval::Py<Value> {
-        Ok(Value::Object(
-            self.0.settings().map_err(|error| error.class())?,
-        ))
-    }
-    fn failure_marks(&self) -> car_machine::pyval::Py<Value> {
-        Ok(Value::Object(
-            self.0.failure_marks().map_err(|error| error.class())?,
-        ))
-    }
-}
-
 impl App {
     /// `_edition_notices(added)`: the plug's notices, each shown once in this watcher's life.
     fn edition_notices(&mut self, added: &car_policy::plug::Answer<Value>) -> Res<()> {
@@ -981,3 +972,5 @@ impl App {
 }
 
 mod announce;
+mod traystore;
+use traystore::StoreTray;

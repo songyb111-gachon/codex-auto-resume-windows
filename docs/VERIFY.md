@@ -581,7 +581,15 @@ What you may see because of that:
   list has not been tested against Smart App Control. This project does not ask you to turn Smart App
   Control off.
 
-If either one blocks you, please open an issue naming the file and the message.
+- **An antivirus.** Some antivirus programs stop or remove a program they have not seen before when nobody has signed it.
+  When that happens to a program the installer is about to start, the installer names the file, says whether
+  anything was changed, and stops or puts the earlier version back where it can. It says "may have" where Windows
+  does not say what happened to the file. An update that stopped before it changed anything leaves the installed version
+  running. From v0.6.28, the release workflow scans both archives, unpacked too, and both setup programs with Windows
+  Defender before publishing, and publishes nothing unless the scan finds no threats. That is one scanner on one day, not a
+  promise about any other. This project does not ask you to turn protection off or to add an exception.
+
+If any of these blocks you, please open an issue naming the file and the message.
 
 ## What is not verified
 

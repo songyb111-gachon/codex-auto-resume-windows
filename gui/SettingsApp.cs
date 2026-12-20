@@ -1249,6 +1249,7 @@ namespace CodexAutoResume
                 WatchForUpdate();
             };
             FormClosed += delegate { StopClock(); bridge.Stop(); };
+            Disposed += delegate { StopIdleTurns(); };
             // W2: the controls made as the window's fields were, before the day's tint was adopted above, take it too.
             if (DayGround.Look != null) DayGround.Repaint(this, DayGround.Untinted, Palette.Canvas);
             StartMarks.Mark("built");

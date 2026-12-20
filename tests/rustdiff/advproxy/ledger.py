@@ -435,6 +435,12 @@ RUN_INTENDED = {
     # its state are the reference's (the tuple's first and third), and the test stops at that comparison.
     "test_advanced_account_meters.CandidateTests.test_the_next_candidate_is_the_one_choose_picks":
         "acctmask-saved-accounts-told-apart",
+    # v0.6.28's window_anchor (seat line; found on rust-proxy part 3): a reset whose usage read fails is tried for half an
+    # hour from the first look, however old the reset is. The test stamps a reset seen more than five hours ago
+    # and looks once with every read failing: v0.6.26 ends it at that look (anchor.skip_unreadable), Rust has written no
+    # code yet and holds it for the next look, and the test stops at that comparison. The file's other tests are equal.
+    "test_advanced_window_anchor_retry.AFailedReadTests.test_a_reset_seen_long_ago_ends_at_once_with_one_line":
+        "anchor-late-look",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with

@@ -158,6 +158,7 @@ fn a_watcher_starts_is_stopped_and_says_ended_last() {
         match name.as_str() {
             "surfaces" => {
                 watcher.post_action("tray_started", &Map::new());
+                number_line(&watcher, &home);
             }
             "close" => {
                 watcher.post_action("closed", &Map::new());
@@ -235,4 +236,31 @@ fn a_watcher_starts_is_stopped_and_says_ended_last() {
     // After `ended` nothing more comes.
     assert!(watcher.next_event(Duration::from_millis(50)).is_none());
     let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The host's `numbers` action (v0.6.28) is taken, and the next number line has what it said.
+fn number_line(watcher: &Watcher, home: &std::path::Path) {
+    use car_watcher::{clock::monotonic, numbers};
+    let mut fields = Map::new();
+    for (name, value) in [("managed", 4_194_304i64), ("collections", 3), ("popups", 2)] {
+        fields.insert(name.into(), Value::from(value));
+    }
+    let answer = watcher.post_action("numbers", &fields);
+    let Value::Object(answer) = &answer else {
+        panic!("{answer:?}")
+    };
+    assert_eq!(answer.get("ok"), Some(&Value::Bool(true)));
+    let folder = home.join("line");
+    std::fs::create_dir_all(&folder).expect("scratch");
+    let mut line = numbers::Numbers::new(
+        &folder.to_string_lossy(),
+        "0.6.28",
+        false,
+        &numbers::COUNTS,
+        Box::new(numbers::ThisProcess),
+        monotonic() - numbers::EVERY,
+    );
+    line.look(monotonic(), 1_800_000_000.0);
+    let written = std::fs::read_to_string(folder.join(numbers::FILE)).expect("a line");
+    assert!(written.contains(r#""net": 4194304, "gc": 3"#), "{written}");
 }

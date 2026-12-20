@@ -79,7 +79,7 @@ pub fn booted_at() -> Option<f64> {
 }
 
 /// 100-ns intervals between 1601-01-01 (FILETIME) and 1970-01-01 (the epoch).
-const EPOCH_AS_FILETIME: i64 = 116_444_736_000_000_000;
+pub(crate) const EPOCH_AS_FILETIME: i64 = 116_444_736_000_000_000;
 const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
 /// How long before a heartbeat's `started_at` the watcher's process may have been created (a runtime that loads for a
 /// while first), and how long after (the clocks' own difference).

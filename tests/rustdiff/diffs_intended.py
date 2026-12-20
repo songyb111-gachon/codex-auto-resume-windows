@@ -8,7 +8,8 @@
 * IntendedVerdicts - EQUAL, INTENDED, DIFFER (no entry, a drift, a moved reference) and STALE, on entries made here.
 * Nu13Parts      - nu13's parts beyond NU13's own (seat gate1fix): a whole Korean catalog of this checkout is the tag's
                    once NU13's words, the moved words, the installer's words and the Checked sentence are taken out, each
-                   counted under its own label; the popup's counts are explained only by exactly the words added.
+                   counted under its own label; so is every language's once the saved reset's sentence is put back
+                   too (seat resetname); the popup's counts are explained only by exactly the words added.
 
 The plans folder (AUDIT-v0628.md, DECISIONS.md) is outside the repository: CODEX_AR_PLANS, else
 <worktree>/../plans/v0627-rust. On CI, where it is not checked out, the source check is skipped and says so; anywhere
@@ -202,7 +203,20 @@ class Nu13Parts(unittest.TestCase):
         made = nu13.explain(json.dumps(old, ensure_ascii=False), json.dumps(ours, ensure_ascii=False))
         self.assertEqual(made, {"local": [], "catalog_entries": len(nu13.ADDED), "compatible_sentence": 1,
                                 "moved_words": len(nu13.MOVED), "setup_words": len(nu13.SETUP), "maker_sentence": 1,
-                                "history_words": len(nu13.HISTORY), "logs76_words": len(nu13.LOGS76), "memnow_words": len(nu13.MEMNOW)})
+                                "history_words": len(nu13.HISTORY), "logs76_words": len(nu13.LOGS76), "memnow_words": len(nu13.MEMNOW),
+                                "weekly_sentence": 1})
+
+    def test_every_catalog_is_the_tags_once_the_saved_resets_sentence_is_put_back(self):
+        # Seat resetname: the sentence changed in every language, once in each catalog and under a count of its own.
+        from rustdiff import nu13
+        self.assertEqual(len(nu13.pairs()), 22)
+        for ours, old in nu13.pairs():
+            with self.subTest(old[nu13.WEEKLY]):
+                self.assertNotEqual(ours[nu13.WEEKLY], old[nu13.WEEKLY])
+                made = nu13.explain(json.dumps(old, ensure_ascii=False), json.dumps(ours, ensure_ascii=False))
+                self.assertIsNotNone(made, "something else than nu13's parts differs")
+                self.assertEqual(made["weekly_sentence"], 1)
+                self.assertEqual(made["maker_sentence"], int(ours[nu13.MAKER] != old[nu13.MAKER]))
 
     def test_counts_are_explained_only_by_exactly_the_words_added(self):
         from rustdiff import nu13

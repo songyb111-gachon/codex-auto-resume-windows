@@ -2228,6 +2228,24 @@ function Read-SetupHandover {
     } finally { $archive.Dispose() }
 }
 
+function Get-StartRefusal {
+    # One of our programs did not start, as one sentence for a person - install.ps1's own words (its Get-StartRefusal), which
+    # the setup window reads: a security program may have taken it away between the unpacking and this (issue #80).
+    # $Said is Windows' own reason, or nothing where the file is gone.
+    param([string]$Program, [string]$Said)
+    $why = 'A security program on this PC may have stopped or removed ' + (Split-Path -Leaf $Program)
+    if (-not (Test-Path -LiteralPath $Program -PathType Leaf)) { return ($why + ': the file was there and is gone.') }
+    return ($why + ': Windows could not start it. ' + $Said)
+}
+
+function Write-StartRefusal {
+    param([string]$Why, [string]$Then)
+    Fail $Why
+    Step $Then
+    Step 'Nothing we build is signed, which some security programs take as a reason to stop it. Read more under'
+    Step '"Code signing" in docs/VERIFY.md: https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md#code-signing'
+}
+
 function Resolve-SetupProgram {
     # The handover's setup program, unpacked: its full path, inside $Unpacked with no link on the way to it, and a Windows
     # program - a PE image, executable, not a DLL, of the Windows GUI subsystem, so starting it opens no console. Throws otherwise.
@@ -3032,7 +3050,15 @@ if ($null -ne $standing -and $standing -ge 0 -and -not $Force) {
     if ($null -ne $outsideCode) { $code = $outsideCode }
     else {
         $env:CODEX_AUTO_RESUME_SETUP_WILL_LOOK_AGAIN = '1'
-        try { & $python @arguments } finally { $env:CODEX_AUTO_RESUME_SETUP_WILL_LOOK_AGAIN = $null }
+        $global:LASTEXITCODE = 1
+        try { & $python @arguments }
+        catch [System.Management.Automation.CommandNotFoundException], [System.Management.Automation.ApplicationFailedException] {
+            $said = [string]$_.Exception.Message
+            Write-StartRefusal -Why (Get-StartRefusal -Program $python -Said (@($said -split "`r?`n")[0])) `
+                               -Then 'The repair did not run, so nothing was changed.'
+            exit 1
+        }
+        finally { $env:CODEX_AUTO_RESUME_SETUP_WILL_LOOK_AGAIN = $null }
         $code = $LASTEXITCODE
         if ($null -eq $code) { $code = 0 }
     }
@@ -3133,7 +3159,11 @@ try {
     # end. It is a Windows program, started through the shell, so it opens no console and holds none of this run's
     # handles. A pick needs no lock or state conversion here: a release that hands over is on this version's schema.
     if ($handover) {
-        $setupProgram = Resolve-SetupProgram -Unpacked $unpacked -Setup $handover.Setup
+        # Gone already, though the archive just verified carries it: said as a start that failed is, below.
+        $setupProgram = Join-Path $unpacked $handover.Setup.Replace('/', '\')
+        if (Test-Path -LiteralPath $setupProgram -PathType Leaf) {
+            $setupProgram = Resolve-SetupProgram -Unpacked $unpacked -Setup $handover.Setup
+        }
         $mode = 'install'
         if ($Pick) { $mode = 'another' } elseif ($Update -or $Version) { $mode = 'update' }
         $handed = @('-Handover', $mode, '-Edition', $targetEdition)
@@ -3151,8 +3181,15 @@ try {
         # otherwise run elevated from this user's TEMP folder. A program that does need more fails by itself.
         $compatLayer = $env:__COMPAT_LAYER
         $env:__COMPAT_LAYER = 'RunAsInvoker'
+        $setupRun = $null
+        $why = $null
         try { $setupRun = Start-Process -FilePath $setupProgram -ArgumentList $handed -WorkingDirectory (Split-Path -Parent $setupProgram) -PassThru }
+        catch { $why = Get-StartRefusal -Program $setupProgram -Said $_.Exception.Message }
         finally { $env:__COMPAT_LAYER = $compatLayer }
+        if ($why) {
+            Write-StartRefusal -Why $why -Then 'Nothing was installed or changed: a version that is installed is as it was and goes on.'
+            exit 1
+        }
         $started = $true
         $null = $setupRun.Handle
         $setupRun.WaitForExit()

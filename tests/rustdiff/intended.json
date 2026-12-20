@@ -12819,6 +12819,159 @@
   "summary": "With Start the 5-hour window early on, the advanced edition still starts the window when the weekly limit resets after the watcher was started again during the wait and its first usage read failed; v0.6.26 gave the wait up."
  },
  {
+  "id": "anchor-late-look",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-20, anchor-late-look: window_anchor tries a reset whose usage read fails for half an hour from the first look after a start or a sleep, however old the reset is, instead of ending it at that read, and where the PC slept past a held failure's span it looks once more instead of ending it without a look (a defect no user relies on; HANDOFF 2026-12-19 19:10 \"LEFT AS v0.6.26 HAS IT\"; the stage-1 brief of v0.6.28)"
+  },
+  "family": "diffs_advtime_anchor_left",
+  "test": "AnchorLeftDiff.test_a_first_look_after_a_start_or_a_sleep",
+  "cases": {
+   "the wait's span over": {
+    "reference": {
+     "began": 0,
+     "journal": [
+      "anchor.skip_unreadable"
+     ],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   },
+   "no next look left": {
+    "reference": {
+     "began": 0,
+     "journal": [
+      "anchor.skip_unreadable"
+     ],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   },
+   "asleep past the span of a failure": {
+    "reference": {
+     "began": 0,
+     "journal": [
+      "anchor.skip_unreadable"
+     ],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   },
+   "asleep through the weekly wait": {
+    "reference": {
+     "began": 0,
+     "journal": [
+      "anchor.skip_weekly"
+     ],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   }
+  },
+  "summary": "With Start the 5-hour window early on, the advanced edition keeps trying for half an hour when its first usage read after the PC was off or asleep for more than five hours past a reset fails, and looks once more where the PC slept past the retries; v0.6.26 gave that reset up."
+ },
+ {
+  "id": "anchor-late-look-walks",
+  "source": {"file": "AUDIT-v0628.md", "text": "2026-12-20, anchor-late-look: window_anchor tries a reset whose usage read fails for half an hour from the first look after a start or a sleep, however old the reset is, instead of ending it at that read, and where the PC slept past a held failure's span it looks once more instead of ending it without a look (a defect no user relies on; HANDOFF 2026-12-19 19:10 \"LEFT AS v0.6.26 HAS IT\"; the stage-1 brief of v0.6.28)"},
+  "family": "diffs_advtime_anchor_code",
+  "test": "AnchorCodeDiff.test_walks",
+  "cases": {
+   "anchor code 1": {
+    "reference": {"answers": [null, "errand", null, null, "errand", null, "DEFER", "none", "DEFER", "DEFER", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "session", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": [null, "errand", null, null, "errand", null, "DEFER", "none", "DEFER", "DEFER", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable"]}
+   },
+   "anchor code 36": {
+    "reference": {"answers": ["errand", null, "DEFER", "none", null, "errand", null, null, null, "errand", null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings", "session", "call:account/rateLimits/read"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]},
+    "rust": {"answers": ["errand", null, "DEFER", "none", null, "errand", null, null, null, "errand", null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings", "settings"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]}
+   },
+   "anchor code 49": {
+    "reference": {"answers": ["errand", null, "DEFER", "DEFER", null, "DEFER", "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none", null, "errand", null], "log": ["settings", "session", "call:account/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session", "call:account/read"], "journal": ["anchor.skip_unreadable", "anchor.skip_unreadable"]},
+    "rust": {"answers": ["errand", null, "DEFER", "DEFER", null, "DEFER", "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none", null, "errand", null], "log": ["settings", "session", "call:account/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session", "call:account/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": ["anchor.skip_unreadable"]}
+   },
+   "anchor code 79": {
+    "reference": {"answers": ["errand", null, "DEFER", "none", null, "DEFER", "none", null, null], "log": ["settings", "session"], "journal": []},
+    "rust": {"answers": ["errand", null, "DEFER", "none", null, "errand", null, null, null], "log": ["settings", "session", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session"], "journal": []}
+   },
+   "anchor code 108": {
+    "reference": {"answers": ["errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none", null, null, null, "errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (signed_out); trying again every 5 minutes until <time>"], "journal": []},
+    "rust": {"answers": ["errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none", null, null, null, "errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (signed_out); trying again every 5 minutes until <time>", "settings", "session", "call:account/read", "call:account/rateLimits/read"], "journal": []}
+   },
+   "anchor code 119": {
+    "reference": {"answers": [null, "errand", null, null, "DEFER", "none", null, null, "errand", null, "DEFER", "none", null, "DEFER", "none", null, "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]},
+    "rust": {"answers": [null, "errand", null, null, "DEFER", "none", null, null, "errand", null, "DEFER", "none", null, "errand", null, null, "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings", "session", "call:account/rateLimits/read"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]}
+   },
+   "anchor code 124": {
+    "reference": {"answers": ["errand", "DEFER", "none", "DEFER", "none", "DEFER", null, "errand", null, "DEFER", "none", null, "DEFER", "none", null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read"], "journal": []},
+    "rust": {"answers": ["errand", "DEFER", "none", "DEFER", "none", "DEFER", null, "errand", null, "DEFER", "none", null, "DEFER", "none", null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": []}
+   },
+   "anchor code 130": {
+    "reference": {"answers": [null, null, "errand", null, "DEFER", "none", null, "DEFER", "none", null, "errand", null, null, null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "session", "session"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": [null, null, "errand", null, "DEFER", "none", null, "DEFER", "none", null, "DEFER", "none", null, null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "session", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": []}
+   },
+   "anchor code 131": {
+    "reference": {"answers": ["errand", null, "DEFER", "none", "DEFER", "DEFER", "none", "DEFER", "none", null, null, null, null, "errand", null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session", "call:account/read", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable", "anchor.skip_unreadable"]},
+    "rust": {"answers": ["errand", null, "DEFER", "none", "DEFER", "DEFER", "none", "DEFER", "none", null, null, null, null, "errand", null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": ["anchor.skip_unreadable"]}
+   },
+   "anchor code 135": {
+    "reference": {"answers": [null, null, null, null, "errand", null, "DEFER", "none", null, null, "errand", null], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.skip_paused"]},
+    "rust": {"answers": [null, null, null, null, "errand", null, "DEFER", "none", null, null, "errand", null], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings"], "journal": ["anchor.skip_paused"]}
+   },
+   "anchor code 149": {
+    "reference": {"answers": ["errand", null, "DEFER", "none", null, null, null, null, "errand", null, null, "DEFER", "none", null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": ["errand", null, "DEFER", "none", null, null, null, null, "errand", null, null, "DEFER", "none", null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: the weekly limit is reached; looking again once it resets, at <time>"], "journal": []}
+   },
+   "anchor code 154": {
+    "reference": {"answers": [null, "errand", null, "DEFER", "none", "DEFER", null, null, null, "errand", null], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.skip_paused"]},
+    "rust": {"answers": [null, "errand", null, "DEFER", "none", "DEFER", null, null, null, "errand", null], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings"], "journal": ["anchor.skip_paused"]}
+   },
+   "anchor code 166": {
+    "reference": {"answers": [null, null, "errand", null, "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": [null, null, "errand", null, "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": []}
+   },
+   "anchor code 175": {
+    "reference": {"answers": ["errand", null, null, "DEFER", "none"], "log": ["settings", "session"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": ["errand", null, null, "DEFER", "none"], "log": ["settings", "session", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": []}
+   },
+   "anchor code 185": {
+    "reference": {"answers": ["errand", null, null, "DEFER", "none", null, "errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]},
+    "rust": {"answers": ["errand", null, null, "DEFER", "none", null, "errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]}
+   },
+   "anchor code 208": {
+    "reference": {"answers": ["errand", null, "errand", null, null, null, null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": ["errand", null, "errand", null, null, null, null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": []}
+   }
+  },
+  "summary": "With Start the 5-hour window early on, the advanced edition keeps trying for half an hour when its first usage read after the PC was off or asleep for more than five hours past a reset fails, and looks once more where the PC slept past the retries; v0.6.26 gave that reset up."
+ },
+ {
   "id": "NU6-snapshot-spent",
   "source": {
    "file": "DECISIONS.md",
@@ -869397,7 +869550,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings ko [setup]": {
@@ -869405,7 +869558,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings ja [setup]": {
@@ -869413,7 +869566,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings zh-CN [setup]": {
@@ -869421,7 +869574,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings zh-TW [setup]": {
@@ -869429,7 +869582,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings es [setup]": {
@@ -869437,7 +869590,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings de [setup]": {
@@ -869445,7 +869598,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings fr [setup]": {
@@ -869453,7 +869606,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings pt-BR [setup]": {
@@ -869461,7 +869614,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings ru [setup]": {
@@ -869469,7 +869622,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings it [setup]": {
@@ -869477,7 +869630,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings tr [setup]": {
@@ -869485,7 +869638,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings pl [setup]": {
@@ -869493,7 +869646,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings uk [setup]": {
@@ -869501,7 +869654,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings vi [setup]": {
@@ -869509,7 +869662,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings id [setup]": {
@@ -869517,7 +869670,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings ar [setup]": {
@@ -869525,7 +869678,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings he [setup]": {
@@ -869533,7 +869686,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings fa [setup]": {
@@ -869541,7 +869694,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings cs [setup]": {
@@ -869549,7 +869702,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings hu [setup]": {
@@ -869557,7 +869710,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings th [setup]": {
@@ -869565,11 +869718,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "makerword-checked-auditleft-the-strings-answer-in-every-language",
@@ -869605,11 +869758,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "setup-words-bridge-commands-no-home-and-no-state",
@@ -869625,7 +869778,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "fresh, watcher False [setup]": {
@@ -869633,7 +869786,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "fresh, watcher None [setup]": {
@@ -869641,7 +869794,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "empty, watcher True [setup]": {
@@ -869649,7 +869802,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "empty, watcher False [setup]": {
@@ -869657,7 +869810,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "empty, watcher None [setup]": {
@@ -869665,11 +869818,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "setup-words-bridge-commands-older-watchers-states",
@@ -869685,7 +869838,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "v0.6.10 under the install lock=False [setup]": {
@@ -869693,7 +869846,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "v0.6.13 under the install lock=True [setup]": {
@@ -869701,7 +869854,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "v0.6.13 under the install lock=False [setup]": {
@@ -869709,11 +869862,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "setup-words-bridge-commands-settings-files",
@@ -869729,7 +869882,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "empty [setup]": {
@@ -869737,7 +869890,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "a list [setup]": {
@@ -869745,7 +869898,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "null [setup]": {
@@ -869753,7 +869906,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "a folder [setup]": {
@@ -869761,7 +869914,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "missing [setup]": {
@@ -869769,7 +869922,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "nested 100 [setup]": {
@@ -869777,7 +869930,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "nested 100000 [setup]": {
@@ -869785,7 +869938,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "huge [setup]": {
@@ -869793,7 +869946,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "NaN [setup]": {
@@ -869801,7 +869954,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "a lone surrogate [setup]": {
@@ -869809,7 +869962,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "wrong types [setup]": {
@@ -869817,7 +869970,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "an older config_version [setup]": {
@@ -869825,7 +869978,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "a newer config_version [setup]": {
@@ -869833,7 +869986,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "unknown fields [setup]": {
@@ -869841,7 +869994,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "not UTF-8 [setup]": {
@@ -869849,7 +870002,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "a byte order mark [setup]": {
@@ -869857,11 +870010,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "setup-words-bridge-commands-states-of-other-schemas",
@@ -869877,7 +870030,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "schema 99 [setup]": {
@@ -869885,7 +870038,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "schema 0 [setup]": {
@@ -869893,7 +870046,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "schema 4 of the golden installation [setup]": {
@@ -869901,11 +870054,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "setup-words-bridge-commands-states-that-cannot-be-opened",
@@ -869921,7 +870074,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "empty file [setup]": {
@@ -869929,7 +870082,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "a header only [setup]": {
@@ -869937,11 +870090,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "setup-words-bridge-commands-the-one-shot-form",
@@ -869957,11 +870110,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "setup-words-bridge-commands-every-golden-case",
@@ -869977,7 +870130,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "strings (watcher not running) [setup]": {
@@ -869985,11 +870138,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "setup-words-bridge-commands-languages-and-environment",
@@ -870005,7 +870158,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    },
    "world {\"languages\": [\"ja\", \"en\"]} [setup]": {
@@ -870013,7 +870166,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    },
    "world {\"languages\": [\"zh-Hant-TW\"]} [setup]": {
@@ -870021,7 +870174,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    },
    "world {\"languages\": [\"pt-BR\"]} [setup]": {
@@ -870029,7 +870182,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    },
    "world {\"languages\": [\"xx-YY\"]} [setup]": {
@@ -870037,7 +870190,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    },
    "world {\"languages\": []} [setup]": {
@@ -870045,7 +870198,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    },
    "world {\"environ\": {\"CODEX_AUTO_RESUME_LANG\": \"de\"}} [setup]": {
@@ -870053,7 +870206,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    },
    "world {\"environ\": {\"CODEX_AUTO_RESUME_LANG\": \" fr \"}} [setup]": {
@@ -870061,7 +870214,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    },
    "world {\"environ\": {\"LANG\": \"ru_RU.UTF-8\"}} [setup]": {
@@ -870069,7 +870222,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    },
    "world {\"environ\": {\"LANG\": \"es_ES.UTF-8\", \"LC_ALL\": \"C\"}} [setup]": {
@@ -870077,7 +870230,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    },
    "world {\"environ\": {\"LANG\": \"ar_SA.UTF-8\"}, \"languages\": [\"he\"]} [setup]": {
@@ -870085,11 +870238,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 16
+     "setup_words": 20
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "makerword-checked-bridge-commands-languages-and-environment",
@@ -870205,7 +870358,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#78a0576fb0d6 [setup]": {
@@ -870213,7 +870366,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#1b5a3f182593 [setup]": {
@@ -870221,7 +870374,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#25dde3a33835 [setup]": {
@@ -870229,7 +870382,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#908d8b5227cf [setup]": {
@@ -870237,7 +870390,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#87f8a698b5a8 [setup]": {
@@ -870245,7 +870398,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#ff6db795aa64 [setup]": {
@@ -870253,7 +870406,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#c39126e086f7 [setup]": {
@@ -870261,7 +870414,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#e7e3a4c3442d [setup]": {
@@ -870269,7 +870422,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#1704516d4337 [setup]": {
@@ -870277,7 +870430,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#667a2d87c02d [setup]": {
@@ -870285,7 +870438,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#e57cf0807083 [setup]": {
@@ -870293,7 +870446,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#bcc683c8f678 [setup]": {
@@ -870301,7 +870454,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#491d4ddec8a8 [setup]": {
@@ -870309,7 +870462,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#de4e818697c6 [setup]": {
@@ -870317,7 +870470,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#0e8e2430b28a [setup]": {
@@ -870325,7 +870478,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#8688a0fbc361 [setup]": {
@@ -870333,7 +870486,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#894e4a0ae1bf [setup]": {
@@ -870341,7 +870494,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#33e30b3c3a89 [setup]": {
@@ -870349,7 +870502,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#6b061a70a169 [setup]": {
@@ -870357,7 +870510,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#20d839c76675 [setup]": {
@@ -870365,7 +870518,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#95ce0b37a109 [setup]": {
@@ -870373,7 +870526,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#5c6245a00a97 [setup]": {
@@ -870381,7 +870534,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#820575cb7e4d [setup]": {
@@ -870389,7 +870542,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#a909eee0ac79 [setup]": {
@@ -870397,7 +870550,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#802a0fd58485 [setup]": {
@@ -870405,7 +870558,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#8736d0ff04a9 [setup]": {
@@ -870413,7 +870566,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#d7028969f9fa [setup]": {
@@ -870421,7 +870574,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#b036b6127dfa [setup]": {
@@ -870429,7 +870582,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#c01e38164d31 [setup]": {
@@ -870437,7 +870590,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#8c79ebafe5ed [setup]": {
@@ -870445,7 +870598,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#a58c70674c0d [setup]": {
@@ -870453,7 +870606,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#af05fc84786e [setup]": {
@@ -870461,7 +870614,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#b2716c7579a6 [setup]": {
@@ -870469,7 +870622,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#302dec598ecf [setup]": {
@@ -870477,7 +870630,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#9ba2adbabd2e [setup]": {
@@ -870485,7 +870638,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#d1d1f8e09107 [setup]": {
@@ -870493,7 +870646,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#f03420b72004 [setup]": {
@@ -870501,7 +870654,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#fee2253a8713 [setup]": {
@@ -870509,7 +870662,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#4567007c8791 [setup]": {
@@ -870517,7 +870670,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#8ddb998e8cbb [setup]": {
@@ -870525,7 +870678,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#9a867a4ba893 [setup]": {
@@ -870533,7 +870686,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#a0a4cf42887a [setup]": {
@@ -870541,7 +870694,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#d416bb6b9378 [setup]": {
@@ -870549,7 +870702,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "catalogs#f3214cf00432 [setup]": {
@@ -870557,11 +870710,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "makerword-checked-leaves-words-catalogs",
@@ -870625,7 +870778,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"light\"} (world 0) [setup]": {
@@ -870633,7 +870786,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"dark\"} (world 0) [setup]": {
@@ -870641,7 +870794,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"Dark\"} (world 0) [setup]": {
@@ -870649,7 +870802,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"soft\"} (world 0) [setup]": {
@@ -870657,7 +870810,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"classic\"} (world 0) [setup]": {
@@ -870665,7 +870818,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\"} (world 0) [setup]": {
@@ -870673,7 +870826,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"still\"} (world 0) [setup]": {
@@ -870681,7 +870834,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 0) [setup]": {
@@ -870689,7 +870842,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1} (world 0) [setup]": {
@@ -870697,7 +870850,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.25} (world 0) [setup]": {
@@ -870705,7 +870858,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.5} (world 0) [setup]": {
@@ -870713,7 +870866,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 2.25} (world 0) [setup]": {
@@ -870721,7 +870874,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 3} (world 0) [setup]": {
@@ -870729,7 +870882,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": true} (world 0) [setup]": {
@@ -870737,7 +870890,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": \"2\"} (world 0) [setup]": {
@@ -870745,7 +870898,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 0.5} (world 0) [setup]": {
@@ -870753,7 +870906,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.001} (world 0) [setup]": {
@@ -870761,7 +870914,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": null} (world 0) [setup]": {
@@ -870769,7 +870922,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Segoe UI\"} (world 0) [setup]": {
@@ -870777,7 +870930,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Malgun Gothic\"} (world 0) [setup]": {
@@ -870785,7 +870938,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"  \"} (world 0) [setup]": {
@@ -870793,7 +870946,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Some Face\"} (world 0) [setup]": {
@@ -870801,7 +870954,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 0) [setup]": {
@@ -870809,7 +870962,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": null} (world 0) [setup]": {
@@ -870817,7 +870970,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"birthday\"} (world 0) [setup]": {
@@ -870825,7 +870978,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"new_year\"} (world 0) [setup]": {
@@ -870833,7 +870986,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"christmas\"} (world 0) [setup]": {
@@ -870841,7 +870994,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"seollal\"} (world 0) [setup]": {
@@ -870849,7 +871002,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"chuseok\"} (world 0) [setup]": {
@@ -870857,7 +871010,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {} (world 1) [setup]": {
@@ -870865,7 +871018,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"light\"} (world 1) [setup]": {
@@ -870873,7 +871026,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"dark\"} (world 1) [setup]": {
@@ -870881,7 +871034,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"Dark\"} (world 1) [setup]": {
@@ -870889,7 +871042,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"soft\"} (world 1) [setup]": {
@@ -870897,7 +871050,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"classic\"} (world 1) [setup]": {
@@ -870905,7 +871058,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\"} (world 1) [setup]": {
@@ -870913,7 +871066,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"still\"} (world 1) [setup]": {
@@ -870921,7 +871074,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 1) [setup]": {
@@ -870929,7 +871082,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1} (world 1) [setup]": {
@@ -870937,7 +871090,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.25} (world 1) [setup]": {
@@ -870945,7 +871098,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.5} (world 1) [setup]": {
@@ -870953,7 +871106,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 2.25} (world 1) [setup]": {
@@ -870961,7 +871114,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 3} (world 1) [setup]": {
@@ -870969,7 +871122,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": true} (world 1) [setup]": {
@@ -870977,7 +871130,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": \"2\"} (world 1) [setup]": {
@@ -870985,7 +871138,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 0.5} (world 1) [setup]": {
@@ -870993,7 +871146,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.001} (world 1) [setup]": {
@@ -871001,7 +871154,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": null} (world 1) [setup]": {
@@ -871009,7 +871162,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Segoe UI\"} (world 1) [setup]": {
@@ -871017,7 +871170,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Malgun Gothic\"} (world 1) [setup]": {
@@ -871025,7 +871178,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"  \"} (world 1) [setup]": {
@@ -871033,7 +871186,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Some Face\"} (world 1) [setup]": {
@@ -871041,7 +871194,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 1) [setup]": {
@@ -871049,7 +871202,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": null} (world 1) [setup]": {
@@ -871057,7 +871210,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"birthday\"} (world 1) [setup]": {
@@ -871065,7 +871218,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"new_year\"} (world 1) [setup]": {
@@ -871073,7 +871226,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"christmas\"} (world 1) [setup]": {
@@ -871081,7 +871234,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"seollal\"} (world 1) [setup]": {
@@ -871089,7 +871242,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"chuseok\"} (world 1) [setup]": {
@@ -871097,7 +871250,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {} (world 2) [setup]": {
@@ -871105,7 +871258,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"light\"} (world 2) [setup]": {
@@ -871113,7 +871266,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"dark\"} (world 2) [setup]": {
@@ -871121,7 +871274,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"Dark\"} (world 2) [setup]": {
@@ -871129,7 +871282,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"soft\"} (world 2) [setup]": {
@@ -871137,7 +871290,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"classic\"} (world 2) [setup]": {
@@ -871145,7 +871298,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\"} (world 2) [setup]": {
@@ -871153,7 +871306,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"still\"} (world 2) [setup]": {
@@ -871161,7 +871314,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 2) [setup]": {
@@ -871169,7 +871322,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1} (world 2) [setup]": {
@@ -871177,7 +871330,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.25} (world 2) [setup]": {
@@ -871185,7 +871338,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.5} (world 2) [setup]": {
@@ -871193,7 +871346,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 2.25} (world 2) [setup]": {
@@ -871201,7 +871354,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 3} (world 2) [setup]": {
@@ -871209,7 +871362,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": true} (world 2) [setup]": {
@@ -871217,7 +871370,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": \"2\"} (world 2) [setup]": {
@@ -871225,7 +871378,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 0.5} (world 2) [setup]": {
@@ -871233,7 +871386,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.001} (world 2) [setup]": {
@@ -871241,7 +871394,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": null} (world 2) [setup]": {
@@ -871249,7 +871402,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Segoe UI\"} (world 2) [setup]": {
@@ -871257,7 +871410,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Malgun Gothic\"} (world 2) [setup]": {
@@ -871265,7 +871418,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"  \"} (world 2) [setup]": {
@@ -871273,7 +871426,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Some Face\"} (world 2) [setup]": {
@@ -871281,7 +871434,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 2) [setup]": {
@@ -871289,7 +871442,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": null} (world 2) [setup]": {
@@ -871297,7 +871450,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"birthday\"} (world 2) [setup]": {
@@ -871305,7 +871458,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"new_year\"} (world 2) [setup]": {
@@ -871313,7 +871466,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"christmas\"} (world 2) [setup]": {
@@ -871321,7 +871474,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"seollal\"} (world 2) [setup]": {
@@ -871329,7 +871482,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"chuseok\"} (world 2) [setup]": {
@@ -871337,7 +871490,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {} (world 3) [setup]": {
@@ -871345,7 +871498,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"light\"} (world 3) [setup]": {
@@ -871353,7 +871506,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"dark\"} (world 3) [setup]": {
@@ -871361,7 +871514,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"Dark\"} (world 3) [setup]": {
@@ -871369,7 +871522,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"soft\"} (world 3) [setup]": {
@@ -871377,7 +871530,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"classic\"} (world 3) [setup]": {
@@ -871385,7 +871538,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\"} (world 3) [setup]": {
@@ -871393,7 +871546,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"still\"} (world 3) [setup]": {
@@ -871401,7 +871554,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 3) [setup]": {
@@ -871409,7 +871562,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1} (world 3) [setup]": {
@@ -871417,7 +871570,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.25} (world 3) [setup]": {
@@ -871425,7 +871578,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.5} (world 3) [setup]": {
@@ -871433,7 +871586,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 2.25} (world 3) [setup]": {
@@ -871441,7 +871594,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 3} (world 3) [setup]": {
@@ -871449,7 +871602,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": true} (world 3) [setup]": {
@@ -871457,7 +871610,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": \"2\"} (world 3) [setup]": {
@@ -871465,7 +871618,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 0.5} (world 3) [setup]": {
@@ -871473,7 +871626,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.001} (world 3) [setup]": {
@@ -871481,7 +871634,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": null} (world 3) [setup]": {
@@ -871489,7 +871642,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Segoe UI\"} (world 3) [setup]": {
@@ -871497,7 +871650,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Malgun Gothic\"} (world 3) [setup]": {
@@ -871505,7 +871658,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"  \"} (world 3) [setup]": {
@@ -871513,7 +871666,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Some Face\"} (world 3) [setup]": {
@@ -871521,7 +871674,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 3) [setup]": {
@@ -871529,7 +871682,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": null} (world 3) [setup]": {
@@ -871537,7 +871690,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"birthday\"} (world 3) [setup]": {
@@ -871545,7 +871698,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"new_year\"} (world 3) [setup]": {
@@ -871553,7 +871706,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"christmas\"} (world 3) [setup]": {
@@ -871561,7 +871714,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"seollal\"} (world 3) [setup]": {
@@ -871569,7 +871722,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"chuseok\"} (world 3) [setup]": {
@@ -871577,7 +871730,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {} (world 4) [setup]": {
@@ -871585,7 +871738,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"light\"} (world 4) [setup]": {
@@ -871593,7 +871746,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"dark\"} (world 4) [setup]": {
@@ -871601,7 +871754,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"Dark\"} (world 4) [setup]": {
@@ -871609,7 +871762,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"soft\"} (world 4) [setup]": {
@@ -871617,7 +871770,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"classic\"} (world 4) [setup]": {
@@ -871625,7 +871778,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\"} (world 4) [setup]": {
@@ -871633,7 +871786,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"still\"} (world 4) [setup]": {
@@ -871641,7 +871794,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 4) [setup]": {
@@ -871649,7 +871802,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1} (world 4) [setup]": {
@@ -871657,7 +871810,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.25} (world 4) [setup]": {
@@ -871665,7 +871818,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.5} (world 4) [setup]": {
@@ -871673,7 +871826,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 2.25} (world 4) [setup]": {
@@ -871681,7 +871834,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 3} (world 4) [setup]": {
@@ -871689,7 +871842,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": true} (world 4) [setup]": {
@@ -871697,7 +871850,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": \"2\"} (world 4) [setup]": {
@@ -871705,7 +871858,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 0.5} (world 4) [setup]": {
@@ -871713,7 +871866,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.001} (world 4) [setup]": {
@@ -871721,7 +871874,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": null} (world 4) [setup]": {
@@ -871729,7 +871882,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Segoe UI\"} (world 4) [setup]": {
@@ -871737,7 +871890,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Malgun Gothic\"} (world 4) [setup]": {
@@ -871745,7 +871898,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"  \"} (world 4) [setup]": {
@@ -871753,7 +871906,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Some Face\"} (world 4) [setup]": {
@@ -871761,7 +871914,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 4) [setup]": {
@@ -871769,7 +871922,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": null} (world 4) [setup]": {
@@ -871777,7 +871930,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"birthday\"} (world 4) [setup]": {
@@ -871785,7 +871938,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"new_year\"} (world 4) [setup]": {
@@ -871793,7 +871946,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"christmas\"} (world 4) [setup]": {
@@ -871801,7 +871954,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"seollal\"} (world 4) [setup]": {
@@ -871809,7 +871962,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"chuseok\"} (world 4) [setup]": {
@@ -871817,7 +871970,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {} (world 5) [setup]": {
@@ -871825,7 +871978,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"light\"} (world 5) [setup]": {
@@ -871833,7 +871986,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"dark\"} (world 5) [setup]": {
@@ -871841,7 +871994,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"Dark\"} (world 5) [setup]": {
@@ -871849,7 +872002,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"soft\"} (world 5) [setup]": {
@@ -871857,7 +872010,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"classic\"} (world 5) [setup]": {
@@ -871865,7 +872018,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\"} (world 5) [setup]": {
@@ -871873,7 +872026,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"still\"} (world 5) [setup]": {
@@ -871881,7 +872034,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 5) [setup]": {
@@ -871889,7 +872042,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1} (world 5) [setup]": {
@@ -871897,7 +872050,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.25} (world 5) [setup]": {
@@ -871905,7 +872058,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.5} (world 5) [setup]": {
@@ -871913,7 +872066,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 2.25} (world 5) [setup]": {
@@ -871921,7 +872074,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 3} (world 5) [setup]": {
@@ -871929,7 +872082,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": true} (world 5) [setup]": {
@@ -871937,7 +872090,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": \"2\"} (world 5) [setup]": {
@@ -871945,7 +872098,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 0.5} (world 5) [setup]": {
@@ -871953,7 +872106,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.001} (world 5) [setup]": {
@@ -871961,7 +872114,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": null} (world 5) [setup]": {
@@ -871969,7 +872122,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Segoe UI\"} (world 5) [setup]": {
@@ -871977,7 +872130,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Malgun Gothic\"} (world 5) [setup]": {
@@ -871985,7 +872138,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"  \"} (world 5) [setup]": {
@@ -871993,7 +872146,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Some Face\"} (world 5) [setup]": {
@@ -872001,7 +872154,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 5) [setup]": {
@@ -872009,7 +872162,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": null} (world 5) [setup]": {
@@ -872017,7 +872170,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"birthday\"} (world 5) [setup]": {
@@ -872025,7 +872178,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"new_year\"} (world 5) [setup]": {
@@ -872033,7 +872186,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"christmas\"} (world 5) [setup]": {
@@ -872041,7 +872194,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"seollal\"} (world 5) [setup]": {
@@ -872049,7 +872202,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"chuseok\"} (world 5) [setup]": {
@@ -872057,7 +872210,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {} (world 6) [setup]": {
@@ -872065,7 +872218,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"light\"} (world 6) [setup]": {
@@ -872073,7 +872226,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"dark\"} (world 6) [setup]": {
@@ -872081,7 +872234,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"Dark\"} (world 6) [setup]": {
@@ -872089,7 +872242,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"soft\"} (world 6) [setup]": {
@@ -872097,7 +872250,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"classic\"} (world 6) [setup]": {
@@ -872105,7 +872258,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\"} (world 6) [setup]": {
@@ -872113,7 +872266,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"still\"} (world 6) [setup]": {
@@ -872121,7 +872274,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 6) [setup]": {
@@ -872129,7 +872282,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1} (world 6) [setup]": {
@@ -872137,7 +872290,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.25} (world 6) [setup]": {
@@ -872145,7 +872298,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.5} (world 6) [setup]": {
@@ -872153,7 +872306,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 2.25} (world 6) [setup]": {
@@ -872161,7 +872314,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 3} (world 6) [setup]": {
@@ -872169,7 +872322,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": true} (world 6) [setup]": {
@@ -872177,7 +872330,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": \"2\"} (world 6) [setup]": {
@@ -872185,7 +872338,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 0.5} (world 6) [setup]": {
@@ -872193,7 +872346,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.001} (world 6) [setup]": {
@@ -872201,7 +872354,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": null} (world 6) [setup]": {
@@ -872209,7 +872362,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Segoe UI\"} (world 6) [setup]": {
@@ -872217,7 +872370,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Malgun Gothic\"} (world 6) [setup]": {
@@ -872225,7 +872378,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"  \"} (world 6) [setup]": {
@@ -872233,7 +872386,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Some Face\"} (world 6) [setup]": {
@@ -872241,7 +872394,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 6) [setup]": {
@@ -872249,7 +872402,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": null} (world 6) [setup]": {
@@ -872257,7 +872410,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"birthday\"} (world 6) [setup]": {
@@ -872265,7 +872418,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"new_year\"} (world 6) [setup]": {
@@ -872273,7 +872426,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"christmas\"} (world 6) [setup]": {
@@ -872281,7 +872434,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"seollal\"} (world 6) [setup]": {
@@ -872289,7 +872442,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"chuseok\"} (world 6) [setup]": {
@@ -872297,7 +872450,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {} (world 7) [setup]": {
@@ -872305,7 +872458,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"light\"} (world 7) [setup]": {
@@ -872313,7 +872466,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"dark\"} (world 7) [setup]": {
@@ -872321,7 +872474,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"theme\": \"Dark\"} (world 7) [setup]": {
@@ -872329,7 +872482,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"soft\"} (world 7) [setup]": {
@@ -872337,7 +872490,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"classic\"} (world 7) [setup]": {
@@ -872345,7 +872498,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\"} (world 7) [setup]": {
@@ -872353,7 +872506,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"still\"} (world 7) [setup]": {
@@ -872361,7 +872514,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 7) [setup]": {
@@ -872369,7 +872522,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1} (world 7) [setup]": {
@@ -872377,7 +872530,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.25} (world 7) [setup]": {
@@ -872385,7 +872538,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.5} (world 7) [setup]": {
@@ -872393,7 +872546,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 2.25} (world 7) [setup]": {
@@ -872401,7 +872554,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 3} (world 7) [setup]": {
@@ -872409,7 +872562,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": true} (world 7) [setup]": {
@@ -872417,7 +872570,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": \"2\"} (world 7) [setup]": {
@@ -872425,7 +872578,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 0.5} (world 7) [setup]": {
@@ -872433,7 +872586,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"text\": 1.001} (world 7) [setup]": {
@@ -872441,7 +872594,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": null} (world 7) [setup]": {
@@ -872449,7 +872602,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Segoe UI\"} (world 7) [setup]": {
@@ -872457,7 +872610,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Malgun Gothic\"} (world 7) [setup]": {
@@ -872465,7 +872618,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"  \"} (world 7) [setup]": {
@@ -872473,7 +872626,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"face\": \"Some Face\"} (world 7) [setup]": {
@@ -872481,7 +872634,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 7) [setup]": {
@@ -872489,7 +872642,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"data\": null} (world 7) [setup]": {
@@ -872497,7 +872650,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"birthday\"} (world 7) [setup]": {
@@ -872505,7 +872658,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"new_year\"} (world 7) [setup]": {
@@ -872513,7 +872666,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"christmas\"} (world 7) [setup]": {
@@ -872521,7 +872674,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"seollal\"} (world 7) [setup]": {
@@ -872529,7 +872682,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "page {\"day\": \"chuseok\"} (world 7) [setup]": {
@@ -872537,11 +872690,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "makerword-checked-mcp-pieces-and-pages",
@@ -874489,7 +874642,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 8
+     "setup_words": 10
     }
    },
    "resources/read 1 [setup]": {
@@ -874497,7 +874650,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 8
+     "setup_words": 10
     }
    },
    "resources/read 2 [setup]": {
@@ -874505,7 +874658,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 8
+     "setup_words": 10
     }
    },
    "resources/read 3 [setup]": {
@@ -874513,7 +874666,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 8
+     "setup_words": 10
     }
    },
    "resources/read 4 [setup]": {
@@ -874521,7 +874674,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 8
+     "setup_words": 10
     }
    },
    "resources/read 5 [setup]": {
@@ -874529,7 +874682,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 8
+     "setup_words": 10
     }
    },
    "resources/read 6 [setup]": {
@@ -874537,7 +874690,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 8
+     "setup_words": 10
     }
    },
    "resources/read 7 [setup]": {
@@ -874545,11 +874698,11 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 8
+     "setup_words": 10
     }
    }
   },
-  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+  "summary": "A stream that carries a whole catalog carries the installer window's words of the maintainer's decisions 6 and 7 of 2026-12-10 (installer.step.codex_wait, installer.steps.codex_wait, installer.done.plugin_left, installer.options.advanced_help_kept) and of issue #80 (installer.done.blocked, v0.6.28), which v0.6.26's catalogs do not have; the core never says them, the stream is v0.6.26's to the byte once they are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  },
  {
   "id": "makerword-checked-mcp-resource-read",
@@ -876165,7 +876318,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#72bf3a09ba32 [setup]": {
@@ -876173,7 +876326,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#4c8e6e7fc04b [setup]": {
@@ -876181,7 +876334,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#ef528e18d4f3 [setup]": {
@@ -876189,7 +876342,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#7e33edcc10aa [setup]": {
@@ -876197,7 +876350,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#51a222fd3420 [setup]": {
@@ -876205,7 +876358,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#b73285663805 [setup]": {
@@ -876213,7 +876366,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#53d5ce3adff7 [setup]": {
@@ -876221,7 +876374,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#a2c4027b1a34 [setup]": {
@@ -876229,7 +876382,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#45ed5ed0dc52 [setup]": {
@@ -876237,7 +876390,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#be863bead12f [setup]": {
@@ -876245,7 +876398,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#cddf02b79b7c [setup]": {
@@ -876253,7 +876406,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#1ffd117d7980 [setup]": {
@@ -876261,7 +876414,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#8b950631b8d3 [setup]": {
@@ -876269,7 +876422,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#ae51a441a16f [setup]": {
@@ -876277,7 +876430,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#907f0f833fbd [setup]": {
@@ -876285,7 +876438,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#86e8ddec15cd [setup]": {
@@ -876293,7 +876446,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#c7b95eb1f40b [setup]": {
@@ -876301,7 +876454,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#662e5548c410 [setup]": {
@@ -876309,7 +876462,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#9565218e767f [setup]": {
@@ -876317,7 +876470,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#1afc6df92427 [setup]": {
@@ -876325,7 +876478,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#1d72f6225fc3 [setup]": {
@@ -876333,7 +876486,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#01d58a37ae2f [setup]": {
@@ -876341,7 +876494,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#f92fa8bd1a06 [setup]": {
@@ -876349,7 +876502,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#05a1abd7e121 [setup]": {
@@ -876357,7 +876510,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#af8b9bcd0ea1 [setup]": {
@@ -876365,7 +876518,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#b316367c800b [setup]": {
@@ -876373,7 +876526,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#64c0a9026aa5 [setup]": {
@@ -876381,7 +876534,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 8
+     "setup_words": 10
     }
    },
    "tray#4bcdab027d48 [setup]": {
@@ -876389,7 +876542,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#c501fea265f2 [setup]": {
@@ -876397,7 +876550,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#07a5ea7d2c19 [setup]": {
@@ -876405,7 +876558,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#3292021da28a [setup]": {
@@ -876413,7 +876566,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#e4ce42f5950d [setup]": {
@@ -876421,7 +876574,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#ed7de7d12f84 [setup]": {
@@ -876429,7 +876582,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#9fb9688cc3ee [setup]": {
@@ -876437,7 +876590,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#84ce382c2e85 [setup]": {
@@ -876445,7 +876598,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#0683adddfcff [setup]": {
@@ -876453,7 +876606,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#e0690874eb0d [setup]": {
@@ -876461,7 +876614,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#c5bc6e476699 [setup]": {
@@ -876469,7 +876622,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#53837114108d [setup]": {
@@ -876477,7 +876630,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#b15420eedd4d [setup]": {
@@ -876485,7 +876638,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#b33557d196e3 [setup]": {
@@ -876493,7 +876646,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#83d1c9bdb379 [setup]": {
@@ -876501,7 +876654,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#74f432990212 [setup]": {
@@ -876509,7 +876662,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#25b41e4e4da1 [setup]": {
@@ -876517,7 +876670,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#992ed6882da8 [setup]": {
@@ -876525,7 +876678,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#6b05eef6a4f2 [setup]": {
@@ -876533,7 +876686,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#ae5a6ea5113a [setup]": {
@@ -876541,7 +876694,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#daf9e6d6fda5 [setup]": {
@@ -876549,7 +876702,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#0dca41c114b4 [setup]": {
@@ -876557,7 +876710,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#88f40c128528 [setup]": {
@@ -876565,7 +876718,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#bfeea07565bd [setup]": {
@@ -876573,7 +876726,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#8181198cdb4e [setup]": {
@@ -876581,7 +876734,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#81a7ad2330b7 [setup]": {
@@ -876589,7 +876742,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#a831bf9e030b [setup]": {
@@ -876597,7 +876750,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#b2467336420e [setup]": {
@@ -876605,7 +876758,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#d9e72557a754 [setup]": {
@@ -876613,7 +876766,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#73bf77daacfa [setup]": {
@@ -876621,7 +876774,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#6f3fc442a6ad [setup]": {
@@ -876629,7 +876782,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#3aab6754a36a [setup]": {
@@ -876637,7 +876790,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#afbff28cedfc [setup]": {
@@ -876645,7 +876798,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#987cc7d4ce6e [setup]": {
@@ -876653,7 +876806,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#7c241113abe5 [setup]": {
@@ -876661,7 +876814,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#e5b3408dc565 [setup]": {
@@ -876669,7 +876822,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#cf4ef2c66a74 [setup]": {
@@ -876677,7 +876830,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#029ea8d9c70f [setup]": {
@@ -876685,7 +876838,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#f7f33a2ed73e [setup]": {
@@ -876693,7 +876846,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#865fc43e3d9e [setup]": {
@@ -876701,7 +876854,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#aa9d1413655d [setup]": {
@@ -876709,7 +876862,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#5f80cf9603f8 [setup]": {
@@ -876717,7 +876870,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#178731a014be [setup]": {
@@ -876725,7 +876878,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#4932ac0ae9d0 [setup]": {
@@ -876733,7 +876886,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#888c21591eb4 [setup]": {
@@ -876741,7 +876894,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#0cea5ad964d5 [setup]": {
@@ -876749,7 +876902,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "tray#21e2eabd82cc [setup]": {
@@ -876757,7 +876910,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
@@ -877361,7 +877514,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#ff6dc29d87f7 [setup]": {
@@ -877369,7 +877522,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#73153d63da6c [setup]": {
@@ -877377,7 +877530,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#617474c0fea3 [setup]": {
@@ -877385,7 +877538,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#162328a6055e [setup]": {
@@ -877393,7 +877546,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#f4c6fd6a5b71 [setup]": {
@@ -877401,7 +877554,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#fdb0f893483e [setup]": {
@@ -877409,7 +877562,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#970dccbc7261 [setup]": {
@@ -877417,7 +877570,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#69be745d4e83 [setup]": {
@@ -877425,7 +877578,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#04a382f611fb [setup]": {
@@ -877433,7 +877586,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#431368a6fc78 [setup]": {
@@ -877441,7 +877594,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#1a1337c0a0c2 [setup]": {
@@ -877449,7 +877602,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#54d2bde9ebc1 [setup]": {
@@ -877457,7 +877610,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#657fcf5bdd1a [setup]": {
@@ -877465,7 +877618,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#9561c62b1c18 [setup]": {
@@ -877473,7 +877626,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#8ddd18433258 [setup]": {
@@ -877481,7 +877634,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#487d08213af4 [setup]": {
@@ -877489,7 +877642,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#bc19d7765c5a [setup]": {
@@ -877497,7 +877650,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#4caf596c97bc [setup]": {
@@ -877505,7 +877658,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#89608050ce8d [setup]": {
@@ -877513,7 +877666,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#b0b2304b9ac7 [setup]": {
@@ -877521,7 +877674,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#e9a64e0997a9 [setup]": {
@@ -877529,7 +877682,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#93dc5a678853 [setup]": {
@@ -877537,7 +877690,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#b1de3561cda6 [setup]": {
@@ -877545,7 +877698,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#b784ffa7e12f [setup]": {
@@ -877553,7 +877706,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#9d8981718f1f [setup]": {
@@ -877561,7 +877714,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#0af908109c80 [setup]": {
@@ -877569,7 +877722,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    },
    "popup-words#9012012f6e55 [setup]": {
@@ -877577,7 +877730,7 @@
      "setup_words": 0
     },
     "rust": {
-     "setup_words": 4
+     "setup_words": 5
     }
    }
   },
@@ -889390,5 +889543,3261 @@
    }
   },
   "summary": "A stream that carries a whole catalog carries the word of Diagnostics' Current memory row (diag.memory_now, seat memnow), which v0.6.26's catalogs do not have; the stream is v0.6.26's to the byte once it is taken out (tests/rustdiff/nu13.py MEMNOW), and each case's rust value counts what was taken out."
+ },
+ {
+  "id": "resetname-weekly-auditleft-the-strings-answer-in-every-language",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_auditleft",
+  "test": "O4WordsDiff.test_the_strings_answer_in_every_language",
+  "cases": {
+   "strings en [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings ko [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings ja [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings zh-CN [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings zh-TW [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings es [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings de [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings fr [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings pt-BR [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings ru [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings it [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings tr [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings pl [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings uk [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings vi [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings id [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings ar [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings he [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings fa [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings cs [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings hu [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings th [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-a-huge-home",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_a_huge_home",
+  "cases": {
+   "1,500 records [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-no-home-and-no-state",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_no_home_and_no_state",
+  "cases": {
+   "fresh, watcher True [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "fresh, watcher False [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "fresh, watcher None [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "empty, watcher True [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "empty, watcher False [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "empty, watcher None [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-older-watchers-states",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_older_watchers_states",
+  "cases": {
+   "v0.6.10 under the install lock=True [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "v0.6.10 under the install lock=False [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "v0.6.13 under the install lock=True [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "v0.6.13 under the install lock=False [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-settings-files",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_settings_files",
+  "cases": {
+   "nested 100000 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "garbage [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "empty [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a list [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "null [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a folder [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "missing [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "nested 100 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "huge [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "NaN [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a lone surrogate [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "wrong types [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "an older config_version [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a newer config_version [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "unknown fields [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "not UTF-8 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a byte order mark [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-states-of-other-schemas",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_states_of_other_schemas",
+  "cases": {
+   "schema 6, unmarked [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "schema 99 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "schema 0 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "schema 4 of the golden installation [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-states-that-cannot-be-opened",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_states_that_cannot_be_opened",
+  "cases": {
+   "garbage [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "empty file [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a header only [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-the-one-shot-form",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "EdgesDiff.test_the_one_shot_form",
+  "cases": {
+   "one-shot ['strings'] [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-every-golden-case",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "GoldenCasesDiff.test_every_golden_case",
+  "cases": {
+   "strings (watcher running) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings (watcher not running) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-languages-and-environment",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "WorldDiff.test_languages_and_environment",
+  "cases": {
+   "world {\"languages\": [\"ko-KR\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"languages\": [\"ja\", \"en\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"languages\": [\"zh-Hant-TW\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"languages\": [\"pt-BR\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"languages\": [\"xx-YY\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"languages\": []} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"environ\": {\"CODEX_AUTO_RESUME_LANG\": \"de\"}} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"environ\": {\"CODEX_AUTO_RESUME_LANG\": \" fr \"}} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"environ\": {\"LANG\": \"ru_RU.UTF-8\"}} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"environ\": {\"LANG\": \"es_ES.UTF-8\", \"LC_ALL\": \"C\"}} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"environ\": {\"LANG\": \"ar_SA.UTF-8\"}, \"languages\": [\"he\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-leaves-words-catalogs",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_leaves_words",
+  "test": "CatalogsDiff.test_catalogs",
+  "cases": {
+   "catalogs#77d8d0e49a69 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#78a0576fb0d6 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#1b5a3f182593 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#25dde3a33835 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#908d8b5227cf [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#87f8a698b5a8 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#ff6db795aa64 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#c39126e086f7 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#e7e3a4c3442d [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#1704516d4337 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#667a2d87c02d [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#e57cf0807083 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#bcc683c8f678 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#491d4ddec8a8 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#de4e818697c6 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#0e8e2430b28a [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#8688a0fbc361 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#894e4a0ae1bf [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#33e30b3c3a89 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#6b061a70a169 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#20d839c76675 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#95ce0b37a109 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#5c6245a00a97 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#820575cb7e4d [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#a909eee0ac79 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#802a0fd58485 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#8736d0ff04a9 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#d7028969f9fa [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#b036b6127dfa [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#c01e38164d31 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#8c79ebafe5ed [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#a58c70674c0d [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#af05fc84786e [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#b2716c7579a6 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#302dec598ecf [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#9ba2adbabd2e [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#d1d1f8e09107 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#f03420b72004 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#fee2253a8713 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#4567007c8791 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#8ddb998e8cbb [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#9a867a4ba893 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#a0a4cf42887a [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#d416bb6b9378 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#f3214cf00432 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-leaves-words-every-key-in-every-language",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_leaves_words",
+  "test": "FormatDiff.test_every_key_in_every_language",
+  "cases": {
+   "format#41c2cd5d3293 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#52b342563207 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#0554ba2216a3 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#c27c86c6cfc4 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#2f7c35e804b5 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#37bd63bce8ff [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#c1c2a73b2c5e [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#e3806f807eb7 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#58165d23d401 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#8690da88658a [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#5c9f9c99976e [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#81967c33e041 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#87060b3974d3 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#ba0ea744ec46 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#9414740fdd85 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#6ab2913ab478 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#aa2b919b8373 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#89026f0d038c [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#16a3e52be5a7 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#32b0e82ed129 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#b44e9cabcc5f [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#eb0ccb4a91cf [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-mcp-pieces-and-pages",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_mcp",
+  "test": "PanelDiff.test_pieces_and_pages",
+  "cases": {
+   "page {} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-mcp-resource-read",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_mcp",
+  "test": "PanelDiff.test_resource_read",
+  "cases": {
+   "resources/read 0 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 1 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 2 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 3 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 4 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 5 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 6 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 7 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
  }
 ]

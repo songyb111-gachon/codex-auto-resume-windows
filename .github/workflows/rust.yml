@@ -226,11 +226,14 @@ jobs:
         run: python build/rust_edition_audit.py --dist build/dist/rust --setups
       - name: Check every published bootstrap takes the archives
         run: python build/rust_legacy_bootstraps.py --dist build/dist/rust --ref v0.6.26
+      # The release job's own scan, on dev too: a detection, or a runner whose Defender cannot scan, is known before a tag.
+      - name: Scan the archives and Setup exes with Windows Defender
+        run: python build/defender_scan.py --dist build/dist/rust
       - name: The installer's proofs on scratch homes
         shell: bash
         env:
           PYTHONPATH: "src;tests"
-        run: python -m unittest test_rust_release test_rust_install
+        run: python -m unittest test_rust_release test_rust_install test_installer_blocked_program
 
   # Gate check 2 (DECISIONS.md "When the port may go to dev and main"; plans/v0627-rust/TEST-EDITS.md "Lanes"): v0.6.26's own
   # tests, unedited, with the Rust core. From v0.6.27-beta.3 these are test.yml's suite (it calls this file); one build of
