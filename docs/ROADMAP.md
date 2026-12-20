@@ -1525,7 +1525,7 @@ Bugs found during this restructuring will be fixed with regression tests.
 
 This is not intended to be the final full-system bug hunt.
 
-### v0.6.28-beta 🚧 — A steadier Dashboard, a clearer installer, and a watcher that notes its own numbers (a pre-release)
+### v0.6.28-beta ✅ — A steadier Dashboard, a clearer installer, and a watcher that notes its own numbers (a pre-release)
 
 The first beta of v0.6.28, with what v0.6.27's last measurements and its first report found, before the restructuring starts. In both
 editions: the installer says when a security program stopped or removed one of our programs
@@ -1533,6 +1533,14 @@ editions: the installer says when a security program stopped or removed one of o
 published, Diagnostics shows the watcher's current memory, the open Dashboard keeps its helper and does less when nothing has changed,
 and the watcher notes its own numbers every ten minutes. In the advanced edition *Start the 5-hour window early* looks again after a PC
 that was off or asleep.
+
+### v0.6.28-beta.2 🚧 — Setup and updates without PowerShell, and the right Codex engine paired (a pre-release)
+
+The second beta of v0.6.28. In both editions: the setup program checks the new version's core and claims its folder itself, an update
+started in the Dashboard has the Dashboard start the new version's setup program, and the shortcuts are made through Windows' own
+shortcut interface, so no PowerShell starts our programs on these roads ([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80));
+an incomplete watcher is refused before anything changes, and the watcher pairs the Codex engine that holds the conversations
+([#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81), by [@qiuyu07215](https://github.com/qiuyu07215)).
 
 ---
 
@@ -1856,8 +1864,13 @@ The final: the Rust core as the betas carry it, with the last beta's small items
 
         ↓
 
-v0.6.28-beta  🚧 In development
+v0.6.28-beta  ✅ Released
 The first beta: a steadier Dashboard, a clearer installer, and a watcher that notes its own numbers
+
+        ↓
+
+v0.6.28-beta.2  🚧 In development
+The second beta: setup and updates without PowerShell, and the right Codex engine paired
 
         ↓
 
