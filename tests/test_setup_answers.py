@@ -40,6 +40,17 @@ INSTALL_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encodi
 TABLE = json.loads((ROOT / "tests" / "data" / "start_refusals.json").read_text(encoding="utf-8"))
 POWERSHELL, NO_WINDOW = window_tests.POWERSHELL, window_tests.NO_WINDOW
 HOME, CORE = "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME", "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE"
+# The setup program's own run (review finding 2): the token it wrote beside the marker, and the variable that names it.
+TOKEN, TOKEN_FILE = "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN", ".setup-claim"
+RUN_TOKEN = "0123456789abcdef0123456789abcdef"
+
+
+def own_run(home, written: str | None = RUN_TOKEN) -> dict:
+    """The token as the setup program leaves it for install.ps1: in the home, and in the variable."""
+    if home and written is not None:
+        Path(home).mkdir(parents=True, exist_ok=True)
+        (Path(home) / TOKEN_FILE).write_text(written, encoding="utf-8")
+    return {TOKEN: RUN_TOKEN}
 WATCHER_FILES = ("CodexAutoResume.exe", "car_core.dll")
 MARKER = ".owned-by-codex-auto-resume"
 PROGRAM = r"C:\scratch\app\bin\codex-auto-resume.exe"
@@ -154,9 +165,10 @@ class AnswerTests(Proof):
         (home / MARKER).write_text("ours\n", encoding="utf-8")
         return home
 
-    def install(self, stage: Path, home, core, code: int = 0):
-        done = self.scratch.install(stage, "-Silent", **{HOME: str(home), CORE: str(core)})
+    def install(self, stage: Path, home, core, code: int = 0, written: str | None = RUN_TOKEN):
+        done = self.scratch.install(stage, "-Silent", **{HOME: str(home), CORE: str(core)}, **own_run(home, written))
         self.assertEqual(done.returncode, code, self.said(done))
+        self.assertFalse((self.scratch.home / TOKEN_FILE).exists(), "the token outlived the run")
         return done
 
     def test_an_answer_for_this_home_and_this_core_is_not_asked_again(self):
@@ -178,6 +190,18 @@ class AnswerTests(Proof):
         self.assertEqual(kept.read_text(encoding="utf-8"), "|")
         self.assertEqual(self.claims(), 0, "and it was used all the same")
 
+    def test_a_pair_without_this_runs_token_is_asked_again(self):
+        """Review finding 2: a pair a person's shell or a bootstrap inherited - every other check agreeing - is no answer
+        without the token the setup program wrote for this run: none, another, or one not beside the marker."""
+        stage = self.stage()
+        for written in (None, "fedcba9876543210fedcba9876543210", RUN_TOKEN.upper()):
+            with self.subTest(written=written):
+                self.claimed()
+                before = self.claims()
+                self.install(stage, self.scratch.home, self.payload_core(stage), written=written)
+                self.assertEqual(self.claims(), before + 1, "asked the core itself")
+                self.assert_rust_installed("standard", stage)
+
     def test_an_answer_whose_marker_is_gone_is_asked_again(self):
         stage = self.stage()
         self.install(stage, self.scratch.home, self.payload_core(stage))
@@ -194,7 +218,8 @@ class AnswerTests(Proof):
     def test_a_marker_that_is_no_plain_file_is_asked_again(self):
         stage = self.stage()
         (self.scratch.home / MARKER).mkdir(parents=True)
-        self.scratch.install(stage, "-Silent", **{HOME: str(self.scratch.home), CORE: str(self.payload_core(stage))})
+        self.scratch.install(stage, "-Silent", **{HOME: str(self.scratch.home), CORE: str(self.payload_core(stage))},
+                             **own_run(self.scratch.home))
         self.assertEqual(self.claims(), 1)
 
     def test_an_answer_for_another_home_is_asked_again(self):
@@ -359,12 +384,13 @@ class EngineTests(Proof):
         text = text.replace(stand_in, STORE + proofs.function_text(INSTALL_PS1, "Get-CodexCli") + "\n")
         script.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
 
-    def install(self, answered: bool, trusted: bool):
+    def install(self, answered: bool, trusted: bool, own: bool = True):
         more = {"CAR_STORE": str(self.store)}
         if answered:
             self.scratch.home.mkdir(parents=True, exist_ok=True)
             (self.scratch.home / MARKER).write_text("ours\n", encoding="utf-8")
             more.update({HOME: str(self.scratch.home), CORE: str(self.payload_core(self.built))})
+            more.update(own_run(self.scratch.home, RUN_TOKEN if own else None))
         if trusted:
             more["CAR_DOUBLE_ENGINE_TRUSTED"] = "1"
         return self.scratch.install(self.built, "-Silent", **more)
@@ -393,6 +419,16 @@ class EngineTests(Proof):
         self.assertIn("is not one this installer may start", done.stdout)
         self.assertNotIn("[ok] Codex plugin installed", done.stdout)
 
+    def test_an_inherited_pair_still_has_plugin_support_known_before_a_file_moves(self):
+        """Review finding 2: the pair without this run's token, over a trusted Store engine: the archive's core is asked
+        about the engine and `codex plugin --help` runs before the copy, as on every road without the setup program."""
+        done = self.install(answered=True, trusted=True, own=False)
+        self.assertEqual(done.returncode, 0, self.said(done))
+        self.assertEqual(self.asked()[0], "archive")
+        calls = self.codex_calls()
+        self.assertTrue(calls and calls[0].endswith("plugin --help"), calls)
+        self.assertLess(done.stdout.index("[ok] Found Codex"), done.stdout.index("The program files are in place"))
+
     def test_without_an_answer_the_archives_core_is_asked_first_as_before(self):
         done = self.install(answered=False, trusted=False)
         self.assertEqual(done.returncode, 1, self.said(done))
@@ -419,7 +455,7 @@ static class Asked
 }
 """
 RECORDER = setup_tests.RECORDER.replace(
-    "@echo off\r\n", "@echo off\r\n>>\"%%SETUP_TEST_RECORD%%\" echo handed=[%%%s%%][%%%s%%]\r\n" % (HOME, CORE))
+    "@echo off\r\n", "@echo off\r\n>>\"%%SETUP_TEST_RECORD%%\" echo handed=[%%%s%%][%%%s%%][%%%s%%]\r\n" % (HOME, CORE, TOKEN))
 
 
 @unittest.skipUnless(setup_tests.CSC.is_file(), "the in-box C# compiler is not available")
@@ -442,9 +478,9 @@ class SetupExeTests(unittest.TestCase):
 
     def run_setup(self, exe: Path, *arguments: str, says: str = "", code: int = 0):
         scratch = setup_tests.Scratch(self)
-        kept = {name: os.environ.get(name) for name in ("SETUP_TEST_SAYS", "SETUP_TEST_CODE", HOME, CORE,
+        kept = {name: os.environ.get(name) for name in ("SETUP_TEST_SAYS", "SETUP_TEST_CODE", HOME, CORE, TOKEN,
                                                         "CODEX_AUTO_RESUME_PLUGIN_HOME")}
-        os.environ.update({"SETUP_TEST_SAYS": says, "SETUP_TEST_CODE": str(code), HOME: "stale", CORE: "stale",
+        os.environ.update({"SETUP_TEST_SAYS": says, "SETUP_TEST_CODE": str(code), HOME: "stale", CORE: "stale", TOKEN: "stale",
                            "CODEX_AUTO_RESUME_PLUGIN_HOME": str(scratch.base / "home")})
         try:
             done = scratch.run(exe, *arguments, exit_code=0)
@@ -459,20 +495,23 @@ class SetupExeTests(unittest.TestCase):
         return done, lines
 
     def test_it_asks_first_and_hands_the_answer_to_install_cmd(self):
-        done, lines = self.run_setup(self.exe, "-SkipStartup", says="answers: home, core\r\nC:\\h\r\nC:\\c.exe\r\n")
+        done, lines = self.run_setup(self.exe, "-SkipStartup",
+                                     says="answers: home, core, token\r\nC:\\h\r\nC:\\c.exe\r\n%s\r\n" % RUN_TOKEN)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertEqual(lines, ["asked=[-Answers]", "handed=[C:\\h][C:\\c.exe]", "args=[-SkipStartup -Silent]"])
+        self.assertEqual(lines, ["asked=[-Answers]", "handed=[C:\\h][C:\\c.exe][%s]" % RUN_TOKEN, "args=[-SkipStartup -Silent]"])
 
     def test_without_an_answer_install_cmd_runs_as_before_and_nothing_stale_is_passed_on(self):
-        for says, code in (("", 0), ("something else\n", 0), ("", 101), ("answers: home, core\nC:\\h\nC:\\c.exe\n", 3)):
+        answer = "answers: home, core, token\nC:\\h\nC:\\c.exe\n%s\n" % RUN_TOKEN
+        for says, code in (("", 0), ("something else\n", 0), ("", 101), (answer, 3),
+                           ("answers: home, core\nC:\\h\nC:\\c.exe\n", 0)):
             with self.subTest(says=says, code=code):
                 done, lines = self.run_setup(self.exe, says=says, code=code)
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-                self.assertEqual(lines, ["asked=[-Answers]", "handed=[][]", "args=[-Silent]"])
+                self.assertEqual(lines, ["asked=[-Answers]", "handed=[][][]", "args=[-Silent]"])
 
     def test_an_uninstall_asks_nothing(self):
-        done, lines = self.run_setup(self.exe, "-Uninstall", says="answers: home, core\nC:\\h\nC:\\c.exe\n")
-        self.assertEqual((done.returncode, lines), (0, ["handed=[][]", "args=[-Uninstall -Silent]"]))
+        done, lines = self.run_setup(self.exe, "-Uninstall", says="answers: home, core, token\nC:\\h\nC:\\c.exe\n%s\n" % RUN_TOKEN)
+        self.assertEqual((done.returncode, lines), (0, ["handed=[][][]", "args=[-Uninstall -Silent]"]))
 
     def test_a_new_core_that_did_not_start_stops_it_before_install_cmd(self):
         said = ["  [x]  " + TABLE["not_started"]["225"], TABLE["nothing_installed"]] + TABLE["more"]

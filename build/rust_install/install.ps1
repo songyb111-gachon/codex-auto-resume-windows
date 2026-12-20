@@ -392,8 +392,10 @@ $env:CODEX_AUTO_RESUME_PROGRESS_LINES = $null
 # believed only where Get-SetupClaim agrees, below the lock.
 $script:SetupClaimedHome = $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME
 $script:SetupClaimedCore = $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE
+$script:SetupClaimedToken = $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN
 $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME = $null
 $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE = $null
+$env:CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN = $null
 $script:SetupClaim = $null
 $script:EngineUnproven = $false
 
@@ -550,12 +552,24 @@ function Get-SetupClaim {
         The installation root the setup program had the new core claim before it started this script, or $null, and then
         this script asks the core itself, as it does on every other way in (an older bootstrap, Install.cmd by itself).
 
-        Nothing is believed for being in a variable. The core that answered must be this archive's own, the root the one
-        this run installs into, and the root's marker - which claim-home writes, and which is what makes a root ours -
-        must be there now, under this run's own lock: a plain file in a plain folder, no link at either. Only then is
-        there nothing left to ask: the core would answer "owned" for that marker (config.Paths.owns).
+        Nothing is believed for being in a variable. It must be the setup program's own run: the token it wrote beside the
+        marker (.setup-claim) must be the one it handed on - and that file is read once and taken away here whatever it
+        says, so a pair a person's shell or a bootstrap inherited is never an answer, and that run asks the core, Codex and
+        the engine before a file moves, as every run without the setup program does. The core that answered must be this
+        archive's own, the root the one this run installs into, and the root's marker - which claim-home writes, and which
+        is what makes a root ours - must be there now, under this run's own lock: a plain file in a plain folder, no link
+        at either. Only then is there nothing left to ask: the core would answer "owned" for that marker
+        (config.Paths.owns), and setup-answers asked whether Codex takes plugins before it claimed.
     #>
-    param([string]$ClaimedHome, [string]$ClaimedCore, [string]$OwnHome, [string]$OwnCore)
+    param([string]$ClaimedHome, [string]$ClaimedCore, [string]$ClaimedToken, [string]$OwnHome, [string]$OwnCore)
+    $written = $null
+    $tokenFile = Join-Path $OwnHome '.setup-claim'
+    $token = Get-Item -LiteralPath $tokenFile -Force -ErrorAction SilentlyContinue
+    if ($token -and -not $token.PSIsContainer -and -not ($token.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        try { $written = [IO.File]::ReadAllText($tokenFile) } catch { $written = $null }
+        Remove-Item -LiteralPath $tokenFile -Force -ErrorAction SilentlyContinue
+    }
+    if ($ClaimedToken -cnotmatch '^[0-9a-f]{32}\z' -or $written -cne $ClaimedToken) { return $null }
     if ([string]::IsNullOrWhiteSpace($ClaimedHome) -or [string]::IsNullOrWhiteSpace($ClaimedCore)) { return $null }
     $answered = Resolve-Canonical $ClaimedCore
     if (-not $answered -or $answered -ne (Resolve-Canonical $OwnCore)) { return $null }
@@ -2584,7 +2598,7 @@ $edition = Get-Edition -Src (Join-Path $Payload 'app\src')
 Write-Host ('edition: ' + $edition)
 
 $script:SetupClaim = Get-SetupClaim -ClaimedHome $script:SetupClaimedHome -ClaimedCore $script:SetupClaimedCore `
-                                    -OwnHome $InstallHome -OwnCore $PayloadCore
+                                    -ClaimedToken $script:SetupClaimedToken -OwnHome $InstallHome -OwnCore $PayloadCore
 $codex = Get-CodexCli
 if ($null -eq $codex) {
     Fail 'The ChatGPT/Codex desktop app was not found.'

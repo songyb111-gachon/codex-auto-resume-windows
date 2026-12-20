@@ -7,7 +7,9 @@
 //! looks for it, and then `claim-home`, so the rule stays in one place, and a core that a security program stops is found
 //! out here, before a file of the installation has moved. A block ends the run with the sentence install.ps1 says
 //! ([`start_refusal`], [`no_answer`]). An answer goes on in two variables ([`CLAIMED_HOME`], [`CLAIMED_CORE`]), which
-//! install.ps1 believes only where its own look agrees (Get-SetupClaim). Everything else - no Codex, a Codex without
+//! install.ps1 believes only where its own look agrees (Get-SetupClaim) and only for this program's own run: a third,
+//! [`CLAIMED_TOKEN`], must be what this program wrote beside the home's marker ([`TOKEN_FILE`]), which install.ps1 takes
+//! away whatever it finds - so a pair a person's shell or a bootstrap inherited is never an answer. Everything else - no Codex, a Codex without
 //! plugins, a home that is not ours, an answer that is not one - hands nothing on, and install.ps1 asks and refuses at its
 //! own places and in its own words, as it does for every run without this program: no refusal has moved.
 //!
@@ -28,24 +30,34 @@ use crate::setup::{EXIT_OK, PLUGIN_NAME};
 pub const CLAIMED_HOME: &str = "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME";
 /// The program that said so, by its full path: the archive's own core, which has started and answered on this PC.
 pub const CLAIMED_CORE: &str = "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE";
+/// This run's token: 32 random hexadecimal digits, also written to [`TOKEN_FILE`] in the home (review finding 2).
+pub const CLAIMED_TOKEN: &str = "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN";
+/// Beside the home's marker; install.ps1 reads it once and removes it, whatever the variables say.
+pub const TOKEN_FILE: &str = ".setup-claim";
 /// The switch with which the one-file Setup asks this program the same questions before it runs Install.cmd: the answer
-/// comes as three lines on standard output ([`ANSWERED`], the home, the core), and nothing is installed.
+/// comes as four lines on standard output ([`ANSWERED`], the home, the core, the token), and nothing is installed.
 pub const ANSWERS_SWITCH: &str = "-Answers";
-pub const ANSWERED: &str = "answers: home, core";
+pub const ANSWERED: &str = "answers: home, core, token";
 /// How long the core may take to answer, the minute it gives `codex plugin --help` within it. Past it nothing is handed
 /// on, and install.ps1 asks as it always did.
 const ANSWER_LIMIT: Duration = Duration::from_secs(180);
 
 /// Whether `name` is one of the two variables an answer goes on in: never passed on from outside.
 pub fn is_answer(name: &str) -> bool {
-    name.eq_ignore_ascii_case(CLAIMED_HOME) || name.eq_ignore_ascii_case(CLAIMED_CORE)
+    [CLAIMED_HOME, CLAIMED_CORE, CLAIMED_TOKEN]
+        .iter()
+        .any(|each| name.eq_ignore_ascii_case(each))
 }
 
 /// What [`ask`] found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answers {
-    /// The new core ran and the home is ours: the two variables' values.
-    Claimed { home: String, core: String },
+    /// The new core ran and the home is ours: the three variables' values.
+    Claimed {
+        home: String,
+        core: String,
+        token: String,
+    },
     /// Nothing to hand on: install.ps1 asks for itself.
     Unasked,
     /// The new core did not run: these lines, and the run ends with nothing changed.
@@ -56,9 +68,10 @@ impl Answers {
     /// The variables for install.ps1, or the lines that end the run.
     pub fn handed(self) -> Result<Vec<(OsString, OsString)>, Vec<String>> {
         match self {
-            Answers::Claimed { home, core } => Ok(vec![
+            Answers::Claimed { home, core, token } => Ok(vec![
                 (CLAIMED_HOME.into(), home.into()),
                 (CLAIMED_CORE.into(), core.into()),
+                (CLAIMED_TOKEN.into(), token.into()),
             ]),
             Answers::Unasked => Ok(Vec::new()),
             Answers::Blocked(lines) => Err(lines),
@@ -114,10 +127,20 @@ fn claim(root: &Path, core: &str, installed: bool) -> Answers {
         return Answers::Blocked(refusal(&no_answer(core, code), installed));
     }
     match lines[..] {
-        ["owned" | "claimed", home] if code == EXIT_OK && !home.is_empty() => Answers::Claimed {
-            home: home.to_owned(),
-            core: core.to_owned(),
-        },
+        ["owned" | "claimed", home] if code == EXIT_OK && !home.is_empty() => {
+            // The token beside the marker: where it cannot be written, there is no answer, and install.ps1 asks itself.
+            let Ok(token) = car_platform::random::token_hex(16) else {
+                return Answers::Unasked;
+            };
+            if std::fs::write(Path::new(home).join(TOKEN_FILE), &token).is_err() {
+                return Answers::Unasked;
+            }
+            Answers::Claimed {
+                home: home.to_owned(),
+                core: core.to_owned(),
+                token,
+            }
+        }
         // No Codex, not ours, or words this program does not know: install.ps1 asks, and refuses where it always did.
         _ => Answers::Unasked,
     }
@@ -143,11 +166,13 @@ fn run_tree(spawn: &Spawn, limit: Duration) -> Result<Option<std::process::Outpu
 }
 
 /// `codex-auto-resume-setup.exe -Answers`: the answer for the one-file Setup, on standard output. Its code: 0, with
-/// three lines where there is an answer and none where there is not; [`crate::FAILED`] with the sentence where the new core
+/// four lines where there is an answer and none where there is not; [`crate::FAILED`] with the sentence where the new core
 /// did not run.
 pub fn say_answers(root: &Path, home: Option<&Path>) -> i32 {
     let (lines, code) = match ask(root, home) {
-        Answers::Claimed { home, core } => (vec![ANSWERED.to_owned(), home, core], EXIT_OK),
+        Answers::Claimed { home, core, token } => {
+            (vec![ANSWERED.to_owned(), home, core, token], EXIT_OK)
+        }
         Answers::Unasked => (Vec::new(), EXIT_OK),
         Answers::Blocked(lines) => (lines, crate::FAILED),
     };
@@ -370,12 +395,17 @@ mod tests {
         let claimed = Answers::Claimed {
             home: r"C:\scratch\home".into(),
             core: r"C:\scratch\core.exe".into(),
+            token: "0123456789abcdef0123456789abcdef".into(),
         };
         assert_eq!(
             claimed.handed(),
             Ok(vec![
                 (CLAIMED_HOME.into(), r"C:\scratch\home".into()),
                 (CLAIMED_CORE.into(), r"C:\scratch\core.exe".into()),
+                (
+                    CLAIMED_TOKEN.into(),
+                    "0123456789abcdef0123456789abcdef".into()
+                ),
             ])
         );
         assert_eq!(Answers::Unasked.handed(), Ok(Vec::new()));
@@ -384,6 +414,7 @@ mod tests {
             Err(vec!["why".to_owned()])
         );
         assert!(is_answer("codex_auto_resume_setup_claimed_HOME") && is_answer(CLAIMED_CORE));
+        assert!(is_answer("Codex_Auto_Resume_Setup_Claimed_Token"));
         assert!(!is_answer(crate::PROGRESS_LINES));
     }
 }

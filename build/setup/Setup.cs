@@ -375,12 +375,14 @@ namespace CodexAutoResumeSetup
 
         // install.ps1's own code for an installation that stopped, which is what a block before it starts is.
         const int Refused = 1;
-        // The setup program's question (car-bin's module answers): its switch, the first of the three lines of an answer, and the
-        // two variables the other two go on in, which install.ps1 believes only where its own look agrees.
+        // The setup program's question (car-bin's module answers): its switch, the first of the four lines of an answer, and the
+        // three variables the other three go on in, which install.ps1 believes only where its own look agrees and the token is
+        // the one the setup program wrote beside the marker.
         const string AnswersSwitch = "-Answers";
-        const string Answered = "answers: home, core";
+        const string Answered = "answers: home, core, token";
         const string ClaimedHome = "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME";
         const string ClaimedCore = "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE";
+        const string ClaimedToken = "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN";
         // Past what the setup program itself gives the new core (180 seconds).
         const int AnswerMilliseconds = 240000;
 
@@ -392,6 +394,7 @@ namespace CodexAutoResumeSetup
         {
             environment.Remove(ClaimedHome);
             environment.Remove(ClaimedCore);
+            environment.Remove(ClaimedToken);
             string program = Path.Combine(folder, "payload\\app\\bin\\codex-auto-resume-setup.exe");
             if (CodexAutoResume.InstallerFlow.Has(arguments, "-Uninstall") || !File.Exists(program))
             {
@@ -422,10 +425,11 @@ namespace CodexAutoResumeSetup
                         }
                     }
                     string[] lines = run.StandardOutput.ReadToEnd().Replace("\r", "").TrimEnd('\n').Split('\n');
-                    if (run.ExitCode == 0 && lines.Length == 3 && lines[0] == Answered)
+                    if (run.ExitCode == 0 && lines.Length == 4 && lines[0] == Answered)
                     {
                         environment[ClaimedHome] = lines[1];
                         environment[ClaimedCore] = lines[2];
+                        environment[ClaimedToken] = lines[3];
                     }
                     return run.ExitCode != 0 && CodexAutoResume.InstallerFlow.BlockedFile(lines[0].Trim()) != null ? lines : null;
                 }

@@ -8,7 +8,7 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-use car_bin::answers::{ANSWERED, CLAIMED_CORE, CLAIMED_HOME};
+use car_bin::answers::{ANSWERED, CLAIMED_CORE, CLAIMED_HOME, CLAIMED_TOKEN, TOKEN_FILE};
 
 const NO_WINDOW: u32 = 0x0800_0000;
 const SETUP: &str = env!("CARGO_BIN_EXE_codex-auto-resume-setup");
@@ -34,7 +34,7 @@ static class Codex
 "#;
 
 /// install.ps1, for this test: what it was handed, or `-` where a variable was not set.
-const INSTALLER: &str = r#"$said = foreach ($name in 'CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME', 'CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE') {
+const INSTALLER: &str = r#"$said = foreach ($name in 'CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME', 'CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE', 'CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN') {
     $value = [Environment]::GetEnvironmentVariable($name)
     if ($null -eq $value) { '-' } else { $value }
 }
@@ -124,6 +124,7 @@ impl Scratch {
             .env("CAR_NO_REAL_LAUNCH", self.0.join("refused.txt"))
             .env_remove(CLAIMED_HOME)
             .env_remove(CLAIMED_CORE)
+            .env_remove(CLAIMED_TOKEN)
             .stdin(Stdio::null())
             .creation_flags(NO_WINDOW);
         for guard in ["ENGINE", "POWER", "PROCESSES", "SECRETS", "NETWORK"] {
@@ -187,16 +188,27 @@ fn same(said: &str, path: &Path) -> bool {
     plain(Path::new(said)) == plain(path)
 }
 
-/// The new core starts once, from the setup program, and its answer is said in three lines.
+/// The new core starts once, from the setup program, and its answer is said in four lines: the last this run's token,
+/// written beside the home's marker for install.ps1 to take (review finding 2).
 #[test]
-fn the_core_claims_the_home_and_the_answer_is_three_lines() {
+fn the_core_claims_the_home_and_the_answer_is_four_lines() {
     let scratch = Scratch::new("claimed", Some(0));
     let done = scratch.run(&["-Answers"], &[]);
     let said = lines(&done);
-    assert_eq!((done.status.code(), said.len()), (Some(0), 3), "{said:?}");
+    assert_eq!((done.status.code(), said.len()), (Some(0), 4), "{said:?}");
     assert_eq!(said[0], ANSWERED);
     assert!(same(&said[1], &scratch.home()), "{said:?}");
     assert!(same(&said[2], &scratch.core()), "{said:?}");
+    assert!(
+        said[3].len() == 32
+            && said[3]
+                .bytes()
+                .all(|each| each.is_ascii_hexdigit() && !each.is_ascii_uppercase()),
+        "{said:?}"
+    );
+    let written = std::fs::read_to_string(scratch.home().join(TOKEN_FILE))
+        .expect("the token beside the marker");
+    assert_eq!(written, said[3]);
     assert!(
         scratch.home().join(MARKER).is_file(),
         "claimed by the core itself"
@@ -209,6 +221,8 @@ fn the_core_claims_the_home_and_the_answer_is_three_lines() {
             && asked.trim_end().ends_with(" plugin --help|true"),
         "{asked}"
     );
+    let again = lines(&scratch.run(&["-Answers"], &[]));
+    assert_ne!(again[3], said[3], "a token of each run's own");
 }
 
 /// install.ps1 is handed the core's answer, and never what was in the environment before.
@@ -218,17 +232,24 @@ fn the_installer_is_handed_the_cores_answer_and_no_other() {
     let stale = [
         (CLAIMED_HOME, r"C:\elsewhere"),
         (CLAIMED_CORE, r"C:\other.exe"),
+        (CLAIMED_TOKEN, "0123456789abcdef0123456789abcdef"),
     ];
     let done = scratch.run(&["-Handover", "update", "-Silent"], &stale);
     assert_eq!(done.status.code(), Some(0), "{}", scratch.log());
     let handed = scratch.handed().expect("the installer ran");
     assert!(same(&handed[0], &scratch.home()), "{handed:?}");
     assert!(same(&handed[1], &scratch.core()), "{handed:?}");
+    let written = std::fs::read_to_string(scratch.home().join(TOKEN_FILE))
+        .expect("the token beside the marker");
+    assert_eq!(handed[2], written, "{handed:?}");
 
     let scratch = Scratch::new("stale", None);
     let done = scratch.run(&["-Handover", "update", "-Silent"], &stale);
     assert_eq!(done.status.code(), Some(0), "{}", scratch.log());
-    assert_eq!(scratch.handed(), Some(vec!["-".into(), "-".into()]));
+    assert_eq!(
+        scratch.handed(),
+        Some(vec!["-".into(), "-".into(), "-".into()])
+    );
 }
 
 /// Without a Codex, or with one that takes no plugins, nothing is claimed: install.ps1 refuses before it asks for that,
