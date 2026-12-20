@@ -300,6 +300,16 @@ namespace CodexAutoResume
             Form.RepeatPump();
             FiveSeconds();
             base.Settle();
+            // The caches that let everything go at a size of their own (repeatwindow.py BOUNDED) are let go here: what they
+            // filled with meanwhile is no growth, and would be read as one, or hide one.
+            Emptied(typeof(WrapLabel), "remembered");
+            Emptied(typeof(Soft), "measured");
+            Emptied(typeof(Soft), "wrapped");
+        }
+
+        private static void Emptied(Type type, string name)
+        {
+            ((System.Collections.IDictionary)type.GetField(name, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null)).Clear();
         }
     }
 }
