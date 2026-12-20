@@ -110,7 +110,7 @@
       "passed": true,
       "worst": 0
     },
-    "window": "d56e1229714461c1f1bb080542788a4ffdaaff4e00d60fc47e9d9c0e3498a7c2"
+    "window": "9edfa04a53690d8123c706d40bfd6746703e8c257a18bb1cddf69c12173d7162"
   },
   "images": {
     "assets/logo-motion-dark.png": {
@@ -164,61 +164,61 @@
       "size": "776x578"
     },
     "docs/images/readme-motion-ko.png": {
-      "bytes": 9509546,
+      "bytes": 9511889,
       "frames": 1908,
       "ms": 47597,
       "scenes": {
-        "S0": 257568,
-        "S1": 268389,
+        "S0": 257617,
+        "S1": 268447,
         "S10": 142676,
         "S11": 622614,
-        "S12": 443878,
-        "S12b": 1033658,
-        "S13": 68157,
+        "S12": 443972,
+        "S12b": 1034130,
+        "S13": 68175,
         "S14": 31299,
-        "S15": 307303,
+        "S15": 307323,
         "S15b": 537754,
         "S16": 61661,
         "S1m": 672991,
-        "S2a": 396910,
-        "S2b": 879728,
-        "S2c": 1627677,
-        "S5": 222467,
-        "S6": 211726,
-        "S7": 247579,
-        "S8": 205643,
-        "S9": 1269765
+        "S2a": 396969,
+        "S2b": 879894,
+        "S2c": 1628156,
+        "S5": 222518,
+        "S6": 211777,
+        "S7": 247959,
+        "S8": 205696,
+        "S9": 1270158
       },
-      "sha256": "c1716741640da5649249c3277ab47bda72635941d92da5be52f2e09d816e0979",
+      "sha256": "9876e5e0116fb22745e91e71316c92b01ac87765f4ac8cd81d6494f03ca060c7",
       "size": "1500x927"
     },
     "docs/images/readme-motion.png": {
-      "bytes": 9686662,
+      "bytes": 9687765,
       "frames": 1913,
       "ms": 47817,
       "scenes": {
-        "S0": 272726,
-        "S1": 291489,
+        "S0": 272749,
+        "S1": 291511,
         "S10": 155385,
         "S11": 629266,
-        "S12": 482311,
-        "S12b": 993939,
-        "S13": 67375,
+        "S12": 482368,
+        "S12b": 994090,
+        "S13": 67425,
         "S14": 32796,
-        "S15": 309326,
+        "S15": 309386,
         "S15b": 512519,
         "S16": 58688,
         "S1m": 713570,
-        "S2a": 393760,
-        "S2b": 901913,
-        "S2c": 1660807,
-        "S5": 241888,
-        "S6": 235508,
-        "S7": 284762,
-        "S8": 227228,
-        "S9": 1221303
+        "S2a": 393781,
+        "S2b": 901930,
+        "S2c": 1661026,
+        "S5": 241913,
+        "S6": 235531,
+        "S7": 285005,
+        "S8": 227249,
+        "S9": 1221474
       },
-      "sha256": "33cb9ed7ad68639828e147f025bc2838e4dac4fb031051f07bcce4e573fe45d0",
+      "sha256": "43c398a1fc5b02a624ac20acba85221e7b95d97ab49ff90c77bbe4d217a9ca64",
       "size": "1500x927"
     },
     "docs/images/tray-popup-motion-ko.png": {
@@ -259,13 +259,13 @@
     }
   },
   "inputs": {
-    "<motion:card-en>": "614049d5d543f42963fa1480ed6767d8813fe9db4fe0349a15dd0b6643c7a464",
-    "<motion:card-ko>": "1d1b97f9ec90fd1b39be9edd20cba03811b213f6ac46b7eee1499e1f0a84c416",
+    "<motion:card-en>": "fa2362bc89ce050f01737d4746e74acc6d2247d4d9d9aa381c72f8b2399c0152",
+    "<motion:card-ko>": "5c8e9cfb5aef2c7525ef373c78fba165504bbb4097f25a73d352cfdbf796e954",
     "<motion:logo-dark>": "73b58c2fc727180a069201c63d248f67a4e07832a224e1462de7462db9517376",
     "<motion:logo-light>": "038c028702f5f4f9ed0937721a8213d022d050967ce58bac0c81df0c20a669e4",
-    "<motion:popup-en>": "fbca39c523d9aad32dcb4d5166b9c1fcba75310e42777da2a9786b8f3f7ecd1d",
-    "<motion:popup-ko>": "3058dae08ff6b918ffa4e22f149fb31ff0375dd29e19256fdc9a51fcc2657abc",
-    "<motion:readme-en>": "54a37948cb78747b91573b1e26bcd198ada7b6562e20085501b5692b25d40dd2",
-    "<motion:readme-ko>": "983f030212bd2b8c5404841d4631b1db2e454ff769b2013bf590b6359f9b072a"
+    "<motion:popup-en>": "102104c7d73e22c2477a07511d2e6c1819c9d45f077bde947912e53beede2d7d",
+    "<motion:popup-ko>": "f380769b36df38d4a2d93b0c063b4df7ca7e1b385b9d4fdaef176c406ce75119",
+    "<motion:readme-en>": "ac8f49710650214faec4f651f81246a36c4cee7dc4454d86a398c1957223e520",
+    "<motion:readme-ko>": "b9f9c73e735c4e5a1e89685e0810e4c558cbc7e642072b0daec2af2fc67e11ef"
   }
 }
