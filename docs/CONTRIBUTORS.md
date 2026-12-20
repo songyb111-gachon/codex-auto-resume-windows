@@ -106,6 +106,8 @@ Everyone below is a person outside the project who helped it, in the order they 
   whole addresses on *Switch the Codex account* too ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
 - [@wwwcome2026](https://github.com/wwwcome2026) reported that a Codex app Windows had moved to another drive was never recognized,
   traced it to the exact path checks and proposed a fix ([#75](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/75)).
+- [@qiuyu07215](https://github.com/qiuyu07215) found that the installer does not notice when the watcher's own program is missing, and sent changes for that and for
+  telling the Codex app's two engine processes apart ([#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81)).
 
 ## A note on the AI contributors
 
