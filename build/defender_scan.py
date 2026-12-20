@@ -130,8 +130,11 @@ def detections(said: str) -> list:
 
 
 def scan(scanner: list, path: Path) -> None:
-    """`path` (a file or a folder) scanned; a ScanFailed unless the scanner said it found no threats in it."""
-    code, said = run(scanner + ["-Scan", "-ScanType", "3", "-File", str(path), "-DisableRemediation"], SCAN_SECONDS)
+    """`path` (a file or a folder) scanned; a ScanFailed unless the scanner said it found no threats in it.
+
+    The scanner is always handed the full path: the Defender service does the scan, and its working directory is not ours,
+    so a relative path ends in 0x80508023 and exit code 2 (dev run 50645020388)."""
+    code, said = run(scanner + ["-Scan", "-ScanType", "3", "-File", os.path.abspath(path), "-DisableRemediation"], SCAN_SECONDS)
     found = detections(said)
     if found:
         raise ScanFailed("Windows Defender names a file of this release:\n"
