@@ -20,8 +20,8 @@ use crate::system::{PolicyOs, System, object};
 
 mod desktop;
 mod reported;
-pub use desktop::desktop_pair;
 pub(crate) use desktop::paths_for_home;
+pub use desktop::{bind_desktop, desktop_pair};
 pub use reported::reported_apps;
 
 /// The two program files the inventory lists: the Codex app's (ChatGPT.exe) and every Codex engine's (codex.exe).
@@ -659,15 +659,14 @@ pub fn under_app(system: &dyn System, rows: &[Value], row: &Value, main: &Value)
             return Ok(false);
         }
         seen.push(at.clone());
-        let entry = find(&listed, &at);
+        let up = find(&listed, &at).copied().flatten();
         if pyval::eq(&at, main) {
-            return Ok(match entry {
-                None => true,        // Caller supplied a main id outside the list.
-                Some(None) => false, // Duplicate pid in the list.
-                Some(Some(up)) => started(up, child, true),
+            return Ok(match up {
+                None => true,
+                Some(up) => started(up, child, true),
             });
         }
-        let Some(Some(up)) = entry.copied() else {
+        let Some(up) = up else {
             return Ok(false);
         };
         if matches!(main, Value::Null) || !app_process(system, up) || !started(up, child, false) {

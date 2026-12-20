@@ -459,19 +459,13 @@ impl Backend {
         self.rows = Some(rows.clone());
         let system = self.system.as_ref();
         let exe = self.codex_exe.as_str();
-        let home = Some(self.codex_home.as_str());
+        let home = self.codex_home.as_str();
         let running = pairing::app_running(system, &rows)?;
         self.app_look = Some(if running { "unmatched" } else { "closed" });
         self.app_looked_at = Some(system.monotonic());
         let mut seen = Map::new();
-        let paired = pairing::desktop_pair(
-            system,
-            &rows,
-            exe,
-            home,
-            self.require_holder,
-            Some(&mut seen),
-        );
+        let paired =
+            pairing::bind_desktop(system, &rows, exe, home, self.require_holder, &mut seen);
         let snapshot = layout::snapshot(system, Some(&rows), Some(exe), Some(&seen));
         self.layout = Some(Arc::new(snapshot));
         match paired {
@@ -483,7 +477,7 @@ impl Backend {
             }
             Err(Error::Adapter(code)) => {
                 self.served_elsewhere =
-                    pairing::engines_instead_for_home(system, &rows, exe, home)?;
+                    pairing::engines_instead_for_home(system, &rows, exe, Some(home))?;
                 if self.named_engine
                     && self.app_look == Some("unmatched")
                     && self

@@ -6,7 +6,7 @@
 //! v0.6.12 paired with the one Restart Manager names as the holder of the home's newest state/queue database, and failed
 //! closed (`desktop_server_missing_or_ambiguous`, waited as `app_server_unmatched`) where none can be told apart.
 //!
-//! The same layouts on car-codex's `desktop_pair`, with a stand-in process list, holders and identities and a scratch
+//! The same layouts on car-codex's `bind_desktop`, with a stand-in process list, holders and identities and a scratch
 //! Codex home: never this PC's processes. One test, its cases in turn: the pairing's module state is one per process.
 
 #[path = "support/desktop.rs"]
@@ -31,7 +31,7 @@ fn pair_rows(
     engine: &str,
 ) -> std::result::Result<(i64, Map), String> {
     let mut seen = Map::new();
-    match pairing::desktop_pair(stand, rows, engine, Some(home), false, Some(&mut seen)) {
+    match pairing::bind_desktop(stand, rows, engine, home, false, &mut seen) {
         Ok(Value::Object(paired)) => match paired.get("server") {
             Some(Value::Object(server)) => match server.get("pid") {
                 Some(Value::Int(pid)) => Ok((pid.as_i64().unwrap(), seen)),
@@ -159,10 +159,35 @@ fn chatgpt_1215(home: &str) {
     assert_eq!(matched(&foreign, &[20]), ambiguous);
     // During restart, only the direct exec-server may be visible. No evidence of a server yet.
     assert_eq!(matched(&layout[..3], &[]), ambiguous);
+    // An unscoped inventory query can describe that process. It cannot certify it for a home.
+    let last = Stand::new(layout[..3].to_vec(), &[]);
+    let mut facts = Map::new();
+    pairing::desktop_pair(&last, &last.rows, &bundled, None, false, Some(&mut facts))
+        .expect("the diagnostic query still sees the sole engine");
+    assert_eq!(facts.get("server_holds"), Some(&Value::Bool(false)));
+    assert!(pairing::desktop_pair(&last, &last.rows, &bundled, None, true, None).is_err());
+    assert!(pairing::desktop_pair(&last, &last.rows, &bundled, Some(home), false, None).is_err());
     let mut alone = layout.clone();
     alone.remove(2);
     assert_eq!(matched(&alone, &[20]), Ok(20));
+    // The same process can be listed for each file. Two candidates still require unique proof.
+    assert_eq!(matched(&alone, &[20, 20]), Ok(20));
+    assert_eq!(matched(&layout, &[20, 20]), ambiguous);
     assert_eq!(matched(&alone, &[]), ambiguous);
+    let mut conflict = alone.clone();
+    conflict.push(row(20, 1, r"C:\unrelated\worker.exe", 150, false));
+    assert_eq!(matched(&conflict, &[20]), ambiguous);
+    // The non-package fallback still has to match the cached creation time before use.
+    let old = vec![row(10, 1, &app, 100, true), row(20, 10, ENGINE, 130, false)];
+    let mut reused = old.clone();
+    reused[1] = row(20, 10, ENGINE, 131, false);
+    let stale = Stand::new(reused, &[]);
+    let mut seen = Map::new();
+    assert!(matches!(
+        pairing::bind_desktop(&stale, &old, ENGINE, home, false, &mut seen),
+        Err(Error::Adapter("process_identity_changed"))
+    ));
+    assert!(seen.is_empty());
     // The same pid and image reappearing between inventory and the holder check is a different process.
     for (index, changed) in [
         (0, row(10, 1, &app, 105, true)),
