@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 
 use super::{
     Born, Error, Map, Result, Str, System, Value, app_main, born, database_holders, engine_row,
-    field, held, index, lower, package_file, path_text, pyval, under_app,
+    field, held, index, lower, path_text, pyval, under_app,
 };
 
 fn descendants<'a>(system: &dyn System, rows: &'a [Value], main: &Value) -> Result<Vec<&'a Value>> {
@@ -109,8 +109,8 @@ pub(crate) fn paths_for_home(
     Ok(paths)
 }
 
-/// The reference's identity query. Without a home it can report a single engine at the
-/// configured path, with server_holds=false. A running backend always uses bind_desktop.
+/// The reference's identity query. A single engine at the configured path that nobody proves is reported with
+/// server_holds=false. A running backend always uses bind_desktop.
 pub fn desktop_pair(
     system: &dyn System,
     rows: &[Value],
@@ -134,7 +134,7 @@ pub fn desktop_pair(
         Vec::new()
     };
     // Test all desktop builds together. A holder on a different path is a conflict, never
-    // permission to rebind an explicit path. A lone packaged exec-server can outlive app-server.
+    // permission to rebind an explicit path.
     let mut owners = held(&engines, &holders);
     if !require_holder && configured.len() == 1 {
         // A per-file inventory can report the same process for BOTH state and queue.
@@ -146,11 +146,11 @@ pub fn desktop_pair(
     }
     let (engine, holder) = match owners.as_slice() {
         [(engine, holder)] if ours(engine) => (*engine, Some(*holder)),
-        [] if !require_holder && codex_home.is_none() && configured.len() == 1 => {
-            (configured[0], None)
-        }
-        [] if !require_holder && engines.len() == 1 && !package_file(system, codex_exe) => {
-            // Retain the legacy single-engine fallback only if no Codex process holds the home.
+        [] if !require_holder && configured.len() == 1 => {
+            // One engine of ours and nobody seen holding the databases: paired as v0.6.26 pairs it, in the package or out of
+            // it, with server_holds=false. Refusing it would end every recovery of an app that runs its engine from its own
+            // package (#58) the day Codex keeps its databases elsewhere or Windows names no holder. If it is the exec-server
+            // a restart left, nothing is sent: Backend::loaded asks that this process hold the conversation's own lock.
             for row in rows.iter().filter(|row| engine_row(system, row)) {
                 let pid = field(row, "pid");
                 pyval::hashable(pid).map_err(Error::Python)?;
@@ -161,7 +161,7 @@ pub fn desktop_pair(
                     return Err(ambiguous());
                 }
             }
-            (engines[0], None)
+            (configured[0], None)
         }
         _ => return Err(ambiguous()),
     };

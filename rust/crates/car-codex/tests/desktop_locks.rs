@@ -82,6 +82,43 @@ fn main() {
     assert_eq!(backend.served_elsewhere, vec![updated.to_string()]);
     assert_eq!(backend.codex_exe, path);
     assert_eq!(backend.loaded(THREAD, &identity).unwrap(), "unknown");
+    drop(backend);
+    // The exec-server a restart left, alone, with nobody seen holding the databases: paired and not proven. The conversation
+    // is loaded only where that very process holds its lock, so the app-server that comes next is never mistaken for it.
+    let mut left = Stand::new(
+        vec![
+            row(10, 1, &app, 100, true),
+            row(21, 10, &path, 120, false),
+            row(22, 1, &path, 140, false),
+        ],
+        &[],
+    );
+    left.signed_engines = vec![path.to_string()];
+    let left = Arc::new(left);
+    let mut backend = Backend::new(
+        left.clone(),
+        &scratch.to_string_lossy(),
+        &path,
+        false, // as the product asks: a holder is wanted, not required
+        "0.6.27",
+    );
+    let identity = backend
+        .app_identity()
+        .unwrap()
+        .expect("the one engine there is");
+    assert_eq!(backend.server_holds, Some(false));
+    for (locks, expected) in [
+        (vec![], "notLoaded"),
+        (vec![(20, 130)], "unknown"), // the app-server, started since
+        (vec![(22, 140)], "unknown"), // a terminal's session: not told apart without proof
+    ] {
+        *left.locks.lock().unwrap() = locks.clone();
+        assert_eq!(
+            backend.loaded(THREAD, &identity).unwrap(),
+            expected,
+            "{locks:?}"
+        );
+    }
     std::fs::remove_dir_all(scratch).unwrap();
     println!("ok   exactly one writer with the paired server identity is loaded");
 }

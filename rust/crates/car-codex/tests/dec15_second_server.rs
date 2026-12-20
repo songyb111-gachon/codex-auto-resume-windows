@@ -157,23 +157,29 @@ fn chatgpt_1215(home: &str) {
     let mut foreign = layout.clone();
     foreign[1] = row(11, 10, r"C:\unrelated\ChatGPT.exe", 110, false);
     assert_eq!(matched(&foreign, &[20]), ambiguous);
-    // During restart, only the direct exec-server may be visible. No evidence of a server yet.
-    assert_eq!(matched(&layout[..3], &[]), ambiguous);
-    // An unscoped inventory query can describe that process. It cannot certify it for a home.
+    // One engine and nobody seen holding the databases: paired as v0.6.26 pairs it, and said not to be proven. That may be
+    // the exec-server a restart left; desktop_locks.rs holds that nothing is taken for loaded on it.
+    let lone = |rows: &[Value]| {
+        let stand = Stand::new(rows.to_vec(), &[]);
+        let (pid, seen) = pair_rows(&stand, home, rows, &bundled).expect("the one engine there is");
+        (pid, seen.get("server_holds").cloned())
+    };
+    assert_eq!(lone(&layout[..3]), (21, Some(Value::Bool(false))));
+    // An unscoped inventory query describes that process too. Asked for a proven holder, both refuse it.
     let last = Stand::new(layout[..3].to_vec(), &[]);
     let mut facts = Map::new();
     pairing::desktop_pair(&last, &last.rows, &bundled, None, false, Some(&mut facts))
         .expect("the diagnostic query still sees the sole engine");
     assert_eq!(facts.get("server_holds"), Some(&Value::Bool(false)));
     assert!(pairing::desktop_pair(&last, &last.rows, &bundled, None, true, None).is_err());
-    assert!(pairing::desktop_pair(&last, &last.rows, &bundled, Some(home), false, None).is_err());
+    assert!(pairing::desktop_pair(&last, &last.rows, &bundled, Some(home), true, None).is_err());
     let mut alone = layout.clone();
     alone.remove(2);
     assert_eq!(matched(&alone, &[20]), Ok(20));
     // The same process can be listed for each file. Two candidates still require unique proof.
     assert_eq!(matched(&alone, &[20, 20]), Ok(20));
     assert_eq!(matched(&layout, &[20, 20]), ambiguous);
-    assert_eq!(matched(&alone, &[]), ambiguous);
+    assert_eq!(lone(&alone), (20, Some(Value::Bool(false))));
     let mut conflict = alone.clone();
     conflict.push(row(20, 1, r"C:\unrelated\worker.exe", 150, false));
     assert_eq!(matched(&conflict, &[20]), ambiguous);
