@@ -146,6 +146,26 @@ class JudgeTests(unittest.TestCase):
             self.assertRegex(known["fix"], r"^v\d+\.\d+\.\d+$")
             self.assertTrue(known["why"])
 
+    def test_what_windows_holds_for_a_while_has_a_most_of_its_own_and_only_in_its_own_numbers(self):
+        self.assertEqual(repeatcheck.HELD, {"asked": {"heap": 1024, "heaps": 1024}})
+        one = self.reading(action="asked", quiet=False, calls={"answered": 24.0})
+        most = 2 * one["times"] * 1024 + repeatcheck.QUANTUM["heap"]
+        for name in ("heap", "heaps"):
+            with self.subTest(name):
+                one["growth"][name] = [0.0, float(most)]
+                self.assertEqual(repeatcheck.judge(one), [])
+                one["growth"][name] = [0.0, float(most + 1)]
+                self.assertEqual(len(repeatcheck.judge(one)), 1)
+                one["growth"][name] = [0.0, 0.0]
+        for name in ("managed", "gdi", "user", "handles", "gdiplus"):
+            with self.subTest(name):
+                one["growth"][name] = [0.0, float(repeatcheck.QUANTUM[name] + 1)]
+                self.assertEqual(len(repeatcheck.judge(one)), 1)
+                one["growth"][name] = [0.0, 0.0]
+        other = self.reading(action="popup", quiet=False, calls={call: 24.0 for call in repeatcheck.ACTIONS["popup"][1]})
+        other["growth"]["heap"] = [0.0, float(repeatcheck.QUANTUM["heap"] + 1)]
+        self.assertEqual(len(repeatcheck.judge(other)), 1, "another action's heap has the quantum alone")
+
     def test_a_part_of_a_turn_is_refused(self):
         for times in (0, 5, 7):
             with self.subTest(times), self.assertRaises(repeatcheck.CheckError):

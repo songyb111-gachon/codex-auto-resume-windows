@@ -729,7 +729,7 @@ namespace CodexAutoResume
     }
 
     /// Every surface alive in one process, as in the host, each driven once a repetition and in another order each time: what
-    /// only one after the other keeps. Without the two whose growth is known.
+    /// only one after the other keeps. `refused` and `asked` are repeated alone.
     internal sealed class RepeatMixed : RepeatAction
     {
         private static readonly string[] Names = { "icon", "tip", "popup", "menu", "card", "stack", "look" };
