@@ -178,9 +178,10 @@ namespace CodexAutoResume
             return Process.Start(info);
         }
 
+        // This window's own id, as Windows was asked for it once (OwnProcess).
         private static string OwnId()
         {
-            using (Process self = Process.GetCurrentProcess()) return self.Id.ToString(CultureInfo.InvariantCulture);
+            return OwnProcess.Id.ToString(CultureInfo.InvariantCulture);
         }
     }
 }
