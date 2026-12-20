@@ -2105,6 +2105,22 @@ function Get-InstalledVersion {
     catch { return $null }
 }
 
+function Get-IncompleteWatcherFile {
+    # A registration-only repair cannot recreate the Rust watcher. Preserve the version gates
+    # and avoid silently downloading the same file again after a security product removed it.
+    param([string]$Home_, $Standing)
+    if ($null -eq $Standing -or $Standing -ne 0) { return }
+    $bin = Join-Path $Home_ 'app\bin'
+    if (-not (Test-Path -LiteralPath (Join-Path $bin 'codex-auto-resume.exe') -PathType Leaf)) { return }
+    foreach ($name in @('CodexAutoResume.exe', 'car_core.dll')) {
+        $file = Get-Item -LiteralPath (Join-Path $bin $name) -Force -ErrorAction SilentlyContinue
+        if ($null -eq $file -or $file.PSIsContainer -or
+            ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -eq 0) {
+            return $name
+        }
+    }
+}
+
 function Get-InstalledEdition {
     # The edition installed at $Home_, or $null where nothing is - by the rule the installer
     # applies before it replaces anything (build/install/install.ps1): an `app` folder there,
@@ -2983,6 +2999,12 @@ if ($unread -and -not $Force) {
 }
 
 if ($null -ne $standing -and $standing -ge 0 -and -not $Force) {
+    $missing = Get-IncompleteWatcherFile -Home_ $installHome -Standing $standing
+    if ($missing) {
+        Fail ('The watcher file app\bin\' + $missing + ' is missing or invalid.')
+        Step 'Check your security software history before repairing the installation.'
+        exit 1
+    }
     if ($standing -eq 0) {
         Ok ('v' + $target + ' is already installed at ' + $installHome)
     } else {
