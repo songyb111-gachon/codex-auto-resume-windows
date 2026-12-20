@@ -61,6 +61,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -629,7 +631,6 @@ def archive_app_weight(bundle) -> int:
 def budget_findings(standard: Path, advanced: Path, release: str, budget: Path | None = None) -> list:
     """What is over tests/data/rust_release_budget.json (or `budget`), as sentences: the app and the binaries (app/bin
     and car-legacy's runtime), each as the two archives carry them."""
-    import zipfile
     limits = json.loads((budget or BUDGET).read_text(encoding="utf-8"))
     binaries, apps = {}, {}
     for edition, archive in (("standard", standard), ("advanced", advanced)):
@@ -660,6 +661,25 @@ def budget_findings(standard: Path, advanced: Path, release: str, budget: Path |
         if size > limits[key] * MIB:
             found.append("over the budget: " + line)
     return found
+
+
+def write_checked_archive(stage: Path, target: Path, edition: str) -> Path:
+    """Publish only a complete ZIP. A file may disappear after collect_window checked it."""
+    required = (*BINARIES, MCP_LAUNCHER, "payload/" + make_release.GUI_EXE)
+    if edition == "advanced":
+        required += tuple(ADVANCED_BINARIES.values())
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
+        candidate = make_release.write_archive(stage, Path(scratch) / target.name)
+        with zipfile.ZipFile(candidate) as archive:
+            names = set(archive.namelist())
+            for entry in required:
+                if entry not in names or not archive.getinfo(entry).file_size:
+                    raise SystemExit("Incomplete release archive: missing or empty %s" % entry)
+                if archive.read(entry) != (stage / entry).read_bytes():
+                    raise SystemExit("Release archive differs from the staged file: %s" % entry)
+        candidate.replace(target)
+    return target
 
 
 def main(argv=None) -> int:
@@ -704,7 +724,7 @@ def main(argv=None) -> int:
                   window=Path(args.window) if args.window else None,
                   launcher=Path(args.mcp_launcher) if args.mcp_launcher else None,
                   host=Path(args.host) if args.host else None)
-    target = make_release.write_archive(stage, Path(args.output) / archive_name(args.edition, release))
+    target = write_checked_archive(stage, Path(args.output) / archive_name(args.edition, release), args.edition)
     digest = make_release.write_sidecar(target)
     setup = None
     if args.setup:

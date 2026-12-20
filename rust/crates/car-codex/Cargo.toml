@@ -39,3 +39,9 @@ harness = false
 name = "nu11_route"
 path = "tests/nu11_route.rs"
 harness = false
+
+# The test binary doubles as its own scratch engine for the two compatibility probes.
+[[test]]
+name = "desktop_locks"
+path = "tests/desktop_locks.rs"
+harness = false

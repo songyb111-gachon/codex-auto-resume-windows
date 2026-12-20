@@ -95,6 +95,38 @@ pub fn made() -> bool {
         .is_some()
 }
 
+/// A job object of one start's own (v0.6.28-beta.2, review finding 4): `KILL_ON_JOB_CLOSE`, held by nobody else, so
+/// dropping it ends the process it was given and every process that one started - a child is in its parent's job unless
+/// it breaks away - where [`crate::spawn::Child::kill`] ends the one.
+pub struct Tree {
+    _job: Handle,
+}
+
+/// `child`, started with [`CREATE_SUSPENDED`], put in a job of its own and resumed - or ended, and the error.
+pub fn own_tree(child: &mut crate::spawn::Child) -> std::io::Result<Tree> {
+    let process = HANDLE(child.as_raw_handle());
+    let made = win::create_job()
+        .ok()
+        .and_then(Handle::new)
+        .ok_or_else(|| error("no job object"))
+        .and_then(|job| {
+            win::set_job_limits(
+                job.raw(),
+                JobObjectExtendedLimitInformation.0,
+                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE.0,
+            )
+            .map_err(|_| error("the job object refused its limits"))?;
+            win::assign_to_job(job.raw(), process)
+                .map_err(|_| error("the process could not be put in the job"))?;
+            resume(process)?;
+            Ok(Tree { _job: job })
+        });
+    if made.is_err() {
+        let _ = child.kill();
+    }
+    made
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

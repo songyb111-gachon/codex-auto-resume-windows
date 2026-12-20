@@ -387,6 +387,17 @@ $script:ProgressSaid = @{}
 $script:StartRefused = $null
 $script:RefusalsSaid = @{}
 $env:CODEX_AUTO_RESUME_PROGRESS_LINES = $null
+# What the setup program answered before it started this script (car-bin's module answers): the root the new core said is ours,
+# and that core's own path. Read here once and taken out of the environment at once, for the same reason as the counts;
+# believed only where Get-SetupClaim agrees, below the lock.
+$script:SetupClaimedHome = $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME
+$script:SetupClaimedCore = $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE
+$script:SetupClaimedToken = $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN
+$env:CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME = $null
+$env:CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE = $null
+$env:CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN = $null
+$script:SetupClaim = $null
+$script:EngineUnproven = $false
 
 # One installation at a time. There are three routes in - a double-clicked Install.cmd,
 # an upgrade, and the Codex plugin's bootstrap - and two of them running together would
@@ -536,6 +547,42 @@ function Test-PathInside {
     return $c.StartsWith($p + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
 }
 
+function Get-SetupClaim {
+    <#
+        The installation root the setup program had the new core claim before it started this script, or $null, and then
+        this script asks the core itself, as it does on every other way in (an older bootstrap, Install.cmd by itself).
+
+        Nothing is believed for being in a variable. It must be the setup program's own run: the token it wrote beside the
+        marker (.setup-claim) must be the one it handed on - and that file is read once and taken away here whatever it
+        says, so a pair a person's shell or a bootstrap inherited is never an answer, and that run asks the core, Codex and
+        the engine before a file moves, as every run without the setup program does. The core that answered must be this
+        archive's own, the root the one this run installs into, and the root's marker - which claim-home writes, and which
+        is what makes a root ours - must be there now, under this run's own lock: a plain file in a plain folder, no link
+        at either. Only then is there nothing left to ask: the core would answer "owned" for that marker
+        (config.Paths.owns), and setup-answers asked whether Codex takes plugins before it claimed.
+    #>
+    param([string]$ClaimedHome, [string]$ClaimedCore, [string]$ClaimedToken, [string]$OwnHome, [string]$OwnCore)
+    $written = $null
+    $tokenFile = Join-Path $OwnHome '.setup-claim'
+    $token = Get-Item -LiteralPath $tokenFile -Force -ErrorAction SilentlyContinue
+    if ($token -and -not $token.PSIsContainer -and -not ($token.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        try { $written = [IO.File]::ReadAllText($tokenFile) } catch { $written = $null }
+        Remove-Item -LiteralPath $tokenFile -Force -ErrorAction SilentlyContinue
+    }
+    if ($ClaimedToken -cnotmatch '^[0-9a-f]{32}\z' -or $written -cne $ClaimedToken) { return $null }
+    if ([string]::IsNullOrWhiteSpace($ClaimedHome) -or [string]::IsNullOrWhiteSpace($ClaimedCore)) { return $null }
+    $answered = Resolve-Canonical $ClaimedCore
+    if (-not $answered -or $answered -ne (Resolve-Canonical $OwnCore)) { return $null }
+    $root = Resolve-Canonical $ClaimedHome
+    if (-not $root -or $root -ne (Resolve-Canonical $OwnHome)) { return $null }
+    foreach ($path in @($OwnHome, (Join-Path $root '.owned-by-codex-auto-resume'))) {
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        if (-not $item -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $null }
+    }
+    if ($item.PSIsContainer) { return $null }
+    return $root
+}
+
 function Write-RootNotResolved {
     <#
         The refusal when the installation root cannot be proved to hold app\ and runtime\: `$Done` is "removed" or
@@ -611,6 +658,14 @@ function Write-StartRefusal {
     foreach ($line in @($Then)) { if ($line) { Write-Host ('       ' + $line) } }
     Write-Host '       Nothing we build is signed, which some security programs take as a reason to stop it. Read more under'
     Write-Host '       "Code signing" in docs/VERIFY.md: https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md#code-signing'
+}
+
+function Write-MissingWatcherFile {
+    # Get-MissingWatcherFile's $Missing in the words of a blocked program, the likeliest reason: the file by its name, which the
+    # setup window's Finish page reads, $From - what was true of it before - and $Then, what that means at this place.
+    param([string]$Missing, [string]$From, [string[]]$Then)
+    Write-StartRefusal -Why ('A security program on this PC may have stopped or removed ' + (Split-Path -Leaf $Missing) + ': ' +
+                             $From + ', and it is missing or not a whole file.') -Then $Then
 }
 
 function Write-EngineRefusal {
@@ -1101,6 +1156,13 @@ function Get-CodexCli {
         # The ordinary caller still supplies no argument: the archive's own core when installing, the one the
         # uninstall verified the installation with otherwise.
         if (-not $PSBoundParameters.ContainsKey('RuntimeCore')) {
+            # The setup program has asked the archive's core already, so this script starts none before the files are in
+            # place. It found this engine OpenAI's too, or it would have handed nothing on - but that is not taken from
+            # a variable: the engine is named here and NOT started, and asked of the installed core after the copy.
+            if ((Test-Path variable:script:SetupClaim) -and $script:SetupClaim) {
+                $script:EngineUnproven = $true
+                return $engine
+            }
             if (-not $Uninstall) { $RuntimeCore = $PayloadCore } else { $RuntimeCore = $verifier }
         }
         if (-not $RuntimeCore -or -not (Test-Path -LiteralPath $RuntimeCore -PathType Leaf)) { return $null }
@@ -1262,6 +1324,18 @@ function Get-PayloadTree {
         @{ From = $item.FullName
            To = (Join-Path $Destination $item.FullName.Substring($base.Length + 1))
            Folder = [bool]$item.PSIsContainer }
+    }
+}
+
+function Get-MissingWatcherFile {
+    # The console can answer doctor and setup even when the sign-in target cannot start.
+    param([string]$App)
+    foreach ($name in @('bin\CodexAutoResume.exe', 'bin\car_core.dll')) {
+        $file = Get-Item -LiteralPath (Join-Path $App $name) -Force -ErrorAction SilentlyContinue
+        if ($null -eq $file -or $file.PSIsContainer -or
+            ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -eq 0) {
+            return $name
+        }
     }
 }
 
@@ -2523,6 +2597,8 @@ if (-not (Test-Path -LiteralPath $Payload)) { Fail 'This installer is missing it
 $edition = Get-Edition -Src (Join-Path $Payload 'app\src')
 Write-Host ('edition: ' + $edition)
 
+$script:SetupClaim = Get-SetupClaim -ClaimedHome $script:SetupClaimedHome -ClaimedCore $script:SetupClaimedCore `
+                                    -ClaimedToken $script:SetupClaimedToken -OwnHome $InstallHome -OwnCore $PayloadCore
 $codex = Get-CodexCli
 if ($null -eq $codex) {
     Fail 'The ChatGPT/Codex desktop app was not found.'
@@ -2531,7 +2607,9 @@ if ($null -eq $codex) {
 }
 Ok 'Found Codex'
 
-if ((Invoke-Codex $codex @('plugin', '--help')).Code -ne 0) {
+# An engine still to be asked about ($script:EngineUnproven) is not started: the setup program, which did ask, has seen
+# that it takes plugins.
+if (-not $script:EngineUnproven -and (Invoke-Codex $codex @('plugin', '--help')).Code -ne 0) {
     Fail 'This Codex build has no plugin support. Update Codex and try again.'; exit 1
 }
 
@@ -2547,13 +2625,21 @@ if ((Invoke-Codex $codex @('plugin', '--help')).Code -ne 0) {
 # the same rule: ours already, or empty of anything of ours - in which case it is claimed
 # now, before a byte is written. That ordering is the whole point. A marker written after
 # the deletions would authorise them backwards, which is not authorisation.
-# The archive's own core asks it, as the uninstall branch asks verify-home.
+# The archive's own core asks it, as the uninstall branch asks verify-home - started by the setup program before this
+# script where there is one ($script:SetupClaim: the marker is there, and this is the root), and here everywhere else.
+# Either way the new core has started and answered on this PC before the first file moves (issue #80).
 $nothingChanged = 'Nothing was installed or changed.'
 if (Test-Path -LiteralPath $AppDir) { $nothingChanged = 'Nothing was changed: the version installed here is as it was and goes on.' }
 if (-not (Test-Path -LiteralPath $PayloadCore -PathType Leaf)) {
     Fail 'Payload is incomplete: app\bin\codex-auto-resume.exe'
     Write-StartRefusal -Why ('A security program on this PC may have stopped or removed codex-auto-resume.exe: this installer came with it, ' +
                              'and it is not there.') -Then $nothingChanged
+    exit 1
+}
+$missing = Get-MissingWatcherFile -App (Join-Path $Payload 'app')
+if ($missing) {
+    Fail ('Incomplete watcher payload at app\' + $missing)
+    Write-MissingWatcherFile -Missing $missing -From 'this installer came with it' -Then $nothingChanged
     exit 1
 }
 # 'Continue' for this call, as for verify-home above: the exit code decides, never a stderr line (M1).
@@ -2563,10 +2649,15 @@ $ErrorActionPreference = 'Continue'
 $global:LASTEXITCODE = 1
 $claim = $null
 $why = $null
-try { $claim = & $PayloadCore 'claim-home' 2>$null }
-catch {
-    $why = Get-StartRefusal -Caught $_ -Program $PayloadCore
-    if (-not $why) { throw }
+if ($script:SetupClaim) {
+    $claim = @('owned', $script:SetupClaim)
+    $global:LASTEXITCODE = 0
+} else {
+    try { $claim = & $PayloadCore 'claim-home' 2>$null }
+    catch {
+        $why = Get-StartRefusal -Caught $_ -Program $PayloadCore
+        if (-not $why) { throw }
+    }
 }
 $ErrorActionPreference = 'Stop'
 if (-not $why -and $LASTEXITCODE -ne 0 -and @($claim).Count -lt 2) { $why = Get-NoAnswer -Program $PayloadCore -Code $LASTEXITCODE }
@@ -2917,6 +3008,12 @@ try {
             $copied++
             Progress 'files' $copied $copyFiles
         }
+        # Keep this inside the existing copy rollback, before marking either tree complete.
+        $missing = Get-MissingWatcherFile -App $AppDir
+        if ($missing) {
+            Write-MissingWatcherFile -Missing $missing -From 'it was copied into place'
+            throw ('Incomplete watcher copy at app\' + $missing)
+        }
         # Every file is in place: the journal now says so, so a run cut short from here on keeps the trees (N9).
         if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan -Copied }
     } catch {
@@ -3004,7 +3101,14 @@ try {
     # unpacking it, and a hand-extracted download carries only the assurance whoever
     # downloaded it obtained for themselves.
     Step 'Registering the Codex plugin'
-    $added = Invoke-Codex $codex @('plugin', 'marketplace', 'add', $AppDir)
+    if ($script:EngineUnproven) {
+        # The Store package's engine, named before the copy and not started since: the core just installed says whether it
+        # is OpenAI's. Refused, nothing of Codex is started, and the plugin is told as one that could not be registered.
+        $codex = Get-CodexCli -RuntimeCore $Core
+        if ($null -eq $codex) { Warn 'The Codex found before the files were copied is not one this installer may start.' }
+    }
+    $notRun = @{ Code = 1; TimedOut = $false; Out = ''; Err = '' }
+    $added = if ($null -eq $codex) { $notRun } else { Invoke-Codex $codex @('plugin', 'marketplace', 'add', $AppDir) }
     if ($added.Code -ne 0) {
         # A previous install may have registered the same marketplace name from GitHub.
         # Repointing it at the payload is the upgrade path, so replace rather than fail.
@@ -3023,9 +3127,9 @@ try {
     # the route that promises none. Measured in an isolated CODEX_HOME: for the local
     # marketplace registered above, the named form is a no-op ("not configured as a Git
     # marketplace"); it only does anything when a GitHub registration survived the repoint.
-    $null = Invoke-Codex $codex @('plugin', 'marketplace', 'upgrade', $MarketplaceName)
+    if ($null -ne $codex) { $null = Invoke-Codex $codex @('plugin', 'marketplace', 'upgrade', $MarketplaceName) }
     Progress 'plugin' 2 3
-    $installed = Invoke-Codex $codex @('plugin', 'add', ($PluginName + '@' + $MarketplaceName))
+    $installed = if ($null -eq $codex) { $notRun } else { Invoke-Codex $codex @('plugin', 'add', ($PluginName + '@' + $MarketplaceName)) }
     if ($installed.Code -ne 0 -and (($installed.Err + $installed.Out) -match 'os error 5|back up plugin cache')) {
         # Codex replaces the plugin by backing up its cache directory, and it cannot while
         # a file inside that directory is open. The open file is ours: Codex starts this
@@ -3142,6 +3246,13 @@ try {
         $env:CODEX_AUTO_RESUME_SETUP_WILL_LOOK_AGAIN = $null; $env:CODEX_AUTO_RESUME_SETUP_SAYS_LEFT_STOPPED = $null
         $env:CODEX_AUTO_RESUME_SETUP_SAYS_STARTED_AGAIN = $null
     }
+    # A missing host cannot become ready by waiting longer. Use the existing setup failure path.
+    $missing = Get-MissingWatcherFile -App $AppDir
+    if ($missing) {
+        Fail ('Watcher file missing or invalid after setup at app\' + $missing)
+        Write-MissingWatcherFile -Missing $missing -From 'it was installed' -Then 'The watcher cannot run without it.'
+        $code = 1
+    }
     $watcherUnconfirmed = $code -eq $SETUP_UNCONFIRMED
     $watcherLeftStopped = $code -eq $SETUP_LEFT_STOPPED
     $watcherStartedAgain = $code -eq $SETUP_STARTED_AGAIN
@@ -3162,7 +3273,10 @@ try {
     }
     if ($code -ne 0 -and -not $watcherUnconfirmed -and -not $watcherLeftStopped) {
         Fail 'Setup did not complete. Nothing was removed; read the message above.'
-        if ($script:StartRefused) {
+        if ($missing) {
+            Write-Host '       Nothing is being watched yet.'
+            Write-Host '       Your settings and pending recoveries were kept. Run this installer again to finish it.'
+        } elseif ($script:StartRefused) {
             Write-Host '       The files of this version were already in place by then, and it was not set up.'
             Write-Host '       Your settings and pending recoveries were kept. Run this installer again to finish it.'
         }
@@ -3223,6 +3337,12 @@ try {
         finally { $env:CODEX_AUTO_RESUME_SETUP_ENGLISH = $null }
     }
 
+    $missing = Get-MissingWatcherFile -App $AppDir
+    if ($missing) {
+        Fail ('Watcher file missing or invalid after the health check at app\' + $missing)
+        Write-MissingWatcherFile -Missing $missing -From 'it was installed' `
+                                 -Then 'The watcher cannot run without it, so nothing is being watched.'
+    }
     # The Dashboard that closed for this update opens again on the new version, where it was (Open-ClosedDashboard).
     Open-ClosedDashboard -Updated
 

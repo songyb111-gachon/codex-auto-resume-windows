@@ -56,11 +56,12 @@ RESTORED_BY_SEATS = {
 # winlane, "onewindowpython"); and test.yml's lanes, which the maintainer's T1 of 2026-12-06 (DECISIONS.md "Tests
 # Rust-centred", seat gate) turned into the Rust gate - it came to dev last, merged into v0.6.27-beta.6 on the maintainer's
 # word of 2026-12-12 (seat gate2int), so it is the last. test_build_tooling_audit pins the jobs' time limits, which that
-# same switch moved. test_setup's one docstring names the maintainer (maintainerword, 2026-12-08: wording only).
+# same switch moved. test_setup's one docstring names the maintainer (maintainerword, 2026-12-08: wording only), and its
+# source check holds the Setup's second start, which asks the archive's own setup program (nopowershell, 2026-12-20).
 AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": (("first-beta-release", "onewindowpython", "tests-rust-centred"),
                                                         "2026-12-04"),
                            "tests/test_build_tooling_audit.py": (("tests-rust-centred",), "2026-12-06"),
-                           "tests/test_setup.py": (("maintainerword",), "2026-12-08")}
+                           "tests/test_setup.py": (("nopowershell",), "2026-12-20")}
 # Decisions that change words alone (comments, docstrings, messages): the only ones an amended file may name in "also",
 # beside the decision it is amended under. maintainerword: the maintainer, 2026-12-08, "owner" -> "maintainer".
 WORDING_ONLY = {"maintainerword"}

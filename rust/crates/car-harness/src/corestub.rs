@@ -56,12 +56,38 @@ pub fn main_with(plugs: fn() -> Arc<car_bin::cli::Plugs>, depth: usize) {
         // SAFETY: still the first statements of main, before any thread exists.
         unsafe { std::env::set_var(car_platform::registry::NO_REAL_REGISTRY, &folder) };
     }
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|entry| entry == "cli")
+    {
+        learn_the_shells_folders();
+    }
     if let Err(reason) = car_platform::registry::private_for_this_process() {
         eprintln!("car-core-stub: {reason}; nothing is run, as the real registry would be next");
         std::process::exit(3);
     }
     // A thread with the stack for a deeply nested document (car_machine::stack).
     car_machine::stack::run_deep(move || run(plugs, depth));
+}
+
+/// The shell reads what its known folders are from HKEY_LOCAL_MACHINE once, the first time it meets a path in one. With
+/// the empty hive in place by then it knows none, and a shortcut into the profile (the tests' %TEMP%) has no target. So it
+/// meets one before: it is asked for a shortcut in a folder that is not there, which it cannot save, and nothing is written.
+/// The program itself never replaces that key.
+fn learn_the_shells_folders() {
+    use car_platform::shortcut::{Ask, Contents, Shell, SystemShell};
+    let known = std::env::temp_dir();
+    let link = known.join("car-core-stub-no-such-folder").join("none.lnk");
+    let ask = Ask::Make(Contents {
+        link: link.to_string_lossy().into_owned(),
+        target: known.to_string_lossy().into_owned(),
+        arguments: String::new(),
+        working_folder: String::new(),
+        icon: String::new(),
+        aumid: String::new(),
+        description: String::new(),
+    });
+    let _ = SystemShell.ask(&ask, std::time::Duration::from_secs(60));
 }
 
 /// The hives an earlier run of this program left in `folder` an hour ago or more (one still loaded cannot be removed,

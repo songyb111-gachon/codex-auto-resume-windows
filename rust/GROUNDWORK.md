@@ -24908,6 +24908,36 @@ limit reset at 15:08 and no window started.
 * **Tests.** car-adv `tests/anchor_left_look.rs` (4); `tests/rustdiff/diffs_advtime_anchor_left.py` (two cases EQUAL, two under the
   intended entry `anchor-left-look`).
 
+## Seat nolnk: shortcuts made and read without PowerShell (branch `car-v0628-nops`, from `6fd7d4990`, 2026-12-20)
+
+Stage 3 of plans/v0628-nops/DESIGN.md (table row 13), for v0.6.28-beta.2. The maintainer, 2026-12-20 (DECISIONS.md "PowerShell out of
+the update and the installation, standards unchanged").
+
+* **What changed.** car-platform `shortcut.rs` writes and reads the .lnk itself: `IShellLinkW`, `IPropertyStore` (the identity, VT_LPWSTR)
+  and `IPersistFile`. The two scripts, their template code and `run_script` are gone from `src/`, and with them the C# that
+  `Add-Type` compiled in `%TEMP%` for each shortcut (install.ps1's own `HostApp` still compiles; that is another stage's). Toasts and the WMI starts keep `pwsh`. Four more features of the `windows` crate, no new crate.
+* **The seam.** `shortcut::Shell::ask(&Ask, limit) -> Result<i32, NoAnswer>`: `Ask::Make(Contents)` or `Ask::Read { link, root }`, answered by the
+  numbers the scripts ended with (0/1; 0, 3, 4, 1). `SystemShell` is Windows'; a test hands in its own (probe.rs `StandInShell`,
+  twin_machine `EndsWith`). `install`, `install_desktop`, `uninstall_desktop` and `inside` take it where they took a `Starter`.
+* **Time limit and apartment.** Every ask runs on a thread of its own in a single-threaded apartment (`within`), 60 s as before. A thread cannot
+  be killed as the child was: a late one is told (`abandoned`) and does not save; one already inside `Save` may still finish.
+* **Kept from the reference, found by asking it.** A name that does not end in .lnk is 1; a file that does not load, is held, or may
+  not be read is 4; a root .NET's GetFullPath refuses (empty, `"<>|*?`, a control character, a second colon) is 1; a target past 260 characters, or
+  one whose folder is called like `%TEMP%`, is refused (1); a link whose own path is past 260 answers 0 and leaves no file, so the
+  caller says it could not be written. With a very long description or icon path Windows drops the identity on reading, for both.
+* **Gone with PowerShell.** "PowerShell is unavailable; cannot create ..." (two reasons): the condition cannot arise.
+* **Proof.** car-platform `tests/shortcut.rs`: the old scripts (`tests/shortcut_scripts/`, held to the tag's by platform_registry_diffs
+  `test_the_fixture_scripts_are_the_references`) and the new code on the same inputs, every property and every answer code equal. Bytes: the
+  same length, and equal but for times Windows copies in from the target and its folders, which differ between two runs
+  of the old script as well. `platform_registry_diffs.Shortcuts` compares what the shell is asked (values, limit) instead of a command line.
+* **The stub and the shell.** car-core-stub puts an empty hive on HKEY_LOCAL_MACHINE (`private_for_this_process`), where the shell reads its
+  known folders the first time it meets one: a link into the profile then loads with no target (code 4), and `uninstall` left our own
+  Desktop shortcut (test_desktop_shortcut on the Rust core, 2 tests). The old reader was a child with the real key. The stub now lets the
+  shell meet %TEMP% first (corestub.rs `learn_the_shells_folders`). No product entry point replaces that key.
+* **unsafe: 218 -> 217.** One block for all COM work; `desktop_dir`'s three blocks (ask, read, free one string) are one.
+* **For later seats.** `normcase` folds exactly the characters `StringComparison.OrdinalIgnoreCase` does over the whole BMP (checked 2026-12-20), so
+  it stands in for it.
+
 ## inst: a program a security program took away, the release's scan, two kept objects (v0.6.28 stage 1, issue #80, 2026-12-20)
 
 * **The cause.** Avast removed `payload\app\bin\codex-auto-resume.exe` between install.ps1's look and its start. PowerShell raises
@@ -25005,3 +25035,75 @@ Dashboard's own line is another seat's.
   사용 한도 초기화) in the 22 catalogs, the window's C# fallbacks and the documents. No key, stored value, command or protocol word moved.
 * **The comparisons.** The term sits in the weekly sentences, so nu13 lists 14 `resetname-weekly-*` entries in intended.json over 386
   cases. A word changed in a standard catalog always needs both: tests/rustdiff/nu13.py and intended.json.
+
+## Seat nostart: no PowerShell starts a program of ours out of a temporary folder (branch `car-v0628-nops`, 2026-12-21)
+
+Issue #80; plans/v0628-nops/DESIGN.md stages 1 and 1b. Security programs stop a PowerShell that starts an unsigned program out of TEMP.
+
+**Stage 1: the setup program asks, install.ps1 believes what it can see.** Before install.ps1 starts, car-bin's setup program
+(`answers.rs`) starts the archive's core once, with a word of its own, `setup-answers` (`roles.rs`). That one start is the canary, the
+look for Codex and the claim. The design had the setup program do the last two in its own process: built so, it was 53 KB heavier packed and
+the standard binaries 1.8 KB over their budget, for code the core has already; and the claim's rule would have been in two places.
+
+* **The order** is install.ps1's: no Codex, or one without plugins, claims nothing (`no-codex`), so a PC without Codex gets no home
+  folder. Nothing is asked while `Local\CodexAutoResume.Install` is held. Codex is found by install.ps1's own rule, the Store package's
+  status included (`Package.Status().VerifyIsOK()`, car-platform `appxstatus`; review finding 3): a package install.ps1 passes over is
+  passed over here, so no home is claimed for a Codex the installer then does not find.
+* **The core runs in a job of its own** (car-platform `job::own_tree`, `KILL_ON_JOB_CLOSE`): given up on at the 180 s limit, it ends with
+  everything it started - its `codex plugin --help` too (review finding 4), where killing the core alone left that running.
+* **A block** (Windows would not start the core, or it ended without its two lines) ends the run in install.ps1's own four lines, exit 1,
+  nothing moved. Every other finding hands NOTHING on, and install.ps1 asks and refuses where it always did: no refusal has moved.
+* **An answer** goes on as three variables, `CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME`, `..._CLAIMED_CORE` and `..._CLAIMED_TOKEN`: 32 random
+  hex digits the setup program also wrote beside the marker, `.setup-claim`. install.ps1 reads them once, clears them, and under its own
+  lock reads and REMOVES `.setup-claim` whatever it says; it uses the answer only where that file held this token, the claim's marker is in
+  the home, the home named is the one it resolved itself, and the core named is the one in its own archive (`Get-SetupClaim`). Otherwise
+  it starts the core as before - the canary, the engine's trust and `codex plugin --help`, all before a file moves. The setup program
+  strips the three names from what it was started with, so they never come from outside it; a pair a person's shell or a bootstrap
+  inherited has no file beside it (review finding 2).
+* **The Store engine** (`engine-trusted`): nothing about it is handed on. On the answered road install.ps1 names the Store package's engine
+  without starting it, and asks the INSTALLED core after the copy; refused there, the plugin is not registered, and it is said. Everything
+  before that (`codex plugin --help`) was asked by `setup-answers`, which checks that engine's signature in its own process first.
+* **The one-file Setup** asks the same program with `-Answers` (four lines on standard output: `answers: home, core, token`, the home, the
+  core, the token; nothing printed means no answer; exit 1 with the four lines is a block), then runs Install.cmd with the three variables.
+* **One text.** tests/data/start_refusals.json holds the sentence for each Windows error to all its copies: car-bin, install.ps1 and the
+  window (`InstallerFlow.StartRefusal`, with which the Setup and the Dashboard say it). Change it there and in all three.
+
+**For the reviewer, the three variables.** A same-user process that sets them around install.ps1 AND writes the token into the home can
+skip one question, whose answer it could already decide: the marker must be in the home, and with the marker `claim-home` says `owned`. It
+also skips the canary, so a blocked core is met at the next start after the copy, as before v0.6.28. They name no program install.ps1
+starts: the core's path is compared, never used. A stale pair alone (HKCU\Environment, a parent shell) is no answer.
+
+
+**Stage 1b: the Dashboard starts the release's setup program.** An update or a pick runs scripts/bootstrap.ps1, which started that
+program itself. The window now offers to (`gui/SetupStart.cs`):
+
+* `CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP=<32 lower-case hex digits>` beside `..._UPDATING_DASHBOARD` and a redirected input. A variable,
+  not a switch: an older bootstrap fails on a switch it does not know, and passes over a variable. The digits are the end of the folder
+  the release is unpacked in, `TEMP\codex-auto-resume-<digits>`; a folder already there is not used and the window is then not asked.
+* The bootstrap's line `setup: start <program> -Handover ...`, after every check it makes today. The answers, one to a line on its input:
+  `started <pid>` and later `ended <code>`; `refused` (the window has said why); `no` (the bootstrap starts it as before).
+* **A window that stops waiting** (its 20-minute clock: the person reads that the update carries on in the background) answers `no` where it
+  has not answered, and closes the bootstrap's input at once (`SetupStart.Stop`; review finding 1). The bootstrap then starts the setup
+  program itself, whose own window installs, as before v0.6.28. Before the update's question it reads that `no` as the answer to it, and the
+  update is put off, as the end of input put it off before.
+* The bootstrap waits on the process's own handle once its image is the verified program. Any other word, or none, is settled by looking
+  for programs that run out of its folder (`Wait-FolderProcess`), which is never deleted under one. Looked for by the names of the .exe
+  files there: asking every process took 10 s on a busy PC. A window gone before it answered at all (its input ends, or no word of this
+  exchange comes) refused nothing: where nothing runs out of the folder, the bootstrap starts the program itself, as on the shell road.
+* An older Dashboard, the skill and a person never set the variable and get the start through the shell, unchanged. Last lines and exit
+  codes are the same on both (`Write-HandedOver`).
+
+**For the reviewer, the variable and the lines.** The window starts a program only inside the folder it named for this one run, with no link
+from that folder down, with the handover's own switches and no change or deletion it did not ask for, once, and only after its question was
+answered yes. The file is held open against writing from the look to the start. A same-user process that can write into that folder can
+replace the program between the bootstrap's check and the start, as it could before (the bootstrap's own start had the same gap); it gains
+no rights, for the start is never elevated (CreateProcess, with RunAsInvoker). One that writes the bootstrap's output or input can make the
+window start only what is in that folder, or make the bootstrap wait; it cannot make it delete under a running program. Setting the variable
+on somebody else's bootstrap run only chooses a folder's name, and that run then needs an input that answers.
+
+**The two files the watcher runs from (#81, by @qiuyu07215).** Its `Get-MissingWatcherFile` looks for app\bin\CodexAutoResume.exe and
+car_core.dll before the claim, after the copy inside the rollback, after setup and at the last word; the bootstrap's
+`Get-IncompleteWatcherFile` looks before a repair that downloads nothing. Each place now also says it in a blocked program's words
+(`Write-MissingWatcherFile`), which name the file for the setup window's Finish page, a .dll included. The setup program claims the home
+before install.ps1 starts, so it looks first (`answers.rs`, `watcher_file_refusal`), by the same rule and in the same sentence, held by
+tests/data/start_refusals.json.

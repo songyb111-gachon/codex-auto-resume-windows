@@ -35,6 +35,7 @@ struct Stand {
     local: String,
     listed: Mutex<Listed>,
     listings: Mutex<usize>,
+    holders: Mutex<Vec<i64>>,
 }
 
 impl System for Stand {
@@ -52,10 +53,30 @@ impl System for Stand {
             Listed::Fails => Err(Error::Adapter("process_inventory_unavailable")),
         }
     }
-    fn resource_users(&self, _paths: &[String]) -> Result<Vec<Value>> {
-        Ok(Vec::new())
+    fn resource_users(&self, paths: &[String]) -> Result<Vec<Value>> {
+        assert_eq!(paths.len(), 1);
+        assert!(paths[0].ends_with(r"home\state_5.sqlite"));
+        self.holders
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|pid| self.process_identity(&Value::from(*pid)))
+            .collect()
     }
-    fn process_identity(&self, _pid: &Value) -> Result<Value> {
+    fn process_identity(&self, pid: &Value) -> Result<Value> {
+        let Listed::Rows(rows) = self.listed.lock().unwrap().clone() else {
+            return Err(Error::Os);
+        };
+        for row in rows {
+            if let Value::Object(mut map) = row
+                && map.get("pid") == Some(pid)
+                && let Some(Value::Str(path)) = map.get("path")
+            {
+                let path = path.as_str().unwrap().to_lowercase();
+                map.insert("path".into(), Value::from(path.as_str()));
+                return Ok(Value::Object(map));
+            }
+        }
         Err(Error::Os)
     }
     fn signer(&self, _path: &str) -> std::result::Result<String, Option<&'static str>> {
@@ -71,7 +92,7 @@ impl System for Stand {
         Some(text.to_owned())
     }
     fn restart_manager_available(&self) -> bool {
-        false
+        true
     }
     fn package_roots(&self, _family: &str) -> Result<Vec<String>> {
         Ok(Vec::new())
@@ -119,6 +140,7 @@ fn world(name: &str) -> World {
     let long = long.to_string_lossy();
     let root = PathBuf::from(long.strip_prefix(r"\\?\").unwrap_or(&long));
     let local = root.join("local");
+    file(&root.join("home").join("state_5.sqlite"), "");
     let bin = file(
         &local
             .join("OpenAI")
@@ -144,6 +166,7 @@ fn world(name: &str) -> World {
             local: local.to_string_lossy().into_owned(),
             listed: Mutex::new(Listed::Rows(Vec::new())),
             listings: Mutex::new(0),
+            holders: Mutex::new(Vec::new()),
         },
         root,
         bin,
@@ -157,6 +180,7 @@ fn row(pid: i64, parent: i64, path: &str) -> Value {
         ("pid", Value::from(pid)),
         ("parent", Value::from(parent)),
         ("path", Value::from(path)),
+        ("created", Value::from(pid * 10)),
     ])
 }
 
@@ -196,7 +220,7 @@ impl World {
         };
         let os = car_config::Os::here(false, Arc::new(NoLinks));
         let (chosen, asked) = discover_asking_app(
-            &self.stand,
+            (&self.stand, &self.root.join("home").to_string_lossy()),
             explicit,
             &compatible,
             false,
@@ -291,4 +315,27 @@ fn a_named_engine_is_never_second_guessed_and_no_process_list_is_read() {
     assert!(same(&found.unwrap(), &world.bin));
     assert!(!asked);
     assert_eq!(*world.stand.listings.lock().unwrap(), 0);
+}
+
+#[test]
+fn different_engine_paths_are_resolved_only_by_the_homes_unique_desktop_holder() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
+    let world = world("split");
+    world.list(Listed::Rows(vec![
+        row(10, 1, &world.main),
+        row(11, 10, &world.main),
+        row(20, 11, &world.package),
+        row(21, 10, &world.bin),
+    ]));
+    for holders in [vec![], vec![20, 21]] {
+        *world.stand.holders.lock().unwrap() = holders;
+        let (chosen, _) = world.discover(None, true, &[], &Mutex::default());
+        assert!(chosen.unwrap_err().contains("ambiguous"));
+    }
+    for (pid, expected) in [(20, &world.package), (21, &world.bin)] {
+        *world.stand.holders.lock().unwrap() = vec![pid];
+        let (found, asked, checked) = world.found(true, &[]);
+        assert!(asked && same(&found, expected));
+        assert!(checked.contains(&expected.to_lowercase()));
+    }
 }

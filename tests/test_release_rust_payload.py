@@ -188,8 +188,15 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
         for edition in ("standard", "advanced"):
             self.assertEqual(rust_release.archive_name(edition, "1.2.3"), make_release.archive_name(edition, "1.2.3"))
         source = (ROOT / "build" / "rust_release.py").read_text(encoding="utf-8")
+        checked = source[source.index("def write_checked_archive("):source.index("def main(")]
+        # The sidecar must describe a ZIP that passed the payload check and was published at the final path.
+        publication = [checked.index(marker) for marker in ("candidate = make_release.write_archive(",
+                                                           "with zipfile.ZipFile(candidate)",
+                                                           "archive.read(entry)",
+                                                           "candidate.replace(target)")]
+        self.assertEqual(publication, sorted(publication))
         body = source[source.index("def main("):]
-        order = [body.index(marker) for marker in ("target = make_release.write_archive(",
+        order = [body.index(marker) for marker in ("target = write_checked_archive(",
                                                    "digest = make_release.write_sidecar(target)",
                                                    "setup = make_setup.build(target, Path(args.output), args.edition, release)",
                                                    "make_release.write_sidecar(setup)")]

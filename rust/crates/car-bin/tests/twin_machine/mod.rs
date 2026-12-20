@@ -21,7 +21,6 @@ use car_bin::seam::{
 };
 use car_control::host::{Boot, Event, Host, Launched, SystemHost};
 use car_machine::json::{Map, Str, Value};
-use car_platform::spawn::{Spawn, SpawnError, Starter};
 use car_policy::settings::managed::Managed;
 use car_policy::settings::os::Os;
 use car_store::open::{AdapterError, Windows};
@@ -375,11 +374,15 @@ impl Host for Knobs {
 
 // --------------------------------------------------------------------------------------------------- the outside
 
-/// A PowerShell that ends with `code` (`pwsh.run` patched to answer it): nothing is started.
+/// A shell that answers `code` to everything (`pwsh.run` patched to answer it): no shortcut is made or read.
 pub struct EndsWith(pub i32);
 
-impl Starter for EndsWith {
-    fn run(&self, _spawn: &Spawn, _timeout: Duration) -> Result<i32, SpawnError> {
+impl car_platform::shortcut::Shell for EndsWith {
+    fn ask(
+        &self,
+        _ask: &car_platform::shortcut::Ask,
+        _limit: Duration,
+    ) -> Result<i32, car_platform::shortcut::NoAnswer> {
         Ok(self.0)
     }
 }
@@ -388,8 +391,8 @@ impl Starter for EndsWith {
 pub struct Recording {
     inner: SystemOutside,
     pub calls: Mutex<Vec<String>>,
-    /// The Desktop removal's PowerShell ends with this code instead of running (`patch.object(pwsh, "run", ...)`).
-    pub desktop_powershell: Mutex<Option<i32>>,
+    /// The Desktop removal's shell answers this code instead of reading (`patch.object(pwsh, "run", ...)`).
+    pub desktop_shell: Mutex<Option<i32>>,
     /// `patch.object(App, "backend", lambda _self: Stand())` (seat core5): the engine found, and the look its
     /// `app_identity()` took ("unmatched", "closed", or "" for none) - no identity; the doctor's live view of it refused
     /// (the stand-in's own checks are none). None: SystemOutside's.
@@ -408,7 +411,7 @@ impl Recording {
         Arc::new(Recording {
             inner: SystemOutside,
             calls: Mutex::new(Vec::new()),
-            desktop_powershell: Mutex::new(None),
+            desktop_shell: Mutex::new(None),
             backend: Mutex::new(None),
             paired: Mutex::new(None),
             history: Mutex::new(None),
@@ -463,8 +466,8 @@ impl Outside for Recording {
     }
     fn desktop_uninstall(&self, home: &str) -> Result<bool, ShortcutFailure> {
         self.note("desktop_uninstall".into());
-        match *self.desktop_powershell.lock().unwrap() {
-            // car-platform's own removal, its PowerShell answering `code`; failures named as SystemOutside names them.
+        match *self.desktop_shell.lock().unwrap() {
+            // car-platform's own removal, its shell answering `code`; failures named as SystemOutside names them.
             Some(code) => {
                 car_platform::shortcut::uninstall_desktop(&EndsWith(code), Path::new(home)).map_err(
                     |error| match error {

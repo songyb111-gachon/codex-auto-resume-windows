@@ -735,7 +735,7 @@ namespace CodexAutoResume
         }
 
         /// One spelling of a file's path whatever it was written as - long names, a full path - compared without case.
-        private static string SameFile(string path)
+        internal static string SameFile(string path)
         {
             if (string.IsNullOrEmpty(path)) return null;
             string full = Path.GetFullPath(path);
