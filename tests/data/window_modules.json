@@ -43,6 +43,7 @@
   "advanced/tests/test_advanced_page_usage.py",
   "advanced/tests/test_advanced_page_watched.py",
   "tests/test_gui_bridge_fallback_unlocked.py",
+  "tests/test_gui_bridge_late.py",
   "tests/test_gui_chrome_frame.py",
   "tests/test_gui_chrome_hit.py",
   "tests/test_gui_chrome_top_level.py",

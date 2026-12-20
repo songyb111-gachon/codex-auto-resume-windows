@@ -6,6 +6,7 @@
   "timer: gui/CardStack.cs | CardStack | SurfaceScreen.SetTimer(hwnd, TimerFrame, interval);": "card, stack",
   "timer: gui/CardStack.cs | CardStack | if (least != null) SurfaceScreen.SetTimer(hwnd, TimerWait, Math.Max(1, (int)least.Value + 1));": "stack",
   "thread: gui/Dashboard.cs | PersistentBridge | System.Threading.ThreadPool.QueueUserWorkItem(delegate": "not yet: the bridge here is a stand-in and its own process is started by no test of this check",
+  "thread: gui/Dashboard.cs | PersistentBridge | var hearing = new System.Threading.Thread(delegate() { Hear(helper, output); });": "not yet: one thread for each helper process and it ends with it; the bridge here is a stand-in (test_gui_bridge_late runs it)",
   "timer: gui/Dashboard.cs | AsideLabel | private readonly Timer timer = new Timer();": "widgets",
   "timer: gui/Dashboard.cs | SoftTip | private readonly Timer popDown = new Timer();": "not yet: the tip is a layered window of its own and shows itself",
   "thread: gui/DashboardActions.cs | SettingsForm | System.Threading.ThreadPool.QueueUserWorkItem(delegate": "questions",
