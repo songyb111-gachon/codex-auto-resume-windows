@@ -487,6 +487,15 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: python build/legacy_bootstraps.py --rust --dist build/dist --version "$env:VERSION" --ref v0.6.26
 
+      # Nothing is signed, so a security program's heuristic is the likeliest thing to stop an installation (issue #80).
+      # Every file the publish job takes - both archives, as files and unpacked, and both setup programs - is scanned with
+      # this runner's Windows Defender. A detection fails the job with the file's name, and so does a scanner that is
+      # missing, off, out of date or that does not say "found no threats": never a silent pass (build/defender_scan.py).
+      - name: Scan what is published with Windows Defender
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python build/defender_scan.py --dist build/dist --version "$env:VERSION"
+
       - name: Keep the archives even when nothing is published
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

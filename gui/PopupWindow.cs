@@ -60,6 +60,8 @@ namespace CodexAutoResume
 
         // ------------------------------------------------------------------ what it is given
         internal bool Days;
+        /// How many times a popup was opened in this process (the watcher's number line).
+        internal static int Openings;
         internal Func<bool> Held;
         internal Action<string> Log = unused => { };
         internal Func<int[]> Anchor = null;
@@ -591,6 +593,7 @@ namespace CodexAutoResume
         internal void Present(bool activate = true, int[] origin = null)
         {
             PendingShow = null;
+            Openings++;
             SurfaceScreen.KillTimer(Hwnd, TimerFirst);
             Screen = ScreenReader(this);
             Dpi = Screen.Dpi;

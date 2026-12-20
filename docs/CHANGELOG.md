@@ -1,5 +1,57 @@
 # Changelog
 
+## v0.6.28-beta — A steadier Dashboard, an installer that says when a security program stopped it, and a watcher that notes its own numbers
+
+> **A steadier Dashboard and a clearer installer.** The open Dashboard keeps its helper and does less work when nothing changed, and the installer says in plain words when a security program took one of our programs away.
+
+**Kind:** Feature changes · Bug fixes · Performance · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.27...v0.6.28-beta)
+
+**A pre-release: the first of v0.6.28.** It is a GitHub pre-release, so `releases/latest` stays v0.6.27. An installation is
+offered it by *Check for updates* where pre-releases are offered - the check asks first and says it is tested less - and
+*Install another version...* lists it, in the edition you pick. It is a beta because it carries things you can notice: the
+installer's words, the watcher's current memory in Diagnostics and the steadier Dashboard. Like v0.6.27, it is not signed. Both
+editions change in the first group; the second is the advanced edition's alone.
+
+**From v0.6.27, an ordinary update.** v0.6.27, its pre-releases and v0.6.26 install it as they install v0.6.27, keeping your
+settings, history, armed choices and waiting recoveries.
+
+**Going back.** Nothing that v0.6.27 reads changes shape; *Install another version...* takes you back with everything kept. An
+earlier version does not know the new `logs\numbers.log`, so uninstalling from there leaves that file where it is.
+
+### Both editions
+
+- **The installer says when a security program stopped or removed one of our programs.** An antivirus can take an unsigned
+  program away in the moment the installer starts it. The installer then printed PowerShell's raw error and ended on a reason
+  that was not the real one. It now names the file, says whether anything was changed, leaves the installed version running or puts it back where
+  it can, and says where to read more; the setup window's last page says it too, in every language. It says "may have" where
+  Windows does not say what happened. (reported by [@cervinho](https://github.com/cervinho),
+  [#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80))
+- **Every release is scanned with Windows Defender before it is published.** Both archives, unpacked too, and both setup programs
+  are scanned, and nothing is published unless the scan finds no threats. That is one scanner on one day, not a promise about any other.
+- **Diagnostics shows the watcher's current memory.** v0.6.27 announced *Current memory* beside *Peak memory*, but the row never
+  appeared.
+- **The open Dashboard keeps its helper when the PC stands still for a while.** The Dashboard asks a small process of its own for
+  what it shows. When an answer took longer than 30 seconds it ended that process and started another, four times in one night on one PC.
+  It now waits for the late answer, replaces the process only when it has ended, answers nonsense or has said nothing for five
+  minutes, and writes why to the error log, which *Export diagnostics* carries.
+- **Something you choose in the Dashboard is never sent twice.** Where the process ended before it answered, the Dashboard asked
+  for the same action again by another way; it now says that it got no answer instead.
+- **The Dashboard does less when nothing has changed.** A refresh with the same answer as before hands out 628 KB of memory where it
+  took 1,372 KB. On a PC with few processors, reading several things at once no longer waits for seconds: seven at once on
+  four processors took 5 to 20 seconds, and now well under a tenth of a second.
+- **What is closed is let go.** A closed Log window, a closed Dashboard, a notification card that could not be shown and a window a
+  screen reader had asked about no longer stay in memory.
+- **The watcher notes its own numbers.** Every ten minutes it adds one line to `logs\numbers.log`: its memory, handles and threads,
+  and how often each kind of its work ran. There is never a conversation, a title, a path or an account in it, nothing sends it, and it
+  never takes more than 2 MB. It is there so that a watcher that grows over days can be seen afterwards.
+
+### Advanced edition
+
+- **Start the 5-hour window early no longer gives up after a PC that was off or asleep.** When its first reading of the usage
+  failed, while Windows was still starting, it let that reset go. It now looks again for half an hour. A window is still never started twice.
+
 ## v0.6.27 — The core in Rust, doing what v0.6.26 does, long tasks past six usage limits, an update that keeps the Dashboard on its page, a setup that logs every run, a Codex app found on any drive, and History as one timeline
 
 > **The core in Rust, doing what v0.6.26 does.** This release swaps v0.6.26's Python core for a Rust one that answers the same way in both editions, and carries what trying it found, from long tasks past six usage limits to one History timeline you can sort and filter.

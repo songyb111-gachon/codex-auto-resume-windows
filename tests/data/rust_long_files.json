@@ -11,7 +11,7 @@
   "advanced/rust/crates/car-adv/src/courier/channels/smtp.rs": 889,
   "advanced/rust/crates/car-adv/src/courier/nameprep_gen.rs": 1845,
   "advanced/rust/crates/car-adv/src/courier/telegram.rs": 717,
-  "advanced/rust/crates/car-adv/src/engine/anchor.rs": 2360,
+  "advanced/rust/crates/car-adv/src/engine/anchor.rs": 2352,
   "advanced/rust/crates/car-adv/src/engine/autoswitch.rs": 1099,
   "advanced/rust/crates/car-adv/src/engine/credits.rs": 1091,
   "advanced/rust/crates/car-adv/src/engine/fleet.rs": 1605,
@@ -60,7 +60,7 @@
   "rust/crates/car-control/src/mcp/tools.rs": 797,
   "rust/crates/car-control/src/ownreport/evidence.rs": 807,
   "rust/crates/car-engine/src/dispatch.rs": 776,
-  "rust/crates/car-host/src/abi.rs": 954,
+  "rust/crates/car-host/src/abi.rs": 932,
   "rust/crates/car-machine/src/vocab_gen.rs": 964,
   "rust/crates/car-platform/src/kernel.rs": 831,
   "rust/crates/car-platform/src/registry.rs": 739,
@@ -74,10 +74,10 @@
   "rust/crates/car-surface/src/notify.rs": 1144,
   "rust/crates/car-surface/src/popup/model.rs": 1233,
   "rust/crates/car-watcher/src/afterwork.rs": 741,
-  "rust/crates/car-watcher/src/api.rs": 857,
-  "rust/crates/car-watcher/src/app.rs": 983,
+  "rust/crates/car-watcher/src/api.rs": 840,
+  "rust/crates/car-watcher/src/app.rs": 976,
   "rust/crates/car-watcher/src/checkup.rs": 1143,
   "rust/crates/car-watcher/src/join/maker.rs": 797,
   "rust/crates/car-watcher/src/launcher.rs": 778,
-  "rust/crates/car-watcher/src/watchloop.rs": 1099
+  "rust/crates/car-watcher/src/watchloop.rs": 974
 }

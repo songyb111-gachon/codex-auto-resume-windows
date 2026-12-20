@@ -97,7 +97,9 @@ display it, and Windows keeps them in its notification history.
   aliases valid only inside that one file, and file-system paths, the Windows user name and
   anything shaped like an e-mail address are replaced. It refuses to overwrite an existing file,
   and nothing sends it. `errors.log` carries exception text this product did not write: that is
-  redacted the same way rather than filtered, and the file says so at the top.
+  redacted the same way rather than filtered, and the file says so at the top. From v0.6.28 the watcher also keeps
+  `logs/numbers.log`, a line of its own numbers every ten minutes (memory, handles, how often each kind of work ran):
+  fixed words and digits only, at most 1 MB and one older copy, and not part of that diagnostics file.
 
 The Codex processes it starts (`codex app-server`, `codex queue`) may also update Codex's own logs
 and caches, as any Codex process does.

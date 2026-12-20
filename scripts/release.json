@@ -106,7 +106,7 @@
     "0.6.26": "7f19f99687abb2721efbb594f578bfaf9fa7c355cc250e9eea631f2240ed9d90",
     "0.6.27": "bf0b130b92eed781d1a7110ef26b3e9fadb088d0a265e369f1bbc22b293c2f75"
   },
-  "prerelease": [],
+  "prerelease": ["0.6.28-beta"],
   "advanced": {
     "archive": "CodexAutoResume-Advanced-v{version}-win-x64.zip",
     "sha256": {

@@ -1586,7 +1586,7 @@ python src/auto_resume.py install --startup
 
 Windows **설정 > 앱**에서 제거하거나, 설치 마법사를 다시 실행해 **제거**를 고르거나, 릴리스 압축 파일의
 `Uninstall.cmd`를 실행하거나, Codex에게 auto resume 제거를 요청하면 됩니다.
-`Uninstall.cmd`는 기본적으로 설정과 대기 중인 재개를 남겨 두므로(기본 로그와 오류 로그는 지우고,
+`Uninstall.cmd`는 기본적으로 설정과 대기 중인 재개를 남겨 두므로(기본 로그와 오류 로그, v0.6.28부터 `numbers.log`는 지우고,
 `logs\launcher.log`와 `logs\codex-start.log`는 남습니다) 다시 설치해도 잃지 않습니다.
 이것까지 지우려면 `Uninstall.cmd -Purge`를 실행하거나 설치 폴더(기본값
 `%USERPROFILE%\.codex-auto-resume\`)를 직접 지우면 됩니다. Codex에게 요청하면 워처를 멈추고,
@@ -1691,7 +1691,9 @@ python src/auto_resume.py uninstall --keep-logs
   위치라면 이 경로에 Windows 사용자 이름이 들어 있습니다. 엔진의 버전 문자열도 기록되는데, v0.6.4까지는
   검증되지 않은 엔진일 때만이었고, v0.6.5부터는 어느 엔진이든 호환성 레지스트리의 코드와
   함께입니다. Traceback은 별도의 순환 로그 `errors.log`에 기록되며, 여기에도 로컬 경로가 들어
-  있습니다. 런처는 자기 예외 메시지를 `logs\launcher.log`에 기록합니다.
+  있습니다. 런처는 자기 예외 메시지를 `logs\launcher.log`에 기록합니다. v0.6.28부터 `logs\numbers.log`에는 10분마다
+  워처 자신의 숫자(메모리, 핸들, 일의 종류마다 몇 번 있었는지)가 정해진 낱말과 숫자로만 한 줄씩 남습니다. 며칠에 걸쳐
+  커지거나 너무 자주 일하는 워처를 나중에 알아볼 수 있게 하려는 것입니다.
 - **설정은 정책일 뿐.** 어떤 설정도 안전 속성을 끌 수 없습니다. [설정](#설정)을 참고하세요.
 - **쓰지 않는 것:** GUI 자동화, 마우스·키보드 시뮬레이션, OCR, 화면 스크래핑, 접근성 API 클릭,
   바이너리 패치, DLL 주입, 프로세스 메모리 조작, 자격 증명 추출. v0.6.11부터 팝업은 자기 창에 대한

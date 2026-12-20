@@ -677,6 +677,7 @@
   "installer.done.not_started": "9f782053d1ac515a",
   "installer.done.open": "afdc8ee93d49d270",
   "installer.done.plugin_left": "790ace77c899cf9b",
+  "installer.done.blocked": "bed5454f10387929",
   "installer.done.previous_running": "c4e6085926b97c2d",
   "installer.done.read_log": "89c830eaa2532497",
   "installer.done.removed": "741504f06f6e1c6b",

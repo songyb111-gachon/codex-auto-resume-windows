@@ -383,6 +383,9 @@ if ($null -ne $outsideCode) { exit $outsideCode }
 # (Invoke-Setup).
 $script:ProgressLines = $env:CODEX_AUTO_RESUME_PROGRESS_LINES -ceq '1'
 $script:ProgressSaid = @{}
+# Why the program asked last did not start, or $null (Write-EngineRefusal), and the reasons already said.
+$script:StartRefused = $null
+$script:RefusalsSaid = @{}
 $env:CODEX_AUTO_RESUME_PROGRESS_LINES = $null
 
 # One installation at a time. There are three routes in - a double-clicked Install.cmd,
@@ -549,6 +552,79 @@ function Write-RootNotResolved {
             Write-Host ('       Move that folder back under ' + $InstallHome + ', then run this again.')
         }
     }
+}
+
+function Get-StartRefusal {
+    <#
+        Why $Program did not start, as one sentence for a person, from what `&` threw ($Caught, the error record) - or $null
+        where it threw for anything else, which is the caller's to throw on. PowerShell throws before the program runs: a
+        file that is gone is a CommandNotFoundException, one Windows would not start an ApplicationFailedException with
+        Windows' own error inside (issue #80: an antivirus took the program away between this script's look at it and its
+        start). No stderr line and no exit code of the program's: $LASTEXITCODE is whatever the call before left, so
+        every caller sets it to a failure first.
+
+        "A security program" is certain only where Windows says so (225 ERROR_VIRUS_INFECTED, 226 ERROR_VIRUS_DELETED);
+        everything else says "may have". The setup window reads the start of the sentence and the file's name after
+        "stopped or removed " (gui/InstallerFlow.cs, BlockedLine and BlockedFile).
+    #>
+    param($Caught, [string]$Program)
+    $gone = $false
+    $refused = $false
+    $code = 0
+    for ($at = $Caught.Exception; $null -ne $at; $at = $at.InnerException) {
+        if ($at -is [System.Management.Automation.CommandNotFoundException]) { $gone = $true }
+        if ($at -is [System.Management.Automation.ApplicationFailedException]) { $refused = $true }
+        if ($at -is [System.ComponentModel.Win32Exception]) { $code = $at.NativeErrorCode }
+    }
+    if (-not $gone -and -not $refused) { return $null }
+    $name = Split-Path -Leaf $Program
+    if ($code -eq 225 -or $code -eq 226) {
+        return ('A security program on this PC stopped or removed ' + $name + ' (Windows error ' + $code + ').')
+    }
+    # 1260 a software restriction or AppLocker rule, 4551 Smart App Control or another code integrity policy.
+    if ($code -eq 1260 -or $code -eq 4551) {
+        return ('A security program on this PC, or a policy set on it, stopped or removed ' + $name + ' (Windows error ' + $code + ').')
+    }
+    $may = 'A security program on this PC may have stopped or removed ' + $name
+    if ($gone -or $code -eq 2 -or $code -eq 3) { return ($may + ': the file was there and is gone.') }
+    if ($code -eq 5) { return ($may + ': Windows did not allow it to start (access denied).') }
+    if ($code -ne 0) { return ($may + ': Windows could not start it (error ' + $code + ').') }
+    return ($may + ': Windows could not start it.')
+}
+
+function Get-NoAnswer {
+    # A program that started and ended with $Code before it said a word of its answer, which it always says first: stopped on
+    # its way, or failed by itself. Which is not known, so this says "may have", as the sentence the window reads does.
+    param([string]$Program, [int]$Code)
+    return ('A security program on this PC may have stopped or removed ' + (Split-Path -Leaf $Program) +
+            ': it ended without an answer (exit code ' + $Code + ').')
+}
+
+function Write-StartRefusal {
+    <#
+        One of our programs did not run: $Why (Get-StartRefusal), then $Then - what that means at this place in the run,
+        whether anything was changed, which only the caller knows - then where to read more. Nothing here asks for an
+        exclusion or for protection to be turned off (STANDARDS I13).
+    #>
+    param([string]$Why, [string[]]$Then)
+    Fail $Why
+    foreach ($line in @($Then)) { if ($line) { Write-Host ('       ' + $line) } }
+    Write-Host '       Nothing we build is signed, which some security programs take as a reason to stop it. Read more under'
+    Write-Host '       "Code signing" in docs/VERIFY.md: https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md#code-signing'
+}
+
+function Write-EngineRefusal {
+    <#
+        Invoke-Setup's and Invoke-InstalledEngine's share of the same: the program they ask for did not start. The reason is
+        kept in $script:StartRefused, for the caller to say what it means there, and said once for each program: a run
+        asks the same one several times on its way out.
+    #>
+    param([string]$Why)
+    if (-not (Test-Path variable:script:RefusalsSaid)) { $script:RefusalsSaid = @{} }
+    $script:StartRefused = $Why
+    if ($script:RefusalsSaid.ContainsKey($Why)) { return }
+    $script:RefusalsSaid[$Why] = $true
+    Write-StartRefusal -Why $Why
 }
 
 function Get-Edition {
@@ -1036,7 +1112,13 @@ function Get-CodexCli {
         # The caller still probes plugin support.
         $ErrorActionPreference = 'Continue'
         $global:LASTEXITCODE = 1
-        $null = & $RuntimeCore 'engine-trusted' $engine 2>$null
+        try { $null = & $RuntimeCore 'engine-trusted' $engine 2>$null }
+        catch {
+            # The caller says Codex was not found; this says why it could not be looked at (issue #80).
+            $why = Get-StartRefusal -Caught $_ -Program $RuntimeCore
+            if ($why) { Write-EngineRefusal -Why $why }
+            return $null
+        }
         if ($LASTEXITCODE -eq 0) { return $engine }
     } catch {
         # No trustworthy answer: leave the existing install/uninstall refusal in place.
@@ -1210,7 +1292,15 @@ function Invoke-Setup {
     # relays into is English, whatever the stored or Windows language is (v0.6.26): setup's summary block too.
     $script:SetupLines = New-Object System.Collections.Generic.List[string]
     $env:CODEX_AUTO_RESUME_SETUP_ENGLISH = '1'
+    $script:StartRefused = $null
     try { & $Core @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }
+    catch {
+        # Not started (issue #80): said in words, and 1 - a failure like any other to the caller, which says what it means there.
+        $why = Get-StartRefusal -Caught $_ -Program $Core
+        if (-not $why) { throw }
+        Write-EngineRefusal -Why $why
+        return 1
+    }
     finally {
         $env:CODEX_AUTO_RESUME_SETUP_ENGLISH = $null
         if ($counted) { $env:CODEX_AUTO_RESUME_PROGRESS_LINES = $null }
@@ -1227,6 +1317,7 @@ function Invoke-InstalledEngine {
         is neither.
     #>
     param([string[]]$Arguments)
+    $script:StartRefused = $null
     if (Test-Path -LiteralPath $Core -PathType Leaf) { return (Invoke-Setup $Arguments) }
     # A Rust installation whose core is gone (an antivirus quarantine of the unsigned binary, PLAN risk 8; a removal cut
     # short) while its host may run (review 9, S4): runtime\python.exe is car-legacy there, which takes no `stop` line
@@ -1246,7 +1337,14 @@ function Invoke-InstalledEngine {
     $env:CODEX_AUTO_RESUME_SETUP_ENGLISH = '1'
     # Its lines kept too, as Invoke-Setup keeps the core's: an uninstall reads its `removed:` line (Save-SignInLeft).
     $script:SetupLines = New-Object System.Collections.Generic.List[string]
+    $script:StartRefused = $null
     try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }
+    catch {
+        $why = Get-StartRefusal -Caught $_ -Program $Python
+        if (-not $why) { throw }
+        Write-EngineRefusal -Why $why
+        return 1
+    }
     finally { $env:CODEX_AUTO_RESUME_SETUP_ENGLISH = $null }
     return $LASTEXITCODE
 }
@@ -1824,7 +1922,12 @@ function Undo-Migration {
     # migration is finished instead, as where its watcher does not end.
     $pythonVersion = $null
     foreach ($undo in $Moved) { if ([string]$undo.to -ieq [string]$AppDir) { $pythonVersion = Get-AppVersion -Root $undo.from } }
-    $converted = Convert-StateForPutBack -Version $pythonVersion
+    # Where the new version's setup never ran - its program was taken away or stopped before it (issue #80) - the state is
+    # still the Python version's own: there is nothing to convert, and no program to ask.
+    $converted = 'kept'
+    if (-not ((Test-Path variable:script:SetupNeverRan) -and $script:SetupNeverRan)) {
+        $converted = Convert-StateForPutBack -Version $pythonVersion
+    }
     if ($converted -ceq 'watcher-running' -or $converted -ceq 'failed') {
         if ($converted -ceq 'watcher-running') {
             Fail 'A watcher held the state when it was to be converted for the Python version, so that version was not put back.'
@@ -1995,7 +2098,12 @@ function Wait-WatcherEnded {
             if (Test-Path -LiteralPath $Core -PathType Leaf) {
                 $ErrorActionPreference = 'Continue'
                 $global:LASTEXITCODE = 1
-                $null = @(& $Core 'watcher-running' 2>$null)
+                try { $null = @(& $Core 'watcher-running' 2>$null) }
+                catch {
+                    $why = Get-StartRefusal -Caught $_ -Program $Core
+                    if (-not $why) { throw }
+                    Write-EngineRefusal -Why $why
+                }
                 $free = $LASTEXITCODE -ne 0
             }
             if ($free) { return $true }
@@ -2115,9 +2223,23 @@ if ($Uninstall) {
     }
     # 'Continue' for this call: under 'Stop', Windows PowerShell 5.1 makes a native stderr line a terminating error even
     # with 2>$null, and a traceback then replaced the refusal below with a raw error (v0.6.18 installer audit, M1).
+    # A failure until it answers, and an answer is its own two lines: one that was taken away or stopped is said as that,
+    # never as a directory that is not ours (issue #80).
     $ErrorActionPreference = 'Continue'
-    $verify = & $verifier 'verify-home' 2>$null
+    $global:LASTEXITCODE = 1
+    $verify = $null
+    $why = $null
+    try { $verify = & $verifier 'verify-home' 2>$null }
+    catch {
+        $why = Get-StartRefusal -Caught $_ -Program $verifier
+        if (-not $why) { throw }
+    }
     $ErrorActionPreference = 'Stop'
+    if (-not $why -and $LASTEXITCODE -ne 0 -and @($verify).Count -lt 2) { $why = Get-NoAnswer -Program $verifier -Code $LASTEXITCODE }
+    if ($why) {
+        Write-StartRefusal -Why $why -Then 'Nothing was removed: the installed version is as it was and goes on.'
+        exit 1
+    }
     if ($LASTEXITCODE -ne 0) {
         Fail 'This directory is not a Codex Auto Resume installation, so nothing was removed.'
         Write-Host ('       ' + $InstallHome)
@@ -2155,6 +2277,10 @@ if ($Uninstall) {
         # The engine is asked to leave the entry in Add or remove programs for the end of this branch.
         $env:CODEX_AUTO_RESUME_KEEP_ENTRY = '1'
         try { $code = Invoke-InstalledEngine $setupArgs } finally { $env:CODEX_AUTO_RESUME_KEEP_ENTRY = $null }
+        if ($code -ne 0 -and $script:StartRefused) {
+            Write-Host '       So the watcher could not be asked to stop, and nothing was removed: the installed version is as it was.'
+            exit 1
+        }
         if ($code -ne 0) {
             Fail 'The watcher could not be stopped, so nothing was removed.'
             Write-Host '       Close the ChatGPT/Codex app, wait a moment, and run this again.'
@@ -2422,11 +2548,32 @@ if ((Invoke-Codex $codex @('plugin', '--help')).Code -ne 0) {
 # now, before a byte is written. That ordering is the whole point. A marker written after
 # the deletions would authorise them backwards, which is not authorisation.
 # The archive's own core asks it, as the uninstall branch asks verify-home.
-if (-not (Test-Path -LiteralPath $PayloadCore -PathType Leaf)) { Fail 'Payload is incomplete: app\bin\codex-auto-resume.exe'; exit 1 }
+$nothingChanged = 'Nothing was installed or changed.'
+if (Test-Path -LiteralPath $AppDir) { $nothingChanged = 'Nothing was changed: the version installed here is as it was and goes on.' }
+if (-not (Test-Path -LiteralPath $PayloadCore -PathType Leaf)) {
+    Fail 'Payload is incomplete: app\bin\codex-auto-resume.exe'
+    Write-StartRefusal -Why ('A security program on this PC may have stopped or removed codex-auto-resume.exe: this installer came with it, ' +
+                             'and it is not there.') -Then $nothingChanged
+    exit 1
+}
 # 'Continue' for this call, as for verify-home above: the exit code decides, never a stderr line (M1).
+# A failure until it answers, and an answer is its own two lines (issue #80, Avast: the program was taken away between the
+# look above and this start, $LASTEXITCODE kept the 0 of the call before, and the run named a root it had never asked about).
 $ErrorActionPreference = 'Continue'
-$claim = & $PayloadCore 'claim-home' 2>$null
+$global:LASTEXITCODE = 1
+$claim = $null
+$why = $null
+try { $claim = & $PayloadCore 'claim-home' 2>$null }
+catch {
+    $why = Get-StartRefusal -Caught $_ -Program $PayloadCore
+    if (-not $why) { throw }
+}
 $ErrorActionPreference = 'Stop'
+if (-not $why -and $LASTEXITCODE -ne 0 -and @($claim).Count -lt 2) { $why = Get-NoAnswer -Program $PayloadCore -Code $LASTEXITCODE }
+if ($why) {
+    Write-StartRefusal -Why $why -Then $nothingChanged
+    exit 1
+}
 if ($LASTEXITCODE -ne 0) {
     Fail 'This directory holds files no installation of ours has claimed; nothing was installed.'
     Write-Host ('       ' + $InstallHome)
@@ -2803,6 +2950,7 @@ try {
     # In a migration, every way out from here goes through Undo-Migration or Complete-Migration (review 9, note 2): the
     # setup's own outcome below calls one of them, and any other way out - the core missing after the copy (an
     # antivirus), a throw - reaches the `finally` at the end, which puts the Python version back while this is set.
+    $script:SetupNeverRan = $true
     if ($fromPython) { $script:PendingMigration = @{ Moved = $moved; WasRunning = $watcherWasRunning } }
     if (-not $fromPython) {
         if (Test-Path -LiteralPath $Journal) { $null = Remove-OwnedItem $Journal }
@@ -2834,7 +2982,18 @@ try {
     foreach ($stale in (Get-ChildItem -LiteralPath $OwnedHome -File -Filter '*.old-*' -ErrorAction SilentlyContinue)) {
         $null = Remove-OwnedItem $stale.FullName
     }
-    if (-not (Test-Path -LiteralPath $Core)) { Fail 'The program is missing from the payload.'; exit 1 }
+    if (-not (Test-Path -LiteralPath $Core)) {
+        # Copied a moment ago, so it is not the payload that lacks it. In a migration the `finally` at the end puts the
+        # Python version back and says so; in every other run the version that was here is already replaced.
+        $then = 'The version that was installed is put back now.'
+        if (-not $fromPython -and $upgrade) {
+            $then = @('The installed version had already been replaced, so nothing is being recovered now.',
+                      'Your settings and pending recoveries were kept. Run this installer again to finish it.')
+        } elseif (-not $fromPython) { $then = 'The other files were copied, but nothing was set up and nothing runs.' }
+        Write-StartRefusal -Why ('A security program on this PC may have stopped or removed codex-auto-resume.exe: it was copied into ' +
+                                 'place and is gone.') -Then $then
+        exit 1
+    }
     # No Python runs from here on (PLAN 6.5), and the line a person reads names none (maintainer 2026-12-05): the program's own
     # files are in place. It is the setup window's milestone for this step (gui/InstallerFlow.cs), beside the
     # "[ok] Bundled Python" one an earlier version's own installer still prints.
@@ -2979,6 +3138,7 @@ try {
     $env:CODEX_AUTO_RESUME_SETUP_SAYS_STARTED_AGAIN = '1'
     try { $code = Invoke-Setup $setupArgs }
     finally {
+        $script:SetupNeverRan = [bool]$script:StartRefused
         $env:CODEX_AUTO_RESUME_SETUP_WILL_LOOK_AGAIN = $null; $env:CODEX_AUTO_RESUME_SETUP_SAYS_LEFT_STOPPED = $null
         $env:CODEX_AUTO_RESUME_SETUP_SAYS_STARTED_AGAIN = $null
     }
@@ -3002,6 +3162,10 @@ try {
     }
     if ($code -ne 0 -and -not $watcherUnconfirmed -and -not $watcherLeftStopped) {
         Fail 'Setup did not complete. Nothing was removed; read the message above.'
+        if ($script:StartRefused) {
+            Write-Host '       The files of this version were already in place by then, and it was not set up.'
+            Write-Host '       Your settings and pending recoveries were kept. Run this installer again to finish it.'
+        }
         # A watcher stopped for this update that the failed setup did not start again is said, not left unsaid.
         if ($watcherWasRunning -and (Invoke-Setup @('watcher-running')) -ne 0) {
             Warn 'The watcher that was stopped for this update is not running, so nothing is being recovered now.'
@@ -3041,6 +3205,8 @@ try {
         Warn 'The health check reported a problem. Recovery is installed but may not be ready.'
         $doctorProblem = @($script:SetupLines | Where-Object { $_ -like 'health check     : problem - *' }) | Select-Object -Last 1
         if (-not $doctorProblem) { $doctorProblem = 'health check     : problem - see the lines above' }
+        # Set up, and its program no longer starts: never "Installed and running."
+        if ($script:StartRefused) { Write-Host '       This version was installed and set up, and its program does not start any more.' }
         $doctorProblem = $doctorProblem.Substring('health check     : problem - '.Length)
     }
     $nothingElse = if ($doctorProblem) { 'Recommended settings are already on. The health check found a problem: ' + $doctorProblem }

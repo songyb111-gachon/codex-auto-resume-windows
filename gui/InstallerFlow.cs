@@ -226,6 +226,23 @@ namespace CodexAutoResume
         /// Finish page says so and what to do (installer.done.plugin_left), never silently. As the window reads it, trimmed.
         internal const string PluginLeftLine = "[!]  Codex did not answer within ";
 
+        /// What install.ps1 and the bootstrap say where one of our programs did not start (their Get-StartRefusal, issue #80):
+        /// every form of the sentence begins so and names the file after BlockedFile, sure or not.
+        internal const string BlockedLine = "[x]  A security program on this PC";
+        private const string BlockedFileAfter = "stopped or removed ";
+
+        /// The file such a line names, for the Finish page (installer.done.blocked), or null where `said` (trimmed) is no
+        /// such line. Pure.
+        internal static string BlockedFile(string said)
+        {
+            if (said == null || !said.StartsWith(BlockedLine, StringComparison.Ordinal)) return null;
+            int at = said.IndexOf(BlockedFileAfter, StringComparison.Ordinal);
+            if (at < 0) return null;
+            at += BlockedFileAfter.Length;
+            int end = said.IndexOf(".exe", at, StringComparison.OrdinalIgnoreCase);
+            return end <= at ? null : said.Substring(at, end + 4 - at);
+        }
+
         /// The longest install.ps1 waits for that answer, in minutes ($CodexListSeconds), for the Finish page's sentence.
         internal const int CodexListMinutes = 5;
 

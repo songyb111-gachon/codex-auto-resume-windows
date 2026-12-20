@@ -96,6 +96,7 @@ namespace CodexAutoResume
             var log = new HostLog(home, new HostActionsPost());
             window.Surfaces = MakeSurfaces(log);
             window.Ended = code => exitCode = code;
+            HostNumbers.Start(new HostActionsPost());
 #if SOAK_PROBE
             HostSoakProbe.Start();
 #endif
@@ -440,6 +441,36 @@ namespace CodexAutoResume
             catch (Exception)
             {
                 return false;
+            }
+        }
+    }
+
+    /// The host's part of the watcher's number line (car-watcher's module numbers writes it every ten minutes): once a minute,
+    /// on a pool thread, the managed heap as the runtime counts it now (nothing is collected for it), how many full
+    /// collections there were and how often the popup opened. Three numbers and nothing else; a post that fails is
+    /// dropped, and the line then leaves them out.
+    internal static class HostNumbers
+    {
+        internal const int EveryMilliseconds = 60000;
+        private static System.Threading.Timer timer;
+
+        internal static void Start(IHostActions actions)
+        {
+            timer = new System.Threading.Timer(unused => Post(actions), null, EveryMilliseconds, EveryMilliseconds);
+        }
+
+        internal static void Post(IHostActions actions)
+        {
+            try
+            {
+                var fields = new Dictionary<string, object>();
+                fields["managed"] = (double)GC.GetTotalMemory(false);
+                fields["collections"] = (double)GC.CollectionCount(GC.MaxGeneration);
+                fields["popups"] = (double)PopupWindow.Openings;
+                actions.Post(HostActions.Numbers, fields);
+            }
+            catch (Exception)
+            {
             }
         }
     }

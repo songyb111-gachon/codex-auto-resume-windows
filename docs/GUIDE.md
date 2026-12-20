@@ -1777,7 +1777,7 @@ real resume happen.
 Remove it from Windows **Settings > Apps**, run the setup program again and choose **Remove**, run
 `Uninstall.cmd` from a release archive, or ask Codex to uninstall auto resume.
 `Uninstall.cmd` keeps your settings and pending recoveries by default (it deletes its main and
-error logs; `logs\launcher.log` and `logs\codex-start.log` stay), so reinstalling picks them up; `Uninstall.cmd -Purge` deletes those too, or you can delete the installation folder
+error logs and, from v0.6.28, its `numbers.log`; `logs\launcher.log` and `logs\codex-start.log` stay), so reinstalling picks them up; `Uninstall.cmd -Purge` deletes those too, or you can delete the installation folder
 (by default `%USERPROFILE%\.codex-auto-resume\`) yourself. Asking Codex stops the watcher,
 removes its Windows registrations and the plugin, and keeps your settings and pending
 recoveries unless you ask it to delete them too; it leaves the installation folder, which still
@@ -1893,7 +1893,9 @@ Design rules enforced in code:
   and the engine's version string - through v0.6.4 only for an engine this tool had not been
   verified against, from v0.6.5 for every engine, beside the Compatibility Registry's codes for it.
   Tracebacks go to a separate rotating `errors.log`, which also contains local paths. The launcher
-  writes its own exception messages to `logs\launcher.log`.
+  writes its own exception messages to `logs\launcher.log`. From v0.6.28 `logs\numbers.log` gets a line of the
+  watcher's own numbers every ten minutes - memory, handles, how often each kind of work ran - in fixed words and
+  digits, so that a watcher that grows or works too often over days can be seen afterwards.
 - **Settings are policy only.** No setting can switch off a safety property; see
   [Settings](#settings).
 - **Never used:** GUI automation, mouse or keyboard simulation, OCR, screen scraping, accessibility-API

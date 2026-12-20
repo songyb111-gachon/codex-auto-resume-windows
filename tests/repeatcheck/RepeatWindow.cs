@@ -40,6 +40,8 @@ namespace CodexAutoResume
                 case "late": return new RepeatRefresh("late");
                 case "pages": return new RepeatPages();
                 case "opened": return new RepeatOpened();
+                case "facts": return new RepeatFacts();
+                case "closed": return new RepeatClosed();
                 case "widgets": return new RepeatWidgets();
                 case "questions": return new RepeatQuestions();
                 case "mixed": return new RepeatWindowMixed();
@@ -164,6 +166,7 @@ namespace CodexAutoResume
         private readonly Dictionary<string, byte[]> lines = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         private readonly Line pipe = new Line();
         private readonly StreamReader reader;
+        private readonly PersistentBridge reading = new PersistentBridge(null, null);
         private readonly object gate = new object();
         internal readonly SortedSet<string> Missing = new SortedSet<string>(StringComparer.Ordinal);
         /// The next `dashboard` reply in place of the form's own; null for that.
@@ -217,7 +220,8 @@ namespace CodexAutoResume
                 string text = reader.ReadLineAsync().Result;
                 long took = AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize - before;
                 long read = Handed();
-                var envelope = (Dictionary<string, object>)Json.Parse(text);
+                // As the window reads it (PersistentBridge.Ask), so what that saves is saved here.
+                Dictionary<string, object> envelope = reading.Envelope(text, command);
                 if (dashboard)
                 {
                     ReadBytes += took;
@@ -346,7 +350,7 @@ namespace CodexAutoResume
             step("pages held");
             ApplyStatus(Map(reply, "status"), null);
             step("status");
-            if (nowLastCheck != null && Writes("overview")) nowLastCheck.Text = Ago(Number(Map(Map(reply, "status"), "watcher"), "last_tick_at"));
+            if (nowLastCheck != null && Writes("overview")) SteadyFact(nowLastCheck, Ago(Number(Map(Map(reply, "status"), "watcher"), "last_tick_at")));
             step("the Overview's Last check, with the layout its new words ask for");
             if (pendingList != null && Writes("pending")) FillList(pendingList, WithDemo(Items(reply, "pending"), demoPending, false), true);
             if (historyList != null && Writes("history")) FillList(historyList, WithDemo(Items(reply, "history"), demoHistory, true), false);
@@ -366,6 +370,71 @@ namespace CodexAutoResume
             BeginInvoke((MethodInvoker)delegate { ApplySnapshot(reply); });
             RepeatDrain();
             step("all of it again, at the same moment (no word changes)");
+        }
+
+        /// "Last check" on the page in front written the window's way (SteadyFact) and as every other fact is, from the same
+        /// words before: what differs in any control's place on the page, or in the page as drawn. Empty for nothing.
+        internal List<string> RepeatFact(string page, double now)
+        {
+            var said = new List<string>();
+            Label fact = page == "overview" ? nowLastCheck : diagLastCheck;
+            Control sheet = fact;
+            while (!(sheet is SoftPage)) sheet = sheet.Parent;
+            string wide = "a check so long ago that it takes ";
+            var words = new List<string>();
+            foreach (double ago in new double[] { 0, 5, 59, 61, 3599, 3700, 86000, 90000, 864000, 0 }) words.Add(Ago(now - ago));
+            words.Add(wide + wide + wide + wide + "more than one line");
+            words.Add(wide + wide + wide + wide + wide + "more than one line");
+            words.Add(Ago(now - 5));
+            words.Add("");
+            words.Add(Ago(now - 59));
+            string before = fact.Text;
+            foreach (string word in words)
+            {
+                fact.Text = before;
+                SteadyFact(fact, word);
+                string placed = RepeatPlaces(sheet);
+                byte[] drawn = RepeatDrawn(sheet);
+                fact.Text = before;
+                fact.Text = word;
+                if (RepeatPlaces(sheet) != placed) said.Add(page + ": placed otherwise from '" + before + "' to '" + word + "'");
+                byte[] then = RepeatDrawn(sheet);
+                int other = 0;
+                for (int i = 0; i < then.Length; i++) if (then[i] != drawn[i]) other++;
+                if (other > 0) said.Add(page + ": " + other + " bytes drawn otherwise from '" + before + "' to '" + word + "'");
+                before = word;
+            }
+            return said;
+        }
+
+        private static string RepeatPlaces(Control at)
+        {
+            var text = new StringBuilder(at.Bounds.ToString()).Append(at.Margin);
+            foreach (Control child in at.Controls) text.Append('[').Append(RepeatPlaces(child)).Append(']');
+            return text.ToString();
+        }
+
+        private static byte[] RepeatDrawn(Control sheet)
+        {
+            using (var picture = new Bitmap(sheet.Width, sheet.Height))
+            {
+                sheet.DrawToBitmap(picture, new Rectangle(0, 0, sheet.Width, sheet.Height));
+                var all = picture.LockBits(new Rectangle(0, 0, sheet.Width, sheet.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                                           System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                var bytes = new byte[all.Stride * all.Height];
+                System.Runtime.InteropServices.Marshal.Copy(all.Scan0, bytes, 0, bytes.Length);
+                picture.UnlockBits(all);
+                return bytes;
+            }
+        }
+
+        internal bool RepeatMaking { get { return prepareQueued || buildQueued; } }
+
+        /// The pages not yet shown being made ready, as a window just opened has them: waiting for the next idle turn.
+        internal void RepeatPreparing()
+        {
+            PreparePagesLater();
+            if (!prepareQueued) throw new InvalidOperationException("no page is being made ready");
         }
 
         internal static List<string> RepeatPagesThere()
@@ -664,6 +733,69 @@ namespace CodexAutoResume
             List<string> pages = SettingsForm.RepeatPagesThere();
             pages.Add(pages[0]);
             return pages;
+        }
+    }
+
+    /// "Last check" written the short way and the long one, on both pages that say it, in each form: nothing may differ.
+    internal sealed class RepeatFacts : RepeatDashboard
+    {
+        internal override void Once(int i)
+        {
+            // Once is enough: nothing here is about what a repetition keeps.
+            if (Extra.ContainsKey("differs")) return;
+            var differs = new List<object>();
+            for (int form = 0; form < ((List<object>)Task["forms"]).Count; form++)
+            {
+                Open(FormAt(form));
+                foreach (string page in new[] { "overview", "diagnostics" })
+                {
+                    Form.RepeatShow(page);
+                    Form.RepeatPump();
+                    foreach (string one in Form.RepeatFact(page, (double)Task["now"])) differs.Add(form + " " + one);
+                    Did("facts " + form + " " + page);
+                }
+                End();
+            }
+            Extra["differs"] = differs;
+        }
+    }
+
+    /// A window closed before its pages were all made ready, no idle turn coming after: what the application still calls.
+    internal sealed class RepeatClosed : RepeatDashboard
+    {
+        internal override void Once(int i)
+        {
+            if (Extra.ContainsKey("left")) return;
+            Open(FormAt(0));
+            // Whatever the opening left queued is done first, so what is counted is this. What stays is the process's own (one
+            // filter for every window's focus rings).
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (Form.RepeatMaking)
+            {
+                if (waited.ElapsedMilliseconds > 120000) throw new InvalidOperationException("the pages were not made ready");
+                Application.DoEvents();
+                Application.RaiseIdle(EventArgs.Empty);
+                System.Threading.Thread.Sleep(1);
+            }
+            int before = Held();
+            Form.RepeatPreparing();
+            int during = Held();
+            End();
+            Extra["before"] = (double)before;
+            Extra["during"] = (double)during;
+            Extra["left"] = (double)Held();
+            Did("closed");
+        }
+
+        // The window's idle handlers and the messages it listens to, of all the application has.
+        private static int Held()
+        {
+            const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            Type contexts = typeof(Application).GetNestedType("ThreadContext", BindingFlags.NonPublic);
+            object context = contexts.GetMethod("FromCurrent", any).Invoke(null, null);
+            var idle = (Delegate)contexts.GetField("idleHandler", any).GetValue(context);
+            var filters = (System.Collections.ArrayList)contexts.GetField("messageFilters", any).GetValue(context);
+            return (idle == null ? 0 : idle.GetInvocationList().Length) + (filters == null ? 0 : filters.Count);
         }
     }
 
