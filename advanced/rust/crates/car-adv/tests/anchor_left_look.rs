@@ -4,7 +4,8 @@
 //! memory alone. A watcher started again in those days reads usage anew, and where that first look failed (2026-12-18
 //! 14:24:27, a PC just started: `anchor.skip_unreadable`) the span counted from the old reset was over at once: the chain
 //! ended and nothing started when the weekly limit reset. The earlier process had stamped its next look; now a failed
-//! first look takes the wait up from there.
+//! first look takes the wait up from there. Since v0.6.28 no first look after a start or a sleep ends the chain by itself,
+//! wait or no wait: a reset is tried for half an hour from that look, and then ends as before.
 //!
 //! Each case is window_anchor's own path (advtime's `an`, the probe `diffs_advtime_anchor_left` runs against the v0.6.26
 //! tag) in a scratch home, its usage reads and its request scripted: no process is started, no real home read.
@@ -163,25 +164,146 @@ fn a_watcher_started_after_the_weekly_reset_tries_again_too() {
     );
 }
 
-#[test]
-fn a_wait_whose_span_is_over_ends_at_once() {
-    let mut reads = vec![BROKEN.to_owned()];
-    reads.extend(starting(NOW + 301));
-    let steps = format!("{FIRST}, {}", start_at(NOW + 301));
-    // Five hours past the weekly reset: `past_weekly`'s own end.
-    let (began, lines) = run("over", Some(NOW - 18_000 + 300), &reads, &steps);
-    assert_eq!((began, lines.len()), (0, 0), "{lines:?}");
+/// The looks of `minutes` with usage unreadable throughout, one every five minutes from `from` on.
+fn looks(from: i64, minutes: i64) -> String {
+    (1..=minutes / 5)
+        .map(|at| format!(r#", ["clock", {}.0], ["tick"], ["run"]"#, from + at * 301))
+        .collect()
 }
 
+fn said(lines: &[String], text: &str) -> usize {
+    lines.iter().filter(|line| line.contains(text)).count()
+}
+
+/// v0.6.28, after a start: the span counted from the reset is long over at the first look, and one failed read does not
+/// end it - with the wait's own next look stamped, or none (a PC off for more than five hours past an ordinary reset).
 #[test]
-fn a_reset_seen_long_ago_with_no_wait_left_ends_at_once() {
-    let mut reads = vec![BROKEN.to_owned()];
-    reads.extend(starting(NOW + 301));
-    let steps = format!("{FIRST}, {}", start_at(NOW + 301));
-    let (began, lines) = run("none", None, &reads, &steps);
-    assert_eq!(
-        (began, lines.len()),
-        (0, 0),
-        "as v0.6.26's own test has it: {lines:?}"
+fn a_failed_first_look_after_a_start_is_tried_again_whatever_the_reset_s_age() {
+    for (name, left) in [("over", Some(NOW - 18_000 + 300)), ("none", None)] {
+        let mut reads = vec![BROKEN.to_owned()];
+        reads.extend(starting(NOW + 301));
+        let steps = format!("{FIRST}, {}", start_at(NOW + 301));
+        let (began, lines) = run(name, left, &reads, &steps);
+        assert_eq!(began, 1, "{name}: {lines:?}");
+        assert!(
+            lines[0].contains("could not start the window now (unreadable); trying again"),
+            "{name}: {lines:?}"
+        );
+    }
+}
+
+/// The looks fail at the start and every five minutes after it. Usage that reads again in the 29th minute still starts the
+/// window; where it reads only after the half hour, the reset is over.
+#[test]
+fn it_is_tried_for_half_an_hour_and_no_longer() {
+    for (name, minutes, read_at, expected) in
+        [("within", 20, NOW + 1_790, 1), ("past", 30, NOW + 3_600, 0)]
+    {
+        let mut reads = vec![BROKEN.to_owned(); 1 + minutes as usize / 5];
+        if expected == 0 {
+            reads.pop(); // the look at the thirtieth minute finds the span over and reads nothing
+        }
+        reads.extend(starting(read_at));
+        let steps = format!("{FIRST}{}, {}", looks(NOW, minutes), start_at(read_at));
+        let (began, lines) = run(name, None, &reads, &steps);
+        assert_eq!(began, expected, "{name}: {lines:?}");
+        assert_eq!(said(&lines, "trying again"), 1, "{name}: {lines:?}");
+    }
+}
+
+/// A PC that sleeps between any two looks and never reads usage: the reset ends by itself all the same.
+#[test]
+fn a_reset_never_read_ends_however_the_pc_sleeps() {
+    let mut reads = vec![BROKEN.to_owned(); 9];
+    let mut steps = FIRST.to_owned();
+    for day in 1..=8 {
+        steps += &format!(r#", ["clock", {}.0], ["tick"], ["run"]"#, NOW + day * DAY);
+    }
+    // The ninth sleep is not looked at again: its span was over.
+    reads.extend(starting(NOW + 9 * DAY));
+    steps += &format!(", {}", start_at(NOW + 9 * DAY));
+    let (began, lines) = run("sleeps", None, &reads, &steps);
+    assert_eq!(began, 0, "{lines:?}");
+    assert_eq!(said(&lines, "trying again"), 9, "{lines:?}");
+}
+
+/// A failure held open, then the PC asleep until long after its span: the look it slept through is made at the wake, and
+/// where that one fails too it is tried for half an hour again.
+#[test]
+fn a_failure_held_when_the_pc_sleeps_past_its_span_is_looked_at_after_the_wake() {
+    let wake = NOW + 8 * 3_600;
+    for (name, broken_at_wake) in [("wake", false), ("wake-broken", true)] {
+        let mut reads = vec![BROKEN.to_owned()];
+        let mut steps = FIRST.to_owned();
+        let mut at = wake;
+        if broken_at_wake {
+            reads.push(BROKEN.to_owned());
+            steps += &format!(r#", ["clock", {wake}.0], ["tick"], ["run"]"#);
+            at += 301;
+        }
+        reads.extend(starting(at));
+        steps += &format!(", {}", start_at(at));
+        let (began, lines) = run(name, None, &reads, &steps);
+        assert_eq!(began, 1, "{name}: {lines:?}");
+        assert_eq!(
+            said(&lines, "trying again"),
+            1 + usize::from(broken_at_wake),
+            "{name}: {lines:?}"
+        );
+    }
+}
+
+/// The same sleep through a weekly wait and its five hours.
+#[test]
+fn a_weekly_wait_slept_through_is_looked_at_after_the_wake() {
+    let week_reset = NOW + DAY;
+    let wake = week_reset + DAY;
+    let mut reads = vec![limits(0.0, NOW + 18_000, 100.0, week_reset)];
+    reads.extend(starting(wake));
+    let steps = format!("{FIRST}, {}", start_at(wake));
+    let (began, lines) = run("weekly-slept", None, &reads, &steps);
+    assert_eq!(began, 1, "{lines:?}");
+}
+
+/// Every look after the wake fails: it ends by itself, once, and a later reading starts nothing for that reset.
+#[test]
+fn after_a_wake_it_ends_too() {
+    let wake = NOW + 8 * 3_600;
+    let mut reads = vec![BROKEN.to_owned(); 10];
+    reads.extend(starting(wake + 7_200));
+    let steps = format!(
+        r#"{FIRST}, ["clock", {wake}.0], ["tick"], ["run"]{}, {}"#,
+        looks(wake, 40),
+        start_at(wake + 7_200)
     );
+    let (began, lines) = run("wake-ends", None, &reads, &steps);
+    assert_eq!(began, 0, "{lines:?}");
+    assert_eq!(said(&lines, "trying again"), 2, "{lines:?}");
+}
+
+/// Used by the person in the meantime: the look after the wake finds the window running, and nothing is sent.
+#[test]
+fn a_window_already_running_after_the_wake_gets_no_request() {
+    let wake = NOW + 8 * 3_600;
+    let running = limits(4.0, wake + 9_000, 3.0, wake + 6 * DAY);
+    let reads = vec![BROKEN.to_owned(), running.clone(), running];
+    let (began, lines) = run(
+        "running",
+        None,
+        &reads,
+        &format!("{FIRST}, {}", start_at(wake)),
+    );
+    assert_eq!(began, 0, "{lines:?}");
+}
+
+/// A start made at the wake is the only one of its window.
+#[test]
+fn one_start_and_no_second_in_the_same_window() {
+    let wake = NOW + 8 * 3_600;
+    let mut reads = vec![BROKEN.to_owned()];
+    reads.extend(starting(wake));
+    reads.extend(starting(wake + 3_600));
+    let steps = format!("{FIRST}, {}, {}", start_at(wake), start_at(wake + 3_600));
+    let (began, lines) = run("one", None, &reads, &steps);
+    assert_eq!(began, 1, "{lines:?}");
 }

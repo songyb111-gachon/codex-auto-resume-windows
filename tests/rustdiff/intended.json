@@ -12819,6 +12819,86 @@
   "summary": "With Start the 5-hour window early on, the advanced edition still starts the window when the weekly limit resets after the watcher was started again during the wait and its first usage read failed; v0.6.26 gave the wait up."
  },
  {
+  "id": "anchor-late-look",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-20, anchor-late-look: window_anchor tries a reset for half an hour from the first look after a start or a sleep, however old the reset is, instead of ending it at the first usage read that fails or, where the PC slept past its span, without a look (a defect no user relies on; HANDOFF 2026-12-19 19:10 \"LEFT AS v0.6.26 HAS IT\"; the stage-1 brief of v0.6.28)"
+  },
+  "family": "diffs_advtime_anchor_left",
+  "test": "AnchorLeftDiff.test_a_first_look_after_a_start_or_a_sleep",
+  "cases": {
+   "the wait's span over": {
+    "reference": {
+     "began": 0,
+     "journal": [
+      "anchor.skip_unreadable"
+     ],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   },
+   "no next look left": {
+    "reference": {
+     "began": 0,
+     "journal": [
+      "anchor.skip_unreadable"
+     ],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   },
+   "asleep past the span of a failure": {
+    "reference": {
+     "began": 0,
+     "journal": [
+      "anchor.skip_unreadable"
+     ],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   },
+   "asleep through the weekly wait": {
+    "reference": {
+     "began": 0,
+     "journal": [
+      "anchor.skip_weekly"
+     ],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   }
+  },
+  "summary": "With Start the 5-hour window early on, the advanced edition keeps trying for half an hour when its first usage read after the PC was off or asleep for more than five hours past a reset fails, and looks once more where the PC slept past the retries; v0.6.26 gave that reset up."
+ },
+ {
   "id": "NU6-snapshot-spent",
   "source": {
    "file": "DECISIONS.md",

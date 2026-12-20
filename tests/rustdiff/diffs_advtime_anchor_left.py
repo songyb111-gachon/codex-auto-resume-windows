@@ -11,7 +11,15 @@ look the earlier one stamped; its first usage read fails.
 
 * the weekly reset still ahead, and the PC off through it - the reference ends the occasion; car-adv holds it and starts
   the window: the INTENDED difference anchor-left-look (AUDIT-v0628.md, "Intended differences the maintainer accepted");
-* that wait's own span over, and no next look stamped - both end it at once: EQUAL.
+
+From v0.6.28 a reset is tried for half an hour from the first look after a start or a sleep, however old it is
+(anchor-late-look, the second test):
+
+* that wait's own span over, and no next look stamped (the PC off for more than five hours past an ordinary reset): the
+  reference ends it at the failed first look, car-adv looks again and starts the window: INTENDED;
+* a failure held open and the PC asleep past its span, its weekly wait slept through: the reference ends it at the wake
+  without a look, car-adv looks: INTENDED;
+* usage never readable again: both end it, with one journal word and no request - EQUAL.
 
 Alone: `python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 --reference-python bundled -k AnchorLeft`.
 """
@@ -21,7 +29,7 @@ import json
 import sys
 import unittest
 
-from rustdiff import advtime, diffs, intended
+from rustdiff import advtime, intended
 from rustdiff.diffs_advtime_anchor_claim import sides
 from rustdiff.diffs_advtime_anchor_code import CHILD, limits
 
@@ -72,23 +80,39 @@ class AnchorLeftDiff(unittest.TestCase):
         reset, retry = NOW + DAY, NOW + 301
         look = reset + 300
         full = limits(0.0, int(NOW) + 18000, week=100.0, week_reset=int(reset))
-        again = restarted(None, starting(retry), start_at(retry))
         cases = {
             "the weekly reset still ahead": restarted(
                 look, [full] + starting(look), [["clock", retry], ["tick"], ["run"]] + start_at(look)),
             "the PC off through the weekly reset": restarted(NOW - 3600, starting(retry), start_at(retry)),
-            "the wait's span over": restarted(NOW - 18000 + 300, starting(retry), start_at(retry)),
-            "no next look left": again,
         }
         expected, actual = sides(list(cases.values()))
         for index, name in enumerate(cases):
-            if index < 2:
-                intended.held(self, name, outcome(expected[index]), outcome(actual[index]))
-            elif diffs.encode(expected[index]) != diffs.encode(actual[index]):
-                self.fail("%s differs at %s" % (name, advtime.first_difference(expected[index], actual[index])))
-            else:
-                self.assertEqual(outcome(expected[index]),
-                                 {"began": 0, "ran": False, "journal": ["anchor.skip_unreadable"]})
+            intended.held(self, name, outcome(expected[index]), outcome(actual[index]))
+
+    def test_a_first_look_after_a_start_or_a_sleep(self):
+        retry, wake = NOW + 301, NOW + 8 * 3600
+        reset = NOW + DAY
+        full = limits(0.0, int(NOW) + 18000, week=100.0, week_reset=int(reset))
+        weekly = restarted(None, starting(reset + DAY), start_at(reset + DAY))
+        weekly["script"]["call:account/rateLimits/read"] = [full] + starting(reset + DAY)
+        looks = [step for at in range(1, 12) for step in (["clock", NOW + 301 * at], ["tick"], ["run"])]
+        cases = {
+            "the wait's span over": restarted(NOW - 18000 + 300, starting(retry), start_at(retry)),
+            "no next look left": restarted(None, starting(retry), start_at(retry)),
+            "asleep past the span of a failure": self.held_then_asleep(wake),
+            "asleep through the weekly wait": weekly,
+            "never readable": restarted(None, [BROKEN] * 12, looks),
+        }
+        expected, actual = sides(list(cases.values()))
+        for index, name in enumerate(cases):
+            intended.held(self, name, outcome(expected[index]), outcome(actual[index]))
+
+    @staticmethod
+    def held_then_asleep(wake: float) -> dict:
+        """A reset of an hour ago whose first look fails (both sides hold it), then the PC asleep for eight hours."""
+        case = restarted(None, starting(wake), start_at(wake))
+        case["setup"] = [["stamp", [CAPABILITY, "anchor_seen_reset", int(NOW) - 3600], {}]]
+        return case
 
 
 if __name__ == "__main__":
