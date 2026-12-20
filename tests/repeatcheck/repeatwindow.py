@@ -41,9 +41,6 @@ ACTIONS = {
 }
 HARNESS = ("RepeatCheck.cs", "RepeatWindow.cs", "RepeatWidgets.cs")
 # Growth known to be there, and why; judged as repeatcheck.KNOWN is.
-LOGS_KEPT = {"path": ("action.Form.wholeColumns", "action.Form.columnWeights"), "numbers": ("managed", "heap", "heaps"), "fix": "v0.6.28",
-             "why": "a closed Logs dialog's list stays in two tables of the window (gui/Dashboard.cs FitColumns' columnWeights, "
-                    "gui/DashboardTools.cs wholeColumns), 8 KB a dialog, until the window closes"}
 KNOWN = {
     "opened": {"path": ("windows kept after Dispose", "NavButton.widths"), "numbers": ("managed", "gdi", "handles", "heap", "heaps"),
                "fix": "v0.6.28 decides",
@@ -51,8 +48,6 @@ KNOWN = {
                       "follows (no static of ours, no message filter, idle handler or SystemEvents listener), and NavButton's "
                       "widths are remembered by the Font object, which each window makes anew; harmless where a closed window "
                       "ends its process, which a person's always does (a language or theme change opens a new process)"},
-    "questions": LOGS_KEPT,
-    "mixed": LOGS_KEPT,
 }
 # Caches that let everything go at a size of their own: a rise below it is them filling, not growth.
 BOUNDED = {"Soft.wrapped": 4097, "Soft.measured": 4097, "WrapLabel.remembered": 8192}

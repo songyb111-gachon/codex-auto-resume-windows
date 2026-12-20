@@ -24929,3 +24929,34 @@ limit reset at 15:08 and no window started.
   weak table, with a finalizer that leaves the native table alone while a reader still counts a reference.
 * **Tests.** tests/test_installer_blocked_program.py (scratch PCs: gone or denied at each start), tests/test_defender_scan.py (a stand-in
   scanner; no detection was ever made), tests/test_kept_surface_objects.py. Each fails with its fix reverted.
+
+## Seat dash of v0.6.28: the open Dashboard keeps its helper, and a refresh that says nothing new costs less (branch `car-v0628-dash`, from `6fd7d4990`, 2026-12-20)
+
+No Rust changed. C#: gui/Dashboard.cs (PersistentBridge, the idle turns, List), DashboardData.cs (SteadyFact), DashboardTools.cs
+(BuildLogs), one line of SettingsApp.cs.
+
+* **Why the helper was replaced.** The recorders of 2026-12-18 (a sample every 10 s) show five replacements - four just after midnight
+  and at 03:23, one at 12:31 - of helpers that were alive and using CPU, each at the window's own 30 s limit plus its 2 s stop; the
+  one-shot call beside the 12:31 one lived exactly its 60 s. So: timeout, not closed, not unreadable. The pool was not starved there (22
+  processors). What made the helper slow for a minute is NOT known: the PC's CPU was at 56 %, its disk queue near 0, and the recorder
+  itself lost 25 s at that moment. The run of 2026-12-18 19:02 to 12-19 21:02 had none.
+* **The pipe now** (PersistentBridge). One thread a helper reads its output (`Hear`) and hands the line over under `gate`; callers wait
+  with Monitor.Wait, which lets go of it. At most one request is on the pipe (`askedId`, 0 for none). `Ask` says through `went` whether a
+  request it has no answer to was never sent (NotSent), was with a helper that is gone (Lost) or is still with one that is late
+  (Late); CallCounted asks the one-shot bridge only for NotSent, and for Lost when the command is a read.
+* **Limits** (static, not readonly: the tests' seams). ReplyMilliseconds 30000 (late from here), LateMilliseconds 60000 (how much longer
+  the call waits), SilentMilliseconds 300000 (one request unanswered so long: replaced, reason `timeout`, not counted to MaxFailures).
+  A call's wait is the sum of its looks, each LookMilliseconds at the most (`WaitLocked`), not a clock's: a PC that slept is not a wait.
+* **Actions.** `PersistentBridge.Actions` lists every bridge command that changes something; any other is a read. A NEW BRIDGE COMMAND
+  goes into it or into READS of tests/test_gui_bridge_late.py, which holds the two to bridge.rs' PLAIN and WITH_ARGUMENT.
+* **The record.** One line of logs/errors.log through UiFaults.Trace: `the helper (bridge serve) was replaced: timeout|closed|unreadable
+  (dashboard, 35.2 s)`, `... answered late and was kept (...)`, `... is late and was kept (...)`, `... did not start (...)`. The command's
+  name only. No sentence in the window, so no catalog changed.
+* **A refresh.** `Envelope` reads the dashboard's reply member by member and takes a member whose text has not changed from the last
+  reply; replies may therefore SHARE values: nothing may write into one. `SteadyFact` writes "Last check" with only the facts laid out.
+  Bytes handed out for a refresh with the same answer (tests/repeatcheck `unchanged`), before and after: 1,372,460 -> 628,206; Last check
+  441,872 -> 33,963; reading the answer 283,064 -> 2,216. Whether the open Dashboard's floor of 2026-12-18 (58 to 78 MiB over a night)
+  is lower for it is NOT measured: it needs hours of a person's Dashboard.
+* **Kept objects.** A list made by `List(...)` leaves columnWeights, wholeColumns and cellWidths as it is disposed. `StopIdleTurns` (on
+  Disposed) ends PreparePagesLater and the urgent page. BuildEditorsLater's handler (gui/SettingsPage.cs, not this seat's) has the same
+  shape and is as it was.
