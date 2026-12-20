@@ -92,6 +92,9 @@ ADVANCED_READS = (("advanced-list", {}),)
 # try, verify, fall back"; intended entries GF3-listing-m2b and pyword-updown-goal-try), as diffs_advsurface_goaltried
 # reads them: a field the row does not have is "<absent>".
 GOAL_TRY_FIELDS = ("tried", "warnings", "check", "measurements")
+# The option v0.6.27 added to account_auto_switch (issue #74; intended entry acctmask-full-email-option), as the listing shows
+# it to a person who never touched it: off. v0.6.26 does not list it.
+FULL_EMAIL = {"key": "full_email", "choices": [1, 2], "default": 2, "value": 2}
 
 
 def beta_revisions() -> dict:
@@ -480,6 +483,8 @@ class UpAndDown(unittest.TestCase):
                         row.pop(field, None)
                 if row["id"] in BETA_REVISIONS:
                     row.pop("revision")
+                if row["id"] == "account_auto_switch":
+                    row["options"] = [each for each in row["options"] if each["key"] != FULL_EMAIL["key"]]
             return dict(reply, result=dict(reply["result"], capabilities=rows))
 
         intended.held(self, "advanced-list: the capabilities listed", ids(expected), ids(found), when)
@@ -491,6 +496,9 @@ class UpAndDown(unittest.TestCase):
         for capability, revision in BETA_REVISIONS.items():
             self.assertEqual(rows["found"][capability]["revision"], revision, "%s: %s's revision" % (when, capability))
             self.assertLess(rows["expected"][capability]["revision"], revision, "%s: v0.6.26's %s" % (when, capability))
+        email = {kind: [each for each in row["account_auto_switch"]["options"] if each["key"] == FULL_EMAIL["key"]]
+                 for kind, row in rows.items()}
+        self.assertEqual(email, {"found": [FULL_EMAIL], "expected": []}, "%s: Show full email addresses" % when)
         self.assertEqual(without(found), without(expected), "%s: rust reads advanced-list otherwise" % when)
 
     # ---------------------------------------------------------------- the watchers, on a copy
