@@ -25064,3 +25064,26 @@ the standard binaries 1.8 KB over their budget, for code the core has already; a
 **For the reviewer, the two variables.** A same-user process that sets them around install.ps1 can skip one question, whose answer it could
 already decide: the marker must be in the home, and with the marker `claim-home` says `owned`. It also skips the canary, so a blocked core is
 met at the next start after the copy, as before v0.6.28. They name no program install.ps1 starts: the core's path is compared, never used.
+
+
+**Stage 1b: the Dashboard starts the release's setup program.** An update or a pick runs scripts/bootstrap.ps1, which started that
+program itself. The window now offers to (`gui/SetupStart.cs`):
+
+* `CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP=<32 lower-case hex digits>` beside `..._UPDATING_DASHBOARD` and a redirected input. A variable,
+  not a switch: an older bootstrap fails on a switch it does not know, and passes over a variable. The digits are the end of the folder
+  the release is unpacked in, `TEMP\codex-auto-resume-<digits>`; a folder already there is not used and the window is then not asked.
+* The bootstrap's line `setup: start <program> -Handover ...`, after every check it makes today. The answers, one to a line on its input:
+  `started <pid>` and later `ended <code>`; `refused` (the window has said why); `no` (the bootstrap starts it as before).
+* The bootstrap waits on the process's own handle once its image is the verified program. Any other word, or none, is settled by looking
+  for programs that run out of its folder (`Wait-FolderProcess`), which is never deleted under one. Looked for by the names of the .exe
+  files there: asking every process took 10 s on a busy PC. A window gone before it started anything: nothing installed, said, exit 1.
+* An older Dashboard, the skill and a person never set the variable and get the start through the shell, unchanged. Last lines and exit
+  codes are the same on both (`Write-HandedOver`).
+
+**For the reviewer, the variable and the lines.** The window starts a program only inside the folder it named for this one run, with no link
+from that folder down, with the handover's own switches and no change or deletion it did not ask for, once, and only after its question was
+answered yes. The file is held open against writing from the look to the start. A same-user process that can write into that folder can
+replace the program between the bootstrap's check and the start, as it could before (the bootstrap's own start had the same gap); it gains
+no rights, for the start is never elevated (CreateProcess, with RunAsInvoker). One that writes the bootstrap's output or input can make the
+window start only what is in that folder, or make the bootstrap wait; it cannot make it delete under a running program. Setting the variable
+on somebody else's bootstrap run only chooses a folder's name, and that run then needs an input that answers.

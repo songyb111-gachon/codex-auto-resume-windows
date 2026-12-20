@@ -558,7 +558,8 @@ namespace CodexAutoResume
         internal const int ExitTaken = 3;
         /// What a change that could not even be asked for ends with: no core there, or it did not end in time.
         internal const int NotChanged = 1;
-        /// The longest one change may take: the core's start and a shortcut written through PowerShell.
+        /// The longest one change may take: the core's start and the shortcut, which the core asks of the Windows shell itself
+        /// (rust/crates/car-platform, shortcut.rs) and gives up on by its own limit. No PowerShell is started for it.
         internal const int ChangeMilliseconds = 60000;
 
         /// Makes (`make`) or removes this installation's shortcut on the Desktop, by asking the installed engine - the same

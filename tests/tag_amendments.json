@@ -497,9 +497,9 @@
         "46afb3196",
         "93d46a06c"
       ],
-      "sha256": "8e62cbf53ce06d825a1065f8f23e14bfd5a04b36c831b98281a44ae479d6db96",
-      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 129, not the tag's 123, with the skeleton's three new types (seat skel, beta.2) and HandOver (seat setupfin, beta.4: the Dashboard's ask-then-start, moved out of SettingsForm into gui/HostApp.cs so the setup program compiles it too); and InstallerHandover and SetupHandover (seat setupsmall, beta.4: the setup program's progress window), SetupHandover.cs joining the non-form sources (setup-progress)",
-      "also": [
+      "sha256": "e3edc613abddceb1277d6294124492b3e7fb54e1206fe8f361e661f2ac676d24",
+      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 129, not the tag's 123, with the skeleton's three new types (seat skel, beta.2) and HandOver (seat setupfin, beta.4: the Dashboard's ask-then-start, moved out of SettingsForm into gui/HostApp.cs so the setup program compiles it too); and InstallerHandover and SetupHandover (seat setupsmall, beta.4: the setup program's progress window), SetupHandover.cs joining the non-form sources (setup-progress); and, under decision 'nopowershell': gui/SetupStart.cs joins the window sources that are not the form, and the window has 130 types with it",
+      "also": ["nopowershell", 
         "maintainerword"
       ]
     },

@@ -604,8 +604,14 @@ namespace CodexAutoResume
                 // where that window reads the lines; every other caller gets exactly the output it always did.
                 if (Heard != null) info.EnvironmentVariables[InstallerProgress.Variable] = "1";
                 else info.EnvironmentVariables.Remove(InstallerProgress.Variable);
-                // The update's answer goes in on the input (-AskFirst); nothing else reads it.
-                if (Asked != null) info.RedirectStandardInput = true;
+                // A run whose lines the installer window reads may ask this window to start the release's setup program
+                // (SetupStart, v0.6.28-beta.2); every other run is told nothing, and starts it itself.
+                SetupStart setup = Heard == null ? null
+                                 : new SetupStart(root, flag, updatingPage == null ? null : updatingPage.Substring("--page=".Length));
+                if (setup != null) info.EnvironmentVariables[SetupStart.Variable] = setup.Token;
+                else info.EnvironmentVariables.Remove(SetupStart.Variable);
+                // The update's answer goes in on the input (-AskFirst), and that program's; nothing else reads it.
+                if (setup != null) info.RedirectStandardInput = true;
                 // UTF-8, as the script writes it: the setup step's lines may be Korean (issue #33).
                 info.StandardOutputEncoding = Encoding.UTF8;
                 info.StandardErrorEncoding = Encoding.UTF8;
@@ -614,6 +620,14 @@ namespace CodexAutoResume
                     // Line by line where the installer window is told each one (Heard), whole otherwise.
                     Action<string> heard = Heard;
                     Func<string, bool> asked = Asked;
+                    // Kept by itself: the setup program's end is told however long this waits, where the bootstrap still reads.
+                    TextWriter input = setup == null ? null : TextWriter.Synchronized(process.StandardInput);
+                    Action<string> answer = delegate(string said)
+                    {
+                        try { input.WriteLine(said); input.Flush(); }
+                        catch (IOException) { /* the bootstrap has ended: there is nobody to tell */ }
+                        catch (ObjectDisposedException) { /* likewise */ }
+                    };
                     // The time limit, less the time the Notes page waits for the person (InstallerClock).
                     Stopwatch time = Stopwatch.StartNew();
                     var clock = new InstallerClock(milliseconds);
@@ -622,12 +636,19 @@ namespace CodexAutoResume
                                           {
                                               var lines = new StringBuilder();
                                               string line, notes = null;
+                                              bool agreed = asked == null;
                                               while ((line = process.StandardOutput.ReadLine()) != null)
                                               {
                                                   // A progress line is the window's alone: read, never kept.
                                                   if (!InstallerProgress.IsProgress(line)) lines.Append(line).Append('\n');
                                                   heard(line);
-                                                  if (line.StartsWith("notes: ", StringComparison.Ordinal))
+                                                  if (line.StartsWith(SetupStart.Line, StringComparison.Ordinal))
+                                                      setup.Do(line.Substring(SetupStart.Line.Length), agreed, answer, delegate(string why)
+                                                      {
+                                                          lines.Append(why).Append('\n');
+                                                          heard(why);
+                                                      });
+                                                  else if (line.StartsWith("notes: ", StringComparison.Ordinal))
                                                       notes = line.Substring("notes: ".Length).Trim();
                                                   else if (asked != null && line.StartsWith("ask: ", StringComparison.Ordinal))
                                                   {
@@ -635,8 +656,8 @@ namespace CodexAutoResume
                                                       bool go;
                                                       try { go = asked(notes); }
                                                       finally { clock.Resume(time.ElapsedMilliseconds); }
-                                                      process.StandardInput.WriteLine(go ? "install" : "later");
-                                                      process.StandardInput.Flush();
+                                                      agreed = go;
+                                                      answer(go ? "install" : "later");
                                                   }
                                               }
                                               return lines.ToString();
