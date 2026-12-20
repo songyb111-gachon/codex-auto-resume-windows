@@ -233,7 +233,7 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: "src;tests"
-        run: python -m unittest test_rust_release test_rust_install
+        run: python -m unittest test_rust_release test_rust_install test_installer_blocked_program
 
   # Gate check 2 (DECISIONS.md "When the port may go to dev and main"; plans/v0627-rust/TEST-EDITS.md "Lanes"): v0.6.26's own
   # tests, unedited, with the Rust core. From v0.6.27-beta.3 these are test.yml's suite (it calls this file); one build of
