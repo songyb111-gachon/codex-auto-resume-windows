@@ -189,7 +189,7 @@ fn discover(
     let env = |name: &str| std::env::var(name).ok();
     let config = car_config::Os::here(false, Arc::new(crate::app::Probe));
     let (chosen, asked) = car_codex::compat::probes::discover_asking_app(
-        system.as_ref(),
+        (system.as_ref(), codex_home),
         codex_exe,
         &compatible,
         ask_app,

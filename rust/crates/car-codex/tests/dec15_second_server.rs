@@ -6,154 +6,32 @@
 //! v0.6.12 paired with the one Restart Manager names as the holder of the home's newest state/queue database, and failed
 //! closed (`desktop_server_missing_or_ambiguous`, waited as `app_server_unmatched`) where none can be told apart.
 //!
-//! The same layouts on car-codex's `desktop_pair`, with a stand-in process list, holders and identities and a scratch
+//! The same layouts on car-codex's `bind_desktop`, with a stand-in process list, holders and identities and a scratch
 //! Codex home: never this PC's processes. One test, its cases in turn: the pairing's module state is one per process.
 
-use std::path::PathBuf;
-use std::sync::Mutex;
+#[path = "support/desktop.rs"]
+mod desktop;
 
-use car_codex::errors::{Error, Result};
+use car_codex::errors::Error;
 use car_codex::pairing;
-use car_codex::system::{System, object};
-use car_machine::domain::ids::codex_app_family;
 use car_machine::json::{Map, Value};
+use desktop::{Stand, home, main_path, row};
 
-const NATIVE: &str = "C:\\Program Files";
 const ENGINE: &str =
     "C:\\Users\\ExampleUser\\AppData\\Local\\OpenAI\\Codex\\bin\\0a1b2c\\codex.exe";
 
-fn main_path(version: &str) -> String {
-    format!("{NATIVE}\\WindowsApps\\OpenAI.Codex_{version}_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe")
-}
-
-struct Stand {
-    rows: Vec<Value>,
-    holders: Mutex<Vec<i64>>,
-}
-
-impl Stand {
-    fn new(rows: Vec<Value>, holders: &[i64]) -> Stand {
-        pairing::reset();
-        Stand {
-            rows,
-            holders: Mutex::new(holders.to_vec()),
-        }
-    }
-
-    fn created(&self, pid: i64) -> Option<(String, i64)> {
-        self.rows.iter().find_map(|row| match row {
-            Value::Object(map) if map.get("pid") == Some(&Value::from(pid)) => {
-                let path = match map.get("path") {
-                    Some(Value::Str(text)) => text.as_str()?.to_owned(),
-                    _ => return None,
-                };
-                let created = match map.get("created") {
-                    Some(Value::Int(at)) => at.as_i64()?,
-                    _ => return None,
-                };
-                Some((path, created))
-            }
-            _ => None,
-        })
-    }
-}
-
-impl System for Stand {
-    fn env(&self, name: &str) -> Option<String> {
-        name.eq_ignore_ascii_case("ProgramW6432")
-            .then(|| NATIVE.to_owned())
-    }
-    fn processes_named(&self, _names: &[&str], _families: &[&str]) -> Result<Vec<Value>> {
-        Ok(self.rows.clone())
-    }
-    fn resource_users(&self, _paths: &[String]) -> Result<Vec<Value>> {
-        Ok(self
-            .holders
-            .lock()
-            .unwrap()
-            .iter()
-            .filter_map(|pid| self.created(*pid).map(|(_, created)| (*pid, created)))
-            .map(|(pid, created)| {
-                object(vec![
-                    ("pid", Value::from(pid)),
-                    ("created", Value::from(created)),
-                ])
-            })
-            .collect())
-    }
-    fn process_identity(&self, pid: &Value) -> Result<Value> {
-        let Value::Int(pid) = pid else {
-            return Err(Error::Os);
-        };
-        let pid = pid.as_i64().ok_or(Error::Os)?;
-        let (path, created) = self.created(pid).ok_or(Error::Os)?;
-        Ok(object(vec![
-            ("pid", Value::from(pid)),
-            ("path", Value::from(path.to_lowercase().as_str())),
-            ("created", Value::from(created)),
-        ]))
-    }
-    fn signer(&self, _path: &str) -> std::result::Result<String, Option<&'static str>> {
-        Err(None)
-    }
-    fn own_pid(&self) -> i64 {
-        4242
-    }
-    fn monotonic(&self) -> f64 {
-        1000.0
-    }
-    fn resolve(&self, text: &str) -> Option<String> {
-        Some(text.to_owned())
-    }
-    fn restart_manager_available(&self) -> bool {
-        true
-    }
-    fn package_roots(&self, _family: &str) -> Result<Vec<String>> {
-        Ok(Vec::new())
-    }
-}
-
-fn row(pid: i64, parent: i64, path: &str, created: i64, family: bool) -> Value {
-    object(vec![
-        ("pid", Value::from(pid)),
-        ("parent", Value::from(parent)),
-        ("path", Value::from(path)),
-        ("created", Value::from(created)),
-        (
-            "family",
-            if family {
-                Value::from(codex_app_family().as_str())
-            } else {
-                Value::Null
-            },
-        ),
-    ])
-}
-
-/// A Codex home of its own, with the newest state and queue databases the holders are asked about.
-fn home() -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "car-v0627-dec15-second-server-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
-    for name in ["state_5.sqlite", "queue_1.sqlite", "state_4.sqlite"] {
-        std::fs::write(root.join(name), b"").unwrap();
-    }
-    root
-}
-
 fn pair(stand: &Stand, home: &str) -> std::result::Result<(i64, Map), String> {
+    pair_rows(stand, home, &stand.rows, ENGINE)
+}
+
+fn pair_rows(
+    stand: &Stand,
+    home: &str,
+    rows: &[Value],
+    engine: &str,
+) -> std::result::Result<(i64, Map), String> {
     let mut seen = Map::new();
-    match pairing::desktop_pair(
-        stand,
-        &stand.rows,
-        ENGINE,
-        Some(home),
-        false,
-        Some(&mut seen),
-    ) {
+    match pairing::bind_desktop(stand, rows, engine, home, false, &mut seen) {
         Ok(Value::Object(paired)) => match paired.get("server") {
             Some(Value::Object(server)) => match server.get("pid") {
                 Some(Value::Int(pid)) => Ok((pid.as_i64().unwrap(), seen)),
@@ -222,5 +100,105 @@ fn the_second_server_is_the_cloud_exec_server_and_the_pairing_takes_the_database
         "the grandchild that holds the databases"
     );
 
+    chatgpt_1215(&home);
     let _ = std::fs::remove_dir_all(&scratch);
+}
+
+fn chatgpt_1215(home: &str) {
+    let app = main_path("26.1215.5372.0");
+    let bundled = app.replace("ChatGPT.exe", r"resources\codex.exe");
+    // Only the fixture sees argv. As in the Windows inventory, the matcher gets image paths,
+    // ancestry and times. Both commands have the same image even with leading config overrides.
+    let command =
+        |args: &str| car_platform::cmdline::parse_command(&format!(r#""{bundled}" {args}"#));
+    let server = command("-c features.code_mode_host=true app-server -c a=b");
+    let exec = command(
+        r#"-c "a=app-server test" -c x=y exec-server --concurrent-requests 32 --remote example"#,
+    );
+    assert_eq!(server[3], "app-server");
+    assert_eq!(exec[5], "exec-server");
+    assert_eq!(server[0], exec[0]);
+    let layout = vec![
+        row(10, 1, &app, 100, true),
+        row(11, 10, &app, 110, true),
+        row(21, 10, &exec[0], 120, true),
+        row(20, 11, &server[0], 130, true),
+        row(30, 20, r"C:\plugin\codex-auto-resume-mcp.exe", 140, false),
+        row(31, 30, r"C:\bin\codex-auto-resume.exe", 150, false), // mcp --home ...
+        row(40, 1, r"C:\bin\CodexAutoResumeSettings.exe", 160, false),
+        row(41, 40, r"C:\bin\codex-auto-resume.exe", 170, false), // bridge serve
+    ];
+    let matched = |rows: &[Value], holders: &[i64]| {
+        let stand = Stand::new(rows.to_vec(), holders);
+        pair_rows(&stand, home, rows, &bundled).map(|(pid, _)| pid)
+    };
+    let ambiguous = Err("desktop_server_missing_or_ambiguous".to_owned());
+    assert_eq!(matched(&layout, &[20]), Ok(20));
+    // The settings bridge and MCP children are outside the real inventory. No child marker is required.
+    assert_eq!(matched(&layout[..4], &[20]), Ok(20));
+    let mut deeper = layout.clone();
+    deeper.push(row(12, 11, &app, 115, true));
+    deeper[3] = row(20, 12, &bundled, 130, true);
+    assert_eq!(matched(&deeper, &[20]), Ok(20));
+    for reused in [10, 11] {
+        let mut duplicate = layout.clone();
+        duplicate.push(row(reused, 1, r"C:\unrelated\helper.exe", 105, false));
+        assert_eq!(matched(&duplicate, &[20]), ambiguous);
+    }
+    let mut later = layout.clone();
+    later[1] = row(11, 10, &app, 135, true);
+    assert_eq!(matched(&later, &[20]), ambiguous);
+    let mut extra = layout.clone();
+    extra.push(row(22, 11, &bundled, 180, true));
+    assert_eq!(matched(&extra, &[20]), Ok(20));
+    for holders in [&[][..], &[20, 21], &[20, 22]] {
+        assert_eq!(matched(&extra, holders), ambiguous);
+    }
+    let mut foreign = layout.clone();
+    foreign[1] = row(11, 10, r"C:\unrelated\ChatGPT.exe", 110, false);
+    assert_eq!(matched(&foreign, &[20]), ambiguous);
+    // During restart, only the direct exec-server may be visible. No evidence of a server yet.
+    assert_eq!(matched(&layout[..3], &[]), ambiguous);
+    // An unscoped inventory query can describe that process. It cannot certify it for a home.
+    let last = Stand::new(layout[..3].to_vec(), &[]);
+    let mut facts = Map::new();
+    pairing::desktop_pair(&last, &last.rows, &bundled, None, false, Some(&mut facts))
+        .expect("the diagnostic query still sees the sole engine");
+    assert_eq!(facts.get("server_holds"), Some(&Value::Bool(false)));
+    assert!(pairing::desktop_pair(&last, &last.rows, &bundled, None, true, None).is_err());
+    assert!(pairing::desktop_pair(&last, &last.rows, &bundled, Some(home), false, None).is_err());
+    let mut alone = layout.clone();
+    alone.remove(2);
+    assert_eq!(matched(&alone, &[20]), Ok(20));
+    // The same process can be listed for each file. Two candidates still require unique proof.
+    assert_eq!(matched(&alone, &[20, 20]), Ok(20));
+    assert_eq!(matched(&layout, &[20, 20]), ambiguous);
+    assert_eq!(matched(&alone, &[]), ambiguous);
+    let mut conflict = alone.clone();
+    conflict.push(row(20, 1, r"C:\unrelated\worker.exe", 150, false));
+    assert_eq!(matched(&conflict, &[20]), ambiguous);
+    // The non-package fallback still has to match the cached creation time before use.
+    let old = vec![row(10, 1, &app, 100, true), row(20, 10, ENGINE, 130, false)];
+    let mut reused = old.clone();
+    reused[1] = row(20, 10, ENGINE, 131, false);
+    let stale = Stand::new(reused, &[]);
+    let mut seen = Map::new();
+    assert!(matches!(
+        pairing::bind_desktop(&stale, &old, ENGINE, home, false, &mut seen),
+        Err(Error::Adapter("process_identity_changed"))
+    ));
+    assert!(seen.is_empty());
+    // The same pid and image reappearing between inventory and the holder check is a different process.
+    for (index, changed) in [
+        (0, row(10, 1, &app, 105, true)),
+        (3, row(20, 11, &bundled, 131, true)),
+    ] {
+        let mut live = layout.clone();
+        live[index] = changed;
+        let stand = Stand::new(live, &[20]);
+        assert_eq!(
+            pair_rows(&stand, home, &layout, &bundled).map(|(pid, _)| pid),
+            Err("process_identity_changed".to_owned())
+        );
+    }
 }

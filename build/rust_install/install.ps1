@@ -1265,6 +1265,18 @@ function Get-PayloadTree {
     }
 }
 
+function Get-MissingWatcherFile {
+    # The console can answer doctor and setup even when the sign-in target cannot start.
+    param([string]$App)
+    foreach ($name in @('bin\CodexAutoResume.exe', 'bin\car_core.dll')) {
+        $file = Get-Item -LiteralPath (Join-Path $App $name) -Force -ErrorAction SilentlyContinue
+        if ($null -eq $file -or $file.PSIsContainer -or
+            ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -eq 0) {
+            return $name
+        }
+    }
+}
+
 function Invoke-Setup {
     # The installed core with $Arguments: app\bin\codex-auto-resume.exe, where v0.6.26 ran runtime\python.exe
     # app\scripts\plugin_setup.py. The commands, their switches, their lines and their exit codes are that script's.
@@ -2556,6 +2568,8 @@ if (-not (Test-Path -LiteralPath $PayloadCore -PathType Leaf)) {
                              'and it is not there.') -Then $nothingChanged
     exit 1
 }
+$missing = Get-MissingWatcherFile -App (Join-Path $Payload 'app')
+if ($missing) { Fail ('Incomplete watcher payload at app\' + $missing); exit 1 }
 # 'Continue' for this call, as for verify-home above: the exit code decides, never a stderr line (M1).
 # A failure until it answers, and an answer is its own two lines (issue #80, Avast: the program was taken away between the
 # look above and this start, $LASTEXITCODE kept the 0 of the call before, and the run named a root it had never asked about).
@@ -2917,6 +2931,9 @@ try {
             $copied++
             Progress 'files' $copied $copyFiles
         }
+        # Keep this inside the existing copy rollback, before marking either tree complete.
+        $missing = Get-MissingWatcherFile -App $AppDir
+        if ($missing) { throw ('Incomplete watcher copy at app\' + $missing) }
         # Every file is in place: the journal now says so, so a run cut short from here on keeps the trees (N9).
         if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan -Copied }
     } catch {
@@ -3142,6 +3159,9 @@ try {
         $env:CODEX_AUTO_RESUME_SETUP_WILL_LOOK_AGAIN = $null; $env:CODEX_AUTO_RESUME_SETUP_SAYS_LEFT_STOPPED = $null
         $env:CODEX_AUTO_RESUME_SETUP_SAYS_STARTED_AGAIN = $null
     }
+    # A missing host cannot become ready by waiting longer. Use the existing setup failure path.
+    $missing = Get-MissingWatcherFile -App $AppDir
+    if ($missing) { Fail ('Watcher file missing or invalid after setup at app\' + $missing); $code = 1 }
     $watcherUnconfirmed = $code -eq $SETUP_UNCONFIRMED
     $watcherLeftStopped = $code -eq $SETUP_LEFT_STOPPED
     $watcherStartedAgain = $code -eq $SETUP_STARTED_AGAIN
@@ -3223,6 +3243,8 @@ try {
         finally { $env:CODEX_AUTO_RESUME_SETUP_ENGLISH = $null }
     }
 
+    $missing = Get-MissingWatcherFile -App $AppDir
+    if ($missing) { Fail ('Watcher file missing or invalid after the health check at app\' + $missing) }
     # The Dashboard that closed for this update opens again on the new version, where it was (Open-ClosedDashboard).
     Open-ClosedDashboard -Updated
 

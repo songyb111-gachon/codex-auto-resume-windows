@@ -457,25 +457,17 @@ impl Backend {
         self.rows = None;
         let rows = pairing::inventory(self.system.as_ref())?;
         self.rows = Some(rows.clone());
-        let system = Arc::clone(&self.system);
-        let running = pairing::app_running(system.as_ref(), &rows)?;
+        let system = self.system.as_ref();
+        let exe = self.codex_exe.as_str();
+        let home = self.codex_home.as_str();
+        let running = pairing::app_running(system, &rows)?;
         self.app_look = Some(if running { "unmatched" } else { "closed" });
         self.app_looked_at = Some(system.monotonic());
         let mut seen = Map::new();
-        let paired = pairing::desktop_pair(
-            system.as_ref(),
-            &rows,
-            &self.codex_exe,
-            Some(&self.codex_home),
-            self.require_holder,
-            Some(&mut seen),
-        );
-        self.layout = Some(Arc::new(layout::snapshot(
-            system.as_ref(),
-            Some(&rows),
-            Some(&self.codex_exe),
-            Some(&seen),
-        )));
+        let paired =
+            pairing::bind_desktop(system, &rows, exe, home, self.require_holder, &mut seen);
+        let snapshot = layout::snapshot(system, Some(&rows), Some(exe), Some(&seen));
+        self.layout = Some(Arc::new(snapshot));
         match paired {
             Ok(paired) => {
                 self.app_look = Some("matched");
@@ -485,13 +477,13 @@ impl Backend {
             }
             Err(Error::Adapter(code)) => {
                 self.served_elsewhere =
-                    pairing::engines_instead(system.as_ref(), &rows, &self.codex_exe)?;
+                    pairing::engines_instead_for_home(system, &rows, exe, Some(home))?;
                 if self.named_engine
                     && self.app_look == Some("unmatched")
                     && self
                         .served_elsewhere
                         .iter()
-                        .any(|path| pairing::official_engine(system.as_ref(), path).0)
+                        .any(|path| pairing::official_engine(system, path).0)
                 {
                     self.app_look_why = Some("named_engine");
                 }
