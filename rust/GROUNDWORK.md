@@ -24998,3 +24998,10 @@ Dashboard's own line is another seat's.
   (`held::span_over`), and where that read fails too it has SLOT_GRACE again - at most LATE_LOOKS (8) times for one reset, so a PC that
   sleeps every day, or a poll of an hour, still ends it. A time picked keeps its own 30 minutes. `before`'s `once` and the two steady
   reads are untouched: never a second start in one window, never one for a window already running.
+
+## resetname: the reset credit by OpenAI's own name (branch `car-v0628-resetname`, 2026-12-20)
+
+* **What changed.** Words only: the advanced edition's reset credit is called what the Codex app calls it ("banked reset"; Korean
+  사용 한도 초기화) in the 22 catalogs, the window's C# fallbacks and the documents. No key, stored value, command or protocol word moved.
+* **The comparisons.** The term sits in the weekly sentences, so nu13 lists 14 `resetname-weekly-*` entries in intended.json over 386
+  cases. A word changed in a standard catalog always needs both: tests/rustdiff/nu13.py and intended.json.
