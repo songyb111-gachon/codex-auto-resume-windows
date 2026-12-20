@@ -65,12 +65,8 @@ ACTIONS = {
 # Growth the product is known to have, each until its fix: the action that meets it, the collection (and what its entries
 # hold), the numbers those entries move, why, and the version that fixes it. Exactly this may grow: anything else fails,
 # and so does the collection once it no longer grows, so an entry cannot outlive its fix.
-KNOWN = {
-    "refused": {"path": "action.stack.notices", "numbers": ("managed",), "fix": "v0.6.28",
-                "why": "CardStack.Show ends and drops a card that could not be placed and leaves its notice in the table"},
-    "asked": {"path": "SurfaceAccess.made", "numbers": ("managed", "heap", "heaps"), "fix": "v0.6.28",
-              "why": "the object made for a screen reader is kept by a static table, and its popup with it, after the popup is gone"},
-}
+# None now: v0.6.28 ended the two there were (a refused card's notice, the object made for a screen reader).
+KNOWN = {}
 JUDGED = ("managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps")
 # The least growth from 2N to 4N that is more than the reading's own movement, in all (not per repetition).
 # The bytes: the runtime takes a block of 1.7 KiB now and then, and Windows keeps 56 bytes of every start of GDI+, which the

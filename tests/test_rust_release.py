@@ -12,6 +12,7 @@ every build step writes into a temporary folder, and the bootstraps run only the
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 from pathlib import Path
@@ -483,8 +484,11 @@ class AuditTests(unittest.TestCase):
         audit = rust_edition_audit.audit
         declared = ["client_id", "inProgress", "terminal_invalid", "verified_reset", "Sent to Codex", "{n} min",
                     "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"]
-        for literal in declared + ["timeout"]:
+        for literal in declared:
             self.assertIn(literal, self.tree.literals, literal)
+        # "timeout" was such a literal until the standard window got one of its own (v0.6.28: why a Dashboard helper was
+        # replaced), and no other is left that only the host names: the inventory is given it here.
+        tree = dataclasses.replace(self.tree, literals=self.tree.literals | {"timeout"})
         self.assertEqual(self.core.rust_all(declared), set(declared))
         self.assertTrue(self.core.csharp(rust_release.HOST, "timeout"))
         self.assertFalse(self.core.csharp(audit.WINDOW, "timeout"))
@@ -492,10 +496,10 @@ class AuditTests(unittest.TestCase):
         standard = build(self.folder / "declared", "standard",
                          extra={"car_core.dll": carried, "codex-auto-resume.exe": carried, "launcher.exe": carried,
                                 "host.exe": b"timeoutMs"})
-        found, _ = rust_edition_audit.check_executables(audit.entries(standard), self.tree, self.core)
+        found, _ = rust_edition_audit.check_executables(audit.entries(standard), tree, self.core)
         self.assertEqual([line for line in found if line.startswith("(d)")], [])
         window = build(self.folder / "declared-window", "standard", extra={"window-standard.exe": b"timeoutMs"})
-        found, _ = rust_edition_audit.check_executables(audit.entries(window), self.tree, self.core)
+        found, _ = rust_edition_audit.check_executables(audit.entries(window), tree, self.core)
         self.assertEqual(found, ["(d) payload/CodexAutoResumeSettings.exe holds the literal 'timeout'"])
 
     def test_a_literal_only_the_advanced_tree_declares_is_found_in_every_executable(self):
