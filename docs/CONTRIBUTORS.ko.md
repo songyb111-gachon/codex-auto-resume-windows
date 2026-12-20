@@ -53,7 +53,8 @@
   되었습니다([#65](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/65)). 뒤에 v0.6.25에서 고친 것을
   전원 동작까지 처음부터 끝까지 써 보며 다시 확인해 주셨습니다. 그 뒤에는 기록을 정렬하고 거를 수 있는 한 줄로 잇는 것,
   예약된 기능마다 마지막으로 실행한 때를 알려 주는 줄, 그 기능의 로그를 바로 여는 버튼을 제안해
-  주셨습니다([토론 #76](https://github.com/songyb111-gachon/codex-auto-resume-windows/discussions/76)).
+  주셨고([토론 #76](https://github.com/songyb111-gachon/codex-auto-resume-windows/discussions/76)), 업데이트하는 동안 백신이 새 Rust 프로그램을 치운 일을 설치가
+  멈춘 줄까지 정확히 적어 알려 주셨습니다([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80)).
 - [@barkshah2002-pixel](https://github.com/barkshah2002-pixel) 님은 감지되지 않은 사용량 한도 중단을
   알렸고([#27](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/27)), 워처가 이어 가지 않은 실패한 턴을 이유와 함께 기록하자고 제안했습니다.
 - [@ZionZhang42](https://github.com/ZionZhang42) 님은 그 감지 누락의 원인을 증명했습니다([#27](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/27)).
