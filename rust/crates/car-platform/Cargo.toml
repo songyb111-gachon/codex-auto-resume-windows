@@ -23,6 +23,8 @@ car-machine = { path = "../car-machine" }
 # D3: the typed `windows` crate, every Windows call of the core inside this crate. Features are the namespaces the
 # modules use, nothing more (a feature is compile time; the code it brings in is what the linker keeps).
 windows = { version = "0.62", features = [
+    "ApplicationModel",
+    "Management_Deployment",
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Graphics_Gdi",
