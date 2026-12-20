@@ -226,10 +226,12 @@ write-ahead log를 쓰는 경우, 읽는 동안에도 SQLite가 그 옆의 공�
   고급판 설치본은 같은 호스트의 고정된 URL 하나를 같은 방식으로 더 읽어 고급판의 측정 데이터를 받습니다.
 - **셸 없음, 스크립트 본문에 값 없음.** Rust 코어는 모든 프로세스를 시작하는 곳 하나(car-platform의 `spawn`)에서,
   언제나 인자 목록과 `CREATE_NO_WINDOW`로 시작하며 셸을 거치지 않고, 읽은 코드를 평가하지 않습니다. Windows
-  PowerShell은 설치 프로그램, 제거 프로그램, 플러그인 설치 스크립트를 실행합니다. 코어는 PowerShell로 알림을 띄우며, 설치 시에는
-  시작 메뉴 바로 가기를 만듭니다(실행 중인 ChatGPT·Codex 프로세스 목록은 PowerShell의 것이 아닙니다. v0.6.24부터는
-  프로그램 자신의 프로세스 안에서 뜬 Toolhelp 스냅숏 하나이며 ChatGPT.exe와 codex.exe 행만 남깁니다). 둘 다 토스트
-  문구나 바로 가기 경로 같은 값을 고정 스크립트가 읽는 환경 변수로
+  PowerShell은 설치 프로그램, 제거 프로그램, 플러그인 설치 스크립트를 실행합니다. 코어는 PowerShell로 알림을 띄웁니다(실행 중인 ChatGPT·Codex 프로세스 목록은
+  PowerShell의 것이 아닙니다. v0.6.24부터는
+  프로그램 자신의 프로세스 안에서 뜬 Toolhelp 스냅숏 하나이며 ChatGPT.exe와 codex.exe 행만 남깁니다. 이제 시작 메뉴와
+  바탕 화면의 바로 가기도 아닙니다. 코어가 자기 프로세스 안의 따로 둔 스레드에서, 60초를 한도로, Windows의 바로 가기
+  인터페이스를 불러 만들고 읽습니다). PowerShell은 토스트
+  문구 같은 값을 고정 스크립트가 읽는 환경 변수로
   받습니다(car-platform의 `pwsh`). PowerShell은 환경 변수의 값을 코드로 해석하지 않으므로, 대화
   제목이나 폴더 이름에 어떤 문자가 들어 있어도 실행되는 내용은 바뀌지 않습니다. 코어는
   PowerShell을 `%SystemRoot%\System32` 아래의 전체 경로로 실행하고, `Install.cmd`와 `Uninstall.cmd`도

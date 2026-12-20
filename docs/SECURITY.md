@@ -262,9 +262,11 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   starter (car-platform's `spawn`), always with an argument list and `CREATE_NO_WINDOW`, never
   through a shell, and it evaluates no code it reads. Windows PowerShell runs the
   installer, the uninstaller and the plugin's setup script; the core uses it to raise
-  notifications, and at setup to create the Start Menu shortcut (the list of running ChatGPT and Codex
+  notifications (the list of running ChatGPT and Codex
   processes is not its: since v0.6.24 it is one Toolhelp snapshot in the program's own process, of which
-  only the ChatGPT.exe and codex.exe rows are kept). Both receive their values - toast text, shortcut paths - as
+  only the ChatGPT.exe and codex.exe rows are kept; nor, from v0.6.28, are the Start Menu and Desktop
+  shortcuts, which the core makes and reads through Windows' shortcut interface in its own process, on a thread
+  of its own with a limit of 60 seconds). It receives its values - the toast text - as
   environment variables read by a constant script (car-platform's `pwsh`). PowerShell
   does not parse an environment variable's value as code, so no character in a conversation title
   or a folder name can change what runs. The core starts PowerShell by its full path under
