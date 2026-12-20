@@ -10,8 +10,7 @@ use crate::session::Store;
 /// (bytes SQLite holds now, the most it has held since the last call) for the whole process: the high-water mark is
 /// reset to what is held now.
 pub fn sqlite_memory() -> (i64, i64) {
-    // SAFETY: both read SQLite's own counters; the argument resets the mark.
-    unsafe { (ffi::sqlite3_memory_used(), ffi::sqlite3_memory_highwater(1)) }
+    crate::heldmemory::counters(true)
 }
 
 /// The bytes `connection` holds in its page caches (`SQLITE_DBSTATUS_CACHE_USED`): its own file's and every attached one's.

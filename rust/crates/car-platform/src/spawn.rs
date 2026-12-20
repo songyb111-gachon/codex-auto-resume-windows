@@ -685,9 +685,7 @@ impl Child {
         use windows::Win32::Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT};
         // A limit past u32::MAX - 1 milliseconds is as long as Windows can wait short of INFINITE.
         let millis = u32::try_from(limit.as_millis()).unwrap_or(u32::MAX - 1);
-        // SAFETY: the process handle this value owns.
-        let answer =
-            unsafe { windows::Win32::System::Threading::WaitForSingleObject(self.raw(), millis) };
+        let answer = crate::win::wait(self.raw(), millis);
         if answer == WAIT_OBJECT_0 {
             return self.status().map(Some);
         }
@@ -702,14 +700,9 @@ impl Child {
     pub fn wait(&mut self) -> std::io::Result<std::process::ExitStatus> {
         use windows::Win32::Foundation::WAIT_OBJECT_0;
         drop(self.stdin.take());
-        // SAFETY: the process handle this value owns.
-        let answer = unsafe {
-            windows::Win32::System::Threading::WaitForSingleObject(
-                self.raw(),
-                windows::Win32::System::Threading::INFINITE,
-            )
-        };
-        if answer != WAIT_OBJECT_0 {
+        if crate::win::wait(self.raw(), windows::Win32::System::Threading::INFINITE)
+            != WAIT_OBJECT_0
+        {
             return Err(std::io::Error::last_os_error());
         }
         self.status()
@@ -718,9 +711,7 @@ impl Child {
     /// `Child::kill`: TerminateProcess with exit code 1; a child already ended (Windows answers access denied then)
     /// is not an error, as std has it.
     pub fn kill(&mut self) -> std::io::Result<()> {
-        // SAFETY: the process handle this value owns.
-        let ended = unsafe { windows::Win32::System::Threading::TerminateProcess(self.raw(), 1) };
-        match ended {
+        match crate::win::terminate(self.raw(), 1) {
             Ok(()) => Ok(()),
             Err(error) => {
                 let refused = os_refusal(&error);

@@ -12,8 +12,10 @@ use windows::Win32::System::Diagnostics::ProcessSnapshotting::{
 };
 use windows::Win32::System::Memory::{GetProcessHeap, GetProcessHeaps, HEAP_SUMMARY, HeapSummary};
 use windows::Win32::System::Threading::{
-    GET_GUI_RESOURCES_FLAGS, GR_GDIOBJECTS, GR_USEROBJECTS, GetCurrentProcess, GetGuiResources,
+    GET_GUI_RESOURCES_FLAGS, GR_GDIOBJECTS, GR_USEROBJECTS, GetGuiResources,
 };
+
+use crate::win::CURRENT_PROCESS;
 
 /// One heap's numbers: (allocated, committed, reserved) bytes.
 pub type Heap = (u64, u64, u64);
@@ -21,12 +23,11 @@ pub type Heap = (u64, u64, u64);
 /// Every heap of this process, the process heap (the one Rust's `System` and the C runtime's `malloc` use) first.
 pub fn heaps() -> Vec<Heap> {
     let mut handles = vec![HANDLE::default(); 256];
-    // SAFETY: the slice is ours; the call writes at most its length of handles and says how many there are.
-    let count = unsafe { GetProcessHeaps(&mut handles) } as usize;
-    handles.truncate(count.min(256));
-    // SAFETY: no argument.
-    let main = unsafe { GetProcessHeap() }.ok();
-    if let Some(main) = main
+    // SAFETY: the slice is ours and the first call writes at most its length of handles, saying how many there are; the
+    // second takes no argument.
+    let (count, main) = unsafe { (GetProcessHeaps(&mut handles), GetProcessHeap()) };
+    handles.truncate((count as usize).min(256));
+    if let Ok(main) = main
         && let Some(at) = handles.iter().position(|each| *each == main)
     {
         handles.swap(0, at);
@@ -63,7 +64,7 @@ fn gui(kind: GET_GUI_RESOURCES_FLAGS) -> Option<u64> {
     // SAFETY: this process's pseudo handle. A 0 is an answer only where Windows set no error with it.
     let (count, error) = unsafe {
         SetLastError(ERROR_SUCCESS);
-        let count = GetGuiResources(GetCurrentProcess(), kind);
+        let count = GetGuiResources(CURRENT_PROCESS, kind);
         (count, GetLastError())
     };
     (count > 0 || error == ERROR_SUCCESS).then_some(u64::from(count))
@@ -86,8 +87,7 @@ pub fn threads() -> Option<u64> {
     // SAFETY: this process's pseudo handle; the snapshot is ours and freed below, the structure is this frame's, sized
     // as passed.
     unsafe {
-        let process = GetCurrentProcess();
-        if PssCaptureSnapshot(process, PSS_CAPTURE_THREADS, None, &mut snapshot) != 0 {
+        if PssCaptureSnapshot(CURRENT_PROCESS, PSS_CAPTURE_THREADS, None, &mut snapshot) != 0 {
             return None;
         }
         let asked = PssQuerySnapshot(
@@ -96,16 +96,14 @@ pub fn threads() -> Option<u64> {
             &mut found as *mut _ as *mut _,
             std::mem::size_of::<PSS_THREAD_INFORMATION>() as u32,
         );
-        PssFreeSnapshot(process, snapshot);
+        PssFreeSnapshot(CURRENT_PROCESS, snapshot);
         (asked == 0 && found.ThreadsCaptured > 0).then_some(u64::from(found.ThreadsCaptured))
     }
 }
 
 /// When this process was created, in whole seconds since 1970 - or None.
 pub fn started() -> Option<u64> {
-    // SAFETY: no argument; a pseudo handle.
-    let [created, ..] = crate::win::process_times(unsafe { GetCurrentProcess() })?;
-    created
+    crate::win::process_created(CURRENT_PROCESS)?
         .checked_sub(crate::ownprocess::EPOCH_AS_FILETIME as u64)
         .map(|since| since / 10_000_000)
 }
