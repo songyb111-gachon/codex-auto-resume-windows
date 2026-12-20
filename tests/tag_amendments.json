@@ -499,7 +499,7 @@
       ],
       "sha256": "e3edc613abddceb1277d6294124492b3e7fb54e1206fe8f361e661f2ac676d24",
       "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 129, not the tag's 123, with the skeleton's three new types (seat skel, beta.2) and HandOver (seat setupfin, beta.4: the Dashboard's ask-then-start, moved out of SettingsForm into gui/HostApp.cs so the setup program compiles it too); and InstallerHandover and SetupHandover (seat setupsmall, beta.4: the setup program's progress window), SetupHandover.cs joining the non-form sources (setup-progress); and, under decision 'nopowershell': gui/SetupStart.cs joins the window sources that are not the form, and the window has 130 types with it",
-      "also": ["nopowershell", 
+      "also": [
         "maintainerword"
       ]
     },
@@ -555,7 +555,7 @@
       ],
       "sha256": "6ad9762403632d5a920608407b9a81c020834b804e532ba6cdc1c8b28baf80a2",
       "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16); the setup's Dashboard start goes through HandOver.OpenOnce, whose one start is HostApp.StartInFront with no Process.Start (under decision 'open-once', fa2358bdb; stricter); and, under decision 'nopowershell': the one-file Setup's source check held one start, cmd.exe's, and now holds two, each with no shell and no window set before it starts",
-      "also": ["nopowershell", 
+      "also": [
         "maintainerword"
       ]
     },
@@ -2938,13 +2938,16 @@
     },
     "tests/test_setup.py": {
       "class": "W-i",
-      "decision": "maintainerword",
+      "decision": "nopowershell",
       "commits": [
-        "d0da80e95", "6dc11d638"
+        "d0da80e95",
+        "6dc11d638"
       ],
       "sha256": "b76ff101df46474e99fb6cc116a2c0581cfa72ee0cc04541e438bd392326d753",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner; and, under decision 'nopowershell': the Setup's source check held one start, cmd.exe's, and now holds two, cmd.exe's unchanged and the archive's own setup program by its full path with the switch that only asks; no shell and no window is held for each",
-      "also": ["nopowershell"]
+      "keeps": "every test is the tag's; the Setup's source check held one start, cmd.exe's, and now holds two, cmd.exe's unchanged and the archive's own setup program by its full path with the switch that only asks; no shell and no window is held for each; and, under decision 'maintainerword', comments, docstrings and messages name the maintainer where they named the owner",
+      "also": [
+        "maintainerword"
+      ]
     },
     "tests/test_setup_watcher_wait.py": {
       "class": "W-i",
