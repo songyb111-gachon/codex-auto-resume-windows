@@ -5,7 +5,8 @@ plans/v0628-nops, stage 1b; gui/SetupStart.cs).
   no switch it did not ask for; everything else starts nothing.
 * RunTests - the window's own StartBootstrap (gui/DashboardMaintenance.cs) around the whole scripts/bootstrap.ps1, with
   tests/test_setup_handover.py's scratch plugin, stubbed network and stand-in setup program: who starts it, what it is
-  handed, what is said where Windows will not start it, and that a run whose lines nobody reads asks for nothing.
+  handed, what is said where Windows will not start it, that a run whose lines nobody reads asks for nothing, and that a
+  window that stops waiting (its clock) leaves the start to the bootstrap at once.
 
 The window is compiled and never shown: a console host of this test calls its static members through reflection.
 """
@@ -76,18 +77,33 @@ static class Host
         {
             say("host", Process.GetCurrentProcess().Id.ToString());
             string agreed = arguments[1];
-            if (agreed != "silent")
+            // "hurried": the lines are heard, no question is asked, and the window's clock runs out at once.
+            bool hurried = agreed == "hurried";
+            if (hurried)
+                form.GetField("Heard", Any).SetValue(null, new Action<string>(delegate(string line) { say("heard", line); }));
+            else if (agreed != "silent")
             {
                 form.GetField("Heard", Any).SetValue(null, new Action<string>(delegate(string line) { say("heard", line); }));
                 form.GetField("Asked", Any).SetValue(null, new Func<string, bool>(delegate(string notes) { return agreed == "yes"; }));
             }
             form.GetField("UpdatingPage", Any).SetValue(null, "--page=pending");
             var given = new object[] { Environment.GetEnvironmentVariable("CAR_HOME"), Environment.GetEnvironmentVariable("CAR_WRAPPER"),
-                                       "-Update -AskFirst", 240000, null, null, 0 };
+                                       hurried ? "-Update" : "-Update -AskFirst", hurried ? 1 : 240000, null, null, 0 };
             say("ran", (string)form.GetMethod("StartBootstrap", Any).Invoke(null, given));
             say("code", given[6].ToString());
-            foreach (string line in ((string)given[4]).Split('\n')) say("printed", line);
-            say("errors", ((string)given[5]).Replace('\n', ' ').Replace('\r', ' '));
+            foreach (string line in ((string)(given[4] ?? "")).Split('\n')) say("printed", line);
+            say("errors", ((string)(given[5] ?? "")).Replace('\n', ' ').Replace('\r', ' '));
+            if (hurried)
+            {
+                // This window still stands (nothing collected, nothing exited): what the bootstrap did meanwhile.
+                string handed = Environment.GetEnvironmentVariable("CAR_HANDED");
+                var waited = Stopwatch.StartNew();
+                while (waited.ElapsedMilliseconds < 120000
+                       && !(File.Exists(handed) && Directory.GetDirectories(Path.GetTempPath(), "codex-auto-resume-*").Length == 0))
+                    System.Threading.Thread.Sleep(100);
+                say("meanwhile", File.Exists(handed) ? "handed over" : "nothing");
+                GC.KeepAlive(form);
+            }
         }
         File.WriteAllText(Environment.GetEnvironmentVariable("CAR_SAID"), said.ToString(), new UTF8Encoding(false));
         return 0;
@@ -242,7 +258,7 @@ class RunTests(handover.HandoverRunTests, Hosted):
         wrapper.write_text(handover.RUN, encoding="utf-8-sig")
         said = self.ask("run", agreed, CODEX_AUTO_RESUME_OUTSIDE="1", TEMP=str(self.temp), TMP=str(self.temp),
                         CAR_HOME=str(self.home), CAR_WRAPPER=str(wrapper), CAR_SCRIPT=str(self.plugin / "scripts" / "bootstrap.ps1"),
-                        CAR_ARGUMENTS=json.dumps({"Update": True} if agreed == "silent" else {"Update": True, "AskFirst": True}),
+                        CAR_ARGUMENTS=json.dumps({"Update": True} if agreed in ("silent", "hurried") else {"Update": True, "AskFirst": True}),
                         CAR_REQUESTS=str(self.requests), CAR_INSTALLED=str(self.installed), CAR_HANDED=str(self.handed),
                         CAR_LATEST=handover.TAG + "v9.9.9", CAR_ZIP=str(served), CAR_SUM=str(total), CAR_SETUP_CODE=str(code), **more)
         found = {"heard": [], "printed": []}
@@ -277,6 +293,18 @@ class RunTests(handover.HandoverRunTests, Hosted):
         self.assertEqual((said["ran"], said["code"]), ("done", "17"), said["printed"][-8:])
         self.assertEqual([line for line in said["printed"] if line.startswith("setup: ")], [])
         self.assertNotEqual(self.handed_over()["parent"], said["host"])
+
+    def test_a_window_that_stops_waiting_leaves_the_start_to_the_bootstrap_at_once(self):
+        """Its clock runs out (1 ms here, 20 minutes in the Dashboard), and the window says StillRunning, "carries on in the
+        background". It answers the start it will never make `no` and ends the bootstrap's input: the bootstrap starts the
+        setup program itself, as before v0.6.28, while this window still stands - not once it is collected."""
+        said = self.update("hurried")
+        self.assertEqual(said["ran"], "running", said["printed"][-8:])
+        self.assertEqual(said["meanwhile"], "handed over", "the bootstrap waited on a window that had stopped waiting")
+        got = self.handed_over()
+        self.assertNotEqual(got["parent"], said["host"], "the bootstrap started it, not the window")
+        self.assertEqual((got["compat"], got["arguments"]), ("RunAsInvoker", ["-Handover", "update", "-Edition", "standard"]))
+        self.assertLeftNothing()
 
     def test_a_program_windows_will_not_start_is_said_in_the_installers_words(self):
         # Headers the bootstrap takes for a Windows program's, and nothing after them.

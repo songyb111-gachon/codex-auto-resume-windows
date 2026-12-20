@@ -2341,8 +2341,9 @@ function Request-DashboardStart {
     <#
         Asks the Dashboard that started this run to start the setup program just verified, and waits for that program as this
         run waits for one it starts. The answer: Road 'here' - the window starts none, and this run starts it itself, as it
-        does for every other caller; 'refused' - Windows would not start it, and the window has said why; 'none' - the window
-        is gone and nothing of the release runs; or 'ended' with the program's Code.
+        does for every other caller; 'refused' - Windows would not start it, and the window has said why; or 'ended' with the
+        program's Code. A window that is gone, or stopped waiting, before it answered (its input ends, or says no word of
+        this exchange) refused nothing: where nothing runs out of this run's folder, this run starts the program itself.
 
         What the window answers is only ever a process id and a number: the process must be the very program verified here,
         its end is seen on its own handle, and a word that is missing, late or wrong is settled by looking at what runs out
@@ -2365,13 +2366,14 @@ function Request-DashboardStart {
             }
         } catch { }
     }
+    $ran = $started -or @(Get-FolderProcess -Folder $Work).Count -gt 0
     $seen = Wait-FolderProcess -Folder $Work -Program $Program
     if ($null -eq $code) { $code = $seen }
     # It had ended before it could be looked at: the window, which holds it, says with what.
     if ($null -eq $code -and $started -and ([string][Console]::In.ReadLine()) -cmatch '^ended (-?[0-9]{1,10})\z') { $code = [int64]$Matches[1] }
     if ($null -ne $code) { return @{ Road = 'ended'; Code = $code } }
-    if ($started) { return @{ Road = 'ended'; Code = 1 } }
-    return @{ Road = 'none'; Code = $null }
+    if ($ran) { return @{ Road = 'ended'; Code = 1 } }
+    return @{ Road = 'here'; Code = $null }
 }
 
 function Write-HandedOver {
@@ -3308,11 +3310,6 @@ try {
         if ((Test-Path variable:dashboardFolder) -and $dashboardFolder) {
             $byDashboard = Request-DashboardStart -Program $setupProgram -Handed $handed -Work $work
             if ($byDashboard.Road -ceq 'refused') { exit 1 }
-            if ($byDashboard.Road -ceq 'none') {
-                Fail 'The Dashboard that was to start the setup program is closed.'
-                Step 'Nothing was installed.'
-                exit 1
-            }
             if ($byDashboard.Road -ceq 'ended') {
                 $started = $true
                 Write-HandedOver -Ended ([string]$byDashboard.Code)

@@ -666,7 +666,19 @@ namespace CodexAutoResume
                                           });
                     Task<string> failure = process.StandardError.ReadToEndAsync();
                     while (!process.WaitForExit(250))
-                        if (clock.Over(time.ElapsedMilliseconds)) return "running";
+                        if (clock.Over(time.ElapsedMilliseconds))
+                        {
+                            // Not waited for any more, and never killed: a bootstrap that is still to ask for the setup program
+                            // is told now that this window will not start it (it starts it itself, as before v0.6.28), and its
+                            // input ends here rather than whenever this process lets go of it.
+                            if (setup != null)
+                            {
+                                setup.Stop(answer);
+                                try { input.Close(); }
+                                catch (IOException) { /* it has ended: there is nobody to tell */ }
+                            }
+                            return "running";
+                        }
                     output.Wait(5000);
                     failure.Wait(5000);
                     printed = output.IsCompleted ? output.Result : "";

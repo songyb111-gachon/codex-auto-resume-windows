@@ -47,6 +47,7 @@ namespace CodexAutoResume
 
         private readonly string token = Guid.NewGuid().ToString("N");
         private readonly string root, flag, page;
+        private readonly object gate = new object();
         private bool asked;
 
         /// For the installation at `root`, a bootstrap run with `flag`, and the page this window stands on (or null).
@@ -119,8 +120,12 @@ namespace CodexAutoResume
         internal void Do(string said, bool agreed, Action<string> answer, Action<string> heard)
         {
             string switches = null;
-            string program = asked || !agreed ? null : Program(said, Path.GetTempPath(), token, flag, out switches);
-            asked = true;
+            string program;
+            lock (gate)
+            {
+                program = asked || !agreed ? null : Program(said, Path.GetTempPath(), token, flag, out switches);
+                asked = true;
+            }
             if (program == null)
             {
                 answer("no");
@@ -149,6 +154,19 @@ namespace CodexAutoResume
                     answer("ended " + run.ExitCode.ToString(CultureInfo.InvariantCulture));
                 }
             }, TaskCreationOptions.LongRunning);
+        }
+
+        /// This window stops waiting for the bootstrap (its clock ran out): where it has not answered yet, it never will, and
+        /// says so now - `no`, the bootstrap starts the program itself, as it does for every other caller. A line that comes
+        /// later is answered `no` as well. `answer` writes to the bootstrap's input, which the caller then closes.
+        internal void Stop(Action<string> answer)
+        {
+            lock (gate)
+            {
+                if (asked) return;
+                asked = true;
+            }
+            answer("no");
         }
 
         /// The program open for reading, so nobody writes over it between the look above and its start; null where it cannot

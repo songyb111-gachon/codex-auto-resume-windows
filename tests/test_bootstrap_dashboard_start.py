@@ -203,12 +203,24 @@ class DashboardStartTests(handover.HandoverRunTests):
     def test_another_process_s_number_is_not_the_setup_program(self):
         self.lingering(lambda run: ["started %d" % os.getpid()])
 
-    def test_a_window_that_is_gone_before_it_started_anything_installs_nothing(self):
-        code, lines = self.dashboard(lambda said, process: process.stdin.close())
-        self.assertEqual(code, 1, self.last(lines))
-        self.assertFalse(self.handed.exists(), "nobody started it, and the bootstrap does not guess")
-        self.assertIn("  Nothing was installed.", lines)
-        self.assertLeftNothing()
+    def test_a_window_that_is_gone_before_it_answered_leaves_the_start_to_the_bootstrap(self):
+        """Its input ends with no answer: the window closed, or stopped waiting (its clock), and refused nothing. The run
+        starts the program itself, as the shell road always did, and the person sees that program's own window."""
+        for ended in ("", "a word that is no answer"):
+            with self.subTest(said=ended or "nothing"):
+                self.handed.unlink(missing_ok=True)
+
+                def answer(said, process, ended=ended):
+                    if ended:
+                        self.tell(process, ended)
+                    process.stdin.close()
+
+                code, lines = self.dashboard(answer)
+                self.assertEqual(code, 17, self.last(lines))
+                self.assertIn("  [ok] Handed over to the setup program of v9.9.9, which ended with code 0.", lines)
+                self.assertEqual(self.handed_over()["compat"], "RunAsInvoker", "started the way the bootstrap starts it")
+                self.assertNotIn("  Nothing was installed.", lines)
+                self.assertLeftNothing()
 
 
 for _name in [name for name in dir(handover.HandoverRunTests) if name.startswith("test_")]:
