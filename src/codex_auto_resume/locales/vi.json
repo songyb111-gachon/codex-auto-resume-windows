@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n} phút",
   "usage.weekly": "hằng tuần",
   "usage.weekly_block": "Đã dùng hết giới hạn hằng tuần. Đặt lại lúc {time}.",
-  "usage.weekly_credit": "Nếu tài khoản của bạn có lượt đặt lại, bạn có thể dùng nó bằng /usage trong Codex.",
+  "usage.weekly_credit": "Nếu tài khoản của bạn có lượt đặt lại, bạn có thể dùng nó trong Codex: trong phần cài đặt của ứng dụng máy tính hoặc bằng /usage trong CLI.",
   "usage.window": "{window} còn {percent}%",
   "usage.window_resets": "{window} còn {percent}%, đặt lại {time}",
   "warn.high_limits": "Các giới hạn này cao: một tác vụ liên tục thất bại có thể được tiếp tục nhiều lần trước khi dừng, và mỗi lần tiếp tục đều dùng hạn mức sử dụng Codex của bạn.",

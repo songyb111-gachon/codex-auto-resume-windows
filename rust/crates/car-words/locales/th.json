@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n} นาที",
   "usage.weekly": "รายสัปดาห์",
   "usage.weekly_block": "ใช้ขีดจำกัดรายสัปดาห์หมดแล้ว จะรีเซ็ต {time}",
-  "usage.weekly_credit": "หากบัญชีของคุณมีเครดิตรีเซ็ต /usage ใน Codex สามารถใช้เครดิตนั้นได้",
+  "usage.weekly_credit": "หากบัญชีของคุณมีสิทธิ์รีเซ็ต คุณใช้ได้ใน Codex: ในการตั้งค่าของแอปเดสก์ท็อป หรือด้วย /usage ใน CLI",
   "usage.window": "{window} เหลือ {percent}%",
   "usage.window_resets": "{window} เหลือ {percent}% รีเซ็ต {time}",
   "warn.high_limits": "ขีดจำกัดเหล่านี้สูง: งานที่ล้มเหลวซ้ำๆ อาจถูกทำต่อหลายครั้งก่อนที่จะหยุด และการทำต่อทุกครั้งจะใช้การใช้งาน Codex ของคุณ",

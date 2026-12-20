@@ -138,7 +138,7 @@ this product's plugin and marketplace). The advanced edition asks for more, each
 the capability that uses it is on, and only the methods that capability declares (the advanced core's
 `codex/protocol.rs`): adding one message to a queue with no marker, setting a goal the usage limit paused
 active again, resuming, starting and interrupting a turn, compacting a conversation, reading the list of models and
-putting a conversation's model back, reading usage and spending a reset credit. *Stop near a limit* also stops a
+putting a conversation's model back, reading usage and using a banked reset. *Stop near a limit* also stops a
 running turn through the Codex app's own channel, the `\\.\pipe\codex-ipc` pipe. Its measurement harness, when
 a person runs a measurement by hand, asks for more whether or not any capability is on - among
 them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `turn/start` (see
@@ -716,7 +716,7 @@ before a person turns one on, and the ones that add to what this page lists are:
 near a limit* (stops a running turn through the Codex app's own pipe), *Run a conversation here while Codex is
 closed*, *Compact a full conversation, then continue* and *Use Codex's default model when one is at capacity* (resume,
 start, interrupt and, for the last two, compact or change a conversation's model, through an app server of their own),
-*Use a reset credit at the limit you pick* (reads usage on a schedule and spends one reset credit) and *Usage meter*
+*Use a banked reset at the limit you pick* (reads usage on a schedule and uses one banked reset) and *Usage meter*
 and *Send your own message when a limit resets* (read usage on a schedule).
 
 Each capability's session with the app server is started as core starts its own, with the same
@@ -820,7 +820,7 @@ those methods change Codex's state or start work in the conversation named:
   `logs/codex-start.log`, and, where Start with Codex is on and no watcher runs, the watcher
   started. Run it with the watcher running. MP2 and MP3 open no session: they are what a person
   sees in the Codex app.
-- Others among its measurements also act - one spends a real reset credit, some send to throwaway conversations, steer a running turn, open a Codex link, set a wake timer or change the Codex sign-in; each is run only by hand, on a throwaway conversation.
+- Others among its measurements also act - one uses a real banked reset, some send to throwaway conversations, steer a running turn, open a Codex link, set a wake timer or change the Codex sign-in; each is run only by hand, on a throwaway conversation.
 
 Without a conversation id, the calls carry a placeholder id that is no one's. A record is written
 only into a source checkout's `docs/evidence/live/`, and holds booleans, counts and closed words

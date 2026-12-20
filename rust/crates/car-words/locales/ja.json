@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n} 分",
   "usage.weekly": "週間",
   "usage.weekly_block": "週間の上限に達しました。{time} にリセットされます。",
-  "usage.weekly_credit": "アカウントにリセットクレジットがあれば、Codex の /usage で使えます。",
+  "usage.weekly_credit": "アカウントに利用上限のリセットがあれば、Codex デスクトップアプリの設定や CLI の /usage で使えます。",
   "usage.window": "{window} 残り {percent}%",
   "usage.window_resets": "{window} 残り {percent}%、{time} にリセット",
   "warn.high_limits": "上限が高く設定されています。失敗が続くタスクは停止するまでに何度も継続されることがあり、継続メッセージのたびに Codex の使用量を消費します。",

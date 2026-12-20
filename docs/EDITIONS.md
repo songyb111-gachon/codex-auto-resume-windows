@@ -47,7 +47,7 @@ you untick it (below). **Watch first** instead has it asked wherever it
 would act, and note what it would have done, while it does nothing. What it would have done is
 counted on its page, under its other cards, for the last 30 days: each answer in words, once for
 each recovery it would have acted on, how many times and when last; a diagnostics export you ask
-for includes the same. A capability that acts on what you set up for it - a message or a credit at a
+for includes the same. A capability that acts on what you set up for it - a message or a banked reset at a
 reset, a conversation kept going, a queued message - can be set up while it is watched as well: what
 it would have sent, and when, is counted there, nothing is sent, spent or read for it, and turning it
 on keeps what you set up (from v0.6.16-beta.3). If anything changed while you
@@ -100,7 +100,7 @@ no answer waits six hours, three tries for one build. This is not a measurement,
 on an earlier Codex and its route is this edition's own calls on its own server, a pass reads *Compatible: checked
 automatically on this Codex*, says the check cannot see how Codex behaves, and names the Codex a person last measured that
 on; *Compatible: measured by a person on this Codex* is a different line. Five capabilities can read this way: a turn run here,
-another model at capacity, a reset credit at the limit you pick, your own message at a reset, and the usage meter. Most of
+another model at capacity, a banked reset at the limit you pick, your own message at a reset, and the usage meter. Most of
 what a measurement asks only the app, a usage limit, a sign-in, a real conversation or a person's eyes can answer, so those
 stay as they are, with the warning: where the calls are all still there, a line says that this cannot settle it. An
 automatic pass never turns a failed measurement into a pass (a line says so), never widens a route a measurement narrows,
@@ -179,7 +179,7 @@ show a conversation, chat with a conversation in the Dashboard (v0.6.19), which 
 compatibility report, which only you start. Five rest on a measurement each that was made - the first three, queue for when a conversation
 is opened, and open a waiting conversation in Codex (MOPEN, on `codex-cli 0.165.0-alpha.1.2`). All five added in v0.6.16-beta.4 rest on measurements that were made - running a conversation
 here, the other sessions, compacting a full conversation, another model at capacity and a continuation with
-no words - and four more (the reset credit, the reset message, the usage meter and the forced stop) rest on
+no words - and four more (the banked reset, the reset message, the usage meter and the forced stop) rest on
 measurements made on `codex-cli 0.162.0-alpha.17.2` and, for the forced stop, again on the newer one. Six rest on
 measurements made later - wake this PC for a reset, on MWAKE, and the usage and token analytics, on MTOK, were new ones and were made on `codex-cli 0.167.0-alpha.3.2` on 2026-11-08: MWAKE failed and MTOK passed -
 switching the Codex account rests on MA, which passed, and its button on MALR - the sign-in, then the product's restart
@@ -189,7 +189,7 @@ which failed on `codex-cli 0.165.0-alpha.1.2` the same day and passed on `codex-
 maintainer's machine, first on `codex-cli 0.158.0-alpha.2.1`, again on `codex-cli 0.162.0-alpha.17.2` and, for those this release's
 capabilities rest on, once more on `codex-cli 0.163.0-alpha.10.2` (2026-10-17) - and MQO, MQP and MQG, which decide how
 the continuation with no marker, several conversations at once and the goal continuation sit beside the queue for
-when a conversation is opened, on the same version on 2026-10-20 - and, on 2026-11-08, the advanced re-measure made again on `codex-cli 0.167.0-alpha.3.2` every reading that could be made without a sign-in, a credit or typing into an IDE (the sections below name the version each was first measured on; the records name the newest);
+when a conversation is opened, on the same version on 2026-10-20 - and, on 2026-11-08, the advanced re-measure made again on `codex-cli 0.167.0-alpha.3.2` every reading that could be made without a sign-in, a banked reset or typing into an IDE (the sections below name the version each was first measured on; the records name the newest);
 its record is in [`docs/evidence/live/`](evidence/live/). On any other version of Codex, and for a
 measurement not made yet, a capability's statement carries the warning that it was not measured there.
 
@@ -250,7 +250,7 @@ parent).
 
 ### Wake this PC for a reset
 
-**What it does.** When a usage limit, a reset credit or a message of your own waits for a reset, it sets a
+**What it does.** When a usage limit, a banked reset rule or a message of your own waits for a reset, it sets a
 wake timer for that time, less the minutes you choose (**Minutes before the reset to wake it**: 1, 2 or 5; 2
 by default), so a PC asleep wakes and the watcher looks at once. It does so only where Windows' **Allow wake
 timers** already allows it for the power source in use (Control Panel > Power Options > Change plan settings >
@@ -628,7 +628,7 @@ twice) and [H2](STANDARDS.md#h-user-control) (nothing can resend an uncertain su
 For the one you choose, the watcher sends its continuation at its next look instead of when its
 schedule says: it passes the wait before the next try, a postponement, the minutes before a first
 send, the 15 minutes between two continuations in one conversation and an attempt budget you set that
-is used up - never one your administrator set. Where an early look - the look a reset credit allows before the reset
+is used up - never one your administrator set. Where an early look - the look a banked reset allows before the reset
 time - could answer for the same recovery, your request wins where Send now can send; before a usage reset, which
 Send now never passes, the early look sends it. Every other check still runs. A request not used within
 15 minutes lapses, and turning it off, or setting it to watch, voids one not yet used.
@@ -897,59 +897,62 @@ outside it). It needs *Control recovery from Telegram* on.
 
 **Ceilings.** None: it is an action, and sends nothing. It rests on no measurement.
 
-### Use a reset credit at the limit you pick
+<a id="use-a-reset-credit-at-the-limit-you-pick"></a>
+
+### Use a banked reset at the limit you pick
 
 **What it does.** On the page you pick a usage limit ahead of time - the next time the 5-hour limit
 is reached, a later time up to nine from now, or the next weekly limit - once or every time, and
 whether it asks you first. When that limit is reached while a recovery waits for usage, it uses one of
-your reset credits, so the recovery can go on. While a rule waits it reads usage every 15 minutes, at
+your banked resets, so the recovery can go on. While a rule waits it reads usage every 15 minutes, at
 most once in five minutes, and counts each window's fills and resets itself, from the first reading
-after you added the rule: a limit reached when you add it is not the next one. Before it spends a
-credit it reads usage again: the window must still be full, a recovery must still be waiting for
-usage, and how many credits you have and when the soonest expires must both be readable. Where
-measurement MR has neither passed nor failed on your version of Codex, the app tries the first credit
+after you added the rule: a limit reached when you add it is not the next one. Before it uses a
+banked reset it reads usage again: the window must still be full, a recovery must still be waiting for
+usage, and how many banked resets you have and when the soonest expires must both be readable. Where
+measurement MR has neither passed nor failed on your version of Codex, the app tries the first banked reset
 there itself, at the limit you picked and within the same limits (unless you chose to be asked
 first), and checks it: it reads usage right after, and once more half a minute later if the window
-has not moved yet. If the window reset and exactly one credit was taken, later ones there go on their
-own; if not, or if the result cannot be known, each one there waits for your press of *Use a reset
-credit now...*, which the page also offers whenever a limit is reached, until a press is seen to
+has not moved yet. If the window reset and exactly one banked reset was taken, later ones there go on their
+own; if not, or if the result cannot be known, each one there waits for your press of *Use a banked
+reset now...*, which the page also offers whenever a limit is reached, until a press is seen to
 work, and a spend whose result is not known is never asked of Codex a second time. Nothing else is
 spent on its own while a try has no result yet. Where MR failed on your version, each one waits for
 your press. Since the card says this, anyone who had it on is asked to turn it on again. The
-page shows how many credits you have, when the soonest expires and when one was last used; Pending
+page shows how many banked resets you have, when the soonest expires and when one was last used; Pending
 lists each rule still waiting as a row of its own, with Cancel.
 
-**When it helps.** When your account has reset credits and you would rather spend one than wait for a
+**When it helps.** When your account has banked resets and you would rather use one than wait for a
 limit you know is coming, without watching for it.
 
-**What it risks.** A credit spent cannot be given back, and one may be spent shortly before the window
-would have reset anyway. If you redeem two credits yourself in Codex's `/usage` inside one window, its
+**What it risks.** A banked reset used cannot be given back, and one may be used shortly before the window
+would have reset anyway. If you use two banked resets yourself in Codex (the desktop app's Settings > Usage & billing, or
+`/usage` in the CLI) inside one window, its
 count can run one window late. If this PC is off or recovery is paused for longer than the window, the
-rule is held until you say *Go on counting* or cancel it, rather than guess. It never spends more than
-one credit for one filling of a window, two in a day or seven in a week; never while recovery is
+rule is held until you say *Go on counting* or cancel it, rather than guess. It never uses more than
+one banked reset for one filling of a window, two in a day or seven in a week; never while recovery is
 paused, in Observe only, in quiet hours or with no recovery waiting; and never when the count or the
 expiry cannot be read. A spend whose result cannot be known turns it off.
 
 **Departs from** [A12](STANDARDS.md#a-what-it-may-send-to-codex-and-when) (a look before the real
-reset time, once a credit reset the window), [B3 and B4](STANDARDS.md#b-what-it-reads-and-how) (it
+reset time, once a banked reset reset the window), [B3 and B4](STANDARDS.md#b-what-it-reads-and-how) (it
 changes your account, through Codex's `account/rateLimitResetCredit/consume`, a method beyond the
-app server's three requests), [B10](STANDARDS.md#b-what-it-reads-and-how) (it keeps how many credits
-you have and when the soonest expires), [C4](STANDARDS.md#c-network) (it reads usage and spends on
+app server's three requests), [B10](STANDARDS.md#b-what-it-reads-and-how) (it keeps how many banked resets
+you have and when the soonest expires), [C4](STANDARDS.md#c-network) (it reads usage and uses one on
 its own, at the time you chose) and [C9](STANDARDS.md#c-network) (it reads usage when no recovery is
 due).
 
-**Ceilings.** 24 a day, and 5 in any one conversation; and never more than one credit for one filling
+**Ceilings.** 24 a day, and 5 in any one conversation; and never more than one banked reset for one filling
 of a window, two a day or seven a week. Four rules may wait at once.
 
 **Measurements MU, MN and MR: passed** on codex-cli 0.162.0-alpha.17.2 (2026-10-10,
 [`docs/evidence/live/`](evidence/live/)). MU reads usage as this capability reads it - with the
-credits' count, and without their details - and how still a window's reset time stays; MN asks for a
-credit on an account with none and checks that nothing is spent; MR, at a real limit and only with
-the person's own second yes, spent exactly one credit, which lifted the limit, and asking again with
+banked resets' count, and without their details - and how still a window's reset time stays; MN asks for a
+banked reset on an account with none and checks that nothing is spent; MR, at a real limit and only with
+the person's own second yes, spent exactly one banked reset, which lifted the limit, and asking again with
 the same key spent no second one. On that version of Codex the statement carries none of them as a
-warning, and a credit is used at the limit you picked by itself, unless you chose *Ask me first*; on
-any other version each is a warning until it is measured there, and the first credit there is the
-app's own try, checked as above. MR only decides whether a credit is spent without asking first, so its failing never
+warning, and a banked reset is used at the limit you picked by itself, unless you chose *Ask me first*; on
+any other version each is a warning until it is measured there, and the first banked reset there is the
+app's own try, checked as above. MR only decides whether a banked reset is used without asking first, so its failing never
 turns the capability off: it asks first.
 
 ### Send your own message when a limit resets
@@ -970,7 +973,7 @@ Cancel - its words are never shown there.
 the release notes", "run the tests again" - and want it said as soon as it can be, in your words.
 
 **What it risks.** Your message may arrive when you no longer want it: it goes as written, whatever the
-conversation has become. If you redeem two credits yourself inside one window, it can go one window
+conversation has become. If you use two banked resets yourself inside one window, it can go one window
 late. If this PC is off or recovery is paused for longer than the window, it waits for you to say *Go
 on counting*. It is never sent twice; one that cannot be proven to have arrived a day after it was
 sent turns this off. Your words are kept in the advanced edition's state until they are sent,
@@ -992,7 +995,7 @@ Switching its conversation off cancels it (H5).
 **Ceilings.** 20 a day, and 4 in any one conversation.
 
 **Measurement MU: passed** on codex-cli 0.162.0-alpha.17.2 (2026-10-10). It counts resets from the same
-usage readings as the reset credit, so it rests on MU; on any other version of Codex, until MU is made
+usage readings as the banked reset, so it rests on MU; on any other version of Codex, until MU is made
 there, the statement carries it as a warning.
 
 ### Longer messages
@@ -1463,8 +1466,8 @@ off. When a window it may act on reaches the stop percentage you set (97% by def
 conversation that is switched on and has a turn running is stopped, as the Stop button in the Codex app
 stops one - through the app's own internal channel, the `\\.\pipe\codex-ipc` pipe, once for that window -
 and the program sends no further continuation until that window resets: recoveries wait, and the advanced
-edition's own continuations are held. A reset credit spent for that window - yours, or a rule's - lets the hold go,
-since the credit empties the window; one Codex has not answered yet, one that reset nothing, and a credit for the
+edition's own continuations are held. A banked reset used for that window - yours, or a rule's - lets the hold go,
+since the banked reset empties the window; one Codex has not answered yet, one that reset nothing, and one for the
 other window leave it. It works only for a conversation the Codex app has open; where it
 cannot stop a turn - the app does not have the conversation open, is not running, or its build no longer
 answers this request as measured - it only holds, and a notice says the turn could not be stopped. Codex

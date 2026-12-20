@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n} min",
   "usage.weekly": "tydzień",
   "usage.weekly_block": "Tygodniowy limit został wyczerpany. Odnowienie: {time}.",
-  "usage.weekly_credit": "Jeśli Twoje konto ma kredyt resetu, możesz go wykorzystać poleceniem /usage w Codex.",
+  "usage.weekly_credit": "Jeśli Twoje konto ma zgromadzony reset, możesz go użyć w Codex: w ustawieniach aplikacji na komputer albo poleceniem /usage w CLI.",
   "usage.window": "{window}: zostało {percent}%",
   "usage.window_resets": "{window}: zostało {percent}%, odnowienie {time}",
   "warn.high_limits": "Te limity są wysokie: zadanie, które wciąż się nie udaje, może być kontynuowane wiele razy, zanim się zatrzyma, a każda kontynuacja zużywa Twój limit użycia Codex.",

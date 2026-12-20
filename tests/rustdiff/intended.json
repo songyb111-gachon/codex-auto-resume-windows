@@ -889390,5 +889390,3261 @@
    }
   },
   "summary": "A stream that carries a whole catalog carries the word of Diagnostics' Current memory row (diag.memory_now, seat memnow), which v0.6.26's catalogs do not have; the stream is v0.6.26's to the byte once it is taken out (tests/rustdiff/nu13.py MEMNOW), and each case's rust value counts what was taken out."
+ },
+ {
+  "id": "resetname-weekly-auditleft-the-strings-answer-in-every-language",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_auditleft",
+  "test": "O4WordsDiff.test_the_strings_answer_in_every_language",
+  "cases": {
+   "strings en [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings ko [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings ja [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings zh-CN [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings zh-TW [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings es [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings de [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings fr [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings pt-BR [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings ru [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings it [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings tr [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings pl [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings uk [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings vi [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings id [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings ar [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings he [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings fa [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings cs [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings hu [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings th [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-a-huge-home",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_a_huge_home",
+  "cases": {
+   "1,500 records [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-no-home-and-no-state",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_no_home_and_no_state",
+  "cases": {
+   "fresh, watcher True [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "fresh, watcher False [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "fresh, watcher None [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "empty, watcher True [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "empty, watcher False [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "empty, watcher None [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-older-watchers-states",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_older_watchers_states",
+  "cases": {
+   "v0.6.10 under the install lock=True [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "v0.6.10 under the install lock=False [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "v0.6.13 under the install lock=True [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "v0.6.13 under the install lock=False [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-settings-files",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_settings_files",
+  "cases": {
+   "nested 100000 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "garbage [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "empty [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a list [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "null [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a folder [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "missing [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "nested 100 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "huge [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "NaN [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a lone surrogate [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "wrong types [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "an older config_version [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a newer config_version [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "unknown fields [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "not UTF-8 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a byte order mark [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-states-of-other-schemas",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_states_of_other_schemas",
+  "cases": {
+   "schema 6, unmarked [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "schema 99 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "schema 0 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "schema 4 of the golden installation [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-states-that-cannot-be-opened",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_states_that_cannot_be_opened",
+  "cases": {
+   "garbage [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "empty file [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "a header only [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-the-one-shot-form",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "EdgesDiff.test_the_one_shot_form",
+  "cases": {
+   "one-shot ['strings'] [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-every-golden-case",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "GoldenCasesDiff.test_every_golden_case",
+  "cases": {
+   "strings (watcher running) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "strings (watcher not running) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-bridge-commands-languages-and-environment",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "WorldDiff.test_languages_and_environment",
+  "cases": {
+   "world {\"languages\": [\"ko-KR\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"languages\": [\"ja\", \"en\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"languages\": [\"zh-Hant-TW\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"languages\": [\"pt-BR\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"languages\": [\"xx-YY\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"languages\": []} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"environ\": {\"CODEX_AUTO_RESUME_LANG\": \"de\"}} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"environ\": {\"CODEX_AUTO_RESUME_LANG\": \" fr \"}} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"environ\": {\"LANG\": \"ru_RU.UTF-8\"}} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"environ\": {\"LANG\": \"es_ES.UTF-8\", \"LC_ALL\": \"C\"}} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   },
+   "world {\"environ\": {\"LANG\": \"ar_SA.UTF-8\"}, \"languages\": [\"he\"]} [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 4
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-leaves-words-catalogs",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_leaves_words",
+  "test": "CatalogsDiff.test_catalogs",
+  "cases": {
+   "catalogs#77d8d0e49a69 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#78a0576fb0d6 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#1b5a3f182593 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#25dde3a33835 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#908d8b5227cf [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#87f8a698b5a8 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#ff6db795aa64 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#c39126e086f7 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#e7e3a4c3442d [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#1704516d4337 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#667a2d87c02d [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#e57cf0807083 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#bcc683c8f678 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#491d4ddec8a8 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#de4e818697c6 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#0e8e2430b28a [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#8688a0fbc361 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#894e4a0ae1bf [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#33e30b3c3a89 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#6b061a70a169 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#20d839c76675 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#95ce0b37a109 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#5c6245a00a97 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#820575cb7e4d [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#a909eee0ac79 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#802a0fd58485 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#8736d0ff04a9 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#d7028969f9fa [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#b036b6127dfa [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#c01e38164d31 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#8c79ebafe5ed [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#a58c70674c0d [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#af05fc84786e [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#b2716c7579a6 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#302dec598ecf [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#9ba2adbabd2e [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#d1d1f8e09107 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#f03420b72004 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#fee2253a8713 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#4567007c8791 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#8ddb998e8cbb [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#9a867a4ba893 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#a0a4cf42887a [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#d416bb6b9378 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "catalogs#f3214cf00432 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-leaves-words-every-key-in-every-language",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_leaves_words",
+  "test": "FormatDiff.test_every_key_in_every_language",
+  "cases": {
+   "format#41c2cd5d3293 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#52b342563207 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#0554ba2216a3 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#c27c86c6cfc4 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#2f7c35e804b5 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#37bd63bce8ff [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#c1c2a73b2c5e [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#e3806f807eb7 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#58165d23d401 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#8690da88658a [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#5c9f9c99976e [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#81967c33e041 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#87060b3974d3 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#ba0ea744ec46 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#9414740fdd85 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#6ab2913ab478 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#aa2b919b8373 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#89026f0d038c [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#16a3e52be5a7 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#32b0e82ed129 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#b44e9cabcc5f [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "format#eb0ccb4a91cf [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-mcp-pieces-and-pages",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_mcp",
+  "test": "PanelDiff.test_pieces_and_pages",
+  "cases": {
+   "page {} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 0) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 1) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 2) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 3) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 4) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 5) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 6) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"light\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"soft\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"classic\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"still\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.25} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.5} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 2.25} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 3} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": true} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": \"2\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 0.5} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"text\": 1.001} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": null} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"  \"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"data\": null} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 7) [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 1
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "resetname-weekly-mcp-resource-read",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)"
+  },
+  "family": "diffs_mcp",
+  "test": "PanelDiff.test_resource_read",
+  "cases": {
+   "resources/read 0 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 1 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 2 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 3 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 4 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 5 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 6 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   },
+   "resources/read 7 [resetname]": {
+    "reference": {
+     "weekly_sentence": 0
+    },
+    "rust": {
+     "weekly_sentence": 2
+    }
+   }
+  },
+  "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
  }
 ]

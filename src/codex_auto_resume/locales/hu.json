@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n} perces",
   "usage.weekly": "heti",
   "usage.weekly_block": "A heti korlát elfogyott. Visszaállás: {time}.",
-  "usage.weekly_credit": "Ha a fiókjában van visszaállítási kredit, a Codexben a /usage paranccsal beválthatja.",
+  "usage.weekly_credit": "Ha a fiókjában van tartalékolt visszaállítás, a Codexben felhasználhatja: az asztali alkalmazás beállításaiban vagy a CLI /usage parancsával.",
   "usage.window": "{window}: {percent}% maradt",
   "usage.window_resets": "{window}: {percent}% maradt, visszaáll: {time}",
   "warn.high_limits": "Ezek a korlátok magasak: egy folyton hibázó feladat sokszor folytatható, mielőtt leáll, és minden folytatás a Codex-használatából fogy.",

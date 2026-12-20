@@ -7,8 +7,8 @@ the private release run"), each shown on both sides as an INTENDED case of inten
   sentence the Python's catalog of this tree has; everything else of the answer - every other key, its order, the bytes
   - is the reference's but for NU13's catalog words (nu13.ADDED, the Compatible sentence) and the three other words
   seat catjson moved from car-words' beta.rs into every catalog (nu13.MOVED), the installer's words (nu13.SETUP) and the
-  Korean Checked sentence (nu13.MAKER, seat makerword), judged by nu13.settle under `strings <locale> [nu13]`,
-  `[catjson]`, `[setup]` and `[makerword]`. Every other bridge stream takes exactly the O4 bytes out
+  Korean Checked sentence (nu13.MAKER, seat makerword) and the saved reset's sentence (nu13.WEEKLY, seat resetname),
+  judged by nu13.settle under `strings <locale> [nu13]`, `[catjson]`, `[setup]`, `[makerword]` and `[resetname]`. Every other bridge stream takes exactly the O4 bytes out
   (intended.without_added_words).
 
 Run by run.py; never by the lanes' discovery.
@@ -72,8 +72,9 @@ class O4WordsDiff(BridgeBase):
                 beside = (O4_KEY,) + nu13.ADDED + nu13.MOVED + nu13.SETUP + nu13.HISTORY + nu13.LOGS76 + nu13.MEMNOW
                 rest = {key: value for key, value in mine["strings"].items() if key not in beside}
                 self.assertEqual(list(rest), list(theirs["strings"]))
-                # The Compatible sentence (NU13) and, in Korean, the Checked one (makerword) are judged by nu13.settle.
-                changed = (nu13.CHANGED, nu13.MAKER)
+                # The Compatible sentence (NU13), the saved reset's (resetname) and, in Korean, the Checked one (makerword)
+                # are judged by nu13.settle.
+                changed = (nu13.CHANGED, nu13.MAKER, nu13.WEEKLY)
                 self.assertEqual({key: value for key, value in rest.items() if key not in changed},
                                  {key: value for key, value in theirs["strings"].items() if key not in changed})
                 self.assertTrue(nu13.settle(self, "strings %s" % locale, expected, intended.without_added_words(actual)),

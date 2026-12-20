@@ -204,7 +204,7 @@ class PageTests(PageCase):
         self.assertEqual(form["go_ons"], [held])
         self.assertEqual(form["now"], [due, "codex 300"])
         card = next(card for card in shown["cards"] if card[0] == words["page.resets.credit.title"])
-        self.assertTrue(card[1].startswith("Reset credits: 3 \u00b7 "), card[1])
+        self.assertTrue(card[1].startswith("Banked resets: 3 \u00b7 "), card[1])
         self.assertTrue(any(words["page.resets.state.ask_first"] in text for text in card))
         self.assertTrue(any(words["page.resets.state.count_gap"] in text for text in card))
         self.assertIn(words["page.resets.unproven"], card, "MU is not measured on this Codex")

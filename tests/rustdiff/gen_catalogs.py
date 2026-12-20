@@ -66,6 +66,10 @@ AMENDED += MEMNOW_WORDS
 # The maintainer's word of 2026-12-08 (makerword): Korean alone names the maintainer ‘관리자’ in the compatibility card's
 # Checked sentence where the tag said ‘제작자’ (nu13.MAKER, intended.json makerword-*). A value changed in place, in one catalog.
 CHANGED_IN = {"ko": ("compat.meaning.CHECKED",)}
+# Seat resetname (v0.6.28; the maintainer 2026-12-20, "공식 명칭대로 해줘"): the weekly-limit line names Codex's saved reset by
+# OpenAI's own name - a banked reset, used in the desktop app's Settings or with /usage - where the tag said "reset credit".
+# A value changed in place, in every catalog.
+CHANGED_EVERYWHERE = ("usage.weekly_credit",)
 
 
 def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:
@@ -73,7 +77,7 @@ def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:
     with those values added or changed in place."""
     ours, theirs = json.loads(wanted.decode("utf-8")), json.loads(tagged.decode("utf-8"))
     found = ["%s lacks the amended key %s" % (name, key) for key in AMENDED if key not in ours]
-    beside = AMENDED + CHANGED_IN.get(name.removesuffix(".json"), ())
+    beside = AMENDED + CHANGED_IN.get(name.removesuffix(".json"), ()) + CHANGED_EVERYWHERE
     kept = {key: value for key, value in ours.items() if key not in beside}
     old = {key: value for key, value in theirs.items() if key not in beside}
     if kept != old or list(kept) != list(old):

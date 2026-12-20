@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n} dakikalık",
   "usage.weekly": "haftalık",
   "usage.weekly_block": "Haftalık sınır doldu. Sıfırlanma: {time}.",
-  "usage.weekly_credit": "Hesabınızda bir sıfırlama kredisi varsa Codex'te /usage ile kullanabilirsiniz.",
+  "usage.weekly_credit": "Hesabınızda biriken bir sıfırlama hakkı varsa Codex'te kullanabilirsiniz: masaüstü uygulamasının ayarlarında veya CLI'da /usage ile.",
   "usage.window": "{window} %{percent} kaldı",
   "usage.window_resets": "{window} %{percent} kaldı, sıfırlanma {time}",
   "warn.high_limits": "Bu sınırlar yüksek: sürekli başarısız olan bir görev durmadan önce birçok kez devam ettirilebilir ve her devam mesajı Codex kullanımınızdan harcar.",

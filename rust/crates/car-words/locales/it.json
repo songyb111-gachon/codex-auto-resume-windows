@@ -1336,7 +1336,7 @@
   "usage.minutes": "{n} min",
   "usage.weekly": "settimanale",
   "usage.weekly_block": "Il limite settimanale è esaurito. Si ripristina {time}.",
-  "usage.weekly_credit": "Se il tuo account ha un credito di reset, puoi usarlo con /usage in Codex.",
+  "usage.weekly_credit": "Se il tuo account ha una reimpostazione accumulata, puoi usarla in Codex: nelle impostazioni dell'app desktop o con /usage nella CLI.",
   "usage.window": "{window}: {percent}% rimanente",
   "usage.window_resets": "{window}: {percent}% rimanente, si ripristina {time}",
   "warn.high_limits": "Questi limiti sono alti: un'attività che continua a fallire può essere proseguita molte volte prima di fermarsi, e ogni continuazione consuma il tuo utilizzo di Codex.",
