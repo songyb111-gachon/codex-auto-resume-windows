@@ -19,6 +19,7 @@ use car_machine::json::Value;
 
 use crate::enginemoved::{Stamp, file_stamp};
 
+pub mod installer;
 mod pairing;
 pub use pairing::*;
 

@@ -703,7 +703,10 @@ class InstallerShapeTests(unittest.TestCase):
                           "Save-SignInLeft", "Remove-SignInLeft",
                           # A program of ours that did not start - a security program took it, or Windows refused it -
                           # said in plain words (issue #80, tests/test_installer_blocked_program.py).
-                          "Get-StartRefusal", "Get-NoAnswer", "Write-StartRefusal", "Write-EngineRefusal"})
+                          "Get-StartRefusal", "Get-NoAnswer", "Write-StartRefusal", "Write-EngineRefusal",
+                          # The setup program's answer about the home, believed where this script sees the same
+                          # (v0.6.28-beta.2, tests/test_setup_answers.py).
+                          "Get-SetupClaim"})
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
         # Invoke-Codex and Get-InstalledPluginSource: the uninstall's wait on `codex plugin list --json` has a limit (seat
         # setupsmall, decision 6, tests/test_installer_codex_wait.py).

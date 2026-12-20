@@ -25035,3 +25035,32 @@ Dashboard's own line is another seat's.
   사용 한도 초기화) in the 22 catalogs, the window's C# fallbacks and the documents. No key, stored value, command or protocol word moved.
 * **The comparisons.** The term sits in the weekly sentences, so nu13 lists 14 `resetname-weekly-*` entries in intended.json over 386
   cases. A word changed in a standard catalog always needs both: tests/rustdiff/nu13.py and intended.json.
+
+## Seat nostart: no PowerShell starts a program of ours out of a temporary folder (branch `car-v0628-nops`, 2026-12-21)
+
+Issue #80; plans/v0628-nops/DESIGN.md stages 1 and 1b. Security programs stop a PowerShell that starts an unsigned program out of TEMP.
+
+**Stage 1: the setup program asks, install.ps1 believes what it can see.** Before install.ps1 starts, car-bin's setup program
+(`answers.rs`) starts the archive's core once, with a word of its own, `setup-answers` (`roles.rs`). That one start is the canary, the
+look for Codex and the claim. The design had the setup program do the last two in its own process: built so, it was 53 KB heavier packed and
+the standard binaries 1.8 KB over their budget, for code the core has already; and the claim's rule would have been in two places.
+
+* **The order** is install.ps1's: no Codex, or one without plugins, claims nothing (`no-codex`), so a PC without Codex gets no home
+  folder. Nothing is asked while `Local\CodexAutoResume.Install` is held.
+* **A block** (Windows would not start the core, or it ended without its two lines) ends the run in install.ps1's own four lines, exit 1,
+  nothing moved. Every other finding hands NOTHING on, and install.ps1 asks and refuses where it always did: no refusal has moved.
+* **An answer** goes on as two variables, `CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME` and `..._CLAIMED_CORE`. install.ps1 reads them once, clears
+  them, and under its own lock uses them only where the claim's marker is in the home, the home named is the one it resolved itself, and
+  the core named is the one in its own archive (`Get-SetupClaim`). Otherwise it starts the core as before. The setup program strips both
+  names from what it was started with, so they never come from outside it.
+* **The Store engine** (`engine-trusted`): nothing about it is handed on. On the answered road install.ps1 names the Store package's engine
+  without starting it, and asks the INSTALLED core after the copy; refused there, the plugin is not registered, and it is said. Everything
+  before that (`codex plugin --help`) was asked by `setup-answers`, which checks that engine's signature in its own process first.
+* **The one-file Setup** asks the same program with `-Answers` (three lines on standard output: `answers: home, core`, the home, the core;
+  nothing printed means no answer; exit 1 with the four lines is a block), then runs Install.cmd with the two variables.
+* **One text.** tests/data/start_refusals.json holds the sentence for each Windows error to all its copies: car-bin, install.ps1 and the
+  window (`InstallerFlow.StartRefusal`, with which the Setup and the Dashboard say it). Change it there and in all three.
+
+**For the reviewer, the two variables.** A same-user process that sets them around install.ps1 can skip one question, whose answer it could
+already decide: the marker must be in the home, and with the marker `claim-home` says `owned`. It also skips the canary, so a blocked core is
+met at the next start after the copy, as before v0.6.28. They name no program install.ps1 starts: the core's path is compared, never used.

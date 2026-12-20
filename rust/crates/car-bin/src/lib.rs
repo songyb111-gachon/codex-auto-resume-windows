@@ -16,8 +16,9 @@
 //! refuses a core that carries the test forward and is not the stub).
 //!
 //! `codex-auto-resume-setup.exe` is the setup program v0.6.26's bootstrap hands a Rust archive over to (BRIDGE.md
-//! section 4, [`setup_main`]): it runs the archive's own `install\install.ps1` - the installer every route ends in -
-//! with no window of any kind, waits for it, keeps what it printed in a log, and ends with its code.
+//! section 4, [`setup_main`]): it starts the archive's own core once, for the home's claim ([`answers`]), runs the
+//! archive's `install\install.ps1` - the installer every route ends in - with no window of any kind, waits for it, keeps
+//! what it printed in a log, and ends with its code.
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -26,6 +27,7 @@ use std::path::{Path, PathBuf};
 use car_platform::pwsh;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
+pub mod answers;
 pub mod argparse;
 pub mod cli;
 pub mod handed;
@@ -39,7 +41,7 @@ pub mod uris;
 
 pub use handed::{
     PROGRESS_END, PROGRESS_LINES, PROGRESS_SWITCH, WINDOW_CLOSES, WINDOW_PROGRAM, WINDOW_READ,
-    is_progress_line, progress_argv, run_handed,
+    is_progress_line, progress_argv, run_handed, run_handed_after,
 };
 pub use roles::{Role, main_for, main_with};
 
@@ -139,11 +141,13 @@ pub struct Handover {
     pub delete_saved_accounts: bool,
     /// The setup program's own: no Dashboard opened at the end (a caller with no person in front of it).
     pub silent: bool,
+    /// `-Answers`: only what install.ps1 would be handed, said to the one-file Setup; nothing is installed.
+    pub answers: bool,
 }
 
 /// The words as BRIDGE.md section 3 gives them: `-Handover update|another|install -Edition standard|advanced
-/// [-SkipStartup] [-AllowEditionChange] [-DeleteSavedAccounts]`, and `-Silent`. Names and values are read without
-/// regard to case, as PowerShell reads a script's parameters; anything else is refused.
+/// [-SkipStartup] [-AllowEditionChange] [-DeleteSavedAccounts]`, and `-Silent`; `-Answers`, which takes no `-Handover`.
+/// Names and values are read without regard to case, as PowerShell reads a script's parameters; anything else is refused.
 pub fn parse_setup(words: &[String]) -> Result<Handover, String> {
     let mut handover = Handover::default();
     let mut index = 0;
@@ -175,11 +179,15 @@ pub fn parse_setup(words: &[String]) -> Result<Handover, String> {
             "-alloweditionchange" => handover.allow_edition_change = true,
             "-deletesavedaccounts" => handover.delete_saved_accounts = true,
             "-silent" => handover.silent = true,
+            "-answers" => handover.answers = true,
             _ => {
                 return Err(format!("{} is not a word this program takes", words[index]));
             }
         }
         index += 1;
+    }
+    if handover.answers && handover.mode.is_some() {
+        return Err("-Answers installs nothing, so it takes no -Handover".into());
     }
     Ok(handover)
 }
@@ -243,6 +251,10 @@ fn install_home() -> Option<PathBuf> {
 /// new Dashboard, as today's setup window does. An `-Edition` other than its own ends with 14 before anything is run.
 /// Without `-Handover` nothing is run (the window that would ask first is P6's). While it installs, the archive's window
 /// program shows how far it is (v0.6.27-beta.4, decision 5: [`progress_argv`], [`run_handed`]); `-Silent` shows none.
+///
+/// Before install.ps1 starts, the archive's own core is started once, by this program, for the home's claim
+/// ([`answers::ask`], v0.6.28-beta.2): a core a security program stops ends the run there, with nothing changed. With
+/// `-Answers` that is all it does: the one-file Setup asks, and runs Install.cmd itself.
 pub fn setup_main(edition: &str, words: &[String]) -> i32 {
     std::panic::set_hook(Box::new(|_| {}));
     let (edition, words) = (edition.to_owned(), words.to_vec());
@@ -255,7 +267,7 @@ fn setup(edition: &str, words: &[String]) -> i32 {
         Ok(handover) => handover,
         Err(_) => return USAGE,
     };
-    if handover.mode.is_none() {
+    if handover.mode.is_none() && !handover.answers {
         return USAGE;
     }
     if handover
@@ -271,13 +283,17 @@ fn setup(edition: &str, words: &[String]) -> i32 {
     else {
         return FAILED;
     };
+    if handover.answers {
+        return answers::say_answers(&root, install_home().as_deref());
+    }
     let Some(powershell) = powershell() else {
         return FAILED;
     };
     let installer = root.join("install").join("install.ps1");
     let log = std::env::temp_dir().join(SETUP_LOG);
     let window = progress_argv(&root, &handover);
-    let code = run_handed(
+    let code = run_handed_after(
+        || answers::ask(&root, install_home().as_deref()).handed(),
         installer_argv(&powershell, &installer, &handover),
         &root,
         &log,
@@ -390,6 +406,9 @@ pub fn open_dashboard_in(home: &Path, environment: Vec<(OsString, OsString)>) ->
         .into_iter()
         .filter(|(name, value)| {
             let name = name.to_string_lossy();
+            if answers::is_answer(&name) {
+                return false;
+            }
             if name.eq_ignore_ascii_case(UPDATING_PAGE) {
                 page = page_word(&value.to_string_lossy());
                 return false;
@@ -622,6 +641,7 @@ mod tests {
             "-Force",
             "update",
             "-Handover update -Edition",
+            "-Answers -Handover update",
         ] {
             assert!(parse_setup(&words(given)).is_err(), "{given}");
         }

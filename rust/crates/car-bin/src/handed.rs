@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
+use crate::answers::is_answer;
 use crate::{FAILED, Handover};
 
 /// The archive's window program, at the payload's root beside app\ (BRIDGE.md section 1).
@@ -88,6 +89,24 @@ pub fn run_handed(
     window: Option<Vec<String>>,
     limits: (std::time::Duration, std::time::Duration),
 ) -> i32 {
+    run_handed_after(|| Ok(Vec::new()), argv, folder, log, window, limits)
+}
+
+/// What is settled before the installer starts ([`crate::answers`]): the variables it is handed besides this program's
+/// own, or the lines that end the run.
+pub type Before = Result<Vec<(OsString, OsString)>, Vec<String>>;
+
+/// [`run_handed`], with `before` asked once the progress window is up and before the installer starts. Where it answers
+/// lines, they are the run's whole output - in the log and in the window, as the installer's own would be - the
+/// installer is never started, and the run ends with [`FAILED`].
+pub fn run_handed_after(
+    before: impl FnOnce() -> Before,
+    argv: Vec<String>,
+    folder: &Path,
+    log: &Path,
+    window: Option<Vec<String>>,
+    limits: (std::time::Duration, std::time::Duration),
+) -> i32 {
     let sink: Sink = Arc::new(Mutex::new(std::fs::File::create(log).ok()));
     let mut shown = window.and_then(|line| {
         let started = SystemStarter.start_listed(&Spawn::new(line).with_cwd(folder).with_streams(
@@ -116,7 +135,16 @@ pub fn run_handed(
             std::thread::spawn(move || write_window(pipe, &read));
             lines
         });
-    let code = run_logged(argv, folder, &sink, &feed, shown.is_some());
+    let code = match before() {
+        Ok(handed) => run_logged(argv, folder, &sink, &feed, shown.is_some(), handed),
+        Err(lines) => {
+            for line in &lines {
+                tell(&feed, line);
+                keep(&sink, line);
+            }
+            FAILED
+        }
+    };
     if let Some(mut child) = shown {
         tell(&feed, &format!("{PROGRESS_END}{code}"));
         drop(feed);
@@ -131,19 +159,30 @@ pub fn run_handed(
 }
 
 /// Runs the installer with its two streams kept, line by line, in the log `sink` and handed to the window's `feed`;
-/// its exit code, or [`FAILED`]. With `counted`, install.ps1 is asked for its counts ([`PROGRESS_LINES`]).
-fn run_logged(argv: Vec<String>, folder: &Path, sink: &Sink, feed: &Feed, counted: bool) -> i32 {
-    let mut spawn =
-        Spawn::new(argv)
-            .with_cwd(folder)
-            .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
+/// its exit code, or [`FAILED`]. With `counted`, install.ps1 is asked for its counts ([`PROGRESS_LINES`]). `handed` is
+/// what this program answered for the installer: an answer that was in this program's own environment is not one.
+fn run_logged(
+    argv: Vec<String>,
+    folder: &Path,
+    sink: &Sink,
+    feed: &Feed,
+    counted: bool,
+    handed: Vec<(OsString, OsString)>,
+) -> i32 {
+    let mut env: Vec<(OsString, OsString)> = std::env::vars_os()
+        .filter(|(name, _)| {
+            let name = name.to_string_lossy();
+            !is_answer(&name) && !(counted && name.eq_ignore_ascii_case(PROGRESS_LINES))
+        })
+        .collect();
     if counted {
-        let mut env: Vec<(OsString, OsString)> = std::env::vars_os()
-            .filter(|(name, _)| !name.to_string_lossy().eq_ignore_ascii_case(PROGRESS_LINES))
-            .collect();
         env.push((PROGRESS_LINES.into(), "1".into()));
-        spawn = spawn.with_env(env);
     }
+    env.extend(handed);
+    let spawn = Spawn::new(argv)
+        .with_env(env)
+        .with_cwd(folder)
+        .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
     let mut child = match SystemStarter.start_listed(&spawn) {
         Ok(child) => child,
         Err(error) => {

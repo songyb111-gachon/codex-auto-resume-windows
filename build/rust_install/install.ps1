@@ -387,6 +387,15 @@ $script:ProgressSaid = @{}
 $script:StartRefused = $null
 $script:RefusalsSaid = @{}
 $env:CODEX_AUTO_RESUME_PROGRESS_LINES = $null
+# What the setup program answered before it started this script (car-bin answers.rs): the root the new core said is ours,
+# and that core's own path. Read here once and taken out of the environment at once, for the same reason as the counts;
+# believed only where Get-SetupClaim agrees, below the lock.
+$script:SetupClaimedHome = $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME
+$script:SetupClaimedCore = $env:CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE
+$env:CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME = $null
+$env:CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE = $null
+$script:SetupClaim = $null
+$script:EngineUnproven = $false
 
 # One installation at a time. There are three routes in - a double-clicked Install.cmd,
 # an upgrade, and the Codex plugin's bootstrap - and two of them running together would
@@ -534,6 +543,30 @@ function Test-PathInside {
     if (-not $c -or -not $p) { return $false }
     if ($c -eq $p) { return $true }
     return $c.StartsWith($p + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-SetupClaim {
+    <#
+        The installation root the setup program had the new core claim before it started this script, or $null, and then
+        this script asks the core itself, as it does on every other way in (an older bootstrap, Install.cmd by itself).
+
+        Nothing is believed for being in a variable. The core that answered must be this archive's own, the root the one
+        this run installs into, and the root's marker - which claim-home writes, and which is what makes a root ours -
+        must be there now, under this run's own lock: a plain file in a plain folder, no link at either. Only then is
+        there nothing left to ask: the core would answer "owned" for that marker (config.Paths.owns).
+    #>
+    param([string]$ClaimedHome, [string]$ClaimedCore, [string]$OwnHome, [string]$OwnCore)
+    if ([string]::IsNullOrWhiteSpace($ClaimedHome) -or [string]::IsNullOrWhiteSpace($ClaimedCore)) { return $null }
+    $answered = Resolve-Canonical $ClaimedCore
+    if (-not $answered -or $answered -ne (Resolve-Canonical $OwnCore)) { return $null }
+    $root = Resolve-Canonical $ClaimedHome
+    if (-not $root -or $root -ne (Resolve-Canonical $OwnHome)) { return $null }
+    foreach ($path in @($OwnHome, (Join-Path $root '.owned-by-codex-auto-resume'))) {
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        if (-not $item -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $null }
+    }
+    if ($item.PSIsContainer) { return $null }
+    return $root
 }
 
 function Write-RootNotResolved {
@@ -1101,6 +1134,13 @@ function Get-CodexCli {
         # The ordinary caller still supplies no argument: the archive's own core when installing, the one the
         # uninstall verified the installation with otherwise.
         if (-not $PSBoundParameters.ContainsKey('RuntimeCore')) {
+            # The setup program has asked the archive's core already, so this script starts none before the files are in
+            # place. It found this engine OpenAI's too, or it would have handed nothing on - but that is not taken from
+            # a variable: the engine is named here and NOT started, and asked of the installed core after the copy.
+            if ((Test-Path variable:script:SetupClaim) -and $script:SetupClaim) {
+                $script:EngineUnproven = $true
+                return $engine
+            }
             if (-not $Uninstall) { $RuntimeCore = $PayloadCore } else { $RuntimeCore = $verifier }
         }
         if (-not $RuntimeCore -or -not (Test-Path -LiteralPath $RuntimeCore -PathType Leaf)) { return $null }
@@ -2523,6 +2563,8 @@ if (-not (Test-Path -LiteralPath $Payload)) { Fail 'This installer is missing it
 $edition = Get-Edition -Src (Join-Path $Payload 'app\src')
 Write-Host ('edition: ' + $edition)
 
+$script:SetupClaim = Get-SetupClaim -ClaimedHome $script:SetupClaimedHome -ClaimedCore $script:SetupClaimedCore `
+                                    -OwnHome $InstallHome -OwnCore $PayloadCore
 $codex = Get-CodexCli
 if ($null -eq $codex) {
     Fail 'The ChatGPT/Codex desktop app was not found.'
@@ -2531,7 +2573,9 @@ if ($null -eq $codex) {
 }
 Ok 'Found Codex'
 
-if ((Invoke-Codex $codex @('plugin', '--help')).Code -ne 0) {
+# An engine still to be asked about ($script:EngineUnproven) is not started: the setup program, which did ask, has seen
+# that it takes plugins.
+if (-not $script:EngineUnproven -and (Invoke-Codex $codex @('plugin', '--help')).Code -ne 0) {
     Fail 'This Codex build has no plugin support. Update Codex and try again.'; exit 1
 }
 
@@ -2547,7 +2591,9 @@ if ((Invoke-Codex $codex @('plugin', '--help')).Code -ne 0) {
 # the same rule: ours already, or empty of anything of ours - in which case it is claimed
 # now, before a byte is written. That ordering is the whole point. A marker written after
 # the deletions would authorise them backwards, which is not authorisation.
-# The archive's own core asks it, as the uninstall branch asks verify-home.
+# The archive's own core asks it, as the uninstall branch asks verify-home - started by the setup program before this
+# script where there is one ($script:SetupClaim: the marker is there, and this is the root), and here everywhere else.
+# Either way the new core has started and answered on this PC before the first file moves (issue #80).
 $nothingChanged = 'Nothing was installed or changed.'
 if (Test-Path -LiteralPath $AppDir) { $nothingChanged = 'Nothing was changed: the version installed here is as it was and goes on.' }
 if (-not (Test-Path -LiteralPath $PayloadCore -PathType Leaf)) {
@@ -2563,10 +2609,15 @@ $ErrorActionPreference = 'Continue'
 $global:LASTEXITCODE = 1
 $claim = $null
 $why = $null
-try { $claim = & $PayloadCore 'claim-home' 2>$null }
-catch {
-    $why = Get-StartRefusal -Caught $_ -Program $PayloadCore
-    if (-not $why) { throw }
+if ($script:SetupClaim) {
+    $claim = @('owned', $script:SetupClaim)
+    $global:LASTEXITCODE = 0
+} else {
+    try { $claim = & $PayloadCore 'claim-home' 2>$null }
+    catch {
+        $why = Get-StartRefusal -Caught $_ -Program $PayloadCore
+        if (-not $why) { throw }
+    }
 }
 $ErrorActionPreference = 'Stop'
 if (-not $why -and $LASTEXITCODE -ne 0 -and @($claim).Count -lt 2) { $why = Get-NoAnswer -Program $PayloadCore -Code $LASTEXITCODE }
@@ -3004,7 +3055,14 @@ try {
     # unpacking it, and a hand-extracted download carries only the assurance whoever
     # downloaded it obtained for themselves.
     Step 'Registering the Codex plugin'
-    $added = Invoke-Codex $codex @('plugin', 'marketplace', 'add', $AppDir)
+    if ($script:EngineUnproven) {
+        # The Store package's engine, named before the copy and not started since: the core just installed says whether it
+        # is OpenAI's. Refused, nothing of Codex is started, and the plugin is told as one that could not be registered.
+        $codex = Get-CodexCli -RuntimeCore $Core
+        if ($null -eq $codex) { Warn 'The Codex found before the files were copied is not one this installer may start.' }
+    }
+    $notRun = @{ Code = 1; TimedOut = $false; Out = ''; Err = '' }
+    $added = if ($null -eq $codex) { $notRun } else { Invoke-Codex $codex @('plugin', 'marketplace', 'add', $AppDir) }
     if ($added.Code -ne 0) {
         # A previous install may have registered the same marketplace name from GitHub.
         # Repointing it at the payload is the upgrade path, so replace rather than fail.
@@ -3023,9 +3081,9 @@ try {
     # the route that promises none. Measured in an isolated CODEX_HOME: for the local
     # marketplace registered above, the named form is a no-op ("not configured as a Git
     # marketplace"); it only does anything when a GitHub registration survived the repoint.
-    $null = Invoke-Codex $codex @('plugin', 'marketplace', 'upgrade', $MarketplaceName)
+    if ($null -ne $codex) { $null = Invoke-Codex $codex @('plugin', 'marketplace', 'upgrade', $MarketplaceName) }
     Progress 'plugin' 2 3
-    $installed = Invoke-Codex $codex @('plugin', 'add', ($PluginName + '@' + $MarketplaceName))
+    $installed = if ($null -eq $codex) { $notRun } else { Invoke-Codex $codex @('plugin', 'add', ($PluginName + '@' + $MarketplaceName)) }
     if ($installed.Code -ne 0 -and (($installed.Err + $installed.Out) -match 'os error 5|back up plugin cache')) {
         # Codex replaces the plugin by backing up its cache directory, and it cannot while
         # a file inside that directory is open. The open file is ours: Codex starts this

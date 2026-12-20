@@ -468,7 +468,7 @@ class SilentTests(unittest.TestCase):
 
 def method(name: str) -> str:
     """The text of a method of Setup.cs, from its signature to its closing brace."""
-    found = re.search(r"\n([ \t]+)(?:public |internal |private )?static \w+(?:<\w+>)? %s\(" % re.escape(name), SOURCE)
+    found = re.search(r"\n([ \t]+)(?:public |internal |private )?static \w+(?:<\w+>|\[\])? %s\(" % re.escape(name), SOURCE)
     if not found:
         raise AssertionError("Setup.cs has no method %s" % name)
     end = SOURCE.index("\n" + found.group(1) + "}\n", found.end())
@@ -500,7 +500,9 @@ class SourceTests(unittest.TestCase):
                 self.assertEqual("CharSet" in declaration, "EntryPoint" in declaration)
 
     def test_it_reaches_no_network_no_registry_and_starts_only_cmd_from_system32(self):
-        """Setup.cs starts cmd.exe and nothing else, with no window of its own. The window it shows
+        """Setup.cs starts cmd.exe and, before it, the archive's own setup program by its full path in the folder just
+        unpacked, with the one switch that only asks (v0.6.28-beta.2, tests/test_setup_answers.py) - nothing else, and
+        neither with a window of its own. The window it shows
         (build/setup/SetupWindow.cs) starts one more program, once it has finished and only where the person left
         "Open the Dashboard" on: the installation's Dashboard, by its full path in the home it has just installed.
         The window reads Windows' theme and text size from the registry, as the settings window does
@@ -514,10 +516,17 @@ class SourceTests(unittest.TestCase):
         self.assertIn("start.CreateNoWindow = true;", method("Install"))
         self.assertEqual(make_setup.REFERENCES, ("System.dll", "System.IO.Compression.dll", "System.Drawing.dll",
                                                  "System.Windows.Forms.dll"))
-        self.assertEqual(SOURCE.count("Process.Start("), 1)
-        self.assertEqual(SOURCE.count("new ProcessStartInfo("), 1)
+        self.assertEqual(SOURCE.count("Process.Start("), 2)
+        self.assertEqual(SOURCE.count("new ProcessStartInfo("), 2)
+        asked = method("Asked")
+        self.assertIn('string program = Path.Combine(folder, "payload\\\\app\\\\bin\\\\codex-auto-resume-setup.exe");', asked)
+        self.assertIn("new ProcessStartInfo(program, AnswersSwitch)", asked)
+        self.assertIn('const string AnswersSwitch = "-Answers";', SOURCE)
+        self.assertIn("start.UseShellExecute = false;", asked)
+        self.assertIn("start.CreateNoWindow = true;", asked)
         self.assertIn('new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))', SOURCE)
         install = method("Install")
+        self.assertIn("start.UseShellExecute = false;", install)
         self.assertIn('start.Arguments = "/d /s /c \\"\\"" + script + "\\""', install)
         self.assertIn("start.WorkingDirectory = folder;", install)
         self.assertIn('string script = Path.Combine(folder, "Install.cmd");', install)

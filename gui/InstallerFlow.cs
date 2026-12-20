@@ -243,6 +243,47 @@ namespace CodexAutoResume
             return end <= at ? null : said.Substring(at, end + 4 - at);
         }
 
+        /// Why `program`, one of ours, did not start: Windows' own error `code`, or 0 where there was none. The sentence
+        /// install.ps1 says (Get-StartRefusal), said by a program that starts one itself - the one-file Setup
+        /// (build/setup/Setup.cs) and the Dashboard's update - and held to the same table, tests/data/start_refusals.json.
+        /// "A security program" is certain only where Windows says so. Comparisons, not a switch (build/normalize_pe.py).
+        /// Pure.
+        internal static string StartRefusal(string program, int code)
+        {
+            string name = Path.GetFileName(program);
+            string number = code.ToString(CultureInfo.InvariantCulture);
+            if (code == 225 || code == 226)
+                return "A security program on this PC stopped or removed " + name + " (Windows error " + number + ").";
+            if (code == 1260 || code == 4551)
+                return "A security program on this PC, or a policy set on it, stopped or removed " + name +
+                       " (Windows error " + number + ").";
+            string may = "A security program on this PC may have stopped or removed " + name + ": ";
+            if (code == 2 || code == 3) return may + "the file was there and is gone.";
+            if (code == 5) return may + "Windows did not allow it to start (access denied).";
+            if (code != 0) return may + "Windows could not start it (error " + number + ").";
+            return may + "Windows could not start it.";
+        }
+
+        /// The same as install.ps1 prints it (Write-StartRefusal): the sentence, `then` - what it means where it happened -
+        /// and where to read more. Pure.
+        internal static string[] RefusalLines(string why, string then)
+        {
+            return new[] {
+                "  [x]  " + why,
+                "       " + then,
+                "       Nothing we build is signed, which some security programs take as a reason to stop it. Read more under",
+                "       \"Code signing\" in docs/VERIFY.md: https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md#code-signing"
+            };
+        }
+
+        /// What a block means before the first file has moved, over the installation at `home` or on a PC without one.
+        internal static string NothingMoved(string home)
+        {
+            return Directory.Exists(Path.Combine(home ?? "", "app"))
+                ? "Nothing was changed: the version installed here is as it was and goes on."
+                : "Nothing was installed or changed.";
+        }
+
         /// The longest install.ps1 waits for that answer, in minutes ($CodexListSeconds), for the Finish page's sentence.
         internal const int CodexListMinutes = 5;
 

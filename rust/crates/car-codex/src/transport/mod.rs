@@ -34,8 +34,10 @@ use crate::usage::parse_usage;
 
 mod output;
 mod route;
+mod telemetry;
 pub(crate) use output::*;
 pub use route::*;
+pub use telemetry::telemetry_off;
 
 /// The flags `codex queue` must still take.
 pub const REQUIRED_QUEUE_FLAGS: [&str; 2] = ["--thread", "--message"];
@@ -229,24 +231,7 @@ impl Backend {
 
     /// `_argv()`: the engine with telemetry off.
     pub fn argv(&self) -> Vec<String> {
-        [
-            self.codex_exe.as_str(),
-            "-c",
-            "analytics.enabled=false",
-            "-c",
-            "otel.exporter=\"none\"",
-            "-c",
-            "otel.trace_exporter=\"none\"",
-            "-c",
-            "otel.metrics_exporter=\"none\"",
-            "-c",
-            "otel.log_user_prompt=false",
-            "-c",
-            "chatgpt_base_url=\"https://chatgpt.com/backend-api/\"",
-        ]
-        .iter()
-        .map(|each| (*each).to_owned())
-        .collect()
+        telemetry_off(&self.codex_exe)
     }
 
     fn command(&self, tail: &[&str]) -> Spawn {
