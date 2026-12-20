@@ -25046,24 +25046,32 @@ look for Codex and the claim. The design had the setup program do the last two i
 the standard binaries 1.8 KB over their budget, for code the core has already; and the claim's rule would have been in two places.
 
 * **The order** is install.ps1's: no Codex, or one without plugins, claims nothing (`no-codex`), so a PC without Codex gets no home
-  folder. Nothing is asked while `Local\CodexAutoResume.Install` is held.
+  folder. Nothing is asked while `Local\CodexAutoResume.Install` is held. Codex is found by install.ps1's own rule, the Store package's
+  status included (`Package.Status().VerifyIsOK()`, car-platform `appxstatus`; review finding 3): a package install.ps1 passes over is
+  passed over here, so no home is claimed for a Codex the installer then does not find.
+* **The core runs in a job of its own** (car-platform `job::own_tree`, `KILL_ON_JOB_CLOSE`): given up on at the 180 s limit, it ends with
+  everything it started - its `codex plugin --help` too (review finding 4), where killing the core alone left that running.
 * **A block** (Windows would not start the core, or it ended without its two lines) ends the run in install.ps1's own four lines, exit 1,
   nothing moved. Every other finding hands NOTHING on, and install.ps1 asks and refuses where it always did: no refusal has moved.
-* **An answer** goes on as two variables, `CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME` and `..._CLAIMED_CORE`. install.ps1 reads them once, clears
-  them, and under its own lock uses them only where the claim's marker is in the home, the home named is the one it resolved itself, and
-  the core named is the one in its own archive (`Get-SetupClaim`). Otherwise it starts the core as before. The setup program strips both
-  names from what it was started with, so they never come from outside it.
+* **An answer** goes on as three variables, `CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME`, `..._CLAIMED_CORE` and `..._CLAIMED_TOKEN`: 32 random
+  hex digits the setup program also wrote beside the marker, `.setup-claim`. install.ps1 reads them once, clears them, and under its own
+  lock reads and REMOVES `.setup-claim` whatever it says; it uses the answer only where that file held this token, the claim's marker is in
+  the home, the home named is the one it resolved itself, and the core named is the one in its own archive (`Get-SetupClaim`). Otherwise
+  it starts the core as before - the canary, the engine's trust and `codex plugin --help`, all before a file moves. The setup program
+  strips the three names from what it was started with, so they never come from outside it; a pair a person's shell or a bootstrap
+  inherited has no file beside it (review finding 2).
 * **The Store engine** (`engine-trusted`): nothing about it is handed on. On the answered road install.ps1 names the Store package's engine
   without starting it, and asks the INSTALLED core after the copy; refused there, the plugin is not registered, and it is said. Everything
   before that (`codex plugin --help`) was asked by `setup-answers`, which checks that engine's signature in its own process first.
-* **The one-file Setup** asks the same program with `-Answers` (three lines on standard output: `answers: home, core`, the home, the core;
-  nothing printed means no answer; exit 1 with the four lines is a block), then runs Install.cmd with the two variables.
+* **The one-file Setup** asks the same program with `-Answers` (four lines on standard output: `answers: home, core, token`, the home, the
+  core, the token; nothing printed means no answer; exit 1 with the four lines is a block), then runs Install.cmd with the three variables.
 * **One text.** tests/data/start_refusals.json holds the sentence for each Windows error to all its copies: car-bin, install.ps1 and the
   window (`InstallerFlow.StartRefusal`, with which the Setup and the Dashboard say it). Change it there and in all three.
 
-**For the reviewer, the two variables.** A same-user process that sets them around install.ps1 can skip one question, whose answer it could
-already decide: the marker must be in the home, and with the marker `claim-home` says `owned`. It also skips the canary, so a blocked core is
-met at the next start after the copy, as before v0.6.28. They name no program install.ps1 starts: the core's path is compared, never used.
+**For the reviewer, the three variables.** A same-user process that sets them around install.ps1 AND writes the token into the home can
+skip one question, whose answer it could already decide: the marker must be in the home, and with the marker `claim-home` says `owned`. It
+also skips the canary, so a blocked core is met at the next start after the copy, as before v0.6.28. They name no program install.ps1
+starts: the core's path is compared, never used. A stale pair alone (HKCU\Environment, a parent shell) is no answer.
 
 
 **Stage 1b: the Dashboard starts the release's setup program.** An update or a pick runs scripts/bootstrap.ps1, which started that
@@ -25074,9 +25082,14 @@ program itself. The window now offers to (`gui/SetupStart.cs`):
   the release is unpacked in, `TEMP\codex-auto-resume-<digits>`; a folder already there is not used and the window is then not asked.
 * The bootstrap's line `setup: start <program> -Handover ...`, after every check it makes today. The answers, one to a line on its input:
   `started <pid>` and later `ended <code>`; `refused` (the window has said why); `no` (the bootstrap starts it as before).
+* **A window that stops waiting** (its 20-minute clock: the person reads that the update carries on in the background) answers `no` where it
+  has not answered, and closes the bootstrap's input at once (`SetupStart.Stop`; review finding 1). The bootstrap then starts the setup
+  program itself, whose own window installs, as before v0.6.28. Before the update's question it reads that `no` as the answer to it, and the
+  update is put off, as the end of input put it off before.
 * The bootstrap waits on the process's own handle once its image is the verified program. Any other word, or none, is settled by looking
   for programs that run out of its folder (`Wait-FolderProcess`), which is never deleted under one. Looked for by the names of the .exe
-  files there: asking every process took 10 s on a busy PC. A window gone before it started anything: nothing installed, said, exit 1.
+  files there: asking every process took 10 s on a busy PC. A window gone before it answered at all (its input ends, or no word of this
+  exchange comes) refused nothing: where nothing runs out of the folder, the bootstrap starts the program itself, as on the shell road.
 * An older Dashboard, the skill and a person never set the variable and get the start through the shell, unchanged. Last lines and exit
   codes are the same on both (`Write-HandedOver`).
 
