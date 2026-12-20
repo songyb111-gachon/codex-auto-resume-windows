@@ -551,7 +551,7 @@
         "5e2d0a08f",
         "8d7e2a331",
         "d0da80e95",
-        "fa2358bdb"
+        "fa2358bdb", "2de97b537"
       ],
       "sha256": "6ad9762403632d5a920608407b9a81c020834b804e532ba6cdc1c8b28baf80a2",
       "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16); the setup's Dashboard start goes through HandOver.OpenOnce, whose one start is HostApp.StartInFront with no Process.Start (under decision 'open-once', fa2358bdb; stricter); and, under decision 'nopowershell': the one-file Setup's source check held one start, cmd.exe's, and now holds two, each with no shell and no window set before it starts",
