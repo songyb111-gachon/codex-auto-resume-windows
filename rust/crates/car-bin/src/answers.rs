@@ -19,6 +19,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::time::Duration;
 
+use car_platform::job::{CREATE_SUSPENDED, own_tree};
 use car_platform::spawn::{Spawn, SpawnError, Stream, SystemStarter};
 
 use crate::setup::{EXIT_OK, PLUGIN_NAME};
@@ -94,8 +95,9 @@ fn claim(root: &Path, core: &str, installed: bool) -> Answers {
     let spawn = Spawn::new([core, "setup-answers"])
         .with_cwd(root)
         .with_streams(Stream::Null, Stream::Piped, Stream::Null);
-    let mut child = match SystemStarter.start_listed(&spawn) {
-        Ok(child) => child,
+    let output = match run_tree(&spawn, ANSWER_LIMIT) {
+        Ok(Some(output)) => output,
+        Ok(None) => return Answers::Unasked,
         Err(SpawnError::Os(error)) => {
             let code = match error.raw_os_error() {
                 None if error.kind() == std::io::ErrorKind::NotFound => Some(2),
@@ -104,13 +106,6 @@ fn claim(root: &Path, core: &str, installed: bool) -> Answers {
             return Answers::Blocked(refusal(&start_refusal(core, code), installed));
         }
         Err(SpawnError::Timeout) => return Answers::Unasked,
-    };
-    if !matches!(child.wait_timeout(ANSWER_LIMIT), Ok(Some(_))) {
-        let _ = child.kill();
-        return Answers::Unasked;
-    }
-    let Ok(output) = child.wait_with_output() else {
-        return Answers::Unasked;
     };
     let code = output.status.code().unwrap_or(crate::FAILED);
     let said = String::from_utf8_lossy(&output.stdout);
@@ -126,6 +121,25 @@ fn claim(root: &Path, core: &str, installed: bool) -> Answers {
         // No Codex, not ours, or words this program does not know: install.ps1 asks, and refuses where it always did.
         _ => Answers::Unasked,
     }
+}
+
+/// `spawn` started in a job object of its own and read to its end within `limit`; None where it ran longer, could not
+/// be put in the job or read. Either way nothing it started outlives this call: the job ends with it (review finding 4,
+/// the `codex plugin --help` a core that was given up on had started).
+fn run_tree(spawn: &Spawn, limit: Duration) -> Result<Option<std::process::Output>, SpawnError> {
+    let suspended = spawn.clone().with_flags(spawn.flags() | CREATE_SUSPENDED);
+    let mut child = SystemStarter.start_listed(&suspended)?;
+    let Ok(tree) = own_tree(&mut child) else {
+        return Ok(None);
+    };
+    if !matches!(child.wait_timeout(limit), Ok(Some(_))) {
+        drop(tree);
+        let _ = child.kill();
+        return Ok(None);
+    }
+    let output = child.wait_with_output().ok();
+    drop(tree);
+    Ok(output)
 }
 
 /// `codex-auto-resume-setup.exe -Answers`: the answer for the one-file Setup, on standard output. Its code: 0, with
@@ -224,6 +238,64 @@ fn refusal(why: &str, installed: bool) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    /// Review finding 4 (2026-12-21): a core given up on at the time limit ends with everything it started. The
+    /// stand-in is a hidden cmd.exe that starts a child holding a file open and then waits far past the limit: once the
+    /// limit has passed, nothing holds the file. Killing the one process left that child running (the file stayed held).
+    #[test]
+    fn a_core_given_up_on_ends_with_everything_it_started() {
+        let folder =
+            std::env::temp_dir().join(format!("car-v0628-answers-tree-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("a scratch folder");
+        let held = folder.join("held.txt");
+        // Each word its own argument, so `start /b`, `>` and `&` reach cmd.exe as they are: a background ping whose output
+        // goes to the file (it holds it open), and a foreground one that waits.
+        let held_text = held.to_string_lossy().into_owned();
+        let words = [
+            "cmd.exe",
+            "/d",
+            "/c",
+            "start",
+            "/b",
+            "ping",
+            "-n",
+            "120",
+            "127.0.0.1",
+            ">",
+            &held_text,
+            "&",
+            "ping",
+            "-n",
+            "120",
+            "127.0.0.1",
+            ">",
+            "nul",
+        ];
+        let spawn = super::Spawn::new(words).with_cwd(&folder).with_streams(
+            super::Stream::Null,
+            super::Stream::Piped,
+            super::Stream::Null,
+        );
+        let given = std::time::Instant::now();
+        let ran = super::run_tree(&spawn, super::Duration::from_secs(3)).expect("cmd.exe starts");
+        assert!(ran.is_none(), "it ran past the limit");
+        assert!(
+            given.elapsed() < super::Duration::from_secs(60),
+            "given up on at the limit"
+        );
+        assert!(held.is_file(), "the child had started");
+        // Windows lets go of an ended process's files a moment after it ends.
+        let free = (0..100).any(|_| {
+            let gone = std::fs::remove_file(&held).is_ok();
+            if !gone {
+                std::thread::sleep(super::Duration::from_millis(100));
+            }
+            gone
+        });
+        let _ = std::fs::remove_dir_all(&folder);
+        assert!(free, "a process the core started still holds its file");
+    }
+
     use car_machine::json::{Value, from_str};
 
     use super::*;
