@@ -288,7 +288,7 @@ namespace CodexAutoResume
                 WriteRequest(id, command, argument);
             }
             else went = Lost;
-            var waited = Stopwatch.StartNew();
+            long waited = 0;
             bool exited = false;
             while (true)
             {
@@ -306,7 +306,7 @@ namespace CodexAutoResume
                     went = Late;
                     throw new TimeoutException("the local service did not answer");
                 }
-                long left = (long)ReplyMilliseconds + LateMilliseconds - waited.ElapsedMilliseconds;
+                long left = (long)ReplyMilliseconds + LateMilliseconds - waited;
                 if (left <= 0)
                 {
                     askedWaited = false;
@@ -314,7 +314,7 @@ namespace CodexAutoResume
                     Note("is late and was kept", command, asked.ElapsedMilliseconds);
                     throw new TimeoutException("the local service did not answer");
                 }
-                System.Threading.Monitor.Wait(gate, (int)Math.Min(left, LookMilliseconds));
+                waited += WaitLocked(left);
             }
             string line = answered;
             long took = asked.ElapsedMilliseconds;
@@ -467,12 +467,22 @@ namespace CodexAutoResume
         // something it started holds that open.
         private const int LookMilliseconds = 1000;
 
+        /// Waits for news of the pipe, `left` milliseconds at the most, and says how long that was. One look is never more than
+        /// LookMilliseconds of it: a PC that slept meanwhile, or stood still whole, gave the helper no time to answer in, and
+        /// a clock that went on would take a helper that only slept too for a silent one.
+        private long WaitLocked(long left)
+        {
+            var slice = Stopwatch.StartNew();
+            System.Threading.Monitor.Wait(gate, (int)Math.Min(left, LookMilliseconds));
+            return Math.Min(slice.ElapsedMilliseconds, LookMilliseconds);
+        }
+
         /// Waits until the pipe has no request of another call's on it. Its id, where the request on it is this same read,
         /// late, with nobody waiting for it and no action sent since: its answer is this one's. Else 0, and this one can be
         /// sent. An action does not wait behind a late request: it throws, not sent, and the one-shot bridge carries it.
         private int TakeTurn(string command, string argument, bool acts, ref int went)
         {
-            var waited = Stopwatch.StartNew();
+            long waited = 0;
             bool exited = false;
             while (askedId != 0)
             {
@@ -490,13 +500,13 @@ namespace CodexAutoResume
                 {
                     if (acts && asked.ElapsedMilliseconds >= ReplyMilliseconds)
                         throw new TimeoutException("the local service did not answer");
-                    long left = (long)ReplyMilliseconds + LateMilliseconds - waited.ElapsedMilliseconds;
+                    long left = (long)ReplyMilliseconds + LateMilliseconds - waited;
                     if (left <= 0)
                     {
                         went = Late;
                         throw new TimeoutException("the local service did not answer");
                     }
-                    System.Threading.Monitor.Wait(gate, (int)Math.Min(left, LookMilliseconds));
+                    waited += WaitLocked(left);
                 }
                 if (failures >= MaxFailures) throw new InvalidOperationException("the local service closed");
             }
@@ -556,9 +566,9 @@ namespace CodexAutoResume
         }
 
         /// Whether the request on the pipe has stood so long that its helper is given up (SilentMilliseconds).
-        private bool Silent(Stopwatch waited)
+        private bool Silent(long waited)
         {
-            return asked.ElapsedMilliseconds >= SilentMilliseconds && waited.ElapsedMilliseconds >= ReplyMilliseconds;
+            return asked.ElapsedMilliseconds >= SilentMilliseconds && waited >= ReplyMilliseconds;
         }
 
         /// Whether the helper is dead: its output has ended, or its process has and one more look brought nothing.

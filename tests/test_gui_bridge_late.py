@@ -17,12 +17,14 @@ this test compiles (tests/corestandin.py). No window is made, nothing of an inst
 """
 from __future__ import annotations
 
+import ctypes
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 import corestandin
@@ -32,7 +34,7 @@ from test_gui_v0611_access import CSC, NO_WINDOW
 ROOT = Path(__file__).resolve().parents[1]
 
 # The stand-in: says its start and every command it was given (CAR_FAKE_LOG), and answers as the argument asks - after `ms`,
-# not at all (`die`), with no JSON (`garbage`), or with another request's id (`wrong`).
+# eight seconds later if it is the first (`slow first`), not at all (`die`), with no JSON (`garbage`), or with another request's id (`wrong`).
 FAKE = r"""
 using System;
 using System.IO;
@@ -64,6 +66,7 @@ static class Fake {
             Say("serve " + name);
             count++;
             if (ms.Success) Thread.Sleep(int.Parse(ms.Groups[1].Value));
+            if (count == 1 && line.Contains("\"slow first\"")) Thread.Sleep(8000);
             if (line.Contains("\"die\"")) return 0;
             if (line.Contains("\"garbage\"")) { Console.Out.Write("nothing anyone can read\n"); Console.Out.Flush(); continue; }
             if (line.Contains("\"wrong\"")) id += 40;
@@ -166,9 +169,18 @@ namespace CodexAutoResume
 
         private static int Main(string[] args)
         {
-            if (args.Length != 2 || (args[0] != "late" && args[0] != "cores" && args[0] != "four" && args[0] != "parse")) return 64;
+            if (args.Length != 2 || (args[0] != "late" && args[0] != "cores" && args[0] != "four" && args[0] != "parse" && args[0] != "asleep")) return 64;
             home = args[1];
             if (args[0] == "four") return OnFour();
+            if (args[0] == "asleep")
+            {
+                Scene("asleep");
+                Limits(6000, 20000, 6500);
+                Ask("dashboard", "{\"ms\":10000,\"mark\":\"a\"}");
+                Done();
+                Console.Out.Write(lines.ToString());
+                return 0;
+            }
             if (args[0] == "parse") { Parse(); Console.Out.Write(lines.ToString()); return 0; }
             if (args[0] == "cores") { Cores(); Console.Out.Write(lines.ToString()); return 0; }
 
@@ -224,10 +236,11 @@ namespace CodexAutoResume
 
             Scene("after-an-action");
             Limits(100, 100, 300000);
-            Ask("status", "{\"ms\":1200,\"mark\":\"a\"}");
+            // Late long enough that the action's own process has come and gone before the answer, on a busy PC too.
+            Ask("status", "{\"slow first\":1,\"mark\":\"a\"}");
             Ask("cancel-all", "{}");
-            PersistentBridge.LateMilliseconds = 20000;
-            Ask("status", "{\"ms\":1200,\"mark\":\"a\"}");
+            PersistentBridge.LateMilliseconds = 60000;
+            Ask("status", "{\"slow first\":1,\"mark\":\"a\"}");
             Done();
 
             // An action the helper is late with: never sent again, on either bridge.
@@ -446,6 +459,34 @@ class LateTests(unittest.TestCase):
         self.assertLess(int(self.scenes["closing"]["stop"][0]), 1500)
         self.assertEqual(self.answers("closing"), ["ObjectDisposedException"])
         self.assertEqual(self.scenes["closing"]["log"], ["start", "serve dashboard"])
+
+    def test_a_pc_that_slept_while_a_call_waited_keeps_its_helper(self):
+        """The window is held still for seven seconds - its clocks go on, as they do in a sleep - past both limits, and its helper
+        answers three seconds after. Fails with the time waited read from a clock: the helper is taken for a silent one and replaced."""
+        log = self.home / "asleep.log"
+        probe = subprocess.Popen([str(self.exe), "asleep", str(self.home)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+        try:
+            until = time.monotonic() + 60
+            while not (log.is_file() and "serve dashboard" in log.read_text(encoding="utf-8")):
+                self.assertIsNone(probe.poll(), "the probe ended")
+                self.assertLess(time.monotonic(), until)
+                time.sleep(0.01)
+            handle = ctypes.c_void_p(int(probe._handle))
+            self.assertEqual(ctypes.windll.ntdll.NtSuspendProcess(handle), 0)
+            try:
+                time.sleep(7)
+            finally:
+                ctypes.windll.ntdll.NtResumeProcess(handle)
+            said, _ = probe.communicate(timeout=60)
+        finally:
+            if probe.poll() is None:
+                probe.kill()
+            probe.stdout.close()
+        scene = scenes(said)["asleep"]
+        self.assertEqual(scene["log"], ["start", "serve dashboard"])
+        self.assertTrue(scene["answer"][0].startswith("serve|dashboard|a|1|"), scene)
+        self.assertFalse([line for line in scene["record"] if "replaced" in line], scene["record"])
 
     def test_a_record_holds_no_argument_and_no_path(self):
         for name, scene in self.scenes.items():
