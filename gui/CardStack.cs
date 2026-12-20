@@ -225,6 +225,7 @@ namespace CodexAutoResume
                 Log("notification card unavailable (" + TipCard.PythonName(exc) + ")");
                 End(card, false);
                 Drop(card);
+                notices.Remove(card);
                 return null;
             }
             if (before != null && hwnd != IntPtr.Zero)

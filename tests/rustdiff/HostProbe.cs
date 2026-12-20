@@ -138,6 +138,7 @@ namespace CodexAutoResume
             if (name == "popup_fit") return PopupFit(call);
             if (name == "tip_icon") return TipIcon(call);
             if (name == "popup_reader") return OnSta(() => PopupReader(call));
+            if (name == "readers_kept") return ReadersKept();
             if (name == "menu_numbered")
             {
                 var actions = new Dictionary<int, object>();
@@ -664,6 +665,7 @@ namespace CodexAutoResume
             }
             finally
             {
+                GC.KeepAlive(made);
                 System.Runtime.InteropServices.Marshal.FreeHGlobal(variant);
                 System.Runtime.InteropServices.Marshal.FreeHGlobal(answer);
             }
@@ -1649,6 +1651,19 @@ namespace CodexAutoResume
         [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.StdCall)]
         private delegate uint ReaderCounted(IntPtr self);
         private static int readerClasses;
+        private static readonly List<WeakReference> readers = new List<WeakReference>();
+
+        /// The popups PopupReader made, read and destroyed in this process: how many there were, and how many something still
+        /// holds once everything nothing holds was collected (tests/test_kept_surface_objects.py).
+        private static object ReadersKept()
+        {
+            for (int round = 0; round < 4; round++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            return new List<object> { (double)readers.Count, (double)readers.FindAll(each => each.IsAlive).Count };
+        }
 
         /// `work` on a thread of its own in a single-threaded apartment, as the host's UI thread is (the probe's own main
         /// thread is the runtime's multithreaded one, where SurfaceAccess leaves WM_GETOBJECT to Windows): its answer, or
@@ -1765,6 +1780,7 @@ namespace CodexAutoResume
             Func<IntPtr, string> savedName = SurfaceScreen.Name;
             SurfaceScreen.Probe = new List<string>();
             var popup = new PopupWindow((Dictionary<string, object>)call["strings"]);
+            readers.Add(new WeakReference(popup));
             SurfaceNative.WndProc proc = (hwnd, message, wParam, lParam) => popup.Message((int)message, wParam.ToInt64(), lParam.ToInt64(), hwnd);
             IntPtr instance = SurfaceNative.GetModuleHandleW(null);
             string className = "CarProbeReader-" + System.Diagnostics.Process.GetCurrentProcess().Id + "-" + (++readerClasses);
@@ -3049,6 +3065,15 @@ namespace CodexAutoResume
                     }
                     else if (what == "tick") host.Tick();
                     else if (what == "hold") returned = host.Hold();
+                    else if (what == "unplaced")
+                    {
+                        // A card that is made and then cannot be put on the screen: the place it is given has no monitor.
+                        CardStack.CardScreen at = host.Locate();
+                        at.Monitor = null;
+                        returned = host.Show((Dictionary<string, object>)step[2], at) == null;
+                    }
+                    else if (what == "kept")
+                        returned = (double)((System.Collections.ICollection)typeof(CardStack).GetField("notices", Hidden).GetValue(host)).Count;
                     else throw new ArgumentException("no card_stack step " + what);
                     var cards = new List<object>();
                     foreach (NoticeCard card in shown)

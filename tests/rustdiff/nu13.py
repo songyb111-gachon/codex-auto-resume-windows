@@ -83,7 +83,9 @@ MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfc
 # Seat setupsmall: the installer window's words of decision 6 (gen_catalogs.SETUP_WORDS).
 SETUP = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.done.plugin_left",
          # seat setupfive: the Options page's line for a reinstall over kept advanced choices
-         "installer.options.advanced_help_kept")
+         "installer.options.advanced_help_kept",
+         # seat inst (v0.6.28, issue #80): the Finish page names a program a security program may have taken
+         "installer.done.blocked")
 # Seat hist76: History's filter row (gen_catalogs.HISTORY_WORDS).
 HISTORY = ("history.filter.all_conversations", "history.filter.all_kinds", "history.filter.all_outcomes",
            "history.filter.clear", "history.filter.day", "history.filter.none",

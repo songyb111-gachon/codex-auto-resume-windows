@@ -92,6 +92,8 @@ namespace CodexAutoResume
         private bool startedAgain;
         // Codex did not say in time which plugins it has, so the uninstall left its plugin registered (InstallerFlow.PluginLeftLine).
         private bool pluginLeft;
+        // The program of ours a security program may have stopped or removed (InstallerFlow.BlockedFile), or null.
+        private string blocked;
         // What the Finish page says of the shortcut on the Desktop: what install.ps1 said of it (-DesktopShortcut given on
         // the command line), and what became of the Finish page's own box.
         private bool desktopFailed, desktopTaken;
@@ -971,6 +973,9 @@ namespace CodexAutoResume
                 Row(Words(InstallerNotes.Brief(flow.NotesText, 4), null, Palette.Secondary), 8);
             string more = code == 0 ? null : words.Explain(code);
             if (more != null) Row(Words(more, null, Palette.Ink), 8);
+            // Issue #80: why, above the log that says whether anything was changed.
+            if (code != 0 && blocked != null)
+                Row(new SoftCallout(words.Say("installer.done.blocked", "A security program on this PC may have stopped or removed {file}. The log below says whether anything was changed, and where to read more.", "file", blocked)), 12);
             if (code == 0 && unconfirmed)
                 Row(new SoftCallout(words.Say("installer.done.unconfirmed", "The watcher could not be confirmed running, so nothing is being watched yet. Start it from the Dashboard.")), 12);
             if (code == 0 && leftStopped)
@@ -1407,6 +1412,7 @@ namespace CodexAutoResume
             if (said.StartsWith(InstallerFlow.LeftStoppedLine, StringComparison.Ordinal)) leftStopped = true;
             if (said.StartsWith(InstallerFlow.StartedAgainLine, StringComparison.Ordinal)) startedAgain = true;
             if (said.StartsWith(InstallerFlow.PluginLeftLine, StringComparison.Ordinal)) pluginLeft = true;
+            if (blocked == null) blocked = InstallerFlow.BlockedFile(said);
             if (said.StartsWith("[ok] The Dashboard was opened again on the new version", StringComparison.Ordinal)) reopened = true;
             if (said.StartsWith(DesktopShortcut.FailedLine, StringComparison.Ordinal)) desktopFailed = true;
             if (said.StartsWith(DesktopShortcut.TakenLine, StringComparison.Ordinal)) desktopTaken = true;

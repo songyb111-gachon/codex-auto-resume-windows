@@ -24907,3 +24907,25 @@ limit reset at 15:08 and no window started.
   new length), then the fix.
 * **Tests.** car-adv `tests/anchor_left_look.rs` (4); `tests/rustdiff/diffs_advtime_anchor_left.py` (two cases EQUAL, two under the
   intended entry `anchor-left-look`).
+
+## inst: a program a security program took away, the release's scan, two kept objects (v0.6.28 stage 1, issue #80, 2026-12-20)
+
+* **The cause.** Avast removed `payload\app\bin\codex-auto-resume.exe` between install.ps1's look and its start. PowerShell raises
+  CommandNotFoundException for a program that is gone and ApplicationFailedException (a Win32Exception inside, its NativeErrorCode)
+  for one Windows will not start; both leave `$LASTEXITCODE` as the call before left it, so the installer read an old 0 as the answer.
+* **The words.** build/rust_install/install.ps1 sets `$LASTEXITCODE` to a failure before every start of ours and asks
+  `Get-StartRefusal`: 225/226 are sure ("stopped or removed"), 1260/4551 "or a policy set on it", anything else "may have". Every sentence
+  begins "A security program on this PC", which the setup window reads (`InstallerFlow.BlockedLine`) for its Finish page's
+  `installer.done.blocked`; a change of the one needs the other. claim-home and verify-home print two lines before they end, so a
+  failure with fewer is no answer, not a foreign directory. scripts/bootstrap.ps1 has its own short copy for the setup program and repair.
+* **A failed migration.** Where the new program never ran, the state was never converted: `$SetupNeverRan` makes Undo-Migration skip the
+  conversion back, which needs that program, and v0.6.26 is put back whole. A Rust to Rust update has removed the old trees by
+  then: it says so and cannot put them back.
+* **The scan.** build/defender_scan.py, in release.yml before the files are kept and in rust.yml's package job. Clean is exit 0 AND "found
+  no threats"; MpCmdRun's exit 2 means a detection or an error alike, so the detections' lines decide which is said. Whether GitHub's
+  Windows image lets MpCmdRun scan (its setup turns real-time protection off and excludes C:\ and D:\; -DisableRemediation ignores file
+  exclusions) is known only from a run there.
+* **Kept objects.** gui/CardStack.cs Show drops the notice of a card it could not place; gui/SurfaceAccess.cs holds its client objects in a
+  weak table, with a finalizer that leaves the native table alone while a reader still counts a reference.
+* **Tests.** tests/test_installer_blocked_program.py (scratch PCs: gone or denied at each start), tests/test_defender_scan.py (a stand-in
+  scanner; no detection was ever made), tests/test_kept_surface_objects.py. Each fails with its fix reverted.

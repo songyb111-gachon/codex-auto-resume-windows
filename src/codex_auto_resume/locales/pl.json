@@ -694,6 +694,7 @@
   "installer.done.left_stopped": "Monitor nie działał wcześniej, więc pozostał zatrzymany i na razie nic nie jest monitorowane. Uruchom go przyciskiem Uruchom monitor w oknie Dashboard albo otwórz Codex Auto Resume z menu Start i uruchom go tam.",
   "installer.done.started_again": "Monitor zakończył się wcześniej nieoczekiwanie, więc uruchomiono go ponownie i działa.",
   "installer.done.plugin_left": "Codex nie odpowiedział w ciągu {minutes} minut, więc wtyczka nadal jest w nim zarejestrowana i wskazuje usunięty folder. Gdy Codex znów odpowie, usuń wtyczkę w Codex albo uruchom dwa polecenia z dziennika poniżej.",
+  "installer.done.blocked": "Program zabezpieczający na tym komputerze mógł zatrzymać lub usunąć {file}. Dziennik poniżej mówi, czy coś zostało zmienione i gdzie przeczytać więcej.",
   "installer.done.not_started": "Nie udało się uruchomić instalatora.",
   "installer.done.open": "Otwórz Dashboard",
   "installer.done.previous_running": "Poprzedni monitor wciąż kończy to, co robił. Gdy się zatrzyma, uruchom monitor z okna Dashboard.",
