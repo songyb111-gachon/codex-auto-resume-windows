@@ -620,9 +620,9 @@
         "fe34802b4",
         "12a0bed14",
         "25ee706fd",
-        "72d71a8f8", "a69a491bf"],
-      "sha256": "ffb6c70edcbd7ca85f74964f888632b67cc00a2e97f78a88842ea1b99e38776a",
-      "keeps": "the tag's checks, and v0.6.26 and the v0.6.27 pre-releases through beta.9 join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact"
+        "72d71a8f8", "a69a491bf", "7be4ebd50"],
+      "sha256": "4ccfafac6b14590614473f36d884399019185e647d5f68e55e678e98ee4993d6",
+      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9 and v0.6.27 join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact"
     },
     "tests/test_remote_debug_off.py": {
       "class": "W-d",
