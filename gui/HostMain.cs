@@ -445,7 +445,7 @@ namespace CodexAutoResume
         }
     }
 
-    /// The host's part of the watcher's number line (car-watcher's numbers.rs writes it every ten minutes): once a minute,
+    /// The host's part of the watcher's number line (car-watcher's module numbers writes it every ten minutes): once a minute,
     /// on a pool thread, the managed heap as the runtime counts it now (nothing is collected for it), how many full
     /// collections there were and how often the popup opened. Three numbers and nothing else; a post that fails is
     /// dropped, and the line then leaves them out.

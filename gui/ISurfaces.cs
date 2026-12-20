@@ -78,7 +78,7 @@ namespace CodexAutoResume
         /// the watcher has no home to log in, and the host then notes the line in launcher.log (HostMain.HostLog).
         internal const string Log = "log";
         /// managed, collections, popups: once a minute, the host's managed bytes, its full collections and the popup's
-        /// openings so far, for the watcher's number line (HostMain.cs HostNumbers; car-watcher's numbers.rs).
+        /// openings so far, for the watcher's number line (HostMain.cs HostNumbers; car-watcher's module numbers).
         internal const string Numbers = "numbers";
 
         internal static readonly string[] All = {
