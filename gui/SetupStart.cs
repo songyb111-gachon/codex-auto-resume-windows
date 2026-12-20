@@ -72,8 +72,8 @@ namespace CodexAutoResume
             // The mode of the run this window started, and only a change or a deletion it asked for.
             bool pick = flag.StartsWith("-Pick ", StringComparison.Ordinal);
             if (words.StartsWith("-Handover another ", StringComparison.Ordinal) != pick) return null;
-            if (words.Contains(" -AllowEditionChange") && !(pick && flag.Contains(" -Force"))) return null;
-            if (words.Contains(" -DeleteSavedAccounts") && !flag.Contains(" -DeleteSavedAccounts")) return null;
+            if (words.Contains(" -AllowEditionChange") && !(pick && Asked(flag, "-Force"))) return null;
+            if (words.Contains(" -DeleteSavedAccounts") && !Asked(flag, "-DeleteSavedAccounts")) return null;
             try
             {
                 string given = said.Substring(0, at);
@@ -100,6 +100,12 @@ namespace CodexAutoResume
             catch (IOException) { return null; }
             catch (NotSupportedException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
+        }
+
+        /// Whether the bootstrap was run with this switch, a word of its own.
+        private static bool Asked(string flag, string word)
+        {
+            return Array.IndexOf(flag.Split(' '), word) >= 0;
         }
 
         private static bool Linked(string path)
