@@ -193,7 +193,9 @@ class SourceTests(unittest.TestCase):
         # watcher's memory now beside its peak") diag.memory_now, Diagnostics' Current memory row - added words of the
         # strings reply, every other bridge golden still 0622dbeb3's. From 5484fb714 (the same row) the consumer-fields test
         # names the dashboard reply's watcher.memory_now in KNOWN_DRIFT: carried by the Rust core alone, no golden changed.
-        for base, paths in (("5484fb714", ["tests/test_consumer_fields.py"]), ("1ed106322", ["tests/golden/bridge"])):
+        # From 0bf1d54ed (issue #80): strings.json carries installer.done.blocked, the Finish page's sentence where a security
+        # program may have taken one of our programs - an added word, every other bridge golden still 0622dbeb3's.
+        for base, paths in (("5484fb714", ["tests/test_consumer_fields.py"]), ("0bf1d54ed", ["tests/golden/bridge"])):
             done = subprocess.run(["git", "diff", "--quiet", base, "--", *paths], cwd=ROOT, capture_output=True,
                                   timeout=60, creationflags=NO_WINDOW)
             if done.returncode not in (0, 1):
