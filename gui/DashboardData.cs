@@ -655,14 +655,14 @@ namespace CodexAutoResume
                         nowRecovery.Text = recovery;
                         nowWatcher.Text = watcherText;
                         nowEngine.Text = engineText;
-                        nowLastCheck.Text = Ago(last);
+                        SteadyFact(nowLastCheck, Ago(last));
                     }
                     if (diagVersion != null && Writes("diagnostics"))
                     {
                         ShowVersion(diagVersion, status);
                         diagWatcher.Text = watcherFull;
                         diagEngine.Text = engineText;
-                        diagLastCheck.Text = Ago(last);
+                        SteadyFact(diagLastCheck, Ago(last));
                         // v0.6.11: the most private memory the watcher committed, in whole MB, rounded up (memguard.mib).
                         double peak = Number(watcher, "memory_peak");
                         // v0.6.27: what it holds now (memory_now), only where the bridge read it from the running watcher's own
@@ -1035,6 +1035,28 @@ namespace CodexAutoResume
             parent.ResumeLayout(false);
             if (label.GetPreferredSize(Size.Empty) != free || label.GetPreferredSize(new Size(label.Width, 0)) != held)
                 parent.PerformLayout(label, "Text");
+        }
+
+        /// A fact's new words (Facts), with the facts laid out and nothing around them when they take one line as the old
+        /// ones did and both fit the value's column (v0.6.28). "Last check" is the one fact an answer that says nothing
+        /// new changes, every five seconds, and the card, the grid and the page were laid out for it: 442 KB each time. Its
+        /// column is what the names leave of the card, so a value that fits moves nothing but itself; the facts are still
+        /// laid out, which sets its bounds - from the right where the window reads from there. Any other lays out as before.
+        private static void SteadyFact(Label label, string text)
+        {
+            text = text ?? "";
+            if (label.Text == text) return;
+            var facts = label.Parent as TableLayoutPanel;
+            Control card = facts == null ? null : facts.Parent;
+            int[] columns = card == null || !label.AutoSize || !facts.IsHandleCreated ? null : facts.GetColumnWidths();
+            if (columns == null || columns.Length != 2) { label.Text = text; return; }
+            int room = columns[1] - label.Margin.Horizontal;
+            Size old = label.GetPreferredSize(Size.Empty);
+            card.SuspendLayout();
+            label.Text = text;
+            card.ResumeLayout(false);
+            Size now = label.GetPreferredSize(Size.Empty);
+            if (now.Height != old.Height || now.Width > room || old.Width > room) facts.PerformLayout(label, "Text");
         }
 
         private void UpdateCountdowns()

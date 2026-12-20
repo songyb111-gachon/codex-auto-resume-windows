@@ -323,7 +323,7 @@ namespace CodexAutoResume
             object got;
             try
             {
-                envelope = (Dictionary<string, object>)Json.Parse(line);
+                envelope = Envelope(line, command);
                 if (!envelope.TryGetValue("id", out got) || got == null ||
                     Convert.ToInt32(got, CultureInfo.InvariantCulture) != id)
                     throw new InvalidOperationException("the local service answered out of turn");
@@ -337,6 +337,130 @@ namespace CodexAutoResume
                 ReplaceLocked("unreadable");
                 throw;
             }
+        }
+
+        // The dashboard's last answer: its line, and each member of its reply as where its text lies in that line and what it
+        // was read as (Envelope).
+        private string keptLine;
+        private readonly List<int> keptAt = new List<int>();
+        private readonly List<object> keptParts = new List<object>();
+
+        /// An answer's line as what it says. The dashboard is asked again every five seconds and most of what it answers -
+        /// every conversation waiting, the history, the week - is, letter for letter, what it answered before: a member
+        /// whose text has not changed is the same value as last time, and only the others are read (v0.6.28: 283 KB handed
+        /// out for an answer that said nothing new). The window only reads a reply, so two may share a value. A line that is
+        /// not laid out as the helper lays one out is read whole, as every other command's is.
+        internal Dictionary<string, object> Envelope(string line, string command)
+        {
+            if (command != "dashboard") return (Dictionary<string, object>)Json.Parse(line);
+            var at = new List<int>();
+            var parts = new List<object>();
+            var envelope = new Dictionary<string, object>();
+            var reply = new Dictionary<string, object>();
+            int i = 0;
+            bool inside = true;
+            bool read = Members(line, ref i, delegate(int key, int keyEnd, int value, int valueEnd)
+            {
+                string name = (string)Json.ParseDocument(line.Substring(key, keyEnd - key));
+                if (name != "reply" || line[value] != '{')
+                {
+                    envelope[name] = Json.ParseDocument(line.Substring(value, valueEnd - value));
+                    return;
+                }
+                envelope[name] = reply;
+                inside = Members(line, ref value, delegate(int inner, int innerEnd, int from, int to)
+                {
+                    object said = null, part = null;
+                    for (int kept = 0; kept < keptParts.Count && said == null; kept += 2)
+                        if (Same(line, inner, innerEnd, keptAt[kept * 2]) && Same(line, from, to, keptAt[kept * 2 + 2]) &&
+                            keptAt[kept * 2 + 1] - keptAt[kept * 2] == innerEnd - inner && keptAt[kept * 2 + 3] - keptAt[kept * 2 + 2] == to - from)
+                        {
+                            said = keptParts[kept];
+                            part = keptParts[kept + 1];
+                        }
+                    if (said == null)
+                    {
+                        said = Json.ParseDocument(line.Substring(inner, innerEnd - inner));
+                        part = Json.ParseDocument(line.Substring(from, to - from));
+                    }
+                    reply[(string)said] = part;
+                    at.Add(inner); at.Add(innerEnd); at.Add(from); at.Add(to);
+                    parts.Add(said); parts.Add(part);
+                }) && value == valueEnd && inside;
+            });
+            if (!read || !inside || i != line.Length) return (Dictionary<string, object>)Json.Parse(line);
+            keptLine = line;
+            keptAt.Clear();
+            keptAt.AddRange(at);
+            keptParts.Clear();
+            keptParts.AddRange(parts);
+            return envelope;
+        }
+
+        /// Whether `line` from `from` to `to` is what the last answer said from `kept` on.
+        private bool Same(string line, int from, int to, int kept)
+        {
+            return string.CompareOrdinal(line, from, keptLine, kept, to - from) == 0;
+        }
+
+        /// Each member of the object that starts at `i`, as where its name and its value start and end; `i` ends past it.
+        /// False for what is not an object of members, none of which says what a value holds: that is read by who is told it.
+        private static bool Members(string line, ref int i, Action<int, int, int, int> told)
+        {
+            if (i >= line.Length || line[i] != '{') return false;
+            i++;
+            while (true)
+            {
+                while (i < line.Length && line[i] == ' ') i++;
+                int key = i;
+                if (i >= line.Length || line[i] != '"' || !Past(line, ref i)) return false;
+                int keyEnd = i;
+                if (i >= line.Length || line[i] != ':') return false;
+                i++;
+                while (i < line.Length && line[i] == ' ') i++;
+                int value = i;
+                if (!Past(line, ref i)) return false;
+                told(key, keyEnd, value, i);
+                if (i >= line.Length) return false;
+                char next = line[i++];
+                if (next == '}') return true;
+                if (next != ',') return false;
+            }
+        }
+
+        /// `i` past the value that starts there: a string to its closing quote, an object or a list to its closing bracket,
+        /// anything else to the comma or bracket after it.
+        private static bool Past(string line, ref int i)
+        {
+            int depth = 0;
+            bool quoted = false;
+            int start = i;
+            for (; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (quoted)
+                {
+                    if (c == '\\') i++;
+                    else if (c == '"')
+                    {
+                        quoted = false;
+                        if (depth == 0) { i++; return true; }
+                    }
+                }
+                else if (c == '"')
+                {
+                    if (depth == 0 && i != start) return false;
+                    quoted = true;
+                }
+                else if (c == '{' || c == '[') depth++;
+                else if (c == '}' || c == ']')
+                {
+                    if (depth == 0) return i > start;
+                    if (--depth == 0) { i++; return true; }
+                }
+                else if (c == ',' && depth == 0) return i > start;
+            }
+            return false;
         }
 
         // How often a wait looks whether the helper's process is still there: its output's end says so at once, unless

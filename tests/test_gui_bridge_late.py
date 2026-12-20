@@ -17,9 +17,11 @@ this test compiles (tests/corestandin.py). No window is made, nothing of an inst
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -164,9 +166,10 @@ namespace CodexAutoResume
 
         private static int Main(string[] args)
         {
-            if (args.Length != 2 || (args[0] != "late" && args[0] != "cores" && args[0] != "four")) return 64;
+            if (args.Length != 2 || (args[0] != "late" && args[0] != "cores" && args[0] != "four" && args[0] != "parse")) return 64;
             home = args[1];
             if (args[0] == "four") return OnFour();
+            if (args[0] == "parse") { Parse(); Console.Out.Write(lines.ToString()); return 0; }
             if (args[0] == "cores") { Cores(); Console.Out.Write(lines.ToString()); return 0; }
 
             Scene("kept");
@@ -262,6 +265,30 @@ namespace CodexAutoResume
             return 0;
         }
 
+        // Each line of replies.txt read as the bridge reads a dashboard's answer after the one before it, and whole: one line
+        // "read <same|differs|refused|...> <bytes handed out> <bytes handed out whole>" for each.
+        private static void Parse()
+        {
+            lines.Append("== parse\n");
+            var handed = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), typeof(GC).GetMethod("GetAllocatedBytesForCurrentThread",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public));
+            var reading = new PersistentBridge(home, null);
+            foreach (string line in File.ReadAllLines(Path.Combine(home, "replies.txt"), new UTF8Encoding(false)))
+            {
+                object kept = null, whole = null;
+                string keptSaid = null, wholeSaid = null;
+                long start = handed();
+                try { kept = reading.Envelope(line, "dashboard"); } catch (Exception error) { keptSaid = error.GetType().Name; }
+                long then = handed();
+                try { whole = (Dictionary<string, object>)Json.Parse(line); } catch (Exception error) { wholeSaid = error.GetType().Name; }
+                long end = handed();
+                if (kept != null) keptSaid = Json.Write(kept);
+                if (whole != null) wholeSaid = Json.Write(whole);
+                lines.Append("read ").Append(keptSaid != wholeSaid ? "differs" : whole == null ? "refused" : "same")
+                     .Append(' ').Append(then - start).Append(' ').Append(end - then).Append('\n');
+            }
+        }
+
         // This program again, on four processors from its start: the pool is sized as it starts, by the processors it has then,
         // and lowering its least number of workers later does not take back the ones it may already start at once.
         private static int OnFour()
@@ -303,7 +330,7 @@ def scenes(said: str) -> dict:
     found, now = {}, None
     for line in said.splitlines():
         if line.startswith("== "):
-            now = found[line[3:]] = {"answer": [], "log": [], "record": [], "stop": [], "seven": []}
+            now = found[line[3:]] = {"answer": [], "log": [], "record": [], "stop": [], "seven": [], "read": []}
         else:
             kind, _, rest = line.partition(" ")
             now[kind].append(rest)
@@ -396,7 +423,8 @@ class LateTests(unittest.TestCase):
     def test_a_read_asked_before_an_action_is_not_taken_up_after_it(self):
         self.assertEqual(self.answers("after-an-action"), ["TimeoutException", "once||||", "serve|status|a|2|"],
                          "the action goes by the one-shot bridge at once, and the read is asked anew")
-        self.assertEqual(self.scenes["after-an-action"]["log"], ["start", "serve status", "once cancel-all", "serve status"])
+        # The one-shot process beside it may say its line before a helper slow to start says its first.
+        self.assertEqual(sorted(self.scenes["after-an-action"]["log"]), ["once cancel-all", "serve status", "serve status", "start"])
 
     def test_an_action_is_sent_once(self):
         for scene, command, first in (("action-lost", "cancel-all", "InvalidOperationException"), ("action-late", "rescan", "TimeoutException")):
@@ -431,6 +459,35 @@ class LateTests(unittest.TestCase):
         self.assertLessEqual(int(least), 4, "the pool was sized for more processors than the scene is about")
         self.assertEqual(done, "7")
         self.assertLess(int(took), 2000)
+
+    def test_a_dashboard_answer_read_by_its_changes_is_the_answer(self):
+        """v0.6.28: a member whose text is what it was is not read again (PersistentBridge.Envelope). Whatever changed, and
+        however a line is laid out or cut, what comes of it is what reading the whole line gives."""
+        row = {"name": 'a "quoted" {name}, [with] \\ and 한국어 \n', "at": 1.5, "due": None, "on": True, "gates": {"usage": ["PASS", "ok"], "none": []}}
+        reply = {"ok": True, "status": {"watcher": {"last_tick_at": 100.0, "engine_state": "ok"}, "text": "}]\\"},
+                 "pending": [dict(row, id=i) for i in range(30)], "history": [dict(row, id=-i) for i in range(30)], "week": {}, "none": None}
+        ticked = [dict(reply, status=dict(reply["status"], watcher={"last_tick_at": 100.0 + i})) for i in range(4)]
+        fewer = dict(reply, pending=reply["pending"][1:])
+        replies = [reply, reply, *ticked, fewer, reply, dict(reversed(list(reply.items()))), {"ok": False, "error": "x"}, reply, {}, reply]
+        lines = [json.dumps({"id": i, "reply": one}, ensure_ascii=bool(i % 2)) for i, one in enumerate(replies)]
+        lines += [json.dumps({"id": i, "reply": one}, ensure_ascii=False, separators=(",", ":")) for i, one in enumerate(replies)]
+        good = lines[0]
+        odd = [good + " ", good + "x", " " + good, good.replace('", "', '" , "'), '{"reply": {"ok": true}, "id": 3}', '{"id": 3, "reply": null}',
+               '{"id": 3, "reply": [1, 2]}', '{"id": 3}', "{}", "[]", "3", "", '{"id": 3, "reply": {"ok": true, "ok": false}}',
+               '{"id": 3, "reply": {"a": 1,}}', '{"id": 3, "reply": {"a" 1}}', '{"id": 3, "reply": {"a": tru}}', '{"id": 3 "reply": {}}',
+               '{"id": 3, "reply": {"a": [1, 2}}', '{"id": 3, "reply": {"a": {"b": 1]}}', *[good[:cut] for cut in range(1, len(good), 611)]]
+        for one in odd:
+            lines += [one, good]
+        (self.home / "replies.txt").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        read = [one.split() for one in scenes(self.run_probe("parse"))["parse"]["read"]]
+        self.assertEqual(len(read), len(lines))
+        self.assertEqual([(lines[i][:120], one) for i, one in enumerate(read) if one[0] == "differs"], [])
+        self.assertIn("refused", [one[0] for one in read])
+        # Two of the second layout's: only the time of the last look is another, as in a refresh that says nothing new.
+        refresh = len(replies) + 4
+        _said, kept, whole = read[refresh]
+        print("\na dashboard answer of %d characters with only its status changed: %s bytes read, %s whole" % (len(lines[refresh]), kept, whole), file=sys.stderr)
+        self.assertLess(int(kept) * 4, int(whole))
 
     def test_every_command_of_the_bridge_is_a_read_or_an_action(self):
         core = (ROOT / "rust/crates/car-control/src/bridge.rs").read_text(encoding="utf-8")

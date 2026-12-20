@@ -2,6 +2,7 @@
 host's). The window is the pictures' render mode's: on no screen, answered from the pinned scratch installation."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -33,6 +34,20 @@ class WindowTests(unittest.TestCase):
         self.assertEqual({"four seconds counting down", "reply read", "reply parsed", "snapshot applied and laid out", "drawn again"},
                          set(found["bytes a refresh"]))
         self.assertGreater(min(found["bytes a refresh"].values()), 0)
+        # v0.6.28: what an answer that says nothing new cost most. Read again whole, it was 283 KB (PersistentBridge.Envelope);
+        # "Last check" laying out the card, the grid and the page was 442 KB (SettingsForm.SteadyFact).
+        self.assertLess(found["bytes a refresh"]["reply parsed"], 60000)
+        self.assertLess(found["applied, part by part"]["the Overview's Last check, with the layout its new words ask for"], 220000)
+
+    def test_last_check_written_the_short_way_is_placed_and_drawn_as_the_long_way_does(self):
+        """Every age, words of more than one line, and back; in English and - read from the right - Arabic."""
+        task = json.loads(self.task.read_text(encoding="utf-8"))
+        task["forms"] = [task["forms"][0], repeatwindow.form(repeatwindow.answers("ar", False), "dark", "classic")]
+        path = self.folder / "facts.json"
+        path.write_text(json.dumps(task, ensure_ascii=False), encoding="utf-8")
+        found = json.loads(repeatcheck.ended([str(self.exe), str(path), "facts", "1"], 600).stdout)
+        self.assertEqual({"facts %d %s" % (form, page) for form in (0, 1) for page in ("overview", "diagnostics")}, set(found["calls"]))
+        self.assertEqual([], found["differs"])
 
     def test_a_refresh_with_another_reply_keeps_nothing(self):
         self.kept_nothing("changed")
