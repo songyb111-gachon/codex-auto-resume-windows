@@ -610,7 +610,8 @@ namespace CodexAutoResume
                                  : new SetupStart(root, flag, updatingPage == null ? null : updatingPage.Substring("--page=".Length));
                 if (setup != null) info.EnvironmentVariables[SetupStart.Variable] = setup.Token;
                 else info.EnvironmentVariables.Remove(SetupStart.Variable);
-                // The update's answer goes in on the input (-AskFirst), and that program's; nothing else reads it.
+                // The update's answer goes in on the input (-AskFirst), and what became of that program; nothing else reads it.
+                if (Asked != null) info.RedirectStandardInput = true;
                 if (setup != null) info.RedirectStandardInput = true;
                 // UTF-8, as the script writes it: the setup step's lines may be Korean (issue #33).
                 info.StandardOutputEncoding = Encoding.UTF8;
@@ -657,7 +658,8 @@ namespace CodexAutoResume
                                                       try { go = asked(notes); }
                                                       finally { clock.Resume(time.ElapsedMilliseconds); }
                                                       agreed = go;
-                                                      answer(go ? "install" : "later");
+                                                      process.StandardInput.WriteLine(go ? "install" : "later");
+                                                      process.StandardInput.Flush();
                                                   }
                                               }
                                               return lines.ToString();
