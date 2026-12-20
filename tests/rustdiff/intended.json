@@ -12822,7 +12822,7 @@
   "id": "anchor-late-look",
   "source": {
    "file": "AUDIT-v0628.md",
-   "text": "2026-12-20, anchor-late-look: window_anchor tries a reset for half an hour from the first look after a start or a sleep, however old the reset is, instead of ending it at the first usage read that fails or, where the PC slept past its span, without a look (a defect no user relies on; HANDOFF 2026-12-19 19:10 \"LEFT AS v0.6.26 HAS IT\"; the stage-1 brief of v0.6.28)"
+   "text": "2026-12-20, anchor-late-look: window_anchor tries a reset whose usage read fails for half an hour from the first look after a start or a sleep, however old the reset is, instead of ending it at that read, and where the PC slept past a held failure's span it looks once more instead of ending it without a look (a defect no user relies on; HANDOFF 2026-12-19 19:10 \"LEFT AS v0.6.26 HAS IT\"; the stage-1 brief of v0.6.28)"
   },
   "family": "diffs_advtime_anchor_left",
   "test": "AnchorLeftDiff.test_a_first_look_after_a_start_or_a_sleep",
@@ -12894,6 +12894,79 @@
      ],
      "ran": true
     }
+   }
+  },
+  "summary": "With Start the 5-hour window early on, the advanced edition keeps trying for half an hour when its first usage read after the PC was off or asleep for more than five hours past a reset fails, and looks once more where the PC slept past the retries; v0.6.26 gave that reset up."
+ },
+ {
+  "id": "anchor-late-look-walks",
+  "source": {"file": "AUDIT-v0628.md", "text": "2026-12-20, anchor-late-look: window_anchor tries a reset whose usage read fails for half an hour from the first look after a start or a sleep, however old the reset is, instead of ending it at that read, and where the PC slept past a held failure's span it looks once more instead of ending it without a look (a defect no user relies on; HANDOFF 2026-12-19 19:10 \"LEFT AS v0.6.26 HAS IT\"; the stage-1 brief of v0.6.28)"},
+  "family": "diffs_advtime_anchor_code",
+  "test": "AnchorCodeDiff.test_walks",
+  "cases": {
+   "anchor code 1": {
+    "reference": {"answers": [null, "errand", null, null, "errand", null, "DEFER", "none", "DEFER", "DEFER", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "session", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": [null, "errand", null, null, "errand", null, "DEFER", "none", "DEFER", "DEFER", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable"]}
+   },
+   "anchor code 36": {
+    "reference": {"answers": ["errand", null, "DEFER", "none", null, "errand", null, null, null, "errand", null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings", "session", "call:account/rateLimits/read"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]},
+    "rust": {"answers": ["errand", null, "DEFER", "none", null, "errand", null, null, null, "errand", null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings", "settings"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]}
+   },
+   "anchor code 49": {
+    "reference": {"answers": ["errand", null, "DEFER", "DEFER", null, "DEFER", "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none", null, "errand", null], "log": ["settings", "session", "call:account/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session", "call:account/read"], "journal": ["anchor.skip_unreadable", "anchor.skip_unreadable"]},
+    "rust": {"answers": ["errand", null, "DEFER", "DEFER", null, "DEFER", "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none", null, "errand", null], "log": ["settings", "session", "call:account/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session", "call:account/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": ["anchor.skip_unreadable"]}
+   },
+   "anchor code 79": {
+    "reference": {"answers": ["errand", null, "DEFER", "none", null, "DEFER", "none", null, null], "log": ["settings", "session"], "journal": []},
+    "rust": {"answers": ["errand", null, "DEFER", "none", null, "errand", null, null, null], "log": ["settings", "session", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session"], "journal": []}
+   },
+   "anchor code 108": {
+    "reference": {"answers": ["errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none", null, null, null, "errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (signed_out); trying again every 5 minutes until <time>"], "journal": []},
+    "rust": {"answers": ["errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none", null, null, null, "errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (signed_out); trying again every 5 minutes until <time>", "settings", "session", "call:account/read", "call:account/rateLimits/read"], "journal": []}
+   },
+   "anchor code 119": {
+    "reference": {"answers": [null, "errand", null, null, "DEFER", "none", null, null, "errand", null, "DEFER", "none", null, "DEFER", "none", null, "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]},
+    "rust": {"answers": [null, "errand", null, null, "DEFER", "none", null, null, "errand", null, "DEFER", "none", null, "errand", null, null, "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings", "session", "call:account/rateLimits/read"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]}
+   },
+   "anchor code 124": {
+    "reference": {"answers": ["errand", "DEFER", "none", "DEFER", "none", "DEFER", null, "errand", null, "DEFER", "none", null, "DEFER", "none", null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read"], "journal": []},
+    "rust": {"answers": ["errand", "DEFER", "none", "DEFER", "none", "DEFER", null, "errand", null, "DEFER", "none", null, "DEFER", "none", null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": []}
+   },
+   "anchor code 130": {
+    "reference": {"answers": [null, null, "errand", null, "DEFER", "none", null, "DEFER", "none", null, "errand", null, null, null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "session", "session"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": [null, null, "errand", null, "DEFER", "none", null, "DEFER", "none", null, "DEFER", "none", null, null, "DEFER", "none", "DEFER", "none"], "log": ["settings", "session", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": []}
+   },
+   "anchor code 131": {
+    "reference": {"answers": ["errand", null, "DEFER", "none", "DEFER", "DEFER", "none", "DEFER", "none", null, null, null, null, "errand", null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session", "call:account/read", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable", "anchor.skip_unreadable"]},
+    "rust": {"answers": ["errand", null, "DEFER", "none", "DEFER", "DEFER", "none", "DEFER", "none", null, null, null, null, "errand", null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": ["anchor.skip_unreadable"]}
+   },
+   "anchor code 135": {
+    "reference": {"answers": [null, null, null, null, "errand", null, "DEFER", "none", null, null, "errand", null], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.skip_paused"]},
+    "rust": {"answers": [null, null, null, null, "errand", null, "DEFER", "none", null, null, "errand", null], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings"], "journal": ["anchor.skip_paused"]}
+   },
+   "anchor code 149": {
+    "reference": {"answers": ["errand", null, "DEFER", "none", null, null, null, null, "errand", null, null, "DEFER", "none", null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": ["errand", null, "DEFER", "none", null, null, null, null, "errand", null, null, "DEFER", "none", null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>", "settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: the weekly limit is reached; looking again once it resets, at <time>"], "journal": []}
+   },
+   "anchor code 154": {
+    "reference": {"answers": [null, "errand", null, "DEFER", "none", "DEFER", null, null, null, "errand", null], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.skip_paused"]},
+    "rust": {"answers": [null, "errand", null, "DEFER", "none", "DEFER", null, null, null, "errand", null], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings"], "journal": ["anchor.skip_paused"]}
+   },
+   "anchor code 166": {
+    "reference": {"answers": [null, null, "errand", null, "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": [null, null, "errand", null, "DEFER", "none"], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": []}
+   },
+   "anchor code 175": {
+    "reference": {"answers": ["errand", null, null, "DEFER", "none"], "log": ["settings", "session"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": ["errand", null, null, "DEFER", "none"], "log": ["settings", "session", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": []}
+   },
+   "anchor code 185": {
+    "reference": {"answers": ["errand", null, null, "DEFER", "none", null, "errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "session", "call:account/rateLimits/read"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]},
+    "rust": {"answers": ["errand", null, null, "DEFER", "none", null, "errand", null, "DEFER", "none", "DEFER", "none", "DEFER", "none", "DEFER", "none"], "log": ["settings", "log window anchor: could not start the window now (paused); trying again every 5 minutes until <time>", "settings"], "journal": ["anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.started", "anchor.skip_paused"]}
+   },
+   "anchor code 208": {
+    "reference": {"answers": ["errand", null, "errand", null, null, null, null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read"], "journal": ["anchor.skip_unreadable"]},
+    "rust": {"answers": ["errand", null, "errand", null, null, null, null], "log": ["settings", "session", "call:account/read", "call:account/rateLimits/read", "log window anchor: could not start the window now (unreadable); trying again every 5 minutes until <time>"], "journal": []}
    }
   },
   "summary": "With Start the 5-hour window early on, the advanced edition keeps trying for half an hour when its first usage read after the PC was off or asleep for more than five hours past a reset fails, and looks once more where the PC slept past the retries; v0.6.26 gave that reset up."

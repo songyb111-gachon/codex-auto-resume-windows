@@ -24939,8 +24939,9 @@ Dashboard's own line is another seat's.
 
 **window_anchor (advanced).** Two ends v0.6.27 left as v0.6.26 has them, now the intended difference `anchor-late-look`:
 
-* a RESET occasion's first passing failure is held for at least SLOT_GRACE (30 min) from that look, however old the reset is;
+* a RESET occasion whose first look could not read usage (`unreadable`) is held for at least SLOT_GRACE (30 min) from that look,
+  however old the reset is; a pause, a signed-out Codex and the other passing words end an old reset at once, as the tag does;
 * a held RESET whose next look is more than SLOT_GRACE overdue was slept through: it is looked at before its span is judged over
-  (`held::span_over`), and where that look fails too it has SLOT_GRACE again - at most LATE_LOOKS (8) times for one reset, so a PC that
+  (`held::span_over`), and where that read fails too it has SLOT_GRACE again - at most LATE_LOOKS (8) times for one reset, so a PC that
   sleeps every day, or a poll of an hour, still ends it. A time picked keeps its own 30 minutes. `before`'s `once` and the two steady
   reads are untouched: never a second start in one window, never one for a window already running.

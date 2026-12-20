@@ -89,10 +89,26 @@ fn case(home: &std::path::Path, left: Option<i64>, reads: &[String], steps: &str
 
 /// (how many requests began, the log's lines) of one case.
 fn run(name: &str, left: Option<i64>, reads: &[String], steps: &str) -> (usize, Vec<String>) {
+    run_with(name, left, reads, steps, &[true])
+}
+
+/// The same, `permitted` what core's guard answers at each look (the last one from then on).
+fn run_with(
+    name: &str,
+    left: Option<i64>,
+    reads: &[String],
+    steps: &str,
+    permitted: &[bool],
+) -> (usize, Vec<String>) {
     let home = std::env::temp_dir().join(format!("car-v0627-left-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).expect("a scratch home");
-    let found = anchor_ops::answer("an", &case(&home, left, reads, steps))
+    let mut case = case(&home, left, reads, steps);
+    case.insert(
+        "permitted".into(),
+        Value::Array(permitted.iter().map(|each| Value::Bool(*each)).collect()),
+    );
+    let found = anchor_ops::answer("an", &case)
         .expect("an is an op")
         .expect("the case ran");
     let _ = std::fs::remove_dir_all(&home);
@@ -251,6 +267,14 @@ fn a_failure_held_when_the_pc_sleeps_past_its_span_is_looked_at_after_the_wake()
             "{name}: {lines:?}"
         );
     }
+}
+
+/// A pause is a person's word, not a start's bad moment: an old reset seen under it still ends at that look.
+#[test]
+fn a_recovery_paused_at_the_first_look_still_ends_an_old_reset() {
+    let steps = format!("{FIRST}, {}", start_at(NOW + 301));
+    let (began, lines) = run_with("paused", None, &starting(NOW + 301), &steps, &[false, true]);
+    assert_eq!((began, said(&lines, "trying again")), (0, 0), "{lines:?}");
 }
 
 /// The same sleep through a weekly wait and its five hours.
