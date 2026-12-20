@@ -698,9 +698,9 @@ class SetupStartTests(unittest.TestCase):
 
     Until v0.6.16 it was a console program, and Install.cmd shared the console Windows gave it. Since then it is a
     Windows program: double-clicked it is the installer window (build/setup/SetupWindow.cs), and no console window
-    opens at all - a console program gets one from Windows before its first line runs. The one program Setup.cs
-    starts is still the archive's Install.cmd, through cmd.exe, and it gets no window either: CREATE_NO_WINDOW, its
-    output read through pipes. The window starts one program more once it has finished, the Dashboard, which is a
+    opens at all - a console program gets one from Windows before its first line runs. Setup.cs starts the archive's
+    Install.cmd, through cmd.exe, and before it the archive's setup program with the switch that only asks
+    (v0.6.28-beta.2), and neither gets a window: CREATE_NO_WINDOW, their output read through pipes. The window starts one program more once it has finished, the Dashboard, which is a
     Windows program too."""
 
     def setUp(self):
@@ -713,10 +713,13 @@ class SetupStartTests(unittest.TestCase):
         self.assertNotIn('"/target:exe"', self.builder)
 
     def test_its_one_start_has_no_window(self):
-        self.assertEqual(len(re.findall(r"\bProcess\.Start\(", self.source)), 1)
-        self.assertEqual(len(re.findall(r"new ProcessStartInfo\(", self.source)), 1)
-        self.assertIn("start.UseShellExecute = false;", self.source)
-        self.assertIn("start.CreateNoWindow = true;", self.source)
+        starts = self.source.split("new ProcessStartInfo(")[1:]
+        self.assertEqual(len(starts), 2)
+        self.assertEqual(len(re.findall(r"\bProcess\.Start\(", self.source)), 2)
+        for start in starts:
+            before = start[:start.index("Process.Start(start)")]
+            self.assertIn("start.UseShellExecute = false;", before)
+            self.assertIn("start.CreateNoWindow = true;", before)
         for other in ("CREATE_NEW_CONSOLE", "DETACHED_PROCESS", "WindowStyle", "AllocConsole", "CreateProcess",
                       "WinExec"):
             with self.subTest(other):
