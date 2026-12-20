@@ -1,11 +1,10 @@
 //! `codex/pairing.py`: binding the configured Codex to exactly one Windows Store package, and the inventory it reads.
 //!
-//! Every rule is the reference's, over the same rows: the dicts `processes_named` lists, read as Python reads a dict
+//! The inventory uses the reference's rows: the dicts `processes_named` lists, read as Python reads a dict
 //! (a row that is no dict, a path that is no text, a time that is no int each answer as the reference answers them,
 //! the exception it would raise included). The outside world - the process list, who holds a file, a process's
 //! identity, a file's signer, the environment, this process's id and the clock - is asked of a [`System`].
 
-use std::cmp::Ordering;
 use std::os::windows::fs::MetadataExt;
 use std::sync::Mutex;
 
@@ -19,7 +18,10 @@ use crate::errors::{Error, Result};
 use crate::refold::{self, points};
 use crate::system::{PolicyOs, System, object};
 
+mod desktop;
 mod reported;
+pub use desktop::desktop_pair;
+pub(crate) use desktop::paths_for_home;
 pub use reported::reported_apps;
 
 /// The two program files the inventory lists: the Codex app's (ChatGPT.exe) and every Codex engine's (codex.exe).
@@ -657,14 +659,15 @@ pub fn under_app(system: &dyn System, rows: &[Value], row: &Value, main: &Value)
             return Ok(false);
         }
         seen.push(at.clone());
-        let up = find(&listed, &at).copied().flatten();
+        let entry = find(&listed, &at);
         if pyval::eq(&at, main) {
-            return Ok(match up {
-                None => true,
-                Some(up) => started(up, child, true),
+            return Ok(match entry {
+                None => true,        // Caller supplied a main id outside the list.
+                Some(None) => false, // Duplicate pid in the list.
+                Some(Some(up)) => started(up, child, true),
             });
         }
-        let Some(up) = up else {
+        let Some(Some(up)) = entry.copied() else {
             return Ok(false);
         };
         if matches!(main, Value::Null) || !app_process(system, up) || !started(up, child, false) {
@@ -677,17 +680,7 @@ pub fn under_app(system: &dyn System, rows: &[Value], row: &Value, main: &Value)
 
 /// `server_engines(rows)`: the image path of every codex.exe the one Windows Store app main runs.
 pub fn server_engines(system: &dyn System, rows: &[Value]) -> Result<Vec<String>> {
-    let main = app_main(system, rows)?;
-    let pid = index(main, "pid")?;
-    let mut found = Vec::new();
-    for row in rows {
-        if engine_row(system, row) && under_app(system, rows, row, pid)? {
-            found.push(path_text(row).unwrap_or_default());
-        }
-    }
-    found.sort();
-    found.dedup();
-    Ok(found)
+    paths_for_home(system, rows, None)
 }
 
 /// `app_engines()`: `server_engines` of the processes running now.
@@ -780,7 +773,16 @@ pub fn engines_instead(
     rows: &[Value],
     codex_exe: &str,
 ) -> Result<Vec<String>> {
-    let served = match server_engines(system, rows) {
+    engines_instead_for_home(system, rows, codex_exe, None)
+}
+
+pub(crate) fn engines_instead_for_home(
+    system: &dyn System,
+    rows: &[Value],
+    codex_exe: &str,
+    home: Option<&str>,
+) -> Result<Vec<String>> {
+    let served = match paths_for_home(system, rows, home) {
         Ok(served) => served,
         Err(Error::Adapter(_) | Error::Python("KeyError" | "TypeError")) => return Ok(Vec::new()),
         Err(other) => return Err(other),
@@ -934,106 +936,6 @@ pub fn session_kind(
         _ => false,
     };
     Ok(same_path && pyval::eq(index(&held, "created")?, field(user, "created")))
-}
-
-/// `desktop_pair(rows, codex_exe, codex_home, require_holder, seen)`: bind the configured official engine to exactly
-/// one Windows Store app main. `seen` is told whether the paired server was among the holders (`server_holds`).
-pub fn desktop_pair(
-    system: &dyn System,
-    rows: &[Value],
-    codex_exe: &str,
-    codex_home: Option<&str>,
-    require_holder: bool,
-    seen: Option<&mut Map>,
-) -> Result<Value> {
-    let ambiguous = || Error::Adapter("desktop_server_missing_or_ambiguous");
-    let main = app_main(system, rows)?;
-    let main_pid = index(main, "pid")?;
-    let mut engines = Vec::new();
-    for row in rows {
-        if engine_row(system, row) && under_app(system, rows, row, main_pid)? {
-            engines.push(row);
-        }
-    }
-    let wanted = lower(codex_exe);
-    let is_ours = |row: &Value| lower(&path_text(row).unwrap_or_default()) == wanted;
-    let mut servers: Vec<&Value> = engines.iter().copied().filter(|row| is_ours(row)).collect();
-    let others: Vec<&Value> = engines
-        .iter()
-        .copied()
-        .filter(|row| !is_ours(row))
-        .collect();
-    let holders;
-    let mut holder: Option<&Value> = None;
-    if servers.len() > 1 || (require_holder && !servers.is_empty()) {
-        holders = database_holders(system, codex_home)?;
-        let found = held(&servers, &holders);
-        if found.len() != 1 || !held(&others, &holders).is_empty() {
-            return Err(ambiguous());
-        }
-        servers = vec![found[0].0];
-        holder = Some(found[0].1);
-    } else if servers.len() == 1 && codex_home.is_some() {
-        holders = database_holders(system, codex_home)?;
-        let found = held(&servers, &holders);
-        let mut codex_pids: Vec<&Value> = Vec::new();
-        for row in rows.iter().filter(|row| engine_row(system, row)) {
-            let pid = field(row, "pid");
-            pyval::hashable(pid).map_err(Error::Python)?;
-            codex_pids.push(pid);
-        }
-        if !held(&others, &holders).is_empty() {
-            return Err(ambiguous());
-        }
-        if found.is_empty() {
-            for each in &holders {
-                let pid = field(each, "pid");
-                pyval::hashable(pid).map_err(Error::Python)?;
-                if codex_pids.iter().any(|known| pyval::eq(known, pid)) {
-                    return Err(ambiguous());
-                }
-            }
-        }
-        holder = found.first().map(|(_, holder)| *holder);
-    }
-    if servers.len() != 1 {
-        return Err(ambiguous());
-    }
-    let app = system.process_identity(main_pid)?;
-    let server = system.process_identity(index(servers[0], "pid")?)?;
-    let main_path = match index(main, "path")? {
-        Value::Str(text) => refold::lower_points(&text.code_points().collect::<Vec<u32>>()),
-        _ => return Err(Error::Python("AttributeError")),
-    };
-    let text_of = |value: &Value| match value {
-        Value::Str(text) => Some(text.code_points().collect::<Vec<u32>>()),
-        _ => None,
-    };
-    if text_of(index(&app, "path")?) != Some(main_path)
-        || text_of(index(&server, "path")?) != Some(wanted.clone())
-    {
-        return Err(Error::Adapter("process_identity_changed"));
-    }
-    let server_created = index(&server, "created")?;
-    if let Some(holder) = holder
-        && !pyval::eq(field(holder, "created"), server_created)
-    {
-        return Err(Error::Adapter("process_identity_changed"));
-    }
-    if pyval::order(server_created, index(&app, "created")?).map_err(Error::Python)?
-        == Some(Ordering::Less)
-    {
-        return Err(Error::Adapter("process_parent_identity_invalid"));
-    }
-    if let Some(seen) = seen {
-        seen.insert(Str::from("server_holds"), Value::Bool(holder.is_some()));
-    }
-    let mut paired = match app {
-        Value::Object(map) => map,
-        _ => Map::new(),
-    };
-    paired.insert(Str::from("server"), server);
-    Ok(Value::Object(paired))
 }
 
 /// A row as the inventory lists it (for tests and the harness).

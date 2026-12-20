@@ -184,7 +184,7 @@ pub fn backend(
             };
             // Decision 16: the app is asked which engine it runs whenever it runs, as the watcher asks it.
             let (exe, _asked) = car_codex::compat::probes::discover_asking_app(
-                world.system.as_ref(),
+                (world.system.as_ref(), &where_),
                 pinned.as_deref(),
                 &compatible,
                 false,
