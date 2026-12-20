@@ -24930,6 +24930,10 @@ the update and the installation, standards unchanged").
   `test_the_fixture_scripts_are_the_references`) and the new code on the same inputs, every property and every answer code equal. Bytes: the
   same length, and equal but for times Windows copies in from the target and its folders, which differ between two runs
   of the old script as well. `platform_registry_diffs.Shortcuts` compares what the shell is asked (values, limit) instead of a command line.
+* **The stub and the shell.** car-core-stub puts an empty hive on HKEY_LOCAL_MACHINE (`private_for_this_process`), where the shell reads its
+  known folders the first time it meets one: a link into the profile then loads with no target (code 4), and `uninstall` left our own
+  Desktop shortcut (test_desktop_shortcut on the Rust core, 2 tests). The old reader was a child with the real key. The stub now lets the
+  shell meet %TEMP% first (corestub.rs `learn_the_shells_folders`). No product entry point replaces that key.
 * **unsafe: 218 -> 217.** One block for all COM work; `desktop_dir`'s three blocks (ask, read, free one string) are one.
 * **For later seats.** `normcase` folds exactly the characters `StringComparison.OrdinalIgnoreCase` does over the whole BMP (checked 2026-12-20), so
   it stands in for it.
