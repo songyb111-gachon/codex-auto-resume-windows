@@ -1,5 +1,5 @@
 {
-  "about": "What our own programs say where Windows would not start one of them, or where one ended without its answer (issue #80, v0.6.28): one text, said by install.ps1 (Get-StartRefusal, Get-NoAnswer, Write-StartRefusal), the bootstrap (its short form), the setup program (car-bin answers.rs) and the Dashboard and the one-file Setup (gui/InstallerFlow.cs StartRefusal). Every one of them is held to this table: tests/test_setup_answers.py and car-bin's own test. The keys of not_started are Windows' errors; none is a start that failed without one.",
+  "about": "What our own programs say where Windows would not start one of them, or where one ended without its answer (issue #80, v0.6.28): one text, said by install.ps1 (Get-StartRefusal, Get-NoAnswer, Write-StartRefusal), the bootstrap (its short form), the setup program (car-bin answers.rs) and the Dashboard and the one-file Setup (gui/InstallerFlow.cs StartRefusal). Every one of them is held to this table: tests/test_setup_answers.py and car-bin's own test. came_with is a file the watcher runs from that the archive does not carry whole (Write-MissingWatcherFile). The keys of not_started are Windows' errors; none is a start that failed without one.",
   "not_started": {
     "225": "A security program on this PC stopped or removed codex-auto-resume.exe (Windows error 225).",
     "226": "A security program on this PC stopped or removed codex-auto-resume.exe (Windows error 226).",
@@ -15,6 +15,7 @@
     "3": "A security program on this PC may have stopped or removed codex-auto-resume.exe: it ended without an answer (exit code 3).",
     "-1073741819": "A security program on this PC may have stopped or removed codex-auto-resume.exe: it ended without an answer (exit code -1073741819)."
   },
+  "came_with": "A security program on this PC may have stopped or removed codex-auto-resume.exe: this installer came with it, and it is missing or not a whole file.",
   "nothing_installed": "       Nothing was installed or changed.",
   "nothing_changed": "       Nothing was changed: the version installed here is as it was and goes on.",
   "more": [

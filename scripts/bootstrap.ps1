@@ -3118,6 +3118,10 @@ if ($null -ne $standing -and $standing -ge 0 -and -not $Force) {
     if ($missing) {
         Fail ('The watcher file app\bin\' + $missing + ' is missing or invalid.')
         Step 'Check your security software history before repairing the installation.'
+        # And in the words of a blocked program (install.ps1's Write-MissingWatcherFile), which name the file for the setup window.
+        Write-StartRefusal -Why ('A security program on this PC may have stopped or removed ' + $missing +
+                                 ': it was installed, and it is missing or not a whole file.') `
+                           -Then 'Nothing was downloaded and nothing was changed. Add -Force to install this version over it.'
         exit 1
     }
     if ($standing -eq 0) {

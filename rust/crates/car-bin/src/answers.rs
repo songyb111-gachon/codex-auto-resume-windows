@@ -65,6 +65,11 @@ impl Answers {
     }
 }
 
+/// What the watcher runs from, beside the core in app\bin: its host, which the sign-in entry starts, and the library it
+/// loads (install.ps1's Get-MissingWatcherFile, #81). The core answers every command without them, so an installation that
+/// lacks one was told only that its watcher could not be seen running.
+const WATCHER_FILES: [&str; 2] = ["CodexAutoResume.exe", "car_core.dll"];
+
 /// The questions, for the archive at `root` and the installation home `home` (install.ps1's own reading of it).
 pub fn ask(root: &Path, home: Option<&Path>) -> Answers {
     let core = root
@@ -77,6 +82,10 @@ pub fn ask(root: &Path, home: Option<&Path>) -> Answers {
         return Answers::Unasked;
     }
     let installed = home.is_some_and(|home| home.join("app").exists());
+    // Before the claim: a home is not made for an archive that cannot watch.
+    if let Some(why) = core.parent().and_then(watcher_file_refusal) {
+        return Answers::Blocked(refusal(&why, installed));
+    }
     claim(root, &core.to_string_lossy(), installed)
 }
 
@@ -175,6 +184,23 @@ pub fn no_answer(program: &str, code: i32) -> String {
     )
 }
 
+/// Why the archive's `bin` cannot give a watcher - a file of its is not there, empty, a folder or a link - or none
+/// (Write-MissingWatcherFile's sentence).
+fn watcher_file_refusal(bin: &Path) -> Option<String> {
+    use std::os::windows::fs::MetadataExt;
+    const REPARSE_POINT: u32 = 0x400;
+    let whole = |name: &&str| {
+        std::fs::symlink_metadata(bin.join(name)).is_ok_and(|found| {
+            found.is_file() && found.len() > 0 && found.file_attributes() & REPARSE_POINT == 0
+        })
+    };
+    let name = WATCHER_FILES.iter().find(|name| !whole(name))?;
+    Some(may_have(
+        name,
+        "this installer came with it, and it is missing or not a whole file.",
+    ))
+}
+
 fn may_have(name: &str, why: &str) -> String {
     format!("A security program on this PC may have stopped or removed {name}: {why}")
 }
@@ -240,6 +266,22 @@ mod tests {
             let code: i32 = code.as_str().expect("a key").parse().expect("a code");
             assert_eq!(no_answer(program, code), text(Some(said)), "{code}");
         }
+        let bin = std::env::temp_dir().join(format!("car-came-with-{}", std::process::id()));
+        std::fs::create_dir_all(&bin).expect("a scratch folder");
+        for name in WATCHER_FILES {
+            let said = text(table.get("came_with")).replace("codex-auto-resume.exe", name);
+            let file = bin.join(name);
+            assert_eq!(watcher_file_refusal(&bin), Some(said.clone()), "not there");
+            std::fs::write(&file, b"").expect("an empty file");
+            assert_eq!(watcher_file_refusal(&bin), Some(said.clone()), "empty");
+            std::fs::remove_file(&file).expect("the file");
+            std::fs::create_dir(&file).expect("a folder of its name");
+            assert_eq!(watcher_file_refusal(&bin), Some(said), "a folder");
+            std::fs::remove_dir(&file).expect("the folder");
+            std::fs::write(&file, b"MZ").expect("the file");
+        }
+        assert_eq!(watcher_file_refusal(&bin), None);
+        let _ = std::fs::remove_dir_all(&bin);
         let Some(Value::Array(more)) = table.get("more") else {
             panic!("more")
         };

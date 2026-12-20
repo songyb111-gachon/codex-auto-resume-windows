@@ -718,7 +718,7 @@ class InstallerShapeTests(unittest.TestCase):
                           # (v0.6.28-beta.2, tests/test_setup_answers.py).
                           "Get-SetupClaim",
                           # A missing host or DLL is a broken payload even if the console can still answer setup.
-                          "Get-MissingWatcherFile"})
+                          "Get-MissingWatcherFile", "Write-MissingWatcherFile"})
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
         # Invoke-Codex and Get-InstalledPluginSource: the uninstall's wait on `codex plugin list --json` has a limit (seat
         # setupsmall, decision 6, tests/test_installer_codex_wait.py).

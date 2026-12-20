@@ -239,7 +239,10 @@ namespace CodexAutoResume
             int at = said.IndexOf(BlockedFileAfter, StringComparison.Ordinal);
             if (at < 0) return null;
             at += BlockedFileAfter.Length;
+            // A program, or the library the watcher's loads (car_core.dll): whichever the sentence names.
             int end = said.IndexOf(".exe", at, StringComparison.OrdinalIgnoreCase);
+            int library = said.IndexOf(".dll", at, StringComparison.OrdinalIgnoreCase);
+            if (end < 0 || (library >= 0 && library < end)) end = library;
             return end <= at ? null : said.Substring(at, end + 4 - at);
         }
 

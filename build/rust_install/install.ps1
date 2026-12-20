@@ -646,6 +646,14 @@ function Write-StartRefusal {
     Write-Host '       "Code signing" in docs/VERIFY.md: https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md#code-signing'
 }
 
+function Write-MissingWatcherFile {
+    # Get-MissingWatcherFile's $Missing in the words of a blocked program, the likeliest reason: the file by its name, which the
+    # setup window's Finish page reads, $From - what was true of it before - and $Then, what that means at this place.
+    param([string]$Missing, [string]$From, [string[]]$Then)
+    Write-StartRefusal -Why ('A security program on this PC may have stopped or removed ' + (Split-Path -Leaf $Missing) + ': ' +
+                             $From + ', and it is missing or not a whole file.') -Then $Then
+}
+
 function Write-EngineRefusal {
     <#
         Invoke-Setup's and Invoke-InstalledEngine's share of the same: the program they ask for did not start. The reason is
@@ -2615,7 +2623,11 @@ if (-not (Test-Path -LiteralPath $PayloadCore -PathType Leaf)) {
     exit 1
 }
 $missing = Get-MissingWatcherFile -App (Join-Path $Payload 'app')
-if ($missing) { Fail ('Incomplete watcher payload at app\' + $missing); exit 1 }
+if ($missing) {
+    Fail ('Incomplete watcher payload at app\' + $missing)
+    Write-MissingWatcherFile -Missing $missing -From 'this installer came with it' -Then $nothingChanged
+    exit 1
+}
 # 'Continue' for this call, as for verify-home above: the exit code decides, never a stderr line (M1).
 # A failure until it answers, and an answer is its own two lines (issue #80, Avast: the program was taken away between the
 # look above and this start, $LASTEXITCODE kept the 0 of the call before, and the run named a root it had never asked about).
@@ -2984,7 +2996,10 @@ try {
         }
         # Keep this inside the existing copy rollback, before marking either tree complete.
         $missing = Get-MissingWatcherFile -App $AppDir
-        if ($missing) { throw ('Incomplete watcher copy at app\' + $missing) }
+        if ($missing) {
+            Write-MissingWatcherFile -Missing $missing -From 'it was copied into place'
+            throw ('Incomplete watcher copy at app\' + $missing)
+        }
         # Every file is in place: the journal now says so, so a run cut short from here on keeps the trees (N9).
         if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan -Copied }
     } catch {
@@ -3219,7 +3234,11 @@ try {
     }
     # A missing host cannot become ready by waiting longer. Use the existing setup failure path.
     $missing = Get-MissingWatcherFile -App $AppDir
-    if ($missing) { Fail ('Watcher file missing or invalid after setup at app\' + $missing); $code = 1 }
+    if ($missing) {
+        Fail ('Watcher file missing or invalid after setup at app\' + $missing)
+        Write-MissingWatcherFile -Missing $missing -From 'it was installed' -Then 'The watcher cannot run without it.'
+        $code = 1
+    }
     $watcherUnconfirmed = $code -eq $SETUP_UNCONFIRMED
     $watcherLeftStopped = $code -eq $SETUP_LEFT_STOPPED
     $watcherStartedAgain = $code -eq $SETUP_STARTED_AGAIN
@@ -3240,7 +3259,10 @@ try {
     }
     if ($code -ne 0 -and -not $watcherUnconfirmed -and -not $watcherLeftStopped) {
         Fail 'Setup did not complete. Nothing was removed; read the message above.'
-        if ($script:StartRefused) {
+        if ($missing) {
+            Write-Host '       Nothing is being watched yet.'
+            Write-Host '       Your settings and pending recoveries were kept. Run this installer again to finish it.'
+        } elseif ($script:StartRefused) {
             Write-Host '       The files of this version were already in place by then, and it was not set up.'
             Write-Host '       Your settings and pending recoveries were kept. Run this installer again to finish it.'
         }
@@ -3302,7 +3324,11 @@ try {
     }
 
     $missing = Get-MissingWatcherFile -App $AppDir
-    if ($missing) { Fail ('Watcher file missing or invalid after the health check at app\' + $missing) }
+    if ($missing) {
+        Fail ('Watcher file missing or invalid after the health check at app\' + $missing)
+        Write-MissingWatcherFile -Missing $missing -From 'it was installed' `
+                                 -Then 'The watcher cannot run without it, so nothing is being watched.'
+    }
     # The Dashboard that closed for this update opens again on the new version, where it was (Open-ClosedDashboard).
     Open-ClosedDashboard -Updated
 

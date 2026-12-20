@@ -63,6 +63,9 @@ impl Scratch {
         }
         std::fs::copy(SETUP, scratch.setup()).expect("the setup program");
         std::fs::copy(CORE, scratch.core()).expect("the core");
+        for name in ["CodexAutoResume.exe", "car_core.dll"] {
+            std::fs::write(bin.join(name), b"MZ").expect("what the watcher runs from");
+        }
         std::fs::write(
             scratch.archive().join("install").join("install.ps1"),
             INSTALLER,
@@ -280,6 +283,29 @@ fn a_core_that_does_not_start_ends_the_run_before_the_installer() {
         said[1],
         "       Nothing was changed: the version installed here is as it was and goes on."
     );
+}
+
+/// An archive without the watcher's host or its library is refused before the home is claimed, and the file is named:
+/// the core would have answered, and the installation never watched.
+#[test]
+fn an_archive_that_cannot_watch_is_refused_before_the_claim() {
+    for name in ["CodexAutoResume.exe", "car_core.dll"] {
+        let scratch = Scratch::new("unwatched", Some(0));
+        std::fs::remove_file(scratch.core().with_file_name(name)).expect("the file");
+        let done = scratch.run(&["-Handover", "update", "-Silent"], &[]);
+        assert_eq!(done.status.code(), Some(1), "{name}");
+        assert_eq!(scratch.handed(), None, "install.ps1 never started");
+        assert!(!scratch.home().exists(), "nothing was claimed");
+        let why = format!(
+            "  [x]  A security program on this PC may have stopped or removed {name}: this installer came with it, and it is missing or not a whole file."
+        );
+        assert!(scratch.log().starts_with(&why), "{}", scratch.log());
+
+        std::fs::create_dir_all(scratch.home().join("app")).expect("an installed version");
+        let said = lines(&scratch.run(&["-Answers"], &[]));
+        assert_eq!(said[0], why);
+        assert!(said[1].contains("is as it was and goes on."), "{said:?}");
+    }
 }
 
 /// One that starts and says nothing is no answer about the folder: the run ends there as well.

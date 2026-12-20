@@ -25087,3 +25087,10 @@ replace the program between the bootstrap's check and the start, as it could bef
 no rights, for the start is never elevated (CreateProcess, with RunAsInvoker). One that writes the bootstrap's output or input can make the
 window start only what is in that folder, or make the bootstrap wait; it cannot make it delete under a running program. Setting the variable
 on somebody else's bootstrap run only chooses a folder's name, and that run then needs an input that answers.
+
+**The two files the watcher runs from (#81, by @qiuyu07215).** Its `Get-MissingWatcherFile` looks for app\bin\CodexAutoResume.exe and
+car_core.dll before the claim, after the copy inside the rollback, after setup and at the last word; the bootstrap's
+`Get-IncompleteWatcherFile` looks before a repair that downloads nothing. Each place now also says it in a blocked program's words
+(`Write-MissingWatcherFile`), which name the file for the setup window's Finish page, a .dll included. The setup program claims the home
+before install.ps1 starts, so it looks first (`answers.rs`, `watcher_file_refusal`), by the same rule and in the same sentence, held by
+tests/data/start_refusals.json.
