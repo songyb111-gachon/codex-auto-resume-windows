@@ -22,7 +22,7 @@ is made of, and each difference is the same allowance the Python audit already m
     each executable is made from (`Core`):
       - a Rust binary: every string literal of the standard workspace's shipped crates (car-bin, car-host, car-legacy
         and the crates their [dependencies] reach; car-harness and every #[cfg(test)] item left out), every file those
-        crates embed (include_str!/include_bytes!: the catalogs, the panel's assets, the shortcut scripts) and the
+        crates embed (include_str!/include_bytes!: the catalogs, the panel's assets) and the
         string literals of the locked third-party crates the standard build compiles (Cargo.lock; libsqlite3-sys says
         "Error code" as the advanced window does). The Rust core declares the protocol's fields, the vocabulary and the
         catalogs' words (client_id, inProgress, five_hour, Sent to Codex, ...) as core's Python and C# always did;

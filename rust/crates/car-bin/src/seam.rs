@@ -309,7 +309,7 @@ impl Outside for SystemOutside {
     }
     fn shortcut_install(&self, opens: &Opens) -> Result<bool, ShortcutFailure> {
         car_platform::shortcut::install(
-            &car_platform::spawn::SystemStarter,
+            &car_platform::shortcut::SystemShell,
             Path::new(&opens.target),
             opens.arguments.as_deref().unwrap_or(""),
             opens.icon.as_deref().map(Path::new),
@@ -323,7 +323,7 @@ impl Outside for SystemOutside {
     }
     fn desktop_install(&self, home: &str, opens: &Opens) -> Result<bool, ShortcutFailure> {
         car_platform::shortcut::install_desktop(
-            &car_platform::spawn::SystemStarter,
+            &car_platform::shortcut::SystemShell,
             Path::new(home),
             Path::new(&opens.target),
             opens.arguments.as_deref().unwrap_or(""),
@@ -335,7 +335,7 @@ impl Outside for SystemOutside {
     }
     fn desktop_uninstall(&self, home: &str) -> Result<bool, ShortcutFailure> {
         car_platform::shortcut::uninstall_desktop(
-            &car_platform::spawn::SystemStarter,
+            &car_platform::shortcut::SystemShell,
             Path::new(home),
         )
         .map_err(shortcut_failure)

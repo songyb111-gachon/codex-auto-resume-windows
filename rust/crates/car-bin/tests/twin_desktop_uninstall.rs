@@ -2,8 +2,8 @@
 //! class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01): EngineTests
 //! `test_uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read` patches `pwsh.run` to answer 1, so the shortcut
 //! cannot be read, and car-core-stub cannot see that patch. Here car-bin's `uninstall --keep-state` runs in process
-//! (tests/twin_machine) and the Desktop removal is car-platform's own `uninstall_desktop` with a PowerShell that ends
-//! with 1 (the patch's answer, nothing started): another installation's shortcut is left as it is, and a shortcut that
+//! (tests/twin_machine) and the Desktop removal is car-platform's own `uninstall_desktop` with a shell that answers
+//! 1 (the patch's answer, nothing read): another installation's shortcut is left as it is, and a shortcut that
 //! cannot be read is a warning the uninstall goes on past (exit 0), never a removal.
 
 mod twin_machine;
@@ -34,7 +34,7 @@ fn uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read() {
     let program = theirs.join("program.exe");
     std::fs::write(&program, b"MZ").unwrap();
     car_platform::shortcut::install_desktop(
-        &car_platform::spawn::SystemStarter,
+        &car_platform::shortcut::SystemShell,
         &theirs,
         &program,
         "",
@@ -59,7 +59,7 @@ fn uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read() {
     );
     assert!(!out.contains("desktop shortcut"), "{out}");
 
-    *outside.desktop_powershell.lock().unwrap() = Some(1);
+    *outside.desktop_shell.lock().unwrap() = Some(1);
     let (code, out, _) = cli(
         &asked,
         &["--home", &text(&home), "uninstall", "--keep-state"],

@@ -285,11 +285,10 @@ fn registry_step(registry: &FakeRegistry, editions: &[String], step: &Json) -> J
 
 // --------------------------------------------------------------------------------------------- the starter
 
-/// A starter that starts nothing: it records what it was asked to run, and writes the shortcut a script would.
+/// A starter that starts nothing: it records what it was asked to run, and ends with `code`.
 struct Recording {
     runs: RefCell<Vec<Json>>,
-    reader_code: i32,
-    maker_code: i32,
+    code: i32,
 }
 
 impl Starter for Recording {
@@ -310,21 +309,53 @@ impl Starter for Recording {
                 )
             })
             .collect();
-        let script = spawn.argv().get(4).cloned().unwrap_or_default();
-        let is_maker = script == shortcut::maker();
         self.runs.borrow_mut().push(json!({
             "argv": spawn.argv(),
             "command_line": spawn.command_line(),
             "args": args,
             "flags": spawn.flags(),
             "timeout": timeout.as_secs_f64(),
-            "maker": is_maker,
+            "maker": false,
         }));
-        if is_maker {
-            if self.maker_code == 0
-                && let Some(lnk) = args.get("CODEX_AUTO_RESUME_ARG_LNK")
-            {
-                let _ = std::fs::write(lnk, b"lnk");
+        Ok(self.code)
+    }
+}
+
+/// A shell that makes and reads no shortcut: it records what it was asked, each value under the name the reference
+/// hands it on by, writes the file the shell would, and answers the code it was given.
+struct StandInShell {
+    runs: RefCell<Vec<Json>>,
+    reader_code: i32,
+    maker_code: i32,
+}
+
+impl shortcut::Shell for StandInShell {
+    fn ask(&self, ask: &shortcut::Ask, limit: Duration) -> Result<i32, shortcut::NoAnswer> {
+        let (maker, values) = match ask {
+            shortcut::Ask::Make(contents) => (
+                true,
+                vec![
+                    ("LNK", &contents.link),
+                    ("TARGET", &contents.target),
+                    ("ARGS", &contents.arguments),
+                    ("WORKDIR", &contents.working_folder),
+                    ("ICON", &contents.icon),
+                    ("AUMID", &contents.aumid),
+                    ("DESC", &contents.description),
+                ],
+            ),
+            shortcut::Ask::Read { link, root } => (false, vec![("LNK", link), ("ROOT", root)]),
+        };
+        let args: BTreeMap<String, &String> = values
+            .into_iter()
+            .map(|(name, value)| (format!("{}{name}", pwsh::PREFIX), value))
+            .collect();
+        self.runs
+            .borrow_mut()
+            .push(json!({"args": args, "timeout": limit.as_secs_f64(), "maker": maker}));
+        if let shortcut::Ask::Make(contents) = ask {
+            if self.maker_code == 0 {
+                let _ = std::fs::write(&contents.link, b"lnk");
             }
             return Ok(self.maker_code);
         }
@@ -345,7 +376,7 @@ fn shortcut_result<T>(
 }
 
 fn shortcut_scenario(request: &Json) -> Json {
-    let starter = Recording {
+    let shell = StandInShell {
         runs: RefCell::new(Vec::new()),
         reader_code: request["reader_code"].as_i64().unwrap_or(0) as i32,
         maker_code: request["maker_code"].as_i64().unwrap_or(0) as i32,
@@ -357,7 +388,7 @@ fn shortcut_scenario(request: &Json) -> Json {
         results.push(match op {
             "install" => shortcut_result(
                 shortcut::install(
-                    &starter,
+                    &shell,
                     Path::new(arg(1)),
                     arg(2),
                     step[3].as_str().map(Path::new),
@@ -368,7 +399,7 @@ fn shortcut_scenario(request: &Json) -> Json {
             ),
             "install_desktop" => shortcut_result(
                 shortcut::install_desktop(
-                    &starter,
+                    &shell,
                     Path::new(arg(1)),
                     Path::new(arg(2)),
                     arg(3),
@@ -379,7 +410,7 @@ fn shortcut_scenario(request: &Json) -> Json {
                 |done| json!(done),
             ),
             "uninstall_desktop" => shortcut_result(
-                shortcut::uninstall_desktop(&starter, Path::new(arg(1))),
+                shortcut::uninstall_desktop(&shell, Path::new(arg(1))),
                 |done| json!(done),
             ),
             "uninstall" => json!(shortcut::uninstall()),
@@ -390,14 +421,13 @@ fn shortcut_scenario(request: &Json) -> Json {
             _ => json!({"error": "unknown step"}),
         });
     }
-    json!({"results": results, "runs": *starter.runs.borrow()})
+    json!({"results": results, "runs": *shell.runs.borrow()})
 }
 
 fn pwsh_scenario(request: &Json) -> Json {
     let starter = Recording {
         runs: RefCell::new(Vec::new()),
-        reader_code: 7,
-        maker_code: 0,
+        code: 7,
     };
     let values: Vec<(String, Option<String>)> = request["values"]
         .as_array()
@@ -573,7 +603,6 @@ fn handle(request: &Json) -> Result<Json, String> {
             text(request, "shell"),
             text(request, "script")
         )),
-        "scripts" => json!({"maker": shortcut::maker(), "reader": shortcut::READER}),
         "constants" => json!({
             "no_window": car_platform::spawn::CREATE_NO_WINDOW,
             "breakaway": car_platform::spawn::CREATE_BREAKAWAY_FROM_JOB,

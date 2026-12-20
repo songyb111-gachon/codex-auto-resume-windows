@@ -1,64 +1,46 @@
 //! The Start Menu shortcut that gives this tool a Windows application identity (`shortcut.py`).
 //!
 //! Windows will not show a toast from an unpackaged application until a Start Menu shortcut carries the same
-//! AppUserModelID the notification is sent under. The shortcut is written through the shell's own COM interfaces,
-//! driven from PowerShell because setting `System.AppUserModel.ID` needs `IPropertyStore`. The two scripts are the
-//! reference's constants, byte for byte (`scripts/shortcut_maker.ps1`, `scripts/shortcut_reader.ps1`, held equal by
-//! `tests/rustdiff/platform_diffs.py`); a value reaches them only as an environment variable (`pwsh`).
+//! AppUserModelID the notification is sent under. The shortcut is written and read through the shell's own COM
+//! interfaces (`IShellLinkW`, `IPropertyStore` for `System.AppUserModel.ID`, `IPersistFile`), here, in this process: the
+//! reference drove the same interfaces from PowerShell, whose `Add-Type` compiled C# in `%TEMP%` at every install (the
+//! maintainer, 2026-12-20). Its two scripts are a test's fixtures now (`tests/shortcut_scripts/`); `tests/shortcut.rs`
+//! makes and reads the same shortcuts with both and holds every property equal.
 //!
 //! The Desktop copy is the person's folder, not a singleton of ours: nothing here writes over or removes one unless
 //! its target is inside this installation.
 
+use std::mem::ManuallyDrop;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::UI::Shell::{FOLDERID_Desktop, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath};
+use windows::Win32::Foundation::E_ABORT;
+use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+use windows::Win32::System::Com::StructuredStorage::{
+    PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
+};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance,
+    CoInitializeEx, CoTaskMemFree, CoUninitialize, IPersistFile, STGM_READ,
+};
+use windows::Win32::System::Variant::VT_LPWSTR;
+use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
+use windows::Win32::UI::Shell::{
+    FOLDERID_Desktop, IShellLinkW, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath, ShellLink,
+};
+use windows::core::{Interface, PCWSTR, PWSTR};
 
 use crate::cmdline::resolved;
-use crate::paths::{from_wide, normcase, pathlib_text};
-use crate::pwsh::{self, RunError};
-use crate::spawn::Starter;
+use crate::paths::{from_wide, normcase, pathlib_text, wide};
+use crate::pwsh::MAX_VALUE;
 use crate::startup::AUMID;
 
 pub const SHORTCUT_NAME: &str = "Codex Auto Resume.lnk";
 pub const TIMEOUT_SECONDS: u64 = 60;
 /// Where the Desktop shortcut goes instead of the person's Desktop: what a smoke run or a test sets.
 pub const DESKTOP_ENV: &str = "CODEX_AUTO_RESUME_DESKTOP";
-
-/// The maker script as the reference has it, with the shell's own interface and class ids (Windows' published
-/// constants, which a tracked file may not spell as one dashed literal: tests/test_repo_hygiene.py) written back in
-/// where the template marks them. PKEY_AppUserModel_ID is the last of them, with property id 5 in the script itself.
-pub fn maker() -> &'static str {
-    static SCRIPT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    SCRIPT.get_or_init(|| {
-        let guid = |parts: [&str; 5]| parts.join("-");
-        include_str!("scripts/shortcut_maker.ps1")
-            .replace(
-                "@@CLSID_SHELL_LINK@@",
-                &guid(["00021401", "0000", "0000", "C000", "000000000046"]),
-            )
-            .replace(
-                "@@IID_SHELL_LINK_W@@",
-                &guid(["000214F9", "0000", "0000", "C000", "000000000046"]),
-            )
-            .replace(
-                "@@IID_PROPERTY_STORE@@",
-                &guid(["886D8EEB", "8CF2", "4446", "8D02", "CDBA1DBDCF99"]),
-            )
-            .replace(
-                "@@IID_PERSIST_FILE@@",
-                &guid(["0000010b", "0000", "0000", "C000", "000000000046"]),
-            )
-            .replace(
-                "@@PKEY_APP_USER_MODEL_ID@@",
-                &guid(["9F4C2855", "9F79", "4B39", "A8D0", "E1D42DE1D5F3"]),
-            )
-    })
-}
-
-/// Reads a shortcut and saves nothing: its target is inside the installation (0) or not (3); 4: it has no target.
-pub const READER: &str = include_str!("scripts/shortcut_reader.ps1");
 
 /// Why a shortcut could not be made or removed: a static reason, never a shell transcript.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,50 +93,209 @@ pub fn exists() -> bool {
     shortcut_path().is_file()
 }
 
-/// What `_write` hands the script: the `values` of the reference, in its order.
-pub fn maker_values(
-    destination: &Path,
-    target: &Path,
-    arguments: &str,
-    icon: Option<&Path>,
-    aumid: Option<&str>,
-    description: &str,
-) -> Vec<(&'static str, String)> {
-    let target_resolved = resolved(&target.to_string_lossy());
-    let workdir = Path::new(&target_resolved)
-        .parent()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    vec![
-        ("LNK", pathlib_text(&destination.to_string_lossy())),
-        ("TARGET", target_resolved),
-        ("ARGS", arguments.to_string()),
-        ("WORKDIR", workdir),
-        (
-            "ICON",
-            icon.map(|path| resolved(&path.to_string_lossy()))
-                .unwrap_or_default(),
-        ),
-        ("AUMID", aumid.unwrap_or(AUMID).to_string()),
-        ("DESC", description.to_string()),
-    ]
+/// What one shortcut file holds: the `values` of the reference's `_write`, each as it is written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Contents {
+    pub link: String,
+    pub target: String,
+    pub arguments: String,
+    pub working_folder: String,
+    pub icon: String,
+    pub aumid: String,
+    pub description: String,
 }
 
-fn run_script(
-    starter: &dyn Starter,
-    script: &str,
-    values: &[(&'static str, String)],
-) -> Result<i32, RunError> {
-    let borrowed: Vec<(&str, Option<&str>)> = values
-        .iter()
-        .map(|(name, value)| (*name, Some(value.as_str())))
-        .collect();
-    pwsh::run(
-        starter,
-        script,
-        &borrowed,
-        Duration::from_secs(TIMEOUT_SECONDS),
-    )
+impl Contents {
+    pub fn of(destination: &Path, shortcut: &Shortcut) -> Contents {
+        let target = resolved(&shortcut.target.to_string_lossy());
+        Contents {
+            link: pathlib_text(&destination.to_string_lossy()),
+            working_folder: Path::new(&target)
+                .parent()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            target,
+            arguments: shortcut.arguments.to_string(),
+            icon: shortcut
+                .icon
+                .map(|path| resolved(&path.to_string_lossy()))
+                .unwrap_or_default(),
+            aumid: shortcut.aumid.unwrap_or(AUMID).to_string(),
+            description: shortcut.description.to_string(),
+        }
+    }
+}
+
+/// What the shell is asked. The answer is a number, as the reference's scripts ended with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ask {
+    /// Write this shortcut: 0 written, 1 refused by the shell.
+    Make(Contents),
+    /// Read `link` and save nothing: its target is inside `root` (0) or not (3); 4: it has no target, or the file is
+    /// no shortcut the shell can load; 1: it cannot be told.
+    Read { link: String, root: String },
+}
+
+/// No answer came: a value the shell is never handed, or a shell that did not answer in time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoAnswer;
+
+/// Who answers an [`Ask`]: the shell ([`SystemShell`]), or a test's stand-in.
+pub trait Shell {
+    fn ask(&self, ask: &Ask, limit: Duration) -> Result<i32, NoAnswer>;
+}
+
+/// Windows' own shell.
+pub struct SystemShell;
+
+impl Shell for SystemShell {
+    fn ask(&self, ask: &Ask, limit: Duration) -> Result<i32, NoAnswer> {
+        let values: Vec<&String> = match ask {
+            Ask::Make(contents) => vec![
+                &contents.link,
+                &contents.target,
+                &contents.arguments,
+                &contents.working_folder,
+                &contents.icon,
+                &contents.aumid,
+                &contents.description,
+            ],
+            Ask::Read { link, root } => vec![link, root],
+        };
+        // The reference's bounds (`pwsh.environment`): a NUL would cut a value short, one this long is a bug.
+        if values
+            .iter()
+            .any(|value| value.contains('\0') || value.chars().count() > MAX_VALUE)
+        {
+            return Err(NoAnswer);
+        }
+        let ask = ask.clone();
+        within(limit, move |abandoned| answer(&ask, abandoned))
+    }
+}
+
+/// `work` on a thread of its own, and its answer if it comes within `limit`. The thread is the work's alone, so what it
+/// does to its COM apartment reaches no caller, and a panic in it ends it without an answer. A thread cannot be stopped
+/// as the reference's child process was: one that is late is left behind and told so (`abandoned`), and it ends
+/// with the process at the latest.
+pub fn within(
+    limit: Duration,
+    work: impl FnOnce(&AtomicBool) -> i32 + Send + 'static,
+) -> Result<i32, NoAnswer> {
+    let abandoned = Arc::new(AtomicBool::new(false));
+    let told = abandoned.clone();
+    let (send, receive) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("shortcut".to_owned())
+        .spawn(move || {
+            let _ = send.send(work(&told));
+        })
+        .map_err(|_| NoAnswer)?;
+    receive.recv_timeout(limit).map_err(|_| {
+        abandoned.store(true, Ordering::SeqCst);
+        NoAnswer
+    })
+}
+
+/// The number the reference's script would have ended with.
+fn answer(ask: &Ask, abandoned: &AtomicBool) -> i32 {
+    match (ask, through_the_shell(ask, abandoned)) {
+        (_, Err(_)) => 1,
+        // WScript.Shell, which the reference read with, opens no other name.
+        (Ask::Read { link, .. }, _) if !normcase(link).ends_with(".lnk") => 1,
+        (Ask::Make(_), Ok(_)) => 0,
+        (Ask::Read { .. }, Ok(target)) if target.is_empty() => 4,
+        (Ask::Read { root, .. }, Ok(target)) => match (full_path(root), full_path(&target)) {
+            (Some(root), Some(target)) => {
+                let root = format!("{}\\", root.trim_end_matches('\\'));
+                if normcase(&target).starts_with(&normcase(&root)) {
+                    0
+                } else {
+                    3
+                }
+            }
+            _ => 1,
+        },
+    }
+}
+
+/// `[IO.Path]::GetFullPath`, None where it throws: an empty path, a character no path has, a colon that is not the
+/// drive's.
+fn full_path(text: &str) -> Option<String> {
+    let verbatim = text.starts_with("\\\\?\\");
+    let refused = |(index, character): (usize, char)| match character {
+        '"' | '<' | '>' | '|' | '*' => true,
+        '?' => !verbatim,
+        ':' => !verbatim && index != 1,
+        other => other < ' ',
+    };
+    if text.trim().is_empty() || text.char_indices().any(refused) {
+        return None;
+    }
+    let full = std::path::absolute(text).ok()?;
+    Some(full.to_string_lossy().into_owned())
+}
+
+/// The shell's work, on the calling thread: a single-threaded apartment up for it and down again after, as the
+/// reference's `powershell.exe` ran it. Making answers an empty text; reading answers the target, empty where the file
+/// is no shortcut the shell loads or names no file.
+fn through_the_shell(ask: &Ask, abandoned: &AtomicBool) -> windows::core::Result<String> {
+    let mut target = [0u16; 260];
+    // SAFETY: the apartment is this thread's own (`within`), closed once and only where it opened, after the closure has
+    // released every interface it made; each text handed over is a NUL-terminated vector that outlives its call; the
+    // buffer is this frame's, its length passed with it; the property's value borrows `aumid`, which outlives both calls
+    // that read it, and `ManuallyDrop` keeps PropVariantClear from freeing a vector COM never allocated.
+    unsafe {
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
+        let done = (|| {
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            let file: IPersistFile = link.cast()?;
+            let contents = match ask {
+                Ask::Read { link: from, .. } => {
+                    // A file that does not load leaves an empty shortcut: no target, as WScript.Shell reads it.
+                    if file.Load(PCWSTR(wide(from).as_ptr()), STGM_READ).is_ok() {
+                        let _ = link.GetPath(&mut target, std::ptr::null_mut(), 0);
+                    }
+                    return Ok(());
+                }
+                Ask::Make(contents) => contents,
+            };
+            link.SetPath(PCWSTR(wide(&contents.target).as_ptr()))?;
+            if !contents.arguments.is_empty() {
+                link.SetArguments(PCWSTR(wide(&contents.arguments).as_ptr()))?;
+            }
+            if !contents.working_folder.is_empty() {
+                link.SetWorkingDirectory(PCWSTR(wide(&contents.working_folder).as_ptr()))?;
+            }
+            if !contents.icon.is_empty() {
+                link.SetIconLocation(PCWSTR(wide(&contents.icon).as_ptr()), 0)?;
+            }
+            link.SetDescription(PCWSTR(wide(&contents.description).as_ptr()))?;
+            let mut aumid = wide(&contents.aumid);
+            let value = ManuallyDrop::new(PROPVARIANT {
+                Anonymous: PROPVARIANT_0 {
+                    Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
+                        vt: VT_LPWSTR,
+                        Anonymous: PROPVARIANT_0_0_0 {
+                            pwszVal: PWSTR(aumid.as_mut_ptr()),
+                        },
+                        ..Default::default()
+                    }),
+                },
+            });
+            let store: IPropertyStore = link.cast()?;
+            store.SetValue(&PKEY_AppUserModel_ID, &*value)?;
+            store.Commit()?;
+            if abandoned.load(Ordering::SeqCst) {
+                // The caller has already said that it failed: nothing is written behind its back.
+                return Err(windows::core::Error::from_hresult(E_ABORT));
+            }
+            file.Save(PCWSTR(wide(&contents.link).as_ptr()), true)
+        })();
+        CoUninitialize();
+        done?;
+    }
+    Ok(from_wide(&target))
 }
 
 /// What a shortcut opens and how it is described: the arguments of `install` that travel together.
@@ -167,21 +308,14 @@ pub struct Shortcut<'a> {
 }
 
 fn write(
-    starter: &dyn Starter,
+    shell: &dyn Shell,
     destination: &Path,
     shortcut: &Shortcut,
     cannot_create: &'static str,
     not_written: &'static str,
 ) -> Result<bool, ShortcutError> {
-    let values = maker_values(
-        destination,
-        shortcut.target,
-        shortcut.arguments,
-        shortcut.icon,
-        shortcut.aumid,
-        shortcut.description,
-    );
-    match run_script(starter, maker(), &values) {
+    let ask = Ask::Make(Contents::of(destination, shortcut));
+    match shell.ask(&ask, Duration::from_secs(TIMEOUT_SECONDS)) {
         Ok(0) if destination.is_file() => Ok(true),
         Ok(_) => Err(failed(not_written)),
         Err(_) => Err(failed(cannot_create)),
@@ -190,25 +324,20 @@ fn write(
 
 /// Create or replace our Start Menu shortcut. True when written.
 pub fn install(
-    starter: &dyn Starter,
+    shell: &dyn Shell,
     target: &Path,
     arguments: &str,
     icon: Option<&Path>,
     aumid: Option<&str>,
     description: &str,
 ) -> Result<bool, ShortcutError> {
-    if pwsh::executable().is_none() {
-        return Err(failed(
-            "PowerShell is unavailable; cannot create the Start Menu entry",
-        ));
-    }
     let destination = shortcut_path();
     if let Some(parent) = destination.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|_| failed("Cannot create the Start Menu folder"))?;
     }
     write(
-        starter,
+        shell,
         &destination,
         &Shortcut {
             target,
@@ -240,16 +369,15 @@ pub fn desktop_dir() -> Option<PathBuf> {
     {
         return Some(PathBuf::from(pathlib_text(&given)));
     }
-    // SAFETY: the folder id is a constant; the string Windows returns is ours to free with CoTaskMemFree.
-    let path =
-        unsafe { SHGetKnownFolderPath(&FOLDERID_Desktop, KNOWN_FOLDER_FLAG(0), None) }.ok()?;
-    // SAFETY: a NUL-terminated string from the call above.
+    // SAFETY: the folder id is a constant; the call answers a NUL-terminated string that is ours, read up to its NUL and
+    // then freed once with CoTaskMemFree.
     let text = unsafe {
+        let path = SHGetKnownFolderPath(&FOLDERID_Desktop, KNOWN_FOLDER_FLAG(0), None).ok()?;
         let length = (0..).take_while(|&offset| *path.0.add(offset) != 0).count();
-        from_wide(std::slice::from_raw_parts(path.0, length))
+        let text = from_wide(std::slice::from_raw_parts(path.0, length));
+        CoTaskMemFree(Some(path.0 as *const _));
+        text
     };
-    // SAFETY: allocated by the shell for us.
-    unsafe { CoTaskMemFree(Some(path.0 as *const _)) };
     (!text.is_empty()).then(|| PathBuf::from(pathlib_text(&text)))
 }
 
@@ -263,18 +391,18 @@ fn present(link: &Path) -> bool {
 
 /// Whether the shortcut `link` opens something inside the installation at `home`, asked of the shell, which reads it
 /// and saves nothing. Errors where it cannot be told, which is never an answer of yes.
-pub fn inside(starter: &dyn Starter, link: &Path, home: &Path) -> Result<bool, ShortcutError> {
+pub fn inside(shell: &dyn Shell, link: &Path, home: &Path) -> Result<bool, ShortcutError> {
     let is_link = std::fs::symlink_metadata(link)
         .map(|m| m.file_type().is_symlink())
         .unwrap_or(false);
     if !link.is_file() || is_link {
         return Ok(false);
     }
-    let values = vec![
-        ("LNK", pathlib_text(&link.to_string_lossy())),
-        ("ROOT", resolved(&home.to_string_lossy())),
-    ];
-    match run_script(starter, READER, &values) {
+    let ask = Ask::Read {
+        link: pathlib_text(&link.to_string_lossy()),
+        root: resolved(&home.to_string_lossy()),
+    };
+    match shell.ask(&ask, Duration::from_secs(TIMEOUT_SECONDS)) {
         Ok(code @ (0 | 3 | 4)) => Ok(code == 0),
         _ => Err(failed("The shortcut on the Desktop could not be read")),
     }
@@ -306,7 +434,7 @@ fn is_ancestor(root: &str, target: &str) -> bool {
 /// Create or replace this installation's shortcut on the Desktop. Refused where another shortcut has the name
 /// (`DesktopTaken`) or where it cannot be written; what it opens must be inside the installation.
 pub fn install_desktop(
-    starter: &dyn Starter,
+    shell: &dyn Shell,
     home: &Path,
     target: &Path,
     arguments: &str,
@@ -321,19 +449,14 @@ pub fn install_desktop(
         ));
     }
     let link = desktop_path().ok_or_else(|| failed("Windows did not say where the Desktop is"))?;
-    if present(&link) && !inside(starter, &link, Path::new(&root))? {
+    if present(&link) && !inside(shell, &link, Path::new(&root))? {
         return Err(ShortcutError::DesktopTaken);
-    }
-    if pwsh::executable().is_none() {
-        return Err(failed(
-            "PowerShell is unavailable; cannot create the Desktop shortcut",
-        ));
     }
     if !link.parent().is_some_and(Path::is_dir) {
         return Err(failed("The Desktop folder is not there"));
     }
     write(
-        starter,
+        shell,
         &link,
         &Shortcut {
             target,
@@ -348,11 +471,11 @@ pub fn install_desktop(
 }
 
 /// Remove the shortcut on the Desktop if it is this installation's, and nothing else. Idempotent.
-pub fn uninstall_desktop(starter: &dyn Starter, home: &Path) -> Result<bool, ShortcutError> {
+pub fn uninstall_desktop(shell: &dyn Shell, home: &Path) -> Result<bool, ShortcutError> {
     let Some(link) = desktop_path() else {
         return Ok(false);
     };
-    if !present(&link) || !inside(starter, &link, home)? {
+    if !present(&link) || !inside(shell, &link, home)? {
         return Ok(false);
     }
     std::fs::remove_file(&link).map_err(|_| failed("The Desktop shortcut could not be removed"))?;

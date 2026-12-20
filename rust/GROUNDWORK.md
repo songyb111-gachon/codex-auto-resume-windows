@@ -24907,3 +24907,29 @@ limit reset at 15:08 and no window started.
   new length), then the fix.
 * **Tests.** car-adv `tests/anchor_left_look.rs` (4); `tests/rustdiff/diffs_advtime_anchor_left.py` (two cases EQUAL, two under the
   intended entry `anchor-left-look`).
+
+## Seat nolnk: shortcuts made and read without PowerShell (branch `car-v0628-nops`, from `6fd7d4990`, 2026-12-20)
+
+Stage 3 of plans/v0628-nops/DESIGN.md (table row 13), for v0.6.28-beta.2. The maintainer, 2026-12-20 (DECISIONS.md "PowerShell out of
+the update and the installation, standards unchanged").
+
+* **What changed.** car-platform `shortcut.rs` writes and reads the .lnk itself: `IShellLinkW`, `IPropertyStore` (the identity, VT_LPWSTR)
+  and `IPersistFile`. The two scripts, their template code and `run_script` are gone from `src/`, and with them the C# that
+  `Add-Type` compiled in `%TEMP%` for each shortcut (install.ps1's own `HostApp` still compiles; that is another stage's). Toasts and the WMI starts keep `pwsh`. Four more features of the `windows` crate, no new crate.
+* **The seam.** `shortcut::Shell::ask(&Ask, limit) -> Result<i32, NoAnswer>`: `Ask::Make(Contents)` or `Ask::Read { link, root }`, answered by the
+  numbers the scripts ended with (0/1; 0, 3, 4, 1). `SystemShell` is Windows'; a test hands in its own (probe.rs `StandInShell`,
+  twin_machine `EndsWith`). `install`, `install_desktop`, `uninstall_desktop` and `inside` take it where they took a `Starter`.
+* **Time limit and apartment.** Every ask runs on a thread of its own in a single-threaded apartment (`within`), 60 s as before. A thread cannot
+  be killed as the child was: a late one is told (`abandoned`) and does not save; one already inside `Save` may still finish.
+* **Kept from the reference, found by asking it.** A name that does not end in .lnk is 1; a file that does not load, is held, or may
+  not be read is 4; a root .NET's GetFullPath refuses (empty, `"<>|*?`, a control character, a second colon) is 1; a target past 260 characters, or
+  one whose folder is called like `%TEMP%`, is refused (1); a link whose own path is past 260 answers 0 and leaves no file, so the
+  caller says it could not be written. With a very long description or icon path Windows drops the identity on reading, for both.
+* **Gone with PowerShell.** "PowerShell is unavailable; cannot create ..." (two reasons): the condition cannot arise.
+* **Proof.** car-platform `tests/shortcut.rs`: the old scripts (`tests/shortcut_scripts/`, held to the tag's by platform_registry_diffs
+  `test_the_fixture_scripts_are_the_references`) and the new code on the same inputs, every property and every answer code equal. Bytes: the
+  same length, and equal but for times Windows copies in from the target and its folders, which differ between two runs
+  of the old script as well. `platform_registry_diffs.Shortcuts` compares what the shell is asked (values, limit) instead of a command line.
+* **unsafe: 218 -> 217.** One block for all COM work; `desktop_dir`'s three blocks (ask, read, free one string) are one.
+* **For later seats.** `normcase` folds exactly the characters `StringComparison.OrdinalIgnoreCase` does over the whole BMP (checked 2026-12-20), so
+  it stands in for it.

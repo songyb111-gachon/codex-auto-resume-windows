@@ -307,7 +307,7 @@
       ],
       "sha256": "73244113f8b7b3c5a51e4aa1618b77dc6b2658c27ea627b23b1a4c1291048ee0",
       "keeps": "the box's behaviour is the tag's; the stand-in is the core at app\bin and the words it is given are `desktop-shortcut make|remove` (S6.2a, 23aacba3b); on the Rust core EngineTests' check of an uninstall past a shortcut it cannot read (pwsh.run patched to answer 1) is skipped (W-d), the check before it running on both",
-      "twin": "rust/crates/car-bin/tests/twin_desktop_uninstall.rs: car-bin's uninstall --keep-state in process, the Desktop removal car-platform's own with a PowerShell that ends with 1: another installation's shortcut is left as it is, and one that cannot be read is a warning the uninstall goes on past (exit 0)",
+      "twin": "rust/crates/car-bin/tests/twin_desktop_uninstall.rs: car-bin's uninstall --keep-state in process, the Desktop removal car-platform's own with a shell that answers 1: another installation's shortcut is left as it is, and one that cannot be read is a warning the uninstall goes on past (exit 0)",
       "also": [
         "maintainerword"
       ]
