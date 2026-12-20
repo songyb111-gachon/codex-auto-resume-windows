@@ -408,7 +408,7 @@ pub fn official<'a>(
 /// for it) ask no more than v0.6.26 did, and an answer that fails leaves the build in bin, as before. Also whether
 /// discovery asked the app, for the line the watcher and the doctor log.
 pub fn discover_asking_app(
-    system: &dyn System,
+    (system, codex_home): (&dyn System, &str),
     explicit: Option<&str>,
     compatible: car_config::codex::Compatible,
     seen: bool,
@@ -421,14 +421,18 @@ pub fn discover_asking_app(
 ) {
     let named = explicit.is_some_and(|each| !each.is_empty())
         || env(car_config::paths::ENV_CODEX_EXE).is_some_and(|each| !each.is_empty());
-    let answer = (!named).then(|| pairing::app_engines(system).ok());
+    let app_engines = || {
+        let rows = pairing::inventory(system).ok()?;
+        pairing::paths_for_home(system, &rows, Some(codex_home)).ok()
+    };
+    let answer = (!named).then(app_engines);
     let ask_app = seen || answer.as_ref().is_some_and(Option::is_some);
     let asked = std::cell::Cell::new(false);
     let running = || {
         asked.set(true);
         match &answer {
             Some(once) => once.clone(),
-            None => pairing::app_engines(system).ok(),
+            None => app_engines(),
         }
     };
     let chosen = car_config::codex::discover_codex_exe(
@@ -469,7 +473,7 @@ pub fn discover(
     };
     let env = |name: &str| system.env(name);
     let (chosen, _asked) = discover_asking_app(
-        system.as_ref(),
+        (system.as_ref(), codex_home),
         explicit,
         &compatible,
         false,

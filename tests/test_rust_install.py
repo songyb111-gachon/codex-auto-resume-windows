@@ -433,6 +433,16 @@ class InstallerProofs(unittest.TestCase):
             done.returncode, done.stdout[-6000:], done.stderr[-3000:],
             "\n".join(json.dumps(record) for record in self.scratch.records()[-30:]))
 
+    def test_a_missing_watcher_host_is_refused_before_the_core_claims_the_home(self):
+        stage = rust_stage(self.scratch.folder, "standard", self.scratch.lock)
+        (stage / rust_release.HOST).unlink()
+        done = self.scratch.install(stage, "-Silent")
+        self.assertEqual(done.returncode, 1, self.said(done))
+        self.assertIn(r"Incomplete watcher payload at app\bin\CodexAutoResume.exe", done.stdout)
+        self.assertEqual(self.scratch.calls("core"), [])
+        self.assertEqual(self.scratch.registered(), {})
+        self.assertEqual(self.scratch.watches(), [])
+
     def v0626_installed(self, edition: str) -> Path:
         """v0.6.26 installed by its own installer into the empty scratch home, with a person's state added."""
         stage = python_stage(self.scratch.folder, edition, self.scratch.lock)
@@ -706,7 +716,9 @@ class InstallerShapeTests(unittest.TestCase):
                           "Get-StartRefusal", "Get-NoAnswer", "Write-StartRefusal", "Write-EngineRefusal",
                           # The setup program's answer about the home, believed where this script sees the same
                           # (v0.6.28-beta.2, tests/test_setup_answers.py).
-                          "Get-SetupClaim"})
+                          "Get-SetupClaim",
+                          # A missing host or DLL is a broken payload even if the console can still answer setup.
+                          "Get-MissingWatcherFile"})
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
         # Invoke-Codex and Get-InstalledPluginSource: the uninstall's wait on `codex plugin list --json` has a limit (seat
         # setupsmall, decision 6, tests/test_installer_codex_wait.py).
