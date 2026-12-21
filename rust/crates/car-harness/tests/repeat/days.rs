@@ -686,10 +686,9 @@ pub struct Most {
     pub state: i64,
     /// state.sqlite for each recovery it keeps (`Day::kept`), with what the journal holds of it.
     pub recovery: i64,
+    /// The state files, which grow by what they keep of each recovery.
+    pub states: &'static [&'static str],
 }
-
-/// The state files, which grow by what they keep of each recovery (`Most::state`, `Most::recovery`).
-const STATES: [&str; 2] = ["config/state.sqlite", "config/advanced/advanced.sqlite"];
 
 /// Each file of the home that may grow, and the most it may ever hold; any other may neither grow nor appear.
 const CAPS: [(&str, u64); 4] = [
@@ -792,9 +791,8 @@ pub fn judge(day_before: Option<&Day>, first: &Day, last: &Day, bound: &Most) ->
         "    {recoveries} recoveries kept a day, {} in all",
         last.kept
     );
-    // The two states keep each recovery (and the advanced one its journal and samples, each with a limit of its own
-    // that eight days do not reach: car-adv state/journal.rs, 5,000 entries and 90 days).
-    for state in STATES {
+    // The states keep each recovery and may also have journals with limits of their own.
+    for &state in bound.states {
         let size = |day: &Day| day.files.get(state).copied().unwrap_or(0) as i64;
         a_day(
             state,
@@ -831,7 +829,7 @@ pub fn judge(day_before: Option<&Day>, first: &Day, last: &Day, bound: &Most) ->
             (Some(_), _) => {}
             (None, None) => wrong.push(format!("{name} was not there on day {}", first.day)),
             // The settings the days write differ by the length of a word.
-            (None, Some(was)) if !STATES.contains(&name.as_str()) && *now > was + 16 => {
+            (None, Some(was)) if !bound.states.contains(&name.as_str()) && *now > was + 16 => {
                 wrong.push(format!("{name} grew from {was} to {now} bytes"));
             }
             _ => {}
@@ -1240,6 +1238,9 @@ pub fn check(edition: &str, plug: &Plug, bound: &Most) {
         lived.took.as_secs_f64(),
         lived.took.as_secs_f64() / days as f64
     );
+    if !faults {
+        wrong.extend(filled_caches());
+    }
     for each in &wrong {
         println!("    {}{each}", if faults { "caught: " } else { "WRONG: " });
     }
@@ -1252,6 +1253,93 @@ pub fn check(edition: &str, plug: &Plug, bound: &Most) {
     } else {
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
+}
+
+/// A ledger reads a file larger than either cache, as a long-lived installation eventually does. The simulated days
+/// start with a small ledger file, so their readings alone cannot tell a capped cache from SQLite's default 2 MiB.
+/// Read the file again after the first claim has attached it and core has had its chance to cap it.
+fn filled_caches() -> Option<String> {
+    use car_policy::plug::{Alternative, Answer, Hook, Ledger, Plug, Point};
+
+    struct NoLinks;
+    impl car_store::session::Links for NoLinks {
+        fn is_symlink(&self, _path: &Path) -> bool {
+            false
+        }
+    }
+
+    struct Attaches(String, Arc<std::sync::atomic::AtomicUsize>);
+    impl Plug for Attaches {
+        fn claim_ledger(
+            &self,
+            connection: &mut dyn Ledger,
+            _record: &Value,
+            _now: f64,
+            _carried: &[Point],
+        ) -> Hook<Alternative> {
+            let listed = connection
+                .execute("PRAGMA database_list", &[])
+                .expect("the list");
+            if !listed.iter().any(|row| row[1] == Value::from("plugged")) {
+                connection
+                    .execute(&format!("ATTACH DATABASE '{}' AS plugged", self.0), &[])
+                    .expect("attached");
+            }
+            let read = connection
+                .execute("SELECT COUNT(*), SUM(LENGTH(body)) FROM plugged.big", &[])
+                .expect("read");
+            assert_eq!(read, vec![vec![Value::from(1000), Value::from(3_000_000)]]);
+            self.1.fetch_add(1, Ordering::SeqCst);
+            Ok(Answer::Defer)
+        }
+    }
+
+    let folder = std::env::temp_dir().join(format!("car-days-cache-{}", std::process::id()));
+    std::fs::create_dir(&folder).expect("a scratch folder");
+    let file = folder.join("plugged.sqlite");
+    let own = rusqlite::Connection::open(&file).expect("the ledger file");
+    own.execute_batch(
+        "CREATE TABLE big (body BLOB NOT NULL); \
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) \
+         INSERT INTO big SELECT zeroblob(3000) FROM n;",
+    )
+    .expect("three megabytes");
+    drop(own);
+    let store = Store::open(&folder, Arc::new(NoLinks)).expect("a store");
+    store.set_enabled(true, BASE).expect("recovery on");
+    let scans = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let plug = Guarded::new(Box::new(Attaches(
+        file.to_string_lossy().replace('\'', "''"),
+        Arc::clone(&scans),
+    )));
+    let mut held = 0;
+    for claim in 1..=2 {
+        let mut record = Map::new();
+        record.insert(
+            car_machine::json::Str::new("record_id"),
+            Value::from(format!("rec-{claim}").as_str()),
+        );
+        record.insert(
+            car_machine::json::Str::new("thread_id"),
+            Value::from(format!("0a1b2c3d-0001-7000-8000-00000000000{claim}").as_str()),
+        );
+        let claimed = store
+            .reserve_record(&record, BASE, &plug, None)
+            .expect("the claim");
+        assert!(claimed.0, "{claimed:?}");
+        assert_eq!(
+            scans.load(Ordering::SeqCst),
+            claim,
+            "each claim read the whole file"
+        );
+        held = store.cache_used().expect("the connection's cache");
+        println!("    sqlite: claim {claim}, {held} bytes in both page caches");
+    }
+    drop(store);
+    std::fs::remove_dir_all(&folder).expect("the scratch folder is removed");
+    // Two page caches of 256 KiB each, with their headers (as meter::CACHE_CAP allows 300 KiB for one).
+    let most = 600 * 1024;
+    (held > most).then(|| format!("sqlite holds {held} in two filled page caches (at most {most})"))
 }
 
 /// `days` days in a scratch installation of its own.

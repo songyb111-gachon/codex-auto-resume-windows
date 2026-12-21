@@ -39,6 +39,8 @@ fn eight_days_leave_what_four_left() {
             committed: 100_000,
             state: 4_096,
             recovery: 4_096,
+            // The journal and samples have their own limits (state/journal.rs, 5,000 entries and 90 days).
+            states: &["config/state.sqlite", "config/advanced/advanced.sqlite"],
         },
     );
 }
