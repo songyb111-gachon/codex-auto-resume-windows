@@ -2,7 +2,7 @@
 
 ## v0.6.28 — Setup and updates that start our programs without PowerShell, an installer that says when a security program stopped it, a steadier Dashboard, and a watcher that pairs the right Codex engine
 
-> **A clearer way in, and a steadier Dashboard.** Setup and updates start our programs without PowerShell and say in plain words when a security program took one away, the open Dashboard keeps its helper and does less when nothing changed, and the watcher pairs the Codex engine that holds your conversations.
+> **A clearer way in, and a steadier Dashboard.** Setup and updates start our programs without PowerShell and say when a security program stopped one, and the watcher pairs the right Codex engine.
 
 **Kind:** Feature changes · Bug fixes · Performance · Under the hood
 
