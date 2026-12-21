@@ -76,7 +76,14 @@ KNOWN = {}
 # by 230 KB in 65 rounds with no fall before its end. It does so whether or not the object is disconnected, and as much for five
 # questions as for one; our object alone, handed to nobody, stays within 75 KB, and the managed memory never moved. So it is
 # Windows' side of the handing over. 96 popups moved 33 KB, the steepest 96 of the long runs about 51 KB.
-HELD = {"asked": {"heap": 1024, "heaps": 1024}}
+# `shown` (measured 2026-12-21: every busy block of the process heap counted by size, each part of it alone for 160 to 240
+# rounds). One size alone rose to the end, 4,172 bytes, by one in 5 to 10 rounds and ever slower: combase.dll's records of its
+# talk with Windows' own COM service (RpcSs), held by one table that never grew. Without them the dialogs ended within 6 blocks
+# of where they stood at round 110, the settings' actions lower, and the tips, menus and lists went up and down between 3,741
+# and 3,775 KB. On the way there the heap climbs and falls by itself: 4 rounds moved it by up to 37 KB where they are judged and by
+# up to 88 KB after, and once, on a busy PC, by 101 KB and then by 39 and -1. At N=2 this lets 64 KB pass, and a rise past it is
+# measured twice more before it counts; managed memory, GDI, USER, handles and collections are judged to the one.
+HELD = {"asked": {"heap": 1024, "heaps": 1024}, "shown": {"heap": 15 << 10, "heaps": 15 << 10}}
 JUDGED = ("managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps", "committed")
 # The least growth from 2N to 4N that is more than the reading's own movement, in all (not per repetition).
 # The bytes: the runtime takes a block of 1.7 KiB now and then, and Windows keeps 56 bytes of every start of GDI+, which the
@@ -318,10 +325,10 @@ def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bo
         if grew > most and not (known and name in known["numbers"]):
             more = found.get("again", {}).get("growth", {}).get(name)
             if more and not lasting(grew, more, most):
-                found.setdefault("once", []).append("%s rose once, by %d, and then by %d and %d over %d repetitions each" % (name, grew, *more, 2 * reps))
+                found.setdefault("once", []).append("%s rose once, by %d, and then by %d and %d over %d repetitions each" % (name, grew, *more, reps))
                 continue
             wrong.append("%s grew by %d over %d repetitions (%.1f each; quantum %d)" % (name, grew, reps, grew / reps, most)
-                         + (" and then by %d and %d over %d each" % (*more, 2 * reps) if more else ""))
+                         + (" and then by %d and %d over %d each" % (*more, reps) if more else ""))
     named = []
     for one in sorted(found["rising"], key=lambda each: (len(each["path"]), each["path"])):
         # What a collection named here holds rises with it: the one leak is named once.
