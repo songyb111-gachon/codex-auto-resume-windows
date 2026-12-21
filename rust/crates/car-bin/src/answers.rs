@@ -390,22 +390,22 @@ mod tests {
         }
     }
 
+    /// A run's token as setup-answers makes it: 32 lower-case hexadecimal digits.
+    const RUN_DIGITS: &str = "0123456789abcdef0123456789abcdef";
+
     #[test]
-    fn an_answer_goes_on_in_two_variables_and_a_block_in_lines() {
+    fn an_answer_goes_on_in_three_variables_and_a_block_in_lines() {
         let claimed = Answers::Claimed {
             home: r"C:\scratch\home".into(),
             core: r"C:\scratch\core.exe".into(),
-            token: "0123456789abcdef0123456789abcdef".into(),
+            token: RUN_DIGITS.into(),
         };
         assert_eq!(
             claimed.handed(),
             Ok(vec![
                 (CLAIMED_HOME.into(), r"C:\scratch\home".into()),
                 (CLAIMED_CORE.into(), r"C:\scratch\core.exe".into()),
-                (
-                    CLAIMED_TOKEN.into(),
-                    "0123456789abcdef0123456789abcdef".into()
-                ),
+                (CLAIMED_TOKEN.into(), RUN_DIGITS.into()),
             ])
         );
         assert_eq!(Answers::Unasked.handed(), Ok(Vec::new()));

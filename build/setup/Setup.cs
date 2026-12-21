@@ -382,7 +382,7 @@ namespace CodexAutoResumeSetup
         const string Answered = "answers: home, core, token";
         const string ClaimedHome = "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME";
         const string ClaimedCore = "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE";
-        const string ClaimedToken = "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN";
+        const string ClaimedTokenName = "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN";
         // Past what the setup program itself gives the new core (180 seconds).
         const int AnswerMilliseconds = 240000;
 
@@ -394,7 +394,7 @@ namespace CodexAutoResumeSetup
         {
             environment.Remove(ClaimedHome);
             environment.Remove(ClaimedCore);
-            environment.Remove(ClaimedToken);
+            environment.Remove(ClaimedTokenName);
             string program = Path.Combine(folder, "payload\\app\\bin\\codex-auto-resume-setup.exe");
             if (CodexAutoResume.InstallerFlow.Has(arguments, "-Uninstall") || !File.Exists(program))
             {
@@ -429,7 +429,7 @@ namespace CodexAutoResumeSetup
                     {
                         environment[ClaimedHome] = lines[1];
                         environment[ClaimedCore] = lines[2];
-                        environment[ClaimedToken] = lines[3];
+                        environment[ClaimedTokenName] = lines[3];
                     }
                     return run.ExitCode != 0 && CodexAutoResume.InstallerFlow.BlockedFile(lines[0].Trim()) != null ? lines : null;
                 }
