@@ -204,7 +204,7 @@ GitHub에서 추가한 플러그인에는 스킬과 그 설치 스크립트와 �
 대해서는 아무 일도 일어나지 않습니다. Codex가 무언가를 가져오는 것은 예전에 GitHub에서 등록한 이 마켓플레이스가 재지정 뒤에도 남아 있을 때뿐입니다.
 
 이 프로젝트가 빌드하는 것은 어느 것도 Authenticode 서명이 되어 있지 않습니다. 프로그램들도, 설치
-마법사도, `Install.cmd`와 `Uninstall.cmd`도, PowerShell 스크립트도 마찬가지입니다. 이번 릴리스부터
+마법사도, `Install.cmd`와 `Uninstall.cmd`도, PowerShell 스크립트도 마찬가지입니다. v0.6.27부터
 설치본에는 Python이 없습니다. 워처는 이 프로젝트의 프로그램 `CodexAutoResume.exe`이고 다른 것처럼 서명이
 없습니다. 이전 버전은 워처를 함께 들어 있던 Python의 `pythonw.exe`로 실행했고, 그 파일에는 Python Software
 Foundation의 서명이 있었습니다. 아직 `runtime\python.exe`와 `runtime\pythonw.exe`라는 이름을 가진 두 파일은
@@ -866,7 +866,7 @@ Codex 앱이 패널을 그곳에 제대로 보여 주는지 재는 측정 MP1~MP
 
 ## 소스에서 실행하기
 
-개발용이거나, 직접 빌드해 보고 싶을 때를 위한 방법입니다. 이번 릴리스부터 제품은 Rust(코어는 `rust/`,
+개발용이거나, 직접 빌드해 보고 싶을 때를 위한 방법입니다. v0.6.27부터 제품은 Rust(코어는 `rust/`,
 고급판의 코어는 `advanced/rust/`)와 C#(워처 호스트, 설정 창, 설치 창은 `gui/`)으로 빌드합니다. 그 프로그램들은
 체크아웃에서 바로 실행하지 않습니다. 코어는 설치본이 두는 자리, 곧 `app\src\codex_auto_resume\` 옆의
 `app\bin\`에서 자기 데이터를 찾으므로, 빌드한 것은 설치해서 씁니다. 빌드에는 Rust 1.100.0(`rustup`이
@@ -1586,7 +1586,7 @@ python src/auto_resume.py install --startup
 
 Windows **설정 > 앱**에서 제거하거나, 설치 마법사를 다시 실행해 **제거**를 고르거나, 릴리스 압축 파일의
 `Uninstall.cmd`를 실행하거나, Codex에게 auto resume 제거를 요청하면 됩니다.
-`Uninstall.cmd`는 기본적으로 설정과 대기 중인 재개를 남겨 두므로(기본 로그와 오류 로그, v0.6.28부터 `numbers.log`는 지우고,
+`Uninstall.cmd`는 기본적으로 설정과 대기 중인 재개를 남겨 두므로(기본 로그와 오류 로그, 이번 릴리스부터 `numbers.log`는 지우고,
 `logs\launcher.log`와 `logs\codex-start.log`는 남습니다) 다시 설치해도 잃지 않습니다.
 이것까지 지우려면 `Uninstall.cmd -Purge`를 실행하거나 설치 폴더(기본값
 `%USERPROFILE%\.codex-auto-resume\`)를 직접 지우면 됩니다. Codex에게 요청하면 워처를 멈추고,
@@ -1691,7 +1691,7 @@ python src/auto_resume.py uninstall --keep-logs
   위치라면 이 경로에 Windows 사용자 이름이 들어 있습니다. 엔진의 버전 문자열도 기록되는데, v0.6.4까지는
   검증되지 않은 엔진일 때만이었고, v0.6.5부터는 어느 엔진이든 호환성 레지스트리의 코드와
   함께입니다. Traceback은 별도의 순환 로그 `errors.log`에 기록되며, 여기에도 로컬 경로가 들어
-  있습니다. 런처는 자기 예외 메시지를 `logs\launcher.log`에 기록합니다. v0.6.28부터 `logs\numbers.log`에는 10분마다
+  있습니다. 런처는 자기 예외 메시지를 `logs\launcher.log`에 기록합니다. 이번 릴리스부터 `logs\numbers.log`에는 10분마다
   워처 자신의 숫자(메모리, 핸들, 일의 종류마다 몇 번 있었는지)가 정해진 낱말과 숫자로만 한 줄씩 남습니다. 며칠에 걸쳐
   커지거나 너무 자주 일하는 워처를 나중에 알아볼 수 있게 하려는 것입니다.
 - **설정은 정책일 뿐.** 어떤 설정도 안전 속성을 끌 수 없습니다. [설정](#설정)을 참고하세요.
@@ -1823,7 +1823,7 @@ $env:CODEX_AR_LIVE = '1'; $env:PYTHONPATH = 'src'; python -m unittest tests.test
 [docs/VERIFY.ko.md](VERIFY.ko.md)에
 있습니다. v0.5.0부터 v0.5.7까지의 압축 파일은 모두 예전의 단일 작업 릴리스 워크플로가 GitHub Actions를 고정되지 않은
 태그로 참조해 빌드했고, 그 실행 파일은 바이트 단위로 똑같이 다시 빌드할 수 없습니다. 빌드와 공개 작업의 분리, 커밋에 고정한 action, 재현 가능한 실행 파일은
-v0.6.0부터입니다. 이 프로젝트가 빌드하는 것은 어느 것도 Authenticode 서명이 되어 있지 않고, 이번 릴리스부터 설치본에는 Python
+v0.6.0부터입니다. 이 프로젝트가 빌드하는 것은 어느 것도 Authenticode 서명이 되어 있지 않고, v0.6.27부터 설치본에는 Python
 인터프리터가 없습니다. 워처는 이 프로젝트의 서명 없는 프로그램 `CodexAutoResume.exe`입니다.
 
 이 프로젝트는 세 차례의 적대적 검토와 뮤테이션 테스트, 크래시 구간 매트릭스, 프로세스 간 경합

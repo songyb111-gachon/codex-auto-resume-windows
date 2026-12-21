@@ -51,7 +51,7 @@ v0.6.10은 그 모습을 매듭짓고, 그것을 여러 가지로 그립니다. 
 `src/codex_auto_resume/brand/`, 그리고 그 밖에는 어디에도 없습니다. v0.6.3부터는 모든 크기,
 반경, 지속 시간도 마찬가지입니다.
 
-이번 릴리스부터 배포되는 프로그램은 이 숫자들을 `rust/crates/car-brand`에서 가져옵니다. 그 패키지와
+v0.6.27부터 배포되는 프로그램은 이 숫자들을 `rust/crates/car-brand`에서 가져옵니다. 그 패키지와
 `build/make_brand.py`를 대신하는 Rust 크레이트이며, 값 하나하나가 그것들과 같게 지켜집니다
 (`tests/rustdiff/diffs_leaves_brand.py`). 패널의 CSS는 거기서 나오고, 팝업과 그 메뉴, 아이콘의 프레임,
 알림 카드는 C#으로 된 워처 호스트(`gui/`)가 그립니다. 아래 표는 Python 패키지를 가리키며, 저장소는 그

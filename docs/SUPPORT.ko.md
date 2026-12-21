@@ -98,7 +98,7 @@ Codex에게 플러그인의 `reset_recovery_budget` 도구를 `include_finished`
 없습니다. 내려받은 ZIP을 탐색기로 풀면 풀린 파일에도 다운로드 표시(mark of the web)가 남기 때문에,
 그것을 실행할 때에도 SmartScreen이 경고할 수 있습니다. 스마트 앱 컨트롤이 켜져 있다면 서명되지 않은
 프로그램을 막을 수도 있습니다. 로그인할 때 실행되는 프로세스는 워처
-`CodexAutoResume.exe`이며, 다른 것처럼 서명이 없습니다. 이번 릴리스부터 설치본에는 Python이 없습니다. 이전
+`CodexAutoResume.exe`이며, 다른 것처럼 서명이 없습니다. v0.6.27부터 설치본에는 Python이 없습니다. 이전
 버전은 로그인할 때 서명된 Python의 `pythonw.exe`를 실행했습니다. 무엇이든
 허용하기 전에, [docs/VERIFY.ko.md](VERIFY.ko.md)("릴리스 검증하기")에 적힌 대로 압축 파일부터
 확인하세요.

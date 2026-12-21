@@ -1393,8 +1393,8 @@ The second pre-release of v0.6.26, carrying what the fourth round of audits, its
 v0.6.27 arrives in stages: **v0.6.27-alpha**, a pre-release, replaces the production Python
 core with Rust as it is, and the betas after it carry what is finished on that core. On 2026-12-11 the
 maintainer split the final in two: the final **v0.6.27** is the Rust core as the betas carry it, with the
-small items of the last beta, and making that core naturally Rust-oriented is a release of its own,
-v0.6.28, with the final Rust bug hunt after it as v0.6.29. The alpha is a pre-release because the core
+small items of the last beta, and making that core naturally Rust-oriented is a release of its own
+(planned as v0.6.28 then, a later version since 2026-12-21), with the final Rust bug hunt as v0.6.29. The alpha is a pre-release because the core
 swapped as it is was a stage on the way, not a release worth having on its own.
 
 ### v0.6.27-alpha ✅ — Complete Rust core replacement (a pre-release)
@@ -1494,16 +1494,45 @@ The final v0.6.27 is the Rust core replaced as it is, as the pre-releases carry 
 of the last beta: the audit's remaining bugs, the small behaviour items, the feature extensions and the
 work on the release checks' speed. Every gate for putting the port on the main branch is checked on the
 last beta and the final is made from that commit; the gate on running the whole existing test suite
-against the Rust core, unedited, moves to v0.6.28 below.
+against the Rust core, unedited, moves to the later version below that restructures the core.
 
 The alpha prioritizes behavioral parity. That leaves some Python-shaped architecture inside the Rust
-implementation, which the next release is for.
+implementation, which a later release is for.
 
 ---
 
-## v0.6.28 — Rust-native restructuring and optimization
+## v0.6.28 — Setup and updates without PowerShell, a clearer installer and a steadier Dashboard
 
-v0.6.28 is planned to make the codebase more naturally Rust-oriented, and to make the tests Rust-centred.
+v0.6.28 was planned as the Rust-native restructuring. Its first report and v0.6.27's last measurements came first, and on 2026-12-21 the
+maintainer made the release of what the two betas carry; the restructuring is [a later version's](#a-later-version--rust-native-restructuring-and-optimization).
+
+### v0.6.28-beta ✅ — A steadier Dashboard, a clearer installer, and a watcher that notes its own numbers (a pre-release)
+
+The first beta of v0.6.28, with what v0.6.27's last measurements and its first report found. In both
+editions: the installer says when a security program stopped or removed one of our programs
+([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80)), every release is scanned with Windows Defender before it is
+published, Diagnostics shows the watcher's current memory, the open Dashboard keeps its helper and does less when nothing has changed,
+and the watcher notes its own numbers every ten minutes. In the advanced edition *Start the 5-hour window early* looks again after a PC
+that was off or asleep.
+
+### v0.6.28-beta.2 ✅ — Setup and updates without PowerShell, and the right Codex engine paired (a pre-release)
+
+The second beta of v0.6.28. In both editions: the setup program checks the new version's core and claims its folder itself, an update
+started in the Dashboard has the Dashboard start the new version's setup program, and the shortcuts are made through Windows' own
+shortcut interface, so no PowerShell starts our programs on these roads ([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80));
+an incomplete watcher is refused before anything changes, and the watcher pairs the Codex engine that holds the conversations
+([#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81), by [@qiuyu07215](https://github.com/qiuyu07215)).
+
+### v0.6.28 ✅ — What the two betas carry
+
+The final v0.6.28 is what the two betas carry, for both editions, with nothing taken out.
+
+---
+
+## A later version — Rust-native restructuring and optimization
+
+This is planned to make the codebase more naturally Rust-oriented, and to make the tests Rust-centred. Its version number is not
+decided yet.
 
 Potential work includes:
 
@@ -1516,6 +1545,7 @@ Potential work includes:
 - cleaner SQLite / IPC / process abstractions,
 - removal of Python-era structural assumptions,
 - startup, memory, and performance improvements,
+- fewer folders and files at the repository's top, with the code under one folder,
 - measuring what the restructuring gains,
 - making the tests Rust-centred: the Python-written tests reach the Rust core through a watcher proxy and an
   integrated host, the compatibility badge's checks and the Python/Rust differential checks run on CI, and the
@@ -1524,23 +1554,6 @@ Potential work includes:
 Bugs found during this restructuring will be fixed with regression tests.
 
 This is not intended to be the final full-system bug hunt.
-
-### v0.6.28-beta ✅ — A steadier Dashboard, a clearer installer, and a watcher that notes its own numbers (a pre-release)
-
-The first beta of v0.6.28, with what v0.6.27's last measurements and its first report found, before the restructuring starts. In both
-editions: the installer says when a security program stopped or removed one of our programs
-([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80)), every release is scanned with Windows Defender before it is
-published, Diagnostics shows the watcher's current memory, the open Dashboard keeps its helper and does less when nothing has changed,
-and the watcher notes its own numbers every ten minutes. In the advanced edition *Start the 5-hour window early* looks again after a PC
-that was off or asleep.
-
-### v0.6.28-beta.2 🚧 — Setup and updates without PowerShell, and the right Codex engine paired (a pre-release)
-
-The second beta of v0.6.28. In both editions: the setup program checks the new version's core and claims its folder itself, an update
-started in the Dashboard has the Dashboard start the new version's setup program, and the shortcuts are made through Windows' own
-shortcut interface, so no PowerShell starts our programs on these roads ([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80));
-an incomplete watcher is refused before anything changes, and the watcher pairs the Codex engine that holds the conversations
-([#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81), by [@qiuyu07215](https://github.com/qiuyu07215)).
 
 ---
 
@@ -1869,12 +1882,17 @@ The first beta: a steadier Dashboard, a clearer installer, and a watcher that no
 
         ↓
 
-v0.6.28-beta.2  🚧 In development
+v0.6.28-beta.2  ✅ Released
 The second beta: setup and updates without PowerShell, and the right Codex engine paired
 
         ↓
 
-v0.6.28
+v0.6.28  ✅ Released
+The final: setup and updates without PowerShell, a clearer installer, a steadier Dashboard, and the right Codex engine paired
+
+        ↓
+
+A later version, its number not decided yet
 Rust-native restructuring and optimization, with the tests made Rust-centred
 
         ↓
@@ -1891,7 +1909,7 @@ Maintenance
 This document records the current direction; the four pre-releases of v0.6.19, v0.6.19-beta to v0.6.19-beta.4, are out and
 the final v0.6.19, which carries all of them and what reached dev after them, is out; what it did not build is
 v0.6.20, and the four pre-releases of v0.6.20, v0.6.20-beta to v0.6.20-beta.4, are out and the final v0.6.20, which carries all of them and what
-reached dev after them, is out. The hotfix final v0.6.21 and the final v0.6.22, after v0.6.22-beta and -beta.2, are out; so are the final v0.6.23, after v0.6.23-beta and -beta.2, the final v0.6.24, after v0.6.24-beta and -beta.2, and the hotfix final v0.6.25, and v0.6.26-beta and -beta.2, the two pre-releases of v0.6.26, and the final v0.6.26, the last Python release; v0.6.27-alpha, the first release built from the Rust core alone, with no Python interpreter in either edition, is out too, and so are v0.6.27-beta through -beta.9 and the final v0.6.27. v0.6.18 is out: a recovery that worked is recovered however its turn ended,
+reached dev after them, is out. The hotfix final v0.6.21 and the final v0.6.22, after v0.6.22-beta and -beta.2, are out; so are the final v0.6.23, after v0.6.23-beta and -beta.2, the final v0.6.24, after v0.6.24-beta and -beta.2, and the hotfix final v0.6.25, and v0.6.26-beta and -beta.2, the two pre-releases of v0.6.26, and the final v0.6.26, the last Python release; v0.6.27-alpha, the first release built from the Rust core alone, with no Python interpreter in either edition, is out too, and so are v0.6.27-beta through -beta.9 and the final v0.6.27, and v0.6.28-beta, -beta.2 and the final v0.6.28. v0.6.18 is out: a recovery that worked is recovered however its turn ended,
 the standard edition suggests the Codex homes this PC uses, Install another version runs in the setup window, the setup
 window's bar fills by real counts, the update's download is streamed, all seventeen translations were reviewed, a full
 audit's fixes landed in every layer, and the advanced edition gains Open Codex on a notice and a weekly update check while
