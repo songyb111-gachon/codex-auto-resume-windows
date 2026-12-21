@@ -30,12 +30,12 @@ class AdvancedWindowTests(unittest.TestCase):
     def test_the_advanced_page_and_the_pages_keep_nothing(self):
         for action, times in (("unchanged", 6), ("pages", 2)):
             with self.subTest(action=action):
-                found = repeatwindow.run(self.exe, self.task, action, times)
-                self.assertEqual([], repeatwindow.judge(found), repeatcheck.line(found))
+                found, wrong = repeatwindow.settled(self.exe, self.task, action, times)
+                self.assertEqual([], wrong, repeatcheck.line(found))
 
     def test_every_wait_of_the_edition_s_cards_keeps_nothing(self):
-        found = repeatwindow.run(self.exe, self.task, "waits")
-        self.assertEqual([], repeatwindow.judge(found), repeatcheck.line(found))
+        found, wrong = repeatwindow.settled(self.exe, self.task, "waits")
+        self.assertEqual([], wrong, repeatcheck.line(found))
 
 
 if __name__ == "__main__":

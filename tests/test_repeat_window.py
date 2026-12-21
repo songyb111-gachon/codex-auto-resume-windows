@@ -27,8 +27,8 @@ class Built(unittest.TestCase):
 
 class WindowTests(Built):
     def kept_nothing(self, action):
-        found = repeatwindow.run(self.exe, self.task, action)
-        self.assertEqual([], repeatwindow.judge(found), repeatcheck.line(found))
+        found, wrong = repeatwindow.settled(self.exe, self.task, action)
+        self.assertEqual([], wrong, repeatcheck.line(found))
         return found
 
     def test_a_refresh_with_the_same_reply_keeps_nothing(self):

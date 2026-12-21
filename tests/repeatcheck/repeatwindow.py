@@ -225,6 +225,30 @@ def run(exe: Path, task: Path, action: str, times: int | None = None, seconds: f
     return found
 
 
+# How many times as long an action is measured again where only the native heap rose (settled).
+LONGER = 8
+
+
+def settled(exe: Path, task: Path, action: str, times: int | None = None, asked=run) -> tuple[dict, list[str]]:
+    """The action's readings and what is wrong with them, a rise of the native heap alone settled by a run LONGER times as long.
+
+    The heap's blocks are Windows', the runtime's and GDI+'s own too, and they move by up to 86 KB over the six repetitions of a
+    short run with nothing kept: `waits` rose in one CI lane (run 50817931953) and in one of six runs on the maintainer's PC, and
+    over 48 repetitions the heap was 14 KB smaller (2026-12-22). What a repetition keeps is there LONGER times over in the
+    longer run, against the same floor, so a growth an eighth of what the short one finds is found by it."""
+    found = asked(exe, task, action, times)
+    wrong = judge(found)
+    if not wrong or not all(line.startswith(("heap grew ", "heaps grew ")) for line in wrong):
+        return found, wrong
+    short = found
+    found = asked(exe, task, action, int(short["times"]) * LONGER)
+    wrong = judge(found)
+    if not wrong:
+        found["once"].append("the heap moved by %d and %d over %d repetitions, and over %d by %d" % (
+            *short["growth"]["heaps"], 2 * short["times"], 2 * found["times"], found["growth"]["heaps"][1]))
+    return found, wrong
+
+
 def main(arguments=None) -> int:
     parser = argparse.ArgumentParser(description="Repeat the Dashboard's actions offscreen and name what grows.")
     parser.add_argument("--action", action="append", choices=sorted({**ACTIONS, **EDITION}))
@@ -248,9 +272,9 @@ def main(arguments=None) -> int:
         print("ready in %.1f s" % (time.monotonic() - started), file=sys.stderr)
         every = []
         for action in options.action or ():
-            found = run(exe, task, action, options.times)
+            found, wrong = settled(exe, task, action, options.times)
             every.append(found)
-            found["wrong"] = judge(found)
+            found["wrong"] = wrong
             if not options.json:
                 print(repeatcheck.line(found))
                 for wrong in found["wrong"]:

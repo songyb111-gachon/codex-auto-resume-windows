@@ -154,6 +154,38 @@ class JudgeTests(unittest.TestCase):
             told = json.loads(repeatcheck.asked_again(action, 6)["CAR_REPEAT_AGAIN"])
             self.assertEqual(told["numbers"]["heap"], most)
 
+    def test_a_rise_of_the_window_s_native_heap_alone_is_settled_by_a_run_eight_times_as_long_and_no_other_is(self):
+        """CI run 50817931953: `waits` moved the heap by 9,904 over six repetitions, then by 5,048 and 28,352, with nothing kept."""
+        import repeatwindow
+        calls = {call: 24.0 for call in repeatwindow.EDITION["waits"][2]}
+
+        def reading(times, again, **grew):
+            one = self.reading(action="waits", quiet=False, calls=calls, times=float(times))
+            for name, by in grew.items():
+                one["growth"][name] = [float(by), float(by)]
+            one["again"] = {"growth": {name: [float(each) for each in again] for name in repeatcheck.QUANTUM}, "counts": {}}
+            return one
+
+        def settled(*readings):
+            asked = []
+
+            def run(_exe, _task, action, times):
+                asked.append((action, times))
+                return readings[len(asked) - 1]
+            _found, wrong = repeatwindow.settled(Path("x.exe"), Path("x.json"), "waits", asked=run)
+            return asked, wrong
+
+        rose = reading(3, (5048, 28352), heap=9904, heaps=9904)
+        self.assertEqual(settled(rose, reading(24, (0, 0), heap=-14112, heaps=-18528)), ([("waits", None), ("waits", 24)], []))
+        asked, wrong = settled(rose, reading(24, (33600, 33600), heap=33600, heaps=33600))
+        self.assertEqual((asked, len(wrong)), ([("waits", None), ("waits", 24)], 2), "700 bytes a repetition")
+        # Any other number, and the heap beside another, is said by the first run; so is a run with nothing wrong.
+        for more in ({"handles": 1}, {"gdi": 1, "heap": 9904}, {"managed": 9904, "heaps": 9904}):
+            with self.subTest(more):
+                asked, wrong = settled(reading(3, (9904, 9904), **more))
+                self.assertEqual((len(asked), len(wrong)), (1, len(more)))
+        self.assertEqual(settled(reading(3, (0, 0))), ([("waits", None)], []))
+
     def test_known_growth_passes_alone_and_only_while_it_grows(self):
         path = "action.stack.notices"
         table = {"refused": {"path": path, "numbers": ("managed",), "fix": "v0.6.28", "why": "a card that could not be placed"}}
