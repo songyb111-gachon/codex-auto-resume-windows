@@ -1,4 +1,223 @@
-# Source folder migration rehearsal
+# Source folder migration rehearsal — v0.6.28 candidate
+
+## Current decision and procedure (2026-12-22)
+
+Candidate `2b5ac0b05` merges dev `9018a1481`. The maintainer has approved retaining the published compatibility file at `advanced/compat/codex_compat_advanced.json` and a machine-checked path-only amendment kind. The prior rehearsal below is historical; where it used two copies or left the amendment policy open, these instructions supersede it.
+
+The move now renames the children of `advanced/` except the compatibility directory, which contains exactly one tracked file. Current source, bootstrap and historical releases continue to use that same published path. No second data file is synthesized. The rewrite verifies the selected choice and the complete staged path inventory against the pre-move revision.
+
+### Commands for the real release tip
+
+Run from the release checkout in PowerShell after the tool, this report and its tests are committed and the release tag is out. This is the procedure for the maintainer, not a commit performed by this rehearsal.
+
+```powershell
+git status --short
+$baseline = (git rev-parse HEAD).Trim()
+python scripts/move_sources.py --checkout . --compat keep --step move --dry-run
+python scripts/move_sources.py --checkout . --compat keep --step move
+git diff --cached --stat
+git commit -m "Move the source directories and Rust records into their new folders"
+python scripts/move_sources.py --checkout . --compat keep --step rewrite --baseline $baseline --dry-run
+python scripts/move_sources.py --checkout . --compat keep --step rewrite --baseline $baseline
+python scripts/ko_sync.py --reviewed docs/BRAND.md docs/CHANGELOG.md docs/COMPARISON.md docs/CONTRIBUTING.md docs/EDITIONS.md docs/FEATURE_MATRIX.md docs/GUIDE.md docs/ROADMAP.md docs/SECURITY.md docs/STANDARDS.md docs/VERIFY.md
+python scripts/move_sources.py --checkout . --compat keep --step proof --baseline $baseline
+```
+
+The first status must be clean. The dry move prints each renamed file, then the directory operations and `KEEP advanced/compat/codex_compat_advanced.json (sole tracked copy)`. Inspect the staged renames before the first commit. Dry rewrite prints each file, the generated gate and table, proof totals, and the exact translation review command (use its actual list if the release tip has changed). The real rewrite has the same output and changes working bytes. Inspect the `NEEDS THE MAINTAINER` non-path changes before committing the rewrite; they are not approved by the path-only decision. The proof must report no path-judge problems, while separately reporting unapproved non-path differences. Verify the generated `test_tag_amendments` gate after the maintainer approves any separate substantive decisions. After those decisions are recorded, inspect `git diff --check` and `git diff --stat`, then run the following commands to record the rewrite and generated gate: `git add -A`, `git commit -m "Update source paths and prove the frozen path-only amendments"`. Record the substantive frozen amendments under their separate decision and digest update, referring to the commit that made the edit. Never regenerate old amendment digests merely to silence the gate.
+
+### Amendment proof
+
+`scripts/migration_gate.py` generates the moved `tests/test_tag_amendments.py` rather than editing the original gate here. The ledger gains one `path_only` section containing the full pre-move commit, the compatibility choice, the move table (prefixes and record exceptions), and the exact sorted set of old tag-file names with changed path text. Existing ledger text and digests are preserved. The candidate has 322 amended digests and one dev digest; removing the new `path_only` section from the generated JSON gives exactly the original parsed ledger. The judge maps the actual location back to the tag's path, authenticates the baseline text against the tag or an approved existing digest, regenerates the expected path rewrite, and reverses the rule-produced edits to recover every baseline byte (using the ledger's LF convention). Both directions and the exact list are checked. The old judge receives recovered baseline bytes for accepted entries, and all its original checks remain active. Paths in explicitly historical or installed layouts are protected; ambiguous old/new path locations are rejected. The revision-aware historical readers query source paths in the supplied git tree. The candidate commit resolved `advanced/tests`, `advanced/src/codex_auto_resume_advanced` and `gui/HostApp.cs`; the relocated staged tree resolved all three under `src/`.
+
+### Candidate dry-run and compiled checks
+
+The existing scratch repository already shared the candidate object; local fetch from the worktree was refused by the sandbox, so its own candidate ref was set to the available exact object. Detached scratch checkouts were made at the same revision (unchanged, first relocated, then a final relocated rehearsal). The relocated index has only `advanced/compat/codex_compat_advanced.json` under the old top-level directory. The candidate has 579 files containing `advanced/`, 404 containing `gui/`, and 243 containing `rust/` (`git grep -l -F`, overlapping). The final candidate rewrite changed 1,007 files before generating the gate and ledger (advanced 342, GUI 37, Rust 62, tests 481, build 31, docs 23, core src 20, scripts 2, workflows 6, assets 1, root configuration 2). The frozen proof covered 984 tag files: 535 unchanged, 434 path-only, eight non-path differences (listed below), six absent retired tests and one no-verdict dealing file, with zero path-judge problems. The generated gate planted cases passed for tag and already-amended bytes, an extra byte, changed assertion, omitted/stale path-only list entry, installed path, historical tag path and ambiguous mapping. Both workspaces passed `cargo metadata --locked --offline` and `cargo check --locked --offline --workspace --all-targets`. A direct comparison of every tracked file under both Rust workspaces found zero normalized-byte differences between that compiled tree and the final rewrite before the last historical-reader correction. The latter changes only the Python tool `src/rust/tools/legacy_lines.py`; no Rust source, manifest or build input changed. The four app payload file lists were equal before and after (Python standard 297, advanced 469; Rust standard 48, advanced 72), with no added or removed entry. The file lists were repeated against the final rewrite. This is staging-only, not a release build.
+
+The standard ZIP must exclude `payload/app/advanced/` (including the retained data), `payload/app/src/advanced/`, `payload/app/src/rust/` and `payload/app/src/gui/`, advanced package/skill/binary placements, advanced digests and identifiers. `make_release` selects the core package and entry script explicitly and raises on absent declared application roots; `edition_audit.tracked` requires each requested source root, not merely one of a group; both rebuild audits require removal of the new advanced source root and remove the retained old compatibility directory from their scratch export. `rustscan` raises on an empty crate source inventory; the GUI inventory retains its missing-root failure and historical optional host-list behavior. The Python source and privacy scan changes below preserve their old scopes and prevent missed-file or empty-scan results. These are intended to make the isolation failures loud; full rebuild/artifact byte verification still belongs to the release run.
+
+### Candidate comparison on Python 3.14.7
+
+`python -m unittest discover -s scripts -p test_move_sources.py` passed all eleven tool tests. The final generated gate ran 25 tests: 24 passed, including all five planted cases; the only failure named precisely the eight substantive changes below. The standalone proof returned exit 1 for those eight, with zero path-judge problems. The prior ledger's 322 amended digests and one dev digest were unchanged.
+
+| Paired test part | Candidate before | Relocated result |
+| --- | --- | --- |
+| `test_tag_amendments`, `test_rust_structure`, `test_layers`, `test_sizes`, `test_names`, `test_ports`, `test_stack`, `test_srcscan` | 131 tests, OK | First pass 136 tests, only the expected `srcscan` amendment gate failure; final gate checked separately. Final structure/path rerun passed (246 tests, one skip). |
+| `test_korean`, `test_guiscan`, `test_changelog_credits`, `test_release_titles`, `test_window_modules`, `test_repo_hygiene`, `test_rust_ci_deal` | 142 tests, one pre-existing failure and one local skip | 167 tests including the initial generated gate; named-test hygiene failed when a concurrent fixture was under the scanned build cache, and the two then-unapproved changes failed the gate. Hygiene passed when rerun with isolated temporary directories and the final rules. The final combined structure/path/document/window-source rerun passed 246 tests with one local skip. |
+| `test_rust_panic_boundaries`, `test_repeat_coverage`, `test_edition_build`, `test_edition_audit`, `test_released_calls`, advanced compatibility data | Requested modules passed before the move (the advanced compatibility tests also ran in part 5) | 110 tests, one new failure: v0.6.10 still freezes `srcscan.py`. The edition build and audit passed. The four additional released-call scenario shares were stopped before completion; they were not rewritten. |
+| Static/pure classes of `test_no_console_windows`, `test_core_ledger`, `test_repeat_check`, `test_plugin`, `test_reproducible`, `test_legacy_bootstraps`, `test_compat_bootstrap*`, `test_compat_surfaces`, `test_rust_release` | 151 tests, one pre-existing failure and one skip | First pass stopped after finding `test_compat_surfaces` and the Rust audit workspace error; compatibility retest passed. The targeted Rust release classes ran nine tests: seven passed, the built-binary budget check skipped (no release binary), and the published-lines check failed. The final published-lines retest passed both tests. |
+| `test_catalog_copies`, `test_core_ledger_settings`, `test_core_ledger_watch`, `test_feature_matrix`, `test_installer_rust_files_line`, `test_no_encoded_powershell`, `test_python315_ready`, `test_release_list_bound`, `test_release_notes_hidden_forms`, `test_rust_deep_threads`, `test_rust_windows_languages`, `test_rustdiff_advproxy_retired`, `test_shipped_readme_links`, `test_watcher_sweeps_again`, `test_compat`, selected safe `test_compat_io`, `test_compat_bootstrap*`, `test_legacy_bootstraps` | 202 tests, OK (one skip) | 202 tests, OK (same skip, newest published bootstrap reads this version). |
+| Advanced compatibility (including dated data), Rust placement, stack, words, GitHub finding/check/write, measurement shape, package/overlay/skill, remote structure source checks; core host scans, coreproxy, remote-debug static, build tooling, chrome source, pyword scan, Rust release workflow and budget, host shape, Korean word sources, privacy hosts, edition spelling, setup callers, Rust lanes, Rustdiff CI, private-release static | 262 tests, two pre-existing failures and one skip | 262 tests, six failures, one skip. Four new failures were repaired and rerun as described below. |
+| Final targeted non-window regression checks, including the new scope rules and workflow assertions | Compared with the preceding parts plus two source-only baseline checks (both OK) | 21 tests, OK. |
+
+The new release-workflow assertion still named bare `rust` in a folder pair, and the Rust lane matrix regex's edition value `advanced\\]` was mistakenly treated as a Windows path. The rustdiff artifact assertion's `/` paths ending in the Python escape `\\n` were also mistakenly converted to backslashes. The final path rules match a consistent separator and require a child in backslash paths; they fix the two workspace pairs and leave the edition value untouched. All three failing workflows passed their targeted reruns. The remote-debug source scan, compatibility payload-membership assertion, and named-test hygiene also passed the targeted reruns. The Rust audit had a bare `STANDARD_WORKSPACE = "rust"` constant, which failed the planted-copy check after relocation; the rule now changes it to `src/rust`. A direct final `Core` inventory probe succeeded with 37,538 literals, and both advanced-only planted-copy tests passed. The Rust release published-lines check exposed an additional historical reader, `rust/tools/legacy_lines.py` (the tagged `gui/*.cs` grep and launcher lookup). The rule now searches both ref-specific GUI pathspecs and tries the old/new launcher inside that ref; the committed `published.txt` was never edited. Both `PublishedLinesTests` passed on rerun, including the byte comparison against the old published tags. The older v0.6.10 gate failure and the eight v0.6.26 non-path entries remain maintainer decisions.
+
+No GUI/csc action or plant classes, real-compiler tests, live product tests, registry writers, network calls, release builds, Rust execution or rustdiff runs were authorized here. Test modules with possible live processes were selected conservatively from import/call closure and then reviewed for safe methods. This is not evidence that every rewritten test module passed; the remaining modules and whole live lanes are left to the maintainer. The comparison deliberately excludes failures already present on the candidate. Skips observed on both layouts were the missing CI branch marker, volume without an 8.3 alternate folder spelling, newest published bootstrap already reading this version, and absent release binaries (cargo check does not build the release executables). The additional pure compatibility characterization, sequence lead and live-view fixture tests passed before and after (18 tests each, one skip). Four further source-only modules (`test_gui_versions_closed`, `test_retry_now_note_review`, `test_update_reopens_on_page`, `test_window_open_findings`) passed before and after (18 tests each). The final rewrite affected 549 `test_*.py` modules; test logs contain at least one case from 62 of those on both layouts. The remaining 487 were not all verified; the conservative scan and manual review excluded possible window/csc, product-start, registry and network cases, and some other modules whose safety or complete call closure was not established.
+
+The three newly created candidate worktrees were removed from the reused scratch repository after the tests ended. The cleanup command for the remaining candidate payload directories, temporary folders and logs was rejected with `Rejected("approval request failed")`; those artifacts remain beneath the Git-ignored `build/cache/car-v0629-move-scratch/.proof/`. The original worktree is still at `2b5ac0b05`, and its only work is this report and the migration scripts.
+
+### NEEDS THE MAINTAINER — substantive frozen changes
+
+Eight files need a separate decision. `tests/guiscan.py` no longer needs one: its optional host-manifest behavior is preserved and its tracked root changes by the path rule.
+
+- `tests/srcscan.py` needs to narrow both tracked and disk enumeration. `src` now contains the advanced implementation, GUI and Rust workspaces. Its root is also used for module-relative names; replacing it with the core package directory would change that contract and omit `src/auto_resume.py`.
+- `tests/test_repo_hygiene.py` needs the source scope and qualified-test-name check to retain their former meaning with the nested trees. The migration rules themselves name historical advanced paths; ordinary product and build comments must point to actual files. The rehearsal's concurrent edition-build fixture accidentally appeared in the scan of `build/cache`; subsequent retests use temporary directories beside the scratch checkout.
+- `tests/test_compat_surfaces.py` asserted that the first component of every required app path was in `APP_TREES`. The source list must now explicitly identify `src/codex_auto_resume` and the entry script to avoid packing Rust, GUI and advanced sources. Verify membership under a declared path instead, retaining the original coverage of every required file.
+- `tests/test_privacy_bare_hosts.py` must include the entry script when a declared app root is a file; otherwise the `tree + "/*"` pattern silently misses it. The bare GUI root also needs a path-only substitution.
+
+- `tests/test_remote_debug_off.py` used to inspect core Python and the advanced package separately. An unrestricted walk of the new `src` also reads Rust tooling and test fixtures, causing the interpreter-argument assertion to fail. Restore exactly the old source coverage.
+- `tests/test_release_list_bound.py` likewise scans the two Python packages separately; name the core entry and its package to avoid scanning the advanced tests, Rust tools and advanced Python twice.
+- `tests/test_gui_v0623_days.py` reads the core Python sources for the sole `days=True` caller. Restrict this source-only scan to the former scope.
+- `tests/test_source.py` reads every old core source file for `latest_turn_id`; after a nested move it would also read Rust binaries, tools and tests. Keep the former core scope.
+
+There is a further gate dependency: `test_released_calls.ReleasedCallsTests.test_the_scenarios_are_the_ones_v0_6_10_was_tested_with` holds `tests/srcscan.py` to v0.6.10 byte identity as a scenario helper. The candidate passes, the relocated tree fails on that helper. The new v0.6.26 amendment kind does not authorize changing that older check. The maintainer must separately authorize the substantive `srcscan.py` change under the v0.6.10 gate before the release; the tool leaves that gate unchanged.
+
+The exact generated diffs follow. These files are deliberately absent from the path-only ledger; the gate rejects them until a substantive decision is recorded.
+
+```diff
+diff --git a/tests/srcscan.py b/tests/srcscan.py
+index 4e91920f2..386d0b12d 100644
+--- a/tests/srcscan.py
++++ b/tests/srcscan.py
+@@ -58 +58 @@ def tracked() -> tuple[str, ...]:
+-    names = tuple(sorted(name for name in listing.stdout.decode("utf-8").split("\0") if name))
++    names = tuple(sorted(name for name in listing.stdout.decode("utf-8").split("\0") if name and not name.startswith(("src/advanced/", "src/rust/", "src/gui/"))))
+@@ -77 +77,2 @@ def on_disk() -> list[Path]:
+-    return sorted(path for path in SRC.rglob("*.py") if "__pycache__" not in path.parts)
++    return sorted(path for path in SRC.rglob("*.py") if "__pycache__" not in path.parts
++                  and path.relative_to(SRC).parts[0] not in ("advanced", "rust", "gui"))
+diff --git a/tests/test_compat_surfaces.py b/tests/test_compat_surfaces.py
+index 308b323f2..1f5785bae 100644
+--- a/tests/test_compat_surfaces.py
++++ b/tests/test_compat_surfaces.py
+@@ -146 +146 @@ class Fixture(TagFixture):
+-            raise AssertionError("not built: car-fake-codex (the Rust lane's release build of rust/)")
++            raise AssertionError("not built: car-fake-codex (the Rust lane's release build of src/rust/)")
+@@ -830 +830 @@ class ReleaseTests(unittest.TestCase):
+-            self.assertIn(Path(name).parts[0], self.builder.APP_TREES)
++            self.assertTrue(any(Path(name).is_relative_to(tree) for tree in self.builder.APP_TREES), name)
+diff --git a/tests/test_gui_v0623_days.py b/tests/test_gui_v0623_days.py
+index fb420a1e6..7b95fc62d 100644
+--- a/tests/test_gui_v0623_days.py
++++ b/tests/test_gui_v0623_days.py
+@@ -202 +202 @@ class TrayGateTests(unittest.TestCase):
+-        callers = [path for path in (ROOT / "src").rglob("*.py") if "days=True" in path.read_text(encoding="utf-8")]
++        callers = [path for path in [ROOT / "src" / "auto_resume.py", *(ROOT / "src" / "codex_auto_resume").rglob("*.py")] if "days=True" in path.read_text(encoding="utf-8")]
+diff --git a/tests/test_privacy_bare_hosts.py b/tests/test_privacy_bare_hosts.py
+index c2a44b2a2..97119f877 100644
+--- a/tests/test_privacy_bare_hosts.py
++++ b/tests/test_privacy_bare_hosts.py
+@@ -13 +13 @@ build/plugin-mcp.json - and the launcher's build/install/), every file of script
+-into what ships: the window's (gui/, advanced/gui/) and the setup program's (build/setup/). The URL test and the
++into what ships: the window's (src/gui/, src/advanced/gui/) and the setup program's (build/setup/). The URL test and the
+@@ -104 +104 @@ NO_HOST_ADDRESSES = frozenset(("127.0.0.1", "0.0.0.0"))
+-NOT_ADDRESSES = {"1.0.0.0": ("build/setup/setup.manifest", "gui/app.manifest", "gui/host.manifest"), "4.0.0.0": ("gui/SoftCombo.cs",),
++NOT_ADDRESSES = {"1.0.0.0": ("build/setup/setup.manifest", "src/gui/app.manifest", "src/gui/host.manifest"), "4.0.0.0": ("src/gui/SoftCombo.cs",),
+@@ -107 +107 @@ NOT_ADDRESSES = {"1.0.0.0": ("build/setup/setup.manifest", "gui/app.manifest", "
+-                 "192.168.0.2": ("advanced/gui/AdvancedExamples.cs",)}
++                 "192.168.0.2": ("src/advanced/gui/AdvancedExamples.cs",)}
+@@ -111 +111 @@ COURIER_ONLY = re.compile(r"^(?:api\.telegram\.org|status\.openai\.com)$")
+-ADVANCED = "advanced/src/"
++ADVANCED = "src/advanced/src/"
+@@ -114 +114 @@ ADVANCED = "advanced/src/"
+-COMPILED_OR_READ = ("scripts", "build/install", "gui", "advanced/gui", "build/setup", "advanced/src", "advanced/skills")
++COMPILED_OR_READ = ("scripts", "build/install", "src/gui", "src/advanced/gui", "build/setup", "src/advanced/src", "src/advanced/skills")
+@@ -124 +124 @@ def shipped_files() -> list:
+-            patterns.append(tree + "/*")
++            patterns.append(tree if tree in make_release.APP_FILES else tree + "/*")
+@@ -141 +141 @@ def catalog_keys() -> frozenset:
+-    for catalog in ("src/codex_auto_resume/locales/en.json", "advanced/src/codex_auto_resume_advanced/locales/en.json"):
++    for catalog in ("src/codex_auto_resume/locales/en.json", "src/advanced/src/codex_auto_resume_advanced/locales/en.json"):
+@@ -237 +237 @@ class BareHostTests(unittest.TestCase):
+-        for wanted in ("gui/SoftTheme.cs", "advanced/gui/AdvancedPage.cs", ".codex-plugin/plugin.json",
++        for wanted in ("src/gui/SoftTheme.cs", "src/advanced/gui/AdvancedPage.cs", ".codex-plugin/plugin.json",
+@@ -242,2 +242,2 @@ class BareHostTests(unittest.TestCase):
+-        self.assertTrue(any(name.startswith("advanced/skills/") for name in read))
+-        self.assertTrue(any(name.startswith("advanced/src/") for name in read))
++        self.assertTrue(any(name.startswith("src/advanced/skills/") for name in read))
++        self.assertTrue(any(name.startswith("src/advanced/src/") for name in read))
+diff --git a/tests/test_release_list_bound.py b/tests/test_release_list_bound.py
+index d67c233fc..578b9b574 100644
+--- a/tests/test_release_list_bound.py
++++ b/tests/test_release_list_bound.py
+@@ -37,2 +37,2 @@ class BoundTests(unittest.TestCase):
+-        readers = [*sorted((ROOT / "gui").glob("*.cs")), *sorted((ROOT / "advanced" / "gui").glob("*.cs")),
+-                   *sorted((ROOT / "src").rglob("*.py")), *sorted((ROOT / "advanced" / "src").rglob("*.py"))]
++        readers = [*sorted((ROOT / "src" / "gui").glob("*.cs")), *sorted((ROOT / "src" / "advanced" / "gui").glob("*.cs")),
++                   ROOT / "src" / "auto_resume.py", *sorted((ROOT / "src" / "codex_auto_resume").rglob("*.py")), *sorted((ROOT / "src" / "advanced" / "src").rglob("*.py"))]
+diff --git a/tests/test_remote_debug_off.py b/tests/test_remote_debug_off.py
+index 6b588d260..da2dc7701 100644
+--- a/tests/test_remote_debug_off.py
++++ b/tests/test_remote_debug_off.py
+@@ -46,3 +46,3 @@ WRONG = "disable_remote_debug"
+-PRODUCT_PY = (sorted((ROOT / "src").rglob("*.py")) + [ROOT / "scripts" / "plugin_setup.py",
+-              ROOT / "scripts" / "watcher_launcher.py"] + sorted((ROOT / "advanced" / "src").rglob("*.py")))
+-WINDOW_CS = sorted((ROOT / "gui").glob("*.cs")) + sorted((ROOT / "advanced" / "gui").glob("*.cs")) + \
++PRODUCT_PY = ([ROOT / "src" / "auto_resume.py"] + sorted((ROOT / "src" / "codex_auto_resume").rglob("*.py")) + [ROOT / "scripts" / "plugin_setup.py",
++              ROOT / "scripts" / "watcher_launcher.py"] + sorted((ROOT / "src" / "advanced" / "src").rglob("*.py")))
++WINDOW_CS = sorted((ROOT / "src" / "gui").glob("*.cs")) + sorted((ROOT / "src" / "advanced" / "gui").glob("*.cs")) + \
+@@ -98 +98 @@ class StaticTests(unittest.TestCase):
+-                         "advanced/src/codex_auto_resume_advanced/codex/wmi_escape.py"):
++                         "src/advanced/src/codex_auto_resume_advanced/codex/wmi_escape.py"):
+@@ -128 +128 @@ class StaticTests(unittest.TestCase):
+-        """v0.6.27 (P6 S6.2a): every start of the window's is the installation's core (gui/CoreExe.cs), and the MCP and
++        """v0.6.27 (P6 S6.2a): every start of the window's is the installation's core (src/gui/CoreExe.cs), and the MCP and
+@@ -143,2 +143,2 @@ class StaticTests(unittest.TestCase):
+-        self.assertFalse((ROOT / "gui" / "McpLauncher.cs").exists())
+-        self.assertFalse((ROOT / "gui" / "HookLauncher.cs").exists())
++        self.assertFalse((ROOT / "src" / "gui" / "McpLauncher.cs").exists())
++        self.assertFalse((ROOT / "src" / "gui" / "HookLauncher.cs").exists())
+diff --git a/tests/test_repo_hygiene.py b/tests/test_repo_hygiene.py
+index 954809646..fcff069be 100644
+--- a/tests/test_repo_hygiene.py
++++ b/tests/test_repo_hygiene.py
+@@ -48 +48 @@ SYNTHETIC_UUID = re.compile(
+-# view goes through (gui/HostApp.cs, v0.6.17); and the power plan's sleep subgroup and Allow wake timers setting, as
++# view goes through (src/gui/HostApp.cs, v0.6.17); and the power plan's sleep subgroup and Allow wake timers setting, as
+@@ -51,3 +51,3 @@ SYNTHETIC_UUID = re.compile(
+-GUID_ALLOWLIST = {"gui/app.manifest",
+-                  "gui/host.manifest",              # the watcher host's compatibility ids (v0.6.27)
+-                  "gui/HostApp.cs",
++GUID_ALLOWLIST = {"src/gui/app.manifest",
++                  "src/gui/host.manifest",              # the watcher host's compatibility ids (v0.6.27)
++                  "src/gui/HostApp.cs",
+@@ -58 +58 @@ GUID_ALLOWLIST = {"gui/app.manifest",
+-                  "advanced/src/codex_auto_resume_advanced/measure.py",
++                  "src/advanced/src/codex_auto_resume_advanced/measure.py",
+@@ -61 +61 @@ GUID_ALLOWLIST = {"gui/app.manifest",
+-                  "advanced/src/codex_auto_resume_advanced/win/waketimer.py"}
++                  "src/advanced/src/codex_auto_resume_advanced/win/waketimer.py"}
+@@ -154,2 +154,3 @@ class NamedTestFileTests(unittest.TestCase):
+-    NAMED = re.compile(r"(?<![\w/.])((?:advanced/)?tests/[\w/]+\.py)")
+-    SOURCES = ("src", "gui", "advanced/src", "advanced/gui", "scripts", "build")
++    NAMED = re.compile(r"(?<![\w/.])((?:(?:src/)?advanced/)?tests/[\w/]+\.py)")
++    SOURCES = ("src/codex_auto_resume", "src/auto_resume.py", "src/gui",
++               "src/advanced/src", "src/advanced/gui", "scripts", "build")
+@@ -161 +162,2 @@ class NamedTestFileTests(unittest.TestCase):
+-            for path in sorted((ROOT / base).rglob("*")):
++            source = ROOT / base
++            for path in ([source] if source.is_file() else sorted(source.rglob("*"))):
+@@ -167 +169,4 @@ class NamedTestFileTests(unittest.TestCase):
+-                    if not ((ROOT / name).is_file() or (ROOT / "advanced" / name).is_file()):
++                    if (path.relative_to(ROOT).as_posix() in ("scripts/move_sources.py", "scripts/migration_gate.py")
++                            and name.startswith("advanced/")):
++                        name = "src/" + name  # migration rules name the historical location
++                    if not ((ROOT / name).is_file() or (ROOT / "src" / "advanced" / name).is_file()):
+diff --git a/tests/test_source.py b/tests/test_source.py
+index 63298e96e..7a50f8f14 100644
+--- a/tests/test_source.py
++++ b/tests/test_source.py
+@@ -1032 +1032 @@ class StaticQueryTests(unittest.TestCase):
+-        for path in (ROOT / "src").rglob("*"):
++        for path in [ROOT / "src" / "auto_resume.py", *(ROOT / "src" / "codex_auto_resume").rglob("*")]:
+```
+
+The candidate has `tests/repeatcheck/*`, `tests/test_repeat_*.py`, `advanced/tests/RepeatAdvanced.cs` and `test_repeat_advanced.py`; their source references are rewritten, including paired bare GUI paths. `git ls-files` found neither `tests/rustdiff/tick_time.py` nor `build/repeat*` at 2b5ac0b05. These cannot be rehearsed at this revision; the rule-based rewrite will inspect files present on the release tip.
+
+### Outside this checkout
+
+The actual private `codex-compat-admin` repository and the maintainer's measurement-session scripts are not available under this worktree. Visible references are the `recorded_by` fields in `docs/evidence/compat/codex-cli-*.json` (line 6), `scripts/bootstrap.ps1` line 247, `advanced/src/codex_auto_resume_advanced/compatdata.py` lines 8 and 57, `advanced/rust/crates/car-adv/src/compatdata.rs` line 40, and the measurement commands and evidence locations recorded in `docs/FEATURE_MATRIX.md` lines 203 and 687–688 and `rust/MQR-RUNBOOK.md`. Keep the published compatibility path in the private publisher. Inspect its local checkout/repository-source paths and the measurement scripts for the old `advanced/`, `rust/` and `gui/` roots; change source references to their `src/` locations and Rust records to `docs/rust/`. Their private filenames and line numbers cannot be determined from this checkout. Only the maintainer can run the GUI modules and release builds, full Rust execution and rustdiff proofs, verify release executable bytes, and publish or update the private tools.
+
+## Archived prior rehearsal (superseded decisions)
 
 Baseline `4f16024877e1d8ec785b671fe1ae24793bcae20f`, branch `car-v0629-move`. This is a maintainer's working record for the folder move in PLAN-v0.6.28.md §1.5, deferred until after the v0.6.28 release.
 

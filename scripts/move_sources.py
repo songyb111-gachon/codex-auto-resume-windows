@@ -18,7 +18,6 @@ import os
 from pathlib import Path, PurePosixPath
 import posixpath
 import re
-import shutil
 import subprocess
 
 
@@ -26,16 +25,13 @@ TREES = ("advanced", "gui", "rust")
 RECORDS = "docs/rust"
 COMPAT = "advanced/compat/codex_compat_advanced.json"
 TAG = "v0.6.26"
-SELF = {"scripts/move_sources.py", "scripts/test_move_sources.py", "MOVE-REPORT.md",
+SELF = {"scripts/move_sources.py", "scripts/migration_gate.py", "scripts/test_move_sources.py", "MOVE-REPORT.md",
         "tests/tag_amendments.json"}
-REVIEW_ONLY = {
-    "tests/test_tag_amendments.py": "maintainer must approve the amendment policy and map old tag paths",
-    "tests/rustdiff/advledger_s72a.py": "archive and list a supplied historical tag, including prefix lengths",
-    "tests/rustdiff/advledger_s72d.py": "read a supplied tag with git show",
-    "tests/rustdiff/advledger_s72e1.py": "list a supplied historical tag",
-    "tests/rustdiff/advledger_s72e2.py": "list v0.6.26 paths",
-    "tests/rustdiff/diffs_stdfix_launcher.py": "compile sources from the old reference tag",
-}
+GATE = "tests/test_tag_amendments.py"
+LEDGER = "tests/tag_amendments.json"
+HISTORICAL = {"tests/rustdiff/advledger_s72a.py", "tests/rustdiff/advledger_s72d.py",
+              "tests/rustdiff/advledger_s72e1.py", "tests/rustdiff/advledger_s72e2.py",
+              "tests/rustdiff/diffs_stdfix_launcher.py"}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -70,7 +66,9 @@ def blobs(root, revision, paths):
     return result
 
 
-def new_path(name):
+def new_path(name, compat="keep"):
+    if compat == "keep" and name in (COMPAT, "advanced/compat"):
+        return name
     first, _, rest = name.partition("/")
     if first == "rust" and "/" not in rest and rest.endswith(".md"):
         return RECORDS + "/" + rest
@@ -96,7 +94,8 @@ def digest(data):
 # Relative tokens are resolved against the original file's directory. This also
 # preserves links between the advanced and core workspaces when both move.
 RELATIVE = re.compile(r"(?:\.\.(?:/|\\{1,2})|\.(?:/|\\{1,2}))+(?:[\w.@+*-]+(?:/|\\{1,2}))*[\w.@+*-]+")
-QUALIFIED = re.compile(r"(?<![\w./\\-])(?:advanced|gui|rust)(?:/|\\{1,2})(?:[\w.@+*-]+(?:/|\\{1,2})?)*")
+QUALIFIED = re.compile(r"(?<![\w./\\-])(?:advanced|gui|rust)"
+                       r"(?:/(?:[\w.@+*-]+/)*[\w.@+*-]*|\\{1,2}(?:[\w.@+*-]+\\{1,2})*[\w.@+*-]+)")
 ROOT_JOIN = re.compile(r"(?P<base>\b(?:ROOT|REPO|REPOSITORY|root|repo|repository|checkout|tree)\s*/\s*)(?P<q>['\"])(?P<tree>advanced|gui|rust)(?P=q)")
 ROOT_PS = re.compile(r"(?i)(Join-Path\s+(?:\$Root|\(Get-Location\)\.Path)\s+)(['\"])(advanced|gui|rust)\2")
 ROOT_PARENTS = re.compile(r"(Path\(__file__\)\.resolve\(\)\.parents\[)(\d+)(\])")
@@ -105,13 +104,31 @@ BRANCH_LINK = re.compile(r"(https://github\.com/[^/\s]+/codex-auto-resume-window
 ROOT_RECORD = re.compile(r"(\b(?:ROOT|REPO|root|repo|tree)\s*/\s*)(['\"])rust\2(\s*/\s*)(['\"])([\w-]+\.md)\4")
 ROOT_METHOD = re.compile(r"(\b(?:ROOT|REPO|root|repo|tree)\.(?:joinpath|glob|rglob)\(\s*)(['\"])(advanced|gui|rust)\2")
 CARGO_ANCESTOR = re.compile(r'(env!\("CARGO_MANIFEST_DIR"\)\)\s*\.ancestors\(\)\s*\.nth\()(\d+)(\))')
+HISTORICAL_LINE = re.compile(r'(?i)(?:\b(?:historical tag|installed layout|installed path)\b|'
+                             r'(?<!\w)(?:git\s+|["\']git["\']\s*,\s*["\'])(?:show|archive|ls-tree|grep)\b.*'
+                             r'(?:\btag\b|reference\.TAG|\bREFERENCE\b|v0\.6\.\d+)|'
+                             r'\bv\d+\.\d+\.\d+(?:[-.\w]*)?:(?:gui|rust|advanced)/|'
+                             r'\b(?:tag|reference|installed|installation|install|payload)_root\b)')
 
 
 def path_rewrite(text, file, compat, inventory):
     """Rewrite repository paths, retaining original whitespace and line endings."""
-    moved_file = new_path(file)
+    moved_file = new_path(file, compat)
     old_dir = posixpath.dirname(file)
     new_dir = posixpath.dirname(moved_file)
+    # A path in an explicitly historical or installed layout is not a source
+    # path. Preserve the entire line so a mixed expression cannot be partially
+    # rewritten. Revision-aware readers are handled separately below.
+    protected = {}
+    lines = []
+    for line in text.splitlines(keepends=True):
+        if HISTORICAL_LINE.search(line):
+            marker = f"\x00MOVE-PROTECTED-{len(protected)}\x00"
+            protected[marker] = line.rstrip("\r\n")
+            lines.append(marker + line[len(protected[marker]):])
+        else:
+            lines.append(line)
+    text = "".join(lines)
 
     def relative(match):
         token = match.group()
@@ -125,12 +142,12 @@ def path_rewrite(text, file, compat, inventory):
             for parent in PurePosixPath(file).parents:
                 if str(parent / "Cargo.toml") in inventory:
                     base = str(parent)
-                    destination = new_path(base)
+                    destination = new_path(base, compat)
                     break
         target = posixpath.normpath(posixpath.join(base, spelling))
         if target not in inventory:
             return token
-        result = posixpath.relpath(new_path(target), destination or ".")
+        result = posixpath.relpath(new_path(target, compat), destination or ".")
         old_relative = posixpath.relpath(target, base or ".")
         return token if result == old_relative else result.replace("/", separator)
 
@@ -146,24 +163,30 @@ def path_rewrite(text, file, compat, inventory):
         if (rest and child not in inventory and child != "rust/target" and child != "advanced/rust"
                 and not rest.startswith("*")):
             return token
-        return new_path(path).replace("/", separator)
+        if compat == "keep" and path.rstrip("/") in (COMPAT, "advanced/compat"):
+            return token
+        return new_path(path, compat).replace("/", separator)
 
     # Resolve relative references first and don't match their inner components.
     text = QUALIFIED.sub(qualified, text)
-    text = BRANCH_LINK.sub(lambda m: m[1] + new_path(m[2]), text)
+    text = BRANCH_LINK.sub(lambda m: m[1] + new_path(m[2], compat), text)
     # Interpolated repository roots and the explicitly published main URL.
     text = re.sub(r'(\$\{?repo\}?|\$work/(?:with|without|twice)|\$third|\$folder|\}\}|\{0\})/(advanced|rust|gui)(?=/|["\s])',
                   r'\1/src/\2', text)
-    # New consumers read the new location in both cases. The keep variant
-    # additionally publishes the old file for consumers already released.
-    text = text.replace("/main/" + COMPAT, "/main/" + new_path(COMPAT))
+    # The maintained published URI remains the sole data source in keep mode.
+    text = text.replace("/main/" + COMPAT, "/main/" + new_path(COMPAT, compat))
     text = ROOT_RECORD.sub(lambda m: m[1] + m[2] + RECORDS + m[2] + m[3] + m[4] + m[5] + m[4]
                            if "rust/" + m[5] in inventory else m[0], text)
-    text = ROOT_JOIN.sub(lambda m: m["base"] + m["q"] + "src" + m["q"] + " / " + m["q"] + m["tree"] + m["q"], text)
+    text = ROOT_JOIN.sub(lambda m: m[0] if compat == "keep" and m["tree"] == "advanced"
+                         and re.match(r'\s*/\s*[\'\"]compat[\'\"]', text[m.end():]) else
+                         m["base"] + m["q"] + "src" + m["q"] + " / " + m["q"] + m["tree"] + m["q"], text)
     text = ROOT_METHOD.sub(lambda m: m[1] + m[2] + "src/" + m[3] + m[2], text)
     text = ROOT_PS.sub(lambda m: m[1] + m[2] + "src/" + m[3] + m[2], text)
-    if file.endswith((".sh", ".yml", ".yaml", ".md")):
+    if file.endswith((".sh", ".yml", ".yaml", ".md", ".py")):
         text = BARE_SHELL.sub(lambda m: m["pre"] + "src/" + m["tree"], text)
+    # Paired source-root lists occur in workflow assertions and source scans.
+    text = re.sub(r'([\'\"])(rust|gui)\1(?=\s*,\s*[\'\"]src/advanced/\2[\'\"])',
+                  r'\1src/\2\1', text)
     # A parent index selecting the repository root grows by one for moved code.
     if (file != moved_file and file.endswith(".py")
             and file != "advanced/src/codex_auto_resume_advanced/registry.py"):
@@ -175,12 +198,27 @@ def path_rewrite(text, file, compat, inventory):
     if file == "advanced/tests/test_advanced_measure_mqo.py":
         text = text.replace('Path(measure.__file__).resolve().parents[2].parent / "src"',
                             'Path(measure.__file__).resolve().parents[2].parent.parent / "src"')
+    if file == "tests/guiscan.py":
+        text = text.replace('"--", "gui"', '"--", "src/gui"')
+    if file == "build/rust_edition_audit.py":
+        text = text.replace('STANDARD_WORKSPACE = "rust"', 'STANDARD_WORKSPACE = "src/rust"')
+    if file == "tests/test_release_rust_payload.py":
+        text = text.replace('"Build the standard Rust workspace", "rust"',
+                            '"Build the standard Rust workspace", "src/rust"')
+    if file == "tests/test_edition_build.py":
+        text = text.replace('target / "gui"', 'target / "src" / "gui"')
+        text = text.replace('self.work / "without" / "advanced"', 'self.work / "without" / "src" / "advanced"')
+        text = text.replace('self.assertNotIn("advanced", builder.APP_TREES)', 'self.assertNotIn("src/advanced", builder.APP_TREES)')
+    if file == "tests/test_privacy_bare_hosts.py":
+        text = text.replace('"build/install", "gui",', '"build/install", "src/gui",')
     if file.endswith(".rs") and file != moved_file:
         for parent in PurePosixPath(file).parents:
             if str(parent / "Cargo.toml") in inventory:
                 depth = len(parent.parts)
                 text = CARGO_ANCESTOR.sub(lambda m: m[1] + str(depth + 1) + m[3] if int(m[2]) == depth else m[0], text)
                 break
+    for marker, line in protected.items():
+        text = text.replace(marker, line)
     return text
 
 
@@ -201,12 +239,46 @@ def semantic_rewrite(text, file):
         text = text.replace(before, after)
 
     if file == "build/make_release.py":
-        replace('APP_TREES = ("src",', 'APP_TREES = ("src/codex_auto_resume",')
-        replace('for name in APP_FILES:', 'for name in (*APP_FILES, "src/auto_resume.py"):')
+        replace('APP_TREES = ("src",', 'APP_TREES = ("src/codex_auto_resume", "src/auto_resume.py",')
+        replace('APP_FILES = ("LICENSE",', 'APP_FILES = ("src/auto_resume.py", "LICENSE",')
+        replace('for tree in APP_TREES:\n        source = ROOT / tree',
+                'for tree in APP_TREES:\n        # The entry script is also a declared root of the shipped-code audit.\n        if tree in APP_FILES:\n            if not (ROOT / tree).is_file():\n                raise SystemExit("missing required application file: %s" % tree)\n            continue\n        source = ROOT / tree')
         replace('if not source.is_dir():\n            continue', 'if not source.is_dir():\n            raise SystemExit("missing required application tree: %s" % tree)')
+    elif file == "build/rust_release.py":
+        replace('for name in make_release.APP_FILES:\n        source =',
+                'for name in make_release.APP_FILES:\n        if name == "src/auto_resume.py":\n            continue\n        source =')
     elif file == "tests/srcscan.py":
         replace('if name))', 'if name and not name.startswith(("src/advanced/", "src/rust/", "src/gui/"))))')
         replace('if "__pycache__" not in path.parts)', 'if "__pycache__" not in path.parts\n                  and path.relative_to(SRC).parts[0] not in ("advanced", "rust", "gui"))')
+    elif file == "tests/test_compat_surfaces.py":
+        replace('self.assertIn(Path(name).parts[0], self.builder.APP_TREES)',
+                'self.assertTrue(any(Path(name).is_relative_to(tree) for tree in self.builder.APP_TREES), name)')
+    elif file == "tests/test_privacy_bare_hosts.py":
+        replace('patterns.append(tree + "/*")',
+                'patterns.append(tree if tree in make_release.APP_FILES else tree + "/*")')
+    elif file == "tests/test_remote_debug_off.py":
+        replace('sorted((ROOT / "src").rglob("*.py"))',
+                '[ROOT / "src" / "auto_resume.py"] + sorted((ROOT / "src" / "codex_auto_resume").rglob("*.py"))')
+    elif file == "tests/test_release_list_bound.py":
+        replace('*sorted((ROOT / "src").rglob("*.py"))',
+                'ROOT / "src" / "auto_resume.py", *sorted((ROOT / "src" / "codex_auto_resume").rglob("*.py"))')
+    elif file in ("tests/test_gui_v0623_days.py", "tests/test_source.py"):
+        pattern = "*.py" if file.endswith("test_gui_v0623_days.py") else "*"
+        replace('(ROOT / "src").rglob("%s")' % pattern,
+                '[ROOT / "src" / "auto_resume.py", *(ROOT / "src" / "codex_auto_resume").rglob("%s")]' % pattern)
+    elif file == "tests/test_repo_hygiene.py":
+        replace('SOURCES = ("src", "gui", "src/advanced/src", "src/advanced/gui", "scripts", "build")',
+                'SOURCES = ("src/codex_auto_resume", "src/auto_resume.py", "src/gui",\n'
+                '               "src/advanced/src", "src/advanced/gui", "scripts", "build")')
+        replace('for base in self.SOURCES:\n            for path in sorted((ROOT / base).rglob("*")):',
+                'for base in self.SOURCES:\n            source = ROOT / base\n'
+                '            for path in ([source] if source.is_file() else sorted(source.rglob("*"))):')
+        replace('(?:src/advanced/)?tests/', '(?:(?:src/)?advanced/)?tests/')
+        replace('if not ((ROOT / name).is_file() or (ROOT / "src" / "advanced" / name).is_file()):',
+                'if (path.relative_to(ROOT).as_posix() in ("scripts/move_sources.py", "scripts/migration_gate.py")\n'
+                '                            and name.startswith("advanced/")):\n'
+                '                        name = "src/" + name  # migration rules name the historical location\n'
+                '                    if not ((ROOT / name).is_file() or (ROOT / "src" / "advanced" / name).is_file()):')
     elif file in ("build/edition_audit.py", "build/rust_edition_audit.py"):
         replace('shutil.rmtree(tree / "src" / "advanced", ignore_errors=True)',
                 'shutil.rmtree(tree / "src" / "advanced")\n'
@@ -219,14 +291,13 @@ def semantic_rewrite(text, file):
             replace('tracked(root, "gui", "build/setup")', 'tracked(root, "src/gui", "build/setup")')
             replace('if not names:\n        raise SystemExit("git lists nothing under %s" % ", ".join(trees))',
                     'for tree in trees:\n        if not any(name == tree or name.startswith(tree.rstrip("/") + "/") for name in names):\n            raise SystemExit("git lists nothing under %s" % tree)')
-    elif file == "tests/guiscan.py":
-        replace('if not HOST_MANIFEST.is_file():\n        return ()',
-                'if not HOST_MANIFEST.is_file():\n        raise ScanError("missing host source manifest")')
-        replace('"--", "gui"', '"--", "src/gui"')
     elif file == "tests/rustscan.py":
         replace('"standard": "rust"', '"standard": "src/rust"')
         replace('found |= {rel for rel in self.overrides if rel.startswith(folder + "/src/") and rel.endswith(".rs")}\n        return sorted(found)',
                 'found |= {rel for rel in self.overrides if rel.startswith(folder + "/src/") and rel.endswith(".rs")}\n        if not found:\n            raise ScanError("no Rust source under %s/src" % folder)\n        return sorted(found)')
+    elif file == "tests/windowscan.py":
+        replace('GUI_TEXT = re.compile(r"""\\bguiscan\\b|["\']gui["\']|["\']gui[/\\\\]|host\\.sources|window\\.sources""")',
+                'GUI_TEXT = re.compile(r"""\\bguiscan\\b|["\']gui["\']|["\'](?:src/(?:advanced/)?)?gui[/\\\\]|host\\.sources|window\\.sources""")')
     elif file == "build/runtime_keep.py":
         replace('sorted((ROOT / "src").rglob("*.py"))',
                 '[ROOT / "src" / "auto_resume.py"] + sorted((ROOT / "src" / "codex_auto_resume").rglob("*.py"))')
@@ -268,6 +339,15 @@ def semantic_rewrite(text, file):
             raise ValueError(f"{file}: expected both full archive commands")
         text = text.replace(before, 'archive "$ref" src/rust src/advanced .codex-plugin')
         replace('archive "$ref" rust .codex-plugin', 'archive "$ref" src/rust .codex-plugin')
+    elif file == "rust/tools/legacy_lines.py":
+        # This reader batches git grep across published Python tags and an
+        # optional additional ref. Both pathspecs select files in each ref's
+        # own tree without changing the historically published line table.
+        replace('"src/gui/*.cs"):', '"gui/*.cs", "src/gui/*.cs"):')
+        replace('launcher = show("gui/McpLauncher.cs")',
+                'launcher = show("gui/McpLauncher.cs") or show("src/gui/McpLauncher.cs")')
+        text = text.replace("src/gui/SettingsApp.cs", "gui/SettingsApp.cs").replace(
+            "src/gui/Dashboard.cs", "gui/Dashboard.cs")
     return text
 
 
@@ -277,6 +357,66 @@ def path_inventory(files):
     for file in files:
         result.update(str(parent) for parent in PurePosixPath(file).parents)
     return result
+
+
+def revision_path(root, revision, path):
+    """Resolve a source path in the revision being read, never by today's disk layout."""
+    candidates = tuple(dict.fromkeys((path, new_path(path))))
+    present = [candidate for candidate in candidates if subprocess.run(
+        ["git", "-C", str(root), "cat-file", "-e", revision + ":" + candidate],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode == 0]
+    if len(present) != 1:
+        raise ValueError(f"{revision}:{path}: expected one source location, found {present}")
+    return present[0]
+
+
+def historical_rewrite(text, file):
+    """The five reference readers must use the layout of the requested tree."""
+    ending = "\r\n" if "\r\n" in text else "\n"
+
+    def edit(before, after):
+        nonlocal text
+        before, after = before.replace("\n", ending), after.replace("\n", ending)
+        if text.count(before) != 1:
+            raise ValueError(f"{file}: historical anchor {before!r}")
+        text = text.replace(before, after)
+
+    if file.endswith("advledger_s72a.py"):
+        edit('import tarfile', 'import tarfile\nfrom pathlib import Path\n\n_ROOT = Path(__file__).resolve().parents[2]\nsys.path.insert(0, str(_ROOT / "scripts"))\nfrom move_sources import revision_path')
+        edit('tag, "advanced/tests"]', 'tag, revision_path(_ROOT, tag, "advanced/tests")]')
+        edit('    source = subprocess.run(["git", "ls-tree", "-r", "--name-only", tag, "advanced/src/" + PACKAGE]',
+             '    prefix = revision_path(_ROOT, tag, "advanced/src/" + PACKAGE)\n    source = subprocess.run(["git", "ls-tree", "-r", "--name-only", tag, prefix]')
+        edit('len("advanced/src/" + PACKAGE)', 'len(prefix)')
+    elif file.endswith("advledger_s72d.py"):
+        edit('from advledger_s72a import ORDER, ledger', 'from advledger_s72a import ORDER, ledger, revision_path, _ROOT')
+        edit('"%s:advanced/tests/%s" % (tag, row["file"])', '"%s:%s/%s" % (tag, revision_path(_ROOT, tag, "advanced/tests"), row["file"])')
+    elif file.endswith("advledger_s72e1.py"):
+        edit('    source = base.subprocess.run(["git", "ls-tree", "-r", "--name-only", tag, "advanced/src/" + base.PACKAGE]',
+             '    prefix = base.revision_path(base._ROOT, tag, "advanced/src/" + base.PACKAGE)\n    source = base.subprocess.run(["git", "ls-tree", "-r", "--name-only", tag, prefix]')
+        edit('len("advanced/src/" + base.PACKAGE)', 'len(prefix)')
+    elif file.endswith("advledger_s72e2.py"):
+        edit('ROOT = Path(__file__).resolve().parents[2]', 'ROOT = Path(__file__).resolve().parents[2]\nsys.path.insert(0, str(ROOT / "scripts"))\nfrom move_sources import revision_path')
+        edit('"v0.6.26", "advanced/tests/"', '"v0.6.26", revision_path(ROOT, "v0.6.26", "advanced/tests")')
+    elif file.endswith("diffs_stdfix_launcher.py"):
+        edit('import subprocess\nimport unittest', 'import subprocess\nimport sys\nimport unittest')
+        edit('ROOT = Path(__file__).resolve().parents[2]', 'ROOT = Path(__file__).resolve().parents[2]\nsys.path.insert(0, str(ROOT / "scripts"))\nfrom move_sources import revision_path')
+        edit('"%s:gui/%s" % (reference.TAG, name)', '"%s:%s" % (reference.TAG, revision_path(ROOT, reference.TAG, "gui/" + name))')
+    return text
+
+
+def rewrite_text(text, file, compat, inventory):
+    if file in HISTORICAL:
+        return historical_rewrite(text, file)
+    return semantic_rewrite(path_rewrite(text, file, compat, inventory), file)
+
+
+def location_map(files, compat):
+    """The complete, injective mapping of tracked source paths before the move."""
+    moves = {name: new_path(name, compat) for name in files if new_path(name, compat) != name}
+    targets = [new_path(name, compat) for name in files]
+    if len(set(targets)) != len(targets) or any(old_path(target) != source for source, target in moves.items()):
+        raise ValueError("ambiguous source path mapping")
+    return moves
 
 
 def path_only(original, moved, file, compat, inventory):
@@ -290,7 +430,16 @@ def path_only(original, moved, file, compat, inventory):
 
     original = normalize(original)
     moved = normalize(moved)
-    expected = path_rewrite(original.decode("utf-8"), file, compat, inventory).encode("utf-8")
+    # Reject indistinguishable old and new source locations, even if an
+    # authenticated baseline could be used to guess which one was intended.
+    try:
+        location_map(inventory, compat)
+    except ValueError:
+        return False
+    try:
+        expected = path_rewrite(original.decode("utf-8"), file, compat, inventory).encode("utf-8")
+    except UnicodeDecodeError:
+        return False
     # A mismatch cannot be a rule-produced path-only change. Check before using
     # the expected offsets, so length-altering edits cannot shift the inverse.
     if moved != expected:
@@ -313,53 +462,164 @@ def authenticated(path, tagged, ledger, original):
         return original, "tag"
     for section in ("amended", "dev", "restored"):
         entry = ledger.get(section, {}).get(path, {})
-        if isinstance(entry, dict) and entry.get("sha256") == digest(original):
+        if isinstance(entry, dict) and entry.get("sha256", entry.get("sha256_now")) == digest(original):
             return original, section
     return None, "baseline differs from tag and has no matching approved digest"
 
 
-def proof(root, compat, baseline, dry_run=False):
-    inventory = path_inventory(names(root, baseline))
-    tagged = [p for p in names(root, TAG) if p.startswith(("tests/", "advanced/tests/")) and not p.startswith("tests/rustdiff/")]
-    ledger = json.loads(git(root, "show", baseline + ":tests/tag_amendments.json"))
-    tag_data = blobs(root, TAG, tagged)
-    baseline_data = blobs(root, baseline, tagged)
-    changed = set(git(root, "diff", "--name-only", "-z").decode("utf-8").split("\0"))
-    counts = Counter()
-    modules = Counter()
-    for path in tagged:
-        tag_bytes = tag_data[path]
-        try:
-            source = (baseline_data[path] or tag_bytes).decode("utf-8")
-        except UnicodeDecodeError:
+def layout_rules(files, compat):
+    """Compact path table; exact entries override the containing tree."""
+    result = {tree + "/": "src/" + tree + "/" for tree in TREES}
+    if compat == "keep":
+        result["advanced/compat/"] = "advanced/compat/"
+    for name in files:
+        if new_path(name, compat).startswith(RECORDS + "/"):
+            result[name] = new_path(name, compat)
+    return result
+
+
+def frozen_paths(root, revision=TAG):
+    return [p for p in names(root, revision) if p.startswith(("tests/", "advanced/tests/"))
+            and not p.startswith("tests/rustdiff/")]
+
+
+def judge_layout(listing, tagged, baseline, current, files):
+    """Authenticate old text, then prove the exact set of reversible path edits.
+
+    Return only the originals of accepted entries. The existing tag judge
+    receives those bytes instead of the relocated text, and still applies
+    every decision, retirement and digest check it already had.
+    """
+    layout = listing["path_only"]
+    compat = layout["compat"]
+    problems, recovered = [], {}
+    if compat not in ("keep", "move") or layout["moves"] != layout_rules(files, compat):
+        return ["path-only table differs from the source move"], recovered
+    try:
+        location_map(files, compat)
+    except ValueError as exc:
+        return [str(exc)], recovered
+    inventory = path_inventory(files)
+    listed = layout["files"]
+    if listed != sorted(set(listed)):
+        problems.append("path-only files must be unique and sorted")
+    for path in sorted(set(listed) - set(tagged)):
+        problems.append(f"{path}: path-only entry is not a tag file")
+    for path, tag_bytes in tagged.items():
+        old, now = baseline.get(path), current.get(path)
+        if path in listing["no_verdict"]:
+            if path in listed:
+                problems.append(f"{path}: no-verdict file cannot be path-only")
             continue
-        transformed = path_rewrite(source, path, compat, inventory)
-        if (semantic_rewrite(transformed, path) == source
-                and new_path(path) not in changed
-                and not re.search(r'\b(?:advanced|gui|rust)[/\\]|[\'"](?:advanced|gui|rust)[\'"]', source)):
-            continue
-        is_module = PurePosixPath(path).name.startswith("test_") and path.endswith(".py")
-        counts["path candidates"] += 1
-        modules["path candidates"] += int(is_module)
-        original, reason = authenticated(path, tag_bytes, ledger, baseline_data[path])
-        destination = root / new_path(path)
-        if original is not None and (dry_run or destination.is_file()):
-            if dry_run:
-                data = semantic_rewrite(path_rewrite(original.decode("utf-8"), path, compat, inventory), path).encode("utf-8")
+        changed = old is not None and now is not None and normalize(old) != normalize(now)
+        original, reason = authenticated(path, tag_bytes, listing, old)
+        valid = changed and original is not None and path_only(original, now, path, compat, inventory)
+        if path in listed:
+            if valid:
+                recovered[path] = original
             else:
-                data = destination.read_bytes()
-            if path_only(original, data, path, compat, inventory):
-                counts["pass " + reason] += 1
-                modules["pass " + reason] += int(is_module)
-                continue
-            reason = "additional edits beyond path rules"
-        elif original is not None:
-            reason = "moved file missing"
-        counts["fail"] += 1
-        modules["fail"] += int(is_module)
-        print("FAIL", path, reason)
-    print("Frozen:", len(tagged), dict(counts))
-    print("Test modules:", sum(PurePosixPath(p).name.startswith("test_") and p.endswith(".py") for p in tagged), dict(modules))
+                problems.append(f"{path}: listed path-only edit is not an authenticated reversible change ({reason})")
+        elif valid:
+            problems.append(f"{path}: reversible path edit is missing from path-only list")
+    return problems, recovered
+
+
+def gate_inputs(root, listing):
+    layout = listing["path_only"]
+    baseline = layout["baseline"]
+    if not re.fullmatch(r"[0-9a-f]{40}", baseline):
+        raise ValueError("path-only baseline must be a full commit id")
+    git(root, "merge-base", "--is-ancestor", baseline, "HEAD")
+    paths = frozen_paths(root, listing["tag"])
+    tagged, old = blobs(root, listing["tag"], paths), blobs(root, baseline, paths)
+    current, locations, problems = {}, {}, []
+    for path in paths:
+        destination = new_path(path, layout["compat"])
+        locations[path] = destination
+        target = root / destination
+        current[path] = target.read_bytes() if target.is_file() else None
+        if path != destination and (root / path).exists():
+            problems.append(f"{path}: old frozen path still exists")
+    found, recovered = judge_layout(listing, tagged, old, current, names(root, baseline))
+    return locations, problems + found, recovered
+
+
+def generate_gate(root, baseline, compat, inventory, indexed, changes):
+    """Generate the gate and its additive ledger section from the real patch."""
+    from migration_gate import gate_source
+
+    original_files = names(root, baseline)
+    paths = frozen_paths(root)
+    tagged = blobs(root, TAG, paths)
+    old = blobs(root, baseline, paths)
+    ledger = json.loads(indexed[LEDGER])
+    if "path_only" in ledger:
+        raise ValueError("path-only section already exists")
+    changed = {path.relative_to(root).as_posix(): data for path, data in changes}
+    current = {path: changed.get(new_path(path, compat), indexed.get(new_path(path, compat))) for path in paths}
+    accepted, failures = [], []
+    unchanged = absent = quiet = 0
+    for path in paths:
+        if path in ledger["no_verdict"]:
+            quiet += 1
+        elif old[path] is None and current[path] is None:
+            absent += 1
+        elif old[path] is not None and current[path] is not None and normalize(old[path]) == normalize(current[path]):
+            unchanged += 1
+        else:
+            authorized, reason = authenticated(path, tagged[path], ledger, old[path])
+            if authorized is not None and current[path] is not None and path_only(authorized, current[path], path, compat, inventory):
+                accepted.append(path)
+            else:
+                failures.append(path)
+                print("NEEDS THE MAINTAINER", path, reason if authorized is None else "more than paths")
+    layout = {"baseline": baseline, "compat": compat, "moves": layout_rules(original_files, compat),
+              "files": sorted(accepted)}
+    ledger["path_only"] = layout
+    problems, recovered = judge_layout(ledger, tagged, old, current, original_files)
+    if problems or set(recovered) != set(accepted):
+        raise ValueError("generated path-only ledger failed its own judge: " + repr(problems))
+    print("Frozen proof:", len(paths), "unchanged", unchanged, "path-only", len(accepted),
+          "failed", len(failures), "absent", absent, "no verdict", quiet)
+    # Append the table; leave all previous entries and digests byte-for-byte.
+    ledger_text = (root / LEDGER).read_bytes().decode("utf-8")
+    ending = "\r\n" if "\r\n" in ledger_text else "\n"
+    end = ledger_text.rfind("}")
+    prefix = ledger_text[:end].rstrip()
+    table = json.dumps(layout, indent=2, ensure_ascii=False).replace("\n", ending + "  ")
+    result = prefix + "," + ending + '  "path_only": ' + table + ending + ledger_text[end:]
+    assert json.loads(result) == ledger
+    source = gate_source((root / GATE).read_bytes().decode("utf-8"))
+    print("GENERATE", GATE, LEDGER)
+    return [(root / GATE, source.encode("utf-8")), (root / LEDGER, result.encode("utf-8"))]
+
+
+def proof(root, compat, baseline, dry_run=False):
+    listing = json.loads((root / LEDGER).read_bytes())
+    baseline = git(root, "rev-parse", baseline + "^{commit}").decode().strip()
+    if (listing["path_only"]["baseline"], listing["path_only"]["compat"]) != (baseline, compat):
+        raise ValueError("proof arguments differ from the recorded move")
+    locations, problems, recovered = gate_inputs(root, listing)
+    old = blobs(root, baseline, list(locations))
+    counts = Counter()
+    for path, destination in locations.items():
+        target = root / destination
+        now = target.read_bytes() if target.is_file() else None
+        if path in listing["no_verdict"]:
+            counts["no verdict"] += 1
+        elif old[path] is None and now is None:
+            counts["absent"] += 1
+        elif path in recovered:
+            counts["path-only"] += 1
+        elif now is not None and old[path] is not None and normalize(now) == normalize(old[path]):
+            counts["unchanged"] += 1
+        else:
+            counts["fail"] += 1
+            print("NEEDS THE MAINTAINER", path, "non-path difference")
+    for problem in problems:
+        print("FAIL", problem)
+    print("Frozen:", len(locations), dict(counts), "path judge problems", len(problems))
+    counts["fail"] += len(problems)
     return counts
 
 
@@ -371,39 +631,47 @@ def move(root, compat, dry_run):
         raise SystemExit("destination exists; start from an unmoved checkout")
     if any(not (root / tree).is_dir() for tree in TREES):
         raise SystemExit("source tree missing")
-    records = [name for name in files if new_path(name).startswith(RECORDS + "/")]
+    records = [name for name in files if new_path(name, compat).startswith(RECORDS + "/")]
     if not records or COMPAT not in files:
         raise SystemExit("expected Rust records or compatibility baseline missing")
     if dry_run:
         for name in files:
-            if new_path(name) != name:
-                print("MOVE FILE", name, "->", new_path(name))
-    for source, target in [(record, new_path(record)) for record in records] + [(tree, new_path(tree)) for tree in TREES]:
+            if new_path(name, compat) != name:
+                print("MOVE FILE", name, "->", new_path(name, compat))
+    moves = [(record, new_path(record, compat)) for record in records]
+    for tree in TREES:
+        if tree == "advanced" and compat == "keep":
+            if [p for p in files if p.startswith("advanced/compat/")] != [COMPAT]:
+                raise SystemExit("the retained compatibility directory contains more than its published file")
+            children = sorted({p.split("/")[1] for p in files if p.startswith("advanced/") and p != COMPAT})
+            moves.extend(("advanced/" + child, "src/advanced/" + child) for child in children)
+        else:
+            moves.append((tree, new_path(tree, compat)))
+    for source, target in moves:
         print("MOVE", source, "->", target)
         if not dry_run:
             (root / target).parent.mkdir(parents=True, exist_ok=True)
             git(root, "mv", source, target)
     if compat == "keep":
-        print("COPY", new_path(COMPAT), "->", COMPAT)
-        if not dry_run:
-            (root / COMPAT).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(root / new_path(COMPAT), root / COMPAT)
-            git(root, "add", "--", COMPAT)
+        print("KEEP", COMPAT, "(sole tracked copy)")
 
 
-def rewrite(root, compat, dry_run):
+def rewrite(root, compat, dry_run, baseline):
     files = names(root)
     if any(not (root / "src" / tree).is_dir() for tree in TREES):
         raise SystemExit("run the move step first")
     legacy = root / COMPAT
-    canonical = root / new_path(COMPAT)
-    if not canonical.is_file() or legacy.is_file() != (compat == "keep"):
+    canonical = root / "src" / COMPAT
+    if (legacy.is_file(), canonical.is_file()) != (compat == "keep", compat == "move"):
         raise SystemExit("compatibility choice does not match the recorded move")
-    if compat == "keep" and legacy.read_bytes() != canonical.read_bytes():
-        raise SystemExit("the retained compatibility copy differs from its canonical data")
     if git(root, "diff", "--name-only", "-z"):
         raise SystemExit("tracked working files differ from the index; start the rewrite from the recorded moves")
-    inventory = path_inventory(old_path(name) for name in files)
+    baseline = git(root, "rev-parse", baseline + "^{commit}").decode().strip()
+    original_files = names(root, baseline)
+    expected = {new_path(name, compat) for name in original_files}
+    if expected != set(files):
+        raise SystemExit("the index is not exactly the recorded move of --baseline")
+    inventory = path_inventory(original_files)
     counts = Counter()
     changes = []
     indexed = blobs(root, "", files)
@@ -411,8 +679,7 @@ def rewrite(root, compat, dry_run):
         original = old_path(name)
         if original in SELF or original == COMPAT:
             continue
-        if original in REVIEW_ONLY:
-            print("REVIEW", name, "-", REVIEW_ONLY[original])
+        if original == GATE:
             continue
         path = root / name
         data = indexed[name]
@@ -424,17 +691,18 @@ def rewrite(root, compat, dry_run):
             text = data.decode("utf-8")
         except UnicodeDecodeError:
             continue
-        result = semantic_rewrite(path_rewrite(text, original, compat, inventory), original)
+        result = rewrite_text(text, original, compat, inventory)
         if result != text:
             # Git stores LF. Read only actual rewrite candidates from disk so
             # checkout-specific CRLF (and mixed endings) survive unchanged.
             working = path.read_bytes()
             if working != data:
                 text = working.decode("utf-8")
-                result = semantic_rewrite(path_rewrite(text, original, compat, inventory), original)
+                result = rewrite_text(text, original, compat, inventory)
             counts[original.split("/")[0]] += 1
             print("REWRITE", name)
             changes.append((path, result.encode("utf-8")))
+    changes.extend(generate_gate(root, baseline, compat, inventory, indexed, changes))
     if not dry_run:
         for path, data in changes:
             path.write_bytes(data)
@@ -454,7 +722,7 @@ def main():
     parser.add_argument("--compat", required=True, choices=("keep", "move"))
     parser.add_argument("--step", required=True, choices=("move", "rewrite", "proof"))
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--baseline", help="pre-move revision for frozen proof")
+    parser.add_argument("--baseline", help="pre-move revision for rewrite and frozen proof")
     args = parser.parse_args()
     root = args.checkout.resolve()
     if Path(os.fsdecode(git(root, "rev-parse", "--show-toplevel").strip())).resolve() != root:
@@ -462,7 +730,9 @@ def main():
     if args.step == "move":
         move(root, args.compat, args.dry_run)
     elif args.step == "rewrite":
-        rewrite(root, args.compat, args.dry_run)
+        if not args.baseline:
+            parser.error("rewrite requires --baseline (the pre-move revision)")
+        rewrite(root, args.compat, args.dry_run, args.baseline)
     else:
         if not args.baseline:
             parser.error("proof requires --baseline (the pre-move revision)")
