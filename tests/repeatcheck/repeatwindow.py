@@ -14,10 +14,11 @@ collections, so the steps of a refresh that says nothing new are judged (HANDED_
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import copy
 import json
 from pathlib import Path
-from statistics import median
+from statistics import median_low
 import sys
 import tempfile
 import time
@@ -45,8 +46,7 @@ ACTIONS = {
     "mixed": (6, 6, tuple("page " + page for page in PAGES) + ("changed", "failed", "late", "preview", "logs")),
 }
 # The advanced edition's alone, and what its bridge says to what the waits ask: that the thing waited for is there.
-# N=12 gives 24 differences. In all 504 windows of that length from the three 192-reading recordings
-# (2026-12-22), even with one extra step anywhere, the median was zero. The 4 KiB floor over 2N allows 170 2/3 B/round.
+# N=12 gives 24 differences for the two native checks below.
 EDITION = {"waits": (12, 1, ("account wait", "accounts wait", "report wait", "hourly wait", "chat wait"))}
 EDITION_SAYS = {"advanced-account": {"done": True, "switch": None}, "advanced-accounts": {"done": True, "accounts": []},
                 "advanced-report-job": {"done": True, "status": "lost"}, "advanced-ceiling": {"done": True},
@@ -196,26 +196,54 @@ def given(folder: Path, page: str = "overview", advanced: bool = False) -> Path:
 NATIVE = ("heap", "heaps")
 
 
-def slopes(found: dict) -> dict:
-    """Median of the differences from 2N to 4N. A one-time step affects only one adjacent pair.
-    Compare matching replies for 'changed': the three snapshots keep different rows until the next reply.
-    A leak must affect enough pairs to move the median. Sparse allocations and very late starts can escape it.
-    """
-    times = int(found["times"])
+# All contiguous windows of allocated bytes in the three 192-reading recordings (2026-12-22).
+# Inject k bytes every 1st, 2nd or 3rd repetition, trying every phase. For each frequency the pair is the
+# smallest integer k caught everywhere / the first k from which every larger k is caught too (4 KiB allowance).
+# Exact cancellations can hide an isolated larger k. Clean maxima are in bytes per step and bytes in total.
+# steps   windows   max low median   max kept   every step   every 2nd    every 3rd
+#    12       540                0       3144    1366/1573   7241/11333   81153/93433
+#    24       504                0       3144      171/171    2049/3145    9077/10377
+def unmatched(steps: list) -> list:
+    """Pair equal steps up and down one for one, in either order. An unrelated release cannot offset a leak."""
+    up = Counter(step for step in steps if step > 0)
+    down = Counter(-step for step in steps if step < 0)
+    return sorted((up - down).elements())
+
+
+def native_growth(found: dict) -> list[str]:
+    """Steady growth and intermittent growth, both against the allowance for the entire stretch."""
+    reps = 2 * int(found["times"])
+    # Each reply keeps different rows. Compare the state after each complete cycle of the three replies.
     stride = 3 if found["action"] == "changed" else 1
-    result = {}
+    slopes = found["native slopes"] = {}
+    kept = found["native kept"] = {}
+    wrong = []
     for name in NATIVE:
         if name in KNOWN.get(found["action"], {}).get("numbers", ()):
             continue
         steps = found.get("native", {}).get(name, [])
-        if len(steps) != 2 * times:
-            raise CheckError("expected %d differences for %s, got %d; rebuild the window check" % (2 * times, name, len(steps)))
-        result[name] = median(sum(steps[i:i + stride]) / stride for i in range(len(steps) - stride + 1))
-    return result
+        if len(steps) != reps:
+            raise CheckError("expected %d differences for %s, got %d; rebuild the window check" % (reps, name, len(steps)))
+        if stride > 1:
+            steps = [sum(steps[i:i + stride]) for i in range(0, reps, stride)]
+        count = len(steps)
+        most = repeatcheck.allowance(found, name)
+        middle = median_low(steps)
+        slopes[name] = middle / stride
+        if count >= 12:
+            drop = (count + 4) // 5
+            kept[name] = sum(unmatched(steps)[:-drop])
+        if middle * count > most:
+            wrong.append("%s grew by %g bytes a repetition (low median of %d steps; allowance %d over %d)" %
+                         (name, slopes[name], count, most, reps))
+        elif name in kept and kept[name] > most:
+            wrong.append(f"{name} kept {kept[name]:,} bytes over {count} steps that no step gave back "
+                         f"(the {drop} largest left out; allowance {most})")
+    return wrong
 
 
 def judge(found: dict) -> list[str]:
-    found["native slopes"] = slopes(found)
+    native = native_growth(found)
     found.setdefault("once", [])
     found = dict(found)
     kept = found.get("windows kept")
@@ -227,7 +255,7 @@ def judge(found: dict) -> list[str]:
                  for step, most in (HANDED_OUT_ADVANCED if found.get("edition") == "advanced" else HANDED_OUT).items()
                  if found.get("bytes a refresh", {}).get(step, 0) > most]
     musts = {**ACTIONS, **EDITION}[found["action"]][2] + (("page advanced",) if found.get("edition") == "advanced" and found["action"] == "pages" else ())
-    return wrong + repeatcheck.judge(found, KNOWN, musts, BOUNDED, slopes=found["native slopes"])
+    return wrong + native + repeatcheck.judge(found, KNOWN, musts, BOUNDED, sampled=NATIVE)
 
 
 def run(exe: Path, task: Path, action: str, times: int | None = None, seconds: float = 1800) -> dict:

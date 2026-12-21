@@ -306,28 +306,28 @@ def under(path: str, known: str) -> bool:
     return path == known or path.startswith((known + "[", known + " ("))
 
 
+def allowance(found: dict, name: str) -> int:
+    """Bytes or objects allowed over the 2N repetitions, including what Windows holds for a while."""
+    return quantum(found, name) + int(2 * found["times"]) * HELD.get(found["action"], {}).get(name, 0)
+
+
 def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bounded: dict | None = None,
-          *, slopes: dict | None = None) -> list[str]:
+          *, sampled: tuple = ()) -> list[str]:
     """What is wrong with an action's readings, one line each; [] for an action that keeps nothing but what KNOWN says.
 
     `table` is the known growth (KNOWN by default), `musts` what the action must be seen to do (ACTIONS' by default), and
     `bounded` the caches that let everything go at a size of their own (path: most), whose rise below it is no growth.
-    `slopes` gives the window's measured bytes per repetition for counters sampled throughout the stretch."""
+    `sampled` names the counters the window judges from the individual steps."""
     wrong = []
     reps = 2 * found["times"]
     known = (KNOWN if table is None else table).get(found["action"])
     paths = (known["path"],) if known and isinstance(known["path"], str) else (known["path"] if known else ())
     bounded = bounded or {}
     for name in JUDGED + (("given",) if found["quiet"] else ()):
-        grew = int(found["growth"][name][1])
-        held = HELD.get(found["action"], {}).get(name, 0)
-        most = quantum(found, name) + reps * held
-        if slopes and name in slopes:
-            # The window has a reading per repetition for these numbers. Keep the allowance for the same 2N repetitions.
-            slope = slopes[name]
-            if slope * reps > most and not (known and name in known["numbers"]):
-                wrong.append("%s grew by %.1f bytes a repetition (median; allowance %d over %d repetitions)" % (name, slope, most, reps))
+        if name in sampled:
             continue
+        grew = int(found["growth"][name][1])
+        most = allowance(found, name)
         if name == "committed" and known and "heaps" in known["numbers"]:
             # Pages hold the blocks: what the known growth adds to the blocks is not growth of the pages a second time.
             most += max(0, int(found["growth"]["heaps"][1]))
@@ -364,8 +364,11 @@ def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bo
 def line(found: dict) -> str:
     def number(name):
         if name in found.get("native slopes", {}):
-            limit = quantum(found, name) / (2 * found["times"]) + HELD.get(found["action"], {}).get(name, 0)
-            return "%s median %+.1f/%.1f B/rep" % (name, found["native slopes"][name], limit)
+            limit = allowance(found, name)
+            detail = "%s low median %+.1f/%.1f B/rep" % (name, found["native slopes"][name], limit / (2 * found["times"]))
+            if name in found["native kept"]:
+                detail += ", kept %d/%d B" % (found["native kept"][name], limit)
+            return detail
         return "%s %+d/%d" % (name, found["growth"][name][1], quantum(found, name))
 
     grew = ", ".join(number(name) for name in JUDGED + (("given",) if found["quiet"] else ()))

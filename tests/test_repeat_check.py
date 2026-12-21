@@ -164,6 +164,60 @@ class JudgeTests(unittest.TestCase):
         one["growth"][name] = [first, sum(steps)]
         return one
 
+    def test_the_six_widget_steps_use_the_lower_middle_and_no_sparse_check(self):
+        steps = [5420, 87628, 0, 0, 4172, -28888]
+        times, _, calls = repeatwindow.ACTIONS["widgets"]
+        one = self.reading(action="widgets", times=times, quiet=False, calls=dict.fromkeys(calls, 4 * times),
+                           native=dict.fromkeys(repeatwindow.NATIVE, steps))
+        self.assertEqual([], repeatwindow.judge(one))
+        self.assertEqual({}, one["native kept"])
+
+    def test_both_clean_waits_recordings_keep_no_unmatched_bytes_after_trimming(self):
+        # waits-0-a and waits-0-b, 2026-12-22. Both heap counters gave these differences.
+        for steps in ([2880, 96, 256, 0, 0, 0, 0, 3144, 0, 0, 0, 36480, -3144, 0, 0, 3144, 0, 0, 0, -66432, 0, 0, -3144, 0],
+                      [6024, -3048, 0, 0, 0, 0, 0, 3432, -3144, -55680, 0, 0, 0, -21376, 0, 0, 0, 0, 0, 3144, -3144, 0, 0, 47104]):
+            with self.subTest(first=steps[0]):
+                one = self.waits(steps)
+                one["native"]["heaps"] = steps
+                self.assertEqual([], repeatwindow.judge(one))
+                self.assertEqual({"heap": 0, "heaps": 0}, one["native kept"])
+
+    def test_a_steady_leak_is_named_once_by_the_low_median(self):
+        self.assertEqual(["heap grew by 683 bytes a repetition (low median of 24 steps; allowance 4096 over 24)"],
+                         repeatwindow.judge(self.waits([683] * 24)))
+
+    def test_every_second_or_third_step_can_leak_with_a_zero_low_median(self):
+        for period, amount, kept in ((2, 1450, 10150), (3, 7800, 23400)):
+            for phase in range(period):
+                with self.subTest(period=period, phase=phase):
+                    one = self.waits([amount if i % period == phase else 0 for i in range(24)], name="heaps")
+                    self.assertEqual([f"heaps kept {kept:,} bytes over 24 steps that no step gave back "
+                                      "(the 5 largest left out; allowance 4096)"], repeatwindow.judge(one))
+                    self.assertEqual(0, one["native slopes"]["heaps"])
+
+    def test_a_thread_exit_cannot_hide_a_sparse_leak(self):
+        steps = [0, 1450] * 12
+        steps[0] = -66432
+        wrong = repeatwindow.judge(self.waits(steps))
+        self.assertTrue(any("heap kept 10,150 bytes" in line for line in wrong), wrong)
+
+    def test_twelve_mixed_steps_drop_three_and_keep_the_fourth(self):
+        times, _, calls = repeatwindow.ACTIONS["mixed"]
+        one = self.reading(action="mixed", times=times, quiet=False, calls=dict.fromkeys(calls, 4 * times),
+                           native={"heap": [0] * 12, "heaps": [0, 0, 4097] * 4})
+        self.assertEqual(["heaps kept 4,097 bytes over 12 steps that no step gave back (the 3 largest left out; allowance 4096)"],
+                         repeatwindow.judge(one))
+
+    def test_only_equal_returns_cancel_one_step_each_before_the_largest_are_dropped(self):
+        # One exact match, one off by a byte. Five large steps and four of the five smaller ones remain.
+        steps = [-1024, -1023] + [1024] * 5 + [9000] * 5 + [0] * 12
+        one = self.waits(steps)
+        self.assertEqual([], repeatwindow.judge(one))
+        self.assertEqual(4096, one["native kept"]["heap"])
+        steps[0] = -1025
+        wrong = repeatwindow.judge(self.waits(steps))
+        self.assertTrue(any("heap kept 5,120 bytes" in line for line in wrong), wrong)
+
     def test_the_clean_window_can_gain_and_lose_threads_and_keep_one_time_blocks(self):
         # Thread blocks come and go, with a large net gain in both stretches.
         steps = [3144, -3144, 0, 0, 0, 0, 0, 0] * 3
@@ -220,8 +274,13 @@ class JudgeTests(unittest.TestCase):
         for kept in (0, 683):
             steps = [size + kept for size in (10000, 20000, -30000)] * 4
             native = dict.fromkeys(repeatwindow.NATIVE, steps)
-            self.assertEqual(dict.fromkeys(repeatwindow.NATIVE, kept),
-                             repeatwindow.slopes(dict(times=6, action="changed", native=native)))
+            one = self.reading(action="changed", times=6, quiet=False, calls={"refresh": 24}, native=native)
+            wrong = repeatwindow.judge(one)
+            self.assertEqual(dict.fromkeys(repeatwindow.NATIVE, kept), one["native slopes"])
+            self.assertEqual({}, one["native kept"])
+            self.assertEqual(2 if kept else 0, len(wrong))
+            for line in wrong:
+                self.assertIn("683 bytes a repetition (low median of 4 steps", line)
 
     def test_known_growth_passes_alone_and_only_while_it_grows(self):
         path = "action.stack.notices"
