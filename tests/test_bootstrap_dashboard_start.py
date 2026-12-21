@@ -27,7 +27,7 @@ import test_setup_handover as handover  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 VARIABLE = "CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP"
-TOKEN = "0123456789abcdef0123456789abcdef"
+FOLDER_DIGITS = "0123456789abcdef0123456789abcdef"
 ASKED = "setup: start "
 UNSET = object()
 
@@ -53,7 +53,7 @@ class DashboardStartTests(handover.HandoverRunTests):
         with tempfile.TemporaryDirectory() as folder:
             cls.gui = handover.compiled(LINGERS, Path(folder) / "lingers.exe", "winexe").read_bytes()
 
-    def environment(self, token=TOKEN, dashboard=True, **more) -> dict:
+    def environment(self, token=FOLDER_DIGITS, dashboard=True, **more) -> dict:
         kept = {name: value for name, value in os.environ.items() if not name.upper().startswith("CODEX_AUTO_RESUME_")}
         kept.update(CODEX_AUTO_RESUME_PLUGIN_HOME=str(self.home), CODEX_AUTO_RESUME_OUTSIDE="1", TEMP=str(self.temp),
                     TMP=str(self.temp), CAR_SCRIPT=str(self.plugin / "scripts" / "bootstrap.ps1"),
@@ -109,7 +109,7 @@ class DashboardStartTests(handover.HandoverRunTests):
             self.fail("asked: " + said)
         for case, more in (("an older Dashboard", dict(token=UNSET)), ("a person", dict(token=UNSET, dashboard=False)),
                            ("no window beside the word", dict(dashboard=False)), ("no digits", dict(token="1")),
-                           ("another folder", dict(token="..\\" + TOKEN[3:])), ("upper case", dict(token=TOKEN.upper()))):
+                           ("another folder", dict(token="..\\" + FOLDER_DIGITS[3:])), ("upper case", dict(token=FOLDER_DIGITS.upper()))):
             with self.subTest(case):
                 self.handed.unlink(missing_ok=True)
                 code, lines = self.dashboard(never, **more)
@@ -126,7 +126,7 @@ class DashboardStartTests(handover.HandoverRunTests):
         self.assertNotIn(ASKED, done.stdout)
 
     def test_a_folder_that_is_there_already_is_nobodys(self):
-        planted = self.temp / ("codex-auto-resume-" + TOKEN)
+        planted = self.temp / ("codex-auto-resume-" + FOLDER_DIGITS)
         planted.mkdir()
         (planted / "kept.txt").write_text("x", encoding="utf-8")
         code, lines = self.dashboard(lambda said, process: self.fail("asked: " + said))
@@ -145,8 +145,13 @@ class DashboardStartTests(handover.HandoverRunTests):
             self.tell(process, "ended %d" % run.wait(timeout=60))
 
         code, lines = self.dashboard(answer)
-        program = self.temp / ("codex-auto-resume-" + TOKEN) / "unpacked" / handover.SETUP.replace("/", "\\")
-        self.assertEqual(asked, [str(program) + " -Handover install -Edition standard"])
+        program = self.temp / ("codex-auto-resume-" + FOLDER_DIGITS) / "unpacked" / handover.SETUP.replace("/", "\\")
+        # The bootstrap names the program by TEMP's long form; a runner's TEMP is its 8.3 form (RUNNER~1): both resolved.
+        words = " -Handover install -Edition standard"
+        self.assertEqual(len(asked), 1, asked)
+        self.assertTrue(asked[0].endswith(words), asked)
+        self.assertEqual(os.path.normcase(os.path.realpath(asked[0][:-len(words)])),
+                         os.path.normcase(os.path.realpath(program)))
         self.assertEqual(code, 17, self.last(lines))
         self.assertEqual([line for line in lines if line.startswith("  Handed over")],
                          ["  Handed over to the setup program of v9.9.9, which did not finish: it ended with code 3."])

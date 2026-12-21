@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 TABLE = json.loads((ROOT / "tests" / "data" / "start_refusals.json").read_text(encoding="utf-8"))
 VARIABLE = "CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP"
-TOKEN = "0123456789abcdef0123456789abcdef"
+FOLDER_DIGITS = "0123456789abcdef0123456789abcdef"
 
 HOST = r"""
 using System;
@@ -154,7 +154,8 @@ class Hosted(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             said = Path(folder) / "said.txt"
             kept = {name: value for name, value in os.environ.items() if not name.upper().startswith("CODEX_AUTO_RESUME_")}
-            done = subprocess.run([str(built()["host"]), *words], capture_output=True, text=True, timeout=300,
+            done = subprocess.run([str(built()["host"]), *words], capture_output=True, text=True, encoding="locale",
+                                  errors="replace", timeout=300,
                                   creationflags=NO_WINDOW, stdin=subprocess.DEVNULL,
                                   env=dict(kept, CAR_EXE=str(built()["window"]), CAR_SAID=str(said), **environment))
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -170,14 +171,14 @@ class ProgramTests(Hosted):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.temp = Path(folder.name).resolve() / "temp"
-        self.unpacked = self.temp / ("codex-auto-resume-" + TOKEN) / "unpacked"
+        self.unpacked = self.temp / ("codex-auto-resume-" + FOLDER_DIGITS) / "unpacked"
         self.program = self.unpacked / "payload" / "app" / "bin" / "setup.exe"
         self.program.parent.mkdir(parents=True)
         self.program.write_bytes(b"MZ")
 
     def answers(self, lines: dict) -> dict:
         path = self.temp.parent / "lines.txt"
-        path.write_text("".join("%s\t%s\t%s\t%s\t%s\n" % (name, said, self.temp, TOKEN, flag)
+        path.write_text("".join("%s\t%s\t%s\t%s\t%s\n" % (name, said, self.temp, FOLDER_DIGITS, flag)
                                 for name, (said, flag) in lines.items()), encoding="utf-8")
         return dict(self.ask("program", CAR_LINES=str(path)))
 
@@ -192,7 +193,7 @@ class ProgramTests(Hosted):
 
     def test_every_other_program_is_refused(self):
         outside = self.temp / "setup.exe"
-        other = self.temp / ("codex-auto-resume-" + TOKEN[::-1]) / "unpacked" / "setup.exe"
+        other = self.temp / ("codex-auto-resume-" + FOLDER_DIGITS[::-1]) / "unpacked" / "setup.exe"
         beside = self.unpacked.parent / "setup.exe"
         text = self.unpacked / "setup.cmd"
         for path in (outside, other, beside, text):
@@ -289,7 +290,7 @@ class RunTests(handover.HandoverRunTests, Hosted):
 
     def test_a_run_nobody_listens_to_is_the_bootstraps_own(self):
         """And a word left in this window's own environment is not passed on as if it were this run's."""
-        said = self.update("silent", **{VARIABLE: TOKEN})
+        said = self.update("silent", **{VARIABLE: FOLDER_DIGITS})
         self.assertEqual((said["ran"], said["code"]), ("done", "17"), said["printed"][-8:])
         self.assertEqual([line for line in said["printed"] if line.startswith("setup: ")], [])
         self.assertNotEqual(self.handed_over()["parent"], said["host"])

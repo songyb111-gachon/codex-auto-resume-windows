@@ -86,6 +86,11 @@ _kernel.SetEvent.argtypes = (wintypes.HANDLE,)
 _kernel.ResetEvent.argtypes = (wintypes.HANDLE,)
 _kernel.ReleaseMutex.argtypes = (wintypes.HANDLE,)
 _kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+_kernel.CreateFileW.restype = wintypes.HANDLE
+_kernel.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                                wintypes.DWORD, wintypes.HANDLE)
+_kernel.WriteFile.argtypes = (wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+                              ctypes.c_void_p)
 
 
 class Refused(Exception):
@@ -129,8 +134,23 @@ def log(role: str, words: list, **said) -> None:
         return
     record = {"role": role, "words": words, "pid": os.getpid(), "at": time.time()}
     record.update(said)
-    with open(path, "a", encoding="utf-8") as stream:
-        stream.write(json.dumps(record) + "\n")
+    append(path, (json.dumps(record) + "\n").encode("utf-8"))
+
+
+def append(path: str, data: bytes) -> None:
+    """`data` at the end of `path` in one write. Python's "a" mode on Windows seeks to the end and then writes, so the
+    core's and the watcher's doubles writing at once could overwrite part of each other's line, and the reader met a
+    piece of a record (CI run 50698550133, rust / package). A handle with FILE_APPEND_DATA alone has Windows put each
+    write at the end as one piece."""
+    handle = _kernel.CreateFileW(path, 0x0004, 0x7, None, 4, 0x80, None)  # FILE_APPEND_DATA, share all, OPEN_ALWAYS
+    if handle in (None, wintypes.HANDLE(-1).value):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        written = wintypes.DWORD(0)
+        if not _kernel.WriteFile(handle, data, len(data), ctypes.byref(written), None) or written.value != len(data):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        _kernel.CloseHandle(handle)
 
 
 PRODUCT_PREFIX = "Local\\codex-auto-resume-"
