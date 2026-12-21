@@ -80,8 +80,9 @@ KNOWN = {}
 # rounds). One size alone rose to the end, 4,172 bytes, by one in 5 to 10 rounds and ever slower: combase.dll's records of its
 # talk with Windows' own COM service (RpcSs), held by one table that never grew. Without them the dialogs ended within 6 blocks
 # of where they stood at round 110, the settings' actions lower, and the tips, menus and lists went up and down between 3,741
-# and 3,775 KB. On the way there the heap climbs and falls by itself: 4 rounds moved it by up to 37 KB where they are judged and
-# by up to 88 KB after. At N=2 this lets 64 KB pass; managed memory, GDI, USER, handles and collections are judged to the one.
+# and 3,775 KB. On the way there the heap climbs and falls by itself: 4 rounds moved it by up to 37 KB where they are judged and by
+# up to 88 KB after, and once, on a busy PC, by 101 KB and then by 39 and -1. At N=2 this lets 64 KB pass, and a rise past it is
+# measured twice more before it counts; managed memory, GDI, USER, handles and collections are judged to the one.
 HELD = {"asked": {"heap": 1024, "heaps": 1024}, "shown": {"heap": 15 << 10, "heaps": 15 << 10}}
 JUDGED = ("managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps", "committed")
 # The least growth from 2N to 4N that is more than the reading's own movement, in all (not per repetition).
