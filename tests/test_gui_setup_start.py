@@ -154,7 +154,8 @@ class Hosted(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             said = Path(folder) / "said.txt"
             kept = {name: value for name, value in os.environ.items() if not name.upper().startswith("CODEX_AUTO_RESUME_")}
-            done = subprocess.run([str(built()["host"]), *words], capture_output=True, text=True, timeout=300,
+            done = subprocess.run([str(built()["host"]), *words], capture_output=True, text=True, encoding="locale",
+                                  errors="replace", timeout=300,
                                   creationflags=NO_WINDOW, stdin=subprocess.DEVNULL,
                                   env=dict(kept, CAR_EXE=str(built()["window"]), CAR_SAID=str(said), **environment))
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
