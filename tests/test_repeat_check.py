@@ -10,11 +10,12 @@ By hand, with larger sizes (the tests' own N are the smallest that fill every ca
     python tests/repeatcheck/repeatcheck.py --action popup --times 36
 
 PlantTests is the check checked: leaks put into a scratch copy of the sources, one at a time, each caught by the number it
-moves and, where it is a collection, named. The first two are this host's own past causes (tests/test_host_tray_memory.py,
+moves and, where it is a collection, named. The first four are this host's own past causes (tests/test_host_tray_memory.py,
 tests/test_host_memory.py), found here with no test of their own.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -66,6 +67,8 @@ class PlantTests(Built):
     """Each planted leak, what says it, and the path that names it where it is a collection. The walk is told no name."""
     PLANTS = True
     CAUGHT = {
+        "refusal": "action.stack.notices rose: ",
+        "reader": "SurfaceAccess.madeBefore rose: ",
         "names": "action.tray.iconNames rose: ",
         "strings": "given grew by ",
         "list": "action.popup.openings rose: ",
@@ -125,6 +128,31 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(len(repeatcheck.judge(loud)), 1)
         loud["quiet"] = False
         self.assertEqual(repeatcheck.judge(loud), [])
+
+    def test_one_late_step_is_no_growth_and_what_goes_on_is(self):
+        """CI run 50660388882: `widgets` at N=3 moved the heaps by 11,104 bytes once. Measured on, 2N and 2N more tell the two apart."""
+        def again(first, *then, name="heaps"):
+            one = self.reading()
+            one["growth"][name] = [0.0, float(first)]
+            one["again"] = {"growth": {each: [0.0, 0.0] for each in repeatcheck.QUANTUM}, "counts": {}}
+            one["again"]["growth"][name] = [float(each) for each in then]
+            return one
+        late = again(11104, 0, -320)
+        self.assertEqual(repeatcheck.judge(late), [])
+        self.assertIn("heaps rose once, by 11104", late["once"][0])
+        self.assertEqual(len(repeatcheck.judge(again(11104, 11104, 11104))), 1, "a leak: as much for each repetition")
+        self.assertEqual(len(repeatcheck.judge(again(17104, 6000, 6000))), 1, "a leak under a late step")
+        self.assertEqual(len(repeatcheck.judge(again(12288, 0, 24576))), 1, "a table that doubles, once in the two stretches")
+        self.assertEqual(len(repeatcheck.judge(again(1, 2, 2, name="handles"))), 1)
+        self.assertEqual(repeatcheck.judge(again(1, 0, 0, name="handles")), [])
+        path = self.reading(rising=[{"path": "a.b", "n": 3.0, "2n": 6.0, "4n": 12.0}])
+        path["again"] = {"growth": {each: [0.0, 0.0] for each in repeatcheck.QUANTUM}, "counts": {"a.b": [18.0, 24.0]}}
+        self.assertEqual(repeatcheck.judge(path), ["a.b rose: 3, 6, 12 and then 18, 24"])
+        path["again"]["counts"]["a.b"] = [12.0, 12.0]
+        self.assertEqual(repeatcheck.judge(path), [])
+        for action, most in (("asked", 12 * 1024 + 4096), ("look", 4096)):
+            told = json.loads(repeatcheck.asked_again(action, 6)["CAR_REPEAT_AGAIN"])
+            self.assertEqual(told["numbers"]["heap"], most)
 
     def test_known_growth_passes_alone_and_only_while_it_grows(self):
         path = "action.stack.notices"

@@ -8,7 +8,8 @@ installation and no process is started.
     python tests/repeatcheck/repeatwindow.py [--action unchanged ...] [--times 24] [--page overview] [--advanced] [--json]
 
 A refresh's bytes by step ("bytes a refresh") and by part ("applied, part by part") are in the JSON of `unchanged` and
-`changed`: what it hands out, not what it keeps, so nothing judges them.
+`changed`: what it hands out, not what it keeps. Garbage is what a Dashboard left open climbs with between two rare
+collections, so the steps of a refresh that says nothing new are judged (HANDED_OUT).
 """
 from __future__ import annotations
 
@@ -37,9 +38,17 @@ ACTIONS = {
                        "Skeleton", "SoftPage", "SoftScrollBar", "SoftReveal")),
     "questions": (4, 1, ("failure seen", "failure read", "called", "preview", "power off seen", "conversation message", "once words",
                          "logs", "detection check")),
+    "shown": (2, 1, ("tip", "tip gone", "menu", "menu gone", "list", "list gone", "confetti", "caption tip", "scene beat", "taskbar mark",
+                     "conversation message", "once words", "logs", "detection check", "repair", "compatibility refreshed", "started",
+                     "settings watched")),
     "mixed": (6, 6, tuple("page " + page for page in PAGES) + ("changed", "failed", "late", "preview", "logs")),
 }
-HARNESS = ("RepeatCheck.cs", "RepeatWindow.cs", "RepeatWidgets.cs")
+# The advanced edition's alone, and what its bridge says to what the waits ask: that the thing waited for is there.
+EDITION = {"waits": (3, 1, ("account wait", "accounts wait", "report wait", "hourly wait", "chat wait"))}
+EDITION_SAYS = {"advanced-account": {"done": True, "switch": None}, "advanced-accounts": {"done": True, "accounts": []},
+                "advanced-report-job": {"done": True, "status": "lost"}, "advanced-ceiling": {"done": True},
+                "advanced-chat-read": {"done": True, "turns": [], "messages": []}}
+HARNESS = ("RepeatCheck.cs", "RepeatWindow.cs", "RepeatWidgets.cs", "RepeatDesktop.cs")
 # Growth known to be there, and why; judged as repeatcheck.KNOWN is.
 KNOWN = {
     "opened": {"path": ("windows kept after Dispose", "NavButton.widths"), "numbers": ("managed", "gdi", "handles", "heap", "heaps"),
@@ -51,6 +60,10 @@ KNOWN = {
 }
 # Caches that let everything go at a size of their own: a rise below it is them filling, not growth.
 BOUNDED = {"Soft.wrapped": 4097, "Soft.measured": 4097, "WrapLabel.remembered": 8192}
+
+# The most one refresh that says nothing new may hand out, by step: twice what it was measured at on 2026-12-20 for the reading of
+# the reply (2,216 bytes of it where nothing changed, 283,064 before that was mended), and a third over it for the whole.
+HANDED_OUT = {"reply parsed": 60000, "snapshot applied and laid out": 450000}
 
 
 def sources(advanced: bool) -> list[Path]:
@@ -74,15 +87,28 @@ PLANTS = {
     "questions": ("gui/DashboardActions.cs", "            acknowledging = true;\n",
                   "            acknowledging = true;\n            Disposed += delegate { GC.KeepAlive(this); };\n", "action.Form.{events}"),
 }
+# A frame of the confetti keeps the picture of the one before it.
+PLANTS["shown"] = ("gui/SoftEggs.cs", "                LayerBits.Release(oldMemory, oldDib, oldPrevious);\n",
+                   "                if (oldMemory == IntPtr.Zero) LayerBits.Release(oldMemory, oldDib, oldPrevious);\n", "gdi grew by")
 # The mixture meets every one of them but the widgets'.
 PLANTS["mixed"] = PLANTS["questions"]
+# The window's own past causes put back, in a copy of their own: a closed View logs held through the tables of column widths, a
+# closed Dashboard held by the application's idle handlers (5db7b0e18), an answer that says nothing new read whole (e92272345).
+PAST = {
+    "questions": ("gui/Dashboard.cs", "                columnWeights.Remove(list);\n", "", "action.Form.columnWeights"),
+    "closed": ("gui/SettingsApp.cs", "            Disposed += delegate { StopIdleTurns(); };\n", "", ""),
+    "unchanged": ("gui/Dashboard.cs", '            if (command != "dashboard") return (Dictionary<string, object>)Json.Parse(line);',
+                  "            if (command != null) return (Dictionary<string, object>)Json.Parse(line);", "reply parsed handed out "),
+}
 
 
-def planted(folder: Path) -> list[Path]:
+def planted(folder: Path, past: bool = False) -> list[Path]:
     copies = {}
-    for name, there, then, _path in dict(PLANTS, mixed=PLANTS["unchanged"]).values():
+    folder = folder / ("past" if past else "planted")
+    folder.mkdir(exist_ok=True)
+    for name, there, then, _path in (PAST if past else dict(PLANTS, mixed=PLANTS["unchanged"])).values():
         text = copies.get(name) or (ROOT / name).read_text(encoding="utf-8")
-        if then in text:
+        if then and then in text:
             continue
         if text.count(there) != 1:
             raise CheckError("the plant's place is there %d times in %s" % (text.count(there), name))
@@ -92,13 +118,13 @@ def planted(folder: Path) -> list[Path]:
     return [folder / path.name if path.relative_to(ROOT).as_posix() in copies else path for path in sources(False)]
 
 
-def build(folder: Path, advanced: bool = False, plant: bool = False) -> Path:
-    exe = folder / ("RepeatAdvanced.exe" if advanced else "RepeatPlanted.exe" if plant else "RepeatWindow.exe")
+def build(folder: Path, advanced: bool = False, plant: bool = False, past: bool = False) -> Path:
+    exe = folder / ("RepeatAdvanced.exe" if advanced else "RepeatPast.exe" if past else "RepeatPlanted.exe" if plant else "RepeatWindow.exe")
     repeatcheck.ended([str(repeatcheck.test_host_shell.CSC), "-nologo", "-utf8output", "-target:exe", "-platform:x64", "-optimize+",
                        "-reference:System.dll", "-reference:System.Core.dll", "-reference:System.Drawing.dll",
                        "-reference:System.Windows.Forms.dll", "-win32manifest:" + str(ROOT / "gui" / "app.manifest"),
                        "-main:CodexAutoResume.RepeatCheck", "-out:" + str(exe)]
-                      + [str(path) for path in (planted(folder) if plant else sources(advanced))] + [str(HERE / name) for name in HARNESS]
+                      + [str(path) for path in (planted(folder, past) if plant or past else sources(advanced))] + [str(HERE / name) for name in HARNESS]
                       + ([str(ROOT / "advanced" / "tests" / "RepeatAdvanced.cs")] if advanced else []), 120)
     return exe
 
@@ -108,8 +134,8 @@ def line_of(reply: dict) -> str:
     return json.dumps({"id": 1, "reply": reply}, ensure_ascii=False, separators=(",", ":"))
 
 
-def form(answers: list, theme: str, design: str) -> dict:
-    lines = []
+def form(answers: list, theme: str, design: str, advanced: bool = False) -> dict:
+    lines = [{"key": command, "line": line_of({"ok": True, "result": result})} for command, result in EDITION_SAYS.items()] if advanced else []
     for one in answers:
         # The first reply to a command answers it whatever its argument, as the render mode's does.
         if one["command"] not in [each["key"] for each in lines]:
@@ -117,7 +143,7 @@ def form(answers: list, theme: str, design: str) -> dict:
         if one["argument"] is not None:
             lines.append({"key": one["command"] + " " + one["argument"], "line": line_of(one["reply"])})
     # What `questions` asks that no picture does: the plain yes of an action.
-    for command in ("failure-seen", "home-suggestion"):
+    for command in ("failure-seen", "home-suggestion", "start-watcher", "compat-refresh", "detection-check", "logs"):
         if command not in [each["key"] for each in lines]:
             lines.append({"key": command, "line": line_of({"ok": True})})
     return {"theme": theme, "design": design, "answers": lines}
@@ -140,7 +166,14 @@ def answers(locale: str, advanced: bool) -> list:
         return motion_window.answers(locale)
     sys.path.insert(0, str(ROOT / "advanced" / "src"))
     import advanced_shots
-    return advanced_shots.form_answers(advanced_shots.read_answers("advanced", "near_limit", locale)[0])["answers"]
+    found = advanced_shots.form_answers(advanced_shots.read_answers("advanced", "near_limit", locale)[0])["answers"]
+    # The chat is on, so that its page has a conversation to show and to read again.
+    chats = [item for one in found for item in ((one["reply"].get("result") or {}).get("capabilities") or ()) if item.get("id") == "codex_chat"]
+    if not chats:
+        raise repeatcheck.CheckError("the advanced list here has no codex_chat")
+    for item in chats:
+        item["state"] = "armed"
+    return found
 
 
 def given(folder: Path, page: str = "overview", advanced: bool = False) -> Path:
@@ -149,7 +182,7 @@ def given(folder: Path, page: str = "overview", advanced: bool = False) -> Path:
     dashboard = next(one["reply"] for one in first if one["command"] == "dashboard")
     path = folder / ("advanced.json" if advanced else "window.json")
     path.write_text(json.dumps({"now": float(make_screenshots.ENVELOPE_NOW), "page": page,
-                                "forms": [form(first, "light", "soft"), form(second, "dark", "classic")],
+                                "forms": [form(first, "light", "soft", advanced), form(second, "dark", "classic", advanced)],
                                 "dashboards": [line_of(one) for one in changed(dashboard)]}, ensure_ascii=False), encoding="utf-8")
     return path
 
@@ -158,6 +191,7 @@ def judge(found: dict) -> list[str]:
     """repeatcheck.judge, with the native heap's blocks told from growth: the window's heap takes one block of 10 KiB or so at
     some moment of a run, where what a repetition keeps is there from N to 2N too, half of what it is from 2N to 4N. A
     keeper that only starts after 2N repetitions is therefore not seen in the two heap numbers (the others see it)."""
+    found.setdefault("once", [])            # what judge says rose once is for the reading itself, not for the copy
     found = dict(found)
     growth = dict(found["growth"])
     for name in ("heap", "heaps"):
@@ -168,22 +202,28 @@ def judge(found: dict) -> list[str]:
     kept = found.get("windows kept")
     if kept:
         found["rising"] = found["rising"] + [{"path": "windows kept after Dispose", "n": kept[0], "2n": kept[1], "4n": kept[2]}]
-    musts = ACTIONS[found["action"]][2] + (("page advanced",) if found.get("edition") == "advanced" and found["action"] == "pages" else ())
-    return repeatcheck.judge(found, KNOWN, musts, BOUNDED)
+    wrong = []
+    if found["action"] == "unchanged":
+        wrong = ["%s handed out %d bytes a refresh (at most %d)" % (step, found["bytes a refresh"][step], most)
+                 for step, most in HANDED_OUT.items() if found.get("bytes a refresh", {}).get(step, 0) > most]
+    musts = {**ACTIONS, **EDITION}[found["action"]][2] + (("page advanced",) if found.get("edition") == "advanced" and found["action"] == "pages" else ())
+    return wrong + repeatcheck.judge(found, KNOWN, musts, BOUNDED)
 
 
-def run(exe: Path, task: Path, action: str, times: int | None = None, seconds: float = 900) -> dict:
-    times = ACTIONS[action][0] if times is None else times
-    if times < 1 or times % ACTIONS[action][1]:
-        raise CheckError("N is a whole number of turns of %d: %d is not" % (ACTIONS[action][1], times))
-    found = json.loads(repeatcheck.ended([str(exe), str(task), action, str(times)], seconds).stdout)
+def run(exe: Path, task: Path, action: str, times: int | None = None, seconds: float = 1800) -> dict:
+    asked = {**ACTIONS, **EDITION}[action]
+    times = asked[0] if times is None else times
+    if times < 1 or times % asked[1]:
+        raise CheckError("N is a whole number of turns of %d: %d is not" % (asked[1], times))
+    found = json.loads(repeatcheck.ended([str(exe), str(task), action, str(times)], seconds,
+                                         repeatcheck.asked_again(action, times, KNOWN, BOUNDED)).stdout)
     found["edition"] = "advanced" if exe.stem == "RepeatAdvanced" else "standard"
     return found
 
 
 def main(arguments=None) -> int:
     parser = argparse.ArgumentParser(description="Repeat the Dashboard's actions offscreen and name what grows.")
-    parser.add_argument("--action", action="append", choices=sorted(ACTIONS))
+    parser.add_argument("--action", action="append", choices=sorted({**ACTIONS, **EDITION}))
     parser.add_argument("--times", type=int)
     parser.add_argument("--page", choices=PAGES + ("advanced",), default="overview", help="the page the refresh actions stand on")
     parser.add_argument("--advanced", action="store_true", help="the advanced edition's window")

@@ -7,7 +7,7 @@
 //
 // Three things are said for an action, and repeatcheck.py judges them:
 //   numbers  managed bytes after a full collection, GDI and USER objects, kernel handles, GDI+ objects and the bytes the
-//            heaps' blocks hold. The growth from 2N to 4N counts; an empty loop of the same shape, run first in the same
+//            heaps' blocks hold and what the heaps have committed for them. The growth from 2N to 4N counts; an empty loop of the same shape, run first in the same
 //            process, says what the readings move by themselves.
 //   paths    every collection, array, linked chain and event reachable from the static fields of the sources' own types and
 //            from the action's objects, by its path, whose count rose from 2N to 4N. Nobody lists them (RepeatGraph).
@@ -32,6 +32,8 @@ namespace CodexAutoResume
             {
                 var task = RepeatSide.Read(File.ReadAllText(args[0]));
                 string action = args[1];
+                int? ended = RepeatSide.Elsewhere(args);
+                if (ended != null) return ended.Value;
                 int times = int.Parse(args[2], CultureInfo.InvariantCulture);
                 if (args.Length > 3) Plant(args[3]);
                 Console.OutputEncoding = new System.Text.UTF8Encoding(false);
@@ -62,8 +64,8 @@ namespace CodexAutoResume
             RepeatAction action = RepeatSide.Make(name);
             var empty = new RepeatEmpty();
             // The empty loop first, over the same task and as many times: what the readings move with nothing done.
-            RepeatMeasure quiet = RepeatMeasure.Of(empty, times, task);
-            RepeatMeasure found = RepeatMeasure.Of(action, times, task);
+            RepeatMeasure quiet = RepeatMeasure.Of(empty, times, task, false);
+            RepeatMeasure found = RepeatMeasure.Of(action, times, task, true);
             var answer = found.ToJson();
             foreach (KeyValuePair<string, object> more in action.Extra) answer[more.Key] = more.Value;
             if (RepeatGraph.Holders.Count > 0) answer["holders"] = new List<object>(RepeatGraph.Holders);
@@ -107,11 +109,15 @@ namespace CodexAutoResume
 
         protected void Log(string line) { Said.Add(line); }
 
+        /// CAR_REPEAT_SAY: each thing done is said as it is done.
+        private static readonly bool Says = Environment.GetEnvironmentVariable("CAR_REPEAT_SAY") != null;
+
         protected void Did(string what)
         {
             int count;
             Calls.TryGetValue(what, out count);
             Calls[what] = count + 1;
+            if (Says) Console.Error.WriteLine(DateTime.Now.ToString("HH:mm:ss.fff ", CultureInfo.InvariantCulture) + what);
         }
     }
 
@@ -151,7 +157,7 @@ namespace CodexAutoResume
     /// One reading of what the process holds.
     internal sealed class RepeatReading
     {
-        internal static readonly string[] Names = { "managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps", "given", "private" };
+        internal static readonly string[] Names = { "managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps", "given", "private", "committed" };
         internal readonly long[] Values = new long[Names.Length];
 
         [StructLayout(LayoutKind.Sequential)]
@@ -177,13 +183,13 @@ namespace CodexAutoResume
         [DllImport("kernel32.dll")] private static extern bool GetProcessHandleCount(IntPtr process, out uint count);
         [DllImport("kernel32.dll")] private static extern bool K32GetProcessMemoryInfo(IntPtr process, ref MEMORY_COUNTERS counters, uint size);
 
-        private static long Allocated(IntPtr heap)
+        private static HEAP_SUMMARY Summary(IntPtr heap)
         {
             var summary = new HEAP_SUMMARY();
             summary.Cb = (uint)Marshal.SizeOf(typeof(HEAP_SUMMARY));
             // Never a silent 0: a heap that cannot be read would be a number that never grows.
             if (!HeapSummary(heap, 0, ref summary)) throw new InvalidOperationException("HeapSummary");
-            return (long)summary.Allocated.ToUInt64();
+            return summary;
         }
 
         internal static RepeatReading Now()
@@ -204,10 +210,16 @@ namespace CodexAutoResume
             if (!GetProcessHandleCount(self, out handles)) throw new InvalidOperationException("GetProcessHandleCount");
             v[3] = handles;
             v[4] = RepeatSide.GdipObjects;
-            v[5] = Allocated(GetProcessHeap());
+            v[5] = (long)Summary(GetProcessHeap()).Allocated.ToUInt64();
             var heaps = new IntPtr[256];
             uint count = Math.Min(GetProcessHeaps(256, heaps), 256);
-            for (int i = 0; i < count; i++) v[6] += Allocated(heaps[i]);
+            for (int i = 0; i < count; i++)
+            {
+                HEAP_SUMMARY one = Summary(heaps[i]);
+                v[6] += (long)one.Allocated.ToUInt64();
+                // What the heaps took of Windows for those blocks: held bytes may stand while this climbs, in pieces.
+                v[9] += (long)one.Committed.ToUInt64();
+            }
             v[7] = AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize;
             var counters = new MEMORY_COUNTERS();
             counters.Cb = (uint)Marshal.SizeOf(typeof(MEMORY_COUNTERS));
@@ -221,12 +233,15 @@ namespace CodexAutoResume
     {
         // before[i] is read after the last walk and after[i] before the next, so what the walk itself keeps (its counts, the
         // reflection's own tables) is in no growth.
-        private readonly RepeatReading[] before = new RepeatReading[3], after = new RepeatReading[3];
-        private readonly RepeatGraph[] graphs = new RepeatGraph[3];
+        // Two more, 2N repetitions each as the one judged, only where the first three say something rose: what grows goes on growing, and one
+        // late step does not (repeatcheck.py `lasting`).
+        private readonly RepeatReading[] before = new RepeatReading[5], after = new RepeatReading[5];
+        private readonly RepeatGraph[] graphs = new RepeatGraph[5];
+        private bool again;
         private RepeatAction action;
         private double seconds;
 
-        internal static RepeatMeasure Of(RepeatAction action, int times, Dictionary<string, object> task)
+        internal static RepeatMeasure Of(RepeatAction action, int times, Dictionary<string, object> task, bool more)
         {
             var found = new RepeatMeasure { action = action };
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -235,10 +250,10 @@ namespace CodexAutoResume
             {
                 RepeatGraph.Walk(action);       // the static constructors the walk runs, run before anything is counted
                 int done = 0;
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < 3 || (more && i < 5 && (found.again = found.again || found.Rose())); i++)
                 {
                     found.before[i] = RepeatReading.Now();
-                    for (int upto = times << i; done < upto; done++)
+                    for (int upto = i < 3 ? times << i : times * 2 * i; done < upto; done++)
                     {
                         action.Repeat(done);
                         action.Between();
@@ -254,6 +269,51 @@ namespace CodexAutoResume
             }
             found.seconds = clock.Elapsed.TotalSeconds;
             return found;
+        }
+
+        /// Whether anything rose from 2N to 4N past what CAR_REPEAT_AGAIN says it may (repeatcheck.py `asked_again`: the most of
+        /// each number, and the collections whose rise is known); without it, nothing is measured again.
+        private bool Rose()
+        {
+            string told = Environment.GetEnvironmentVariable("CAR_REPEAT_AGAIN");
+            if (string.IsNullOrEmpty(told)) return false;
+            Dictionary<string, object> most = RepeatSide.Read(told);
+            var numbers = (Dictionary<string, object>)most["numbers"];
+            var known = (Dictionary<string, object>)most["paths"];
+            for (int n = 0; n < RepeatReading.Names.Length; n++)
+                if (numbers.ContainsKey(RepeatReading.Names[n]) &&
+                    after[2].Values[n] - before[2].Values[n] > Convert.ToInt64(numbers[RepeatReading.Names[n]])) return true;
+            foreach (KeyValuePair<string, long> pair in graphs[2].Counts)
+            {
+                long two;
+                graphs[1].Counts.TryGetValue(pair.Key, out two);
+                if (pair.Value <= two) continue;
+                bool expected = false;
+                foreach (KeyValuePair<string, object> one in known)
+                    expected |= pair.Value <= Convert.ToInt64(one.Value) && (pair.Key == one.Key || pair.Key.StartsWith(one.Key + "[", StringComparison.Ordinal)
+                                                                              || pair.Key.StartsWith(one.Key + " (", StringComparison.Ordinal));
+                if (!expected) return true;
+            }
+            return false;
+        }
+
+        /// The two longer stretches: each number's growth over each, and the counts after each of what rose before.
+        private Dictionary<string, object> Again(List<object> rising)
+        {
+            var growth = new Dictionary<string, object>();
+            for (int n = 0; n < RepeatReading.Names.Length; n++)
+                growth[RepeatReading.Names[n]] = new List<object> { (double)(after[3].Values[n] - before[3].Values[n]),
+                                                                    (double)(after[4].Values[n] - before[4].Values[n]) };
+            var counts = new Dictionary<string, object>();
+            foreach (object one in rising)
+            {
+                var path = (string)((Dictionary<string, object>)one)["path"];
+                long first, second;
+                graphs[3].Counts.TryGetValue(path, out first);
+                graphs[4].Counts.TryGetValue(path, out second);
+                counts[path] = new List<object> { (double)first, (double)second };
+            }
+            return new Dictionary<string, object> { { "growth", growth }, { "counts", counts } };
         }
 
         internal Dictionary<string, object> Growth()
@@ -282,16 +342,18 @@ namespace CodexAutoResume
                                                                 { "4n", (double)pair.Value } });
             }
             var limits = new List<object>();
-            foreach (RepeatGraph graph in graphs) if (graph.Limit != null && !limits.Contains(graph.Limit)) limits.Add(graph.Limit);
+            foreach (RepeatGraph graph in graphs) if (graph != null && graph.Limit != null && !limits.Contains(graph.Limit)) limits.Add(graph.Limit);
             var calls = new Dictionary<string, object>();
             foreach (KeyValuePair<string, int> pair in action.Calls) calls[pair.Key] = (double)pair.Value;
-            return new Dictionary<string, object>
+            var told = new Dictionary<string, object>
             {
                 { "at", at }, { "growth", Growth() }, { "rising", rising }, { "limits", limits },
                 { "objects", (double)graphs[2].Objects }, { "paths", (double)graphs[2].Counts.Count },
                 { "unfollowed", new List<object>(graphs[2].Unfollowed) }, { "calls", calls },
                 { "said", new List<object>(action.Said) }, { "seconds", seconds },
             };
+            if (again) told["again"] = Again(rising);
+            return told;
         }
     }
 
