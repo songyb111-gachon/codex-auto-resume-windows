@@ -32,6 +32,8 @@ ORDINARY = {
     "rust/crates/car-platform/src/spawn.rs": (1, "the listed start's `wait_with_output`: the child's standard error "
                                                "read to its end as bytes while its output is read (seat spawnfix2)"),
     "rust/crates/car-engine/src/launches.rs": (1, "the empty stand-in thread of a launch whose own thread could not start"),
+    "rust/crates/car-platform/src/shortcut.rs": (1, "`within`: one shortcut made or read through the shell's COM "
+                                                   "interface, an exit number back; no document (beta.2's shortcuts)"),
     "rust/crates/car-platform/src/sync.rs": (1, "`held_elsewhere`: the watcher mutex's probe, one wait on a named object off "
                                               "the thread that may own it (seat popfix)"),
     "advanced/rust/crates/car-adv/src/autocheck.rs": (1, "the check child's standard output read as bytes"),
