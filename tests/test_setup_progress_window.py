@@ -93,6 +93,21 @@ function Ended($flow, $code) {
        page = [string]$WindowType.GetField('page', $any).GetValue($window) }
 }
 $plain = $FlowType.GetConstructors($any)[0].Invoke([object[]]@('update', $where, 'standard', 'standard', '9.9.9'))
+# Where the window begins, and what its list says as it opens, at the installer's first line and once it stops the watcher.
+function Begun($flow, $lines) {
+    $window = Window $flow
+    $of = { param($name) $WindowType.GetField($name, $any).GetValue($window) }
+    $states = @(@{ at = [double](& $of 'at'); shown = [double](F (& $of 'bar') 'Shown'); step = [string](& $of 'step'); listed = [string](& $of 'listed') })
+    foreach ($line in $lines) {
+        $null = $WindowType.GetMethod('Heard', $any).Invoke($window, [object[]]@([string]$line))
+        $states += @{ at = [double](& $of 'at'); shown = [double](F (& $of 'bar') 'Shown'); step = [string](& $of 'step'); listed = [string](& $of 'listed') }
+    }
+    $window.Dispose()
+    ,$states
+}
+$lines = @('  [ok] Found Codex: 0.1.0', '  Stopping the running watcher')
+$out.begun = @{ update = (Begun (Flow 'update') $lines); another = (Begun (Flow 'another') $lines); install = (Begun (Flow 'install') $lines)
+                plain = (Begun $plain @()) }
 $out.small = Ended (Flow 'update') 0
 $out.smallFailed = Ended (Flow 'update') 9
 $out.plain = Ended $plain 0
@@ -156,6 +171,34 @@ class HandoverWindowTests(unittest.TestCase):
         self.assertEqual(plain["width"], px["opening"])
         self.assertFalse(plain["disposed"])
         self.assertEqual(plain["page"], "finish")
+
+    def test_the_handovers_window_opens_where_the_work_stands(self):
+        """v0.6.28's live check (2026-12-21): it opened on an empty bar, every step to come, the download among them, over
+        a window at about 30 %, and its list lost three steps at the installer's first ones."""
+        begun = self.answer["begun"]
+        before = ["ask=done", "download=done", "verify=done"]
+        after = ["dashboard=todo", "files=todo", "plugin=todo", "setup=todo", "check=todo"]
+        for mode in ("update", "another", "install"):
+            with self.subTest(mode):
+                opened, found, stopping = begun[mode]
+                self.assertEqual((opened["at"], opened["shown"], opened["step"]), (0.3, 0.3, "prepare"))
+                self.assertEqual(opened["listed"].strip(";").split(";"), before + ["prepare=now", "watcher=todo"] + after)
+                self.assertEqual((found["at"], found["listed"]), (0.4, opened["listed"]))
+                self.assertEqual(stopping["listed"].strip(";").split(";"), before + ["prepare=done", "watcher=now"] + after)
+        # The Dashboard's own window, which asks and downloads itself, begins at the beginning.
+        plain = begun["plain"][0] if isinstance(begun["plain"], list) else begun["plain"]
+        self.assertEqual((plain["at"], plain["shown"]), (0, 0))
+        self.assertNotIn("done", plain["listed"])
+
+    def test_the_place_it_opens_at_is_the_bootstraps_last(self):
+        flow = _text("gui", "InstallerFlow.cs")
+        updating = flow[flow.index("Milestone[] Updating ="):flow.index("Milestone[] Removing =")]
+        rows = re.findall(r'new Milestone\("([^"]+)", ([0-9.]+), "(\w+)"\)', updating)
+        first = [step for _, _, step in rows].index("prepare")
+        self.assertEqual(rows[first - 1], ("[ok] Archive contents verified", "0.30", "verify"))
+        # The bootstrap starts the setup program only after that line.
+        script = _text("scripts", "bootstrap.ps1")
+        self.assertLess(script.index("Ok ('Archive contents verified"), script.index("$byDashboard = Request-DashboardStart"))
 
     def test_a_handover_that_did_not_finish_stays_on_its_finish_page(self):
         failed = self.answer["smallFailed"]

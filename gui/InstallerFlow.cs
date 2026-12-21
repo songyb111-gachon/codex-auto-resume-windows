@@ -113,6 +113,9 @@ namespace CodexAutoResume
         /// the window, for that program opens the new Dashboard next and the Dashboard that asked closes; there is no
         /// Finish page to read then. A run that did not finish still ends on its Finish page, with its log.
         internal bool ClosesWhenDone;
+        /// The step this run is at as its window opens, where another program has done those before it, or null at the start: a
+        /// release's setup program is started once the bootstrap has downloaded and verified it (InstallerHandover.FlowFor).
+        internal string FromStep;
         /// A setup program's run, which unpacks the archive it carries before anything else (SetupWindow.FlowFor) - an
         /// installation always, an uninstall when it is started with -Uninstall: its list of steps begins with that
         /// (InstallerProgress.Listed, v0.6.24-beta.3).
@@ -916,6 +919,7 @@ namespace CodexAutoResume
             flow.Another = mode != "update";
             flow.From = from ?? "";
             flow.ClosesWhenDone = true;
+            flow.FromStep = "prepare";
             return flow;
         }
 
@@ -1064,6 +1068,20 @@ namespace CodexAutoResume
                 return true;
             }
             return false;
+        }
+
+        /// The steps of `mode`'s table before `step`, each once into `under`, and the bar's place where they are done: where a
+        /// run begins that has them behind it (InstallerFlow.FromStep). Pure.
+        internal static double Before(string mode, string step, IList<string> under)
+        {
+            double at = 0.0;
+            foreach (Milestone milestone in Of(mode))
+            {
+                if (milestone.Step == step) break;
+                at = milestone.At;
+                if (!under.Contains(milestone.Step)) under.Add(milestone.Step);
+            }
+            return at;
         }
 
         /// Whether `later` comes after `now` in `mode`'s table, by each step's first milestone: any step does after one the
