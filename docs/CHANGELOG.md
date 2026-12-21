@@ -29,6 +29,9 @@ earlier version does not know the new `logs\numbers.log`, so uninstalling from t
   ([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80))
 - **Shortcuts are made without PowerShell.** The Start menu and Desktop shortcuts are made and read through Windows' own shortcut
   interface, with the same target, icon and name as before. A shortcut that is not ours is left alone.
+- **An update shows one window.** While an update or *Install another version...* ran, the Dashboard's window and the new version's
+  setup window stood side by side to the end. The Dashboard's now goes away once the setup window is on the screen, and comes back only
+  if something went wrong. It is the version you update from that does this, so the update to v0.6.28 itself still shows both.
 - **An incomplete watcher is refused before anything changes.** A release archive or an installation that lacks one of the
   watcher's programs or libraries is refused, and the setup window, the installer and the Dashboard name the missing file in the same
   words. (by [@qiuyu07215](https://github.com/qiuyu07215), [#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81))
