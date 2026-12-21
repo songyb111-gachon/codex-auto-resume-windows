@@ -5,6 +5,7 @@
 //! | a role of the edition's own (the advanced build's, P7) | its entry point | [`Role`] in the table the edition's `main` hands [`dispatch`] |
 //! | `bridge` | `controlcli.main(argv)` (the window's bridges, PLAN 6.9) | [`bridge`] |
 //! | `mcp` | `mcpserver.main(argv)` (the MCP launcher, D18) | [`mcp`] |
+//! | `engine-trusted`, `setup-answers` | none: an installer's questions | [`engine_trusted`], [`setup_answers`] |
 //! | a `plugin_setup.py` command | `plugin_setup.main(argv)` | [`crate::setup`] |
 //! | anything else | `cli.main(argv)` (`auto_resume.py`) | [`crate::cli`] |
 //!
@@ -46,7 +47,31 @@ pub const STANDARD: &[Role] = &[
         word: "engine-trusted",
         run: engine_trusted,
     },
+    Role {
+        word: "setup-answers",
+        run: setup_answers,
+    },
 ];
+
+/// What [`setup_answers`] says instead of the claim's lines where there is nothing to claim for.
+pub const NO_CODEX: &str = "no-codex";
+
+/// `setup-answers` (v0.6.28-beta.2): what the setup program asks this core before install.ps1 starts, in the one start
+/// that also shows this PC runs it ([`crate::answers`]). Codex is looked for first, as install.ps1 does, and `claim-home`
+/// follows only where there is one that takes plugins: the claim makes the home's folder, which a PC without Codex must
+/// not be left with. Here, and not in the setup program, because everything it needs is in this program already.
+pub fn setup_answers(machine: &Machine, argv: &[String], io: &mut Io, stdin: &mut dyn Read) -> i32 {
+    use car_watcher::cliengine::installer;
+    if !argv.is_empty() {
+        io.warn("usage: codex-auto-resume setup-answers");
+        return 2;
+    }
+    if !installer::engine().is_some_and(|engine| installer::takes_plugins(&engine)) {
+        io.say(NO_CODEX);
+        return crate::setup::EXIT_OK;
+    }
+    dispatch(machine, &[], &["claim-home".to_owned()], io, stdin)
+}
 
 /// `engine-trusted <path>` (S8.2's install.ps1, the Store engine's signature): 0 only where `codex.pairing`'s
 /// `official_engine(path)` trusts it by its signature - `(True, "openai_signature")`, or (v0.6.27 beta.2, seat nufix,

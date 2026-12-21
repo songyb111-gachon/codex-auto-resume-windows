@@ -9,9 +9,11 @@ results, the calls and the store. Equal means the Rust writers make exactly the 
 The real Win32 writer (`WinRegistry`) is held to the stand-in by a Rust test on a private hive of a scratch file
 (`RegLoadAppKey`), which never opens HKCU: `cargo test -p car-platform --test registry_hive`.
 
-The shortcut writers run behind a recording starter: the reference with `subprocess.run` replaced, the probe with its
-recording starter. Neither starts PowerShell; what is compared is the command line, the environment variables the
-values travel in, the creation flags and the timeout, and what the writers answer and refuse.
+The shortcut writers run behind a stand-in too: the reference with `subprocess.run` replaced, the probe with a shell that
+makes and reads nothing. What is compared is what each asks for - make or read, every value, the time limit - and what the
+writers answer and refuse. How it is asked differs since seat nolnk (v0.6.28: no PowerShell for a shortcut; the maintainer,
+2026-12-20, DECISIONS.md): the reference's two scripts, kept as fixtures held to the tag's here, and the shell's own COM
+interfaces make and read the same shortcuts, every property compared, in `cargo test -p car-platform --test shortcut`.
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ from pathlib import Path
 import unittest
 
 from rustdiff import reference
-from rustdiff.platform_diffs import RECORD, Base, ref
+from rustdiff.platform_diffs import RECORD, ROOT, Base, ref
 
 FAKE = r'''
 import os, sys, winreg as _real
@@ -362,17 +364,25 @@ class Shortcuts(Base):
         self.assertEqual(got["results"], want["results"], "results")
         self.assertEqual(len(got["runs"]), len(want["runs"]))
         for rust, python in zip(got["runs"], want["runs"]):
-            for key in ("streams", "shell"):
-                python.pop(key, None)
-            self.assertEqual(rust, python)
+            self.assertEqual(rust, {key: python[key] for key in ("args", "timeout", "maker")})
         return got, want
 
-    def test_the_scripts_are_the_references(self):
+    def test_the_fixture_scripts_are_the_references(self):
         script = "import json,sys\nfrom codex_auto_resume import shortcut\njson.dump([shortcut._MAKER, shortcut._READER],sys.stdout)"
         maker, reader = ref(script, None, self.profile)
-        with self.probe() as probe:
-            got = probe.ask("scripts")
-        self.assertEqual((got["maker"], got["reader"]), (maker, reader))
+        ids = {"CLSID_SHELL_LINK": ("00021401", "0000", "0000", "C000", "000000000046"),
+               "IID_SHELL_LINK_W": ("000214F9", "0000", "0000", "C000", "000000000046"),
+               "IID_PROPERTY_STORE": ("886D8EEB", "8CF2", "4446", "8D02", "CDBA1DBDCF99"),
+               "IID_PERSIST_FILE": ("0000010b", "0000", "0000", "C000", "000000000046"),
+               "PKEY_APP_USER_MODEL_ID": ("9F4C2855", "9F79", "4B39", "A8D0", "E1D42DE1D5F3")}
+        folder = ROOT / "rust" / "crates" / "car-platform" / "tests" / "shortcut_scripts"
+        fixtures = []
+        for name in ("shortcut_maker.ps1", "shortcut_reader.ps1"):
+            text = (folder / name).read_text(encoding="utf-8")
+            for mark, parts in ids.items():
+                text = text.replace("@@%s@@" % mark, "-".join(parts))
+            fixtures.append(text)
+        self.assertEqual(fixtures, [maker, reader])
 
     def test_start_menu_and_desktop_writers(self):
         base = self.scratch / "shortcuts"
@@ -394,8 +404,6 @@ class Shortcuts(Base):
                  ["uninstall_desktop", str(home)], ["install_desktop", str(home), str(target), "", None, None, "d"]]
         got, _want = self.both({"steps": steps, "reader_code": 0, "maker_code": 0}, env)
         self.assertTrue(any(run["maker"] for run in got["runs"]))
-        for run in got["runs"]:
-            self.assertEqual(run["flags"] & 0x08000000, 0x08000000, "CREATE_NO_WINDOW on every shell start")
         # A shortcut of another's on the Desktop stays as it is (the reader says 3: not inside), and a shell that fails or
         # cannot be read is a refusal, never a yes.
         link = base / "desktop" / "Codex Auto Resume.lnk"
@@ -408,7 +416,7 @@ class Shortcuts(Base):
         self.both({"steps": [["uninstall_desktop", str(home)]], "reader_code": 0}, env)
         link.unlink(missing_ok=True)
         self.both({"steps": [["install", str(target), "", None, None, "d"]], "maker_code": 1}, env)
-        RECORD.append("shortcuts: %d shell runs recorded equal (command line, values, flags, timeout); every one CREATE_NO_WINDOW"
+        RECORD.append("shortcuts: %d questions to the shell recorded equal (make or read, values, time limit)"
                       % len(got["runs"]))
 
     def test_pwsh_run(self):

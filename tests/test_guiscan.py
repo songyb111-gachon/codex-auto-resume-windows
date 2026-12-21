@@ -111,7 +111,8 @@ class SliceTests(unittest.TestCase):
         # v0.6.27-beta.4: nor SetupHandover.cs, the setup program's progress window (seat setupsmall, decision 5).
         self.assertEqual(sorted(set(guiscan.window_sources()) - set(holders)),
                          # (v0.6.23-v0.6.26: nor RuntimeChoice.cs, the reader the launchers shared; gone with the Python core.)
-                         ["gui/ChildTree.cs", "gui/SettingsRemove.cs", "gui/SetupHandover.cs", "gui/WindowJson.cs"],
+                         ["gui/ChildTree.cs", "gui/SettingsRemove.cs", "gui/SetupHandover.cs", "gui/SetupStart.cs",
+                      "gui/WindowJson.cs"],
                          "the window sources that are not the form")
         for part in parts:
             with self.subTest(part.splitlines()[0].strip()[:40]):
@@ -191,7 +192,8 @@ class SliceTests(unittest.TestCase):
         # 129 with the setup program's progress window (v0.6.27-beta.4, seat setupsmall, the maintainer's decision 5 of
         # 2026-12-10): InstallerHandover, what the window and codex-auto-resume-setup.exe say to each other
         # (gui/InstallerFlow.cs), and SetupHandover, the window program's start of it (gui/SetupHandover.cs).
-        self.assertEqual(len(set(declared)), 129, "the window's types")
+        # 130 with SetupStart (v0.6.28-beta.2), the start of the setup program an update goes to (gui/SetupStart.cs).
+        self.assertEqual(len(set(declared)), 130, "the window's types")
         # v0.6.11: DashboardTools.cs, the Dashboard's own tools, an eleventh part in a twelfth source; and
         # SettingsOwn.cs, Custom... beside a drop-down's choices, a twelfth part in a thirteenth. v0.6.12:
         # DashboardVersions.cs, Install another version..., a thirteenth part in a fourteenth; and SettingsPower.cs,

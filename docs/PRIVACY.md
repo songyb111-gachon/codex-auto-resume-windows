@@ -438,10 +438,11 @@ already there:
 - Windows PowerShell, by its full path under `System32` and with fixed scripts, to raise a
   notification. The Restart Manager is called directly, not through PowerShell, and so is the
   list of running ChatGPT and Codex processes: from v0.6.24 it is one snapshot taken by Windows'
-  Toolhelp calls inside the program's own process, which starts no process. Setting up the Start
-  Menu shortcut runs a fixed PowerShell script too.
+  Toolhelp calls inside the program's own process, which starts no process. From v0.6.28 the Start
+  Menu and Desktop shortcuts are made and read the same way, through Windows' own shortcut
+  interface inside the program; until v0.6.27 a fixed PowerShell script did it.
 
-Values such as a notification's label or a shortcut's path reach those scripts as
+Values such as a notification's label reach that script as
 environment variables rather than as script text, so PowerShell does not parse them as code.
 From v0.4.0 through v0.5.6 the names a notification shows were written into the script, and
 a conversation, project or folder name containing a curly quote could run as a command
@@ -1056,8 +1057,9 @@ make certificate checks of its own during the download. What runs is
 the programs built from this repository — from v0.6.27 the Rust core (`codex-auto-resume.exe`,
 `car_core.dll` and the programs beside them), the watcher host, the settings window and the MCP
 launcher —
-Windows PowerShell, the .NET C# compiler Windows PowerShell uses to build the shortcut
-helper when it creates the Start Menu shortcut, `cmd.exe` (with `chcp.com`, which sets the
+Windows PowerShell, the .NET C# compiler Windows PowerShell uses to build the small helper with which
+the installer sees whether it was started from inside another app (until v0.6.27 the helper that made the
+shortcuts too), `cmd.exe` (with `chcp.com`, which sets the
 console to UTF-8) for `Install.cmd` and `Uninstall.cmd`, and the Codex installation already
 on your machine.
 

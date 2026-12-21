@@ -44,6 +44,7 @@ gui/WindowReopen.cs
 gui/WindowAudit.cs
 gui/SettingsRemove.cs
 gui/SetupHandover.cs
+gui/SetupStart.cs
 gui/WindowRender.cs
 gui/ChildTree.cs
 

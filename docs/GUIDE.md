@@ -1878,7 +1878,7 @@ Design rules enforced in code:
   [What is recovered, and what is not](#what-is-recovered-and-what-is-not).
 - **Values are data, not script.** Windows PowerShell runs the installer, the uninstaller and the
   plugin's setup script. The tool's own code also uses it, each time with a fixed script, to list
-  the ChatGPT/Codex processes, raise notifications and create the Start Menu shortcut. Values such
+  the ChatGPT/Codex processes and raise notifications (and, until v0.6.27, to create the Start Menu shortcut). Values such
   as a conversation title or a folder name reach those scripts as environment variables, which the
   scripts read as plain text and do not run. Releases v0.4.0 through v0.5.6 wrote those names into
   the script text, where a name containing a curly quote could run PowerShell; v0.5.7 and later

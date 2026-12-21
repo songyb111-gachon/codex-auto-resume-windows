@@ -184,7 +184,7 @@ impl Joined {
         let config = car_config::Os::here(false, Arc::new(crate::app::Probe));
         // Decision 16: the app is asked which engine it runs whenever it runs, its first discovery included.
         let (chosen, asked) = car_codex::compat::probes::discover_asking_app(
-            system.as_ref(),
+            (system.as_ref(), &bound.codex_home),
             bound.codex_exe.as_deref(),
             &compatible,
             !self.elsewhere_seen.is_empty(),

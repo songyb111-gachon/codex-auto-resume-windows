@@ -13,10 +13,13 @@
 //      already there, a junction included, and held open so it cannot be swapped while it is used - and unpacks
 //      the archive into it, refusing any entry that would land anywhere else. A long temporary folder does not
 //      stop it: the files are written by their \\?\ names, which have no 260-character limit;
-//   5. runs that archive's own Install.cmd by its full path, in that folder, with the arguments given here passed
+//   5. asks that archive's own setup program, codex-auto-resume-setup.exe -Answers, which starts the new core once for the
+//      home's claim (v0.6.28-beta.2, car-bin's module answers) - so a security program that stops it stops the
+//      run here, before anything has changed - and hands its answer on to install.ps1 in two variables;
+//   6. runs that archive's own Install.cmd by its full path, in that folder, with the arguments given here passed
 //      on, and with no window of its own (CREATE_NO_WINDOW): what it prints is passed on to this program's own
 //      output, byte for byte, or read line by line by the window below;
-//   6. removes the folder, and ends with Install.cmd's exit code.
+//   7. removes the folder, and ends with Install.cmd's exit code.
 // Double-clicked it is a window (v0.6.16, SetupWindow, gui/InstallerWindow.cs): the product's own installer
 // window, which says what it installs, asks what Install.cmd would ask - and only that - and shows how far
 // install.ps1 is from the lines it prints, then whether it finished and with which code, and its log. It is a
@@ -30,9 +33,9 @@
 // not who made them: whoever could change the archive could change the constant too. Who made them is what the
 // release's build provenance attestation says (docs/VERIFY.md).
 //
-// Two hooks, for tests/test_setup.py, and neither starts anything: --loaded-modules does steps 1 to 4 and 6 and
+// Two hooks, for tests/test_setup.py, and neither starts anything: --loaded-modules does steps 1 to 4 and 7 and
 // prints, as a JSON array, the path of every module this process has loaded; --unpack-into <name> does steps 1
-// to 4 into <name> in the temporary folder rather than a new name, then 6 - how the tests hold the refusal of a
+// to 4 into <name> in the temporary folder rather than a new name, then 7 - how the tests hold the refusal of a
 // folder that is already there.
 //
 // Its own messages are in English, as Install.cmd's and the installer's are: it runs before anything of the
@@ -42,6 +45,7 @@
 // C# 5 only: this is compiled by the in-box csc (build/make_setup.py).
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -312,6 +316,20 @@ namespace CodexAutoResumeSetup
             if (heard != null) start.EnvironmentVariables[CodexAutoResume.InstallerProgress.Variable] = "1";
             else start.EnvironmentVariables.Remove(CodexAutoResume.InstallerProgress.Variable);
             Closing.OutliveCtrlC();
+            string[] refused = Asked(folder, arguments, start.EnvironmentVariables);
+            if (refused != null)
+            {
+                foreach (string line in refused)
+                {
+                    if (heard != null) heard(line);
+                    else Say.Line(line);
+                }
+                return Refused;
+            }
+            if (Closing.Now)
+            {
+                return Codes.NotStarted;
+            }
             try
             {
                 using (Process run = Process.Start(start))
@@ -352,6 +370,77 @@ namespace CodexAutoResumeSetup
                     heard(said);
                 }
                 return Say.Stopped(Codes.NotStarted, said, heard == null && !Passed.Silent(arguments));
+            }
+        }
+
+        // install.ps1's own code for an installation that stopped, which is what a block before it starts is.
+        const int Refused = 1;
+        // The setup program's question (car-bin's module answers): its switch, the first of the four lines of an answer, and the
+        // three variables the other three go on in, which install.ps1 believes only where its own look agrees and the token is
+        // the one the setup program wrote beside the marker.
+        const string AnswersSwitch = "-Answers";
+        const string Answered = "answers: home, core, token";
+        const string ClaimedHome = "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME";
+        const string ClaimedCore = "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE";
+        const string ClaimedTokenName = "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN";
+        // Past what the setup program itself gives the new core (180 seconds).
+        const int AnswerMilliseconds = 240000;
+
+        // Asks the archive's own setup program what install.ps1 would ask the new core first, before anything has changed,
+        // and puts its answer into `environment`, Install.cmd's. The lines that end the run where one of our programs did not
+        // start; null to go on - with no answer where there is none to give (no Codex, a home that is not ours, an uninstall, an
+        // archive without that program), and install.ps1 then asks and refuses for itself, as it always did.
+        static string[] Asked(string folder, IList<string> arguments, StringDictionary environment)
+        {
+            environment.Remove(ClaimedHome);
+            environment.Remove(ClaimedCore);
+            environment.Remove(ClaimedTokenName);
+            string program = Path.Combine(folder, "payload\\app\\bin\\codex-auto-resume-setup.exe");
+            if (CodexAutoResume.InstallerFlow.Has(arguments, "-Uninstall") || !File.Exists(program))
+            {
+                return null;
+            }
+            ProcessStartInfo start = new ProcessStartInfo(program, AnswersSwitch);
+            start.WorkingDirectory = folder;
+            start.UseShellExecute = false;
+            start.CreateNoWindow = true;
+            start.RedirectStandardInput = true;
+            start.RedirectStandardOutput = true;
+            start.StandardOutputEncoding = new UTF8Encoding(false);
+            try
+            {
+                using (Process run = Process.Start(start))
+                {
+                    run.StandardInput.Close();
+                    // Four short lines at most, so a pipe nobody reads yet holds them all.
+                    Stopwatch waited = Stopwatch.StartNew();
+                    while (!run.WaitForExit(200))
+                    {
+                        if (Closing.Now || waited.ElapsedMilliseconds >= AnswerMilliseconds)
+                        {
+                            try { run.Kill(); }
+                            catch (InvalidOperationException) { }
+                            catch (Win32Exception) { }
+                            return null;
+                        }
+                    }
+                    string[] lines = run.StandardOutput.ReadToEnd().Replace("\r", "").TrimEnd('\n').Split('\n');
+                    if (run.ExitCode == 0 && lines.Length == 4 && lines[0] == Answered)
+                    {
+                        environment[ClaimedHome] = lines[1];
+                        environment[ClaimedCore] = lines[2];
+                        environment[ClaimedTokenName] = lines[3];
+                    }
+                    return run.ExitCode != 0 && CodexAutoResume.InstallerFlow.BlockedFile(lines[0].Trim()) != null ? lines : null;
+                }
+            }
+            catch (Win32Exception error)
+            {
+                string home = CodexAutoResume.InstallerFlow.HomeFrom(Environment.GetEnvironmentVariable("CODEX_AUTO_RESUME_PLUGIN_HOME"),
+                                                                     Environment.GetEnvironmentVariable("USERPROFILE"));
+                return CodexAutoResume.InstallerFlow.RefusalLines(
+                    CodexAutoResume.InstallerFlow.StartRefusal(program, error.NativeErrorCode),
+                    CodexAutoResume.InstallerFlow.NothingMoved(home));
             }
         }
 

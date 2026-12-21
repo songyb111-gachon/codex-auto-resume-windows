@@ -28,6 +28,7 @@
 
 pub mod acl;
 pub mod addremove;
+pub mod appxstatus;
 pub mod authenticode;
 pub mod cmdline;
 pub mod console;

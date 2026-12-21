@@ -218,6 +218,16 @@ Set-StrictMode -Version 2.0
 # compat/evaluator.py read this script's output as UTF-8. A process with no console to set is no failure.
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
 
+# The Dashboard that started this run can start a release's setup program itself (v0.6.28-beta.2, gui/SetupStart.cs), and
+# says in which folder this run is to unpack then: the 32 digits its name ends with. Read here, before the outside gate, and
+# taken out of the environment at once: a run outside another app's view has another parent and no input of that window's,
+# and nothing this run starts may take the word for its own. Believed only beside the window's own process id and with an input
+# an answer can come in on; everyone else - an older Dashboard, the skill, a person - never sets it and is never asked.
+$dashboardFolder = [string]$env:CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP
+$env:CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP = $null
+if ($dashboardFolder -cnotmatch '^[0-9a-f]{32}\z' -or -not $env:CODEX_AUTO_RESUME_UPDATING_DASHBOARD -or
+    -not [Console]::IsInputRedirected) { $dashboardFolder = '' }
+
 $PluginRoot = Split-Path -Parent $PSScriptRoot
 $AllowedHosts = @('github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com')
 
@@ -2105,6 +2115,22 @@ function Get-InstalledVersion {
     catch { return $null }
 }
 
+function Get-IncompleteWatcherFile {
+    # A registration-only repair cannot recreate the Rust watcher. Preserve the version gates
+    # and avoid silently downloading the same file again after a security product removed it.
+    param([string]$Home_, $Standing)
+    if ($null -eq $Standing -or $Standing -ne 0) { return }
+    $bin = Join-Path $Home_ 'app\bin'
+    if (-not (Test-Path -LiteralPath (Join-Path $bin 'codex-auto-resume.exe') -PathType Leaf)) { return }
+    foreach ($name in @('CodexAutoResume.exe', 'car_core.dll')) {
+        $file = Get-Item -LiteralPath (Join-Path $bin $name) -Force -ErrorAction SilentlyContinue
+        if ($null -eq $file -or $file.PSIsContainer -or
+            ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -eq 0) {
+            return $name
+        }
+    }
+}
+
 function Get-InstalledEdition {
     # The edition installed at $Home_, or $null where nothing is - by the rule the installer
     # applies before it replaces anything (build/install/install.ps1): an `app` folder there,
@@ -2270,6 +2296,95 @@ function Resolve-SetupProgram {
         throw ('The setup program is not a Windows program: ' + $Setup)
     }
     return $path
+}
+
+function Get-FolderProcess {
+    # The processes that run a program out of $Folder: what must have ended before it may be deleted.
+    param([string]$Folder)
+    $inside = [IO.Path]::GetFullPath($Folder).TrimEnd('\') + '\'
+    # Looked for by the names of the programs that are there: asking every process for its program took 10 s on a busy PC,
+    # and a setup program can have ended by then with a code nobody had read.
+    $names = @(Get-ChildItem -LiteralPath $Folder -Filter '*.exe' -File -Recurse -ErrorAction SilentlyContinue |
+               ForEach-Object { $_.BaseName } | Sort-Object -Unique)
+    foreach ($name in $names) {
+        foreach ($process in [Diagnostics.Process]::GetProcessesByName($name)) {
+            $path = $null
+            # One that has only just started may not say yet; one that never does is another person's, or has ended.
+            foreach ($try in 1..5) {
+                try { $path = $process.MainModule.FileName; break } catch { Start-Sleep -Milliseconds 50 }
+            }
+            if ($path -and [IO.Path]::GetFullPath($path).StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) { $process }
+        }
+    }
+}
+
+function Wait-FolderProcess {
+    # Waits until no program runs out of $Folder, however long that takes, and says the exit code of the one that ran $Program
+    # - or $null where none did. Nothing is ended: an installation may be half way.
+    param([string]$Folder, [string]$Program)
+    $code = $null
+    while ($true) {
+        $running = @(Get-FolderProcess -Folder $Folder)
+        if ($running.Count -eq 0) { return $code }
+        foreach ($process in $running) {
+            try {
+                $null = $process.Handle
+                $ours = $process.MainModule.FileName -eq $Program
+                $process.WaitForExit()
+                if ($ours) { $code = $process.ExitCode }
+            } catch { }
+        }
+    }
+}
+
+function Request-DashboardStart {
+    <#
+        Asks the Dashboard that started this run to start the setup program just verified, and waits for that program as this
+        run waits for one it starts. The answer: Road 'here' - the window starts none, and this run starts it itself, as it
+        does for every other caller; 'refused' - Windows would not start it, and the window has said why; or 'ended' with the
+        program's Code. A window that is gone, or stopped waiting, before it answered (its input ends, or says no word of
+        this exchange) refused nothing: where nothing runs out of this run's folder, this run starts the program itself.
+
+        What the window answers is only ever a process id and a number: the process must be the very program verified here,
+        its end is seen on its own handle, and a word that is missing, late or wrong is settled by looking at what runs out
+        of this run's folder - which is never deleted under a program that still does.
+    #>
+    param([string]$Program, [string[]]$Handed, [string]$Work)
+    Write-Host ('setup: start ' + $Program + ' ' + ($Handed -join ' '))
+    $answer = [Console]::In.ReadLine()
+    if ($answer -ceq 'no') { return @{ Road = 'here'; Code = $null } }
+    if ($answer -ceq 'refused') { return @{ Road = 'refused'; Code = $null } }
+    $code = $null
+    $started = $answer -cmatch '^started ([1-9][0-9]{0,9})\z'
+    if ($started) {
+        try {
+            $run = [Diagnostics.Process]::GetProcessById([int64]$Matches[1])
+            $null = $run.Handle
+            if ($run.MainModule.FileName -eq $Program) {
+                $run.WaitForExit()
+                $code = $run.ExitCode
+            }
+        } catch { }
+    }
+    $ran = $started -or @(Get-FolderProcess -Folder $Work).Count -gt 0
+    $seen = Wait-FolderProcess -Folder $Work -Program $Program
+    if ($null -eq $code) { $code = $seen }
+    # It had ended before it could be looked at: the window, which holds it, says with what.
+    if ($null -eq $code -and $started -and ([string][Console]::In.ReadLine()) -cmatch '^ended (-?[0-9]{1,10})\z') { $code = [int64]$Matches[1] }
+    if ($null -ne $code) { return @{ Road = 'ended'; Code = $code } }
+    if ($ran) { return @{ Road = 'ended'; Code = 1 } }
+    return @{ Road = 'here'; Code = $null }
+}
+
+function Write-HandedOver {
+    # The last lines of a handover, whoever started the setup program: in words, and as the line the Dashboard reads.
+    param([string]$Ended)
+    if ($Ended -eq '0') { Ok ('Handed over to the setup program of v' + $target + ', which ended with code 0.') }
+    else { Step ('Handed over to the setup program of v' + $target + ', which did not finish: it ended with code ' + $Ended + '.') }
+    $from = $pluginVersion
+    if ($installed) { $from = $installed }
+    if ($Pick) { Write-Host ('pick: handover ' + $target + ' ' + $targetEdition + ' ' + $Ended) }
+    elseif ($Update -or $Version) { Write-Host ('update: handover ' + $from + ' ' + $target + ' ' + $Ended) }
 }
 
 function Invoke-InstalledSetup {
@@ -3001,6 +3116,16 @@ if ($unread -and -not $Force) {
 }
 
 if ($null -ne $standing -and $standing -ge 0 -and -not $Force) {
+    $missing = Get-IncompleteWatcherFile -Home_ $installHome -Standing $standing
+    if ($missing) {
+        Fail ('The watcher file app\bin\' + $missing + ' is missing or invalid.')
+        Step 'Check your security software history before repairing the installation.'
+        # And in the words of a blocked program (install.ps1's Write-MissingWatcherFile), which name the file for the setup window.
+        Write-StartRefusal -Why ('A security program on this PC may have stopped or removed ' + $missing +
+                                 ': it was installed, and it is missing or not a whole file.') `
+                           -Then 'Nothing was downloaded and nothing was changed. Add -Force to install this version over it.'
+        exit 1
+    }
     if ($standing -eq 0) {
         Ok ('v' + $target + ' is already installed at ' + $installHome)
     } else {
@@ -3081,6 +3206,11 @@ if ($null -ne $standing -and $standing -ge 0 -and -not $Force) {
 # branch above is the exception: it skips install.ps1, so it takes the lock itself.
 $started = $false
 $work = Join-Path ([IO.Path]::GetTempPath()) ('codex-auto-resume-' + [Guid]::NewGuid().ToString('N'))
+if ($dashboardFolder) {
+    # The folder the Dashboard named, which is where it starts a program from - new, or it is nobody's and the window is not asked.
+    $named = Join-Path ([IO.Path]::GetTempPath()) ('codex-auto-resume-' + $dashboardFolder)
+    if (Test-Path -LiteralPath $named) { $dashboardFolder = '' } else { $work = $named }
+}
 try {
     [Net.ServicePointManager]::SecurityProtocol =
         [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
@@ -3156,8 +3286,9 @@ try {
 
     # The handover: the setup program in the archive just verified, started in this run's place with install.ps1's own
     # switches, as a setup program passes them on - and waited for, since it runs from this run's folder, removed at the
-    # end. It is a Windows program, started through the shell, so it opens no console and holds none of this run's
-    # handles. A pick needs no lock or state conversion here: a release that hands over is on this version's schema.
+    # end. It is a Windows program, started by the Dashboard that started this run where that window can, and through the
+    # shell here otherwise, so it opens no console and holds none of this run's handles. A pick needs no lock or state
+    # conversion here: a release that hands over is on this version's schema.
     if ($handover) {
         # Gone already, though the archive just verified carries it: said as a start that failed is, below.
         $setupProgram = Join-Path $unpacked $handover.Setup.Replace('/', '\')
@@ -3175,6 +3306,16 @@ try {
             Warn '-DeleteSavedAccounts only goes with a pick that changes to the standard edition in a version that has it, so the saved Codex accounts were kept.'
         }
         Step ('Handing over to the setup program of v' + $target + '. Its own window installs it.')
+        # The Dashboard starts it where it can (Request-DashboardStart): no PowerShell then starts a program out of TEMP.
+        if ((Test-Path variable:dashboardFolder) -and $dashboardFolder) {
+            $byDashboard = Request-DashboardStart -Program $setupProgram -Handed $handed -Work $work
+            if ($byDashboard.Road -ceq 'refused') { exit 1 }
+            if ($byDashboard.Road -ceq 'ended') {
+                $started = $true
+                Write-HandedOver -Ended ([string]$byDashboard.Code)
+                exit $ExitHandedOver
+            }
+        }
         $env:CODEX_AUTO_RESUME_PLUGIN_HOME = $installHome
         # Never elevated: RunAsInvoker, for this start alone, is the shell's word for "the caller's own rights" - no UAC
         # prompt for a manifest that asks for an administrator or for a name that looks like an installer, which would
@@ -3193,13 +3334,7 @@ try {
         $started = $true
         $null = $setupRun.Handle
         $setupRun.WaitForExit()
-        $ended = $setupRun.ExitCode
-        if ($ended -eq 0) { Ok ('Handed over to the setup program of v' + $target + ', which ended with code 0.') }
-        else { Step ('Handed over to the setup program of v' + $target + ', which did not finish: it ended with code ' + $ended + '.') }
-        $from = $pluginVersion
-        if ($installed) { $from = $installed }
-        if ($Pick) { Write-Host ('pick: handover ' + $target + ' ' + $targetEdition + ' ' + $ended) }
-        elseif ($Update -or $Version) { Write-Host ('update: handover ' + $from + ' ' + $target + ' ' + $ended) }
+        Write-HandedOver -Ended ([string]$setupRun.ExitCode)
         exit $ExitHandedOver
     }
 
@@ -3388,6 +3523,7 @@ try {
     exit 1
 } finally {
     # The download is deleted whether it was used or not: a rejected archive should not
-    # be left on disk where someone could run it by hand.
+    # be left on disk where someone could run it by hand. Never under a program the Dashboard started out of it.
+    if ($dashboardFolder) { $null = Wait-FolderProcess -Folder $work -Program '' }
     Remove-Item -Recurse -Force -LiteralPath $work -ErrorAction SilentlyContinue
 }

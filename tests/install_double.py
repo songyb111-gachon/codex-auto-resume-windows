@@ -10,7 +10,8 @@ Three roles, one file:
   `verify-home`, `setup [--keep-state] [--no-startup] [--watcher-was-stopped] [--edition-from E]` (0, 2 unconfirmed,
   4 left stopped, 5 started again), `stop`, `watcher-running` (0 running, 1 none can - O2, as car-bin answers - where
   the engine keeps v0.6.26's 2), `doctor`, `uninstall [--purge]`, `remove-entry`, `downgrade-state --to N
-  --stop-watcher`, `desktop-shortcut make|remove`, `engine-trusted` (1).
+  --stop-watcher`, `desktop-shortcut make|remove`, `engine-trusted` (1; 0 with
+  CAR_DOUBLE_ENGINE_TRUSTED set).
   Its registrations are the Rust ones PLAN 6.4 names: the Run value `"<home>\\app\\bin\\CodexAutoResume.exe" --home
   "<home>" run` - with --home, which is how v0.6.26's startup.belongs_to knows it as this installation's - and the
   link handler `"<home>\\app\\bin\\codex-auto-resume.exe" --home "<home>" activate "%1"`.
@@ -46,7 +47,7 @@ parser: any other is refused with argparse's 2 and nothing done (v0.5.x has no -
 CAR_DOUBLE_DOWNGRADE_CORE names a built Rust core: the core's `downgrade-state` then stops the double's watcher as before
 and hands the words to that core, run on the same home behind every CAR_NO_REAL_* guard, so the state is really converted
 (tests/test_rust_oldproof.py); unset, it converts nothing.
-Each call is one JSON line in CAR_DOUBLE_LOG.
+Each call is one JSON line in CAR_DOUBLE_LOG, with the core that handed it on (`core`: the archive's or the installed one).
 
 Not a test module (no `test_` prefix), so discovery does not collect it.
 """
@@ -85,6 +86,11 @@ _kernel.SetEvent.argtypes = (wintypes.HANDLE,)
 _kernel.ResetEvent.argtypes = (wintypes.HANDLE,)
 _kernel.ReleaseMutex.argtypes = (wintypes.HANDLE,)
 _kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+_kernel.CreateFileW.restype = wintypes.HANDLE
+_kernel.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                                wintypes.DWORD, wintypes.HANDLE)
+_kernel.WriteFile.argtypes = (wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+                              ctypes.c_void_p)
 
 
 class Refused(Exception):
@@ -128,8 +134,23 @@ def log(role: str, words: list, **said) -> None:
         return
     record = {"role": role, "words": words, "pid": os.getpid(), "at": time.time()}
     record.update(said)
-    with open(path, "a", encoding="utf-8") as stream:
-        stream.write(json.dumps(record) + "\n")
+    append(path, (json.dumps(record) + "\n").encode("utf-8"))
+
+
+def append(path: str, data: bytes) -> None:
+    """`data` at the end of `path` in one write. Python's "a" mode on Windows seeks to the end and then writes, so the
+    core's and the watcher's doubles writing at once could overwrite part of each other's line, and the reader met a
+    piece of a record (CI run 50698550133, rust / package). A handle with FILE_APPEND_DATA alone has Windows put each
+    write at the end as one piece."""
+    handle = _kernel.CreateFileW(path, 0x0004, 0x7, None, 4, 0x80, None)  # FILE_APPEND_DATA, share all, OPEN_ALWAYS
+    if handle in (None, wintypes.HANDLE(-1).value):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        written = wintypes.DWORD(0)
+        if not _kernel.WriteFile(handle, data, len(data), ctypes.byref(written), None) or written.value != len(data):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        _kernel.CloseHandle(handle)
 
 
 PRODUCT_PREFIX = "Local\\codex-auto-resume-"
@@ -402,7 +423,7 @@ def command(role: str, words: list) -> int:
     name, rest = words[0], words[1:]
     home = home_path()
     config, startup = reference()
-    log(role, words, home=str(home))
+    log(role, words, home=str(home), core=os.environ.get("CODEX_AUTO_RESUME_TEST_CORE_EXE"))
     if fails(role, name):
         print("error: %s failed (the test asked for it)" % name)
         return 1
@@ -415,7 +436,7 @@ def command(role: str, words: list) -> int:
         print("owned")
         print(str(paths.home))
         return 0
-    if name == "claim-home":
+    if name in ("claim-home", "setup-answers"):
         if paths.owns_home():
             print("owned")
             print(str(paths.home))
@@ -487,7 +508,7 @@ def command(role: str, words: list) -> int:
     if name == "desktop-shortcut" and rest[:1] in (["make"], ["remove"]):
         return 0
     if name == "engine-trusted":
-        return 1
+        return 0 if os.environ.get("CAR_DOUBLE_ENGINE_TRUSTED") else 1
     if name in ("enable", "disable", "status", "pending", "logs", "cancel"):
         print("%s: done" % name)
         return 0

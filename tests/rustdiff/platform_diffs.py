@@ -15,7 +15,7 @@ the answers equal:
                   the probe on `FakeRegistry`.
 * NoWindow      - every process the Rust core starts has CREATE_NO_WINDOW: the flags the starter applied are read, and no
                   `Command::new` exists in the core (spawn.rs's listed start since seat spawnfix).
-* Shortcuts     - the shortcut writers (the scripts, the values handed to them, the refusals) behind a recording starter.
+* Shortcuts     - the shortcut writers (what the shell is asked, every value, the refusals) behind a stand-in shell.
 * Pure rules, live questions - kernel, acl, authenticode, typeface, network, power and the rest, read only.
 
 Run by `run.py` (it loads every `*_diffs` module), or alone: `python -X utf8 tests/rustdiff/platform_diffs.py`. The probe

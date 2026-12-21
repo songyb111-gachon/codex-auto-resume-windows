@@ -179,6 +179,29 @@ def tags_present() -> bool:
         return False
 
 
+class CheckedArchiveTests(unittest.TestCase):
+    def test_loss_of_a_watcher_file_after_staging_cannot_publish_a_partial_zip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            stage = rust_release.stage_edition(root / "stage", "standard", VERSION,
+                                                **stand_ins(root / "in", "standard"))
+            target = root / "out" / "release.zip"
+            rust_release.write_checked_archive(stage, target, "standard")
+            complete = target.read_bytes()
+            for entry in (rust_release.HOST, rust_release.EDITION_BINARIES["car_core.dll"]):
+                file = stage / entry
+                contents = file.read_bytes()
+                file.unlink()
+                with self.assertRaisesRegex(SystemExit, "missing or empty"):
+                    rust_release.write_checked_archive(stage, target, "standard")
+                self.assertEqual(target.read_bytes(), complete)
+                file.write_bytes(b"")
+                with self.assertRaisesRegex(SystemExit, "missing or empty"):
+                    rust_release.write_checked_archive(stage, target, "standard")
+                self.assertEqual(target.read_bytes(), complete)
+                file.write_bytes(contents)
+
+
 class LayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

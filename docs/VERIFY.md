@@ -577,7 +577,8 @@ What you may see because of that:
   scripts, and it offers no exception for a single file. From v0.6.27 that includes the
   watcher's own process, the watcher host. A block applies to what it hits - for example the
   setup program, the watcher host, the settings window, the plugin's tools and panel, `Install.cmd`, the installer's PowerShell scripts, or the
-  C# code that setup compiles through PowerShell to create the Start Menu shortcut. That
+  C# code that the installer compiles through PowerShell to see whether it runs inside another app (until
+  v0.6.27 also the code that created the Start Menu shortcut). That
   list has not been tested against Smart App Control. This project does not ask you to turn Smart App
   Control off.
 

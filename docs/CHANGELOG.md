@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.6.28-beta.2 — Setup and updates that start our programs without PowerShell, and a watcher that pairs the right Codex engine
+
+> **No PowerShell between you and the new version.** The setup program checks the new version's core itself, the Dashboard starts the new version's setup program itself, and the shortcuts are made without PowerShell.
+
+**Kind:** Feature changes · Bug fixes · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.28-beta...v0.6.28-beta.2)
+
+**A pre-release: the second of v0.6.28.** It is a GitHub pre-release, so `releases/latest` stays v0.6.27. *Check for updates*
+offers it where pre-releases are offered, and *Install another version...* lists it, in the edition you pick. Like v0.6.27, it is
+not signed. Both editions change; the advanced edition has nothing of its own in it.
+
+**From v0.6.28-beta, v0.6.27 and v0.6.26, an ordinary update**, keeping your settings, history, armed choices and waiting
+recoveries. The update you start from an older Dashboard still runs the way that Dashboard knows; the new road below is taken from
+this version's Dashboard on.
+
+**Going back.** Nothing that v0.6.27 reads changes shape; *Install another version...* takes you back with everything kept.
+
+### Both editions
+
+- **Setup and updates start our programs without PowerShell.** Before, a PowerShell script started the new version's programs
+  out of a temporary folder, which security programs often stop. Now the setup program itself checks that the new version's core
+  runs and claims its folder before the installer script starts, and an update you start in the Dashboard has the Dashboard start
+  the new version's setup program. Where the Dashboard stops waiting for a long update, the setup program still finishes it. An
+  older Dashboard, the skill and a person running the setup by hand take the road they took before. This may or may not change what a
+  given security program does; it removes the step that looked most like it.
+  ([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80))
+- **Shortcuts are made without PowerShell.** The Start menu and Desktop shortcuts are made and read through Windows' own shortcut
+  interface, with the same target, icon and name as before. A shortcut that is not ours is left alone.
+- **An incomplete watcher is refused before anything changes.** A release archive or an installation that lacks one of the
+  watcher's programs or libraries is refused, and the setup window, the installer and the Dashboard name the missing file in the same
+  words. (by [@qiuyu07215](https://github.com/qiuyu07215), [#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81))
+- **The watcher pairs the Codex engine that holds your conversations.** Newer Codex desktop builds run two engines at once, and the
+  watcher could pair the one that does not serve the conversation, so a recovery waited. It now pairs the engine that holds the Codex
+  home's databases, and pairs a lone engine nobody is seen holding them as v0.6.26 did. (by
+  [@qiuyu07215](https://github.com/qiuyu07215), [#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81))
+
 ## v0.6.28-beta — A steadier Dashboard, an installer that says when a security program stopped it, and a watcher that notes its own numbers
 
 > **A steadier Dashboard and a clearer installer.** The open Dashboard keeps its helper and does less work when nothing changed, and the installer says in plain words when a security program took one of our programs away.
