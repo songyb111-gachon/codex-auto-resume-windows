@@ -36,6 +36,7 @@ fn eight_days_leave_what_four_left() {
             committed: 100_000,
             state: 4_096,
             recovery: 4_096,
+            states: &["config/state.sqlite"],
         },
     );
 }

@@ -174,6 +174,24 @@ class JudgeTests(unittest.TestCase):
             self.assertRegex(known["fix"], r"^v\d+\.\d+\.\d+$")
             self.assertTrue(known["why"])
 
+    def test_the_pages_of_known_growth_are_not_judged_a_second_time_and_only_those(self):
+        """CI run 50747828229: `opened` committed 1,564,672 bytes where its known growth added 1,105,496 to the heaps' blocks."""
+        path = "action.stack.notices"
+        table = {"refused": {"path": path, "numbers": ("heaps",), "fix": "v0.6.28", "why": "a card that could not be placed"}}
+        one = self.reading(action="refused", quiet=False, calls={"refused": 24.0}, rising=[{"path": path, "n": 6.0, "2n": 12.0, "4n": 24.0}])
+        one["growth"]["heaps"], one["growth"]["committed"] = [0.0, 1105496.0], [0.0, 1564672.0]
+        self.assertEqual(repeatcheck.judge(one, table), [])
+        one["growth"]["committed"] = [0.0, 1105496.0 + repeatcheck.QUANTUM["committed"] + 1]
+        self.assertEqual(len(repeatcheck.judge(one, table)), 1, "more pages than the known blocks take")
+        one["growth"]["heaps"], one["growth"]["committed"] = [0.0, -1e6], [0.0, 1564672.0]
+        self.assertEqual(len(repeatcheck.judge(one, table)), 1, "blocks given back allow no page")
+        other = self.reading()
+        other["growth"]["committed"] = [0.0, 1564672.0]
+        self.assertEqual(len(repeatcheck.judge(other)), 1, "nothing known: the quantum alone")
+        other["again"] = {"growth": {each: [0.0, 0.0] for each in repeatcheck.QUANTUM}, "counts": {}}
+        other["again"]["growth"]["committed"] = [1500000.0, 1600000.0]
+        self.assertIn("and then by 1500000 and 1600000", repeatcheck.judge(other)[0])
+
     def test_what_windows_holds_for_a_while_has_a_most_of_its_own_and_only_in_its_own_numbers(self):
         self.assertEqual(repeatcheck.HELD, {"asked": {"heap": 1024, "heaps": 1024}})
         one = self.reading(action="asked", quiet=False, calls={"answered": 24.0})
