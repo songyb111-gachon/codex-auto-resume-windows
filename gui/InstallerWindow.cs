@@ -165,6 +165,14 @@ namespace CodexAutoResume
             this.speaker = speaker;
             this.runner = runner;
             this.given = given;
+            // v0.6.28's live check (2026-12-21): the setup program's window opened on an empty bar with the download still to
+            // come, over a window at about 30 %, as if the update had begun again. What is done before it opens shows done.
+            if (flow.FromStep != null)
+            {
+                at = reached = InstallerProgress.Before(flow.Mode, flow.FromStep, under);
+                step = flow.FromStep;
+                under.Add(step);
+            }
             baseFont = font ?? SystemFonts.MessageBoxFont;
             Text = "Codex Auto Resume";
             BackColor = Palette.Canvas;
