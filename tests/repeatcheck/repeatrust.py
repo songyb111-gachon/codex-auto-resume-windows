@@ -108,7 +108,9 @@ def main(argv=None) -> int:
     options = parser.parse_args(argv)
     named = options.plant or [name for name, plant in PLANTS.items()
                               if options.edition is None or (plant[0] is ADVANCED) == (options.edition == "advanced")]
-    wrong = check(named, options.target.resolve())
+    # Not resolved: a target folder reached through a junction (this PC's is on another drive) stays inside the tree, where
+    # the advanced edition finds its words from its program's path (car_adv::product::project_root).
+    wrong = check(named, options.target.absolute())
     print("\n\n".join(wrong) if wrong else "every past cause put back was found")
     return 1 if wrong else 0
 

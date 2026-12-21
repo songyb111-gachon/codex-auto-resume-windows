@@ -64,6 +64,9 @@ BOUNDED = {"Soft.wrapped": 4097, "Soft.measured": 4097, "WrapLabel.remembered": 
 # The most one refresh that says nothing new may hand out, by step: twice what it was measured at on 2026-12-20 for the reading of
 # the reply (2,216 bytes of it where nothing changed, 283,064 before that was mended), and a third over it for the whole.
 HANDED_OUT = {"reply parsed": 60000, "snapshot applied and laid out": 450000}
+# The advanced edition's snapshot carries its page's data too: 455,163 bytes a refresh measured for it on 2026-12-21 (the seat
+# fastfull's run of test_repeat_advanced), and a third over it, by the same rule.
+HANDED_OUT_ADVANCED = {**HANDED_OUT, "snapshot applied and laid out": 610000}
 
 
 def sources(advanced: bool) -> list[Path]:
@@ -205,7 +208,8 @@ def judge(found: dict) -> list[str]:
     wrong = []
     if found["action"] == "unchanged":
         wrong = ["%s handed out %d bytes a refresh (at most %d)" % (step, found["bytes a refresh"][step], most)
-                 for step, most in HANDED_OUT.items() if found.get("bytes a refresh", {}).get(step, 0) > most]
+                 for step, most in (HANDED_OUT_ADVANCED if found.get("edition") == "advanced" else HANDED_OUT).items()
+                 if found.get("bytes a refresh", {}).get(step, 0) > most]
     musts = {**ACTIONS, **EDITION}[found["action"]][2] + (("page advanced",) if found.get("edition") == "advanced" and found["action"] == "pages" else ())
     return wrong + repeatcheck.judge(found, KNOWN, musts, BOUNDED)
 

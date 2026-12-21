@@ -25,7 +25,10 @@ use car_platform::spawn::{Spawn, Stream, SystemStarter};
 static RECORDING: meter::Recording = meter::Recording;
 
 /// The actions, one after another: each name is the answer of a line of tests/data/repeat_coverage.json.
-const THREADS: [(&str, fn() -> Box<dyn FnMut()>); 5] = [
+/// What makes an action: its state, and the round it does again.
+type Made = fn() -> Box<dyn FnMut()>;
+
+const THREADS: [(&str, Made); 5] = [
     ("thread-api-request", api_request),
     ("thread-headless-run", headless_run),
     ("thread-fleet-access", fleet_access),
