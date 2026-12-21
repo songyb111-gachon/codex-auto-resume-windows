@@ -300,7 +300,119 @@ fn through_the_shell(ask: &Ask, abandoned: &AtomicBool) -> windows::core::Result
         CoUninitialize();
         done?;
     }
-    Ok(from_wide(&target))
+    let read = from_wide(&target);
+    if let Ask::Read { link, .. } = ask
+        && read.is_empty()
+    {
+        // The shell builds the path from the shortcut's item list, which it can only walk through the registry's shell
+        // folders; in a process whose registry is a private, empty one (car-core-stub's, `registry::NO_REAL_REGISTRY`)
+        // some Windows builds answer nothing. The path the file itself records is the one WScript.Shell read.
+        return Ok(recorded_target_of(Path::new(link)).unwrap_or_default());
+    }
+    Ok(read)
+}
+
+/// The most of a shortcut file read for its recorded path: a shortcut is a few kilobytes.
+const LINK_BYTES: u64 = 1 << 20;
+
+fn recorded_target_of(link: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(link)
+        .ok()?
+        .take(LINK_BYTES)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    recorded_target(&bytes)
+}
+
+/// The local path a shortcut file records for what it opens (MS-SHLLINK 2.1 and 2.3: the header, the item list skipped,
+/// then the LinkInfo's local base path and common path suffix, in UTF-16 where the file carries it and otherwise in the
+/// system's ANSI code page). None for bytes that are not a shortcut, a shortcut that records no local path (one to a
+/// network share or to no file), or one whose offsets point outside it.
+pub fn recorded_target(bytes: &[u8]) -> Option<String> {
+    const HEADER: usize = 0x4C;
+    const LINK_CLSID: [u8; 16] = [
+        0x01, 0x14, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x46,
+    ];
+    const HAS_ITEM_LIST: u32 = 0x1;
+    const HAS_LINK_INFO: u32 = 0x2;
+    const LOCAL_BASE_PATH: u32 = 0x1;
+    const UNICODE_HEADER: usize = 0x24;
+    let at = |from: &[u8], offset: usize| -> Option<u32> {
+        let four = from.get(offset..offset.checked_add(4)?)?;
+        Some(u32::from_le_bytes([four[0], four[1], four[2], four[3]]))
+    };
+    if at(bytes, 0)? as usize != HEADER || bytes.get(4..20)? != LINK_CLSID {
+        return None;
+    }
+    let flags = at(bytes, 0x14)?;
+    let mut info_start = HEADER;
+    if flags & HAS_ITEM_LIST != 0 {
+        let two = bytes.get(HEADER..HEADER + 2)?;
+        info_start = HEADER + 2 + usize::from(u16::from_le_bytes([two[0], two[1]]));
+    }
+    if flags & HAS_LINK_INFO == 0 {
+        return None;
+    }
+    let info_size = at(bytes, info_start)? as usize;
+    let info = bytes.get(info_start..info_start.checked_add(info_size)?)?;
+    let header = at(info, 4)? as usize;
+    if at(info, 8)? & LOCAL_BASE_PATH == 0 {
+        return None;
+    }
+    let (base, suffix) = if header >= UNICODE_HEADER {
+        (
+            utf16_at(info, at(info, 28)? as usize)?,
+            utf16_at(info, at(info, 32)? as usize)?,
+        )
+    } else {
+        (
+            ansi_at(info, at(info, 16)? as usize)?,
+            ansi_at(info, at(info, 24)? as usize)?,
+        )
+    };
+    let path = base + &suffix;
+    (!path.is_empty()).then_some(path)
+}
+
+/// The NUL-terminated UTF-16 text at `offset` of `info`.
+fn utf16_at(info: &[u8], offset: usize) -> Option<String> {
+    let mut units = Vec::new();
+    for pair in info.get(offset..)?.as_chunks::<2>().0 {
+        match u16::from_le_bytes(*pair) {
+            0 => return Some(String::from_utf16_lossy(&units)),
+            unit => units.push(unit),
+        }
+    }
+    None
+}
+
+/// The NUL-terminated text at `offset` of `info`, in the system's ANSI code page.
+fn ansi_at(info: &[u8], offset: usize) -> Option<String> {
+    use windows::Win32::Globalization::{
+        CP_ACP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar,
+    };
+    let rest = info.get(offset..)?;
+    let text = &rest[..rest.iter().position(|&byte| byte == 0)?];
+    if text.is_ascii() {
+        return Some(text.iter().map(|&byte| char::from(byte)).collect());
+    }
+    // SAFETY: both calls read `text`, a slice of ours, and the second writes at most `wide.len()` units into `wide`,
+    // which is ours and as long as the first call said the text needs.
+    let wide = unsafe {
+        let units = MultiByteToWideChar(CP_ACP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0), text, None);
+        let mut wide = vec![0u16; usize::try_from(units).ok().filter(|&n| n > 0)?];
+        let written = MultiByteToWideChar(
+            CP_ACP,
+            MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0),
+            text,
+            Some(&mut wide),
+        );
+        (written == units).then_some(wide)?
+    };
+    Some(String::from_utf16_lossy(&wide))
 }
 
 /// What a shortcut opens and how it is described: the arguments of `install` that travel together.
