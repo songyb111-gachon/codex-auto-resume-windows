@@ -164,7 +164,7 @@
       "size": "776x578"
     },
     "docs/images/readme-motion-ko.png": {
-      "bytes": 9511930,
+      "bytes": 9511607,
       "frames": 1908,
       "ms": 47597,
       "scenes": {
@@ -185,15 +185,15 @@
         "S2c": 1628156,
         "S5": 222518,
         "S6": 211777,
-        "S7": 248000,
+        "S7": 247677,
         "S8": 205696,
         "S9": 1270158
       },
-      "sha256": "e217d8e930286bc5673069a2ca19e03c71cc6d0c4ac61342035dd13a740b1c85",
+      "sha256": "90d9e5d706829a8308d00b7beef4e8358969dce74ed0f409a03a57e5d845e2af",
       "size": "1500x927"
     },
     "docs/images/readme-motion.png": {
-      "bytes": 9687811,
+      "bytes": 9687568,
       "frames": 1913,
       "ms": 47817,
       "scenes": {
@@ -214,11 +214,11 @@
         "S2c": 1661026,
         "S5": 241913,
         "S6": 235531,
-        "S7": 285051,
+        "S7": 284808,
         "S8": 227249,
         "S9": 1221474
       },
-      "sha256": "825ef0d6a4dedc722e4ea1eb0c61b07e16505a760e2ab413611446a0814ea81f",
+      "sha256": "885607c1417dcbedd69591a1e26c8f61950a168916a744dffa1d50b84839468b",
       "size": "1500x927"
     },
     "docs/images/tray-popup-motion-ko.png": {
