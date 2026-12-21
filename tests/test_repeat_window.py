@@ -14,16 +14,18 @@ import repeatwindow  # noqa: E402
 
 
 @unittest.skipUnless(sys.platform == "win32" and repeatcheck.test_host_shell.CSC.is_file(), "the in-box C# compiler is Windows'")
-class WindowTests(unittest.TestCase):
+class Built(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         repeatcheck.lowered()
         scratch = tempfile.TemporaryDirectory(prefix="car-repeat-", ignore_cleanup_errors=True)
         cls.addClassCleanup(scratch.cleanup)
         cls.folder = Path(scratch.name)
-        cls.exe = repeatwindow.build(cls.folder)
+        cls.exe = None if cls is PlantTests else repeatwindow.build(cls.folder)
         cls.task = repeatwindow.given(cls.folder)
 
+
+class WindowTests(Built):
     def kept_nothing(self, action):
         found = repeatwindow.run(self.exe, self.task, action)
         self.assertEqual([], repeatwindow.judge(found), repeatcheck.line(found))
@@ -70,6 +72,10 @@ class WindowTests(unittest.TestCase):
     def test_the_questions_and_the_dialogs_keep_nothing(self):
         self.kept_nothing("questions")
 
+    def test_what_shows_itself_keeps_nothing_on_a_desktop_nobody_sees(self):
+        """The tips, the menus, the lists, the confetti, the taskbar mark and the dialogs, shown (RepeatDesktop.cs)."""
+        self.kept_nothing("shown")
+
     def test_all_of_it_in_a_random_order_keeps_nothing(self):
         found = self.kept_nothing("mixed")
         print("\nCAR_REPEAT_SEED=%d replays this order" % found["seed"], file=sys.stderr)
@@ -80,6 +86,10 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(found["before"] + 2, found["during"], "the idle handler and the filter")
         self.assertEqual(found["before"], found["left"])
 
+
+class PlantTests(Built):
+    """Faults put into a scratch copy of the window's sources; each must be found by its own action."""
+
     def test_each_planted_leak_is_found_and_named(self):
         exe = repeatwindow.build(self.folder, plant=True)
         for action, (_name, _there, _then, path) in repeatwindow.PLANTS.items():
@@ -87,6 +97,18 @@ class WindowTests(unittest.TestCase):
                 times = repeatwindow.ACTIONS[action][0]
                 wrong = repeatwindow.judge(repeatwindow.run(exe, self.task, action, 6 if action == "unchanged" else times))
                 self.assertTrue([line for line in wrong if line.startswith(path)], wrong)
+
+    def test_each_past_cause_put_back_is_found_by_the_same_check(self):
+        exe = repeatwindow.build(self.folder, past=True)
+        for action in ("questions", "unchanged"):
+            with self.subTest(action):
+                wrong = repeatwindow.judge(repeatwindow.run(exe, self.task, action, 6 if action == "unchanged" else None))
+                print("\npast cause, %s: %s" % (action, wrong), file=sys.stderr)
+                self.assertTrue([line for line in wrong if line.startswith(repeatwindow.PAST[action][3])], wrong)
+        with self.subTest("closed"):
+            found = json.loads(repeatcheck.ended([str(exe), str(self.task), "closed", "1"], 600).stdout)
+            print("\npast cause, closed: %s" % found, file=sys.stderr)
+            self.assertGreater(found["left"], found["before"])
 
 
 if __name__ == "__main__":

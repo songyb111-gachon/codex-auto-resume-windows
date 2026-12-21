@@ -23,6 +23,9 @@ static NAMING: AtomicBool = AtomicBool::new(false);
 /// Which call is being written down.
 static CALL: AtomicUsize = AtomicUsize::new(0);
 static STACKS: Mutex<Option<Stacks>> = Mutex::new(None);
+/// One new block of this many is written down, whatever its size; 0 is every one of a wanted size ([`sampled`]).
+static SAMPLE: AtomicUsize = AtomicUsize::new(0);
+static MADE: AtomicUsize = AtomicUsize::new(0);
 
 /// A live block's address: its size, the call that made it and its stack.
 type Stacks = HashMap<usize, (usize, usize, Option<Backtrace>)>;
@@ -60,8 +63,14 @@ impl Recording {
         BLOCKS.fetch_add(1, Ordering::Relaxed);
         BYTES.fetch_add(size as i64, Ordering::Relaxed);
         if NAMING.load(Ordering::Relaxed) {
+            let sample = SAMPLE.load(Ordering::Relaxed);
+            if sample > 0 && !MADE.fetch_add(1, Ordering::Relaxed).is_multiple_of(sample) {
+                return;
+            }
             INSIDE.with(|inside| inside.set(true));
-            let (first, wanted) = {
+            let (first, wanted) = if sample > 0 {
+                (false, true)
+            } else {
                 let wanted = WANTED.lock().unwrap_or_else(PoisonError::into_inner);
                 (wanted.is_empty(), wanted.contains(&class(size)))
             };
@@ -358,6 +367,36 @@ pub fn name_keepers(calls: usize, bounded: &Bounded, act: &mut dyn FnMut()) -> K
     (named, grown, seldom)
 }
 
+/// From here one new block of `every` is written down with its stack, in whatever the process does, until [`sampled`].
+pub fn sample(every: usize) {
+    *stacks() = Some(HashMap::new());
+    SAMPLE.store(every, Ordering::SeqCst);
+    NAMING.store(true, Ordering::SeqCst);
+}
+
+/// The places whose blocks made since [`sample`] are still held, the most bytes first: what the sample stands for.
+pub fn sampled() -> Vec<(usize, usize, String)> {
+    NAMING.store(false, Ordering::SeqCst);
+    let every = SAMPLE.swap(0, Ordering::SeqCst);
+    let held = stacks().take().unwrap_or_default();
+    INSIDE.with(|inside| inside.set(true));
+    let mut groups: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    for (size, _, stack) in held.values() {
+        let place = groups
+            .entry(stack.as_ref().map(ours).unwrap_or_default())
+            .or_default();
+        *place = (place.0 + every, place.1 + size * every);
+    }
+    drop(held);
+    INSIDE.with(|inside| inside.set(false));
+    let mut named: Vec<_> = groups
+        .into_iter()
+        .map(|(frames, (count, bytes))| (count, bytes, frames))
+        .collect();
+    named.sort_by_key(|each| std::cmp::Reverse(each.1));
+    named
+}
+
 /// What [`name_keepers`] finds: the places that keep (blocks, bytes, frames), how many blocks and bytes the calls left
 /// in all, and the places held by too few calls to be named, said where nothing is named.
 pub type Keepers = (Vec<(usize, usize, String)>, (i64, i64), Vec<String>);
@@ -380,7 +419,7 @@ fn limit<'a>(bounded: &'a Bounded, frames: &str) -> Option<&'a (&'static str, &'
 
 /// [`read`] once the process holds still: a watcher's own tick, running beside the action, holds what it reads only
 /// until it ends. Two readings alike, or the last of three seconds.
-fn settled(cache: &dyn Fn() -> i64) -> Reading {
+pub fn settled(cache: &dyn Fn() -> i64) -> Reading {
     let mut last = read(cache());
     for _ in 0..150 {
         std::thread::sleep(std::time::Duration::from_millis(20));

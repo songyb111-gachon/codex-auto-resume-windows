@@ -17,11 +17,17 @@ using System.Windows.Forms;
 
 namespace CodexAutoResume
 {
-    internal static class RepeatSide
+    internal static partial class RepeatSide
     {
         internal static Dictionary<string, object> Read(string text) { return (Dictionary<string, object>)Json.Parse(text); }
         // System.Drawing's own objects: no count of them exists, and one left behind is ended by the collection.
         internal static long GdipObjects { get { return 0; } }
+
+        /// What shows itself is done on a desktop of its own (RepeatDesktop.cs).
+        internal static int? Elsewhere(string[] args)
+        {
+            return args[1] == "shown" && !RepeatDesktop.Here ? (int?)RepeatDesktop.Run(args) : null;
+        }
 
         internal static RepeatAction Make(string name)
         {
@@ -45,9 +51,16 @@ namespace CodexAutoResume
                 case "widgets": return new RepeatWidgets();
                 case "questions": return new RepeatQuestions();
                 case "mixed": return new RepeatWindowMixed();
+                case "shown": return new RepeatShown();
             }
+            RepeatAction edition = null;
+            EditionAction(name, ref edition);
+            if (edition != null) return edition;
             throw new ArgumentException("no action " + name);
         }
+
+        /// An action of the advanced edition's own (RepeatAdvanced.cs).
+        static partial void EditionAction(string name, ref RepeatAction action);
 
         /// What Windows Forms itself holds for this thread and process: the message filters, what waits for an idle turn, and
         /// what listens to the system's own events.
@@ -174,6 +187,8 @@ namespace CodexAutoResume
         internal bool Fail;
         internal System.Threading.ManualResetEvent Hold;
         internal int Asked;
+        /// Answers to anything but `dashboard`.
+        internal int Other;
         /// Set as each `dashboard` reply is handed back.
         internal readonly System.Threading.AutoResetEvent Answered = new System.Threading.AutoResetEvent(false);
         /// Bytes handed out reading the dashboard's reply's text and parsing it.
@@ -206,6 +221,7 @@ namespace CodexAutoResume
             lock (gate)
             {
                 if (dashboard) Asked++;
+                else Other++;
                 if (dashboard && Fail) throw new TimeoutException("the local service did not answer");
                 byte[] line;
                 if (dashboard && Next != null) line = Next;

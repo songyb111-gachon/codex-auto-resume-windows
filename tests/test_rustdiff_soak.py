@@ -650,7 +650,7 @@ class SamplerTests(unittest.TestCase):
         self.assertGreater(taken["handles"], 5)
         self.assertGreaterEqual(taken["threads"], 1)
         self.assertGreaterEqual(taken["cpu_seconds"], 0.0)
-        self.assertEqual(set(taken), {"private", "working_set", "handles", "threads", "cpu_seconds", "children"})
+        self.assertEqual(set(taken), {"private", "working_set", "handles", "threads", "cpu_seconds", "children", "gdi", "user"})
 
     def test_it_names_a_child_by_its_file_name_only(self):
         sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], creationflags=NO_WINDOW)

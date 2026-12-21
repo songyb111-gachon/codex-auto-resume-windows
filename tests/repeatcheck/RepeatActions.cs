@@ -17,6 +17,7 @@ namespace CodexAutoResume
     internal static class RepeatSide
     {
         internal static Dictionary<string, object> Read(string text) { return (Dictionary<string, object>)Json.ParseDocument(text); }
+        internal static int? Elsewhere(string[] args) { return null; }
         internal static long GdipObjects { get { return SurfaceGdip.GdipObjects; } }
         internal static IEnumerable<KeyValuePair<string, object>> Inside(object value) { yield break; }
         internal static IEnumerable<KeyValuePair<string, object>> Roots() { yield break; }

@@ -33,6 +33,10 @@ class AdvancedWindowTests(unittest.TestCase):
                 found = repeatwindow.run(self.exe, self.task, action, times)
                 self.assertEqual([], repeatwindow.judge(found), repeatcheck.line(found))
 
+    def test_every_wait_of_the_edition_s_cards_keeps_nothing(self):
+        found = repeatwindow.run(self.exe, self.task, "waits")
+        self.assertEqual([], repeatwindow.judge(found), repeatcheck.line(found))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -172,6 +172,19 @@ def growth(exe: Path, cwd: str) -> int:
     return int(done.stdout.strip().splitlines()[-1])
 
 
+def compared(host, default, runs: int = 3) -> tuple:
+    """(the most the host's heap kept, the most Windows' default heap kept, whether the host's is better), over `runs`
+    runs of each. The segment heap keeps the same each run (8.85 to 9.82 MB in 12 runs here, 2026-12-21); the default
+    heap mostly 17.5 to 17.9 MB, but now and then it gives more back (11.0, 10.86, 10.1 MB: one run in ten), which is how
+    CI run 50673997789 failed once. Its most over three runs is low only where all three were (one in a thousand), and
+    the heap the manifest asks for, lost, keeps as much as that most."""
+    hosts, defaults = [], []
+    for _ in range(runs):
+        hosts.append(host())
+        defaults.append(default())
+    return max(hosts), max(defaults), max(hosts) < max(defaults) * 0.7
+
+
 def without_heap_type(text: str) -> str:
     start = text.index("<heapType")
     return text[:start] + text[text.index("</heapType>", start) + len("</heapType>"):]
@@ -193,13 +206,35 @@ class HeapTests(unittest.TestCase):
             plain = folder / "plain.manifest"
             text = host_manifest.read_text(encoding="utf-8")
             plain.write_text(without_heap_type(text) if "<heapType" in text else text, encoding="utf-8")
-            host = growth(build_heap_harness(folder, host_manifest, "host"), scratch)
-            default = growth(build_heap_harness(folder, plain, "default"), scratch)
+            built, plainly = build_heap_harness(folder, host_manifest, "host"), build_heap_harness(folder, plain, "default")
+            host, default, better = compared(lambda: growth(built, scratch), lambda: growth(plainly, scratch))
             self.assertLessEqual(host, MOST_GROWTH,
                                  "%d events grew the host's private memory %d bytes (Windows' default heap: %d)"
                                  % (HEAP_EVENTS, host, default))
-            self.assertLess(host, default * 0.7,
-                            "the host's heap kept %d bytes, Windows' default heap %d: no better" % (host, default))
+            print("\nthe segment heap: %d against %d" % (host, default), file=sys.stderr)
+            self.assertTrue(better, "the host's heap kept %d bytes, Windows' default heap %d: no better" % (host, default))
+
+    def test_the_default_heap_put_back_is_found_however_often_it_is_measured(self):
+        """The fault the comparison is for, planted: the host's program built without the segment heap is no better."""
+        with tempfile.TemporaryDirectory(prefix="car-host-heap-") as scratch:
+            folder = Path(scratch)
+            plain = folder / "plain.manifest"
+            plain.write_text(without_heap_type((test_host_shell.GUI / "host.manifest").read_text(encoding="utf-8")), encoding="utf-8")
+            built, plainly = build_heap_harness(folder, plain, "host"), build_heap_harness(folder, plain, "default")
+            host, default, better = compared(lambda: growth(built, scratch), lambda: growth(plainly, scratch))
+            print("\nthe default heap put back: %d against %d" % (host, default), file=sys.stderr)
+            self.assertFalse(better)
+
+    def test_a_run_that_gave_more_back_is_not_what_decides(self):
+        def runs(*numbers):
+            left = list(numbers)
+            return lambda: left.pop(0)
+        # CI run 50673997789 attempt 1's pair, then two as the runs here measured.
+        self.assertEqual(compared(runs(8937472, 8945664, 9818112), runs(10858496, 17543168, 17620992)), (9818112, 17620992, True))
+        self.assertFalse(compared(runs(17543168, 11001856, 17616896), runs(17571840, 17473536, 11001856))[2],
+                         "the default heap as the host's, with one run that gave more back on each side")
+        self.assertFalse(compared(runs(11001856, 10117120, 17653760), runs(17555456, 17571840, 17891328))[2],
+                         "the default heap as the host's, low twice in three")
 
     def test_the_host_is_built_with_the_segment_heap(self):
         with tempfile.TemporaryDirectory(prefix="car-host-heap-") as scratch:

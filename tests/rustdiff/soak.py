@@ -68,6 +68,11 @@ v0.6.26's advanced package out of git - in a world of its own with the same scri
 run ends at its start, with no report, where the watcher did not load the advanced edition; the reference of a pair too.
 
     python -X utf8 tests/rustdiff/soak.py --edition advanced --engine rust --paired --hours 24 --report-dir <folder>
+
+`--short` (v0.6.28, the fast check's part F, tests/fastcheck.py): one whole day of the script in nineteen minutes, the
+light on and the probe's core under it, judged by itself (`short_memory`): no crash, every event answered, no second
+send, and what the process holds, has committed and has drawn no more at the run's end than after its warm-up, within what
+was measured (SHORT_RISE). The rule of the 24-hour run above is not used by it and is unchanged.
 """
 from __future__ import annotations
 
@@ -155,6 +160,13 @@ COMPACT = [(3, "app_cycle"), (10, "new_conversation"), (16, "unauthorized"), (24
 # The self-check must end ANSWER time after its last event: a run shorter than this takes the compact script.
 COMPACT_BELOW_SECONDS = 1200.0
 
+# --short: a day of 24 slots this long, and the time after its last event in which the last answers come.
+SHORT_SLOT_SECONDS = 35.0
+SHORT_SECONDS = 20.0 + 23 * SHORT_SLOT_SECONDS + ANSWER_SECONDS
+SHORT_SAMPLE_SECONDS = 10.0
+# The most the last third's median (bytes) or maximum (counts) may stand over the first third's after the warm-up.
+SHORT_RISE = {"committed": 2 << 20, "rust_live": 512 << 10, "managed": 512 << 10, "gdi": 2, "user": 2, "handles": 25, "threads": 8}
+
 RECOVERIES = {"usage_limit", "transient", "settings", "app_cycle"}
 SILENCES = {"new_conversation", "unauthorized", "bad_request", "other_error"}
 STYLES = ("minimal", "detailed", "standard")
@@ -183,11 +195,11 @@ class Event:
                 "detail": self.detail}
 
 
-def build_script(hours: float, slot_seconds: float = SLOT_SECONDS, drain: float = ANSWER_SECONDS) -> list:
+def build_script(hours: float, slot_seconds: float = SLOT_SECONDS, drain: float = ANSWER_SECONDS, short: bool = False) -> list:
     """The events of a run of `hours`: whole days of 24 slots, the last event early enough to be answered; or the compact
     script where the run is shorter than COMPACT_BELOW_SECONDS. Pure: the same arguments, the same script."""
     total = hours * 3600.0
-    if total < COMPACT_BELOW_SECONDS:
+    if total < COMPACT_BELOW_SECONDS and not short:
         return [Event(number, float(at), kind) for number, (at, kind) in enumerate(COMPACT)
                 if (worst_answer(kind, at) if kind in RECOVERIES else at + SILENCE_SECONDS) <= total]
     events, number, slot = [], 0, 0
@@ -342,6 +354,37 @@ def parity_verdict(memory: dict, reference) -> dict:
                why="; ".join(reasons) or "at parity: rose %.2f MiB, v0.6.26 %.2f MiB" % (
                    memory["rise"] / 1048576, reference["rise"] / 1048576))
     return out
+
+
+def short_memory(report: dict, lines: list, host: list, rise: dict = SHORT_RISE) -> dict:
+    """--short: what stands at the run's end against what stood after its warm-up (the first recovery answered): the
+    medians of the bytes and the maxima of the counts over the first and the last third of what is left. `lines`, `host`:
+    the probe's lines (`read_probe`), whose `t` counts from the watcher's first tick, seconds from the run's t = 0."""
+    begins = first_recovery_answered(report["events"]) or 0.0
+    ends = max([s["t"] for s in report["samples"]] or [0.0])
+    third = (ends - begins) / 3.0
+    numbers = {"committed": [(l["t"], sum(heap[1] for heap in l["heaps"])) for l in lines if l.get("heaps")],
+               "rust_live": [(l["t"], l["rust_live"]) for l in lines],
+               "managed": [(l["t"], l["managed_after"]) for l in host]}
+    for name in ("gdi", "user", "handles", "threads"):
+        numbers[name] = [(s["t"], s[name]) for s in report["samples"] if s.get(name) is not None]
+    found, reasons = {}, []
+    for name, read in numbers.items():
+        first = [value for t, value in read if begins <= t <= begins + third]
+        last = [value for t, value in read if ends - third <= t]
+        if len(first) < 3 or len(last) < 3:
+            reasons.append("%s: too few readings (%d, %d)" % (name, len(first), len(last)))
+            continue
+        of = median if name in ("committed", "rust_live", "managed") else max
+        a, b = of(first), of(last)
+        found[name] = [a, b]
+        if b - a > rise[name]:
+            reasons.append("%s rose from %d to %d (at most %d)" % (name, a, b, rise[name]))
+    frames = report["samples"][-1].get("gdi") if report["samples"] else None
+    if report.get("tray_light") and not frames:
+        reasons.append("the light drew nothing: the process holds no GDI object")
+    return {"rule": "--short: the last third against the first after %.0f s" % begins, "flat": not reasons, "judged": True,
+            "numbers": found, "why": "; ".join(reasons) or "no more at the end than after the warm-up"}
 
 
 def slope(samples: list, after: float):
@@ -509,7 +552,14 @@ def sample_process(pid: int) -> dict | None:
                     more = k.Process32NextW(snapshot, ctypes.byref(entry))
             finally:
                 k.CloseHandle(snapshot)
-        return {"private": int(counters.PrivateUsage), "working_set": int(counters.WorkingSetSize),
+        drawn = {}
+        asked = k.OpenProcess(0x0400, False, pid)            # QUERY_INFORMATION, which the drawing counts need
+        if asked:
+            user32 = ctypes.WinDLL("user32")
+            user32.GetGuiResources.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+            drawn = {"gdi": int(user32.GetGuiResources(asked, 0)), "user": int(user32.GetGuiResources(asked, 1))}
+            k.CloseHandle(asked)
+        return {**drawn, "private": int(counters.PrivateUsage), "working_set": int(counters.WorkingSetSize),
                 "handles": int(count.value), "threads": threads, "cpu_seconds": round(_seconds(kernel) + _seconds(user), 2),
                 "children": sorted(children)}
     finally:
@@ -613,16 +663,28 @@ def host_sources() -> list:
     return names
 
 
-def compile_host(folder: Path, probe: bool = False, tray_hidden: bool = False) -> Path:
+# --fault icons-kept: the light's icons are made and never given back, in the copy compiled for that run.
+KEPT_ICONS = ("gui/TrayIcon.cs", "            else SurfaceNative.DestroyIcon(handle);\n", "            else handle.ToInt64();\n")
+
+
+def compile_host(folder: Path, probe: bool = False, tray_hidden: bool = False, kept_icons: bool = False) -> Path:
     """CodexAutoResume.exe from gui/host.sources, as make_gui.ps1 and tests/test_host_shell.py compile it; with `probe`
     (--probe, seat soakmem) also /define:SOAK_PROBE, the host's managed-memory probe (HostMain.cs HostSoakProbe); with
     `tray_hidden` (--tray-light) /define:SOAK_TRAY_HIDDEN, the tray icon kept hidden by the shell (TrayIcon.cs KeepHidden)."""
     exe = folder / "CodexAutoResume.exe"
     defines = (["SOAK_PROBE"] if probe else []) + (["SOAK_TRAY_HIDDEN"] if tray_hidden else [])
+    sources = [ROOT / name for name in host_sources()]
+    if kept_icons:
+        name, there, then = KEPT_ICONS
+        text = (ROOT / name).read_text(encoding="utf-8")
+        if text.count(there) != 1:
+            raise RuntimeError("the fault's place is there %d times in %s" % (text.count(there), name))
+        (folder / "TrayIcon.cs").write_text(text.replace(there, then), encoding="utf-8")
+        sources = [folder / "TrayIcon.cs" if path == ROOT / name else path for path in sources]
     done = subprocess.run([str(CSC), "-nologo", "-target:winexe", "-platform:x64", "-optimize+", "-warnaserror"]
                           + (["-define:" + ";".join(defines)] if defines else []) + [
                            "-reference:System.dll", "-reference:System.Drawing.dll", "-out:" + str(exe),
-                           "-win32manifest:" + str(GUI / "host.manifest")] + [str(ROOT / name) for name in host_sources()],
+                           "-win32manifest:" + str(GUI / "host.manifest")] + [str(path) for path in sources],
                           capture_output=True, encoding="locale", errors="replace", creationflags=NO_WINDOW)
     if done.returncode != 0:
         raise RuntimeError("the host did not compile:\n" + done.stdout + done.stderr)
@@ -945,6 +1007,9 @@ class Codex:
             db.execute("INSERT INTO queued_items (id, thread_id, payload_json, queue_order) VALUES (?,?,?,?)",
                        (queued, thread, json.dumps(payload), order))
         self.requests.append((time.monotonic(), thread, length))
+        if self.fault == "sent-twice" and len(self.requests) == 3:
+            # --fault sent-twice: the second continuation is counted as if the engine had sent it again.
+            self.requests.append((time.monotonic(), thread, length))
         self.pending.append((time.time() + START_AFTER, thread, None))
 
     def advance(self) -> None:
@@ -1020,7 +1085,7 @@ class Soak:
     def __init__(self, options):
         self.options = options
         self.total = options.hours * 3600.0
-        self.events = build_script(options.hours, options.slot_seconds, options.drain)
+        self.events = build_script(options.hours, options.slot_seconds, options.drain, getattr(options, "short", False))
         self.samples = []
         self.crash = None
         self.log_lines = []
@@ -1062,7 +1127,8 @@ class Soak:
         self.world.probe = getattr(options, "probe_file", None)
         self.world.install_stand_ins(compile_world(tools, self.edition))
         if options.engine == "rust":
-            self.world.install_rust(compile_host(tools, probe=self.world.probe is not None, tray_hidden=self.world.tray_light))
+            self.world.install_rust(compile_host(tools, probe=self.world.probe is not None, tray_hidden=self.world.tray_light,
+                                                 kept_icons=options.fault == "icons-kept"))
         elif options.engine == "rust-console":
             self.world.install_console()
         if self.edition == "advanced" and options.engine != "python":
@@ -1444,8 +1510,9 @@ def text_report(report: dict) -> str:
     lines = ["soak: %s watcher, %s edition, %.2f h, %s" % (report["engine"], edition_of(report), report["hours"],
                                                            "PASSED" if verdict["passed"] else "FAILED"),
              "no crash: %s%s" % (verdict["no_crash"], "" if verdict["crash"] is None else " (%s)" % verdict["crash"]),
-             "memory at parity: %s (%s)" % ("not judged" if memory["flat"] is None else memory["flat"], memory["why"]),
+             "%s: %s (%s)" % ("memory" if "numbers" in memory else "memory at parity","not judged" if memory["flat"] is None else memory["flat"], memory["why"]),
              "  rule: %s" % memory["rule"]]
+    lines += ["  %s: %d -> %d (at most +%d)" % (name, a, b, SHORT_RISE[name]) for name, (a, b) in memory.get("numbers", {}).items()]
     if memory.get("shared_warmup_s") is not None:
         lines.append("  warm-up both runs share: their first recoveries answered at %s s and %s s; the reference window "
                      "opens at %.0f s" % (memory.get("first_recovery_answered_s"),
@@ -1530,10 +1597,20 @@ def main(argv=None) -> int:
                         help="judge the memory against this earlier --engine python report (the same hours and slot)")
     parser.add_argument("--report-name", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--stop-file", default=None, help=argparse.SUPPRESS)
-    parser.add_argument("--fault", choices=("crash", "queue-fails"), default=None,
+    parser.add_argument("--fault", choices=("crash", "queue-fails", "sent-twice", "icons-kept"), default=None,
                         help="prove the verdict catches a fault: crash (the watcher is killed at 40 s) or queue-fails (every "
-                             "continuation is refused by Codex's queue)")
+                             "continuation is refused by Codex's queue), sent-twice (one continuation is counted twice), "
+                             "icons-kept (the host never gives an icon back)")
+    parser.add_argument("--short", action="store_true",
+                        help="one day of the script in nineteen minutes, judged by itself (the fast check's part F): needs a core "
+                             "built with the feature soak-probe")
     options = parser.parse_args(argv)
+    if options.short:
+        if options.engine != "rust" or options.paired or options.reference_report:
+            parser.error("--short is the Rust watcher's alone")
+        options.hours, options.slot_seconds = SHORT_SECONDS / 3600.0, SHORT_SLOT_SECONDS
+        options.sample_seconds, options.drain = SHORT_SAMPLE_SECONDS, ANSWER_SECONDS
+        options.probe = options.tray_light = True
     if options.tray_light and options.engine == "python":
         parser.error("--tray-light is the Rust watcher's: a Python watcher would show its icon on this PC")
     advanced = options.edition == "advanced"
@@ -1587,7 +1664,13 @@ def main(argv=None) -> int:
         base = getattr(soak, "base", None)
         if base is not None and not options.keep:
             shutil.rmtree(base, ignore_errors=True)
-    if options.engine != "python":
+    if options.short:
+        memory = short_memory(report, read_probe(options.probe_file), read_probe(options.probe_file, host=True))
+        verdict = report["verdict"]
+        verdict["memory"] = memory
+        verdict["passed"] = bool(verdict["no_crash"] and verdict["stopped_by_event"] and memory["flat"] and edition_held(report)
+                                 and not verdict["answers"]["failed"] and not verdict["answers"]["duplicate_sends"])
+    elif options.engine != "python":
         reference_file = (Path(options.reference_report) if options.reference_report
                           else report_dir / (name + "-reference.json") if pair is not None else None)
         if pair is not None:

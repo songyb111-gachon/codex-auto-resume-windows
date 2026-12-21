@@ -124,7 +124,8 @@ fn answered(event: &Value) {
         "surfaces" => drop(post(r#"{"action": "tray_started"}"#)),
         "close" => drop(post(r#"{"action": "closed"}"#)),
         "notice" => {
-            let id = common::get(event, "id").clone();
+            // A notice's id is in its card, as the host reads it (gui/HostPump.cs).
+            let id = common::get(common::get(event, "notice"), "id").clone();
             let mut done = Map::new();
             done.insert("action".into(), Value::from("notice_complete"));
             done.insert("id".into(), id);
@@ -287,6 +288,9 @@ pub const COMMANDS: &[Command] = &[
 ];
 
 /// Commands that end what the others need: asked last, in this order.
+/// The advanced edition's commands that turn a capability off, and on again: after everything else.
+const TURNS_OFF: &[&str] = &["advanced-disarm", "advanced-arm", "advanced-disarm-all"];
+
 pub const LAST: &[Command] = &[
     command("cancel-all", &["{}"]),
     command("clear-history", &["{}"]),
@@ -542,6 +546,11 @@ pub fn all(edition: &str, more: &[Command], bounded: &Bounded, ready: &dyn Fn())
         });
     }
     let asked_of = |name: &str| format!("bridge-{name}");
+    // An edition's commands that turn its capabilities off come last, as LAST does: what is judged before runs with
+    // them on.
+    let (late, more): (Vec<&Command>, Vec<&Command>) = more
+        .iter()
+        .partition(|command| TURNS_OFF.contains(&command.name));
     let every: Vec<&Command> = COMMANDS.iter().chain(more).collect();
     for command in &every {
         let name = asked_of(command.name);
@@ -557,7 +566,7 @@ pub fn all(edition: &str, more: &[Command], bounded: &Bounded, ready: &dyn Fn())
         });
     }
     mixed(&mut run, &words, &every, &wake);
-    for command in LAST {
+    for command in LAST.iter().chain(late) {
         run.judge(&asked_of(command.name), &mut || {
             ask(&words, command);
         });
