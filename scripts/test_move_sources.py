@@ -1,8 +1,10 @@
 """Isolated tests for the migration's path-only proof and path rules."""
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from move_sources import (COMPAT, authenticated, digest, new_path, old_path,
-                          path_inventory, path_only, path_rewrite, rewrite_text)
+                          path_inventory, path_only, path_rewrite, rewrite_text, revision_path, format_workspaces)
 
 
 class MoveTests(unittest.TestCase):
@@ -12,6 +14,57 @@ class MoveTests(unittest.TestCase):
 
     def rewrite(self, text, path="fixture/test_a.py", compat="move"):
         return path_rewrite(text, path, compat, self.inventory)
+
+    def test_fixed_tag_archive_and_installer_comment_are_preserved(self):
+        old = '"advanced/src/codex_auto_resume_advanced"], capture_output=True'
+        inventory = self.inventory | {"advanced/src", "advanced/src/codex_auto_resume_advanced"}
+        self.assertEqual(path_rewrite(old, "tests/test_rust_install.py", "keep", inventory), old)
+        comment = '# (gui/Window.cs) old release contract\n'
+        self.assertEqual(path_rewrite(comment, "build/rust_install/install.ps1", "keep", inventory), comment)
+        self.assertEqual(path_rewrite(comment, "build/install/install.ps1", "keep", inventory),
+                         comment.replace('gui/', 'src/gui/'))
+
+    def test_revision_paths_depend_on_the_tree_and_preserve_missing_archive_error(self):
+        name = "advanced/src/codex_auto_resume_advanced"
+        with mock.patch("move_sources.subprocess.run") as run:
+            run.side_effect = lambda argv, **kw: mock.Mock(returncode=0 if argv[-1] in ("old:" + name, "new:src/" + name) else 1)
+            self.assertEqual(revision_path(Path('.'), "old", name), name)
+            self.assertEqual(revision_path(Path('.'), "new", name), "src/" + name)
+            self.assertEqual(revision_path(Path('.'), "missing", name, missing_ok=True), name)
+            with self.assertRaises(ValueError):
+                revision_path(Path('.'), "missing", name)
+
+    def test_inline_parent_path_and_artifact_download_root(self):
+        old = 'Path(__file__).resolve().parents[2] / "advanced" / "gui" / "Window.cs"'
+        self.assertEqual(self.rewrite(old, "advanced/fixture/test_example.py"),
+                         'Path(__file__).resolve().parents[3] / "src" / "advanced" / "gui" / "Window.cs"')
+        old = 'name: rust-release-build\n          path: .\n'
+        self.assertEqual(self.rewrite(old, ".github/workflows/rust.yml"), old.replace('path: .', 'path: src'))
+        self.assertEqual(self.rewrite(old.replace('rust-release-build', 'rustdiff-build'), ".github/workflows/rustdiff.yml"),
+                         old.replace('rust-release-build', 'rustdiff-build').replace('path: .', 'path: src'))
+        self.assertEqual(self.rewrite("if: matrix.workspace == 'rust'", ".github/workflows/rust.yml"),
+                         "if: matrix.workspace == 'src/rust'")
+        self.assertIn("hashFiles('src/rust/Cargo.toml') != '' && 'src' || '.'",
+                      self.rewrite(old, ".github/workflows/sync-ko.yml"))
+
+    def test_vocab_archive_selects_only_core_and_revision_advanced_tree(self):
+        source = ('    if kind == "advanced":\n        sys.path.insert(0, str(source / "advanced" / "src"))\n'
+                  '        result["advanced"] = collect(source / "advanced" / "src", ADVANCED, EXCLUDED)\n'
+                  '        trees = ("src", "advanced/src") if advanced else ("src",)\n')
+        moved = rewrite_text(source, "build/vocab_export.py", "keep", self.inventory | {"advanced/src"})
+        self.assertIn('trees = ("src/codex_auto_resume",)', moved)
+        self.assertIn('revision_path(repo, commit, "advanced/src", missing_ok=True)', moved)
+        self.assertIn('collect(advanced_source, ADVANCED,', moved)
+
+    def test_manifest_path_key_moves_without_reblessing_digest(self):
+        old = '{"gui/Window.cs": "' + 'a' * 64 + '"}'
+        self.assertEqual(self.rewrite(old, "assets/screenshots.json"), old.replace('gui/', 'src/gui/'))
+
+    def test_formatting_visits_both_relocated_workspaces(self):
+        with mock.patch("move_sources.subprocess.run") as run:
+            format_workspaces(Path('.'))
+        self.assertEqual([call.kwargs['cwd'].as_posix() for call in run.call_args_list], ['src/rust', 'src/advanced/rust'])
+        self.assertTrue(all(call.args[0] == ['cargo', 'fmt'] and call.kwargs['check'] for call in run.call_args_list))
 
     def test_paths(self):
         for path in self.inventory - {"."}:

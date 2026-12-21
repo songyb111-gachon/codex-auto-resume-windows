@@ -96,7 +96,7 @@ def digest(data):
 RELATIVE = re.compile(r"(?:\.\.(?:/|\\{1,2})|\.(?:/|\\{1,2}))+(?:[\w.@+*-]+(?:/|\\{1,2}))*[\w.@+*-]+")
 QUALIFIED = re.compile(r"(?<![\w./\\-])(?:advanced|gui|rust)"
                        r"(?:/(?:[\w.@+*-]+/)*[\w.@+*-]*|\\{1,2}(?:[\w.@+*-]+\\{1,2})*[\w.@+*-]+)")
-ROOT_JOIN = re.compile(r"(?P<base>\b(?:ROOT|REPO|REPOSITORY|root|repo|repository|checkout|tree)\s*/\s*)(?P<q>['\"])(?P<tree>advanced|gui|rust)(?P=q)")
+ROOT_JOIN = re.compile(r"(?P<base>(?:\b(?:ROOT|REPO|REPOSITORY|root|repo|repository|checkout|tree)|Path\(__file__\)\.resolve\(\)\.parents\[\d+\])\s*/\s*)(?P<q>['\"])(?P<tree>advanced|gui|rust)(?P=q)")
 ROOT_PS = re.compile(r"(?i)(Join-Path\s+(?:\$Root|\(Get-Location\)\.Path)\s+)(['\"])(advanced|gui|rust)\2")
 ROOT_PARENTS = re.compile(r"(Path\(__file__\)\.resolve\(\)\.parents\[)(\d+)(\])")
 BARE_SHELL = re.compile(r"(?P<pre>\bcd\s+|working-directory:\s*|workspace:\s*\[)(?P<tree>rust|advanced|gui)(?=[\s,\];)&]|$)")
@@ -113,6 +113,10 @@ HISTORICAL_LINE = re.compile(r'(?i)(?:\b(?:historical tag|installed layout|insta
 
 def path_rewrite(text, file, compat, inventory):
     """Rewrite repository paths, retaining original whitespace and line endings."""
+    # The installer is compared function-for-function against its released
+    # ancestor. Its moved-path mentions are comments, not runtime paths.
+    if file == "build/rust_install/install.ps1":
+        return text
     moved_file = new_path(file, compat)
     old_dir = posixpath.dirname(file)
     new_dir = posixpath.dirname(moved_file)
@@ -211,6 +215,27 @@ def path_rewrite(text, file, compat, inventory):
         text = text.replace('self.assertNotIn("advanced", builder.APP_TREES)', 'self.assertNotIn("src/advanced", builder.APP_TREES)')
     if file == "tests/test_privacy_bare_hosts.py":
         text = text.replace('"build/install", "gui",', '"build/install", "src/gui",')
+    if file in ("tests/test_rust_install.py", "advanced/tests/test_advanced_state_options.py"):
+        # These extract fixed pre-move releases. Keep the path in those trees.
+        text = text.replace('"src/advanced/src/codex_auto_resume_advanced"],',
+                            '"advanced/src/codex_auto_resume_advanced"],')
+        if file.endswith("test_advanced_state_options.py"):
+            text = text.replace('str(tree / "src" / "advanced" / "src")', 'str(tree / "advanced" / "src")')
+    if file == "advanced/tests/test_advanced_usagestop_legacy_hold.py":
+        text = text.replace('SOURCE = "src/advanced/src/', 'SOURCE = "advanced/src/')
+    if file in (".github/workflows/rust.yml", ".github/workflows/rustdiff.yml"):
+        # Artifact paths are relative to the least common ancestor of both
+        # uploaded workspaces, now src/. The download must restore that root.
+        text = re.sub(r'(name: (?:rust-release-build|rustdiff-build)\r?\n\s+path: )\.', r'\1src', text)
+        text = text.replace("matrix.workspace == 'rust'", "matrix.workspace == 'src/rust'")
+    if file == ".github/workflows/sync-ko.yml":
+        # A dispatch can still test an older main commit, whose artifact was
+        # produced relative to the repository root instead of src/.
+        text = re.sub(r'(name: rust-release-build\r?\n\s+path: )\.',
+                      r"\1${{ hashFiles('src/rust/Cargo.toml') != '' && 'src' || '.' }}", text)
+    if file in ("tests/test_rust_lanes.py", "tests/test_rust_diff_ci.py"):
+        text = text.replace('"path: .\\n"', '"path: src\\n"')
+        text = text.replace("matrix.workspace == 'rust'", "matrix.workspace == 'src/rust'")
     if file.endswith(".rs") and file != moved_file:
         for parent in PurePosixPath(file).parents:
             if str(parent / "Cargo.toml") in inventory:
@@ -238,7 +263,74 @@ def semantic_rewrite(text, file):
             raise ValueError(f"{file}: expected one migration anchor: {before!r}")
         text = text.replace(before, after)
 
-    if file == "build/make_release.py":
+    if file == "tests/rustdiff/advref.py":
+        replace('ROOT = Path(__file__).resolve().parents[2]',
+                'ROOT = Path(__file__).resolve().parents[2]\nsys.path.insert(0, str(ROOT / "scripts"))\nfrom move_sources import revision_path')
+        replace('"src/advanced/src/codex_auto_resume_advanced", ".codex-plugin/plugin.json"],',
+                'revision_path(ROOT, tag, "advanced/src/codex_auto_resume_advanced", missing_ok=True), ".codex-plugin/plugin.json"],')
+        replace('return root / "src", root / "src" / "advanced" / "src"',
+                'return root / "src", root / revision_path(ROOT, tag or reference.TAG, "advanced/src")')
+        # package(tag) takes the requested revision, so use its extracted paths.
+        text = re.sub(r'return package\(tag\) / (?:"src" / )?"advanced" / "src" / "codex_auto_resume_advanced" / "locales"',
+                      'return trees(tag)[1] / "codex_auto_resume_advanced" / "locales"', text)
+        replace('def environment(profile: Path, tag: str | None = None) -> dict:\n    root = package(tag)\n',
+                'def environment(profile: Path, tag: str | None = None) -> dict:\n')
+        replace('[str(root / "src"), str(root / "src" / "advanced" / "src")]), CODEX_AR_EDITION="advanced")',
+                '[str(source) for source in trees(tag)]), CODEX_AR_EDITION="advanced")')
+    elif file == "tests/rustdiff/advreport.py":
+        replace('    archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag or advref.reference.TAG,',
+                '    prefix = advref.revision_path(ROOT, tag or advref.reference.TAG, "advanced/tests", missing_ok=True)\n'
+                '    archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag or advref.reference.TAG,')
+        replace('"src/advanced/tests/reportfixtures.py", "src/advanced/tests/ghfake.py",',
+                'prefix + "/reportfixtures.py", prefix + "/ghfake.py",')
+        replace('"src/advanced/tests/advancedcase.py", "src/advanced/tests/golden/report"],',
+                'prefix + "/advancedcase.py", prefix + "/golden/report"],')
+        text = re.sub(r'(_TESTS\[tag or advref.reference.TAG\] = root / )(?:"src" / )?"advanced" / "tests"', r'\1prefix', text)
+    elif file == "tests/rustdiff/soak_advanced.py":
+        replace('ROOT = HERE.parents[1]', 'ROOT = HERE.parents[1]\nsys.path.insert(0, str(ROOT / "scripts"))\nfrom move_sources import revision_path')
+        replace('    archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag, "src/codex_auto_resume",',
+                '    prefix = revision_path(ROOT, tag, "advanced/src")\n'
+                '    archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag, "src/codex_auto_resume",')
+        replace('"src/advanced/src/" + PACKAGE,', 'prefix + "/" + PACKAGE,')
+        text = re.sub(r'out / (?:"src" / )?"advanced" / "src" / PACKAGE', 'out / prefix / PACKAGE', text)
+    elif file == "tests/rustdiff/diffs_edfix.py":
+        text = re.sub(r'advref.package\(tag\) / (?:"src" / )?"advanced" / "src" / "codex_auto_resume_advanced"',
+                      'advref.trees(tag)[1] / "codex_auto_resume_advanced"', text)
+    elif file == "tests/rustdiff/diffs_covadv.py":
+        replace('*SOURCES],', '*(covadv.advref.revision_path(covadv.ROOT, reference.TAG, name) for name in SOURCES)],')
+        replace('"src/advanced/src/codex_auto_resume_advanced")', '"advanced/src/codex_auto_resume_advanced")')
+        replace('self.assertEqual(advanced.parent.parent, root,',
+                'self.assertEqual(advanced, root / covadv.advref.revision_path(covadv.ROOT, reference.TAG, "advanced/src"),')
+    elif file == "tests/rustdiff/diffs_covinst.py":
+        replace('"%s:%s" % (reference.TAG, relative)',
+                '"%s:%s" % (reference.TAG, advref.revision_path(ROOT, reference.TAG, relative.removeprefix("src/") if relative.startswith("src/gui/") else relative))')
+    elif file == "advanced/tests/test_advanced_schema_v8.py":
+        replace('ROOT = Path(__file__).resolve().parents[3]',
+                'ROOT = Path(__file__).resolve().parents[3]\nsys.path.insert(0, str(ROOT / "scripts"))\nfrom move_sources import revision_path')
+        replace('"src/codex_auto_resume", "src/advanced/src/codex_auto_resume_advanced"],',
+                '"src/codex_auto_resume", revision_path(ROOT, ref, "advanced/src/codex_auto_resume_advanced", missing_ok=True)],')
+        text = re.sub(r'str\(tree / (?:"src" / )?"advanced" / "src"\)',
+                      'str(tree / revision_path(ROOT, ref, "advanced/src"))', text)
+    elif file == "tests/test_version_picker.py":
+        replace('name = "src/advanced/src/codex_auto_resume_advanced/state/schema.py"',
+                'name = "advanced/src/codex_auto_resume_advanced/state/schema.py"')
+        replace('        path = Path(tree) / name\n        if not path.is_file():',
+                '        path = Path(tree) / ("src/" + name if (Path(tree) / ("src/" + name)).is_file() else name)\n        if not path.is_file():')
+        replace('        shown = subprocess.run(["git", "-C", str(tree), "show", "%s:%s" % (ref, name)],',
+                '        sys.path.insert(0, str(ROOT / "scripts"))\n        from move_sources import revision_path\n'
+                '        name = revision_path(tree, ref, name, missing_ok=True)\n'
+                '        shown = subprocess.run(["git", "-C", str(tree), "show", "%s:%s" % (ref, name)],')
+    elif file == "build/vocab_export.py":
+        replace('    if kind == "advanced":\n        sys.path.insert(0, str(source / "advanced" / "src"))',
+                '    advanced_source = source / ("src/advanced/src" if (source / "src/advanced/src").is_dir() else "advanced/src")\n'
+                '    if kind == "advanced":\n        sys.path.insert(0, str(advanced_source))')
+        replace('collect(source / "advanced" / "src", ADVANCED,', 'collect(advanced_source, ADVANCED,')
+        replace('trees = ("src", "src/advanced/src") if advanced else ("src",)',
+                'trees = ("src/codex_auto_resume",)\n        if advanced:\n'
+                '            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))\n'
+                '            from move_sources import revision_path\n'
+                '            trees += (revision_path(repo, commit, "advanced/src", missing_ok=True),)')
+    elif file == "build/make_release.py":
         replace('APP_TREES = ("src",', 'APP_TREES = ("src/codex_auto_resume", "src/auto_resume.py",')
         replace('APP_FILES = ("LICENSE",', 'APP_FILES = ("src/auto_resume.py", "LICENSE",')
         replace('for tree in APP_TREES:\n        source = ROOT / tree',
@@ -247,6 +339,9 @@ def semantic_rewrite(text, file):
     elif file == "build/rust_release.py":
         replace('for name in make_release.APP_FILES:\n        source =',
                 'for name in make_release.APP_FILES:\n        if name == "src/auto_resume.py":\n            continue\n        source =')
+    elif file == "rust/tools/check_groundwork.py":
+        replace('where = path.relative_to(root.parent).as_posix()',
+                'where = "src/" + path.relative_to(root.parent).as_posix()')
     elif file == "tests/srcscan.py":
         replace('if name))', 'if name and not name.startswith(("src/advanced/", "src/rust/", "src/gui/"))))')
         replace('if "__pycache__" not in path.parts)', 'if "__pycache__" not in path.parts\n                  and path.relative_to(SRC).parts[0] not in ("advanced", "rust", "gui"))')
@@ -339,6 +434,19 @@ def semantic_rewrite(text, file):
             raise ValueError(f"{file}: expected both full archive commands")
         text = text.replace(before, 'archive "$ref" src/rust src/advanced .codex-plugin')
         replace('archive "$ref" rust .codex-plugin', 'archive "$ref" src/rust .codex-plugin')
+        replace('repo="$(git rev-parse --show-toplevel)"',
+                'repo="$(git rev-parse --show-toplevel)"\n'
+                'prefix=""\n'
+                'if git -C "$repo" cat-file -e "$ref:src/rust/Cargo.toml" 2>/dev/null; then\n'
+                '    prefix=src/\n'
+                'else\n'
+                '    git -C "$repo" cat-file -e "$ref:rust/Cargo.toml"\n'
+                'fi')
+        text = text.replace('archive "$ref" src/rust src/advanced', 'archive "$ref" "${prefix}rust" "${prefix}advanced"')
+        text = text.replace('archive "$ref" src/rust ', 'archive "$ref" "${prefix}rust" ')
+        for base in ('$work/with/', '$work/without/', '$work/twice/', '$third/', '$folder/'):
+            for tree in ('advanced', 'rust'):
+                text = text.replace(base + 'src/' + tree, base + '${prefix}' + tree)
     elif file == "rust/tools/legacy_lines.py":
         # This reader batches git grep across published Python tags and an
         # optional additional ref. Both pathspecs select files in each ref's
@@ -359,12 +467,15 @@ def path_inventory(files):
     return result
 
 
-def revision_path(root, revision, path):
+def revision_path(root, revision, path, *, missing_ok=False):
     """Resolve a source path in the revision being read, never by today's disk layout."""
     candidates = tuple(dict.fromkeys((path, new_path(path))))
     present = [candidate for candidate in candidates if subprocess.run(
         ["git", "-C", str(root), "cat-file", "-e", revision + ":" + candidate],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode == 0]
+    if not present and missing_ok:
+        # Let the caller's original git archive error/skip handling run.
+        return path
     if len(present) != 1:
         raise ValueError(f"{revision}:{path}: expected one source location, found {present}")
     return present[0]
@@ -656,6 +767,12 @@ def move(root, compat, dry_run):
         print("KEEP", COMPAT, "(sole tracked copy)")
 
 
+def format_workspaces(root):
+    for workspace in (root / "src" / "rust", root / "src" / "advanced" / "rust"):
+        print("FORMAT", workspace.relative_to(root).as_posix(), flush=True)
+        subprocess.run(["cargo", "fmt"], cwd=workspace, check=True, creationflags=NO_WINDOW)
+
+
 def rewrite(root, compat, dry_run, baseline):
     files = names(root)
     if any(not (root / "src" / tree).is_dir() for tree in TREES):
@@ -706,6 +823,11 @@ def rewrite(root, compat, dry_run, baseline):
     if not dry_run:
         for path, data in changes:
             path.write_bytes(data)
+        # Rustfmt operates on the relocated workspace, including longer
+        # include paths. The frozen judge covers Python test/data bytes only.
+        format_workspaces(root)
+    else:
+        print("FORMAT (dry run): cargo fmt in src/rust and src/advanced/rust")
     print("Rewrites:", dict(sorted(counts.items())), "total", sum(counts.values()))
     # Translation review hashes cover prose too. Surface the exact command
     # after the bilingual path patch is reviewed, without blessing stale prose.

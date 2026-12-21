@@ -1,5 +1,54 @@
 # Source folder migration rehearsal — v0.6.28 candidate
 
+## Trial CI 50897580064 follow-up
+
+The trial moved c161a6872 in d3246f983 and rewrote it in 2357b3f2f. The 31 failed jobs were inspected from the available saved logs under `build/cache/ci-50897580064/`. The fixes remain rules in the migration tool. The trial worktree was read only.
+
+- Rust fmt: the longer include and path attributes, and the source-tree detection's expressions, require rustfmt. The rewrite runs `cargo fmt` in each relocated workspace. Using `--all` also visits path dependencies and exceeded Windows' command line length in the long scratch checkout; ordinary workspace fmt succeeded. No frozen tag files are Rust workspace compilation units, so the byte-level frozen proof continues to judge its original scope.
+- Rust CI artifacts: the shared upload ancestor moved from the repository root to `src`. Both Rust workflows now download their respective build artifacts into `src`, including the main-view lanes. The ko sync selects its destination from the actual staged checkout (`hashFiles` on the workspace manifest), so an older main commit still receives the old artifact layout. The corresponding path assertions are rewritten, and the groundwork condition compares the new matrix workspace value. The log shows `test_hook_launcher.py` missing the built advanced executable in the core lanes; the corrected artifact layout needs CI confirmation. The locally run groundwork check passed (17 standard crates, 3 advanced crates).
+- Installer: `test_rust_install` opens the fixed v0.6.26 advanced package at the old tag path. The four additional function differences in the trial were comment-only source references in `build/rust_install/install.ps1`. Preserve that installed script's bytes exactly; the candidate already has precisely the six expected changed functions. The Python install script can still have its current source references migrated.
+- Historical readers: refguard/private-temp failures were caused by `advref` requesting the relocated path from old tags. Its archive and extracted package paths now follow the requested revision; the same applies to report fixtures, full reference trees, covariance checks, historical C# compiler inputs, older advanced schema readers, version-picker tagged schema and the vocabulary exporter. Fixed older-tag readers retain their original paths. `check_rebuild.sh` selects its workspace prefix from the ref's tree. Source consumers whose paths never moved keep their old rules. The audit inspected git archive/show/ls-tree/cat-file/grep uses and direct tagged path references throughout the tracked source tree. Two additional frozen tests (`advanced/tests/test_advanced_schema_v8.py`, `tests/test_version_picker.py`) need substantive approval for their dynamic revision lookup; they remain outside the path-only ledger.
+- Vocab exporter: the parent archives the core package and the requested revision's advanced source, avoiding the newly nested Rust, GUI and test trees. Its isolated child chooses the extracted advanced location. The advanced vocabularies were previously empty because the child still searched the old location. The inline parent-index GUI path of `test_advanced_page_arming` now receives the added source level; its window-driving class is left to CI.
+- Picture manifests: the screenshots manifest's `gui/app.manifest` input key becomes `src/gui/app.manifest`; its digest and all image digests remain unchanged. The advanced shots manifest has composite inputs keyed by shot/locale, not individual source path keys. In the trial, normalized text bytes differ for 15 of 44 standard compile-list C# inputs, 8 of 30 advanced compile-list inputs, and all three generator code files `build/advanced_shots.py`, `build/motion_window.py`, `build/make_screenshots.py`. The composite includes source path names as well as those bytes. Thus changing ordinary path text alone changes the composite digest even if a rendered picture looks the same. The four direct screenshot inputs with changed normalized bytes are `build/capture_window.ps1`, `build/motion_window.py`, `build/make_gui.ps1` and `build/make_screenshots.py`. The moved manifest file itself has equal bytes and retains its digest. All four manifests retain their image entries. The 16 stale-input failures require a picture pass by the maintainer, since moving keys cannot recover the old composite digest. Keep their recorded hashes and images; the maintainer's picture pass must decide the new input evidence. No picture was generated or captured.
+
+Scratch verification uses the local c161a6872 objects, the complete move/rewrite and printed Korean review command. The existing, already committed trial revision serves as scratch HEAD for archive readers that explicitly read HEAD; no new commit was created. The rewrite printed 1,010 changed tracked files before formatting and gate generation, then FORMAT src/rust and FORMAT src/advanced/rust. The final generated ledger preserves the prior amendments and authorizes only 435 reversible changes: 984 frozen files, 532 unchanged, 435 path-only, 10 substantive differences, six retired, one no verdict. The standalone proof reports zero path-judge problems and exits 1 for the substantive changes. The old v0.6.10 srcscan decision also remains outstanding.
+Local outcomes (Python 3.14.7): 17 migration tool tests pass. The revision probe extracted core, advanced package, report fixtures, installed-layout source and schema archive from both v0.6.26 and the relocated trial HEAD. The advanced vocabulary module passed all six tests; the additional installer shape, version-picker and small old/new vocab fixture checks passed all eight tests. The initial combined standard run ran 57 tests: the installer comparison failure was fixed and retested, the amendment gate rejected the ten unapproved files, and its history walk timed out at the existing 300-second limit under concurrent compilation, then passed alone in 235.855s after both compilations finished. All refguard/private-temp and Rust workflow artifact assertion cases in that run passed. Both `cargo fmt --check` and both `cargo clippy --offline --locked --workspace --all-targets -- -D warnings` returned zero. The build-only cargo test --offline --locked --workspace --no-run also returned zero in both workspaces (17m43s advanced, 18m02s standard); no compiled test executable was run. The detached rehearsal worktree was removed. Automatic approval review refused removal of this run's ci-* logs and temporary directories in the ignored scratch cache; the pre-existing scratch clone and those artifacts remain.
+### Additional substantive frozen changes requiring a decision
+
+The original eight approvals remain outstanding. The revision-aware changes below preserve historical archive and tagged-schema reads, and add two genuine code changes which cannot be listed under path-only.
+
+```diff
+diff --git a/src/advanced/tests/test_advanced_schema_v8.py b/src/advanced/tests/test_advanced_schema_v8.py
+index d7ec34e80..d1e626e7b 100644
+--- a/src/advanced/tests/test_advanced_schema_v8.py
++++ b/src/advanced/tests/test_advanced_schema_v8.py
+@@ -6 +6 @@ as it is, while v0.6.16's, which reads no mark, refuses it and writes nothing.
+-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
++    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
+@@ -33 +33,3 @@ from codex_auto_resume_advanced.vocabulary import (Actor, ArmingState, PromptRea
+-ROOT = Path(__file__).resolve().parents[2]
++ROOT = Path(__file__).resolve().parents[3]
++sys.path.insert(0, str(ROOT / "scripts"))
++from move_sources import revision_path
+@@ -393 +395 @@ class OlderReleaseTests(V8Case):
+-                                  "src/codex_auto_resume", "advanced/src/codex_auto_resume_advanced"],
++                                  "src/codex_auto_resume", revision_path(ROOT, ref, "advanced/src/codex_auto_resume_advanced", missing_ok=True)],
+@@ -406 +408 @@ class OlderReleaseTests(V8Case):
+-                              str(tree / "advanced" / "src")], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
++                              str(tree / revision_path(ROOT, ref, "advanced/src"))], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
+diff --git a/tests/test_version_picker.py b/tests/test_version_picker.py
+index 8d62f90ee..ae97c07fe 100644
+--- a/tests/test_version_picker.py
++++ b/tests/test_version_picker.py
+@@ -570 +570 @@ def advanced_schema_version(tree, ref=None):
+-        path = Path(tree) / name
++        path = Path(tree) / ("src/" + name if (Path(tree) / ("src/" + name)).is_file() else name)
+@@ -574,0 +575,3 @@ def advanced_schema_version(tree, ref=None):
++        sys.path.insert(0, str(ROOT / "scripts"))
++        from move_sources import revision_path
++        name = revision_path(tree, ref, name, missing_ok=True)
+```
+
 ## Current decision and procedure (2026-12-22)
 
 Candidate `2b5ac0b05` merges dev `9018a1481`. The maintainer has approved retaining the published compatibility file at `advanced/compat/codex_compat_advanced.json` and a machine-checked path-only amendment kind. The prior rehearsal below is historical; where it used two copies or left the amendment policy open, these instructions supersede it.
