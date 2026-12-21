@@ -88,6 +88,9 @@ namespace CodexAutoResume
         internal readonly Dictionary<string, object> Extra = new Dictionary<string, object>();
         protected Dictionary<string, object> Task;
 
+        /// The window also measures native growth between successive repetitions.
+        internal virtual bool SampleHeaps { get { return false; } }
+
         /// Steady work that changes nothing: it may hand out no memory either, not only keep none.
         internal virtual bool Quiet { get { return false; } }
 
@@ -105,6 +108,8 @@ namespace CodexAutoResume
         internal abstract void Once(int i);
         /// Before a reading: nothing left half way.
         internal virtual void Settle() { }
+        /// Before every reading, the first of a stretch too: what comes and goes with time in the state it has at every other.
+        internal virtual void Ready() { }
         protected virtual void End() { }
 
         protected void Log(string line) { Said.Add(line); }
@@ -192,24 +197,8 @@ namespace CodexAutoResume
             return summary;
         }
 
-        internal static RepeatReading Now()
+        private static void ReadHeaps(long[] v)
         {
-            for (int i = 0; i < 3; i++)
-            {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-            }
-            GdiFlush();
-            var found = new RepeatReading();
-            long[] v = found.Values;
-            v[0] = GC.GetTotalMemory(true);
-            IntPtr self = GetCurrentProcess();
-            v[1] = GetGuiResources(self, 0);
-            v[2] = GetGuiResources(self, 1);
-            uint handles;
-            if (!GetProcessHandleCount(self, out handles)) throw new InvalidOperationException("GetProcessHandleCount");
-            v[3] = handles;
-            v[4] = RepeatSide.GdipObjects;
             v[5] = (long)Summary(GetProcessHeap()).Allocated.ToUInt64();
             var heaps = new IntPtr[256];
             uint count = Math.Min(GetProcessHeaps(256, heaps), 256);
@@ -220,6 +209,33 @@ namespace CodexAutoResume
                 // What the heaps took of Windows for those blocks: held bytes may stand while this climbs, in pieces.
                 v[9] += (long)one.Committed.ToUInt64();
             }
+        }
+
+        internal static RepeatReading Now(bool heapsOnly = false)
+        {
+            // Between endpoints drain finalizers for native resources. Only the endpoints need the full managed census.
+            for (int i = 0; i < (heapsOnly ? 1 : 3); i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            GdiFlush();
+            var found = new RepeatReading();
+            long[] v = found.Values;
+            if (heapsOnly)
+            {
+                ReadHeaps(v);
+                return found;
+            }
+            v[0] = GC.GetTotalMemory(true);
+            IntPtr self = GetCurrentProcess();
+            v[1] = GetGuiResources(self, 0);
+            v[2] = GetGuiResources(self, 1);
+            uint handles;
+            if (!GetProcessHandleCount(self, out handles)) throw new InvalidOperationException("GetProcessHandleCount");
+            v[3] = handles;
+            v[4] = RepeatSide.GdipObjects;
+            ReadHeaps(v);
             v[7] = AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize;
             var counters = new MEMORY_COUNTERS();
             counters.Cb = (uint)Marshal.SizeOf(typeof(MEMORY_COUNTERS));
@@ -237,6 +253,8 @@ namespace CodexAutoResume
         // late step does not (repeatcheck.py `lasting`).
         private readonly RepeatReading[] before = new RepeatReading[5], after = new RepeatReading[5];
         private readonly RepeatGraph[] graphs = new RepeatGraph[5];
+        // One difference per repetition from 2N to 4N. Fixed storage outside the action and the walk.
+        private long[] heap, heaps;
         private bool again;
         private RepeatAction action;
         private double seconds;
@@ -244,6 +262,11 @@ namespace CodexAutoResume
         internal static RepeatMeasure Of(RepeatAction action, int times, Dictionary<string, object> task, bool more)
         {
             var found = new RepeatMeasure { action = action };
+            if (action.SampleHeaps)
+            {
+                found.heap = new long[2 * times];
+                found.heaps = new long[2 * times];
+            }
             var clock = System.Diagnostics.Stopwatch.StartNew();
             action.Start(task);
             try
@@ -252,14 +275,24 @@ namespace CodexAutoResume
                 int done = 0;
                 for (int i = 0; i < 3 || (more && i < 5 && (found.again = found.again || found.Rose())); i++)
                 {
+                    action.Ready();
                     found.before[i] = RepeatReading.Now();
-                    for (int upto = i < 3 ? times << i : times * 2 * i; done < upto; done++)
+                    int upto = i < 3 ? times << i : times * 2 * i;
+                    // Start afresh after each graph walk. Its allocations belong to no repetition.
+                    bool sample = found.heap != null && i == 2;
+                    RepeatReading last = found.before[i];
+                    for (; done < upto; done++)
                     {
                         action.Repeat(done);
                         action.Between();
+                        if (!sample && done + 1 < upto) continue;
+                        action.Settle();
+                        action.Ready();
+                        RepeatReading now = RepeatReading.Now(done + 1 < upto);
+                        if (sample) found.Difference(done - 2 * times, last, now);
+                        last = now;
                     }
-                    action.Settle();
-                    found.after[i] = RepeatReading.Now();
+                    found.after[i] = last;
                     found.graphs[i] = RepeatGraph.Walk(action);
                 }
             }
@@ -269,6 +302,12 @@ namespace CodexAutoResume
             }
             found.seconds = clock.Elapsed.TotalSeconds;
             return found;
+        }
+
+        private void Difference(int at, RepeatReading last, RepeatReading now)
+        {
+            heap[at] = now.Values[5] - last.Values[5];
+            heaps[at] = now.Values[6] - last.Values[6];
         }
 
         /// Whether anything rose from 2N to 4N past what CAR_REPEAT_AGAIN says it may (repeatcheck.py `asked_again`: the most of
@@ -352,6 +391,14 @@ namespace CodexAutoResume
                 { "unfollowed", new List<object>(graphs[2].Unfollowed) }, { "calls", calls },
                 { "said", new List<object>(action.Said) }, { "seconds", seconds },
             };
+            if (heap != null)
+            {
+                var process = new List<object>();
+                var all = new List<object>();
+                foreach (long value in heap) process.Add((double)value);
+                foreach (long value in heaps) all.Add((double)value);
+                told["native"] = new Dictionary<string, object> { { "heap", process }, { "heaps", all } };
+            }
             if (again) told["again"] = Again(rising);
             return told;
         }

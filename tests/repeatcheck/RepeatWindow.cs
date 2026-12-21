@@ -469,6 +469,8 @@ namespace CodexAutoResume
     /// The Dashboard open on canned replies.
     internal abstract class RepeatDashboard : RepeatAction
     {
+        internal override bool SampleHeaps { get { return true; } }
+
         protected readonly RepeatReplies Replies = new RepeatReplies();
         protected SettingsForm Form;
         private System.Threading.ThreadExceptionEventHandler caught;
@@ -478,12 +480,24 @@ namespace CodexAutoResume
             caught = (sender, e) => Log(e.Exception.ToString());
             Application.ThreadException += caught;
             began = Mirror.HeldNow = (double)task["now"];
-            // The thread pool's threads, all there before anything is counted, and each with the message queue Windows gives a
-            // thread at its first user32 call (BeginInvoke's post): one USER object and two kernel handles, once a thread.
-            // As many as it starts with and no more: one more, made when reads wait for each other, is no growth of the window's.
+            // As many threads as the pool starts with and no more: one more, made when reads wait for each other, is no growth
+            // of the window's.
             int threads, ports;
             System.Threading.ThreadPool.GetMinThreads(out threads, out ports);
             System.Threading.ThreadPool.SetMaxThreads(threads, ports);
+            base.Start(task);
+        }
+
+        /// The thread pool's threads, all there at every reading, and each with the message queue Windows gives a thread at its
+        /// first user32 call (BeginInvoke's post): one USER object, two kernel handles and some 8 KB of the native heap, once a
+        /// thread. The runtime ends a thread that had nothing to do for some seconds and makes another when there is work, so a
+        /// reading with fewer of them than the next one looked like growth: 150 KB between two readings on a PC with 22
+        /// processors, 28 KB in CI (run 50817931953; found on 2026-12-22 by the heap's blocks, counted one by one).
+        internal override void Ready()
+        {
+            // Those that are at work stay so (one waits for a reply); as many as are free are held at once, so all of them are there.
+            int threads, ports;
+            System.Threading.ThreadPool.GetAvailableThreads(out threads, out ports);
             using (var all = new System.Threading.CountdownEvent(threads))
             using (var go = new System.Threading.ManualResetEventSlim(false))
             using (var gone = new System.Threading.CountdownEvent(threads))
@@ -494,7 +508,6 @@ namespace CodexAutoResume
                 go.Set();
                 gone.Wait();
             }
-            base.Start(task);
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -820,6 +833,9 @@ namespace CodexAutoResume
     /// is what the window's own statics keep of a window that is gone.
     internal sealed class RepeatOpened : RepeatDashboard
     {
+        // Both native counters are known growth. Count kept windows only at the original stretch boundaries.
+        internal override bool SampleHeaps { get { return false; } }
+
         // The check's own records, static so that the walk, which follows the action's fields, does not count them.
         private static readonly List<WeakReference> gone = new List<WeakReference>();
         private static readonly List<object> kept = new List<object>();

@@ -197,6 +197,10 @@ namespace CodexAutoResume
     /// What shows itself, shown and gone: each one's own timer begun by its own code and waited for to its end.
     internal sealed class RepeatShown : RepeatTimed
     {
+        // Four steps are too few to tell this action's own movement from growth: Windows' heap climbs and falls by itself here
+        // (repeatcheck.py HELD). It is judged over the whole stretch, and by two more where that rose.
+        internal override bool SampleHeaps { get { return false; } }
+
         private SoftDialog ground;
         private SoftCombo combo;
         private Label label;
