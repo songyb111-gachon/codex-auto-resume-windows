@@ -524,7 +524,7 @@
       "commits": [
         "9975cbd2a",
         "b3797d0ca",
-        "d0da80e95"
+        "d0da80e95", "8eadd9640"
       ],
       "sha256": "8e6e0085527747e2134da99792892c032bfdfb1de6d17d1b9d8edeadc75b279b",
       "keeps": "the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4); pyword (maintainer 2026-12-05): the script check also reads build/rust_install/install.ps1, so the bar's '[ok] The program files are in place' milestone is a line an installer prints - every milestone still must be; nopsci (v0.6.28-beta.2): the Notes page's limit still returns \"running\", now read in the block the limit opens",
