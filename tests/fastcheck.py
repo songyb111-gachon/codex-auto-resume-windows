@@ -11,7 +11,7 @@ The parts, each with what it stands for in the 24-hour run:
     actions   everything the app does again and again, done N, 2N and 4N times: the engine's events, the whole watcher's ticks and
               commands, the tray, the Dashboard, what shows itself (on a desktop of its own), and the list of all that repeats
     days      eight simulated days of the watcher on its own heap: every event answered, no second send, no file left or
-              unbounded, no more held or committed on day 8 than on day 4; and two days with a fault of each kind, each found
+              unbounded, what stays held from day 4 to day 8, committed pages at rest every six hours, two days of planted faults
     real      the real host and core together for nineteen minutes, the light drawn: a day's events (rustdiff/soak.py --short)
 
 Nothing is shown, nothing of this PC's installation, Codex or registry is read or written: each part says how in its own file.
