@@ -23,6 +23,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace CodexAutoResume
 {
@@ -245,6 +246,18 @@ namespace CodexAutoResume
             if (end < 0 || (library >= 0 && library < end)) end = library;
             return end <= at ? null : said.Substring(at, end + 4 - at);
         }
+
+        /// The folder a release was unpacked in, named by the bootstrap's line as its setup program is started (SetupStart.Line,
+        /// whoever starts it): `<temp>\codex-auto-resume-<this run's 32 digits>\unpacked`. Null where `said` (trimmed) is no
+        /// such line. Only to know that program's own window by (InstallerWindow.Follow): nothing is started from it. Pure.
+        internal static string HandedFolder(string said)
+        {
+            Match found = Regex.Match(said ?? "", HandedLine, RegexOptions.CultureInvariant);
+            return found.Success ? found.Groups[1].Value : null;
+        }
+
+        private const string HandedLine =
+            "\\Asetup: start ([A-Za-z]:\\\\.+\\\\codex-auto-resume-[0-9a-f]{32}\\\\unpacked)\\\\[^:]+\\.exe -Handover ";
 
         /// Why `program`, one of ours, did not start: Windows' own error `code`, or 0 where there was none. The sentence
         /// install.ps1 says (Get-StartRefusal), said by a program that starts one itself - the one-file Setup
