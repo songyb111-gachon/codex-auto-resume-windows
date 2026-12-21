@@ -241,13 +241,17 @@ def rust_actions() -> set:
     if len(events) < 15 or len(commands) < 40 or len(watcher) < 5:
         raise ScanError("%d events, %d commands and %d watcher actions read: the Rust checks changed shape"
                         % (len(events), len(commands), len(watcher)))
-    return set(events) | {"bridge-" + name for name in commands} | (set(watcher) - set(commands))
+    # The simulated days (repeat/days.rs) run the watcher's own loops - its notices' thread among them - for days on end.
+    days = {"days"} if "toasts.call(" in (shared / "days.rs").read_text(encoding="utf-8") else set()
+    # The advanced edition's own threads, each started and ended (advanced/.../tests/repeat_threads.rs).
+    threads = set(re.findall(r'"(thread-[a-z-]+)"', (ROOT / "advanced/rust/crates/car-adv/tests/repeat_threads.rs").read_text(encoding="utf-8")))
+    return set(events) | {"bridge-" + name for name in commands} | (set(watcher) - set(commands)) | days | threads
 
 
 def actions() -> set:
     import repeatcheck
     import repeatwindow
-    return set(repeatcheck.ACTIONS) | set(repeatwindow.ACTIONS) | rust_actions()
+    return set(repeatcheck.ACTIONS) | set(repeatwindow.ACTIONS) | set(repeatwindow.EDITION) | rust_actions()
 
 
 def problems(code: list[str], answers: dict, known: set) -> list[str]:

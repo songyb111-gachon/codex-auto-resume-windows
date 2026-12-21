@@ -1,5 +1,76 @@
 # Changelog
 
+## v0.6.28 — Setup and updates that start our programs without PowerShell, an installer that says when a security program stopped it, a steadier Dashboard, and a watcher that pairs the right Codex engine
+
+> **A clearer way in, and a steadier Dashboard.** Setup and updates start our programs without PowerShell and say when a security program stopped one, and the watcher pairs the right Codex engine.
+
+**Kind:** Feature changes · Bug fixes · Performance · Under the hood
+
+[The commits in this release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.27...v0.6.28)
+
+**From v0.6.27 and v0.6.26, an ordinary update.** It is the latest release, for both editions, so *Check for updates* offers it in the
+edition you have, and an installation of either v0.6.28 pre-release is offered it the same way. The update keeps your settings, history,
+armed choices and waiting recoveries, and the watcher starts again on its own. The update you start from an older Dashboard still runs
+the way that Dashboard knows; the road without PowerShell is taken from this version's Dashboard on. It follows two pre-releases,
+v0.6.28-beta and v0.6.28-beta.2, and this entry tells everything they carried. Like v0.6.27, it is not signed. Both editions change in
+the first group; the second is the advanced edition's alone.
+
+**Going back.** Nothing that v0.6.27 reads changes shape; *Install another version...* takes you back with everything kept. An
+earlier version does not know the new `logs\numbers.log`, so uninstalling from there leaves that file where it is.
+
+### Both editions
+
+- **Setup and updates start our programs without PowerShell.** Before, a PowerShell script started the new version's programs
+  out of a temporary folder, which security programs often stop. Now the setup program itself checks that the new version's core
+  runs and claims its folder before the installer script starts, and an update you start in the Dashboard has the Dashboard start
+  the new version's setup program. Where the Dashboard stops waiting for a long update, the setup program still finishes it. An
+  older Dashboard, the skill and a person running the setup by hand take the road they took before. This may or may not change what a
+  given security program does; it removes the step that looked most like it.
+  ([#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80))
+- **Shortcuts are made without PowerShell.** The Start menu and Desktop shortcuts are made and read through Windows' own shortcut
+  interface, with the same target, icon and name as before. A shortcut that is not ours is left alone.
+- **An update shows one window.** While an update or *Install another version...* ran, the Dashboard's window and the new version's
+  setup window stood side by side to the end. The Dashboard's now goes away once the setup window is on the screen, and comes back only
+  if something went wrong. It is the version you update from that does this, so the update to v0.6.28 itself still shows both. The setup
+  window also takes the size of the one it replaces and begins where the download left off: it was narrower, and opened on an empty bar
+  with every step still to come, as if the update had begun again.
+- **An incomplete watcher is refused before anything changes.** A release archive or an installation that lacks one of the
+  watcher's programs or libraries is refused, and the setup window, the installer and the Dashboard name the missing file in the same
+  words. (by [@qiuyu07215](https://github.com/qiuyu07215), [#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81))
+- **The watcher pairs the Codex engine that holds your conversations.** Newer Codex desktop builds run two engines at once, and the
+  watcher could pair the one that does not serve the conversation, so a recovery waited. It now pairs the engine that holds the Codex
+  home's databases, and pairs a lone engine nobody is seen holding them as v0.6.26 did. (by
+  [@qiuyu07215](https://github.com/qiuyu07215), [#81](https://github.com/songyb111-gachon/codex-auto-resume-windows/pull/81))
+- **The installer says when a security program stopped or removed one of our programs.** An antivirus can take an unsigned
+  program away in the moment the installer starts it. The installer then printed PowerShell's raw error and ended on a reason
+  that was not the real one. It now names the file, says whether anything was changed, leaves the installed version running or puts it back where
+  it can, and says where to read more; the setup window's last page says it too, in every language. It says "may have" where
+  Windows does not say what happened. (reported by [@cervinho](https://github.com/cervinho),
+  [#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80))
+- **Every release is scanned with Windows Defender before it is published.** Both archives, unpacked too, and both setup programs
+  are scanned, and nothing is published unless the scan finds no threats. That is one scanner on one day, not a promise about any other.
+- **Diagnostics shows the watcher's current memory.** v0.6.27 announced *Current memory* beside *Peak memory*, but the row never
+  appeared.
+- **The open Dashboard keeps its helper when the PC stands still for a while.** The Dashboard asks a small process of its own for
+  what it shows. When an answer took longer than 30 seconds it ended that process and started another, four times in one night on one PC.
+  It now waits for the late answer, replaces the process only when it has ended, answers nonsense or has said nothing for five
+  minutes, and writes why to the error log, which *Export diagnostics* carries.
+- **Something you choose in the Dashboard is never sent twice.** Where the process ended before it answered, the Dashboard asked
+  for the same action again by another way; it now says that it got no answer instead.
+- **The Dashboard does less when nothing has changed.** A refresh with the same answer as before hands out 628 KB of memory where it
+  took 1,372 KB. On a PC with few processors, reading several things at once no longer waits for seconds: seven at once on
+  four processors took 5 to 20 seconds, and now well under a tenth of a second.
+- **What is closed is let go.** A closed Log window, a closed Dashboard, a notification card that could not be shown and a window a
+  screen reader had asked about no longer stay in memory.
+- **The watcher notes its own numbers.** Every ten minutes it adds one line to `logs\numbers.log`: its memory, handles and threads,
+  and how often each kind of its work ran. There is never a conversation, a title, a path or an account in it, nothing sends it, and it
+  never takes more than 2 MB. It is there so that a watcher that grows over days can be seen afterwards.
+
+### Advanced edition
+
+- **Start the 5-hour window early no longer gives up after a PC that was off or asleep.** When its first reading of the usage
+  failed, while Windows was still starting, it let that reset go. It now looks again for half an hour. A window is still never started twice.
+
 ## v0.6.28-beta.2 — Setup and updates that start our programs without PowerShell, and a watcher that pairs the right Codex engine
 
 > **No PowerShell between you and the new version.** The setup program checks the new version's core itself, the Dashboard starts the new version's setup program itself, and the shortcuts are made without PowerShell.

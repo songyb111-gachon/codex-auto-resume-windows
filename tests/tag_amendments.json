@@ -622,9 +622,9 @@
         "fe34802b4",
         "12a0bed14",
         "25ee706fd",
-        "72d71a8f8", "a69a491bf", "7be4ebd50", "731046ea4"],
-      "sha256": "7efdc23389abf07920f5dfa49d80fff9233603d7f364debd7839c899189ae3ff",
-      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9, v0.6.27 and v0.6.28-beta join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact"
+        "72d71a8f8", "a69a491bf", "7be4ebd50", "731046ea4", "6376882ba"],
+      "sha256": "ef303b333ff6fc1faca23ba36b80256c8c69869707bfdb6cf6b0ffa68240b021",
+      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9, v0.6.27, v0.6.28-beta and v0.6.28-beta.2 join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact"
     },
     "tests/test_remote_debug_off.py": {
       "class": "W-d",
@@ -854,10 +854,10 @@
         "93a38d8d4",
         "68f499ad4",
         "3deb42a69",
-        "9fb3be16b", "855b1eaf1"
+        "9fb3be16b", "855b1eaf1", "e489a7677"
       ],
-      "sha256": "6a6a920190ae4767821d4fe843866ff6c23bdbbe549e2d3dd50277a4273c8eaf",
-      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding; a skipped subtest or setUpClass held only by its whole test or class passing, a ledger holder only once reviewed, and tests/held_ledger.json naming what each skip names); from the switch (B) the parts, seconds, names and main-tree checks read test.yml's rest (both trees, the main half stripped as a promotion does), a dev run is at most 40 jobs with rust.yml's, and the Korean sync's splitter runs the Rust lane first; and (commit C, 2026-12-07) the refresh's part counts are read past the share argument; and (onewindowpython, kept from dev) the matrix reader evaluates a job's PARTS expression per edition and Python as GitHub expands it, while test.yml's 3.13/3.14/3.15 matrix it read went with the switch (seat gate2int); and (seat held2, gate 2, 2026-12-13) HeldTests add a python-lanes.yml outcomes rule (outcomes-<edition>-<part>: the old lanes on dev's tree, the report naming the trees a run proves) and its artifact names to the every-artifact-has-a-rule check - an addition only, every assertion kept; and (2026-12-16, v0.6.27-beta.9) the deal's long file weighs ten times the number of files, not 1000 s, which 1,002 files outgrew - every assertion kept",
+      "sha256": "65463d2e7837c2cb5f7bbea937a82431b7b2c28a405b452bf5e3f3a088dc1ea1",
+      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding; a skipped subtest or setUpClass held only by its whole test or class passing, a ledger holder only once reviewed, and tests/held_ledger.json naming what each skip names); from the switch (B) the parts, seconds, names and main-tree checks read test.yml's rest (both trees, the main half stripped as a promotion does), a dev run is at most 40 jobs with rust.yml's, and the Korean sync's splitter runs the Rust lane first; and (commit C, 2026-12-07) the refresh's part counts are read past the share argument; and (onewindowpython, kept from dev) the matrix reader evaluates a job's PARTS expression per edition and Python as GitHub expands it, while test.yml's 3.13/3.14/3.15 matrix it read went with the switch (seat gate2int); and (seat held2, gate 2, 2026-12-13) HeldTests add a python-lanes.yml outcomes rule (outcomes-<edition>-<part>: the old lanes on dev's tree, the report naming the trees a run proves) and its artifact names to the every-artifact-has-a-rule check - an addition only, every assertion kept; and (2026-12-16, v0.6.27-beta.9) the deal's long file weighs ten times the number of files, not 1000 s, which 1,002 files outgrew - every assertion kept; and (fastfix, 2026-12-21) count named parts as well as numeric parts, and include the fast check in the same 40-job limit",
       "also": [
         "maintainerword"
       ]

@@ -17,11 +17,17 @@ using System.Windows.Forms;
 
 namespace CodexAutoResume
 {
-    internal static class RepeatSide
+    internal static partial class RepeatSide
     {
         internal static Dictionary<string, object> Read(string text) { return (Dictionary<string, object>)Json.Parse(text); }
         // System.Drawing's own objects: no count of them exists, and one left behind is ended by the collection.
         internal static long GdipObjects { get { return 0; } }
+
+        /// What shows itself is done on a desktop of its own (RepeatDesktop.cs).
+        internal static int? Elsewhere(string[] args)
+        {
+            return args[1] == "shown" && !RepeatDesktop.Here ? (int?)RepeatDesktop.Run(args) : null;
+        }
 
         internal static RepeatAction Make(string name)
         {
@@ -45,9 +51,16 @@ namespace CodexAutoResume
                 case "widgets": return new RepeatWidgets();
                 case "questions": return new RepeatQuestions();
                 case "mixed": return new RepeatWindowMixed();
+                case "shown": return new RepeatShown();
             }
+            RepeatAction edition = null;
+            EditionAction(name, ref edition);
+            if (edition != null) return edition;
             throw new ArgumentException("no action " + name);
         }
+
+        /// An action of the advanced edition's own (RepeatAdvanced.cs).
+        static partial void EditionAction(string name, ref RepeatAction action);
 
         /// What Windows Forms itself holds for this thread and process: the message filters, what waits for an idle turn, and
         /// what listens to the system's own events.
@@ -174,6 +187,8 @@ namespace CodexAutoResume
         internal bool Fail;
         internal System.Threading.ManualResetEvent Hold;
         internal int Asked;
+        /// Answers to anything but `dashboard`.
+        internal int Other;
         /// Set as each `dashboard` reply is handed back.
         internal readonly System.Threading.AutoResetEvent Answered = new System.Threading.AutoResetEvent(false);
         /// Bytes handed out reading the dashboard's reply's text and parsing it.
@@ -206,6 +221,7 @@ namespace CodexAutoResume
             lock (gate)
             {
                 if (dashboard) Asked++;
+                else Other++;
                 if (dashboard && Fail) throw new TimeoutException("the local service did not answer");
                 byte[] line;
                 if (dashboard && Next != null) line = Next;
@@ -453,6 +469,8 @@ namespace CodexAutoResume
     /// The Dashboard open on canned replies.
     internal abstract class RepeatDashboard : RepeatAction
     {
+        internal override bool SampleHeaps { get { return true; } }
+
         protected readonly RepeatReplies Replies = new RepeatReplies();
         protected SettingsForm Form;
         private System.Threading.ThreadExceptionEventHandler caught;
@@ -462,12 +480,24 @@ namespace CodexAutoResume
             caught = (sender, e) => Log(e.Exception.ToString());
             Application.ThreadException += caught;
             began = Mirror.HeldNow = (double)task["now"];
-            // The thread pool's threads, all there before anything is counted, and each with the message queue Windows gives a
-            // thread at its first user32 call (BeginInvoke's post): one USER object and two kernel handles, once a thread.
-            // As many as it starts with and no more: one more, made when reads wait for each other, is no growth of the window's.
+            // As many threads as the pool starts with and no more: one more, made when reads wait for each other, is no growth
+            // of the window's.
             int threads, ports;
             System.Threading.ThreadPool.GetMinThreads(out threads, out ports);
             System.Threading.ThreadPool.SetMaxThreads(threads, ports);
+            base.Start(task);
+        }
+
+        /// The thread pool's threads, all there at every reading, and each with the message queue Windows gives a thread at its
+        /// first user32 call (BeginInvoke's post): one USER object, two kernel handles and some 8 KB of the native heap, once a
+        /// thread. The runtime ends a thread that had nothing to do for some seconds and makes another when there is work, so a
+        /// reading with fewer of them than the next one looked like growth: 150 KB between two readings on a PC with 22
+        /// processors, 28 KB in CI (run 50817931953; found on 2026-12-22 by the heap's blocks, counted one by one).
+        internal override void Ready()
+        {
+            // Those that are at work stay so (one waits for a reply); as many as are free are held at once, so all of them are there.
+            int threads, ports;
+            System.Threading.ThreadPool.GetAvailableThreads(out threads, out ports);
             using (var all = new System.Threading.CountdownEvent(threads))
             using (var go = new System.Threading.ManualResetEventSlim(false))
             using (var gone = new System.Threading.CountdownEvent(threads))
@@ -478,7 +508,6 @@ namespace CodexAutoResume
                 go.Set();
                 gone.Wait();
             }
-            base.Start(task);
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -804,6 +833,9 @@ namespace CodexAutoResume
     /// is what the window's own statics keep of a window that is gone.
     internal sealed class RepeatOpened : RepeatDashboard
     {
+        // Both native counters are known growth. Count kept windows only at the original stretch boundaries.
+        internal override bool SampleHeaps { get { return false; } }
+
         // The check's own records, static so that the walk, which follows the action's fields, does not count them.
         private static readonly List<WeakReference> gone = new List<WeakReference>();
         private static readonly List<object> kept = new List<object>();

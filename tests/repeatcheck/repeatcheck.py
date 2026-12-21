@@ -9,6 +9,8 @@ host's own sources (gui/host.sources) compiled with an entry of their own (Repea
   never judged: it moves by whole segments;
 * every collection, array, chain or event whose count rose from 2N to 4N, by its path, found by walking the object graph
   (RepeatGraph): nobody lists what may grow. A walk cut short by its limits is a failure, never a pass;
+* where either of those rose, two stretches more of 2N each in the same process: what grows goes on, and a step Windows or the
+  runtime makes once, late, does not (`lasting`; CI run 50660388882 met one, 11,104 bytes over 6 repetitions);
 * that the action did its work: nothing in the surfaces' log (they log their own errors and go on), the calls it must make made;
 * for an action that changes nothing (`look`), the bytes handed out too: garbage nobody keeps, made four times a second, is
   what the host's private memory climbed with between two rare collections (tests/test_host_memory.py). What is held
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -73,17 +76,31 @@ KNOWN = {}
 # by 230 KB in 65 rounds with no fall before its end. It does so whether or not the object is disconnected, and as much for five
 # questions as for one; our object alone, handed to nobody, stays within 75 KB, and the managed memory never moved. So it is
 # Windows' side of the handing over. 96 popups moved 33 KB, the steepest 96 of the long runs about 51 KB.
-HELD = {"asked": {"heap": 1024, "heaps": 1024}}
-JUDGED = ("managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps")
+# `shown` (measured 2026-12-21: every busy block of the process heap counted by size, each part of it alone for 160 to 240
+# rounds). One size alone rose to the end, 4,172 bytes, by one in 5 to 10 rounds and ever slower: combase.dll's records of its
+# talk with Windows' own COM service (RpcSs), held by one table that never grew. Without them the dialogs ended within 6 blocks
+# of where they stood at round 110, the settings' actions lower, and the tips, menus and lists went up and down between 3,741
+# and 3,775 KB. On the way there the heap climbs and falls by itself: 4 rounds moved it by up to 37 KB where they are judged and by
+# up to 88 KB after, and once, on a busy PC, by 101 KB and then by 39 and -1. At N=2 this lets 64 KB pass, and a rise past it is
+# measured twice more before it counts; managed memory, GDI, USER, handles and collections are judged to the one.
+HELD = {"asked": {"heap": 1024, "heaps": 1024}, "shown": {"heap": 15 << 10, "heaps": 15 << 10}}
+JUDGED = ("managed", "gdi", "user", "handles", "gdiplus", "heap", "heaps", "committed")
 # The least growth from 2N to 4N that is more than the reading's own movement, in all (not per repetition).
 # The bytes: the runtime takes a block of 1.7 KiB now and then, and Windows keeps 56 bytes of every start of GDI+, which the
 # last surface to let it go shuts down (`card`, `stack`: 56 a repetition, 0 with GDI+ held through the action).
-QUANTUM = {"managed": 4096, "gdi": 0, "user": 0, "handles": 0, "gdiplus": 0, "heap": 4096, "heaps": 4096, "given": 65536}
+# Committed (every heap's, part C): pages, which a heap takes and gives back in steps of its own; the most an action that
+# keeps nothing moved it here was 638,976 (`opened` at N=2, 2026-12-21), with `shown` 380,928 and `widgets` 110,592.
+QUANTUM = {"managed": 4096, "gdi": 0, "user": 0, "handles": 0, "gdiplus": 0, "heap": 4096, "heaps": 4096, "given": 65536, "committed": 1 << 20}
 
 # Leaks planted in a scratch copy of the sources, each behind its own switch (RepeatPlant.On): the action that meets it, the
-# file, a text that is there once, and what takes its place. The first two are this host's own past causes put back; the
+# file, a text that is there once, and what takes its place. The first four are this host's own past causes put back; the
 # rest are one of each kind a surface could keep.
 PLANTS = {
+    # v0.6.28: the notice of a card that could not be shown, and a window a screen reader had asked about (d9da37c7a).
+    "refusal": ("refused", "gui/CardStack.cs", "                Drop(card);\n                notices.Remove(card);\n                return null;",
+                "                Drop(card);\n                if (!RepeatPlant.Is(\"refusal\")) notices.Remove(card);\n                return null;"),
+    "reader": ("asked", "gui/SurfaceAccess.cs", "                made.Add(surface, found);",
+               "                made.Add(surface, found);\n                if (RepeatPlant.Is(\"reader\")) madeBefore[surface] = found;"),
     "names": ("icon", "gui/TrayIcon.cs", "            iconNames.Remove(handle.ToInt64());",
               "            if (!RepeatPlant.Is(\"names\")) iconNames.Remove(handle.ToInt64());"),
     "strings": ("look", "gui/HostPump.cs", "                return new Id\n                {",
@@ -110,6 +127,8 @@ PLANTS = {
 }
 # What the planted text needs declared: file, the text it goes after, the declaration.
 DECLARED = (
+    ("gui/SurfaceAccess.cs", "        private const int RPC_E_CHANGED_MODE = -2147417850;\n",
+     "        private static readonly Dictionary<object, AccessObject> madeBefore = new Dictionary<object, AccessObject>();\n"),
     ("gui/PopupWindow.cs", "        internal bool Days;\n", "        private readonly List<object> openings = new List<object>();\n"),
     ("gui/MenuWindow.cs", "        private static int made;\n", "#pragma warning disable 67\n        private static event Action Opened;\n#pragma warning restore 67\n"),
 )
@@ -138,8 +157,12 @@ def lowered() -> None:
         kernel.SetPriorityClass(kernel.GetCurrentProcess(), subprocess.BELOW_NORMAL_PRIORITY_CLASS)
 
 
-def ended(command: list, seconds: float) -> subprocess.CompletedProcess:
-    done = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace", timeout=seconds, creationflags=FLAGS)
+def ended(command: list, seconds: float, told: dict | None = None) -> subprocess.CompletedProcess:
+    try:
+        done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", timeout=seconds,
+                              creationflags=FLAGS, env=dict(os.environ, **told) if told else None)
+    except subprocess.TimeoutExpired as late:
+        raise CheckError("not done in %d s: the machine was too busy, or it never ends - nothing was judged" % seconds) from late
     if done.returncode != 0:
         raise CheckError((done.stdout + done.stderr)[-4000:])
     return done
@@ -249,11 +272,28 @@ def given(folder: Path) -> Path:
 
 
 # ---------------------------------------------------------------------------------------------- one action, and its verdict
-def run(exe: Path, task: Path, action: str, times: int | None = None, plant: str | None = None, seconds: float = 900) -> dict:
+def run(exe: Path, task: Path, action: str, times: int | None = None, plant: str | None = None, seconds: float = 1800) -> dict:
     times = ACTIONS[action][0] if times is None else times
     if times < TURN or times % TURN:
         raise CheckError("N is a whole number of turns of the %d variants: %d is not" % (TURN, times))
-    return json.loads(ended([str(exe), str(task), action, str(times)] + ([plant] if plant else []), seconds).stdout)
+    return json.loads(ended([str(exe), str(task), action, str(times)] + ([plant] if plant else []), seconds, asked_again(action, times)).stdout)
+
+
+def asked_again(action: str, times: int, table: dict | None = None, bounded: dict | None = None, *, sampled: tuple = ()) -> dict:
+    """What the program is told so that it measures two longer stretches where something rose: the most of each number, and what is known."""
+    known = (KNOWN if table is None else table).get(action)
+    paths = (known["path"],) if known and isinstance(known["path"], str) else (known["path"] if known else ())
+    numbers = {name: QUANTUM[name] + 2 * times * HELD.get(action, {}).get(name, 0) for name in JUDGED
+               if name not in sampled and not (known and name in known["numbers"])}
+    return {"CAR_REPEAT_AGAIN": json.dumps({"numbers": numbers, "paths": dict({path: 1 << 50 for path in paths}, **(bounded or {}))})}
+
+
+def lasting(grew: float, more: list, most: float) -> bool:
+    """Whether what rose by `grew` from 2N to 4N goes on rising in the two stretches after it, as long each (4N to 6N, 6N to 8N).
+
+    A leak does, in both (`most` is what one of them may move) and by as much again in the two; a table that doubles does it at
+    least once, by more. One late step - an allocation of Windows' or the runtime's own, made once, that fell there - does neither."""
+    return min(more) > most or sum(more) >= grew
 
 
 def quantum(found: dict, name: str) -> int:
@@ -266,27 +306,51 @@ def under(path: str, known: str) -> bool:
     return path == known or path.startswith((known + "[", known + " ("))
 
 
-def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bounded: dict | None = None) -> list[str]:
+def allowance(found: dict, name: str) -> int:
+    """Bytes or objects allowed over the 2N repetitions, including what Windows holds for a while."""
+    return quantum(found, name) + int(2 * found["times"]) * HELD.get(found["action"], {}).get(name, 0)
+
+
+def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bounded: dict | None = None,
+          *, sampled: tuple = ()) -> list[str]:
     """What is wrong with an action's readings, one line each; [] for an action that keeps nothing but what KNOWN says.
 
     `table` is the known growth (KNOWN by default), `musts` what the action must be seen to do (ACTIONS' by default), and
-    `bounded` the caches that let everything go at a size of their own (path: most), whose rise below it is no growth."""
+    `bounded` the caches that let everything go at a size of their own (path: most), whose rise below it is no growth.
+    `sampled` names the counters the window judges from the individual steps."""
     wrong = []
     reps = 2 * found["times"]
     known = (KNOWN if table is None else table).get(found["action"])
     paths = (known["path"],) if known and isinstance(known["path"], str) else (known["path"] if known else ())
     bounded = bounded or {}
     for name in JUDGED + (("given",) if found["quiet"] else ()):
+        if name in sampled:
+            continue
         grew = int(found["growth"][name][1])
-        most = quantum(found, name) + reps * HELD.get(found["action"], {}).get(name, 0)
+        most = allowance(found, name)
+        if name == "committed" and known and "heaps" in known["numbers"]:
+            # Pages hold the blocks: what the known growth adds to the blocks is not growth of the pages a second time.
+            most += max(0, int(found["growth"]["heaps"][1]))
         if grew > most and not (known and name in known["numbers"]):
-            wrong.append("%s grew by %d over %d repetitions (%.1f each; quantum %d)" % (name, grew, reps, grew / reps, most))
+            more = found.get("again", {}).get("growth", {}).get(name)
+            if more and not lasting(grew, more, most):
+                found.setdefault("once", []).append("%s rose once, by %d, and then by %d and %d over %d repetitions each" % (name, grew, *more, reps))
+                continue
+            wrong.append("%s grew by %d over %d repetitions (%.1f each; quantum %d)" % (name, grew, reps, grew / reps, most)
+                         + (" and then by %d and %d over %d each" % (*more, reps) if more else ""))
+    named = []
     for one in sorted(found["rising"], key=lambda each: (len(each["path"]), each["path"])):
-        if any(under(one["path"], path) for path in paths):
+        # What a collection named here holds rises with it: the one leak is named once.
+        if any(under(one["path"], path) for path in paths + tuple(named)):
             continue
         if one["path"] in bounded and one["4n"] <= bounded[one["path"]]:
             continue
-        wrong.append("%s rose: %d, %d, %d" % (one["path"], one["n"], one["2n"], one["4n"]))
+        more = found.get("again", {}).get("counts", {}).get(one["path"])
+        if more and not lasting(one["4n"] - one["2n"], [more[0] - one["4n"], more[1] - more[0]], 0):
+            found.setdefault("once", []).append("%s rose once: %d, %d, %d and then %d, %d" % (one["path"], one["n"], one["2n"], one["4n"], *more))
+            continue
+        named.append(one["path"])
+        wrong.append("%s rose: %d, %d, %d" % (one["path"], one["n"], one["2n"], one["4n"]) + (" and then %d, %d" % tuple(more) if more else ""))
     for path in paths:
         if path not in [one["path"] for one in found["rising"]]:
             wrong.append("%s no longer grows: take it out of KNOWN (%s)" % (path, known["fix"]))
@@ -298,10 +362,19 @@ def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bo
 
 
 def line(found: dict) -> str:
-    grew = ", ".join("%s %+d/%d" % (name, found["growth"][name][1], quantum(found, name))
-                     for name in JUDGED + (("given",) if found["quiet"] else ()))
+    def number(name):
+        if name in found.get("native slopes", {}):
+            limit = allowance(found, name)
+            detail = "%s low median %+.1f/%.1f B/rep" % (name, found["native slopes"][name], limit / (2 * found["times"]))
+            if name in found["native kept"]:
+                detail += ", kept %d/%d B" % (found["native kept"][name], limit)
+            return detail
+        return "%s %+d/%d" % (name, found["growth"][name][1], quantum(found, name))
+
+    grew = ", ".join(number(name) for name in JUDGED + (("given",) if found["quiet"] else ()))
     return "%-7s N=%-5d %5.1f s  %s  | private %+d KiB, %d objects, %d paths" % (
-        found["action"], found["times"], found["seconds"], grew, found["growth"]["private"][1] / 1024, found["objects"], found["paths"])
+        found["action"], found["times"], found["seconds"], grew, found["growth"]["private"][1] / 1024, found["objects"], found["paths"]) + "".join(
+            "\n    measured again: " + once for once in found.get("once", ()))
 
 
 def main(arguments=None) -> int:

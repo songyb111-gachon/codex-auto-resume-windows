@@ -11,6 +11,55 @@ use windows::Win32::System::Memory::{
 /// Every heap's numbers: the number line of the shipped watcher asks them too (`ownnumbers`).
 pub use crate::ownnumbers::{Heap, heaps};
 
+/// Whether this process's own heap is the segment heap - read, so that no check passes for having lost its manifest.
+/// HeapQueryInformation says the same of both; the heap's own signature, 16 bytes in, does not.
+pub fn segment_heap() -> bool {
+    // SAFETY: both kinds of heap begin with a header longer than this, readable for as long as the process runs.
+    let signature = unsafe {
+        std::ptr::read_volatile(
+            (windows::Win32::System::Memory::GetProcessHeap()
+                .expect("the process heap")
+                .0 as *const u8)
+                .add(16)
+                .cast::<u32>(),
+        )
+    };
+    assert!(
+        [0xddee_ddee, 0xffee_ffee].contains(&signature),
+        "a heap of neither kind: {signature:#x}"
+    );
+    signature == 0xddee_ddee
+}
+
+/// Writes a program's manifest into a scratch copy of the program (the repeat check's own heap).
+pub fn write_manifest(program: &std::path::Path, manifest: &[u8]) -> windows::core::Result<()> {
+    use windows::Win32::System::LibraryLoader::{
+        BeginUpdateResourceW, EndUpdateResourceW, UpdateResourceW,
+    };
+    use windows::core::PCWSTR;
+
+    let wide = crate::paths::wide_os(program.as_os_str());
+    let size = u32::try_from(manifest.len()).expect("a manifest fits in a resource");
+    // RT_MANIFEST is 24 and a program's own manifest is number 1, both as MAKEINTRESOURCE spells them.
+    // SAFETY: the strings and the bytes outlive the calls. The update is ended even if a resource could not be written.
+    unsafe {
+        let update = BeginUpdateResourceW(PCWSTR(wide.as_ptr()), false)?;
+        let written = UpdateResourceW(
+            update,
+            PCWSTR(std::ptr::without_provenance(24)),
+            PCWSTR(std::ptr::without_provenance(1)),
+            0,
+            Some(manifest.as_ptr().cast()),
+            size,
+        );
+        if let Err(error) = written {
+            let _ = EndUpdateResourceW(update, true);
+            return Err(error);
+        }
+        EndUpdateResourceW(update, false)
+    }
+}
+
 /// One allocation of this process's address space (its regions under one allocation base, `VirtualQuery`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Allocation {

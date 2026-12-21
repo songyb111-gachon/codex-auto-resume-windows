@@ -53,12 +53,19 @@ namespace CodexAutoResume
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         private static readonly MethodInfo Raise = typeof(Timer).GetMethod("OnTick", BindingFlags.Instance | BindingFlags.NonPublic);
 
+        /// Messages until `done`. How long that takes is the machine's: at 100 % this process, below the others, has few turns a
+        /// second, and a timer's message comes only to a thread with nothing else to do. So the limit is what this thread was
+        /// given - 3000 turns and ten seconds, several times the longest animation - and a machine that gives fewer in ten
+        /// minutes is said to be too busy, which is no growth and no fault of the control.
         protected void Until(string what, Func<bool> done)
         {
             var waited = System.Diagnostics.Stopwatch.StartNew();
-            while (!done())
+            for (int turns = 0; !done(); turns++)
             {
-                if (waited.ElapsedMilliseconds > 10000) throw new InvalidOperationException(what + " did not end");
+                if (turns > 3000 && waited.ElapsedMilliseconds > 10000)
+                    throw new InvalidOperationException(what + " did not end in " + turns + " turns and " + waited.ElapsedMilliseconds / 1000 + " s");
+                if (waited.ElapsedMilliseconds > 600000)
+                    throw new InvalidOperationException("the machine was too busy: " + turns + " turns in ten minutes while waiting for " + what);
                 Application.DoEvents();
                 System.Threading.Thread.Sleep(1);
             }
@@ -79,10 +86,9 @@ namespace CodexAutoResume
         }
 
         /// One tick of a timer a person's slow press would wait for.
-        protected static void TickNow(Type type, object widget, string field)
-        {
-            Raise.Invoke(type.GetField(field, Any).GetValue(widget), new object[] { EventArgs.Empty });
-        }
+        protected static void TickNow(Type type, object widget, string field) { Raised((Timer)type.GetField(field, Any).GetValue(widget)); }
+
+        protected static void Raised(Timer timer) { Raise.Invoke(timer, new object[] { EventArgs.Empty }); }
 
         protected static object Held(Type type, object widget, string field) { return type.GetField(field, Any).GetValue(widget); }
     }
@@ -128,7 +134,7 @@ namespace CodexAutoResume
             using (var scene = new SoftDayScene())
             {
                 ground.Controls.Add(scene);
-                Ticks("SoftDayScene", typeof(SoftDayScene), scene, "timer", () => scene.Place(true, "christmas", 0, 0, 200, 60, 1.0, 0), () => true);
+                Ticks("SoftDayScene", typeof(SoftDayScene), scene, "timer", () => scene.Place(true, "christmas", 0, 0, 200, 60, 1.0, 16), () => true);
                 scene.Place(false, null, 0, 0, 0, 0, 1.0, 0);
                 if (scene.Moving) throw new InvalidOperationException("a scene put away still moves");
             }

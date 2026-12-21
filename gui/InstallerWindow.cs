@@ -32,9 +32,6 @@ namespace CodexAutoResume
         internal const int OpeningWidth = 600;
         /// v0.6.24: the window's opening height at text size 1; Fit keeps what the pages need where that is more.
         internal const int OpeningHeight = 600;
-        /// v0.6.27-beta.4 (decision 5): the setup program's progress window is the small one - this wide, and only as tall
-        /// as its pages need (SizeFor) - beside the Dashboard that handed the update over.
-        internal const int SmallWidth = 480;
         /// The work area's height the window is held to, for the layout audit and its tests; 0 where the primary screen's is read.
         internal static int WorkHeightStandIn;
 
@@ -74,6 +71,11 @@ namespace CodexAutoResume
         private bool running, unconfirmed, previousRunning, closingAsked;
         // Closed, not only hidden (Shut).
         private bool shut;
+        // The release's own setup program and its window, which stands in for this one while it installs (Follow).
+        private string handedTo;
+        private IntPtr standIn;
+        private bool aside, stepping;
+        private Stopwatch looked, alone;
         // v0.6.24 final (the maintainer, 2026-11-19): the log is shown from the start, under the Progress page's steps, and the
         // toggle hides it. A person's choice is the run's own - a window is made again for the next run - and lives only here.
         private bool logShown = true;
@@ -160,6 +162,14 @@ namespace CodexAutoResume
             this.speaker = speaker;
             this.runner = runner;
             this.given = given;
+            // v0.6.28's live check (2026-12-21): the setup program's window opened on an empty bar with the download still to
+            // come, over a window at about 30 %, as if the update had begun again. What is done before it opens shows done.
+            if (flow.FromStep != null)
+            {
+                at = reached = InstallerProgress.Before(flow.Mode, flow.FromStep, under);
+                step = flow.FromStep;
+                under.Add(step);
+            }
             baseFont = font ?? SystemFonts.MessageBoxFont;
             Text = "Codex Auto Resume";
             BackColor = Palette.Canvas;
@@ -286,7 +296,9 @@ namespace CodexAutoResume
 
         private void FitNow()
         {
-            int width = Px(flow.ClosesWhenDone ? SmallWidth : OpeningWidth);
+            // The setup program's progress window too (v0.6.28 final, the maintainer, 2026-12-22): it takes the place of the
+            // Dashboard's (Follow), and was 480 wide and as tall as its pages need while the two stood side by side.
+            int width = Px(OpeningWidth);
             int inner = Inner(width);
             int tallest = 0;
             string showing = page;
@@ -310,7 +322,7 @@ namespace CodexAutoResume
             // v0.6.24 final (live re-check 3, L1): set only where it changes. Set again to the same size at the switch to
             // Finish, the window was 906 x 940 for a moment where it is 900 x 900 - the size worked out with a frame it
             // does not have, until its own caption took it back.
-            var size = new Size(width, flow.ClosesWhenDone ? needed : HeightFor(needed, WorkHeight()));
+            var size = new Size(width, HeightFor(needed, WorkHeight()));
             if (ClientSize != size) ClientSize = size;
             if (StartPosition == FormStartPosition.Manual)
             {
@@ -409,7 +421,7 @@ namespace CodexAutoResume
             {
                 page = name;
                 Build(name);
-                Arrange(Inner(ClientSize.Width > 0 ? ClientSize.Width : Px(flow.ClosesWhenDone ? SmallWidth : OpeningWidth)));
+                Arrange(Inner(ClientSize.Width > 0 ? ClientSize.Width : Px(OpeningWidth)));
                 string[] pages = flow.Pages();
                 int index = Array.IndexOf(pages, name);
                 back.Visible = backShown = index > 0 && name != InstallerFlow.Progress && name != InstallerFlow.Finish &&
@@ -1271,7 +1283,7 @@ namespace CodexAutoResume
             {
                 hearing = new Timer();
                 hearing.Interval = HearInterval;
-                hearing.Tick += delegate { Hear(); };
+                hearing.Tick += delegate { Hear(); Follow(); };
             }
             hearing.Start();
         }
@@ -1314,6 +1326,61 @@ namespace CodexAutoResume
                 logging = null;
                 Logged(logged);
             }
+        }
+
+        // ------------------------------------------------------------------ one window for one installation
+        // v0.6.28's live check (the maintainer, 2026-12-21): two windows stood side by side for as long as an update took. A
+        // release's setup program shows its steps in a window of its own (gui/SetupHandover.cs), and this one, the Dashboard's,
+        // stayed up behind it with nothing more to say, still at the download's check, and came forward again as it closed.
+        /// How often that program's window is looked for, and how long this one stays away once it is gone and the run goes
+        /// on - a run that ended well closes this window within a second or two of it - in ms.
+        internal const int FollowInterval = 250;
+        internal int AloneFor = 10000;
+
+        /// Once the setup program the run handed over to has its window on the screen, this one steps aside: hidden, and
+        /// still open, hearing its run and holding the Dashboard under it. It comes back where it has something to say again: a
+        /// run that did not end well (Ended), or that window gone while the run goes on. Where none is ever shown, it stays.
+        private void Follow()
+        {
+            if (handedTo == null || !running || !IsHandleCreated || IsDisposed) return;
+            if (looked != null && looked.ElapsedMilliseconds < FollowInterval) return;
+            looked = Stopwatch.StartNew();
+            if (standIn == IntPtr.Zero || !HandOver.OnScreen(standIn)) standIn = HandOver.ShownFrom(handedTo, "CodexAutoResumeSettings.exe");
+            if (standIn != IntPtr.Zero)
+            {
+                alone = null;
+                if (!aside) StepAside();
+            }
+            else if (aside)
+            {
+                if (alone == null) alone = Stopwatch.StartNew();
+                if (alone.ElapsedMilliseconds >= AloneFor) ComeBack();
+            }
+        }
+
+        private void StepAside()
+        {
+            // Where this window has the keyboard, the one that stands in for it takes it - never from another program.
+            HostApp.HandFront(Handle, standIn);
+            aside = true;
+            Step(false);
+        }
+
+        private void ComeBack()
+        {
+            if (!aside) return;
+            aside = false;
+            Step(true);
+            HostApp.RaiseWithoutFocus(Handle);
+        }
+
+        /// Hidden or shown by Windows alone: WinForms ends a modal window's loop once it hears that the window was hidden
+        /// (WndProc), and this one is still open. Shown again it is not activated.
+        private void Step(bool shown)
+        {
+            stepping = true;
+            try { HostApp.Show(Handle, shown); }
+            finally { stepping = false; }
         }
 
         private void Logged(StringBuilder logged)
@@ -1380,6 +1447,12 @@ namespace CodexAutoResume
         {
             // v0.6.24: the window's own caption first (gui/SoftChrome.cs): its frame, what the pointer is over, its buttons.
             if (chrome != null && chrome.Intercept(ref m, PassOn)) return;
+            // Stepping aside, or back (Step): Windows' alone to know.
+            if (m.Msg == WM_SHOWWINDOW && stepping)
+            {
+                m.Result = IntPtr.Zero;
+                return;
+            }
             // v0.6.27 final (beta.6's live acceptance, W4): and the finished page of a run its owner waits on (Modal) stays as
             // well - hidden, its loop ended with no close and the Dashboard took the page as closed: it opened the new
             // version and closed, the page unread.
@@ -1413,6 +1486,7 @@ namespace CodexAutoResume
             if (said.StartsWith(InstallerFlow.StartedAgainLine, StringComparison.Ordinal)) startedAgain = true;
             if (said.StartsWith(InstallerFlow.PluginLeftLine, StringComparison.Ordinal)) pluginLeft = true;
             if (blocked == null) blocked = InstallerFlow.BlockedFile(said);
+            if (handedTo == null) handedTo = InstallerFlow.HandedFolder(said);
             if (said.StartsWith("[ok] The Dashboard was opened again on the new version", StringComparison.Ordinal)) reopened = true;
             if (said.StartsWith(DesktopShortcut.FailedLine, StringComparison.Ordinal)) desktopFailed = true;
             if (said.StartsWith(DesktopShortcut.TakenLine, StringComparison.Ordinal)) desktopTaken = true;
@@ -1475,6 +1549,8 @@ namespace CodexAutoResume
             }
             running = false;
             code = ended;
+            // This window has the last word after all (Follow).
+            ComeBack();
             // The Finish page's box starts as what is true now, looked at now: the run may have made or kept the shortcut
             // (-DesktopShortcut given on the command line), and a repair or an update leaves one of ours where it was.
             if (flow.OffersDesktopShortcut(ended)) flow.KnowDesktopShortcut(DesktopShortcut.OursAt(flow.Home));

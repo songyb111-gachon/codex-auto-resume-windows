@@ -1,0 +1,199 @@
+"""The fast check that stands in for the 24-hour run (v0.6.28): one command, one verdict for both editions.
+
+    python -X utf8 tests/fastcheck.py                                  every part, both editions: the table, then PASS or FAIL
+    python -X utf8 tests/fastcheck.py --part days --edition advanced   one part alone (--list names them)
+    python -X utf8 tests/fastcheck.py --prove                          every fault planted in the real programs too (as many runs more)
+
+The parts, each with what it stands for in the 24-hour run:
+
+    past      each growth a 24-hour run or the app in use ever found, put back one at a time, must be found (repeatcheck/repeatrust.py,
+              and the plants of test_repeat_check and test_repeat_window)
+    actions   everything the app does again and again, done N, 2N and 4N times: the engine's events, the whole watcher's ticks and
+              commands, the tray, the Dashboard, what shows itself (on a desktop of its own), and the list of all that repeats
+    days      eight simulated days of the watcher on its own heap: every event answered, no second send, no file left or
+              unbounded, no more held or committed on day 8 than on day 4; and two days with a fault of each kind, each found
+    real      the real host and core together for nineteen minutes, the light drawn: a day's events (rustdiff/soak.py --short)
+
+Nothing is shown, nothing of this PC's installation, Codex or registry is read or written: each part says how in its own file.
+One thing runs at a time, below normal priority. A part builds what it needs. The reports and logs go to --keep (default: a temporary folder, kept where something failed).
+Not a test module: `python -m unittest` does not run it. CI runs `actions` inside its suites and the rest in rust.yml's `fast-check`.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+EDITIONS = ("standard", "advanced")
+PARTS = ("past", "actions", "days", "real")
+WORKSPACE = {"standard": ROOT / "rust", "advanced": ROOT / "advanced" / "rust"}
+CRATE = {"standard": "car-harness", "advanced": "car-adv"}
+FAULTS = ("crash", "queue-fails", "sent-twice", "icons-kept")
+GUARDS = ("ENGINE", "POWER", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK")
+
+
+class Step:
+    """One program of a part: what it is, how it is run, and what it must end with (`fails`: a planted fault, which must fail)."""
+
+    def __init__(self, part: str, edition: str, name: str, command: list, folder: Path = ROOT, told: dict | None = None,
+                 fails: str | None = None, build: list | None = None):
+        self.part, self.edition, self.name, self.command = part, edition, name, [str(one) for one in command]
+        self.folder, self.told, self.fails, self.build = folder, told or {}, fails, build
+        self.seconds, self.passed, self.said = 0.0, False, ""
+
+
+def modules(part: str, edition: str, name: str, *names: str) -> Step:
+    folder = ROOT / "advanced" / "tests" if edition == "advanced" else ROOT / "tests"
+    paths = [ROOT / "tests", ROOT / "src"] + ([ROOT / "advanced" / "src", ROOT / "advanced" / "tests"] if edition == "advanced" else [])
+    return Step(part, edition, name, [sys.executable, "-X", "utf8", "-m", "unittest", "-v", *names], folder,
+                {"PYTHONPATH": os.pathsep.join(map(str, paths))})
+
+
+def cargo(part: str, edition: str, test: str, told: dict | None = None) -> Step:
+    # Optimized, or a simulated day takes ten times as long: the code judged is the same.
+    line = ["cargo", "test", "--locked", "-p", CRATE[edition], "--test", test]
+    return Step(part, edition, test, line + ["--", "--nocapture"], WORKSPACE[edition], {"CARGO_PROFILE_TEST_OPT_LEVEL": "2", **(told or {})},
+                build=line + ["--no-run"])
+
+
+def soak(edition: str, keep: Path, fault: str | None = None) -> Step:
+    where = WORKSPACE[edition] / "target" / "soakprobe"
+    crates = ["-p", "car-host"] if edition == "standard" else ["-p", "car-adv-host", "-p", "car-adv-bin"]
+    feature = "car-host/soak-probe" if edition == "standard" else "car-adv-host/soak-probe"
+    name = "real-%s%s" % (edition, "-" + fault if fault else "")
+    line = [sys.executable, "-X", "utf8", ROOT / "tests" / "rustdiff" / "soak.py", "--short", "--edition", edition,
+            "--core-dir", where / "release", "--report-dir", keep, "--report-name", name] + (["--fault", fault] if fault else [])
+    return Step("real", edition, "soak --short" + (" with " + fault if fault else ""), line, ROOT, fails=fault,
+                build=["cargo", "build", "--release", "--locked", *crates, "--features", feature, "--target-dir", str(where)])
+
+
+def steps(parts, editions, keep: Path, prove: bool) -> list:
+    found = []
+    for edition in editions:
+        standard = edition == "standard"
+        if "past" in parts:
+            found.append(Step("past", edition, "repeatrust", [sys.executable, "-X", "utf8", ROOT / "tests/repeatcheck/repeatrust.py",
+                                                              "--edition", edition]))
+            if standard:
+                found.append(modules("past", edition, "the host's and the window's", "test_repeat_check.PlantTests",
+                                     "test_repeat_window.PlantTests"))
+        if "actions" in parts:
+            found += [cargo("actions", edition, "repeat_engine"), cargo("actions", edition, "repeat_host")]
+            if standard:
+                found.append(modules("actions", edition, "the tray and the Dashboard", "test_repeat_check.ActionTests",
+                                     "test_repeat_check.EditionTests", "test_repeat_window.WindowTests", "test_repeat_coverage"))
+            else:
+                found += [cargo("actions", edition, "repeat_threads"), modules("actions", edition, "the Dashboard", "test_repeat_advanced")]
+        if "days" in parts:
+            found.append(cargo("days", edition, "repeat_days"))
+        if "real" in parts:
+            found += [soak(edition, keep, fault) for fault in (None,) + (FAULTS if prove else ())]
+    return found
+
+
+def environment(told: dict, real: bool = False) -> dict:
+    environ = dict(os.environ, CARGO_TERM_COLOR="never", **told)
+    for guard in GUARDS:
+        # The real programs find the stand-in Codex app soak.py starts by this PC's process list, as the 24-hour run did:
+        # with the process guard set they see no app and every recovery waits for one (run 2026-12-21, 8 of 24 answered).
+        # soak.py sets the guards it keeps itself (engine, power, launch).
+        if real and guard == "PROCESSES":
+            continue
+        environ.setdefault("CAR_NO_REAL_" + guard, "1")
+    # A path where there is no Codex, so none of this PC's is ever found.
+    environ.setdefault("CODEX_AUTO_RESUME_CODEX_EXE", str(Path(tempfile.gettempdir()) / "car-no-codex" / "codex.exe"))
+    return environ
+
+
+def run(step: Step, keep: Path) -> None:
+    log = keep / ("%s-%s-%s.log" % (step.part, step.edition, "".join(c if c.isalnum() else "-" for c in step.name)))
+    environ = environment(step.told, step.part == "real")
+    if step.build:
+        with open(str(log) + ".build", "w", encoding="utf-8") as out:
+            code = subprocess.run(step.build, cwd=step.folder if step.part != "real" else WORKSPACE[step.edition], env=environ, stdout=out,
+                                  stderr=subprocess.STDOUT, creationflags=FLAGS).returncode
+        if code:
+            step.said = "did not build: " + str(log) + ".build"
+            return
+    began = time.monotonic()
+    with open(log, "w", encoding="utf-8") as out:
+        code = subprocess.run(step.command, cwd=step.folder, env=environ, stdout=out, stderr=subprocess.STDOUT, creationflags=FLAGS).returncode
+    step.seconds = time.monotonic() - began
+    text = log.read_text(encoding="utf-8", errors="replace")
+    step.passed = code == 0
+    if step.part == "real":
+        step.passed, step.said = real(keep / (step.command[step.command.index("--report-name") + 1] + ".json"), step.fails)
+    if not step.passed:
+        step.said = step.said or next((line.strip() for line in text.splitlines() if "WRONG" in line or "not found" in line
+                                       or "kept: " in line or line.startswith("FAIL")), "ended with %d" % code)
+        step.said += "  (%s)" % log
+
+
+def real(report: Path, fault: str | None) -> tuple:
+    """Whether a run of the real programs ended as it must, and what it said: passed, or, with a fault, failed by that fault's own words."""
+    if not report.is_file():
+        return False, "no report"
+    verdict = json.loads(report.read_text(encoding="utf-8"))["verdict"]
+    said = {"crash": not verdict["no_crash"], "queue-fails": bool(verdict["answers"]["failed"]),
+            "sent-twice": bool(verdict["answers"]["duplicate_sends"]), "icons-kept": "gdi rose" in verdict["memory"]["why"]}
+    if fault:
+        return said[fault], "found" if said[fault] else "not found: " + verdict["memory"]["why"]
+    return bool(verdict["passed"]), verdict["memory"]["why"]
+
+
+def table(done: list, parts, editions) -> str:
+    lines = ["", "%-9s %-9s %-32s %-5s %7s" % ("part", "edition", "", "", "seconds")]
+    for step in done:
+        lines.append("%-9s %-9s %-32s %-5s %7.0f  %s" % (step.part, step.edition, step.name, "ok" if step.passed else "FAIL", step.seconds,
+                                                          "" if step.passed and not step.fails else step.said))
+    for part in parts:
+        lines.append("%-9s %s s in all" % (part, round(sum(step.seconds for step in done if step.part == part))))
+    missing = [word for word in PARTS if word not in parts] + [word for word in EDITIONS if word not in editions]
+    if missing:
+        lines.append("not run: %s - this is no verdict on the whole" % ", ".join(missing))
+    return "\n".join(lines)
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("--part", action="append", choices=PARTS)
+    parser.add_argument("--edition", action="append", choices=EDITIONS)
+    parser.add_argument("--prove", action="store_true", help="also run the real programs with each planted fault, which must be found")
+    parser.add_argument("--list", action="store_true", help="what would run, and run nothing")
+    parser.add_argument("--keep", type=Path, help="a folder outside the repository for the logs and reports")
+    options = parser.parse_args(argv)
+    if options.keep and ROOT in options.keep.resolve().parents:
+        parser.error("--keep is a folder outside the repository")
+    parts, editions = options.part or PARTS, options.edition or EDITIONS
+    keep = (options.keep or Path(tempfile.mkdtemp(prefix="car-fastcheck-"))).resolve()
+    every = steps(parts, editions, keep, options.prove)
+    if options.list:
+        print("\n".join("%-8s %-9s %s" % (step.part, step.edition, " ".join(step.command)) for step in every))
+        return 0
+    if sys.platform != "win32":
+        parser.error("the app is Windows'")
+    keep.mkdir(parents=True, exist_ok=True)
+    began = time.monotonic()
+    for step in every:
+        run(step, keep)
+        print("%-9s %-9s %-32s %-5s %7.0f  %s" % (step.part, step.edition, step.name, "ok" if step.passed else "FAIL", step.seconds, step.said),
+              flush=True)
+    passed = all(step.passed for step in every)
+    print(table(every, parts, editions))
+    print("%s: %d of %d, %.0f minutes with the builds%s" % ("PASS" if passed else "FAIL", sum(step.passed for step in every), len(every),
+                                                          (time.monotonic() - began) / 60, "" if passed else "; logs: %s" % keep))
+    if passed and not options.keep:
+        shutil.rmtree(keep, ignore_errors=True)
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

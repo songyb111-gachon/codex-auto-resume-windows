@@ -23,6 +23,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace CodexAutoResume
 {
@@ -112,6 +113,9 @@ namespace CodexAutoResume
         /// the window, for that program opens the new Dashboard next and the Dashboard that asked closes; there is no
         /// Finish page to read then. A run that did not finish still ends on its Finish page, with its log.
         internal bool ClosesWhenDone;
+        /// The step this run is at as its window opens, where another program has done those before it, or null at the start: a
+        /// release's setup program is started once the bootstrap has downloaded and verified it (InstallerHandover.FlowFor).
+        internal string FromStep;
         /// A setup program's run, which unpacks the archive it carries before anything else (SetupWindow.FlowFor) - an
         /// installation always, an uninstall when it is started with -Uninstall: its list of steps begins with that
         /// (InstallerProgress.Listed, v0.6.24-beta.3).
@@ -245,6 +249,18 @@ namespace CodexAutoResume
             if (end < 0 || (library >= 0 && library < end)) end = library;
             return end <= at ? null : said.Substring(at, end + 4 - at);
         }
+
+        /// The folder a release was unpacked in, named by the bootstrap's line as its setup program is started (SetupStart.Line,
+        /// whoever starts it): `<temp>\codex-auto-resume-<this run's 32 digits>\unpacked`. Null where `said` (trimmed) is no
+        /// such line. Only to know that program's own window by (InstallerWindow.Follow): nothing is started from it. Pure.
+        internal static string HandedFolder(string said)
+        {
+            Match found = Regex.Match(said ?? "", HandedLine, RegexOptions.CultureInvariant);
+            return found.Success ? found.Groups[1].Value : null;
+        }
+
+        private const string HandedLine =
+            "\\Asetup: start ([A-Za-z]:\\\\.+\\\\codex-auto-resume-[0-9a-f]{32}\\\\unpacked)\\\\[^:]+\\.exe -Handover ";
 
         /// Why `program`, one of ours, did not start: Windows' own error `code`, or 0 where there was none. The sentence
         /// install.ps1 says (Get-StartRefusal), said by a program that starts one itself - the one-file Setup
@@ -903,6 +919,7 @@ namespace CodexAutoResume
             flow.Another = mode != "update";
             flow.From = from ?? "";
             flow.ClosesWhenDone = true;
+            flow.FromStep = "prepare";
             return flow;
         }
 
@@ -1051,6 +1068,20 @@ namespace CodexAutoResume
                 return true;
             }
             return false;
+        }
+
+        /// The steps of `mode`'s table before `step`, each once into `under`, and the bar's place where they are done: where a
+        /// run begins that has them behind it (InstallerFlow.FromStep). Pure.
+        internal static double Before(string mode, string step, IList<string> under)
+        {
+            double at = 0.0;
+            foreach (Milestone milestone in Of(mode))
+            {
+                if (milestone.Step == step) break;
+                at = milestone.At;
+                if (!under.Contains(milestone.Step)) under.Add(milestone.Step);
+            }
+            return at;
         }
 
         /// Whether `later` comes after `now` in `mode`'s table, by each step's first milestone: any step does after one the

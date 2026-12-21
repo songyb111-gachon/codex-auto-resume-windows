@@ -4,8 +4,8 @@ window of its own showed, and the contract's `update: handover` line was never s
 
 * gui/InstallerFlow.cs - InstallerHandover: the switch, the flow (the update's Progress page, closing by itself once it
   ended well), the relay of the setup program's lines up to its end line, and the handover line the log ends with.
-* gui/InstallerWindow.cs - a flow that closes when done is the small window (SmallWidth, as tall as its pages need), and a
-  run that ended well closes it rather than showing the Finish page; one that did not still ends on the Finish page.
+* gui/InstallerWindow.cs - a flow that closes when done has the setup window's own size, for it takes the place of the
+  Dashboard's window (v0.6.28; it was a smaller one beside it), and a run that ended well closes it rather than showing the Finish page; one that did not still ends on the Finish page.
 * gui/SettingsApp.cs, gui/SetupHandover.cs - the window program answers `--setup-progress <mode>` with that window.
 * rust/crates/car-bin (setup_main, run_handed) - the other half; its own tests are tests/setup_progress_window.rs. Here
   only the words the two halves share are held equal.
@@ -79,7 +79,7 @@ $out.failed = Relay "  [!]  It did not finish`ncodex-auto-resume-setup: ended 9`
 $out.cut = Relay "Codex Auto Resume`n  Copying the program files into place`n"
 $out.line = $Handover.GetMethod('HandoverLine', $any).Invoke($null, [object[]]@('0.6.26', '0.6.27', 0))
 $out.noend = [int]$Handover.GetField('NoEnd', $any).GetValue($null)
-# The window: small for the handover, the setup window's size otherwise; a run that ended well closes the handover's.
+# The window: one size, the handover's and any other's; a run that ended well closes the handover's.
 $WordsType = T 'InstallerWords'
 $english = $WordsType.GetConstructors($any)[0].Invoke([object[]]@($null, 'en'))
 $font = [System.Drawing.SystemFonts]::MessageBoxFont
@@ -93,10 +93,25 @@ function Ended($flow, $code) {
        page = [string]$WindowType.GetField('page', $any).GetValue($window) }
 }
 $plain = $FlowType.GetConstructors($any)[0].Invoke([object[]]@('update', $where, 'standard', 'standard', '9.9.9'))
-$out.small = Ended (Flow 'update') 0
-$out.smallFailed = Ended (Flow 'update') 9
+# Where the window begins, and what its list says as it opens, at the installer's first line and once it stops the watcher.
+function Begun($flow, $lines) {
+    $window = Window $flow
+    $of = { param($name) $WindowType.GetField($name, $any).GetValue($window) }
+    $states = @(@{ at = [double](& $of 'at'); shown = [double](F (& $of 'bar') 'Shown'); step = [string](& $of 'step'); listed = [string](& $of 'listed') })
+    foreach ($line in $lines) {
+        $null = $WindowType.GetMethod('Heard', $any).Invoke($window, [object[]]@([string]$line))
+        $states += @{ at = [double](& $of 'at'); shown = [double](F (& $of 'bar') 'Shown'); step = [string](& $of 'step'); listed = [string](& $of 'listed') }
+    }
+    $window.Dispose()
+    ,$states
+}
+$lines = @('  [ok] Found Codex: 0.1.0', '  Stopping the running watcher')
+$out.begun = @{ update = (Begun (Flow 'update') $lines); another = (Begun (Flow 'another') $lines); install = (Begun (Flow 'install') $lines)
+                plain = (Begun $plain @()) }
+$out.handed = Ended (Flow 'update') 0
+$out.handedFailed = Ended (Flow 'update') 9
 $out.plain = Ended $plain 0
-$out.px = @{ small = [int]$px.Invoke($null, [object[]]@(480)); opening = [int]$px.Invoke($null, [object[]]@(600)) }
+$out.px = @{ opening = [int]$px.Invoke($null, [object[]]@(600)) }
 $out | ConvertTo-Json -Depth 6 -Compress
 """
 
@@ -147,18 +162,47 @@ class HandoverWindowTests(unittest.TestCase):
     def test_the_log_ends_with_the_contracts_handover_line(self):
         self.assertEqual(self.answer["line"], "update: handover 0.6.26 0.6.27 0")
 
-    def test_the_handovers_window_is_the_small_one_and_closes_once_it_ended_well(self):
-        small, plain, px = self.answer["small"], self.answer["plain"], self.answer["px"]
-        self.assertEqual(small["width"], px["small"])
-        self.assertLess(small["height"], px["opening"])
-        self.assertTrue(small["disposed"], small)
-        self.assertNotEqual(small["page"], "finish")
+    def test_the_handovers_window_has_the_dashboards_size_and_closes_once_it_ended_well(self):
+        """The maintainer, 2026-12-22: one window takes the other's place, so the two have one size."""
+        handed, plain, px = self.answer["handed"], self.answer["plain"], self.answer["px"]
+        self.assertEqual((handed["width"], handed["height"]), (plain["width"], plain["height"]))
         self.assertEqual(plain["width"], px["opening"])
+        self.assertGreaterEqual(plain["height"], px["opening"])
+        self.assertTrue(handed["disposed"], handed)
+        self.assertNotEqual(handed["page"], "finish")
         self.assertFalse(plain["disposed"])
         self.assertEqual(plain["page"], "finish")
 
+    def test_the_handovers_window_opens_where_the_work_stands(self):
+        """v0.6.28's live check (2026-12-21): it opened on an empty bar, every step to come, the download among them, over
+        a window at about 30 %, and its list lost three steps at the installer's first ones."""
+        begun = self.answer["begun"]
+        before = ["ask=done", "download=done", "verify=done"]
+        after = ["dashboard=todo", "files=todo", "plugin=todo", "setup=todo", "check=todo"]
+        for mode in ("update", "another", "install"):
+            with self.subTest(mode):
+                opened, found, stopping = begun[mode]
+                self.assertEqual((opened["at"], opened["shown"], opened["step"]), (0.3, 0.3, "prepare"))
+                self.assertEqual(opened["listed"].strip(";").split(";"), before + ["prepare=now", "watcher=todo"] + after)
+                self.assertEqual((found["at"], found["listed"]), (0.4, opened["listed"]))
+                self.assertEqual(stopping["listed"].strip(";").split(";"), before + ["prepare=done", "watcher=now"] + after)
+        # The Dashboard's own window, which asks and downloads itself, begins at the beginning.
+        plain = begun["plain"][0] if isinstance(begun["plain"], list) else begun["plain"]
+        self.assertEqual((plain["at"], plain["shown"]), (0, 0))
+        self.assertNotIn("done", plain["listed"])
+
+    def test_the_place_it_opens_at_is_the_bootstraps_last(self):
+        flow = _text("gui", "InstallerFlow.cs")
+        updating = flow[flow.index("Milestone[] Updating ="):flow.index("Milestone[] Removing =")]
+        rows = re.findall(r'new Milestone\("([^"]+)", ([0-9.]+), "(\w+)"\)', updating)
+        first = [step for _, _, step in rows].index("prepare")
+        self.assertEqual(rows[first - 1], ("[ok] Archive contents verified", "0.30", "verify"))
+        # The bootstrap starts the setup program only after that line.
+        script = _text("scripts", "bootstrap.ps1")
+        self.assertLess(script.index("Ok ('Archive contents verified"), script.index("$byDashboard = Request-DashboardStart"))
+
     def test_a_handover_that_did_not_finish_stays_on_its_finish_page(self):
-        failed = self.answer["smallFailed"]
+        failed = self.answer["handedFailed"]
         self.assertFalse(failed["disposed"])
         self.assertEqual(failed["page"], "finish")
 
