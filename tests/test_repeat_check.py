@@ -193,7 +193,7 @@ class JudgeTests(unittest.TestCase):
         self.assertIn("and then by 1500000 and 1600000", repeatcheck.judge(other)[0])
 
     def test_what_windows_holds_for_a_while_has_a_most_of_its_own_and_only_in_its_own_numbers(self):
-        self.assertEqual(repeatcheck.HELD, {"asked": {"heap": 1024, "heaps": 1024}})
+        self.assertEqual(repeatcheck.HELD, {"asked": {"heap": 1024, "heaps": 1024}, "shown": {"heap": 15360, "heaps": 15360}})
         one = self.reading(action="asked", quiet=False, calls={"answered": 24.0})
         most = 2 * one["times"] * 1024 + repeatcheck.QUANTUM["heap"]
         for name in ("heap", "heaps"):
