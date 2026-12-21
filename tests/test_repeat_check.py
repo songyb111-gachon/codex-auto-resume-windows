@@ -282,6 +282,28 @@ class JudgeTests(unittest.TestCase):
             for line in wrong:
                 self.assertIn("683 bytes a repetition (low median of 4 steps", line)
 
+    def test_the_shown_things_are_judged_by_the_whole_stretch_and_by_two_more_where_it_rose(self):
+        """Its four steps moved by 5 to 49 KB each with nothing kept (2026-12-22): the lower middle one alone was 17 KB."""
+        times, _, calls = repeatwindow.ACTIONS["shown"]
+        for more, wrong in (((1000, -9000), 0), ((70000, 70000), 2)):
+            with self.subTest(more=more):
+                one = self.reading(action="shown", times=times, quiet=False, calls=dict.fromkeys(calls, 4 * times))
+                for name in repeatwindow.NATIVE:
+                    one["growth"][name] = [0, 68896]
+                one["again"] = {"growth": {name: list(more) for name in repeatcheck.JUDGED}, "counts": {}}
+                self.assertEqual(wrong, len([line for line in repeatwindow.judge(one) if line.startswith("heap")]))
+        told = json.loads(repeatcheck.asked_again("shown", times, sampled=repeatwindow.sampled("shown"))["CAR_REPEAT_AGAIN"])
+        self.assertEqual(65536, told["numbers"]["heap"])
+
+    def test_the_actions_read_step_by_step_are_the_same_in_the_program_and_in_the_verdict(self):
+        shown, opened = (((ROOT / "tests" / "repeatcheck" / name).read_text(encoding="utf-8").split(at)[1].split("internal sealed class ")[0])
+                         for name, at in (("RepeatDesktop.cs", "class RepeatShown :"), ("RepeatWindow.cs", "class RepeatOpened :")))
+        for text in (shown, opened):
+            self.assertIn("SampleHeaps { get { return false; } }", text)
+        said = sum((ROOT / "tests" / "repeatcheck" / name).read_text(encoding="utf-8").count("override bool SampleHeaps { get { return false; } }")
+                   for name in repeatwindow.HARNESS)
+        self.assertEqual(len(repeatwindow.WHOLE), said)
+
     def test_known_growth_passes_alone_and_only_while_it_grows(self):
         path = "action.stack.notices"
         table = {"refused": {"path": path, "numbers": ("managed",), "fix": "v0.6.28", "why": "a card that could not be placed"}}

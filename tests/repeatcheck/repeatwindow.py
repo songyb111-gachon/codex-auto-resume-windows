@@ -194,6 +194,14 @@ def given(folder: Path, page: str = "overview", advanced: bool = False) -> Path:
 
 
 NATIVE = ("heap", "heaps")
+# Judged by the whole stretch, and by two more where it rose, not by the single steps (SampleHeaps in the C#): `opened`, whose
+# two numbers are known growth, and `shown`, whose four steps are too few for Windows' own movement in it (repeatcheck.HELD;
+# steps of 5 to 49 KB a repetition with nothing kept, 2026-12-22).
+WHOLE = ("opened", "shown")
+
+
+def sampled(action: str) -> tuple:
+    return () if action in WHOLE else NATIVE
 
 
 # All contiguous windows of allocated bytes in the three 192-reading recordings (2026-12-22).
@@ -218,9 +226,7 @@ def native_growth(found: dict) -> list[str]:
     slopes = found["native slopes"] = {}
     kept = found["native kept"] = {}
     wrong = []
-    for name in NATIVE:
-        if name in KNOWN.get(found["action"], {}).get("numbers", ()):
-            continue
+    for name in sampled(found["action"]):
         steps = found.get("native", {}).get(name, [])
         if len(steps) != reps:
             raise CheckError("expected %d differences for %s, got %d; rebuild the window check" % (reps, name, len(steps)))
@@ -255,7 +261,7 @@ def judge(found: dict) -> list[str]:
                  for step, most in (HANDED_OUT_ADVANCED if found.get("edition") == "advanced" else HANDED_OUT).items()
                  if found.get("bytes a refresh", {}).get(step, 0) > most]
     musts = {**ACTIONS, **EDITION}[found["action"]][2] + (("page advanced",) if found.get("edition") == "advanced" and found["action"] == "pages" else ())
-    return wrong + native + repeatcheck.judge(found, KNOWN, musts, BOUNDED, sampled=NATIVE)
+    return wrong + native + repeatcheck.judge(found, KNOWN, musts, BOUNDED, sampled=sampled(found["action"]))
 
 
 def run(exe: Path, task: Path, action: str, times: int | None = None, seconds: float = 1800) -> dict:
@@ -264,7 +270,7 @@ def run(exe: Path, task: Path, action: str, times: int | None = None, seconds: f
     if times < 1 or times % asked[1]:
         raise CheckError("N is a whole number of turns of %d: %d is not" % (asked[1], times))
     found = json.loads(repeatcheck.ended([str(exe), str(task), action, str(times)], seconds,
-                                         repeatcheck.asked_again(action, times, KNOWN, BOUNDED, sampled=NATIVE)).stdout)
+                                         repeatcheck.asked_again(action, times, KNOWN, BOUNDED, sampled=sampled(action))).stdout)
     found["edition"] = "advanced" if exe.stem == "RepeatAdvanced" else "standard"
     return found
 
