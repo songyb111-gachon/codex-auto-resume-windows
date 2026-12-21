@@ -678,7 +678,10 @@ class FlowTests(unittest.TestCase):
         start = guiscan.member_body("SettingsForm", "StartBootstrap")
         self.assertNotIn("process.WaitForExit(milliseconds)", start)
         self.assertIn("var clock = new InstallerClock(milliseconds);", start)
-        self.assertIn("if (clock.Over(time.ElapsedMilliseconds)) return \"running\";", start)
+        # Past the limit it says "running" (v0.6.28-beta.2: having told a bootstrap still to ask that it will not start
+        # the setup program, in the block the limit opens).
+        over = start[start.index("if (clock.Over(time.ElapsedMilliseconds))"):]
+        self.assertIn("return \"running\";", over[:over.index("output.Wait(5000);")])
         asking = start[start.index("clock.Pause(time.ElapsedMilliseconds);"):]
         self.assertLess(asking.index("asked(notes)"), asking.index("clock.Resume(time.ElapsedMilliseconds);"),
                         "the clock waits as long as the question does")
