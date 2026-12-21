@@ -92,6 +92,9 @@ namespace CodexAutoResume
     /// Every wait of the advanced edition's cards, begun, ticked once and ended by the answer it reads.
     internal sealed class RepeatWaits : RepeatTimed
     {
+        // A deliberate process-heap leak in this test executable only, once per complete round of waits.
+        private readonly int leak = int.Parse(Environment.GetEnvironmentVariable("CAR_REPEAT_WAITS_LEAK") ?? "0");
+
         protected override void Begin()
         {
             Open(FormAt(0));
@@ -109,6 +112,7 @@ namespace CodexAutoResume
                 Form.RepeatPump();
                 Did(wait.Name);
             }
+            if (leak > 0) System.Runtime.InteropServices.Marshal.AllocHGlobal(leak);
             Form.RepeatShow("advanced");
             Form.RepeatPump();
         }

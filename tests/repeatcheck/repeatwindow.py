@@ -17,6 +17,7 @@ import argparse
 import copy
 import json
 from pathlib import Path
+from statistics import median
 import sys
 import tempfile
 import time
@@ -44,7 +45,9 @@ ACTIONS = {
     "mixed": (6, 6, tuple("page " + page for page in PAGES) + ("changed", "failed", "late", "preview", "logs")),
 }
 # The advanced edition's alone, and what its bridge says to what the waits ask: that the thing waited for is there.
-EDITION = {"waits": (3, 1, ("account wait", "accounts wait", "report wait", "hourly wait", "chat wait"))}
+# N=12 gives 24 differences. In all 504 windows of that length from the three 192-reading recordings
+# (2026-12-22), even with one extra step anywhere, the median was zero. The 4 KiB floor over 2N allows 170 2/3 B/round.
+EDITION = {"waits": (12, 1, ("account wait", "accounts wait", "report wait", "hourly wait", "chat wait"))}
 EDITION_SAYS = {"advanced-account": {"done": True, "switch": None}, "advanced-accounts": {"done": True, "accounts": []},
                 "advanced-report-job": {"done": True, "status": "lost"}, "advanced-ceiling": {"done": True},
                 "advanced-chat-read": {"done": True, "turns": [], "messages": []}}
@@ -190,18 +193,31 @@ def given(folder: Path, page: str = "overview", advanced: bool = False) -> Path:
     return path
 
 
+NATIVE = ("heap", "heaps")
+
+
+def slopes(found: dict) -> dict:
+    """Median of the differences from 2N to 4N. A one-time step affects only one adjacent pair.
+    Compare matching replies for 'changed': the three snapshots keep different rows until the next reply.
+    A leak must affect enough pairs to move the median. Sparse allocations and very late starts can escape it.
+    """
+    times = int(found["times"])
+    stride = 3 if found["action"] == "changed" else 1
+    result = {}
+    for name in NATIVE:
+        if name in KNOWN.get(found["action"], {}).get("numbers", ()):
+            continue
+        steps = found.get("native", {}).get(name, [])
+        if len(steps) != 2 * times:
+            raise CheckError("expected %d differences for %s, got %d; rebuild the window check" % (2 * times, name, len(steps)))
+        result[name] = median(sum(steps[i:i + stride]) / stride for i in range(len(steps) - stride + 1))
+    return result
+
+
 def judge(found: dict) -> list[str]:
-    """repeatcheck.judge, with the native heap's blocks told from growth: the window's heap takes one block of 10 KiB or so at
-    some moment of a run, where what a repetition keeps is there from N to 2N too, half of what it is from 2N to 4N. A
-    keeper that only starts after 2N repetitions is therefore not seen in the two heap numbers (the others see it)."""
-    found.setdefault("once", [])            # what judge says rose once is for the reading itself, not for the copy
+    found["native slopes"] = slopes(found)
+    found.setdefault("once", [])
     found = dict(found)
-    growth = dict(found["growth"])
-    for name in ("heap", "heaps"):
-        first, then = growth[name]
-        if first * 4 < then:
-            growth[name] = [first, 0]
-    found["growth"] = growth
     kept = found.get("windows kept")
     if kept:
         found["rising"] = found["rising"] + [{"path": "windows kept after Dispose", "n": kept[0], "2n": kept[1], "4n": kept[2]}]
@@ -211,7 +227,7 @@ def judge(found: dict) -> list[str]:
                  for step, most in (HANDED_OUT_ADVANCED if found.get("edition") == "advanced" else HANDED_OUT).items()
                  if found.get("bytes a refresh", {}).get(step, 0) > most]
     musts = {**ACTIONS, **EDITION}[found["action"]][2] + (("page advanced",) if found.get("edition") == "advanced" and found["action"] == "pages" else ())
-    return wrong + repeatcheck.judge(found, KNOWN, musts, BOUNDED)
+    return wrong + repeatcheck.judge(found, KNOWN, musts, BOUNDED, slopes=found["native slopes"])
 
 
 def run(exe: Path, task: Path, action: str, times: int | None = None, seconds: float = 1800) -> dict:
@@ -220,33 +236,15 @@ def run(exe: Path, task: Path, action: str, times: int | None = None, seconds: f
     if times < 1 or times % asked[1]:
         raise CheckError("N is a whole number of turns of %d: %d is not" % (asked[1], times))
     found = json.loads(repeatcheck.ended([str(exe), str(task), action, str(times)], seconds,
-                                         repeatcheck.asked_again(action, times, KNOWN, BOUNDED)).stdout)
+                                         repeatcheck.asked_again(action, times, KNOWN, BOUNDED, sampled=NATIVE)).stdout)
     found["edition"] = "advanced" if exe.stem == "RepeatAdvanced" else "standard"
     return found
 
 
-# How many times as long an action is measured again where only the native heap rose (settled).
-LONGER = 8
-
-
-def settled(exe: Path, task: Path, action: str, times: int | None = None, asked=run) -> tuple[dict, list[str]]:
-    """The action's readings and what is wrong with them, a rise of the native heap alone settled by a run LONGER times as long.
-
-    The heap's blocks are Windows', the runtime's and GDI+'s own too, and they move by up to 86 KB over the six repetitions of a
-    short run with nothing kept: `waits` rose in one CI lane (run 50817931953) and in one of six runs on the maintainer's PC, and
-    over 48 repetitions the heap was 14 KB smaller (2026-12-22). What a repetition keeps is there LONGER times over in the
-    longer run, against the same floor, so a growth an eighth of what the short one finds is found by it."""
-    found = asked(exe, task, action, times)
-    wrong = judge(found)
-    if not wrong or not all(line.startswith(("heap grew ", "heaps grew ")) for line in wrong):
-        return found, wrong
-    short = found
-    found = asked(exe, task, action, int(short["times"]) * LONGER)
-    wrong = judge(found)
-    if not wrong:
-        found["once"].append("the heap moved by %d and %d over %d repetitions, and over %d by %d" % (
-            *short["growth"]["heaps"], 2 * short["times"], 2 * found["times"], found["growth"]["heaps"][1]))
-    return found, wrong
+def settled(exe: Path, task: Path, action: str, times: int | None = None) -> tuple[dict, list[str]]:
+    """One run, one verdict. Only the other counters and the walk can ask for two more stretches."""
+    found = run(exe, task, action, times)
+    return found, judge(found)
 
 
 def main(arguments=None) -> int:

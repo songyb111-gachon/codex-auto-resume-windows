@@ -279,11 +279,12 @@ def run(exe: Path, task: Path, action: str, times: int | None = None, plant: str
     return json.loads(ended([str(exe), str(task), action, str(times)] + ([plant] if plant else []), seconds, asked_again(action, times)).stdout)
 
 
-def asked_again(action: str, times: int, table: dict | None = None, bounded: dict | None = None) -> dict:
+def asked_again(action: str, times: int, table: dict | None = None, bounded: dict | None = None, *, sampled: tuple = ()) -> dict:
     """What the program is told so that it measures two longer stretches where something rose: the most of each number, and what is known."""
     known = (KNOWN if table is None else table).get(action)
     paths = (known["path"],) if known and isinstance(known["path"], str) else (known["path"] if known else ())
-    numbers = {name: QUANTUM[name] + 2 * times * HELD.get(action, {}).get(name, 0) for name in JUDGED if not (known and name in known["numbers"])}
+    numbers = {name: QUANTUM[name] + 2 * times * HELD.get(action, {}).get(name, 0) for name in JUDGED
+               if name not in sampled and not (known and name in known["numbers"])}
     return {"CAR_REPEAT_AGAIN": json.dumps({"numbers": numbers, "paths": dict({path: 1 << 50 for path in paths}, **(bounded or {}))})}
 
 
@@ -305,11 +306,13 @@ def under(path: str, known: str) -> bool:
     return path == known or path.startswith((known + "[", known + " ("))
 
 
-def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bounded: dict | None = None) -> list[str]:
+def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bounded: dict | None = None,
+          *, slopes: dict | None = None) -> list[str]:
     """What is wrong with an action's readings, one line each; [] for an action that keeps nothing but what KNOWN says.
 
     `table` is the known growth (KNOWN by default), `musts` what the action must be seen to do (ACTIONS' by default), and
-    `bounded` the caches that let everything go at a size of their own (path: most), whose rise below it is no growth."""
+    `bounded` the caches that let everything go at a size of their own (path: most), whose rise below it is no growth.
+    `slopes` gives the window's measured bytes per repetition for counters sampled throughout the stretch."""
     wrong = []
     reps = 2 * found["times"]
     known = (KNOWN if table is None else table).get(found["action"])
@@ -319,6 +322,12 @@ def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bo
         grew = int(found["growth"][name][1])
         held = HELD.get(found["action"], {}).get(name, 0)
         most = quantum(found, name) + reps * held
+        if slopes and name in slopes:
+            # The window has a reading per repetition for these numbers. Keep the allowance for the same 2N repetitions.
+            slope = slopes[name]
+            if slope * reps > most and not (known and name in known["numbers"]):
+                wrong.append("%s grew by %.1f bytes a repetition (median; allowance %d over %d repetitions)" % (name, slope, most, reps))
+            continue
         if name == "committed" and known and "heaps" in known["numbers"]:
             # Pages hold the blocks: what the known growth adds to the blocks is not growth of the pages a second time.
             most += max(0, int(found["growth"]["heaps"][1]))
@@ -353,8 +362,13 @@ def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bo
 
 
 def line(found: dict) -> str:
-    grew = ", ".join("%s %+d/%d" % (name, found["growth"][name][1], quantum(found, name))
-                     for name in JUDGED + (("given",) if found["quiet"] else ()))
+    def number(name):
+        if name in found.get("native slopes", {}):
+            limit = quantum(found, name) / (2 * found["times"]) + HELD.get(found["action"], {}).get(name, 0)
+            return "%s median %+.1f/%.1f B/rep" % (name, found["native slopes"][name], limit)
+        return "%s %+d/%d" % (name, found["growth"][name][1], quantum(found, name))
+
+    grew = ", ".join(number(name) for name in JUDGED + (("given",) if found["quiet"] else ()))
     return "%-7s N=%-5d %5.1f s  %s  | private %+d KiB, %d objects, %d paths" % (
         found["action"], found["times"], found["seconds"], grew, found["growth"]["private"][1] / 1024, found["objects"], found["paths"]) + "".join(
             "\n    measured again: " + once for once in found.get("once", ()))

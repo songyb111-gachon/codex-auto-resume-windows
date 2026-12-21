@@ -469,6 +469,8 @@ namespace CodexAutoResume
     /// The Dashboard open on canned replies.
     internal abstract class RepeatDashboard : RepeatAction
     {
+        internal override bool SampleHeaps { get { return true; } }
+
         protected readonly RepeatReplies Replies = new RepeatReplies();
         protected SettingsForm Form;
         private System.Threading.ThreadExceptionEventHandler caught;
@@ -831,6 +833,9 @@ namespace CodexAutoResume
     /// is what the window's own statics keep of a window that is gone.
     internal sealed class RepeatOpened : RepeatDashboard
     {
+        // Both native counters are known growth. Count kept windows only at the original stretch boundaries.
+        internal override bool SampleHeaps { get { return false; } }
+
         // The check's own records, static so that the walk, which follows the action's fields, does not count them.
         private static readonly List<WeakReference> gone = new List<WeakReference>();
         private static readonly List<object> kept = new List<object>();

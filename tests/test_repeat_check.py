@@ -27,6 +27,7 @@ for _folder in (ROOT / "tests", ROOT / "tests" / "repeatcheck"):
         sys.path.insert(0, str(_folder))
 
 import repeatcheck  # noqa: E402
+import repeatwindow  # noqa: E402
 import test_host_shell  # noqa: E402
 
 BUILDABLE = sys.platform == "win32" and test_host_shell.CSC.is_file()
@@ -154,37 +155,73 @@ class JudgeTests(unittest.TestCase):
             told = json.loads(repeatcheck.asked_again(action, 6)["CAR_REPEAT_AGAIN"])
             self.assertEqual(told["numbers"]["heap"], most)
 
-    def test_a_rise_of_the_window_s_native_heap_alone_is_settled_by_a_run_eight_times_as_long_and_no_other_is(self):
-        """CI run 50817931953: `waits` moved the heap by 9,904 over six repetitions, then by 5,048 and 28,352, with nothing kept."""
-        import repeatwindow
-        calls = {call: 24.0 for call in repeatwindow.EDITION["waits"][2]}
+    def waits(self, steps, first=0, name="heap"):
+        times, _, calls = repeatwindow.EDITION["waits"]
+        self.assertEqual(len(steps), 2 * times)
+        native = {key: [0] * len(steps) for key in repeatwindow.NATIVE}
+        native[name] = steps
+        one = self.reading(action="waits", quiet=False, calls=dict.fromkeys(calls, 4 * times), times=times, native=native)
+        one["growth"][name] = [first, sum(steps)]
+        return one
 
-        def reading(times, again, **grew):
-            one = self.reading(action="waits", quiet=False, calls=calls, times=float(times))
-            for name, by in grew.items():
-                one["growth"][name] = [float(by), float(by)]
-            one["again"] = {"growth": {name: [float(each) for each in again] for name in repeatcheck.QUANTUM}, "counts": {}}
-            return one
+    def test_the_clean_window_can_gain_and_lose_threads_and_keep_one_time_blocks(self):
+        # Thread blocks come and go, with a large net gain in both stretches.
+        steps = [3144, -3144, 0, 0, 0, 0, 0, 0] * 3
+        steps[4], steps[11], steps[22] = 74496, -11312, 4172
+        one = self.waits(steps, first=20000, name="heaps")
+        one["again"] = {"growth": {"heaps": [5048, 28352]}}
+        self.assertEqual([], repeatwindow.judge(one))
 
-        def settled(*readings):
-            asked = []
+    def test_one_step_early_or_late_is_no_native_growth(self):
+        for at in range(24):
+            with self.subTest(at=at):
+                steps = [0] * 24
+                steps[at] = 150000
+                self.assertEqual([], repeatwindow.judge(self.waits(steps, first=50000)))
 
-            def run(_exe, _task, action, times):
-                asked.append((action, times))
-                return readings[len(asked) - 1]
-            _found, wrong = repeatwindow.settled(Path("x.exe"), Path("x.json"), "waits", asked=run)
-            return asked, wrong
+    def test_a_native_leak_under_a_large_step_is_found(self):
+        for at in range(24):
+            with self.subTest(at=at):
+                steps = [800] * 24
+                steps[at] += 150000
+                wrong = repeatwindow.judge(self.waits(steps, first=12 * 800))
+                self.assertEqual(len(wrong), 1)
+                self.assertIn("heap grew by 800", wrong[0])
 
-        rose = reading(3, (5048, 28352), heap=9904, heaps=9904)
-        self.assertEqual(settled(rose, reading(24, (0, 0), heap=-14112, heaps=-18528)), ([("waits", None), ("waits", 24)], []))
-        asked, wrong = settled(rose, reading(24, (33600, 33600), heap=33600, heaps=33600))
-        self.assertEqual((asked, len(wrong)), ([("waits", None), ("waits", 24)], 2), "700 bytes a repetition")
-        # Any other number, and the heap beside another, is said by the first run; so is a run with nothing wrong.
-        for more in ({"handles": 1}, {"gdi": 1, "heap": 9904}, {"managed": 9904, "heaps": 9904}):
-            with self.subTest(more):
-                asked, wrong = settled(reading(3, (9904, 9904), **more))
-                self.assertEqual((len(asked), len(wrong)), (1, len(more)))
-        self.assertEqual(settled(reading(3, (0, 0))), ([("waits", None)], []))
+    def test_a_native_leak_starting_after_2n_is_found(self):
+        wrong = repeatwindow.judge(self.waits([0] * 8 + [683] * 16, name="heaps"))
+        self.assertEqual(len(wrong), 1)
+        self.assertIn("heaps grew by 683", wrong[0])
+
+    def test_683_native_bytes_each_are_found_even_across_a_thread_exit(self):
+        for name in repeatwindow.NATIVE:
+            steps = [683] * 24
+            steps[12] -= 29952
+            wrong = repeatwindow.judge(self.waits(steps, first=12 * 683, name=name))
+            self.assertEqual(len(wrong), 1)
+            self.assertIn(name + " grew by 683", wrong[0])
+
+    def test_only_native_window_counters_use_the_samples_and_keep_the_floor(self):
+        one = self.waits([170] * 24)
+        self.assertEqual([], repeatwindow.judge(one))
+        one = self.waits([171] * 24)
+        self.assertEqual(1, len(repeatwindow.judge(one)))
+        one["empty"]["heap"] = [0, 4104]
+        self.assertEqual([], repeatwindow.judge(one))
+        one["growth"]["handles"] = [0, 1]
+        self.assertIn("handles grew by 1", repeatwindow.judge(one)[0])
+        one["native"]["heaps"].pop()
+        with self.assertRaises(repeatcheck.CheckError):
+            repeatwindow.judge(one)
+        told = repeatcheck.asked_again("waits", 12, sampled=repeatwindow.NATIVE)
+        self.assertEqual(set(repeatcheck.JUDGED) - {"heap", "heaps"}, set(json.loads(told["CAR_REPEAT_AGAIN"])["numbers"]))
+
+    def test_the_three_changed_replies_are_compared_at_the_same_point_in_the_cycle(self):
+        for kept in (0, 683):
+            steps = [size + kept for size in (10000, 20000, -30000)] * 4
+            native = dict.fromkeys(repeatwindow.NATIVE, steps)
+            self.assertEqual(dict.fromkeys(repeatwindow.NATIVE, kept),
+                             repeatwindow.slopes(dict(times=6, action="changed", native=native)))
 
     def test_known_growth_passes_alone_and_only_while_it_grows(self):
         path = "action.stack.notices"
