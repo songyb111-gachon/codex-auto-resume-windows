@@ -188,7 +188,12 @@ pub fn within(
     std::thread::Builder::new()
         .name("shortcut".to_owned())
         .spawn(move || {
-            let _ = send.send(work(&told));
+            // A panic in the work ends the thread without an answer: the sender goes with it, and the wait below reads
+            // that as no answer, as it reads a late one.
+            if let Ok(code) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&told)))
+            {
+                let _ = send.send(code);
+            }
         })
         .map_err(|_| NoAnswer)?;
     receive.recv_timeout(limit).map_err(|_| {
