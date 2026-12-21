@@ -287,14 +287,15 @@ class EngineTests(Scratch):
                 make_desktop_shortcut(config.Paths(self.home))
                 code, out = self.run_cli("uninstall", *words)
                 self.assertEqual(code, 0, out)
-                self.assertFalse(self.link.exists())
+                self.assertFalse(self.link.exists(), out)
                 self.assertIn("desktop shortcut", out)
 
     def test_uninstall_removes_ours_though_the_notification_identity_is_anothers(self):
         make_desktop_shortcut(config.Paths(self.home))
         with patch.object(startup, "notification_identity_owner", return_value=False):
-            self.assertEqual(self.run_cli("uninstall", "--keep-state")[0], 0)
-        self.assertFalse(self.link.exists())
+            code, out = self.run_cli("uninstall", "--keep-state")
+        self.assertEqual(code, 0, out)
+        self.assertFalse(self.link.exists(), out)
 
     def test_uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read(self):
         link = self.someone_elses(self.base / "theirs" / "program.exe")
