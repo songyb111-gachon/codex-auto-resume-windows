@@ -58,6 +58,7 @@
   "tests/test_gui_layout_audit_4.py",
   "tests/test_gui_layout_codex_changed.py",
   "tests/test_gui_one_frame.py",
+  "tests/test_gui_one_setup_window.py",
   "tests/test_gui_pending_before_read.py",
   "tests/test_gui_pending_double_click.py",
   "tests/test_gui_pill_settles.py",
