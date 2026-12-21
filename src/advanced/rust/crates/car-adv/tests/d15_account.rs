@@ -5,7 +5,7 @@
 //! `ntr_account.rs`'s; the cards' world is scripted and each of its slots can be told to panic. Scratch homes under
 //! %TEMP%; no Codex is asked; seals are a stand-in, never DPAPI.
 //!
-//! Run: `cargo test --locked -p car-adv --test d15_account` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test d15_account` (in src/advanced/rust).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};

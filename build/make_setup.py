@@ -11,9 +11,9 @@ what the ZIP installs, asking what the ZIP's Install.cmd asks, and ends with its
 builds it right after the archive, from the very file it wrote, and writes a .sha256 beside it as it does for
 the archive.
 
-Double-clicked, it is a window (v0.6.16): the product's installer window, gui/InstallerWindow.cs and
-gui/InstallerFlow.cs, drawn with the settings window's own controls in its palette - the [installer], [controls] and
-[generated] groups of gui/window.sources, and gui/WindowJson.cs for the catalogs it reads - beside
+Double-clicked, it is a window (v0.6.16): the product's installer window, src/gui/InstallerWindow.cs and
+src/gui/InstallerFlow.cs, drawn with the settings window's own controls in its palette - the [installer], [controls] and
+[generated] groups of src/gui/window.sources, and src/gui/WindowJson.cs for the catalogs it reads - beside
 build/setup/SetupWindow.cs, which gives the window what a setup program has. So it is a Windows program, not a
 console one: with -Silent it shows nothing and asks nothing, as before.
 
@@ -50,10 +50,10 @@ import normalize_pe  # noqa: E402
 
 SOURCE = "build/setup/Setup.cs"
 WINDOW = "build/setup/SetupWindow.cs"
-# What the setup program takes of the settings window's sources: the groups of gui/window.sources it is drawn with,
+# What the setup program takes of the settings window's sources: the groups of src/gui/window.sources it is drawn with,
 # and the one file of another group whose JSON reader the catalogs need.
 GROUPS = ("installer", "controls", "generated")
-JSON = "gui/WindowJson.cs"
+JSON = "src/gui/WindowJson.cs"
 MANIFEST = "build/setup/setup.manifest"
 ICON = "assets/codex-auto-resume.ico"
 # The name of the one managed resource, the carried archive, as Setup.cs asks for it (Embedded.Resource).
@@ -69,10 +69,10 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def window_sources(root: Path = ROOT) -> list:
-    """The settings window's sources the setup program is compiled with, in gui/window.sources' order: its GROUPS,
+    """The settings window's sources the setup program is compiled with, in src/gui/window.sources' order: its GROUPS,
     then JSON. The list is read the way tests/guiscan.py reads it, so a file added to a group joins both."""
     found, group = {}, None
-    for line in (root / "gui" / "window.sources").read_text(encoding="utf-8").splitlines():
+    for line in (root / "src" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
@@ -83,7 +83,7 @@ def window_sources(root: Path = ROOT) -> list:
             found[group].append(line)
     missing = [name for name in GROUPS if not found.get(name)]
     if missing:
-        raise SystemExit("gui/window.sources has no %s" % ", ".join("[%s]" % name for name in missing))
+        raise SystemExit("src/gui/window.sources has no %s" % ", ".join("[%s]" % name for name in missing))
     return [name for name in GROUPS for name in found[name]] + [JSON]
 
 

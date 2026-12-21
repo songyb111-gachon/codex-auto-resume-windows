@@ -5,7 +5,7 @@ once; M10 - a Delete held by a switch or a read says so; M11 - Save the account 
 
 Every home is a temporary folder, every sign-in file a fixture of no one's; nothing real is read, closed or switched.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from test_advanced_autoswitch_swap import ONE  # noqa: E402
 from codex_auto_resume_advanced.control import autoswitch as accounts  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import Refusal  # noqa: E402
 
-CARD = ac.ROOT / "advanced" / "gui" / "AdvancedAccounts.cs"
+CARD = ac.ROOT / "src" / "advanced" / "gui" / "AdvancedAccounts.cs"
 
 
 def card() -> str:

@@ -2,7 +2,7 @@
 
 `shim.install()` puts this class in place of `codex_auto_resume.engine.Engine` as the package loads, so every module that
 builds an engine - a test's harness, the watcher's App, Rescan, the Diagnostics check - builds this one. Each engine is
-a session of one `car-harness serve` process the whole run shares (rust/crates/car-harness/src/proxy.rs), holding one
+a session of one `car-harness serve` process the whole run shares (src/rust/crates/car-harness/src/proxy.rs), holding one
 car-engine `Engine`; every method call goes there, and everything the engine asks of its world comes back over the same pipe and is answered here
 by the objects the test handed in, unchanged: its store, its source, its backend, its clock, its log, its notifier,
 its words for this time, jitter's draw (`_random`), `time.localtime` and the environment. So a scenario is the same
@@ -53,7 +53,7 @@ def harness() -> Path:
     named = os.environ.get("CODEX_AR_HARNESS_EXE")
     if named:
         return Path(named)
-    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
+    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "src" / "rust" / "target"
     return target / "release" / "car-harness.exe"
 
 

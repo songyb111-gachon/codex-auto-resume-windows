@@ -5,8 +5,8 @@ was never shown. Goal continuation, tried where M2b was not measured (#70, DECIS
 engines", BETA1-PLAN "Left"), takes its continuation back when Codex did not take it in time: the journal's `withdraw`
 with the reason `channel_not_taken`. Its words exist in all 22 languages (the core's `reason.channel_not_taken`, in every
 catalog since seat catjson moved it there from car-words' beta.rs); the advanced window carries
-them as `page.timeline.channel_not_taken` (advanced/src/.../locales) and writes them in that line's Detail cell
-(advanced/gui/AdvancedTimeline.cs, the `TimelineLineWritten` point of gui/Dashboard.cs).
+them as `page.timeline.channel_not_taken` (src/advanced/src/.../locales) and writes them in that line's Detail cell
+(src/advanced/gui/AdvancedTimeline.cs, the `TimelineLineWritten` point of src/gui/Dashboard.cs).
 
 One probe, compiled with the standard window's sources and again with the advanced overlay's: it builds the Timeline
 dialog (BuildTimeline, never shown) for the same journal in every one of the 22 languages and reads each line's three cells.
@@ -36,8 +36,8 @@ from codex_auto_resume import l10n  # noqa: E402
 
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-OVERLAY = ROOT / "advanced" / "gui" / "window.sources"
-ADVANCED_LOCALES = next(iter(sorted((ROOT / "advanced" / "src").glob("*/locales"))))
+OVERLAY = ROOT / "src" / "advanced" / "gui" / "window.sources"
+ADVANCED_LOCALES = next(iter(sorted((ROOT / "src" / "advanced" / "src").glob("*/locales"))))
 KEY = "page.timeline.channel_not_taken"
 
 # One recovery's journal as the Timeline reads it (control/records.py `timeline`): the take-back among its neighbours, and
@@ -139,7 +139,7 @@ def build(work: Path, name: str, overlay: bool) -> Path:
     probe = work / (name + ".cs")
     probe.write_text(PROBE, encoding="utf-8")
     built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                            "/main:CodexAutoResume.TimelineReasonProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                            "/main:CodexAutoResume.TimelineReasonProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                             *(["/define:ADVANCED"] if overlay else []),
                             "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                             *sources, str(probe)],
@@ -260,15 +260,15 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("TimelineLineWritten", receipts)
 
     def test_the_point_has_a_body_only_in_the_advanced_overlay(self):
-        bodies = [path for path in sorted((ROOT / "gui").glob("*.cs"))
+        bodies = [path for path in sorted((ROOT / "src" / "gui").glob("*.cs"))
                   if re.search(r"partial void TimelineLineWritten\([^)]*\)\s*\{", path.read_text(encoding="utf-8"))]
         self.assertEqual(bodies, [])
-        overlay = (ROOT / "advanced" / "gui" / "AdvancedTimeline.cs").read_text(encoding="utf-8")
+        overlay = (ROOT / "src" / "advanced" / "gui" / "AdvancedTimeline.cs").read_text(encoding="utf-8")
         self.assertRegex(overlay, r"partial void TimelineLineWritten\(Dictionary<string, object> item, ListViewItem line\)\s*\{")
-        self.assertIn("advanced/gui/AdvancedTimeline.cs", OVERLAY.read_text(encoding="utf-8"))
+        self.assertIn("src/advanced/gui/AdvancedTimeline.cs", OVERLAY.read_text(encoding="utf-8"))
 
     def test_the_fallback_is_the_english_catalog_s_sentence(self):
-        overlay = (ROOT / "advanced" / "gui" / "AdvancedTimeline.cs").read_text(encoding="utf-8")
+        overlay = (ROOT / "src" / "advanced" / "gui" / "AdvancedTimeline.cs").read_text(encoding="utf-8")
         fallback = re.search(r'ChannelNotTakenWords =\s*"([^"]+)";', overlay).group(1)
         self.assertEqual(fallback, advanced_catalog("en")[KEY])
 

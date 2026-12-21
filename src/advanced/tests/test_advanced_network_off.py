@@ -4,7 +4,7 @@ is loaded and no courier process starts.
 
 test_advanced_resident's NothingWhileOffTests hold the same for the status server alone; this holds it for every capability.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_network_off.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_network_off.py
 """
 from __future__ import annotations
 
@@ -43,10 +43,10 @@ class NothingOfTheNetworkWhileOffTests(ac.AdvancedCase):
                 + "".join("import codex_auto_resume_advanced.%s\n" % name for name in IMPORTED)
                 + "print('\\n'.join(sorted(m for m in sys.modules if '.courier.' in m or m.endswith('.courier')"
                   " or m in %r)))\n" % (NETWORKING,))
-        root = Path(__file__).resolve().parents[2]
+        root = Path(__file__).resolve().parents[3]
         found = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
                                env=dict(os.environ, CODEX_AR_EDITION="advanced",
-                                        PYTHONPATH="%s;%s" % (root / "src", root / "advanced" / "src")),
+                                        PYTHONPATH="%s;%s" % (root / "src", root / "src" / "advanced" / "src")),
                                creationflags=NO_WINDOW)
         self.assertEqual((found.returncode, found.stderr), (0, ""))
         loaded = set(found.stdout.split())

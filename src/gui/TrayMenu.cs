@@ -1,7 +1,7 @@
 // Codex Auto Resume - the icon's right-click menu: what it offers, the drawn menu, Windows' own as the fallback, and
 // asking Windows to draw its own dark (v0.6.27, S6.3e).
 //
-// ui/tray/menu.py ported call for call, the other half of gui/TrayIcon.cs's partial class. What it offers is one list,
+// ui/tray/menu.py ported call for call, the other half of src/gui/TrayIcon.cs's partial class. What it offers is one list,
 // MenuItems, and both ways of showing it are built from that list alone. The drawn menu (MenuWindow, ui/popup/menuwindow.py)
 // is shown first; Windows' own (TrackPopupMenu) only where the reference shows it: no window of the icon's own, a drawn
 // menu that broke (given up for the rest of the icon's life), or an opening Windows refused the drawn menu the foreground

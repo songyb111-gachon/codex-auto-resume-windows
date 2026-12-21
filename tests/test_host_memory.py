@@ -1,12 +1,12 @@
 """The watcher host's steady work leaves no garbage behind (seat memfix, gate check 6 of the v0.6.27 final).
 
 The host's pump pulls the core's next event four times a second, and before each pull it looks at the file the host was
-started from (HostImage, gui/HostPump.cs). A look that made strings - "<volume>:<index>", 2-3 KB a second - filled the
+started from (HostImage, src/gui/HostPump.cs). A look that made strings - "<volume>:<index>", 2-3 KB a second - filled the
 .NET runtime's youngest generation for hours between its collections, and the host's private memory climbed with it
 through the soak's hour (tests/rustdiff/soak.py: +1.84 and +2.69 MiB against v0.6.26's +0.08 and +0.85). The look now
 compares two numbers.
 
-The test compiles the host's sources (gui/host.sources, as make_gui.ps1 does) with a console entry of its own, makes a
+The test compiles the host's sources (src/gui/host.sources, as make_gui.ps1 does) with a console entry of its own, makes a
 pump over a scratch file, and runs the pump's own look 20,000 times - about 80 minutes of a running host - counting the
 bytes the runtime handed out meanwhile (AppDomain.MonitoringTotalAllocatedMemorySize, read after a collection). No
 window, no core: the pump is never started, so car_core.dll is never loaded.
@@ -100,7 +100,7 @@ class LookTests(unittest.TestCase):
 # state database's pages) and frees it again; Windows' default heap kept every page it had once committed for that, the
 # longer-lived blocks made between reads scattered over them. HeapSetInformation(HeapOptimizeResources) after each tick
 # gave nothing back (the pages are not wholly free). The host now asks Windows for the segment heap in its manifest
-# (gui/host.manifest, heapType SegmentHeap): the same blocks, and the pages a read freed are handed back between ticks.
+# (src/gui/host.manifest, heapType SegmentHeap): the same blocks, and the pages a read freed are handed back between ticks.
 # On the soak's script the accelerated run's private commit rose +0.4 MiB in 45 minutes against +1.1 to +2.4 without it.
 
 HEAP_HARNESS = r"""

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use car_machine::json::{Options, from_slice, to_string};
 
 fn golden_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/golden")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../tests/golden")
 }
 
 fn files(folder: &Path, found: &mut Vec<PathBuf>) {

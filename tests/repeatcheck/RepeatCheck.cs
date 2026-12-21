@@ -1,7 +1,7 @@
 // The fast check's harness (v0.6.28, plans/v0628-fastcheck, stage 1): the host's surfaces made as the host makes them, each
 // of their actions repeated N, 2N and 4N times, what the process HOLDS read after each, and whatever grew named.
 //
-// Compiled by tests/repeatcheck/repeatcheck.py with the host's own sources (gui/host.sources) and RepeatActions.cs, and by
+// Compiled by tests/repeatcheck/repeatcheck.py with the host's own sources (src/gui/host.sources) and RepeatActions.cs, and by
 // repeatwindow.py with the settings window's and RepeatWindow.cs; never shipped. Each of the two gives RepeatSide: its
 // actions, and what only its sources or framework know. Nothing is shown (each of the two files says how).
 //

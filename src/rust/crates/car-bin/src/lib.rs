@@ -323,7 +323,7 @@ fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> V
 
 /// The Dashboard of the installation just made, opened as today's setup window opens it at its end: by its own file
 /// in the installation, with no argument. A Dashboard that cannot be opened is no failure of the install.
-/// The page the Dashboard that started the update stood on (gui/DashboardMaintenance.cs, PageArgument and
+/// The page the Dashboard that started the update stood on (src/gui/DashboardMaintenance.cs, PageArgument and
 /// UpdatingPageVariable), handed to this program through the bootstrap's environment (v0.6.27-beta.4, beta.3's live
 /// acceptance W5 note 12). An update started by v0.6.26 or older names none.
 pub const UPDATING_PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
@@ -376,7 +376,7 @@ pub enum DashboardOpen {
 }
 
 /// The new Dashboard at the end of an install that succeeded, opened ONCE, as the setup window's Finish and the
-/// Dashboard's own update open it (gui/HostApp.cs, HandOver.OpenOnce): a window of the installation's program that is
+/// Dashboard's own update open it (src/gui/HostApp.cs, HandOver.OpenOnce): a window of the installation's program that is
 /// open comes forward where it is; a process that runs that program already - with or without a window yet - is left
 /// to show itself; only where neither is found is one started, on the page the Dashboard that started the update stood
 /// on ([`UPDATING_PAGE`]).
@@ -385,7 +385,7 @@ pub enum DashboardOpen {
 /// install.ps1 opened it again where it was (Open-ClosedDashboard: its page, section and bounds, `--after-update`) just
 /// before it ended; half a second later this program started one more, by its file and a page alone. Neither window was
 /// on screen yet, so neither start found the other to hand over to (a window takes an open request only once it is
-/// shown, gui/WindowReopen.cs TakeOpenRequest), and two Dashboards stood on the same rectangle. install.ps1 has always
+/// shown, src/gui/WindowReopen.cs TakeOpenRequest), and two Dashboards stood on the same rectangle. install.ps1 has always
 /// ended before this runs, so the window it opened again already runs here - however close the two starts are - and it
 /// is the one kept: asked to come forward where it is, never on this program's page.
 ///
@@ -454,7 +454,7 @@ fn came_forward(exe: &str, besides: Option<u32>) -> bool {
 }
 
 /// Whether a process other than this one and `besides` runs the program `exe` - that very file, by its full path in one
-/// spelling - whether or not it has a window yet (HandOver.RunsAlready, gui/HostApp.cs). A program of the same name
+/// spelling - whether or not it has a window yet (HandOver.RunsAlready, src/gui/HostApp.cs). A program of the same name
 /// elsewhere - another installation, the archive's own window program, a Dashboard whose program an update moved aside
 /// - is not it. Where the process list cannot be read, none runs.
 pub fn dashboard_runs(exe: &str, besides: Option<u32>) -> bool {

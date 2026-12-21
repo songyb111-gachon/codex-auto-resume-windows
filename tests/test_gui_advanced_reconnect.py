@@ -184,7 +184,7 @@ class PageTests(unittest.TestCase):
     """The advanced edition's page, which this lane does not compile: what it asks and what it says, in its source."""
 
     def setUp(self):
-        self.page = (ROOT / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
+        self.page = (ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
 
     def test_every_advanced_call_goes_through_call_advanced(self):
         self.assertIn("bridge.CallAdvanced(command, argument, action)", self.page)

@@ -37,7 +37,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 class SourceTests(unittest.TestCase):
     def test_the_idle_turns_take_one_step_each_until_the_last(self):
-        page = guiscan.read("gui/SettingsPage.cs")
+        page = guiscan.read("src/gui/SettingsPage.cs")
         # By its declaration: member_body takes `else BuildEditorsLater();` for one.
         later = guiscan._block(page, page.index("private void BuildEditorsLater()"))
         self.assertIn("if (!IsDisposed && left && (IdleStepWaits() || BuildEditorsStep())) return;", later)
@@ -264,7 +264,7 @@ class StepsTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "EditorSteps.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.EditorStepsProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.EditorStepsProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

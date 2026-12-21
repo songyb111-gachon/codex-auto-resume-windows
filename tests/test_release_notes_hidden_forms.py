@@ -3,7 +3,7 @@
 
 ceb426f47 refused the code's own words - DAY_LOOKS' names and colours, the status.aside keys and sentences - but let
 "Press the version text six times", "a hidden easter egg", "Confetti falls", "Christmases" and "Seol-lal" through.
-build/release_notes.py now also refuses the press described (PRESS_PATTERNS, from gui/SoftEggs.cs), each day's name with
+build/release_notes.py now also refuses the press described (PRESS_PATTERNS, from src/gui/SoftEggs.cs), each day's name with
 its letters spelled apart, plural or possessive, and the Korean day names with their particles. Every entry of both
 changelogs still passes, and the ordinary words real entries use ("six hours", "the sixth page", "hidden", "pressed",
 "여섯 번 열 때", "발생일") are not refused.

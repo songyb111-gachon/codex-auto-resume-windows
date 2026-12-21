@@ -15,7 +15,7 @@ fn main() {
     if std::env::var_os("CARGO_FEATURE_EXPORTS").is_none() {
         return;
     }
-    let fields = manifest_fields(&here.join("../../../.codex-plugin/plugin.json"));
+    let fields = manifest_fields(&here.join("../../../../.codex-plugin/plugin.json"));
     link_version(
         &fields,
         Program::Dll("car_core"),

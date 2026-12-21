@@ -15,7 +15,7 @@ fn package(src: &Path) {
 }
 
 /// A tree as the repository lays it out: the manifest and core's package at the top, the advanced package in
-/// `advanced\src`, the two cargo workspaces' programs under `rust\target` and `advanced\rust\target`.
+/// `src\advanced\src`, the two cargo workspaces' programs under `src\rust\target` and `src\advanced\rust\target`.
 fn tree(base: &Path) -> PathBuf {
     let tree = base.join("checkout");
     std::fs::create_dir_all(tree.join(".codex-plugin")).unwrap();
@@ -25,7 +25,7 @@ fn tree(base: &Path) -> PathBuf {
     )
     .unwrap();
     std::fs::create_dir_all(tree.join("src").join("codex_auto_resume")).unwrap();
-    package(&tree.join("advanced").join("src"));
+    package(&tree.join("src").join("advanced").join("src"));
     tree
 }
 
@@ -34,9 +34,9 @@ fn a_program_built_in_a_source_tree_finds_the_tree_its_version_and_its_package()
     let base = scratch("source-tree");
     let tree = tree(&base);
     for program in [
-        tree.join(r"advanced\rust\target\release\codex-auto-resume.exe"),
-        tree.join(r"advanced\rust\target\debug\deps\car_adv-0123.exe"),
-        tree.join(r"rust\target\release\codex-auto-resume.exe"),
+        tree.join(r"src\advanced\rust\target\release\codex-auto-resume.exe"),
+        tree.join(r"src\advanced\rust\target\debug\deps\car_adv-0123.exe"),
+        tree.join(r"src\rust\target\release\codex-auto-resume.exe"),
     ] {
         assert_eq!(project_root_of(&program), tree, "{}", program.display());
     }
@@ -44,10 +44,10 @@ fn a_program_built_in_a_source_tree_finds_the_tree_its_version_and_its_package()
         car_config::codex::version(&tree.to_string_lossy(), &mut |_| {}),
         "9.8.7-beta.6"
     );
-    assert_eq!(package_src(&tree), tree.join("advanced").join("src"));
+    assert_eq!(package_src(&tree), tree.join("src").join("advanced").join("src"));
     assert_eq!(
         locales(&tree),
-        tree.join(r"advanced\src").join(PACKAGE).join("locales")
+        tree.join(r"src\advanced\src").join(PACKAGE).join("locales")
     );
     // The plug's look finds the package there: the factory is called (the m2b-try run found no `measure`).
     let mut made = false;
@@ -82,14 +82,14 @@ fn an_installation_and_anything_else_keep_the_folder_above_bin() {
     let elsewhere = base.join(r"target\release\codex-auto-resume.exe");
     assert_eq!(project_root_of(&elsewhere), base.join("target"));
     std::fs::remove_file(tree.join(".codex-plugin").join("plugin.json")).unwrap();
-    let program = tree.join(r"advanced\rust\target\release\codex-auto-resume.exe");
+    let program = tree.join(r"src\advanced\rust\target\release\codex-auto-resume.exe");
     assert_eq!(
         project_root_of(&program),
-        tree.join(r"advanced\rust\target")
+        tree.join(r"src\advanced\rust\target")
     );
     assert_eq!(
-        package_src(&tree.join(r"advanced\rust\target")),
-        tree.join(r"advanced\rust\target\src")
+        package_src(&tree.join(r"src\advanced\rust\target")),
+        tree.join(r"src\advanced\rust\target\src")
     );
     let _ = std::fs::remove_dir_all(&base);
 }
@@ -100,7 +100,7 @@ fn an_installation_and_anything_else_keep_the_folder_above_bin() {
 #[test]
 fn the_live_discovery_and_the_account_sessions_carry_the_products_version() {
     let manifest =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\..\..\.codex-plugin\plugin.json");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\..\..\..\.codex-plugin\plugin.json");
     let tree = manifest.parent().and_then(Path::parent).unwrap();
     let expected = car_config::codex::version(&tree.to_string_lossy(), &mut |_| {});
     assert_ne!(expected, "unknown", "this test runs in the source tree");

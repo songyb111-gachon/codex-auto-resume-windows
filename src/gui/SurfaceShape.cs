@@ -3,7 +3,7 @@
 //
 // The C# port of src/codex_auto_resume/brand/shape.py, call for call: design_smoothing, corner, smoothed,
 // corner_segments, outline, flatten, and the corner's tables (profile, edge_at, inside_corner, inside, distance) the
-// shadows and the card's cut read. gui/SoftShape.cs is the window's copy of the same numbers, but it reads the window's
+// shadows and the card's cut read. src/gui/SoftShape.cs is the window's copy of the same numbers, but it reads the window's
 // Palette and Design and does not compile without the window (seam (1) of S6.3's first return), so the host has this
 // port, on the C runtime's sin, cos, tan and sqrt as the Python's math is. Coordinates are pixels, y down.
 using System;

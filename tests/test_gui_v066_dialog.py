@@ -36,7 +36,7 @@ def built_exe():
 
     This used to load build/CodexAutoResumeSettings.exe, which is not tracked: a checkout keeps whichever one
     was built last, so the tests skipped wherever nobody had run build/make_gui.ps1 (every CI lane), and read an
-    old window where somebody had. Every other window test compiles gui/window.sources itself with the in-box
+    old window where somebody had. Every other window test compiles src/gui/window.sources itself with the in-box
     compiler, and so does this one - the same list, into a temporary folder, nothing in build/."""
     if "exe" not in _BUILT:
         folder = tempfile.TemporaryDirectory()

@@ -6,7 +6,7 @@ for a notice about no conversation, every notice is exactly the standard edition
 Held against the shipped definition and statement, the edition's own surface, core's notifier and the watcher's
 handling of what the surface says. The registry is never read: every test gives the handler check its own reader.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

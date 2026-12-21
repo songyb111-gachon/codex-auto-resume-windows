@@ -2,7 +2,7 @@
 //
 // ui/tray/words.py and the parts of ui/words.py it reads (countdown, share, left, window_name), ported call for call.
 // Pure: it asks Windows nothing. Lengths and cuts are by code point, as Python's len and slices count a str.
-// A JSON number reaches the host as a double (gui/SurfaceJson.cs, the window's Json): a whole one is read as the int
+// A JSON number reaches the host as a double (src/gui/SurfaceJson.cs, the window's Json): a whole one is read as the int
 // the core writes (PopupWords.Str), so `300` and `300.0` are one value here (AUDIT-v0628, S6.3c).
 using System;
 using System.Collections.Generic;

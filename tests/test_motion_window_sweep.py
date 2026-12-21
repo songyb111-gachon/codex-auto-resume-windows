@@ -1,5 +1,5 @@
 """v0.6.24: the window's render mode draws the status light's sweep, the line under the headline gliding in as it ends,
-and the veil under a dialog (gui/WindowRender.cs RenderSweep, PaintVeil).
+and the veil under a dialog (src/gui/WindowRender.cs RenderSweep, PaintVeil).
 
 - A frame `sweep` ms into the sweep draws the light's own sweep at that moment (HaloDot.StillSweepMs, by its own
   DrawSweep) and the line under the headline as an Arrive(AsideAfterMs) leaves it then (AsideLabel.ArriveAt): held back,
@@ -26,7 +26,7 @@ for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
 import motion_plan  # noqa: E402
 import motion_window  # noqa: E402
 
-# The light's sweep (gui/Marks.cs HaloDot) and the line's arrival (SettingsForm.AsideAfterMs, AsideLabel.OutMs), in ms.
+# The light's sweep (src/gui/Marks.cs HaloDot) and the line's arrival (SettingsForm.AsideAfterMs, AsideLabel.OutMs), in ms.
 ARC_MS = 735
 LINE_AFTER, LINE_GLIDE = 850, 400
 

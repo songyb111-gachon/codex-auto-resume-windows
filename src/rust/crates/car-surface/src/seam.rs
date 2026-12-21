@@ -5,7 +5,7 @@
 //! watcher host (D1) or car-platform implements it ([`CardHost`], [`Presence`], [`PowerShell`], [`Launch`]). And what
 //! the reference's surfaces ask the control layer and the store - the card's buttons, the popup's reads and actions,
 //! the icon's snapshot, the stored settings - is a trait car-control and car-watcher implement ([`CardControl`],
-//! [`PopupControl`], [`TrayStore`], [`StoredSettings`], [`TraySurface`]). rust/GROUNDWORK.md (seat S6.0) names each
+//! [`PopupControl`], [`TrayStore`], [`StoredSettings`], [`TraySurface`]). docs/rust/GROUNDWORK.md (seat S6.0) names each
 //! with the Python it stands for.
 
 use std::path::Path;

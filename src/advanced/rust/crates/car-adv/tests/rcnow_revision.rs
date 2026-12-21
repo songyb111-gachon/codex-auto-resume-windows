@@ -6,7 +6,7 @@
 //! (`registry::product`, the one `product::options` runs) holds it: `definitions` and `shipped` stay the tag's, so every
 //! world but the product's - the reference diffs' stand-ins - is v0.6.26's.
 //!
-//! Pure: no home, no state, no Codex. Run: `cargo test --locked -p car-adv --test rcnow_revision` (in advanced/rust).
+//! Pure: no home, no state, no Codex. Run: `cargo test --locked -p car-adv --test rcnow_revision` (in src/advanced/rust).
 
 use car_adv::arming::{Standing, standing};
 use car_adv::autocheck::Results;

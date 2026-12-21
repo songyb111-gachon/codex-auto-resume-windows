@@ -2,7 +2,7 @@
 
     python -X utf8 tests/rustdiff/rediff_page.py --reference v0.6.26 [--build] [--debug] [FILE ...]
 
-The 48 advanced test files that drive the C# Advanced page through `advanced/tests/pagecase.py` (ledger.py's page files)
+The 48 advanced test files that drive the C# Advanced page through `src/advanced/tests/pagecase.py` (ledger.py's page files)
 compile the window, load it in an STA PowerShell that never shows it, and hand it replies made by this edition's bridge in
 a home of the test's own (`pagecase.Bridge`: core's `controlcli.serve` over `control.Control` with the advanced plug). On
 the proxy lane (CODEX_AR_CORE=rust) that plug's runtime, its state and arming and every forwarded `surfaces.*` are
@@ -29,8 +29,8 @@ ROOT = HERE.parents[1]
 BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 GUI_LOCK = ROOT.parent / "plans" / "proof" / "gui_lock.sh"
-SCOPE = ["advanced/tests/pagecase.py", "advanced/gui", "gui", "advanced/src/codex_auto_resume_advanced/surfaces.py",
-         "advanced/src/codex_auto_resume_advanced/control", "src/codex_auto_resume/controlcli.py",
+SCOPE = ["src/advanced/tests/pagecase.py", "src/advanced/gui", "gui", "src/advanced/src/codex_auto_resume_advanced/surfaces.py",
+         "src/advanced/src/codex_auto_resume_advanced/control", "src/codex_auto_resume/controlcli.py",
          "src/codex_auto_resume/control"]
 
 
@@ -58,7 +58,7 @@ def main(argv=None) -> int:
     if args.build:
         subprocess.run(["cargo", "build", "--locked", "-p", "car-adv", "--example", "advserve"]
                        + ([] if args.debug else ["--release"]),
-                       cwd=str(ROOT / "advanced" / "rust"), check=True, creationflags=NO_WINDOW)
+                       cwd=str(ROOT / "src" / "advanced" / "rust"), check=True, creationflags=NO_WINDOW)
     ledger = _ledger()
     files = args.files or sorted(name for name in ledger.GREEN if ledger.page_file(name))
     worst = 0

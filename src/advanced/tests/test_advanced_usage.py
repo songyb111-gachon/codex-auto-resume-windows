@@ -7,7 +7,7 @@ continuations while a window is over the person's percentage, until it resets, a
 The wrap-up sends one message of the edition's own words to each conversation switched on with a turn running, once
 for a window - through core's own queue route, into the turn it was made for. Each is off until a person turns it on.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

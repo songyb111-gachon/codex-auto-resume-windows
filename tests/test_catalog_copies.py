@@ -3,7 +3,7 @@ source per language, the JSON catalogs).
 
 The language checks (test_l10n, test_typeface, test_language_faces, test_words_fit, ...) read the Python's catalogs,
 `src/codex_auto_resume/locales/<locale>.json`, through `l10n.catalog`. The Rust product ships its own copies,
-`rust/crates/car-words/locales/<locale>.json` (embedded with `include_str!`, written by tests/rustdiff/gen_catalogs.py).
+`src/rust/crates/car-words/locales/<locale>.json` (embedded with `include_str!`, written by tests/rustdiff/gen_catalogs.py).
 So the checks cover what the Rust product shows only while the two are the same: here, for all 22 locales, every key of
 each is in the other, in the same place, with the same text - both ways. A key that may differ is named in EXCEPTIONS
 with its reason, and must really differ (a stale exception fails too).
@@ -16,7 +16,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = ROOT / "src" / "codex_auto_resume" / "locales"
-RUST = ROOT / "rust" / "crates" / "car-words" / "locales"
+RUST = ROOT / "src" / "rust" / "crates" / "car-words" / "locales"
 LOCALES = ("en", "ko", "ja", "zh-CN", "zh-TW", "es", "de", "fr", "pt-BR", "ru", "it", "tr", "pl", "uk", "vi", "id", "ar",
            "he", "fa", "cs", "hu", "th")
 

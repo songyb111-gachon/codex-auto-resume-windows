@@ -328,10 +328,10 @@ fn the_workspace_is_found_from_where_the_program_runs() {
     let nested = tree.0.join("crates").join("car-harness").join("src");
     assert_eq!(find_workspace(&nested), Some(tree.0.clone()));
     assert_eq!(find_workspace(&tree.0), Some(tree.0.clone()));
-    // From the repository's root, the `rust/` folder inside it.
+    // From the repository's root, the `src/rust/` folder inside it.
     let repository = Tree(tree.0.join("repository"));
     repository.put("car-harness", "src/lib.rs", "fn f() {}\n");
-    let inside = repository.0.join("rust");
+    let inside = repository.0.join("src").join("rust");
     std::fs::create_dir_all(&inside).expect("rust folder");
     std::fs::rename(repository.0.join("crates"), inside.join("crates")).expect("move crates");
     assert_eq!(find_workspace(&repository.0), Some(inside));

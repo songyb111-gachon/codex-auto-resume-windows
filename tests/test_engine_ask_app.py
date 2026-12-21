@@ -1,13 +1,13 @@
 """Decision 16 (the maintainer, 2026-12-10; plans/v0627-rust/DECISIONS.md, the answers to the waiting list): while the
 Codex app runs, discovery asks it which engine it runs.
 
-Beta.3's live acceptance (V9 note 5, rust/GROUNDWORK.md "Seat engname") found the doctor and the live check naming the
+Beta.3's live acceptance (V9 note 5, docs/rust/GROUNDWORK.md "Seat engname") found the doctor and the live check naming the
 command-line engine in bin while the app ran its own from its package, and the watcher taking the app's engine up only
 after it saw the app serve it, about 4.6 minutes in: discovery asked the app only where it had been seen serving from
 another engine, or where nothing in bin passed. Now the watcher's first discovery and a command's (doctor, status) -
 `App.backend()` - and the live check (compat/probes.py `discover`) ask it whenever it runs, so each names the app's
 engine from the start. With the app closed, a process list that cannot be read, or an answer that fails, each finds
-what it found before, and checks no engine more. The Rust twin is rust/crates/car-codex/tests/engask_app_engine.rs.
+what it found before, and checks no engine more. The Rust twin is src/rust/crates/car-codex/tests/engask_app_engine.rs.
 
 Here the watcher, the backend, the pairing and discovery are real; the process list, the identities the pairing
 confirms and Windows' signature answer are the stubs of test_signed_engine's SignedEngineCase.

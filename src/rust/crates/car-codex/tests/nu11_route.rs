@@ -5,7 +5,7 @@
 //! `codex.exe` (a copy in a scratch bin folder under the temporary folder) it is the engine, scripted by `nu11.json`
 //! beside it, and it appends what it was asked to `nu11.log` there (its arguments, CODEX_HOME, OTEL_SDK_DISABLED and
 //! every line the helper was sent). It never starts the real codex.exe and reads nothing of the person's.
-//! Run: `cargo test --locked -p car-codex --test nu11_route` (in rust/; about 90 s, one 25 s and one 20 s wait).
+//! Run: `cargo test --locked -p car-codex --test nu11_route` (in src/rust/; about 90 s, one 25 s and one 20 s wait).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -869,7 +869,7 @@ fn t8_report(c: &mut Checks) {
     // Data in force (the bundled registry, and the same with its claim made INCOMPATIBLE): VERIFIED does not lift the
     // route above COMPATIBLE, INCOMPATIBLE still wins.
     let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../src/codex_auto_resume/data/codex_compat.json");
+        .join("../../../codex_auto_resume/data/codex_compat.json");
     let raw = std::fs::read(&bundled).unwrap_or_default();
     let limit = car_machine::compat::model::MAX_DOCUMENT_BYTES;
     let verified = car_machine::compat::model::parse_document(&raw, limit).ok();

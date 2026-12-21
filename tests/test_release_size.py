@@ -40,7 +40,7 @@ BUDGET = ROOT / "tests" / "data" / "release_budget.json"
 MANIFEST = ROOT / ".codex-plugin" / "plugin.json"
 # Each script the release ships, and the file that runs or reads it on a person's PC. A new script fails (b) until
 # someone writes down who reads it; the reader has to name it.
-READERS = {"bootstrap.ps1": "gui/DashboardMaintenance.cs",
+READERS = {"bootstrap.ps1": "src/gui/DashboardMaintenance.cs",
            "plugin_setup.py": "build/install/install.ps1",
            "release.json": "scripts/bootstrap.ps1",
            "watcher_launcher.py": "src/codex_auto_resume/startup.py"}
@@ -165,7 +165,7 @@ class StagedChangelogTests(unittest.TestCase):
         """Why one entry is enough: each reader of an archive's changelog asks for that archive's own version."""
         window = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
         self.assertIn('InstallerNotes.Section(own ?? Text(Docs + "CHANGELOG.md"), Version)', window)
-        dashboard = (ROOT / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
+        dashboard = (ROOT / "src" / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
         self.assertIn("InstallerNotes.Section(ReadText(file), version)", dashboard)
 
 
@@ -414,7 +414,7 @@ class BudgetTests(unittest.TestCase):
         limit = self.budget["standard_app_mib"] * MIB
         self.assertLessEqual(self.packed(app), limit, "over tests/data/release_budget.json; per group:\n" + self.table(app))
 
-    @unittest.skipUnless((ROOT / "advanced").is_dir(), "no advanced/ tree in this checkout")
+    @unittest.skipUnless((ROOT / "src" / "advanced").is_dir(), "no src/advanced/ tree in this checkout")
     def test_the_advanced_edition_adds_no_more_than_its_budget(self):
         standard, advanced = staged_app(builder(), False), staged_app(builder(), True)
         limit = self.budget["advanced_extra_mib"] * MIB

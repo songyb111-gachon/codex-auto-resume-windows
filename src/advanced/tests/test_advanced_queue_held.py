@@ -6,7 +6,7 @@ queue go.
 
 Held against core's own engine, store and simulated Codex home (takingcase.py), as test_advanced_prompt_queue is.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

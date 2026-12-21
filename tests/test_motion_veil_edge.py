@@ -24,13 +24,13 @@ PENDING = {"locale": "en", "page": "pending", "light": 0, "selected": {"pending"
 
 
 def light_veil() -> tuple:
-    """The product's veil at its fullest in light (gui/SoftChrome.cs DialogVeil): 20 % of the theme's ink."""
+    """The product's veil at its fullest in light (src/gui/SoftChrome.cs DialogVeil): 20 % of the theme's ink."""
     from codex_auto_resume import brand
     return int(round(255 * 0.20)), tuple(brand.rgb(brand.palette("light", "soft")["ink"]))
 
 
 def veiled(under: int, ink: int, alpha: int) -> int:
-    """gui/WindowRender.cs Veiled: one channel under the veil's ink at `alpha`."""
+    """src/gui/WindowRender.cs Veiled: one channel under the veil's ink at `alpha`."""
     return (ink * alpha + under * (255 - alpha) + 127) // 255
 
 

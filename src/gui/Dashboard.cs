@@ -17,10 +17,10 @@
 // The window is one `partial class SettingsForm`, written across several files since
 // v0.6.10-alpha. This one is the Dashboard's own controls, its page frame and its two lists -
 // Pending and History - with the column fitting and cell drawing they are measured and painted
-// by. Beside it: gui/DashboardPages.cs is what each page is built out of, gui/DashboardCompat.cs
-// the compatibility card, gui/DashboardData.cs the clock and the snapshot every page reads,
-// gui/DashboardActions.cs what a button does, and gui/DashboardMaintenance.cs the Diagnostics
-// actions that run a process. `gui/window.sources` is the list of them all.
+// by. Beside it: src/gui/DashboardPages.cs is what each page is built out of, src/gui/DashboardCompat.cs
+// the compatibility card, src/gui/DashboardData.cs the clock and the snapshot every page reads,
+// src/gui/DashboardActions.cs what a button does, and src/gui/DashboardMaintenance.cs the Diagnostics
+// actions that run a process. `src/gui/window.sources` is the list of them all.
 
 using System;
 using System.Collections.Generic;
@@ -1927,8 +1927,8 @@ namespace CodexAutoResume
 
         // ------------------------------------------------------ the advanced edition
         // Where the advanced edition's window joins this one (v0.6.11). Each is a `partial void`
-        // with no body in any source gui/window.sources lists. `make_gui.ps1 -Edition advanced`
-        // also compiles the sources advanced/gui/window.sources lists, and one of those may give
+        // with no body in any source src/gui/window.sources lists. `make_gui.ps1 -Edition advanced`
+        // also compiles the sources src/advanced/gui/window.sources lists, and one of those may give
         // it a body. With no body the compiler removes the declaration and every call to it, so
         // the standard window does not hold a switched-off copy of either: it holds neither
         // (build/edition_audit.py; tests/test_edition_window.py builds it both ways).
@@ -1962,7 +1962,7 @@ namespace CodexAutoResume
         // The arguments a window that reopens itself passes on have been written (ReopenArguments),
         // with only the standard window's pages and places among them.
         static partial void ReopenArgumentsWritten(string page, string focus, List<string> arguments);
-        // The render mode (gui/WindowRender.cs) has put the window in a frame's state as far as the
+        // The render mode (src/gui/WindowRender.cs) has put the window in a frame's state as far as the
         // standard window goes: a page of the advanced edition's, and what the frame asks of it, is
         // put in place here, `moved` set when anything changed.
         partial void RenderStateNamed(Dictionary<string, object> frame, RenderWriter writer, ref bool moved);

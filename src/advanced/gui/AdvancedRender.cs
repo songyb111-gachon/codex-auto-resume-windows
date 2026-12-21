@@ -1,10 +1,10 @@
 // ADVANCED-EDITION-CODE: in the advanced edition's window, never the standard one's.
 //
-// Codex Auto Resume - the Advanced features page in the render mode (gui/WindowRender.cs), for the pictures of the
+// Codex Auto Resume - the Advanced features page in the render mode (src/gui/WindowRender.cs), for the pictures of the
 // advanced edition (build/advanced_shots.py).
 //
 // The render mode puts the window in each frame's state as far as the standard window goes - a page, a section, a
-// scroll, a face - and hands the frame here (RenderStateNamed, a point gui/Dashboard.cs declares). A frame on this page
+// scroll, a face - and hands the frame here (RenderStateNamed, a point src/gui/Dashboard.cs declares). A frame on this page
 // shows it once this edition has answered with its words; opens the capability it names, waiting until its statement
 // and what it keeps have been read and shown; for the compatibility report, writes the report and checks what sending
 // would write, each from the job's replies, as a person's clicks would; shows a number of one's own the frame names in

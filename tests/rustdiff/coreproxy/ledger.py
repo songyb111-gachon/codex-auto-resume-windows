@@ -65,8 +65,8 @@ DIFFERS: dict = {
         "limit", "patches the reference's `store.sqlite3.connect` (tests/test_store.py:1649, 1662) to count and crash its "
                  "connections: car-store's are Rust's, so none is counted (IndexError on the empty list)"),
     # seat 3a2 (run 2026-12-06): LegacyStore and the downgrades
-    "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing": ('limit', 'the test skips itself on the Rust lane (CODEX_AR_CORE=rust, with or without the proxy): a check the Rust core cannot be asked; its twin is in rust/crates/car-bin/tests'),
-    "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_the_installers_own_setup_switches_through_the_older_store_and_its_watcher_upgrades": ('limit', 'the test skips itself on the Rust lane (CODEX_AR_CORE=rust, with or without the proxy): a check the Rust core cannot be asked; its twin is in rust/crates/car-bin/tests'),
+    "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing": ('limit', 'the test skips itself on the Rust lane (CODEX_AR_CORE=rust, with or without the proxy): a check the Rust core cannot be asked; its twin is in src/rust/crates/car-bin/tests'),
+    "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_the_installers_own_setup_switches_through_the_older_store_and_its_watcher_upgrades": ('limit', 'the test skips itself on the Rust lane (CODEX_AR_CORE=rust, with or without the proxy): a check the Rust core cannot be asked; its twin is in src/rust/crates/car-bin/tests'),
     "test_single_rules.InstalledHomeTests.test_the_bridge_and_the_mcp_server_find_the_same_home": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy"),
     "test_single_rules.Utf8Tests.test_the_mcp_server_states_it_on_both_streams_and_tolerates_only_a_missing_method": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy"),
     "test_state_readable_from.MarkTests.test_a_mark_written_in_a_transaction_goes_with_it": ("limit", "patches the reference's private `Store._read_settings` (tests/test_state_readable_from.py:144) to raise: car-store reads its settings itself, so the open succeeds"),
@@ -74,7 +74,7 @@ DIFFERS: dict = {
     "test_plug_points.LedgerTests.test_a_ledger_attaches_no_file_the_connection_has_already": ("limit", "reads `PRAGMA database_list` on the store's `_connection` (tests/test_plug_points.py:1111) for the ledger's ATTACH: the proxy's `_connection` is a side connection of the test's, and the ledger attached on car-store's own in car-harness (the attaches the test refuses are refused there too: `done` stays empty)"),
     "test_plug_points.LedgerTests.test_the_standard_editions_claim_runs_no_statement_it_did_not_run": ("limit", "traces the store's `_connection` (tests/test_plug_points.py:1261) for the claim's SAVEPOINT: car-store's statements run on its own connection in car-harness, so the side connection traces none"),
     "test_plug_points.TickTests.test_the_standard_edition_reads_no_consent_for_an_outcome_it_asks_nobody_about": ("limit", "traces the store's `_connection` (tests/test_plug_points.py:1346) to count consent reads: car-store's reads are on its own connection in car-harness, so the side connection counts none"),
-    "test_plug_points.MovedTests.test_null_is_never_told": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy (its twin: rust/crates/car-engine/tests/twin_null_never_told.rs)"),
+    "test_plug_points.MovedTests.test_null_is_never_told": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy (its twin: src/rust/crates/car-engine/tests/twin_null_never_told.rs)"),
     # seat cpcodex (run 2026-12-06, standard edition, Python 3.13.15)
     "test_source.LocalSourceTests.test_a_deleted_file_is_nothing_to_project_and_one_that_cannot_be_stated_is_unknown": (
         "limit", "patches the reference's `Path.stat` to raise PermissionError for the rollout (tests/test_source.py:764): "
@@ -82,7 +82,7 @@ DIFFERS: dict = {
                  "it and answers history True, not the None of a file that cannot be stated"),
     "test_checkup.VerdictTests.test_it_asks_the_watchers_own_rule": (
         "limit", "patches the reference's `values.OWN_THREAD_SOURCES` to {'user'} (tests/test_checkup.py:82): car-codex's "
-                 "eligibility reads its own `OWN_THREAD_SOURCES` (rust/crates/car-codex/src/values.rs:19), which the patch "
+                 "eligibility reads its own `OWN_THREAD_SOURCES` (src/rust/crates/car-codex/src/values.rs:19), which the patch "
                  "does not reach, so the chatgpt_handoff conversation is still brought, not skipped as another kind"),
     # seat coreproxy-platform (run 2026-12-06, standard edition, Python 3.13)
     "test_power_action.DocumentTests.test_anything_else_is_refused": (
@@ -190,7 +190,7 @@ KILLS = {
     'watcher_status': ['test_still_usage.CaptureHeartbeatTests.test_the_holder_s_beats_keep_the_sample_reading'],
     # seat cpcodex (--faults 2026-12-06 over 18 of its 23 files, --methods its 80 switches: codex.py, classify.py, compat.py
     # FAULTS): 52 killed, every one these files call; the 28 others were called by none of them, so none is counted
-    # held (named in rust/GROUNDWORK.md, seat cpcodex).
+    # held (named in docs/rust/GROUNDWORK.md, seat cpcodex).
     'codex.call.activity': ['test_source.LocalSourceTests.test_a_count_that_cannot_be_read_is_none', 'test_source.LocalSourceTests.test_a_crashed_turn_left_in_progress_holds_it_whatever_its_age'],
     'codex.call.cloud_tasks': ['test_checkup.VerdictTests.test_nothing_failed_and_cloud_tasks_say_so'],
     'codex.call.foreign_queued': ['test_engine_children.SeveralEngineChildrenTests.test_the_app_server_holding_codex_state_passes_the_app_gate'],

@@ -1,12 +1,12 @@
 """What repeats in the app, read from the code, and which action of the fast check repeats it (v0.6.28).
 
 The fast check (tests/repeatcheck) can only find growth in what it repeats, and a list a person keeps forgets. So the code
-says what repeats: every timer, thread and piece of thread-pool work of gui/ and advanced/gui/, every entry of the icon's menu, every Dashboard page,
+says what repeats: every timer, thread and piece of thread-pool work of src/gui/ and src/advanced/gui/, every entry of the icon's menu, every Dashboard page,
 every command of the bridge (both editions'), every state of a recovery, every kind of failure, every action the host posts to the core, and every thread
 the shipped Rust crates start. tests/data/repeat_coverage.json
 gives each one an answer:
 
-* an action of tests/repeatcheck (ACTIONS) or of the Rust checks (rust/crates/car-harness/tests/repeat, rust_actions), or several;
+* an action of tests/repeatcheck (ACTIONS) or of the Rust checks (src/rust/crates/car-harness/tests/repeat, rust_actions), or several;
 * `not yet: <why>` - it repeats, no action here repeats it, and why (after the actions, where they repeat a part);
 * `excluded: <why>` - nothing that repeats in the app.
 
@@ -94,7 +94,7 @@ class Items:
 
 
 def csharp(items: Items) -> None:
-    for folder in ("gui", "advanced/gui"):
+    for folder in ("src/gui", "src/advanced/gui"):
         paths = sorted((ROOT / folder).rglob("*.cs"))
         if not paths:
             raise ScanError("no C# source under " + folder)
@@ -108,7 +108,7 @@ def csharp(items: Items) -> None:
 
 
 def menu(items: Items) -> None:
-    code = bare((ROOT / "gui" / "TrayMenu.cs").read_text(encoding="utf-8"))
+    code = bare((ROOT / "src" / "gui" / "TrayMenu.cs").read_text(encoding="utf-8"))
     declared = re.findall(r"\b(Menu\w+)\s*=\s*\d+", re.search(r"const int MenuStatus[^;]*;", code).group())
     start = code.index("List<object> MenuItems(")
     offered = set(re.findall(r"\bitem\((Menu\w+)", code[start:block_end(code, start)]))
@@ -119,18 +119,18 @@ def menu(items: Items) -> None:
 
 
 def pages(items: Items) -> None:
-    order = re.search(r"string\[\] PageOrder = \{([^}]*)\}", (ROOT / "gui" / "Dashboard.cs").read_text(encoding="utf-8")).group(1)
+    order = re.search(r"string\[\] PageOrder = \{([^}]*)\}", (ROOT / "src" / "gui" / "Dashboard.cs").read_text(encoding="utf-8")).group(1)
     found = re.findall(r'"(\w+)"', order)
     # The pages the advanced edition adds (its own and Chat), each named by a constant of its own.
     added = []
-    for path in sorted((ROOT / "advanced" / "gui").glob("*.cs")):
+    for path in sorted((ROOT / "src" / "advanced" / "gui").glob("*.cs")):
         added += re.findall(r'\bconst string \w+PageName = "(\w+)"', path.read_text(encoding="utf-8"))
     for name in dict.fromkeys(found + added):
         items.add("page", name)
 
 
 def bridge(items: Items) -> None:
-    folder = ROOT / "rust" / "crates" / "car-control" / "src"
+    folder = ROOT / "src" / "rust" / "crates" / "car-control" / "src"
     text = (folder / "commands.rs").read_text(encoding="utf-8")
     code = bare(text, rust=True)
     found = []
@@ -140,7 +140,7 @@ def bridge(items: Items) -> None:
         # The arms of the one `match command`: at its own depth, which rustfmt writes eight spaces in.
         found += re.findall(r'(?m)^ {8}((?:"[a-z-]+"(?:\s*\|\s*)?)+)\s*(?:if [^=]+)?=>', text[start:end])
     core = [name for arm in found for name in re.findall(r'"([a-z-]+)"', arm)]
-    words = (ROOT / "advanced/rust/crates/car-adv/src/vocabulary_gen.rs").read_text(encoding="utf-8")
+    words = (ROOT / "src/advanced/rust/crates/car-adv/src/vocabulary_gen.rs").read_text(encoding="utf-8")
     added = re.findall(r'\bBridgeCommand::\w+ => "([a-z-]+)"', words)
     if len(core) < 40 or len(added) < 30:
         raise ScanError("%d core and %d advanced bridge commands read: the sources changed shape" % (len(core), len(added)))
@@ -152,7 +152,7 @@ def bridge(items: Items) -> None:
 
 def vocabulary(items: Items) -> None:
     """What the engine and the tray are driven by: each state a recovery can be in, each kind of failure, each action posted."""
-    words = (ROOT / "rust/crates/car-machine/src/vocab_gen.rs").read_text(encoding="utf-8")
+    words = (ROOT / "src/rust/crates/car-machine/src/vocab_gen.rs").read_text(encoding="utf-8")
     for kind, name in (("state", "RecordState"), ("failure", "FailureCategory")):
         members = re.search(r'EnumDef \{ name: "%s"[^\[]*\[(.*?)\]' % name, words, re.S)
         found = re.findall(r'\("\w+", "([\w-]+)"\)', members.group(1)) if members else []
@@ -160,7 +160,7 @@ def vocabulary(items: Items) -> None:
             raise ScanError("%d members of %s read" % (len(found), name))
         for one in found:
             items.add(kind, one)
-    abi = (ROOT / "rust/crates/car-host/src/abi.rs").read_text(encoding="utf-8")
+    abi = (ROOT / "src/rust/crates/car-host/src/abi.rs").read_text(encoding="utf-8")
     found = list(dict.fromkeys(re.findall(r'\bActionKind::\w+ => "(\w+)"', abi)))
     if len(found) < 10:
         raise ScanError("%d posted actions read" % len(found))
@@ -196,7 +196,7 @@ def test_files(source: Path, text: str) -> set:
 
 def rust(items: Items) -> None:
     texts, tests = {}, set()
-    for folder in ("rust/crates", "advanced/rust/crates"):
+    for folder in ("src/rust/crates", "src/advanced/rust/crates"):
         for path in sorted((ROOT / folder).glob("*/src/**/*.rs")):
             # car-harness is the tests' own crate: no shipped program has it.
             if path.relative_to(ROOT / folder).parts[0] == "car-harness":
@@ -232,10 +232,10 @@ def listed() -> dict:
 
 def rust_actions() -> set:
     """The Rust side's actions, read where each is declared: the engine's events, the watcher's posts and bridge commands."""
-    shared = ROOT / "rust" / "crates" / "car-harness" / "tests" / "repeat"
+    shared = ROOT / "src" / "rust" / "crates" / "car-harness" / "tests" / "repeat"
     events = re.findall(r'\bname: "(event-[a-z-]+)"', (shared / "events.rs").read_text(encoding="utf-8"))
     host = (shared / "host.rs").read_text(encoding="utf-8")
-    added = (ROOT / "advanced/rust/crates/car-adv/tests/repeat_host.rs").read_text(encoding="utf-8")
+    added = (ROOT / "src/advanced/rust/crates/car-adv/tests/repeat_host.rs").read_text(encoding="utf-8")
     commands = re.findall(r'\bcommand\(\s*"([a-z-]+)"', host + added)
     watcher = re.findall(r'"(host-[a-z-]+)"', host)
     if len(events) < 15 or len(commands) < 40 or len(watcher) < 5:
@@ -244,7 +244,7 @@ def rust_actions() -> set:
     # The simulated days (repeat/days.rs) run the watcher's own loops - its notices' thread among them - for days on end.
     days = {"days"} if "toasts.call(" in (shared / "days.rs").read_text(encoding="utf-8") else set()
     # The advanced edition's own threads, each started and ended (advanced/.../tests/repeat_threads.rs).
-    threads = set(re.findall(r'"(thread-[a-z-]+)"', (ROOT / "advanced/rust/crates/car-adv/tests/repeat_threads.rs").read_text(encoding="utf-8")))
+    threads = set(re.findall(r'"(thread-[a-z-]+)"', (ROOT / "src/advanced/rust/crates/car-adv/tests/repeat_threads.rs").read_text(encoding="utf-8")))
     return set(events) | {"bridge-" + name for name in commands} | (set(watcher) - set(commands)) | days | threads
 
 

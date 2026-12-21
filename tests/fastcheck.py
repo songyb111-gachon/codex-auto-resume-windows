@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 EDITIONS = ("standard", "advanced")
 PARTS = ("past", "actions", "days", "real")
-WORKSPACE = {"standard": ROOT / "rust", "advanced": ROOT / "advanced" / "rust"}
+WORKSPACE = {"standard": ROOT / "src" / "rust", "advanced": ROOT / "src" / "advanced" / "rust"}
 CRATE = {"standard": "car-harness", "advanced": "car-adv"}
 FAULTS = ("crash", "queue-fails", "sent-twice", "icons-kept")
 GUARDS = ("ENGINE", "POWER", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK")
@@ -51,8 +51,8 @@ class Step:
 
 
 def modules(part: str, edition: str, name: str, *names: str) -> Step:
-    folder = ROOT / "advanced" / "tests" if edition == "advanced" else ROOT / "tests"
-    paths = [ROOT / "tests", ROOT / "src"] + ([ROOT / "advanced" / "src", ROOT / "advanced" / "tests"] if edition == "advanced" else [])
+    folder = ROOT / "src" / "advanced" / "tests" if edition == "advanced" else ROOT / "tests"
+    paths = [ROOT / "tests", ROOT / "src"] + ([ROOT / "src" / "advanced" / "src", ROOT / "src" / "advanced" / "tests"] if edition == "advanced" else [])
     return Step(part, edition, name, [sys.executable, "-X", "utf8", "-m", "unittest", "-v", *names], folder,
                 {"PYTHONPATH": os.pathsep.join(map(str, paths))})
 

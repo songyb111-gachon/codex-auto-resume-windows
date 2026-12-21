@@ -1,7 +1,7 @@
 r"""The picture renders take no High Contrast and no message font size from the machine (v0.6.26,
 plans/v0626-audit4/audit-tooling.md F2).
 
-The window's render (gui/WindowRender.cs RenderFrames) and the setup window's (build/motion/InstallerRender.cs, its
+The window's render (src/gui/WindowRender.cs RenderFrames) and the setup window's (build/motion/InstallerRender.cs, its
 Driver) pinned the face of the window's font (Segoe UI) and, for clocked jobs, Windows' animation switch; but the theme
 was still Theme.Current, which answers High Contrast first whenever this machine has it on - every picture in the
 contrast palette, and every glide cut (Soft.ReduceMotion) - and the font's size and style were this machine's message
@@ -52,7 +52,7 @@ class WindowRenderTests(unittest.TestCase):
         font = guiscan.member_body("SettingsForm", "RenderFont")
         self.assertNotIn("MessageBoxFont", font)
         self.assertIn("new Font(Typeface.Segoe, RenderPoints, FontStyle.Regular, GraphicsUnit.Point)", font)
-        source = (ROOT / "gui" / "WindowRender.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "gui" / "WindowRender.cs").read_text(encoding="utf-8")
         self.assertRegex(source, r"internal const float RenderPoints = 9f;")
 
 

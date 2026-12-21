@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FOLLOWED = tuple("src/codex_auto_resume/" + name for name in (
     "runtime/loop.py", "runtime/app.py", "domain/public.py", "domain/skips.py", "codex/values.py", "codex/eligibility.py",
-    "codex/history.py", "engine/detect.py", "notifier.py", "notify.py", "control/status.py", "l10n.py")) + ("gui/DashboardData.cs",)
+    "codex/history.py", "engine/detect.py", "notifier.py", "notify.py", "control/status.py", "l10n.py")) + ("src/gui/DashboardData.cs",)
 BASE = "v0.6.26"
 DIFFS = ("diffs_watcher", "diffs_bridge", "diffs_surface_notif", "diffs_classify", "diffs_codex", "diffs_leaves_words",
          "ntended")
@@ -74,11 +74,11 @@ def main(argv=None) -> int:
         command = ["cargo", "test", "--locked", "-p", package] + (["--test", target] if target != "--lib" else ["--lib"])
         if name in ("car-codex unknown", "car-words beta"):
             command.append("unknown" if "codex" in name else "beta")
-        results[name] = run(command, cwd=ROOT / "rust", env=environment)
-    results["car-watcher nu5"] = run(["cargo", "test", "--locked", "-p", "car-watcher", "--lib", "nu5"], cwd=ROOT / "rust",
+        results[name] = run(command, cwd=ROOT / "src" / "rust", env=environment)
+    results["car-watcher nu5"] = run(["cargo", "test", "--locked", "-p", "car-watcher", "--lib", "nu5"], cwd=ROOT / "src" / "rust",
                                      env=environment)
     results["car-adv nu5_pointer_words"] = run(
-        ["cargo", "test", "--locked", "-p", "car-adv", "--test", "nu5_pointer_words"], cwd=ROOT / "advanced" / "rust",
+        ["cargo", "test", "--locked", "-p", "car-adv", "--test", "nu5_pointer_words"], cwd=ROOT / "src" / "advanced" / "rust",
         env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))

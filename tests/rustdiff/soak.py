@@ -7,8 +7,8 @@ scripted day of Codex events, its private commit sampled every minute, a verdict
 
 What it starts, all on a scratch tree under %TEMP% (never the real install, Codex home, registry, Start menu or watcher):
 
-* the watcher: `--engine rust` is the C# host `CodexAutoResume.exe` (gui/host.sources, built here by csc as
-  tests/test_host_shell.py builds it) beside this tree's `car_core.dll` (rust/target/release); `--engine python` is the
+* the watcher: `--engine rust` is the C# host `CodexAutoResume.exe` (src/gui/host.sources, built here by csc as
+  tests/test_host_shell.py builds it) beside this tree's `car_core.dll` (src/rust/target/release); `--engine python` is the
   v0.6.26 product (`--engine rust-console`, seat soakmem: the same Rust watcher loop run by the console core
   `codex-auto-resume.exe --home H run` from `--core-dir`, with no C# host and no .NET runtime in the process - the control
   that tells the host's runtime from the core's memory; `--engine python`: the Python product of `--reference TAG`
@@ -63,7 +63,7 @@ SQLite holds, every heap's summary and every long-lived collection's size (car-w
 writes nothing there; the report then says no probe line was written.
 
 `--edition advanced` (seat advsoak; soak_advanced.py holds its layout, its armed capabilities and its proof): the watcher is
-the advanced edition's - the same host beside the advanced workspace's core (`--core-dir`: advanced/rust/target/release), or
+the advanced edition's - the same host beside the advanced workspace's core (`--core-dir`: src/advanced/rust/target/release), or
 v0.6.26's advanced package out of git - in a world of its own with the same script, the same rule and the same thresholds. The
 run ends at its start, with no report, where the watcher did not load the advanced edition; the reference of a pair too.
 
@@ -95,7 +95,7 @@ import uuid
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-GUI = ROOT / "gui"
+GUI = ROOT / "src" / "gui"
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 for _folder in (str(HERE), str(ROOT / "tests")):
@@ -127,7 +127,7 @@ DAY = ["usage_limit", "new_conversation", "transient", "usage_limit", "unauthori
        "transient", "app_cycle", "usage_limit", "other_error", "usage_limit", "new_conversation"]
 # The product's own cadence, by which the script is timed - the same numbers in v0.6.26 and in the port:
 # * a tick every POLL_SECONDS (the state's poll_seconds, 30: src/codex_auto_resume/store/schema.py and runtime/loop.py
-#   DEFAULT_POLL; rust/crates/car-watcher/src/watchloop.rs DEFAULT_POLL): failures are detected, due records sent and
+#   DEFAULT_POLL; src/rust/crates/car-watcher/src/watchloop.rs DEFAULT_POLL): failures are detected, due records sent and
 #   recovery turns observed only at a tick;
 # * a usage-limit record falls due RESET_GRACE_SECONDS after its reset (engine/options.py reset_grace_seconds = 60;
 #   car-engine options.rs reset_grace_seconds);
@@ -153,7 +153,7 @@ APP_CLOSED_SECONDS = APP_FAILURE_AFTER + RESET_AHEAD + RESET_GRACE_SECONDS + POL
 # every other recovery falls due after the app has opened again (`blocked_by_app` is empty): a record that falls due while
 # the app is closed waits STATE_POLL_SECONDS past the opening, then two ticks for its outcome, and the first compact script
 # (3 usage_limit, 30 settings, 44 transient, 100 app_cycle) put all three early recoveries into the app cycle's closed
-# window - answered 280-310 s after their events in both engines (the paired self-check of 2026-12-11, rust/GROUNDWORK.md
+# window - answered 280-310 s after their events in both engines (the paired self-check of 2026-12-11, docs/rust/GROUNDWORK.md
 # "Soak fix (2026-12-11)").
 COMPACT = [(3, "app_cycle"), (10, "new_conversation"), (16, "unauthorized"), (24, "wake"), (50, "usage_limit"),
            (56, "settings"), (120, "transient")]
@@ -276,7 +276,7 @@ def first_recovery_answered(events: list):
     """When the run's first recovery was answered (seconds from t = 0; None if none was): the end of the watcher's
     warm-up. Both watchers pay a one-time cost on their first continuation and keep it: the Rust core reads its word
     catalogs then (car-words l10n.rs `with_catalog`, cached per language: +0.20 MiB held, a 1.3 MiB transient peak that
-    leaves the process heap's committed size ~1.4 MiB higher), and v0.6.26 rose ~1.5 MiB at its first send too (rust/
+    leaves the process heap's committed size ~1.4 MiB higher), and v0.6.26 rose ~1.5 MiB at its first send too (src/rust/
     GROUNDWORK.md "Seat soakgrow"). A window that straddles that moment measures when the first send fell, not growth.
     `events`: a report's event views (`Event.view`)."""
     times = [float(event["answered_s"]) for event in events or ()
@@ -284,7 +284,7 @@ def first_recovery_answered(events: list):
     return min(times) if times else None
 
 
-# The rule (rust/GROUNDWORK.md "Seat soakmem"; the maintainer's answer of 2026-12-01): the Rust watcher's rise of median private
+# The rule (docs/rust/GROUNDWORK.md "Seat soakmem"; the maintainer's answer of 2026-12-01): the Rust watcher's rise of median private
 # commit from the reference window to the last is at most the v0.6.26 watcher's rise on the same script plus
 # PARITY_SLACK_BYTES; the handle and thread counts' maxima in the last window at most the reference window's plus
 # HANDLE_SLACK / THREAD_SLACK. (The first rule, +10 % and +1 MiB against the run's own second hour, was retired by the
@@ -667,11 +667,11 @@ def host_sources() -> list:
 
 
 # --fault icons-kept: the light's icons are made and never given back, in the copy compiled for that run.
-KEPT_ICONS = ("gui/TrayIcon.cs", "            else SurfaceNative.DestroyIcon(handle);\n", "            else handle.ToInt64();\n")
+KEPT_ICONS = ("src/gui/TrayIcon.cs", "            else SurfaceNative.DestroyIcon(handle);\n", "            else handle.ToInt64();\n")
 
 
 def compile_host(folder: Path, probe: bool = False, tray_hidden: bool = False, kept_icons: bool = False) -> Path:
-    """CodexAutoResume.exe from gui/host.sources, as make_gui.ps1 and tests/test_host_shell.py compile it; with `probe`
+    """CodexAutoResume.exe from src/gui/host.sources, as make_gui.ps1 and tests/test_host_shell.py compile it; with `probe`
     (--probe, seat soakmem) also /define:SOAK_PROBE, the host's managed-memory probe (HostMain.cs HostSoakProbe); with
     `tray_hidden` (--tray-light) /define:SOAK_TRAY_HIDDEN, the tray icon kept hidden by the shell (TrayIcon.cs KeepHidden)."""
     exe = folder / "CodexAutoResume.exe"
@@ -1116,7 +1116,7 @@ class Soak:
             for need in soak_advanced.core_files() if self.edition == "advanced" else needs:
                 if not (core_dir / need).is_file():
                     raise SystemExit("no %s in %s: build it with `cargo build --release --locked` in %s" % (
-                        need, core_dir, "advanced/rust/" if self.edition == "advanced" else "rust/"))
+                        need, core_dir, "src/advanced/rust/" if self.edition == "advanced" else "src/rust/"))
         tools = base / "tools"
         tools.mkdir()
         src = None
@@ -1620,7 +1620,7 @@ def main(argv=None) -> int:
         parser.error("--tray-light is the Rust watcher's: a Python watcher would show its icon on this PC")
     advanced = options.edition == "advanced"
     if options.core_dir is None:
-        options.core_dir = str(soak_advanced.CORE_DIR if advanced else ROOT / "rust" / "target" / "release")
+        options.core_dir = str(soak_advanced.CORE_DIR if advanced else ROOT / "src" / "rust" / "target" / "release")
     if advanced and options.engine == "python" and options.reference is None:
         options.reference = PARITY_REFERENCE
     report_dir = Path(options.report_dir).resolve()
@@ -1701,7 +1701,7 @@ def start_reference(options, report_dir: Path, name: str) -> subprocess.Popen:
     # Always a tag's Python, v0.6.26 unless --reference names another: this tree's src is the v0.6.27 Python since the
     # beta's #75 (git diff v0.6.26 HEAD -- src is no longer empty), which asks Windows' package manager for the Codex
     # app's folders and so pairs with this PC's own Codex app whenever one runs - two app mains, every recovery waiting
-    # (rust/GROUNDWORK.md "Soak fix (2026-12-11)"). The Rust watcher lists none of this PC's Codex (CAR_NO_REAL_ENGINE).
+    # (docs/rust/GROUNDWORK.md "Soak fix (2026-12-11)"). The Rust watcher lists none of this PC's Codex (CAR_NO_REAL_ENGINE).
     command += ["--reference", options.reference or PARITY_REFERENCE]
     if options.work:
         command += ["--work", options.work]

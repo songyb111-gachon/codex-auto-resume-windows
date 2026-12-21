@@ -139,7 +139,7 @@ class TheWindowReadsTheFramesClock(unittest.TestCase):
         self.assertIn("if (snapshot != null) ApplySnapshot(snapshot);", clock)
         state = guiscan.member_body("SettingsForm", "RenderState")
         self.assertLess(state.index("RenderClock(frame);"), state.index("ShowPage(page);"))
-        self.assertNotIn("renderClock =", guiscan.read("gui/DashboardData.cs"), "only the render mode sets it")
+        self.assertNotIn("renderClock =", guiscan.read("src/gui/DashboardData.cs"), "only the render mode sets it")
 
 
 if __name__ == "__main__":

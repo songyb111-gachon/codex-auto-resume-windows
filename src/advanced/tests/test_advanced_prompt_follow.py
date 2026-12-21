@@ -8,7 +8,7 @@ is not - said so in the answer, never more. A turn a person started is never lin
 The pure rule is held with records of the tests' own; the whole path once against core's own engine and simulated Codex
 home (takingcase.py through the prompt queue's harness), the message really sent, delivered and its turn cut off.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

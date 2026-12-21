@@ -6,7 +6,7 @@
 //! (what the clock's sleeps run) moves queued rows into the history as the Codex app does when it takes them. It never
 //! starts the real codex.exe, never reads the person's home, and no step waits for real: the probe's clock is simulated.
 //! Arguments after `--` are name prefixes: only the checks whose names start with one of them run (the mutation runs
-//! use that). Run: `cargo test --locked -p car-adv --test nu11p_mqr` (in advanced/rust/).
+//! use that). Run: `cargo test --locked -p car-adv --test nu11p_mqr` (in src/advanced/rust/).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};

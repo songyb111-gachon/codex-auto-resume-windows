@@ -5,7 +5,7 @@ Maintainer 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어
 파이썬 언급이 있길래". From v0.6.27 no Python is installed: build/rust_install/install.ps1 printed "[ok] Bundled Python is
 not needed any more: runtime\\ keeps only the two stand-ins earlier versions start" on every install and update, and the
 install motion (build/motion/install-scenes.json, update-preview-scenes.json) showed "[ok] Bundled Python 3.14 (no system
-Python needed)" over 333 files. The line is "[ok] The program files are in place" now; gui/InstallerFlow.cs keeps the
+Python needed)" over 333 files. The line is "[ok] The program files are in place" now; src/gui/InstallerFlow.cs keeps the
 "[ok] Bundled Python" milestones (an earlier version's own installer, run through Install another version..., still
 prints them) and reads the new line at the same place and step. Seat pyword, rust/PYWORD-AUDIT.md.
 
@@ -26,7 +26,7 @@ if str(ROOT / "build") not in sys.path:
     sys.path.insert(0, str(ROOT / "build"))
 
 RUST_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8")
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 MOTION = ROOT / "build" / "motion"
 LINE = "The program files are in place"
 OLD = "[ok] Bundled Python"
@@ -34,7 +34,7 @@ SCENES = ("install-scenes.json", "update-preview-scenes.json")
 PYTHON = re.compile(r"python|interpreter", re.I)
 # What a person reads from the Rust installer, by its own printers: Step, Ok, Warn, Fail and Write-Host with a literal.
 PRINTED = re.compile(r"(?:^|[{;])\s*(?:Step|Ok|Warn|Fail|Write-Host)\s+\(?'((?:[^']|'')*)'", re.M)
-# The printed lines that name Python and are true of the Rust build (class A of rust/PYWORD-AUDIT.md): each is about a
+# The printed lines that name Python and are true of the Rust build (class A of docs/rust/PYWORD-AUDIT.md): each is about a
 # Python version that was installed here before - a migration from it put back where the new setup did not complete -
 # or about the Pythons a person chose in the advanced edition of such a version, which this version removes.
 TRUE_OF_A_PYTHON_VERSION = {

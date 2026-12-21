@@ -298,7 +298,7 @@ def _reported_words(view) -> str:
     one line. Counts of reports, beside the version and never a verdict: nothing reads them to
     decide, and the line says so.
 
-    The words are the Dashboard's (gui/DashboardCompat.cs, ReportedLine; compat.reported.* in the
+    The words are the Dashboard's (src/gui/DashboardCompat.cs, ReportedLine; compat.reported.* in the
     catalogs): the counts, "none yet", "could not be read", or "-" where there is nothing to say -
     a view that cannot be used or found no engine - and the dash, saying nothing, needs no
     qualifier."""

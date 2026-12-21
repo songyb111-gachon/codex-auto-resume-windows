@@ -6,7 +6,7 @@
 //! did before. The harness is seat d15e's (`d15_account.rs`), copied whole so its private helpers serve; the cards'
 //! world is scripted and counts its reads. Scratch homes under %TEMP%; no Codex is asked.
 //!
-//! Run: `cargo test --locked -p car-adv --test v23w2_account_card` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test v23w2_account_card` (in src/advanced/rust).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};

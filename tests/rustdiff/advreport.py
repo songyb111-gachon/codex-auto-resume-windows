@@ -1,11 +1,11 @@
 """What the compatibility report's and the Stop hook's diffs share (seat S7.3c): the reference runner, the Rust example, a family.
 
-A family is a script run under the reference tag's own advanced edition (`advref.run`, the lane `advanced/tests` runs in:
+A family is a script run under the reference tag's own advanced edition (`advref.run`, the lane `src/advanced/tests` runs in:
 the tag's core and advanced trees, CODEX_AR_EDITION=advanced, every home a scratch folder). It makes the homes a case
-needs through the tag's own fixtures (`advanced/tests/reportfixtures.py`, `ghfake.py`, taken out of git beside the
+needs through the tag's own fixtures (`src/advanced/tests/reportfixtures.py`, `ghfake.py`, taken out of git beside the
 package), asks the tag's code the question of each case, and prints
 `{"cases": [[op, arg, ...], ...], "results": [{"ok": value} | {"error": "Class", "code": word?}, ...]}`. The same cases go to
-car-adv's example `advreport` (advanced/rust/crates/car-adv/examples/advreport), which reads the same homes - the script
+car-adv's example `advreport` (src/advanced/rust/crates/car-adv/examples/advreport), which reads the same homes - the script
 leaves them on disk until the test ends - and every answer must equal the tag's, as the wire writes it (`diffs.encode`).
 
 The Rust side never writes a home it was given to read, and starts no process: gh is a recorded script, never found,
@@ -28,26 +28,26 @@ import unittest
 from rustdiff import advdiff, advref, diffs
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKSPACE = ROOT / "advanced" / "rust"
+WORKSPACE = ROOT / "src" / "advanced" / "rust"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-GOLDEN = ROOT / "advanced" / "tests" / "golden" / "report"
+GOLDEN = ROOT / "src" / "advanced" / "tests" / "golden" / "report"
 _TESTS: dict = {}
 
 
 def tests_folder(tag: str | None = None) -> Path:
-    """`advanced/tests` of the tag (the fixtures and the gh stand-in), taken out of git beside its package, once."""
+    """`src/advanced/tests` of the tag (the fixtures and the gh stand-in), taken out of git beside its package, once."""
     root = advref.package(tag)
     if (tag or advref.reference.TAG) in _TESTS:
         return _TESTS[tag or advref.reference.TAG]
     archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag or advref.reference.TAG,
-                              "advanced/tests/reportfixtures.py", "advanced/tests/ghfake.py",
-                              "advanced/tests/advancedcase.py", "advanced/tests/golden/report"],
+                              "src/advanced/tests/reportfixtures.py", "src/advanced/tests/ghfake.py",
+                              "src/advanced/tests/advancedcase.py", "src/advanced/tests/golden/report"],
                              capture_output=True, creationflags=NO_WINDOW)
     if archive.returncode != 0:
         raise unittest.SkipTest("%s's advanced tests are not in this checkout" % (tag or advref.reference.TAG))
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
         tar.extractall(root, filter="data")
-    _TESTS[tag or advref.reference.TAG] = root / "advanced" / "tests"
+    _TESTS[tag or advref.reference.TAG] = root / "src" / "advanced" / "tests"
     return _TESTS[tag or advref.reference.TAG]
 
 

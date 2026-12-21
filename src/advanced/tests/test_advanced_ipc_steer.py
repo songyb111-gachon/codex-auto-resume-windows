@@ -3,7 +3,7 @@ connection the forced stop already uses (MIPC) - against a scratch pipe of the t
 What is held: the request's shape and pinned version, one request written and never a second, and each failure one
 closed word.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_ipc_steer.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_ipc_steer.py
 """
 from __future__ import annotations
 

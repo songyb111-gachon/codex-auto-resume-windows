@@ -4,7 +4,7 @@
 // drop shadow, a band of tint under the item in hand. The maintainer asked for it in our design (2026-10-22). Now every menu
 // the window opens is a card of the cards' own material - their ground, their radius, their hairline and in dark their
 // one-pixel top light - lifted by the cards' own shadow, which spills outside the card over whatever is behind it, as
-// the drop-down's list is (SoftDropList, gui/SoftCombo.cs). A child of a top-level window is clipped to itself, so the
+// the drop-down's list is (SoftDropList, src/gui/SoftCombo.cs). A child of a top-level window is clipped to itself, so the
 // menu's window is layered with an alpha for every pixel (UpdateLayeredWindow): the card opaque, its shadow
 // translucent, and nothing beyond. The item in hand rises as the list's item under the pointer does - a raised pill
 // with the control's lift - its words in the ink; an item that cannot be used is in the secondary ink; the chosen one of

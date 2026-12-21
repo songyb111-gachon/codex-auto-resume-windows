@@ -49,7 +49,7 @@ class DigitTests(unittest.TestCase):
     def test_no_catalog_of_either_edition_writes_another_script_s_digits(self):
         root = Path(__file__).resolve().parents[1]
         folders = [root / "src" / "codex_auto_resume" / "locales"]
-        folders += sorted((root / "advanced" / "src").glob("*/locales"))
+        folders += sorted((root / "src" / "advanced" / "src").glob("*/locales"))
         for folder in folders:
             for catalog in sorted(folder.glob("*.json")):
                 words = json.loads(catalog.read_text(encoding="utf-8"))

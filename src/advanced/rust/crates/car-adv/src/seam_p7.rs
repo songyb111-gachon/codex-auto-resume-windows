@@ -5,7 +5,7 @@
 //! seat calls those modules themselves.
 //!
 //! Integration 10 merged S7.2a, S7.2b, S7.2d, S7.2e1, S7.2e2 and S7.3b and deleted every entry whose both ends are now in
-//! the branch, each caller pointed at the owner (rust/GROUNDWORK.md "Integration 10"):
+//! the branch, each caller pointed at the owner (docs/rust/GROUNDWORK.md "Integration 10"):
 //!
 //! | from (seat) | to (owner) | now |
 //! |---|---|---|

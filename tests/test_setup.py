@@ -506,7 +506,7 @@ class SourceTests(unittest.TestCase):
         (build/setup/SetupWindow.cs) starts one more program, once it has finished and only where the person left
         "Open the Dashboard" on: the installation's Dashboard, by its full path in the home it has just installed.
         The window reads Windows' theme and text size from the registry, as the settings window does
-        (gui/SoftTheme.cs), and writes nothing there; the guide is a link the person follows in their browser."""
+        (src/gui/SoftTheme.cs), and writes nothing there; the guide is a link the person follows in their browser."""
         for forbidden in (r"System\.Net", r"WebClient", r"WebRequest", r"Socket", r"Microsoft\.Win32\.Registry",
                           r"RegistryKey", r"runas", r"(?<!Use)ShellExecute", r"CreateProcess", r"UseShellExecute = true"):
             for name, text in (("Setup.cs", SOURCE), ("SetupWindow.cs", WINDOW)):
@@ -530,7 +530,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn('start.Arguments = "/d /s /c \\"\\"" + script + "\\""', install)
         self.assertIn("start.WorkingDirectory = folder;", install)
         self.assertIn('string script = Path.Combine(folder, "Install.cmd");', install)
-        # The Dashboard is started in front by HostApp.StartInFront (v0.6.17, gui/HostApp.cs), with no shell:
+        # The Dashboard is started in front by HostApp.StartInFront (v0.6.17, src/gui/HostApp.cs), with no shell:
         # tests/test_no_console_windows.py holds that line.
         self.assertEqual(WINDOW.count("Process.Start("), 0)
         self.assertIn("string exe = Path.Combine(home, Dashboard);", WINDOW)

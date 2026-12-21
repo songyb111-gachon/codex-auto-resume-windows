@@ -8,7 +8,7 @@ same one, is simply drawn; with motion reduced it is at once.
 The real compiled advanced window is loaded and a meter made in a window of the probe's own, far off the screen and
 shown without taking activation (tests/test_gui_v0623_motion.py's head and tail). Nothing is captured.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_meter_glide.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_meter_glide.py
     (a GUI module: gui_lock.sh)
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ import guiscan  # noqa: E402
 import test_gui_v0623_motion as first  # noqa: E402
 from test_gui_v0611_access import CSC, POWERSHELL, run_probe  # noqa: E402
 
-METER = pagecase.ROOT / "advanced" / "gui" / "AdvancedMeter.cs"
+METER = pagecase.ROOT / "src" / "advanced" / "gui" / "AdvancedMeter.cs"
 
 PROBE_METER = r"""
 # ------------------------------------------------------------------ F11: a meter made again with a new reading

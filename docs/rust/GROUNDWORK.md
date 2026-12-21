@@ -9,21 +9,21 @@ Branch `car-v0627-ws`, cut from dev `e17cccf2f`. Nothing in this step ports beha
 
 | Path | What |
 |---|---|
-| `rust/Cargo.toml`, `rust/Cargo.lock` | the standard workspace: `members = ["crates/*"]`, resolver 3, edition 2024, profiles |
-| `rust/crates/*` | the 17 crates of PLAN 1.2 |
-| `advanced/rust/Cargo.toml`, `Cargo.lock` | the advanced workspace; its 3 crates are members, the standard crates it reaches come in by `path = "../../../../rust/crates/<crate>"` and are not members |
-| `advanced/rust/crates/{car-adv,car-adv-bin,car-adv-host}` | the advanced crates (D19: one library crate in the alpha) |
-| `{rust,advanced/rust}/rust-toolchain.toml` | channel 1.100.0, rustfmt + clippy, target `x86_64-pc-windows-msvc`, profile minimal |
-| `{rust,advanced/rust}/.cargo/config.toml` | the link flags `/Brepro` and `/PDBALTPATH:%_PDB%` |
-| `{rust,advanced/rust}/tools/rustflags.sh` | the whole `RUSTFLAGS`: the config's flags plus the `--remap-path-prefix` flags; `release` adds `/DEBUG:NONE` |
-| `{rust,advanced/rust}/deny.toml` | cargo-deny: licences, bans, sources, advisories (D7, blocking) |
-| `rust/tools/check_groundwork.py` | holds the two workspaces' shared files, the flags, the crate graph and the locks to what PLAN 1.1-1.3 say |
-| `advanced/rust/tools/check_rebuild.sh` | the edition-rebuild check below |
+| `src/rust/Cargo.toml`, `src/rust/Cargo.lock` | the standard workspace: `members = ["crates/*"]`, resolver 3, edition 2024, profiles |
+| `src/rust/crates/*` | the 17 crates of PLAN 1.2 |
+| `src/advanced/rust/Cargo.toml`, `Cargo.lock` | the advanced workspace; its 3 crates are members, the standard crates it reaches come in by `path = "../../../../rust/crates/<crate>"` and are not members |
+| `src/advanced/rust/crates/{car-adv,car-adv-bin,car-adv-host}` | the advanced crates (D19: one library crate in the alpha) |
+| `{rust,src/advanced/rust}/rust-toolchain.toml` | channel 1.100.0, rustfmt + clippy, target `x86_64-pc-windows-msvc`, profile minimal |
+| `{rust,src/advanced/rust}/.cargo/config.toml` | the link flags `/Brepro` and `/PDBALTPATH:%_PDB%` |
+| `{rust,src/advanced/rust}/tools/rustflags.sh` | the whole `RUSTFLAGS`: the config's flags plus the `--remap-path-prefix` flags; `release` adds `/DEBUG:NONE` |
+| `{rust,src/advanced/rust}/deny.toml` | cargo-deny: licences, bans, sources, advisories (D7, blocking) |
+| `src/rust/tools/check_groundwork.py` | holds the two workspaces' shared files, the flags, the crate graph and the locks to what PLAN 1.1-1.3 say |
+| `src/advanced/rust/tools/check_rebuild.sh` | the edition-rebuild check below |
 | `.github/workflows/rust.yml` | the Rust CI job (see below) |
-| `.gitignore`, `.gitattributes` | `rust/target/`, `advanced/rust/target/` ignored; `rust/**` and `advanced/rust/**` checked out with LF |
+| `.gitignore`, `.gitattributes` | `src/rust/target/`, `src/advanced/rust/target/` ignored; `src/rust/**` and `src/advanced/rust/**` checked out with LF |
 
 The standard workspace never names the other one (`check_groundwork.py` greps every `.toml`, `.rs`, `.sh` and `.lock` under
-`rust/`). `advanced/rust/` depends on `rust/` by path only.
+`src/rust/`). `src/advanced/rust/` depends on `src/rust/` by path only.
 
 ## The crate graph
 
@@ -68,7 +68,7 @@ $ cargo fmt --check                                         rc=0
 $ cargo clippy --locked --all-targets -- -D warnings        Finished `dev` profile ... rc=0
 $ cargo test --locked                                       34 x "test result: ok. 0 passed; 0 failed", rc=0
 $ cargo deny --locked check                                 advisories ok, bans ok, licenses ok, sources ok
-## advanced/rust
+## src/advanced/rust
 $ cargo fmt --check                                         rc=0
 $ cargo clippy --locked --all-targets -- -D warnings        Finished `dev` profile ... rc=0
 $ cargo test --locked                                       4 x "test result: ok. 0 passed", rc=0
@@ -82,9 +82,9 @@ allow-list entries nothing uses yet; it is warn, not fail. A banned crate fails:
 there is no `supply-chain/` folder yet; the first seat to add a third-party crate runs `cargo vet init` and puts the
 check in CI as `continue-on-error`.
 
-### 2. The standard binaries rebuilt with `advanced/` deleted are byte-identical
+### 2. The standard binaries rebuilt with `src/advanced/` deleted are byte-identical
 
-`bash advanced/rust/tools/check_rebuild.sh HEAD` (committed HEAD `dfd87a057`): `git archive` of `rust advanced` into
+`bash src/advanced/rust/tools/check_rebuild.sh HEAD` (committed HEAD `dfd87a057`): `git archive` of `rust advanced` into
 `<scratch>/with`, of `rust` alone into `<scratch>/without` (so `without/advanced` does not exist); `. tools/rustflags.sh
 release; cargo build --release --locked` in `with/rust`, `with/advanced/rust` (the dummy advanced crates in place) and
 `without/rust`. Two different folders, none of them this worktree. Output:
@@ -127,8 +127,8 @@ What made it clean, and what did not:
 
 ### 4. Nothing the Python product ships changes
 
-No file under `src/`, `advanced/src/`, `gui/`, `build/`, `scripts/` or `docs/` is touched; the diff against dev is
-`rust/`, `advanced/rust/`, `.github/workflows/rust.yml`, `.gitignore` and `.gitattributes`. The tests that read the tracked tree or the
+No file under `src/`, `src/advanced/src/`, `src/gui/`, `build/`, `scripts/` or `docs/` is touched; the diff against dev is
+`src/rust/`, `src/advanced/rust/`, `.github/workflows/rust.yml`, `.gitignore` and `.gitattributes`. The tests that read the tracked tree or the
 workflows (listed below) were run in the standard lane through `wait_quiet.sh`:
 
 Standard lane (`CODEX_AR_EDITION` unset, `PYTHONPATH="src;tests"`), each run detached through `wait_quiet.sh`, logs outside
@@ -140,12 +140,12 @@ the worktree:
   test_durations_refresh test_stack test_layers test_sizes test_no_console_windows test_surface_properties
   test_release_size test_reproducible`. Two failures, both a test that names every workflow or every document:
   `test_workflow_privilege.test_every_workflow_is_known` (its `KNOWN` list lacked `rust.yml`) and
-  `test_korean.MappingTests.test_every_human_facing_document_is_classified` (`rust/GROUNDWORK.md` was in neither list).
+  `test_korean.MappingTests.test_every_human_facing_document_is_classified` (`docs/rust/GROUNDWORK.md` was in neither list).
 * Fixed at the tests' view only: `tests/test_workflow_privilege.py` `KNOWN` gains `"rust.yml"` (the new workflow passed every
   other privilege test unchanged: no top-level grant, `persist-credentials: false`, no `pull_request_target`);
-  `advanced/ko_branch.json` `intentionally_english` gains `rust/GROUNDWORK.md` with its reason. It is that file and not
+  `src/advanced/ko_branch.json` `intentionally_english` gains `docs/rust/GROUNDWORK.md` with its reason. It is that file and not
   `scripts/ko_branch.json` because `scripts/` ships in the standard archive and nothing the product ships may change;
-  any Markdown a Rust seat adds under `rust/` needs an entry beside it.
+  any Markdown a Rust seat adds under `src/rust/` needs an entry beside it.
 * Run 2, 9 modules, 175 tests, 734 s: `test_workflow_privilege test_korean test_repo_hygiene test_privacy_claims
   test_privacy_bare_hosts test_workflow_pins test_listing_scan test_edition_audit test_srcscan`. One failure,
   `test_repo_hygiene.test_no_real_windows_home_directory`, which read this very file (a prose example that looked like
@@ -159,18 +159,18 @@ the worktree:
 * Skips, all unrelated to this change: `test_workflow_privilege.YamlShapeTests.test_every_workflow_parses` (PyYAML is not
   installed here; GitHub validates `rust.yml` on push, which this step may not do), `test_korean.BranchTests.test_the_branch_holds_the_languages_it_should`
   (CI names no branch), `test_release_size.TrimmedRuntimeTests...` (the pinned runtime is not in `build/cache`).
-* Tree scanners that now see `rust/` (every one reads `git ls-files`, so none needed a change): `test_repo_hygiene`,
+* Tree scanners that now see `src/rust/` (every one reads `git ls-files`, so none needed a change): `test_repo_hygiene`,
   `test_privacy_claims`, `test_privacy_bare_hosts`, `test_listing_scan`, `test_brand`, `test_feature_matrix`,
-  `test_srcscan` (it lists `src` only), `test_edition` and `test_edition_audit` (they list `advanced/src` and `src`).
+  `test_srcscan` (it lists `src` only), `test_edition` and `test_edition_audit` (they list `src/advanced/src` and `src`).
   `test_korean` is the one that did need the entry above.
 
 ## CI (`.github/workflows/rust.yml`)
 
 Runs on push to `car-v0627-*` and `wip/rust*` only (never dev, main or a pull request). Job `rust`, a matrix over `rust` and
-`advanced/rust` on `windows-latest`: `rustup toolchain install` (reads the pin), cache, `cargo install --locked cargo-deny
+`src/advanced/rust` on `windows-latest`: `rustup toolchain install` (reads the pin), cache, `cargo install --locked cargo-deny
 --version 0.22.0` when missing, `. tools/rustflags.sh` into `$GITHUB_ENV`, `cargo fmt --check`, `cargo clippy --locked
---all-targets -- -D warnings`, `cargo test --locked`, `cargo deny --locked check`, and (rust only) `python rust/tools/check_groundwork.py`.
-Job `rebuild`: `advanced/rust/tools/check_rebuild.sh HEAD`. The new workflow was not run on GitHub (no push, brief rule 2);
+--all-targets -- -D warnings`, `cargo test --locked`, `cargo deny --locked check`, and (rust only) `python src/rust/tools/check_groundwork.py`.
+Job `rebuild`: `src/advanced/rust/tools/check_rebuild.sh HEAD`. The new workflow was not run on GitHub (no push, brief rule 2);
 its steps were run here one by one and `tests/test_workflow_pins.py` accepts its action pins (`actions/checkout` v7.0.1,
 `actions/cache` v6.1.0, the commits the other workflows and the GitHub API give).
 
@@ -185,7 +185,7 @@ its steps were run here one by one and `tests/test_workflow_pins.py` accepts its
 * **The config cannot hold the path remaps** (above); the script is the flag source for checked builds, and
   `check_groundwork.py` holds the config's list inside the script's.
 * **`rust-toolchain.toml` and `deny.toml` are in each workspace folder**, not at the repository root, so that each workspace is
-  self-contained and the standard one builds from an archive of `rust/` alone.
+  self-contained and the standard one builds from an archive of `src/rust/` alone.
 * The advanced crate's edges (`car-adv` to all 13 library crates) are a superset: PLAN 1.4 does not list them.
 
 ## Integration (branch `car-v0627-rust`, 2026-11-25)
@@ -193,23 +193,23 @@ its steps were run here one by one and `tests/test_workflow_pins.py` accepts its
 The four P0 seats on one branch, cut from the groundwork (`car-v0627-ws`). The seats were cut from dev before the groundwork, so
 each merge met the groundwork's files; commits of the seats are untouched (`git merge --no-ff`, in this order):
 
-1. `car-v0627-json` (S0.2): `rust/crates/car-machine` with `src/json/`, its tests, its own `Cargo.lock`. Conflicts: `car-machine/Cargo.toml`
+1. `car-v0627-json` (S0.2): `src/rust/crates/car-machine` with `src/json/`, its tests, its own `Cargo.lock`. Conflicts: `car-machine/Cargo.toml`
    and `src/lib.rs` (both sides had made the crate). Resolved to the workspace's inheritance (`version/edition/license.workspace`,
    `[lints] workspace`) plus S0.2's dependencies exactly; `pub mod json;` replaces the placeholder line; the crate-local lock and
    `.gitignore` are gone.
-2. `car-v0627-harness` (S0.4): `rust/crates/car-harness`, `tests/rustdiff/`, the shim in `tests/sitecustomize.py` and
+2. `car-v0627-harness` (S0.4): `src/rust/crates/car-harness`, `tests/rustdiff/`, the shim in `tests/sitecustomize.py` and
    `scripts/test_parts.py`. Conflicts: `car-harness/Cargo.toml` and `src/main.rs`, resolved the same way (the seat's code, the
    workspace's inheritance); the crate-local lock and `.gitignore` are gone.
-3. `car-v0627-vocab` (S0.3): `build/vocab_export.py`, `advanced/tests/test_advanced_stack.py`, `test_advanced_vocab_export.py`,
+3. `car-v0627-vocab` (S0.3): `build/vocab_export.py`, `src/advanced/tests/test_advanced_stack.py`, `test_advanced_vocab_export.py`,
    `tests/test_vocab_export.py`. No conflict.
 
 After the merges (own commits): one workspace and one lock; `car-harness` writes through `car-machine::json` and `src/pyjson.rs`
-is deleted; `check_groundwork.py` EXPECTED gains `car-harness -> car-machine`; `tests/rustdiff` builds into `rust/target`.
+is deleted; `check_groundwork.py` EXPECTED gains `car-harness -> car-machine`; `tests/rustdiff` builds into `src/rust/target`.
 
 ### One lock
 
-`rust/Cargo.lock` is regenerated by cargo from the two members (48 packages: 17 workspace crates, 31 from crates.io); `cargo ... --locked` is valid in both workspaces.
-`advanced/rust/Cargo.lock` gained the same `serde_json`, `serde`, `serde_core`, `serde_derive`, `indexmap`, `itoa`, `memchr`, `zmij`,
+`src/rust/Cargo.lock` is regenerated by cargo from the two members (48 packages: 17 workspace crates, 31 from crates.io); `cargo ... --locked` is valid in both workspaces.
+`src/advanced/rust/Cargo.lock` gained the same `serde_json`, `serde`, `serde_core`, `serde_derive`, `indexmap`, `itoa`, `memchr`, `zmij`,
 `hashbrown`, `foldhash`, `equivalent`, `proc-macro2`, `quote`, `syn`, `unicode-ident` at the same versions (car-adv reaches car-machine),
 and none of the SQLite packages (car-harness is not in it); `check_groundwork.py` compares the two locks and passes.
 
@@ -222,7 +222,7 @@ and none of the SQLite packages (car-harness is not in it); `check_groundwork.py
 No version conflict arose. `deny.toml` is unchanged: `cargo deny check` accepts every crate in both locks under the licences the list already
 allows, and every source is crates.io (D7's policy needed no addition).
 
-### Checks (commands run from `rust/` after `. tools/rustflags.sh`, `CARGO_BUILD_JOBS=4`)
+### Checks (commands run from `src/rust/` after `. tools/rustflags.sh`, `CARGO_BUILD_JOBS=4`)
 
 ```
 ## rust
@@ -233,14 +233,14 @@ CAR_JSON_COUNT=200000 cargo test --locked -p car-machine --test json_reference
                                                     200,000 values x 15 = 3,000,000 writes, 3,000,000 equal, 0 differ; 59 s
 cargo deny --locked check                           advisories ok, bans ok, licenses ok, sources ok
 python -X utf8 tools/check_groundwork.py            rust groundwork: OK (17 standard crates, 3 advanced crates)
-## advanced/rust
+## src/advanced/rust
 cargo fmt --check / clippy -D warnings / test --locked / deny --locked check: rc=0, 4 x "0 passed", all four ok
 ## the differential harness (repository root)
 python -X utf8 tests/rustdiff/run.py --build -v     4 tests OK; defaults 2098-byte reply and 2244-byte settings.json identical to
                                                     v0.6.26-beta.2 and to the golden; the state fixture's 27 records, 29 values equal
 ```
 
-The rebuild identity check `bash advanced/rust/tools/check_rebuild.sh HEAD`: all six binaries `same` between the with-advanced and the
+The rebuild identity check `bash src/advanced/rust/tools/check_rebuild.sh HEAD`: all six binaries `same` between the with-advanced and the
 without-advanced tree (`car-core-stub.exe`, `car-harness.exe`, `car_core.dll`, `codex-auto-resume.exe`, `python.exe`, `pythonw.exe`).
 The release skill's `privacy_scan.py` on every `.exe` and `.dll` of `with/rust`, `with/advanced/rust` and `without/rust`: `clean`.
 **One finding is open and is not papered over:** the script's own profile-path scan reports `PROFILE PATH` (the Windows user name,
@@ -253,7 +253,7 @@ avoid the string is the caller's call, and CI's `rebuild` job fails until then.
 Python, standard lane through `wait_quiet.sh` (`PYTHONPATH="src;tests"`, 2026-11-25, 864 s): `test_korean test_workflow_privilege
 test_repo_hygiene test_srcscan test_structural_invariants test_stack test_layers test_edition_audit test_vocab_export test_split_runs
 test_privacy_claims test_privacy_bare_hosts`: Ran 273, OK (skipped=2).
-Advanced lane (`CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests"`, 66 s): `test_advanced_stack
+Advanced lane (`CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests"`, 66 s): `test_advanced_stack
 test_advanced_vocab_export`: Ran 18, OK.
 
 ### What the merge itself needed
@@ -261,20 +261,20 @@ test_advanced_vocab_export`: Ran 18, OK.
 * `car-machine`'s reference test started `python` with `Command::new`, which on this PC finds the Microsoft Store stub (it prints
   nothing and exits), so the writer's one test failed with "failed to fill whole buffer". It now tries `python`, `python3`, `py` and
   uses the first that writes `1` through `json.dumps`; `CAR_JSON_PYTHON` still wins.
-* `tests/rustdiff` looked for the build in the harness crate's own `target/`; with one workspace it is `rust/target`.
-* `advanced/rust/Cargo.lock` had to learn `car-machine`'s dependencies.
+* `tests/rustdiff` looked for the build in the harness crate's own `target/`; with one workspace it is `src/rust/target`.
+* `src/advanced/rust/Cargo.lock` had to learn `car-machine`'s dependencies.
 
 ### For the next seats
 
 * P1 (car-machine, car-config, car-words, car-brand, car-store): `car-machine::json` has no `Value` conversions for the domain yet;
   the harness's `defaults.rs` and `state.rs` are marked TO BE REPLACED by car-policy (S2.2) and car-store (S1.2). A seat that adds a
-  dependency touches both locks (`advanced/rust/Cargo.lock` too: `cargo check --workspace` there, without `--locked`) and
+  dependency touches both locks (`src/advanced/rust/Cargo.lock` too: `cargo check --workspace` there, without `--locked`) and
   `check_groundwork.py` EXPECTED.
 * S3.1 car-platform: nothing from this integration; it still reaches only car-machine.
-* `tests/rustdiff/README.md` is classified English-only in `scripts/ko_branch.json` (the harness seat's entry); `rust/GROUNDWORK.md`
-  keeps its entry in `advanced/ko_branch.json`.
+* `tests/rustdiff/README.md` is classified English-only in `scripts/ko_branch.json` (the harness seat's entry); `docs/rust/GROUNDWORK.md`
+  keeps its entry in `src/advanced/ko_branch.json`.
 
-- **2026-11-25, main session:** check_rebuild.sh no longer scans `target/release/build/`. That folder holds the build scripts' own programs, which run once on the builder's PC and ship nowhere. libsqlite3-sys's `build_script_build.exe` carries its `CARGO_MANIFEST_DIR`, which `--remap-path-prefix` does not reach. Every binary that can ship is still scanned: `target/release/*.exe|*.dll` and their copies in `deps/`. After this change: rc=0, all 6 binaries the same with and without advanced/, and "profile-path scan: none in any .exe, .dll or .pdb".
+- **2026-11-25, main session:** check_rebuild.sh no longer scans `target/release/build/`. That folder holds the build scripts' own programs, which run once on the builder's PC and ship nowhere. libsqlite3-sys's `build_script_build.exe` carries its `CARGO_MANIFEST_DIR`, which `--remap-path-prefix` does not reach. Every binary that can ship is still scanned: `target/release/*.exe|*.dll` and their copies in `deps/`. After this change: rc=0, all 6 binaries the same with and without src/advanced/, and "profile-path scan: none in any .exe, .dll or .pdb".
 
 ## Integration 2 (branch `car-v0627-rust`, 2026-11-25)
 
@@ -286,11 +286,11 @@ The three P1/P3 seats on the branch, merged with `git merge --no-ff` in this ord
 | `Merge car-v0627-store` (`4679ac1c5`) | S1.2 | car-store, car-harness's `store.rs` (its `state.rs` stand-in is gone), `diffs_store.py` |
 | `Merge car-v0627-platform` (`a7796596d`) | S3.1 | car-platform, `platform_*diffs.py`, the `windows` 0.62 crates in both locks |
 
-Conflicts, all in files two seats had edited: `rust/Cargo.lock` and `check_groundwork.py` EXPECTED (car-harness now reaches brand, config, machine,
+Conflicts, all in files two seats had edited: `src/rust/Cargo.lock` and `check_groundwork.py` EXPECTED (car-harness now reaches brand, config, machine,
 store and words), `car-harness`'s `lib.rs` and `main.rs` (both `leaves.batch` and the `store.*` calls are served; the match is on `(call, home)` and
 `leaves.batch` takes no home), `tests/rustdiff/README.md` (both seats' sections), `tests/rustdiff/run.py` (it loads `diffs.py`, then every
-`diffs_*.py` of S1.1 and S1.2, then every `*_diffs.py` of S3.1, and prints each `RECORD` line once) and `advanced/rust/Cargo.lock`, which cargo
-regenerated (`cargo check --workspace --offline` in `advanced/rust`) from the standard side.
+`diffs_*.py` of S1.1 and S1.2, then every `*_diffs.py` of S3.1, and prints each `RECORD` line once) and `src/advanced/rust/Cargo.lock`, which cargo
+regenerated (`cargo check --workspace --offline` in `src/advanced/rust`) from the standard side.
 
 ### The seams, replaced
 
@@ -327,28 +327,28 @@ reparse point. It uses the first for car-store's "State paths must not be symbol
 
 ### `check_standard_never_names_advanced`
 
-Before: it failed on any line of a `.toml`, `.rs`, `.sh` or `.lock` under `rust/` holding the word "advanced" in any case: 25 lines, all legitimate (the tier "advanced" of the compatibility
-vocabulary in car-machine and car-config, the logbook's sentences, the comment of `gui/Brand.cs` as car-brand generates it).
+Before: it failed on any line of a `.toml`, `.rs`, `.sh` or `.lock` under `src/rust/` holding the word "advanced" in any case: 25 lines, all legitimate (the tier "advanced" of the compatibility
+vocabulary in car-machine and car-config, the logbook's sentences, the comment of `src/gui/Brand.cs` as car-brand generates it).
 
 After: it reads the names the Python edition audit looks for (`build/edition_audit.py`, `check_names`, `check_executables`, `check_binaries`) from that module - `PACKAGE`, `SKILL` and `SENTINEL`, as substrings -
-and adds the two ways Rust names the advanced edition: a crate `car-adv*` (`car_adv*` in code) and the folder `advanced/`. The word alone is not a name. In a scratch copy of `rust/` (a `git archive` in the
+and adds the two ways Rust names the advanced edition: a crate `car-adv*` (`car_adv*` in code) and the folder `src/advanced/`. The word alone is not a name. In a scratch copy of `src/rust/` (a `git archive` in the
 scratchpad, never this worktree):
 
 ```
 untouched copy                                                                       0 findings
-`use car_adv::plug::AdvancedPlug;` in car-store's lib.rs                             rust/crates/car-store/src/lib.rs:59 names advanced (car_adv)
-car-adv = { path = ".../advanced/rust/crates/car-adv" } in car-store's Cargo.toml    names advanced (car-adv)
+`use car_adv::plug::AdvancedPlug;` in car-store's lib.rs                             src/rust/crates/car-store/src/lib.rs:59 names advanced (car_adv)
+car-adv = { path = ".../../src/advanced/rust/crates/car-adv" } in car-store's Cargo.toml    names advanced (car-adv)
 codex_auto_resume_advanced = "1" in car-store's Cargo.toml                           names advanced (codex_auto_resume_advanced)
-a workspace member "../advanced/rust/crates/car-adv" in rust/Cargo.toml              rust/Cargo.toml:5 names advanced (advanced/)
+a workspace member "../../src/advanced/rust/crates/car-adv" in src/rust/Cargo.toml              src/rust/Cargo.toml:5 names advanced (src/advanced/)
 ```
 
 ### Checks (`CARGO_BUILD_JOBS=2`, `. tools/rustflags.sh` first; HEAD `74777f7cb`; the Python lanes below ran on the tree with this section)
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked rc=0 (every test result ok); cargo deny --locked check: advisories ok, bans ok, licenses ok, sources ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (4 x 0 tests); cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates), rc=0
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0: car-core-stub.exe, car-harness.exe, car_core.dll, codex-auto-resume.exe, python.exe, pythonw.exe the same with and without advanced/;
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (4 x 0 tests); cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates), rc=0
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0: car-core-stub.exe, car-harness.exe, car_core.dll, codex-auto-resume.exe, python.exe, pythonw.exe the same with and without src/advanced/;
                                                      "profile-path scan: none in any .exe, .dll or .pdb"
 privacy_scan.py on every .exe and .dll under target/release of with/rust, with/advanced/rust and without/rust (14 files; the build scripts' own programs left out): all "clean"
 python -X utf8 tests/rustdiff/run.py --build -v      Ran 73 tests, OK (a first run of 73 had one failure, the leaves seat's old assertion of the stricter ensure(), which I had edited under the running process)
@@ -358,7 +358,7 @@ The 73 diffs, by seat: harness (S0.4) 4; S1.1 27 (brand 8, codex 1, config 2, do
 
 Python, standard lane through `wait_quiet.sh` (`PYTHONPATH="src;tests"`, 486 s): `test_korean test_workflow_privilege test_repo_hygiene test_srcscan test_structural_invariants test_stack
 test_layers test_edition_audit test_vocab_export test_split_runs test_privacy_claims test_privacy_bare_hosts`: Ran 273, OK (skipped=2). Advanced lane
-(`CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests"`, 33 s): `test_advanced_stack test_advanced_vocab_export`: Ran 18, OK.
+(`CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests"`, 33 s): `test_advanced_stack test_advanced_vocab_export`: Ran 18, OK.
 
 ### For the next seats
 
@@ -379,7 +379,7 @@ The two P2 seats on the branch, merged with `git merge --no-ff` in this order, t
 Conflicts, all in files both seats had edited, each resolved keeping both seats' code: `car-policy/src/lib.rs` (`pub mod classify; pub mod plug; pub mod settings;`),
 `tests/rustdiff/README.md` (both sections), and `tests/rustdiff/gen_policy.py`, which both seats had added under the same name for different files: one script now
 makes the five generated files (S2.1's `classify/vocab_gen.rs` and `text_tables.rs`; S2.2's `settings/vocab_gen.rs`, `plug/vocab_gen.rs` and `settings/unicode_gen.rs`),
-and `--check` says whether any of them differs from the tag. `rust/Cargo.lock`, `advanced/rust/Cargo.lock` and check_groundwork's EXPECTED merged without a conflict;
+and `--check` says whether any of them differs from the tag. `src/rust/Cargo.lock`, `src/advanced/rust/Cargo.lock` and check_groundwork's EXPECTED merged without a conflict;
 both seats had added the same `car-policy` dependency to `car-harness/Cargo.toml`, and the merge listed it twice, which cargo refuses: one line is gone.
 
 ### The seams, replaced
@@ -403,9 +403,9 @@ the watcher's and stays Python until its seat.
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked rc=0 (car-brand 1, car-config 6, car-machine 19 + json 12/1/1, car-platform 12/1/1/1,
                    car-policy 1, car-store 5 + 4, car-words 8; the rest 0); cargo deny --locked check: advisories ok, bans ok, licenses ok, sources ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (4 x 0 tests); cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates), rc=0
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0: car-core-stub.exe, car-harness.exe, car_core.dll, codex-auto-resume.exe, python.exe, pythonw.exe the same with and without advanced/;
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (4 x 0 tests); cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates), rc=0
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0: car-core-stub.exe, car-harness.exe, car_core.dll, codex-auto-resume.exe, python.exe, pythonw.exe the same with and without src/advanced/;
                                                      "profile-path scan: none in any .exe, .dll or .pdb"
 privacy_scan.py on every .exe and .dll under target/release of with/rust, with/advanced/rust and without/rust (14 files): all "clean"
 python -X utf8 tests/rustdiff/run.py --build -v      Ran 97 tests, OK (96 in the full run; the 97th, homefind, failed in it because the new file's first copy had its backslashes halved, and passed alone once they were right: 1,596 cases equal)
@@ -421,7 +421,7 @@ and the plug's tables, NULL and 133 consult cases. `SeamParity` and the `own.*` 
 
 Python, standard lane through `wait_quiet.sh` (`PYTHONPATH="src;tests"`, 597 s): `test_korean test_workflow_privilege test_repo_hygiene test_srcscan test_structural_invariants test_stack test_layers
 test_edition_audit test_vocab_export test_split_runs test_privacy_claims test_privacy_bare_hosts`: Ran 273, OK (skipped=2). Advanced lane (`CODEX_AR_EDITION=advanced
-PYTHONPATH="src;advanced/src;advanced/tests;tests"`, 49 s): `test_advanced_stack test_advanced_vocab_export`: Ran 18, OK.
+PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests"`, 49 s): `test_advanced_stack test_advanced_vocab_export`: Ran 18, OK.
 
 ### For the next seats
 
@@ -436,7 +436,7 @@ PYTHONPATH="src;advanced/src;advanced/tests;tests"`, 49 s): `test_advanced_stack
 PLAN 5.3 row P8 / S8.1 on the stub core: the shape every Rust release keeps, so that what cannot change later - what an
 installed Python version's updater requires of an archive (D9 means 1) and what v0.6.26's setup handover reads (D9 means 2,
 `plans/v0627-rust/BRIDGE.md`) - is proved before the core lands. Nothing of the Python release path changes: new files only
-(`build/rust_release.py`, `build/rust_legacy_bootstraps.py`, `build/rust_edition_audit.py`, `rust/tools/legacy_lines.py`,
+(`build/rust_release.py`, `build/rust_legacy_bootstraps.py`, `build/rust_edition_audit.py`, `src/rust/tools/legacy_lines.py`,
 `tests/test_rust_release.py`, `tests/data/rust_release_budget.json`), and car-legacy, car-bin and car-adv-bin filled.
 
 ### The archive (both editions; `python build/rust_release.py --edition standard|advanced [--version V] [--build]`)
@@ -458,7 +458,7 @@ No Python file but the stubs; the watcher host `CodexAutoResume.exe` (S6.2) and 
 
 ### The compatibility entry (car-legacy)
 
-`ACCEPTED` (`rust/crates/car-legacy/src/lib.rs`) is the 26 command lines `rust/tools/legacy_lines.py` collects from every tag
+`ACCEPTED` (`src/rust/crates/car-legacy/src/lib.rs`) is the 26 command lines `src/rust/tools/legacy_lines.py` collects from every tag
 v0.5.2-v0.6.26-beta.2 (and dev's v0.6.26, which adds none): each bootstrap's repair branch and `Invoke-InstalledSetup`
 (`plugin_setup.py setup [--no-startup]`, `setup --keep-state [--no-startup] [--watcher-was-stopped]`, `watcher-running`,
 `downgrade-state --to 3|4 --stop-watcher`, `remove-entry`, each with and without `-X disable-remote-debug`), `gui/McpLauncher.cs`
@@ -506,8 +506,8 @@ python build/rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha
 * The allowances (`RUST_EXECUTABLE_ALLOWED`): `codex-auto-resume.exe` and `car_core.dll` x the package name (car-policy's edition look,
   the allowance `ALLOWED` gives `edition.py`); `codex-auto-resume-setup.exe` x the package name (the installer window's and C# setup's,
   `EXECUTABLE_ALLOWED`/`SETUP_ALLOWED`). None is used by the stub core; car-legacy has none.
-* (e), and reproducibility: `git archive HEAD` with `advanced/` deleted, built again in a temporary folder (cargo release build of
-  `rust/`, `make_gui.ps1`, `rust_release.py`): the same archive bytes, sha256 `6658d8c3b8eae308c32d3697f0f225cf993797879dab3c5cc64fcfb301fd6986`.
+* (e), and reproducibility: `git archive HEAD` with `src/advanced/` deleted, built again in a temporary folder (cargo release build of
+  `src/rust/`, `make_gui.ps1`, `rust_release.py`): the same archive bytes, sha256 `6658d8c3b8eae308c32d3697f0f225cf993797879dab3c5cc64fcfb301fd6986`.
   `test_rust_release` also builds one archive twice in two folders from the same inputs and compares. No PDB in either `target/release`;
   the release skill's `privacy_scan.py` on both archives and the eight release binaries: all `clean`, no `X:\Users\` path written.
 * Sizes (packed, deflate 9): standard archive 2,483,793 bytes, advanced 3,870,898. App (as `rust_release_budget.json` counts it)
@@ -599,7 +599,7 @@ The re-diff for the final: `python -X utf8 tests/rustdiff/rediff_appserver.py --
 
 ## The advanced store (seat S7.1a, branch `car-v0627-advstore`, 2026-11-25)
 
-PLAN 5.3 row P7 / S7.1, the store half, into `car-adv` (D19: one crate): `advanced/src/codex_auto_resume_advanced/state/`
+PLAN 5.3 row P7 / S7.1, the store half, into `car-adv` (D19: one crate): `src/advanced/src/codex_auto_resume_advanced/state/`
 (all 19 modules), `ledger.py` (P11), `profiles.py`, `watchlog.py`, `images.py`, ported from v0.6.26-beta.2; none of them
 moved on dev after it. Seat S7.1b ports `registry.py`, `arming.py`, the statement, `vocabulary.py` and the policy into the
 same crate at the same time: this seat's `lib.rs` lines are `pub mod state; images; ledger; profiles; watchlog;`.
@@ -633,13 +633,13 @@ for half a surrogate pair). `rusqlite` is a direct dependency of car-adv now (al
 ### The diffs (`tests/rustdiff/diffs_advstore.py`, `advstore.py`, `advreference.py`)
 
 The Rust side is car-adv's `examples/advstore.rs` (never shipped; `cargo build --release --locked -p car-adv --example advstore`
-in `advanced/rust`, built by the diffs when missing; `CODEX_AR_ADVSTORE_EXE` names another build). The reference is the tag's
-core **and** advanced trees (`advreference.py`, PYTHONPATH `src;advanced/src`, `CODEX_AR_EDITION=advanced`). Both run one request
+in `src/advanced/rust`, built by the diffs when missing; `CODEX_AR_ADVSTORE_EXE` names another build). The reference is the tag's
+core **and** advanced trees (`advreference.py`, PYTHONPATH `src;src/advanced/src`, `CODEX_AR_EDITION=advanced`). Both run one request
 (scratch home, pinned clock, the token counter both use for `secrets.token_hex`) on two copies of one home; every answer and
 every file left is compared (SQLite files dumped, sealed profiles unsealed - the seal is a stand-in both use, never DPAPI and
 never compared as sealed bytes). Answers by class, and by sentence and word for the store's own errors.
 
-Alone: `cd tests && PYTHONPATH="../src;." python -X utf8 -m unittest rustdiff.diffs_advstore`; or `run.py --build -k diffs_advstore`.
+Alone: `cd tests && PYTHONPATH="../../src;." python -X utf8 -m unittest rustdiff.diffs_advstore`; or `run.py --build -k diffs_advstore`.
 Re-diff at the final: `python -X utf8 tests/rustdiff/rediff_advstore.py --reference v0.6.26`.
 
 ### Found and not fixed (another seat's crate)
@@ -660,9 +660,9 @@ car-config markers' line ends (`advstore.KNOWN`). For S1.1/the integration: car-
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked rc=0; cargo deny --locked check: all four ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (car-adv's pattern test 1, the rest 0); cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       all 7 standard binaries the same with and without advanced/; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (car-adv's pattern test 1, the rest 0); cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       all 7 standard binaries the same with and without src/advanced/; profile-path scan: none
 python -X utf8 tests/rustdiff/gen_advstore.py --check   generated files (schema, words, registry) match v0.6.26-beta.2
 diffs_advstore (release advstore.exe)                Ran 15 tests in 724 s, OK; then LenientProfilesDiff added (16), run with ProfilesDiff: OK
 ```
@@ -685,9 +685,9 @@ The harness runs on a 256 MiB stack: values nest as deep as `json.loads` takes t
 
 ## The advanced edition's registry, arming, statements, vocabulary and policy (seat S7.1b, branch `car-v0627-advpolicy`, 2026-11-25)
 
-Ported into `advanced/rust/crates/car-adv` (one crate, D19), from v0.6.26-beta.2 (none of the seven modules moved on dev since):
+Ported into `src/advanced/rust/crates/car-adv` (one crate, D19), from v0.6.26-beta.2 (none of the seven modules moved on dev since):
 
-| Python (`advanced/src/codex_auto_resume_advanced/`) | car-adv | How |
+| Python (`src/advanced/src/codex_auto_resume_advanced/`) | car-adv | How |
 |---|---|---|
 | `vocabulary.py` | `vocabulary.rs`, `vocabulary_gen.rs` | typed enums (`as_str`, `parse`, `ALL`, `ClosedWord`), `ENUMS`, `parse_member`, TRIPWIRES, KEPT_NOTICES, NOTE_FOR_PASS/FAIL: generated |
 | `standards.py` | `standards.rs`, `standards_gen.rs` | FAMILIES generated; STANDARDS, DEPARTABLE, DECLARABLE made as the tag makes them |
@@ -709,7 +709,7 @@ Ported into `advanced/rust/crates/car-adv` (one crate, D19), from v0.6.26-beta.2
 
 The wire-typed arguments of `arm`, `set_keep_on`, `disarm`, `set_option`, ... are car-machine `Value`s, checked as the tag checks them (`type(x) is int`, a word that is no member), so a request of the wrong type is refused alike. Answers are `Value`s with the tag's key order.
 
-**Proofs** (`run.py` loads them: `python -X utf8 tests/rustdiff/run.py -k Advpolicy`; alone: `PYTHONPATH="src;tests" python -X utf8 -m unittest rustdiff.diffs_advpolicy_words rustdiff.diffs_advpolicy_pure rustdiff.diffs_advpolicy_arming`). They go through car-adv's example `advprobe` (`advanced/rust/crates/car-adv/examples/advprobe`, built on demand by `advref.ensure()` with `cargo build --release --locked --example advprobe`; `CODEX_AR_ADV_PROBE_EXE` names another build), not through car-harness, which belongs to the standard workspace and may not name car-adv. The reference is the tag's own advanced edition (`advref.py`: `src` and `advanced/src` taken out of git, CODEX_AR_EDITION=advanced).
+**Proofs** (`run.py` loads them: `python -X utf8 tests/rustdiff/run.py -k Advpolicy`; alone: `PYTHONPATH="src;tests" python -X utf8 -m unittest rustdiff.diffs_advpolicy_words rustdiff.diffs_advpolicy_pure rustdiff.diffs_advpolicy_arming`). They go through car-adv's example `advprobe` (`src/advanced/rust/crates/car-adv/examples/advprobe`, built on demand by `advref.ensure()` with `cargo build --release --locked --example advprobe`; `CODEX_AR_ADV_PROBE_EXE` names another build), not through car-harness, which belongs to the standard workspace and may not name car-adv. The reference is the tag's own advanced edition (`advref.py`: `src` and `src/advanced/src` taken out of git, CODEX_AR_EDITION=advanced).
 
 | Module | Holds equal to the tag |
 |---|---|
@@ -717,7 +717,7 @@ The wire-typed arguments of `arm`, `set_keep_on`, `disarm`, `set_option`, ... ar
 | `diffs_advpolicy_pure.py` | the pure functions, `standing` included, and autocheck's `settled` and `grade` |
 | `diffs_advpolicy_arming.py` + `arming_scenarios.py` | scenarios run by the tag's `Arming` over a Python stand-in for the state and stubs for the edges, and by car-adv's over a Rust one with the same semantics: each step's answer, every call made of the state and the edges in order with its arguments, and the state left. The stand-ins' semantics are written twice and are small on purpose: what is under test is `Arming`, not the state (S7.1a's) |
 
-**For later seats.** S7.1a: implement `StatePort` on the ported state (the stand-in's semantics in `ops_arming.rs` say what each call must do for arming), and `crate::vocabulary` is the one source of the closed words (`JournalCode`, `OptionKey`, `RuleState`, ...): do not generate another. S7.2: a `make` per capability id; `usage::{touched, order_problem, previews}`, `wrapwords::check_custom`, `hookplugin::follow`, `powertasks::follow`, `account::forget`, `autocheck::results_for`, `compatdata::table_for` and `runtime::SENDING` fill `Edges` (usage and inuse come from the final tag). S7.3: `surfaces` calls `Arming` with `Value`s from the wire; `listing`, `statement` and the answers are the tag's JSON. The integration seat: `advanced/rust/Cargo.lock` was not changed by this seat (no new dependency: car-adv already reached car-machine, car-words, car-policy and car-platform); `lib.rs` gained `arming, jsonx, measured, policy, registry, seam, seam_autocheck, standards, statement, vocabulary` and the `_gen` modules, and `Cargo.toml` is unchanged; `tests/rustdiff/advref.py` extracts `advanced/src` as well as `src`, which S7.1a's diffs will want too.
+**For later seats.** S7.1a: implement `StatePort` on the ported state (the stand-in's semantics in `ops_arming.rs` say what each call must do for arming), and `crate::vocabulary` is the one source of the closed words (`JournalCode`, `OptionKey`, `RuleState`, ...): do not generate another. S7.2: a `make` per capability id; `usage::{touched, order_problem, previews}`, `wrapwords::check_custom`, `hookplugin::follow`, `powertasks::follow`, `account::forget`, `autocheck::results_for`, `compatdata::table_for` and `runtime::SENDING` fill `Edges` (usage and inuse come from the final tag). S7.3: `surfaces` calls `Arming` with `Value`s from the wire; `listing`, `statement` and the answers are the tag's JSON. The integration seat: `src/advanced/rust/Cargo.lock` was not changed by this seat (no new dependency: car-adv already reached car-machine, car-words, car-policy and car-platform); `lib.rs` gained `arming, jsonx, measured, policy, registry, seam, seam_autocheck, standards, statement, vocabulary` and the `_gen` modules, and `Cargo.toml` is unchanged; `tests/rustdiff/advref.py` extracts `src/advanced/src` as well as `src`, which S7.1a's diffs will want too.
 
 **The final re-diff, one command:** `python -X utf8 tests/rustdiff/rediff_advpolicy.py --reference v0.6.26` lists which files the port reads changed since beta.2, checks the generated tables against the tag, and runs the three diff modules with the tag as the reference.
 
@@ -730,15 +730,15 @@ Three seats merged with `git merge --no-ff`, in this order, then the cross seams
 | Merge | Seat | What came in |
 |---|---|---|
 | `5facac3cd` (car-v0627-appserver `fd46204a3`) | S3.3 | car-codex's `pairing`, `layout`, `appserver`, `transport`, `compat/*`, `compatio`, `system`, `refold`; car-harness's `appserver.rs`, `registry.rs`, the `car-fake-codex` bin; car-machine's `compat::raw_decode`; `diffs_codex_appserver_*.py`, `diffs_codex_compat_*.py`, `rediff_appserver.py` |
-| `27315a82c` (car-v0627-advstore `ccd03234c`) | S7.1a | car-adv's `state/` (19 modules, `schema_gen.rs`, `seam/`), `ledger`, `profiles`, `watchlog`, `images`, the `advstore` example, `rusqlite` as a direct dependency (`advanced/rust/Cargo.lock` + one line), `diffs_advstore.py`, `advstore.py`, `advreference.py`, `gen_advstore.py`, `rediff_advstore.py` |
+| `27315a82c` (car-v0627-advstore `ccd03234c`) | S7.1a | car-adv's `state/` (19 modules, `schema_gen.rs`, `seam/`), `ledger`, `profiles`, `watchlog`, `images`, the `advstore` example, `rusqlite` as a direct dependency (`src/advanced/rust/Cargo.lock` + one line), `diffs_advstore.py`, `advstore.py`, `advreference.py`, `gen_advstore.py`, `rediff_advstore.py` |
 | `5662c0892` (car-v0627-advpolicy `a58e0c3ae`) | S7.1b | car-adv's `vocabulary`, `standards`, `measured`, `policy`, `registry`, `statement`, `arming`, `jsonx`, `seam`, `seam_autocheck` (+ `_gen` files), the `advprobe` example, `diffs_advpolicy_*.py`, `advref.py`, `advdiff.py`, `arming_scenarios.py`, `gen_advpolicy.py`, `rediff_advpolicy.py` |
 
-Conflicts, each resolved by keeping both sides: `rust/GROUNDWORK.md` in the second and the third merge (every seat appended its section at the end; both kept, in merge
+Conflicts, each resolved by keeping both sides: `docs/rust/GROUNDWORK.md` in the second and the third merge (every seat appended its section at the end; both kept, in merge
 order) and `car-adv/src/lib.rs` in the third (S7.1a's `images, ledger, profiles, state, watchlog` and S7.1b's `arming, jsonx, measured, policy, registry, seam, ...` are one list
 now, with both seats' module docs). The Cargo files, the Cargo locks, `tests/rustdiff/` and the AUDIT notes did not conflict: S7.1b changed no manifest, S7.1a's `car-adv/Cargo.toml`
-(`rusqlite = { version = "0.43", features = ["bundled"] }`) and `advanced/rust/Cargo.lock` (the `rusqlite` entry in car-adv's dependency list) came in as written; no new crate, no new edge.
+(`rusqlite = { version = "0.43", features = ["bundled"] }`) and `src/advanced/rust/Cargo.lock` (the `rusqlite` entry in car-adv's dependency list) came in as written; no new crate, no new edge.
 
-**One reference.** S7.1a's `advreference.py` and S7.1b's `advref.py` both took the tag's `src/codex_auto_resume` and `advanced/src/codex_auto_resume_advanced` out of git
+**One reference.** S7.1a's `advreference.py` and S7.1b's `advref.py` both took the tag's `src/codex_auto_resume` and `src/advanced/src/codex_auto_resume_advanced` out of git
 into one scratch folder and ran Python under them. `advref.py` is kept (S7.1b's: it also runs scripts too long for a command line, names the tag's `locales/` and builds and asks
 `advprobe`); it gained `trees(tag)`, `popen(...)` and `run(..., timeout=)`, which S7.1a's diffs used; `advreference.py` is gone and `advstore.py`, `diffs_advstore.py` and
 `gen_advstore.py` name `advref`.
@@ -779,10 +779,10 @@ stand-in and by S7.1a's own diff of the state's methods. `reading()` with no fil
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked rc=0; cargo deny --locked check: advisories ok, bans ok, licenses ok, sources ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (car-adv 3: the pattern test, compat_views, port; the rest 0); cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0: car-core-stub, car-fake-codex, car-harness, car_core.dll, codex-auto-resume-setup, codex-auto-resume, python, pythonw
-                                                     the same with and without advanced/; "profile-path scan: none in any .exe, .dll or .pdb"
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (car-adv 3: the pattern test, compat_views, port; the rest 0); cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0: car-core-stub, car-fake-codex, car-harness, car_core.dll, codex-auto-resume-setup, codex-auto-resume, python, pythonw
+                                                     the same with and without src/advanced/; "profile-path scan: none in any .exe, .dll or .pdb"
 python -X utf8 tests/rustdiff/run.py --build -v      Ran 173 tests in 4,116 s, OK, no skip; by family: diffs 4; S1.1/S1.2 leaves 27 + store 15; S2.1 13; S2.2 11; S3.1 27;
                                                      S3.2 28 (homes 20, pure 8); S3.3 24 (appserver_lines 2, pairing 5, transport 4, compat_io 8, compat_registry 5);
                                                      S7.1a diffs_advstore 16; S7.1b diffs_advpolicy 8 (arming 3, pure 1, words 4)
@@ -800,7 +800,7 @@ made to catch them: Send again (the real-state scenarios now include ones armed 
 Python guards (standard lane through `wait_quiet.sh`): `test_repo_hygiene test_privacy_claims test_privacy_bare_hosts test_edition_audit test_srcscan test_stack test_layers
 test_structural_invariants test_rust_release`: Ran 130, 2 failures that are not this integration's, both because the tag `v0.6.26` now exists: `test_privacy_claims.WordingTests.
 test_the_shipped_list_above_is_not_behind_the_tags` ("add these to `shipped`": `v0.6.26`) and `test_rust_release.PublishedLinesTests.test_car_legacys_list_is_what_the_tags_say`
-(`rust/crates/car-legacy/tests/data/published.txt`: run `rust/tools/legacy_lines.py --write`). Left for the main session; the other 128 pass (1 skip).
+(`src/rust/crates/car-legacy/tests/data/published.txt`: run `src/rust/tools/legacy_lines.py --write`). Left for the main session; the other 128 pass (1 skip).
 
 ### Re-diff commands at the final
 
@@ -823,7 +823,7 @@ What `outputs/plans/v0627-rust/REVIEW-int4.md` found and REVIEW-int5's S2, each 
   launcher (`-c` lines) are listed as never taken. **For S8.2/P6:** the core must answer `enable`, `disable`, `status`,
   `pending`, `cancel <id>`, `stop`, `doctor`, `logs [-n|--lines N]`, `uninstall [--purge]`, `desktop-shortcut make|remove`
   and `--home <home> status`; the shipped SKILL.md still names `runtime\python.exe ... plugin_setup.py` (car-legacy carries it).
-* **The bootstrap proof (c)** (`build/rust_legacy_bootstraps.py`, `--entry-from rust/target/release` alone): every tag's
+* **The bootstrap proof (c)** (`build/rust_legacy_bootstraps.py`, `--entry-from src/rust/target/release` alone): every tag's
   own runtime\python.exe lines, by its `Invoke-InstalledSetup` (or the repair branch's call operator), against car-legacy and
   the core in a home whose name holds a space, with and without a trailing separator; `test_rust_release.EntryRunTests`.
 * **car-machine** gains `pyfile` (Python's share mode READ|WRITE for every open; std-only `replace`/`rename` defaults that refuse a held
@@ -959,7 +959,7 @@ them first survived and are what the four edge scenarios were added for.
 
 PLAN 5.3 row P5 / S5.1, first half: `car-control`'s quiet bridge commands and `serve`'s framing, ported from
 v0.6.26-beta.2 (`tests/rustdiff/reference.py`) and held to it by `tests/rustdiff/diffs_bridge*.py`. Nothing under `src/`,
-`advanced/`, `gui/`, `build/`, `scripts/` or `docs/` changes.
+`src/advanced/`, `src/gui/`, `build/`, `scripts/` or `docs/` changes.
 
 ### Which commands are quiet
 
@@ -980,7 +980,7 @@ cases below; no struct is declared for it.
 
 ### What is where
 
-| Python | `rust/crates/car-control/src/` |
+| Python | `src/rust/crates/car-control/src/` |
 |---|---|
 | `controlcli.py`: `PLAIN`, `WITH_ARGUMENT`, `encode`, `_payload`, `_argument`, `_emit`, `statistics_days`, `_flag`, `dispatch`, `_plugged`, `serve`, the one-shot `main` after argparse | `bridge.rs`, `commands.rs` |
 | `control/errors.py` | `error.rs` (`ControlError`, `Failure::{Control, Other(class)}`, the five refusal tables, `identifier`, `thread_id`) |
@@ -1067,7 +1067,7 @@ Four branches merged with `git merge --no-ff`, in this order, then the seams the
 
 Conflicts, each resolved by keeping both sides:
 
-* `rust/GROUNDWORK.md` and `tests/rustdiff/README.md` in merges 2-4 (every seat appended a section; all kept, in merge order). fix5's README
+* `docs/rust/GROUNDWORK.md` and `tests/rustdiff/README.md` in merges 2-4 (every seat appended a section; all kept, in merge order). fix5's README
   had been committed with CRLF and a raw NUL byte (the BLOB key), so git took it for binary and the whole file conflicted; it is LF text
   again and the key is written `\u0000bytes`, as the GROUNDWORK and the code write it.
 * car-harness `main.rs` (merge 3): S3.3's `codexapp.script` arm and S4.1's `engine.*` arm at the same place; both arms.
@@ -1123,9 +1123,9 @@ Conflicts, each resolved by keeping both sides:
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked rc=0 (62 test binaries ok, among them
                    review5_float_repr x2, review5_replace, review5_watcher_status, review5_share, files_replace, power_guard; car-engine's
                    transport tests 2); cargo deny --locked check: advisories ok, bans ok, licenses ok, sources ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0; cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every binary the same in both folders, with and without advanced/;
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0; cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every binary the same in both folders, with and without src/advanced/;
                                                      "profile-path scan: none in any .exe, .dll or .pdb"
 python -X utf8 tests/rustdiff/run.py --build -v      Ran 220 tests in 7,053 s: 211 OK, 8 FAIL and 1 skip, all from the stale advanced
                                                      examples and python.exe (above); after `build_rest`, `-k diffs_advstore -k diffs_advpolicy
@@ -1260,7 +1260,7 @@ all three, so the proxy really runs car-engine.
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked rc=0; cargo deny: all four ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0; cargo deny: all four ok
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0; cargo deny: all four ok
 check_groundwork OK (17 standard crates, 3 advanced); check_rebuild.sh rc=0 (identical, no profile path)
 run.py -k EngineTraceDiff -k EngineReview6 -k EnginePanicDiff -k EngineInputsDiff -k LaunchGuardHeld: 17 tests OK
   (1 expected failure, B1), 676 s; corpus 81 scenarios / 1,023 steps and walks 60 / 5,153 steps equal
@@ -1336,7 +1336,7 @@ against 2): all four failed their trace, and the four together with nothing brok
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked rc=0; cargo deny: advisories, bans, licenses, sources ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0; cargo deny: all four ok
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0; cargo deny: all four ok
 check_groundwork OK (17 standard crates, 3 advanced); check_rebuild.sh rc=0 (identical, no profile path)
 run.py -k EngineTraceDiff -k EngineReview6 -k EnginePanicDiff -k EngineInputsDiff -k LaunchGuardHeld -k EnginePlugDiff
   -k ScriptDiff -k RefusalDiff: 23 tests OK (1 expected failure, B1), 1,256 s; corpus 81 / 1,023 steps and walks 60 / 5,153 equal;
@@ -1380,12 +1380,12 @@ PLAN 5.3 row P5 / S5.1, second half: every `controlcli` command S5.1a left out, 
 `control.poweraction`'s writers, `control/watcher.py`'s acting half, `ownreport/` and `diagnostics.py`, ported from the
 **v0.6.26 final** and held to it by `tests/rustdiff/diffs_bridge_acting.py` (with `actworld.py`). With S5.1a's 23 and these
 28, car-control answers all 51 of `PLAIN` and `WITH_ARGUMENT`; `unknown command` is again only for a command the bridge has
-none of. Nothing under `src/`, `advanced/`, `gui/`, `build/`, `scripts/` or `docs/` changes; car-engine, car-codex, car-adv,
+none of. Nothing under `src/`, `src/advanced/`, `src/gui/`, `build/`, `scripts/` or `docs/` changes; car-engine, car-codex, car-adv,
 car-platform and car-words are untouched.
 
 ### What is where
 
-| Python | `rust/crates/car-control/src/` |
+| Python | `src/rust/crates/car-control/src/` |
 |---|---|
 | `control/actions.py` (every method; `rescan_pending` takes the judge through the Host) | `actions.rs` |
 | `control/watcher.py`'s acting half (`start_watcher`, `_launch_watcher`, `await_watcher`, `await_stopped`, `stop_watcher`, `set_startup_enabled`, `start_timeout`) and `startup.watcher_python` | `lifecycle.rs` |
@@ -1553,9 +1553,9 @@ the next one fails, and the reader is joined (the reference's `process.stdout.cl
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny --locked check: all four ok
                     test --locked --no-fail-fast: every target passes but review7_replace (S3, red on purpose); review7_send_receipt ok, fix7_engine_checks ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (car-adv 5 + review7_attach 1); cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every binary the same with and without advanced/; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (car-adv 5 + review7_attach 1); cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every binary the same with and without src/advanced/; profile-path scan: none
 python -X utf8 tests/rustdiff/run.py --build -k diffs_codex -k diffs_adv    Ran 76 tests in 5,575 s, OK (reference v0.6.26-beta.2)
 ```
 
@@ -1761,7 +1761,7 @@ Six branches merged with `git merge --no-ff`, in this order, then the seams the 
 
 Conflicts, each resolved by keeping both sides:
 
-* `rust/GROUNDWORK.md`, `tests/rustdiff/README.md` (every seat appended a section; all kept, in merge order). fix8's README was CRLF
+* `docs/rust/GROUNDWORK.md`, `tests/rustdiff/README.md` (every seat appended a section; all kept, in merge order). fix8's README was CRLF
   with a NUL byte again (git took it for binary): HEAD's LF text with fix8's car-surface section appended.
 * car-harness `lib.rs` (`proxy`, `registry`, `acting`, `appserver`, `surface`), `Cargo.toml`, `main.rs` (`codexapp.script`, `engine.*`,
   `surface.batch` arms) and check_groundwork's car-harness edge list: the union.
@@ -1793,9 +1793,9 @@ Conflicts, each resolved by keeping both sides:
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0 (review_bridge 7 of 7
                    with the file index, review7_replace, the l10n poison test, car-machine caught 2); cargo deny --locked check: all four ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (car-adv 5 + review7_attach 1); cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every binary the same with and without advanced/; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0 (car-adv 5 + review7_attach 1); cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every binary the same with and without src/advanced/; profile-path scan: none
 python -X utf8 tests/rustdiff/run.py --build --reference-python system -v
                                                      Ran 286 tests in 4,265 s: 277 OK, 1 expected failure (diffs_review6's fresh-home
                                                      test, N1: the final's, not beta.2's), 8 FAIL, no skip. FAIL: ShippedInterpreterDiff
@@ -1924,9 +1924,9 @@ whose `int()` reads 80 more digits and whose bidirectional classes and `isprinta
 ## The MCP server, the panel, the command line and car-bin (seat S5.2, branch `car-v0627-mcp`, 2026-11-26)
 
 PLAN 5.3 row P5 / S5.2, ported from the **v0.6.26 final** and held to it by `tests/rustdiff/diffs_mcp.py`, `diffs_cli.py`
-and `diffs_legacy.py` (worlds: `cliworld.py` over bridgeworld's and actworld's). Nothing under `src/`, `advanced/`, `gui/`,
+and `diffs_legacy.py` (worlds: `cliworld.py` over bridgeworld's and actworld's). Nothing under `src/`, `src/advanced/`, `src/gui/`,
 `build/`, `scripts/` or `docs/` changes; car-engine, car-codex, car-adv, car-surface and car-platform are untouched.
-car-legacy and `rust/tools/legacy_lines.py` are car-v0627-fix9's files, taken as they are (the 44-shape table), so the
+car-legacy and `src/rust/tools/legacy_lines.py` are car-v0627-fix9's files, taken as they are (the 44-shape table), so the
 integration merges them without a conflict.
 
 ### What is where
@@ -1949,7 +1949,7 @@ integration merges them without a conflict.
 1. a **role of the edition's own** - the table the edition's `main` hands `main_with(&[Role])`, looked at first. This is
    the **role registry seam** of P7-DESIGN: `car-adv-bin`'s `main` passes its roles (the courier and the Stop-hook
    launcher's target among them, S7.3); the standard `main` passes `&[]`, so no advanced role's name or code is in the
-   standard binary and `check_rebuild.sh` sees the same bytes with `advanced/` deleted. A `Role` is `{word, run: fn(&Machine,
+   standard binary and `check_rebuild.sh` sees the same bytes with `src/advanced/` deleted. A `Role` is `{word, run: fn(&Machine,
    &[String], &mut Io, &mut dyn Read) -> i32}`;
 2. `bridge` (`controlcli.main`) and `mcp` (`mcpserver.main`), car-bin's own two roles (`roles::STANDARD`);
 3. a **`plugin_setup.py` command** (its parser's choices: setup, status, pending, enable, disable, cancel, stop, doctor,
@@ -2064,11 +2064,11 @@ plugin_setup's EXIT_UNCONFIRMED 2 -> 1 (`SetupDiff`, 8 cases).
 
 ### Gates (HEAD of this section's commit, `. tools/rustflags.sh`)
 
-`rust/`: fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast: every result ok but the
+`src/rust/`: fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast: every result ok but the
 known red `review_bridge.rs` `a_failure_seen_file_replaced_by_another_of_the_same_size_and_time_is_read_again` (car-platform's
-`files::file_index`, a later integration); cargo deny --locked --offline check: all four ok. `advanced/rust/`: fmt, clippy,
+`files::file_index`, a later integration); cargo deny --locked --offline check: all four ok. `src/advanced/rust/`: fmt, clippy,
 test (5 x 0 tests), deny ok; its lock gained car-bin's new path edges. `check_groundwork.py`: OK (car-bin's and car-harness's
-new edges in EXPECTED). `check_rebuild.sh`: all eight binaries the same with and without `advanced/`
+new edges in EXPECTED). `check_rebuild.sh`: all eight binaries the same with and without `src/advanced/`
 (codex-auto-resume.exe, -setup.exe, -mcp.exe, python.exe, pythonw.exe, car_core.dll, car-core-stub.exe, car-harness.exe); its
 profile-path scan now reports the Windows user name in codex-auto-resume.exe and car-core-stub.exe - the publisher `songyb111-gachon`
 (car-platform `addremove::PUBLISHER`, linked now that the CLI registers the entry), not a path: the scan needs an allowance for
@@ -2110,9 +2110,9 @@ Reference: the v0.6.26 tag (`--reference v0.6.26`); nothing of the scope changed
 
 ### The proof (`tests/rustdiff/diffs_advreport_*.py`, `diffs_advhook_*.py`; examples `advreport`, `advhook`; helper `advreport.py`)
 
-Each family runs a script under the tag's own advanced edition (`advref.run`) - the homes made by the tag's `advanced/tests/reportfixtures.py` and `ghfake.py`, taken out of git beside its package - and the same cases through the Rust example; every answer must be equal as the wire writes it, the refusal's class and closed code included. The Rust side never writes a home it reads (a snapshot of every file, its time and its bytes before and after), starts no process (gh is a recorded script of the tag's own `FakeGh`), reads no real home, and shows no window.
+Each family runs a script under the tag's own advanced edition (`advref.run`) - the homes made by the tag's `src/advanced/tests/reportfixtures.py` and `ghfake.py`, taken out of git beside its package - and the same cases through the Rust example; every answer must be equal as the wire writes it, the refusal's class and closed code included. The Rust side never writes a home it reads (a snapshot of every file, its time and its bytes before and after), starts no process (gh is a recorded script of the tag's own `FakeGh`), reads no real home, and shows no window.
 
-* goldens: the six homes of `reportfixtures.SCENARIOS` read by the Rust reader; the body (car-machine's writer, two-space indent) equal **as bytes** to `advanced/tests/golden/report/*.json`'s, `left_out`, the envelope's keys and fixed values; no golden regenerated.
+* goldens: the six homes of `reportfixtures.SCENARIOS` read by the Rust reader; the body (car-machine's writer, two-space indent) equal **as bytes** to `src/advanced/tests/golden/report/*.json`'s, `left_out`, the envelope's keys and fixed values; no golden regenerated.
 * records: the six scenarios asked 18 ways and under 13 watcher's reports, every refusal (no state, newer, older, damaged, a column gone, a ledger newer / damaged / marked readable-from, a junction in place of a folder, no engine, a bad version, 501 records), history absent / moved / the home gone / a file in its place; a state locked under `BEGIN EXCLUSIVE` (both give up after their three seconds); hand-edited rows of every wrong type and time, logs of every size, encoding and line break; the spend ledger in every shape; `ledger_reach` on a grid; `by_route`, `place`, `body`, `current_engine` over generated input; `check_login`, `assemble`, `check` over the six bodies and about 120 breakages.
 * gh: every check and every write over the recorded script (calls compared: argument list, environment digest, folder, stdin, timeout, flags), the Unicode case folding of a name, pages of every shape, a stop between any two writes, the pull request gh will not repeat; `find_gh` over PATHs of every kind.
 * hook declaration: 6 formats over 15 trees (complete, one root, none, junctions, ours / foreign / damaged / mixed declarations): every step and the whole tree equal, bytes included - **the tag writes the declaration in text mode, so with Windows line ends (`\r\n`)**; kept.
@@ -2130,10 +2130,10 @@ Each family runs a script under the tag's own advanced edition (`advref.run`) - 
 ### Checks and mutations (`CARGO_BUILD_JOBS=2..4`; reference v0.6.26, rustc 1.100.0)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked rc=0 (car-adv 3 unit tests); cargo deny --locked check: all four ok
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked rc=0 (car-adv 3 unit tests); cargo deny --locked check: all four ok
 ## rust            fmt --check rc=0; cargo deny rc=0 (the standard workspace's code is not touched by this seat: only this file)
-python -X utf8 rust/tools/check_groundwork.py            -> rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD           -> see the return (a long run; its log is named there)
+python -X utf8 src/rust/tools/check_groundwork.py            -> rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD           -> see the return (a long run; its log is named there)
 ```
 
 The diffs, one `unittest` module each, all equal on the last run: `diffs_advreport_goldens` (2), `diffs_advreport_records` (7: Read, Locked, Damaged, Ledger, Evidence, Document ...), `diffs_advreport_github` (3), `diffs_advreport_flow` (1, 77 programs), `diffs_advhook_plugin` (1, 240 programs over 15 trees), `diffs_advhook_handler` (3), `diffs_advhook_claim` (2).
@@ -2167,7 +2167,7 @@ Nothing real was changed by any smoke run; `test_no_program_of_ours_can_reach_th
 
 Ported into `car-adv` (D19) from the **v0.6.26 final** itself (D17; `codex/inuse.py` is the final's, FINAL-DELTA rows 20-23):
 
-| Python (`advanced/src/codex_auto_resume_advanced/`) | car-adv |
+| Python (`src/advanced/src/codex_auto_resume_advanced/`) | car-adv |
 |---|---|
 | `compatdata.py` | `compatdata` (validate, `_read`, adopt, in_force, overlay, table_for, summary, dumps; the five trust rules) |
 | `autocheck.py` | `autocheck` (the whole `CHECKS` table by hand, judge, settled, grade, the record, due, `_write`, ask/run/probe_engine, run_once, tend); S7.1b's `seam_autocheck*.rs` are gone, `arming` and `advprobe` name `autocheck` |
@@ -2237,9 +2237,9 @@ diffs_advcodex_inuse       4 tests OK: 1,500-step walks of tell/told/forget/saw/
                            discovered under a scratch LOCALAPPDATA; protocol's tables and ~300 replies
 diffs_advcodex_readers     3 tests OK: 5 full homes and 10 homes wrong as a whole (every reader), credits, str.isalpha over
                            every code point
-advanced/rust, rust        fmt --check, clippy -D warnings, test --locked, deny: all ok
+src/advanced/rust, rust        fmt --check, clippy -D warnings, test --locked, deny: all ok
 check_groundwork.py OK; gen_advcodex.py / gen_advpolicy.py --check current; check_rebuild.sh: the standard binaries the
-same with and without advanced/, no profile path
+same with and without src/advanced/, no profile path
 ```
 
 Mutation checks (each alone, release probe, its diff, restored): compatdata rule 1 (a build fail no longer wins), autocheck
@@ -2249,7 +2249,7 @@ made the very minute of publication and catches it.
 
 ## S7.2c remainder (seat adv72d, branch `car-v0627-adv72d`, 2026-11-26)
 
-Everything S7.2c's section names under "Not ported", from the **v0.6.26 final**'s `advanced/src/codex_auto_resume_advanced/`
+Everything S7.2c's section names under "Not ported", from the **v0.6.26 final**'s `src/advanced/src/codex_auto_resume_advanced/`
 (reference `v0.6.26`, `tests/rustdiff/advref.py`):
 
 | Python | Rust |
@@ -2342,7 +2342,7 @@ before the next; then the fold, the wiring and the three fixes, each its own com
 | `af54ec665` | car-v0627-adv73c `b3abf63b2` | S7.3c: car-adv `report/` and `hook/`, `engine::hookclaims`, `control::hookplugin`, the `advreport`/`advhook` examples and their diffs |
 | `f54536e0d` | car-v0627-adv72d `c43f208d3` (holds adv72c `1540e2683`) | S7.2c and its remainder: `autocheck`, `codex::*`, `compatdata`, `pytime`, `win::{stopflag, waketimer}` |
 
-Conflicts: `rust/GROUNDWORK.md` in every merge (all sections kept, in merge order; fix9 rewrote S8.2's last P6 line, its
+Conflicts: `docs/rust/GROUNDWORK.md` in every merge (all sections kept, in merge order; fix9 rewrote S8.2's last P6 line, its
 version kept); merge 3: car-bin `lib.rs`/`main.rs`/`Cargo.toml` (below), car-config `paths.rs` (Integration 6's
 `pyfile::write_text`, CRLF on disk, kept; S5.2's `OWNER_TEXT_ON_DISK` stays as the bytes it names), car-harness
 `Cargo.toml`/`lib.rs`, both locks and check_groundwork's car-bin and car-harness edges (the union); merge 5: car-adv `lib.rs`
@@ -2368,7 +2368,7 @@ reading's functions take `Paths`, the clock and the reader (`log_lines_with`; `W
 `read_all`/`watcher_view` keep the `Control` and hand it the Host's reader and clock. document's `check_parts`, shapes,
 `encode`, `Fault`, `Checked` and record keys are public; car-adv's document keeps only the envelope. car-adv
 `report/evidence.rs` and `report/reading.rs` re-export car-control's. Proof: `-k diffs_advreport -k diffs_advhook -k
-OwnReportDiff` 22 tests OK (the six report goldens byte-equal to `advanced/tests/golden/report/*.json`).
+OwnReportDiff` 22 tests OK (the six report goldens byte-equal to `src/advanced/tests/golden/report/*.json`).
 
 ### Fixed here
 
@@ -2378,7 +2378,7 @@ OwnReportDiff` 22 tests OK (the six report goldens byte-equal to `advanced/tests
   `ConfigHome` (`ConfigFailure::Raised`), car-adv session (the class), `autocheck::write` (OSError), car-bin's CLI (the text:
   the reference's uncaught OSError there prints a traceback, the CLI `error: <text>`; same code 1 - a seam for P5).
   Diffs: `diffs_leaves_config` "config a file"; `diffs_advcodex_autocheck.test_write` "config is a file" back in.
-* **check_rebuild's profile scan** (`70c59c1d1`): `advanced/rust/tools/profile_scan.py`, one allowance - a needle inside the
+* **check_rebuild's profile scan** (`70c59c1d1`): `src/advanced/rust/tools/profile_scan.py`, one allowance - a needle inside the
   literal publisher handle `songyb111-gachon` (UTF-8/UTF-16LE, ASCII case ignored) - and `--self-test` over 10 planted cases
   before any build. A planted `C:\Users\<name>\.cargo` beside the handle is found (rc 1); the handle alone passes.
 * **released.package** (`8ba0ca8c7`): the cache keeps every file name the tag's archive put in the folder and checks them
@@ -2425,10 +2425,10 @@ exactly the tags that failed. `released.package` now rebuilds what was taken; Th
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0 (every
                    result ok); cargo deny --locked check: advisories, bans, licenses, sources ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (car-adv 9 + 1); cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       (after the disk was freed, HEAD 100ab5b39) rc=0: all 10 binaries the
-                                                     same with and without advanced/, profile-path scan none, self-test 10
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (car-adv 9 + 1); cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       (after the disk was freed, HEAD 100ab5b39) rc=0: all 10 binaries the
+                                                     same with and without src/advanced/, profile-path scan none, self-test 10
                                                      cases; its own scratch removed at exit (800e89ac4), no tmp.* of its left
 each merge's own diffs (run.py --build --reference v0.6.26, bundled 3.14.10 unless said)
   fix9        test_review9_install test_rust_install test_rust_release test_installer_v0623_audit: Ran 79, 1 FAIL
@@ -2473,31 +2473,31 @@ happened. Cause confirmed by the rule set for it (the 7 pass in the full run): a
 
 Cut from `car-v0627-rust` `ac3a8d612` (Integration 7). `outputs/plans/v0627-rust/P6-DESIGN.md` 1.2 (the exports), 1.3 (panics), 1.5
 (the closed tables) and 4.1 step 0, under the maintainer's answers Q1-Q10 (section 6). Nothing is ported: these are the shapes S6.1,
-S6.2a, S6.2b and S6.3 build on. No window was shown, no shipped window source changed (`gui/window.sources` and `build/make_gui.ps1`
+S6.2a, S6.2b and S6.3 build on. No window was shown, no shipped window source changed (`src/gui/window.sources` and `build/make_gui.ps1`
 are as they were), nothing was pushed.
 
 ### What is here
 
 | Path | What |
 |---|---|
-| `rust/crates/car-host/src/abi.rs` | `ABI = 1`; `EXPORTS` (the six, in 1.2's order); `Factory = fn() -> Guarded`; the event table `EventKind` (8: `surfaces snapshot strings settings notice demo close ended`, each with its `fields()`), `Event` (+ `Surfaces`), `Event::to_json`; the action table `ActionKind` (14: `tray_started closed cards_attached cards_detached toggle stop open_dashboard open_chat notice_action notice_complete popup disarm_power mark_seen failure_seen`, each with its `fields()`), `POPUP_CALLS` (= `CONTROL_CALLS`, ui/popup/model.py:34-35), `Action::parse`; `Refusal` (`bad_request unknown_action not_ported not_started panic`); the six bodies over the empty core; `queue(Event)`, `panics()`, `is_live(ptr)`; and `export_core!($factory)`, the macro that makes the six `#[unsafe(no_mangle)] extern "C"` functions |
-| `rust/crates/car-host/src/lib.rs` | `export_core!(car_policy::plug::Guarded::null)` under the feature `exports` (default on) |
-| `gui/HostCore.cs` | the six `DllImport`s (`Cdecl`, `ExactSpelling = true`, `EntryPoint` named) and the wrappers `Start`, `Stop`, `Bridge`, `NextEvent`, `PostAction`; `Take` copies a reply out with `Marshal.Copy` and calls `car_free` in a `finally` |
-| `gui/ISurfaces.cs` | `HostEvents` and `HostActions` (+ `PopupCalls`): the tables' words as constants and `All` arrays in the tables' order; `IHostActions.Post(action, fields)` (a worker thread's way back); `SurfacesEvent` (`Icon Strings Settings Edition Demo`, + `Actions`, set by the pump); `ISurfaces`: `Start(SurfacesEvent)`, `Snapshot`, `Strings`, `Settings`, `Notice`, `Demo`, `Close` (one per event but `ended`, which is the pump's) |
-| `rust/crates/car-host/tests/abi_exports.rs` | the export-table test (the built DLL's PE export directory, never loaded) and the six's fn types pinned |
+| `src/rust/crates/car-host/src/abi.rs` | `ABI = 1`; `EXPORTS` (the six, in 1.2's order); `Factory = fn() -> Guarded`; the event table `EventKind` (8: `surfaces snapshot strings settings notice demo close ended`, each with its `fields()`), `Event` (+ `Surfaces`), `Event::to_json`; the action table `ActionKind` (14: `tray_started closed cards_attached cards_detached toggle stop open_dashboard open_chat notice_action notice_complete popup disarm_power mark_seen failure_seen`, each with its `fields()`), `POPUP_CALLS` (= `CONTROL_CALLS`, ui/popup/model.py:34-35), `Action::parse`; `Refusal` (`bad_request unknown_action not_ported not_started panic`); the six bodies over the empty core; `queue(Event)`, `panics()`, `is_live(ptr)`; and `export_core!($factory)`, the macro that makes the six `#[unsafe(no_mangle)] extern "C"` functions |
+| `src/rust/crates/car-host/src/lib.rs` | `export_core!(car_policy::plug::Guarded::null)` under the feature `exports` (default on) |
+| `src/gui/HostCore.cs` | the six `DllImport`s (`Cdecl`, `ExactSpelling = true`, `EntryPoint` named) and the wrappers `Start`, `Stop`, `Bridge`, `NextEvent`, `PostAction`; `Take` copies a reply out with `Marshal.Copy` and calls `car_free` in a `finally` |
+| `src/gui/ISurfaces.cs` | `HostEvents` and `HostActions` (+ `PopupCalls`): the tables' words as constants and `All` arrays in the tables' order; `IHostActions.Post(action, fields)` (a worker thread's way back); `SurfacesEvent` (`Icon Strings Settings Edition Demo`, + `Actions`, set by the pump); `ISurfaces`: `Start(SurfacesEvent)`, `Snapshot`, `Strings`, `Settings`, `Notice`, `Demo`, `Close` (one per event but `ended`, which is the pump's) |
+| `src/rust/crates/car-host/tests/abi_exports.rs` | the export-table test (the built DLL's PE export directory, never loaded) and the six's fn types pinned |
 | `tests/test_host_contract.py` | the `DllImport` test, the names test, the compile check (standard lane; needs the in-box csc) |
 
 Beside them: car-host depends on car-machine (the JSON writer and reader, D5/D12) and car-policy (`Guarded`), so check_groundwork's
 `EXPECTED` row says so and both locks list the two; check_groundwork's D3 rule gains `EXPORTERS = {"car-host"}`, where an
 `extern "C" fn` **definition** (an export of the DLL) passes and an `extern "C" { ... }` import block still fails;
-`advanced/rust/crates/car-adv-host/Cargo.toml` takes car-host with `default-features = false` (inert today: its `lib.rs` is empty);
+`src/advanced/rust/crates/car-adv-host/Cargo.toml` takes car-host with `default-features = false` (inert today: its `lib.rs` is empty);
 `tests/guiscan.py` lists the two C# files as `HOST`, inside `SEPARATE`, so `test_guiscan` knows them.
 
 ### The contracts
 
 **These change only by the main session's word, and the change goes to every P6 seat** (P6-DESIGN 4.1).
 
-* **The six** (`abi.rs`, `export_core!`; `gui/HostCore.cs`):
+* **The six** (`abi.rs`, `export_core!`; `src/gui/HostCore.cs`):
 
   | Rust (`extern "C"`) | C# | Empty core |
   |---|---|---|
@@ -2526,7 +2526,7 @@ Beside them: car-host depends on car-machine (the JSON writer and reader, D5/D12
 
 They are on no compile list the product reads. `tests/test_host_contract.py` `BuildTests` compiles them alone with the in-box csc
 (`-target:library -platform:x64 -warnaserror`, into a temporary folder; nothing is run or loaded) and checks they are neither on
-`gui/window.sources` nor named in `build/make_gui.ps1`. When S6.2b writes `gui/host.sources` (`[host]`), it takes them there, and in
+`src/gui/window.sources` nor named in `build/make_gui.ps1`. When S6.2b writes `src/gui/host.sources` (`[host]`), it takes them there, and in
 the same commit turns `BuildTests.test_the_shipped_window_does_not_compile_them` into "on host.sources, not on window.sources"
 and moves `guiscan.HOST` from `SEPARATE` to the second list guiscan learns (P6-DESIGN 1.7).
 
@@ -2552,7 +2552,7 @@ and moves `guiscan.HOST` from `SEPARATE` to the second list guiscan learns (P6-D
 * **The Python guards** (standard lane, `wait_quiet.sh`, one run): `test_host_contract test_guiscan test_consumer_fields
   test_gui_chrome_sources test_gui_scrollbar_no_light test_l10n test_managed test_release_list_bound test_rtl_values_kept
   test_repo_hygiene test_privacy_claims test_privacy_bare_hosts test_srcscan test_structural_invariants test_rust_release
-  test_rust_install`, and the source-scan classes of the window modules that glob `gui/*.cs` (`test_gui_dialog_icons.DialogIconTests`,
+  test_rust_install`, and the source-scan classes of the window modules that glob `src/gui/*.cs` (`test_gui_dialog_icons.DialogIconTests`,
   `test_gui_v0624_dialog_corner.SourceTests`, `test_gui_v0624_setup_corner.SourceTests`, `test_gui_v065_controls.SourceRuleTests`,
   `test_gui_window_corner.SwitchTests.test_every_hook_is_behind_the_corner_the_switch_makes`, `test_setup_words.EnglishLookTests
   .test_the_installer_and_the_bootstrap_ask_for_english_and_nothing_else_does`, `test_chosen_runtime.StandardEditionTests`,
@@ -2564,7 +2564,7 @@ and moves `guiscan.HOST` from `SEPARATE` to the second list guiscan learns (P6-D
 ### What step 0 did not do
 
 * **Risk 3 of P6-DESIGN 4.2** (the CLR's private commit and start time, "measured in step 0 on the stub core") needs a host
-  process that loads the DLL, and the host's `Main` is S6.2b's (`gui/HostMain.cs`). Not measured: it moves to S6.2b's first
+  process that loads the DLL, and the host's `Main` is S6.2b's (`src/gui/HostMain.cs`). Not measured: it moves to S6.2b's first
   build, against this empty core (which answers `not_ported`, so the host exits 1 at once; a measuring host waits instead).
 * No diff and no re-diff command: the six are a new wire with no reference to compare (D12 keeps the bridge's, which `car_bridge`
   will carry unchanged). The one reference value in the tables, `POPUP_CALLS`, is held to the tree's `CONTROL_CALLS` by
@@ -2581,7 +2581,7 @@ and moves `guiscan.HOST` from `SEPARATE` to the second list guiscan learns (P6-D
   `Control`, each action name one trait method with a test listing both sides, P6-DESIGN 1.5); records every caught panic as
   `App._record_failure` does once there is a home; writes `HostMain.cs` (the `LoadLibraryExW` by full path, the `abi` check) and
   `HostPump.cs` (`HostCore.NextEvent(250)`, a `ConcurrentQueue`, one `PostMessage` per event, a reply without `kind` is a failed
-  pull); `gui/host.sources` with HostCore.cs and ISurfaces.cs in `[host]` (and `test_host_contract.BuildTests` and `guiscan`
+  pull); `src/gui/host.sources` with HostCore.cs and ISurfaces.cs in `[host]` (and `test_host_contract.BuildTests` and `guiscan`
   moved with them, as above); 1.3's test-only panic feature and the check that the release DLL has none; runs `abi_exports` with
   `CAR_CORE_DLL` on both editions' release DLLs.
 * **S6.3 (the designer)**: implements `ISurfaces`; posts through `SurfacesEvent.Actions` (`IHostActions.Post`) on worker threads,
@@ -2595,9 +2595,9 @@ and moves `guiscan.HOST` from `SEPARATE` to the second list guiscan learns (P6-D
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0 (car-host 8 + abi_exports 2);
                    cargo deny --locked check rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, all 8 binaries the same with and without advanced/ (car_core.dll cfb2d29a...);
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, all 8 binaries the same with and without src/advanced/ (car_core.dll cfb2d29a...);
                                                      profile-path scan: none
 cargo build --locked --release -p car-host, then CAR_CORE_DLL=<target/release/car_core.dll> cargo test -p car-host --test abi_exports
                                                      2 passed: the release DLL exports the same six
@@ -2608,7 +2608,7 @@ cargo build --locked --release -p car-host, then CAR_CORE_DLL=<target/release/ca
 Base: Integration 8's tip `800e89ac4`; reference v0.6.26 on the bundled embeddable 3.14.10 (`--reference-python bundled`). The maintainer decided on 2026-11-26 (DECISIONS.md, "P7 answers and the JSON nesting depth") that Rust follows 3.14.10's main-thread nesting limits per container kind with an iterative parser; REFERENCE-314.md findings A and C are closed, and D (the advanced diffs and the generators on `sys.executable`) is routed.
 
 **A. `json.loads` / `json.dumps` nesting depth.** Measured by this seat on the bundled `python.exe` (25 processes, main thread; `json/depth.rs` carries the table): `json.loads` lists 16,917 (16,909-16,920), objects 14,314 (14,308-14,317), alternating 15,507; `json.dumps` through the C encoder (`indent`, `sort_keys`, `separators` change nothing: 3.14's C encoder takes them) lists 15,506, dicts 9,304, alternating 11,630. Every shape fits one rule: a level costs 1 / (the levels a document of its kind alone reaches) of one stack budget, a mixed document adds its levels up (the alternating limit is the harmonic mean of the two single ones), refused past the whole; ten other patterns (`LLO`, `LOO`, `LLLLO`, ...) land within three levels of the reference. `car-machine::json::depth` holds it as integers (`Budget`: a list costs `OBJECT_LEVELS` units, an object `LIST_LEVELS`, the whole is their product) and the four constants `LOADS_LIST_LEVELS`, `LOADS_OBJECT_LEVELS`, `DUMPS_LIST_LEVELS`, `DUMPS_OBJECT_LEVELS` (re-exported from `compat` and `json`; `MAX_NESTING` and `MAX_DEPTH` are gone). `compat.decode`'s hooks are Python calls made from C at the deepest point and cost room there (measured against the same document without hooks): an object's `object_pairs_hook` 13 object levels (`{}` too), `parse_float` 16 list levels, `parse_constant` 33 (3 without a hook: the plain decoder's table); a document within that room of the limit is `too_deep` in `decode` and taken by `loads`. The empty `[]` and `{}` count as a level in both directions (the C code checks before it looks inside; the old writer returned early). `compat/decode.rs` was iterative already; `json/write.rs` is now (an explicit stack of frames, `Frame::Array` / `Frame::Object`).
-  *The part nobody asked for:* the compiler's drop glue for a `Value` recurses (about 150 bytes a level in release): a 17,000-level value needs about 3 MB to drop and `json_edges`' own test aborted at it (measured: 2 MB fails, 4 MB holds). A `Drop` impl on `Value` would end every by-value pattern and every `&Value::Null` of both workspaces (about 200 sites in `rust/`, 650 uses of the variants in car-adv), so the threads that hold a parsed document run on a stack with the room: `car_machine::stack::{DEEP_STACK_BYTES (64 MiB), run_deep, spawn_deep}`, used by `car_bin::main_with`, `core_main`, `setup_main`, the mains of car-harness, car-core-stub, car-core-world and car-fake-codex, car-codex's app-server reader and car-adv's session reader. **A thread that reads documents is made with `spawn_deep` (or its work runs inside `run_deep`); car-host's calls run on the host's thread.**
+  *The part nobody asked for:* the compiler's drop glue for a `Value` recurses (about 150 bytes a level in release): a 17,000-level value needs about 3 MB to drop and `json_edges`' own test aborted at it (measured: 2 MB fails, 4 MB holds). A `Drop` impl on `Value` would end every by-value pattern and every `&Value::Null` of both workspaces (about 200 sites in `src/rust/`, 650 uses of the variants in car-adv), so the threads that hold a parsed document run on a stack with the room: `car_machine::stack::{DEEP_STACK_BYTES (64 MiB), run_deep, spawn_deep}`, used by `car_bin::main_with`, `core_main`, `setup_main`, the mains of car-harness, car-core-stub, car-core-world and car-fake-codex, car-codex's app-server reader and car-adv's session reader. **A thread that reads documents is made with `spawn_deep` (or its work runs inside `run_deep`); car-host's calls run on the host's thread.**
   *Diffs* (`tests/rustdiff/diffs_nesting_314.py`, two classes): `NestingDiff` 2,216 cases equal to the reference (loads, raw_decode, decode, dumps with plain / indent 0 / indent 2 / sort_keys / compact; six patterns; leaves `0`, empty, float, NaN, infinite; 1 to 40,000 levels and 100 and 48 each side of each limit, decode's by the hook room); `BoundaryDiff` bisects the reference and Rust and holds them within 40 levels (the run-to-run drift is about 20, and the harness's boot puts the reference about 12 lower than a plain process), and holds Rust alone at limit-1, limit and limit+1 for each constant (including an empty innermost dumps container and decode's three hooks). Replies carry `{"$nested": depth}` past 64 levels (`leaves.shallow`, both sides): the runner's own `json.loads` may be 3.13's (2,998 levels) and the old 3,000-5,000-level corpora now answer deep values (appserverdiff's `plain` recursed in the reference's script too). The per-case Rust ops are `car-harness/src/leaves/nesting.rs` (`json.loads`, `json.decode`, `json.raw_decode`, `json.dumps`, `json.bisect`, `json.limits`).
 
 **C. `os.path.realpath` of a drive-like tail.** Nothing left to port: car-config's `winpath` is `pub use car_machine::winpath::*` (review 4, S2), whose `glue` is 3.14.10's local `join` (fix4). `tests/rustdiff/diffs_paths_314.py` is the committed scratch case: 15 homes (`a:b`, `h/a:b`, `h/a:b/c`, `a:`, `h/x:y:z`, `h/a:b:$DATA`, `h/../a:b`, `h/c:/x`, `CON`, `aux.txt`, `nul.x`, a trailing dot and space, `ADS:stream`, `a:b/..`, `z:\q\w`) through `config.Paths`, every name equal to the tag's on the bundled runtime. Under `--reference-python system` (3.13.15) the eight that name a drive-like tail differ BY DESIGN (3.13 joins with `ntpath.join`).
@@ -2619,13 +2619,13 @@ Base: Integration 8's tip `800e89ac4`; reference v0.6.26 on the bundled embeddab
 
 **Re-diff for the final:** `python -X utf8 tests/rustdiff/rediff_follow314.py --reference v0.6.26` (lists `compat/model.py` and `config.py` if they changed since v0.6.26, runs every generator's `--check` and `-k nesting_314 -k paths_314` on the bundled Python).
 
-**Seams and what later seats need.** (1) A new thread that reads files, Codex's lines or a caller's text: `car_machine::stack::spawn_deep`. (2) `compat::decode` and `compat::loads` are the two readers; a hook-bearing reader of another module (l10n's `_no_duplicates`, the hook handler's `_keep_allowed`, fleet's `parse_constant`) takes the same budget but not `decode`'s hook room unless it asks `Budget::room_for_*` itself. (3) The writer's limit is the C encoder's; `json.dump` to a stream is the pure-Python encoder's 994-995 levels (AUDIT-v0628), nothing the product writes nests past ten. (4) Python threads stop about 19 levels sooner than the main thread (AUDIT-v0628). (5) No `expect`/`unwrap`/`panic!`, and no `#[track_caller]` std call (`thread::scope`), in a function of a standard crate that a stub binary retains: its panic location is an absolute source path, and a crate outside the advanced workspace root (`rust/crates/...`, built by `advanced/rust`) is not remapped, so the edition rebuild check's profile-path scan finds the builder's folder and user name (it found `run_deep`'s `expect` and then its `thread::scope`; `run_deep` is now `spawn_deep` and a join, its body `'static`, so `main_with` and `setup_main` hand it owned copies of their arguments).
+**Seams and what later seats need.** (1) A new thread that reads files, Codex's lines or a caller's text: `car_machine::stack::spawn_deep`. (2) `compat::decode` and `compat::loads` are the two readers; a hook-bearing reader of another module (l10n's `_no_duplicates`, the hook handler's `_keep_allowed`, fleet's `parse_constant`) takes the same budget but not `decode`'s hook room unless it asks `Budget::room_for_*` itself. (3) The writer's limit is the C encoder's; `json.dump` to a stream is the pure-Python encoder's 994-995 levels (AUDIT-v0628), nothing the product writes nests past ten. (4) Python threads stop about 19 levels sooner than the main thread (AUDIT-v0628). (5) No `expect`/`unwrap`/`panic!`, and no `#[track_caller]` std call (`thread::scope`), in a function of a standard crate that a stub binary retains: its panic location is an absolute source path, and a crate outside the advanced workspace root (`src/rust/crates/...`, built by `src/advanced/rust`) is not remapped, so the edition rebuild check's profile-path scan finds the builder's folder and user name (it found `run_deep`'s `expect` and then its `thread::scope`; `run_deep` is now `spawn_deep` and a join, its body `'static`, so `main_with` and `setup_main` hand it owned copies of their arguments).
 
 **Mutation checks** (a fast no-LTO build, the diffs run, restored): seven rules broken one at a time, each failed by its diff, all passed restored (a fast no-LTO build of car-harness, `CODEX_AR_HARNESS_EXE`; `scratchpad/car-v0627-follow314-mutate.py`): (1) `LOADS_LIST_LEVELS` 16,917 -> 2,998, 3.13's: BoundaryDiff both tests and NestingDiff fail; (2) `DUMPS_OBJECT_LEVELS` 9,304 -> 9,204: the same three; (3) an object costs what a list costs (`enter_object` spends `object_levels`): the same three; (4) the writer's closing line break one level too deep: NestingDiff (indent 0 and 2 dumps); (5) `decode`'s object hook needs no room (13 -> 0 object levels): `test_rust_alone_at_limit_minus_one_limit_and_limit_plus_one` (the reference cannot see 13 levels, Rust alone holds them); (6) `sort_keys` inverted: it first SURVIVED (the nesting diffs' dicts held one key), so each nested dict now holds `b` then `a` and the mutation fails NestingDiff; (7) car-machine's `glue` back to `ntpath.join`, 3.13's: `diffs_paths_314` `test_fifteen_homes` fails.
 
-**Gates** (code HEAD 0f0ea56b6, the commit after it is this text; `CARGO_BUILD_JOBS=2` for the lints, the tests in a target of their own): `cargo fmt --check` rc=0; `cargo clippy --locked --all-targets -- -D warnings` rc=0; `cargo test --locked --no-fail-fast` rc=0 (every result ok; car-machine's new `nesting_314` 7 tests, `stack` 2, `json_edges` 12); `cargo deny --locked check`: advisories, bans, licenses, sources ok, in `rust/` and in `advanced/rust/`; `python -X utf8 rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced crates); `check_rebuild.sh HEAD`: rc=0 at `0f0ea56b6`: every .exe and .dll byte for byte the same with and without `advanced/`, profile-path scan none (it found the builder's folder and user name twice before: `run_deep`'s `expect`, then its `thread::scope`, see seam 5). No new dependency. Python: `test_rustdiff_script_command test_rustdiff_reference_python test_rust_power_guard`: Ran 26, OK.
+**Gates** (code HEAD 0f0ea56b6, the commit after it is this text; `CARGO_BUILD_JOBS=2` for the lints, the tests in a target of their own): `cargo fmt --check` rc=0; `cargo clippy --locked --all-targets -- -D warnings` rc=0; `cargo test --locked --no-fail-fast` rc=0 (every result ok; car-machine's new `nesting_314` 7 tests, `stack` 2, `json_edges` 12); `cargo deny --locked check`: advisories, bans, licenses, sources ok, in `src/rust/` and in `src/advanced/rust/`; `python -X utf8 src/rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced crates); `check_rebuild.sh HEAD`: rc=0 at `0f0ea56b6`: every .exe and .dll byte for byte the same with and without `src/advanced/`, profile-path scan none (it found the builder's folder and user name twice before: `run_deep`'s `expect`, then its `thread::scope`, see seam 5). No new dependency. Python: `test_rustdiff_script_command test_rustdiff_reference_python test_rust_power_guard`: Ran 26, OK.
 
-**Diffs** (`run.py --build --reference v0.6.26 --reference-python bundled -v`, the whole harness, 364 tests): 364 tests in 8,983 s on the bundled 3.14.10: 359 OK, 1 expected failure, **4 FAIL, none of them findings A or C**: (a) `diffs_advcodex_session.test_sessions` - the run used a shared `CARGO_TARGET_DIR` and the test reads `car-fake-codex` from `rust/target` (`CODEX_AR_FAKE_CODEX`): OK on rerun with the variable set; (b) `diffs_settings_plug.test_generated_files_are_the_tags` - it regenerated gen_policy's tables in the runner's own Python (3.13.15) and compared them with the files the bundled 3.14.10 made; now the generator's `--check` through `reference.script_command`: OK on rerun, with `diffs_unicode16`, `diffs_classify_vocab`, `diffs_advstore.GeneratedDiff`; (c) `diffs_codex_compat_io.ProbesDiff.test_source_and_api_checks` and (d) `diffs_codex_homes.HomeDiff.test_schema_variants` (case 24, `schema-only-state`) - the reference answers `HistoryNotYet` / `NOT_APPLICABLE` where car-codex says `SourceError` / `UNAVAILABLE`: FINAL-DELTA #1-#5, the car-codex catch-up to the final that REVIEW-int5b recorded as red; (d) fails under `--reference-python system` too, so it is no 3.13/3.14 gap. The REFERENCE-314 table's six tests (`test_next_message`, `test_cloud_tasks_and_global_state`, `test_rollout_first_lines`, `test_root_version_discovery`, `test_registry_format`, `test_settings_files`) and the C home cases pass, and so do both new files (NestingDiff 2,216 cases, BoundaryDiff, DriveLikeTails)
+**Diffs** (`run.py --build --reference v0.6.26 --reference-python bundled -v`, the whole harness, 364 tests): 364 tests in 8,983 s on the bundled 3.14.10: 359 OK, 1 expected failure, **4 FAIL, none of them findings A or C**: (a) `diffs_advcodex_session.test_sessions` - the run used a shared `CARGO_TARGET_DIR` and the test reads `car-fake-codex` from `src/rust/target` (`CODEX_AR_FAKE_CODEX`): OK on rerun with the variable set; (b) `diffs_settings_plug.test_generated_files_are_the_tags` - it regenerated gen_policy's tables in the runner's own Python (3.13.15) and compared them with the files the bundled 3.14.10 made; now the generator's `--check` through `reference.script_command`: OK on rerun, with `diffs_unicode16`, `diffs_classify_vocab`, `diffs_advstore.GeneratedDiff`; (c) `diffs_codex_compat_io.ProbesDiff.test_source_and_api_checks` and (d) `diffs_codex_homes.HomeDiff.test_schema_variants` (case 24, `schema-only-state`) - the reference answers `HistoryNotYet` / `NOT_APPLICABLE` where car-codex says `SourceError` / `UNAVAILABLE`: FINAL-DELTA #1-#5, the car-codex catch-up to the final that REVIEW-int5b recorded as red; (d) fails under `--reference-python system` too, so it is no 3.13/3.14 gap. The REFERENCE-314 table's six tests (`test_next_message`, `test_cloud_tasks_and_global_state`, `test_rollout_first_lines`, `test_root_version_discovery`, `test_registry_format`, `test_settings_files`) and the C home cases pass, and so do both new files (NestingDiff 2,216 cases, BoundaryDiff, DriveLikeTails)
 
 ## car-watcher (seat S6.1, branch `car-v0627-s61`, 2026-11-26)
 
@@ -2696,9 +2696,9 @@ every `diffs_watcher_*` diff against the tag.
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
                    (car-watcher 3 + watcher_api 1); cargo deny --locked check rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rc=0 (car-harness takes car-watcher: EXPECTED's row says so)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, all 8 binaries the same with and without advanced/ (car_core.dll
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rc=0 (car-harness takes car-watcher: EXPECTED's row says so)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, all 8 binaries the same with and without src/advanced/ (car_core.dll
                                                      cfb2d29a..., unchanged: car-host does not call car-watcher yet);
                                                      profile-path scan: none
 python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 -k diffs_watcher -v
@@ -2714,11 +2714,11 @@ the two guard fixes, each its own commit.
 
 | Merge | Branch | What came in |
 |---|---|---|
-| `fd998ad94` | car-v0627-cifix `b5369c05d` | car-v0627-ci (`800e89ac4`), the P6 step 0 host contracts (car-v0627-p6abi: car-host's `abi.rs`, `gui/HostCore.cs`, `gui/ISurfaces.cs`, `test_host_contract`), `0a7ba6590` and the CI fixes `3ec506531` `bd311cb10` `8cd43c996` `7918d901f` `6a72bb487` `e82826d6a` `b5369c05d` |
+| `fd998ad94` | car-v0627-cifix `b5369c05d` | car-v0627-ci (`800e89ac4`), the P6 step 0 host contracts (car-v0627-p6abi: car-host's `abi.rs`, `src/gui/HostCore.cs`, `src/gui/ISurfaces.cs`, `test_host_contract`), `0a7ba6590` and the CI fixes `3ec506531` `bd311cb10` `8cd43c996` `7918d901f` `6a72bb487` `e82826d6a` `b5369c05d` |
 | `1dd286803` | car-v0627-follow314 `1557d2cba` | JSON nesting depth per kind as the bundled 3.14.10 has it (car-machine's iterative reader and writer, `stack::run_deep`/`spawn_deep`), the drive-like realpath tail held by 15 homes, the advanced diffs and generators through `reference.command`/`script_command` |
 | `4388484cf` | car-v0627-s61 `6120144ab` | S6.1 car-watcher (watchloop, `app::App`, `api::Watcher`, launcher, homes, health, waking, afterwork, toasts, plugnotices, setaside, checkup/rescan), its diffs, car-harness `watcher.rs` |
 
-Conflicts: `rust/GROUNDWORK.md` in every merge (all sections kept, in merge order; cifix carried Integration 8's earlier
+Conflicts: `docs/rust/GROUNDWORK.md` in every merge (all sections kept, in merge order; cifix carried Integration 8's earlier
 "the full runs run detached" placeholder, which Integration 8's recorded long checks replace). Merge 1: `100ab5b39` and
 `0a7ba6590` are the same change; `12fd020a3` and `bd311cb10` chose the same two fixture uuids, so the token diff merged clean.
 Merge 2: `diffs_settings_plug` and `diffs_advstore`'s generator checks run through `reference.script_command` (follow314's
@@ -2758,9 +2758,9 @@ and the same object every time after"; `Control(self.paths, plug=self.plug)` in 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0 (every
                    result ok); cargo deny --locked check: advisories, bans, licenses, sources ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (car-adv 9 + 1); cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0: all 10 binaries the same with and without advanced/ (car_core.dll
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (car-adv 9 + 1); cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0: all 10 binaries the same with and without src/advanced/ (car_core.dll
                                                      e9d5629e...), profile-path scan none in any .exe, .dll or .pdb
 run.py --build --reference v0.6.26 --reference-python bundled -v
                                                      Ran 370 in 7,585 s: 2 FAIL, 1 expected failure (diffs_review6's fresh
@@ -2910,9 +2910,9 @@ session's pictures.
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without advanced/; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without src/advanced/; profile-path scan: none
 Python (standard lane, wait_quiet.sh)                 test_repo_hygiene test_privacy_bare_hosts test_privacy_claims test_no_console_windows: Ran 51, OK
 ```
 
@@ -2983,10 +2983,10 @@ it, moving each from "waits" to "green". The ledger (`python -X utf8 tests/rustd
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after abb4bbba4); test --locked --no-fail-fast rc=0; cargo deny: rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates), with the one
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates), with the one
                                                      SQLite callback car-store defines named in SQLITE_CALLBACKS (b2cde55c5)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without advanced/; profile-path scan: none
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without src/advanced/; profile-path scan: none
 Python (standard lane, wait_quiet.sh)                 test_repo_hygiene test_privacy_bare_hosts test_privacy_claims test_no_console_windows: Ran 50, OK
 ```
 
@@ -3102,10 +3102,10 @@ these files, since `check` refuses first.
 ### Gates (`CARGO_BUILD_JOBS=4`, `. tools/rustflags.sh` first, rustc 1.100.0)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after the `Told` alias); test --locked --no-fail-fast rc=0; cargo deny: all four ok
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after the `Told` alias); test --locked --no-fail-fast rc=0; cargo deny: all four ok
 ## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without advanced/; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without src/advanced/; profile-path scan: none
 Python (standard lane, wait_quiet.sh)                 test_repo_hygiene test_privacy_bare_hosts test_privacy_claims test_no_console_windows: Ran 50, OK
 privacy_scan.py on every file added                   clean
 ```
@@ -3282,9 +3282,9 @@ How a code is held: `AccountWatch` and `AutoSwitch` keep their state in an `Arc<
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast: every crate ok
                    after 71c00e4e9 (car-platform's golden test had caught the restart tests' own Command::new; car-platform
                    rerun alone: all ok); cargo deny: all four ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0 at 71c00e4e9: every standard binary the same with and without advanced/;
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0 at 71c00e4e9: every standard binary the same with and without src/advanced/;
                                                      profile-path scan: none
 diffs (wait_quiet.sh)                                diffs_advaccount_{pure,files,swap,engines}: 22 tests, 1,538 cases, OK
 Python (standard lane, wait_quiet.sh)                test_repo_hygiene test_privacy_bare_hosts test_privacy_claims test_no_console_windows: Ran 50, OK
@@ -3298,7 +3298,7 @@ final's: FINAL-DELTA rows 25-30). P7-DESIGN 2.2 (this seat's nine files), 3.1, 7
 
 ### Ported (module -> crate)
 
-| Python (`advanced/src/codex_auto_resume_advanced/engine/`) | car-adv `engine::` |
+| Python (`src/advanced/src/codex_auto_resume_advanced/engine/`) | car-adv `engine::` |
 |---|---|
 | `continued.py` | `continued` (`answer_key` over any values as `str()` writes them, `words_pass`, `handed`; the one body is still `seam_p7`'s, S7.2a's port, so the two cannot differ - the integration points `seam_p7` here) |
 | `wrapwords.py` | `wrapwords` (`check_custom`, `window_words`, `reset_words`, `render` with `Ask`/`Words`; Python's dict-by-hash lookups as `lookup`/`num_eq`) |
@@ -3390,9 +3390,9 @@ with its widening, backend check, in order), what each code keeps and `advanced.
 diffs (scratchpad runner = run.py without its check for the standard harness, which these diffs do not use)
     diffs_advusage_pure + diffs_advusage_codes: Ran 24, OK (378 s)
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0 (car-adv 11 + 1); cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without advanced/; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0 (car-adv 11 + 1); cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without src/advanced/; profile-path scan: none
 Python (standard lane, wait_quiet.sh)   test_repo_hygiene test_privacy_bare_hosts test_privacy_claims test_no_console_windows: Ran 50, OK
 privacy_scan.py on every file added: clean
 
@@ -3464,9 +3464,9 @@ of these modules, as `follow_up` here calls the runs table's state functions dir
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny: rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0 (after a62f53fd0); test --locked --no-fail-fast rc=0; cargo deny: rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without advanced/; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0 (after a62f53fd0); test --locked --no-fail-fast rc=0; cargo deny: rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without src/advanced/; profile-path scan: none
 diffs (after a62f53fd0)                               AdvTurnsSmallDiff + AdvTurnsRunsDiff: Ran 2, OK (32 scenarios)
 Python (standard lane, wait_quiet.sh)                 test_repo_hygiene test_privacy_bare_hosts test_privacy_claims test_no_console_windows: Ran 50, OK
 ```
@@ -3544,9 +3544,9 @@ catalogs' text is `Words`.
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny: rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0 (after 301f6af7f); test --locked --no-fail-fast rc=0; cargo deny: rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without advanced/; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0 (after 301f6af7f); test --locked --no-fail-fast rc=0; cargo deny: rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without src/advanced/; profile-path scan: none
 diffs (release, run.py --build -k AdvTurns)           AdvTurnsSmallDiff + AdvTurnsRunsDiff + AdvTurnsContDiff: Ran 3, OK (96 scenarios)
 diffs (debug, after 301f6af7f's safety prelude)       the same three families again: OK (9 + 23 + 64)
 ```
@@ -3562,7 +3562,7 @@ From `car-v0627-s72a` `8e6362cbf` (Integration 8 + P6 contracts + S7.2a/S7.2a2).
 
 ### Ported (module -> crate)
 
-| Python (`advanced/src/codex_auto_resume_advanced/engine/`) | car-adv |
+| Python (`src/advanced/src/codex_auto_resume_advanced/engine/`) | car-adv |
 |---|---|
 | `supervise.py` (crash_restart, P13: SUPERVISE, RESTART, CAP in the HOUR, the stop flag waited on, `restart_gave_up`, `view`) | `engine::supervise` (`CrashRestart`, `Flag` over `win::stopflag::StopFlag`, `view`) - and `Bound`, what every S7.2e2 code is bound to: the runtime's `Binding`, or a harness's own `Scoped` (`Direct`) |
 | `powertasks.py` (power_after_tasks, P21: the list file, `valid`/`read`/`write`/`remove`, `end_of`, `judge`, `PowerAfterTasks`) | `engine::powertasks` (`TurnHistory` over `codex::turns::Turns`; core's records through car-store's `Store::all_records`; the named lock car-platform `sync::Mutex`) |
@@ -3644,11 +3644,11 @@ QUIET two passes instead of three (FleetPureDiff), STEADY_GAP 20 -> 10 (AnchorPu
 ### Gates (`CARGO_BUILD_JOBS=4`, `. tools/rustflags.sh` first; rustc 1.100.0; code at `03ab637c4`)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 03ab637c4); test --locked
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 03ab637c4); test --locked
                    --no-fail-fast rc=0; cargo deny --locked check: all four ok
 ## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (73 results, all ok); cargo deny: ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, the standard binaries the same with and without advanced/;
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, the standard binaries the same with and without src/advanced/;
                                                      profile-path scan: none in any .exe, .dll or .pdb
 after the clippy fix, its paths re-diffed            wake, anchor pure, anchor code (3), update (2): Ran 7, OK
 privacy_scan.py on every file added                  clean
@@ -3668,7 +3668,7 @@ Six branches merged with `git merge --no-ff`, both sides kept, in this order; th
 | `402b6a221` | car-v0627-s72e1 `a8469f3b1` | S7.2e1/e1b: the engine's capabilities for sends and turns |
 | `33614be47` | car-v0627-s72e2 `25c353ad3` | S7.2e2: time, fleet, the weekly look |
 
-Conflicts: `rust/GROUNDWORK.md` alone, in every merge (each seat's sections appended in merge order; where two copies of one
+Conflicts: `docs/rust/GROUNDWORK.md` alone, in every merge (each seat's sections appended in merge order; where two copies of one
 section differed, the newer one - Integration 9's Integration 8 section, s72a's finished S7.2a section - was kept). No P7
 seat builds a car-control `Control`, so nothing needed Integration 9's `Arc<Guarded>`.
 
@@ -3718,15 +3718,15 @@ first (ContinuedDiff); all green restored.
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
 run.py --build --reference v0.6.26 --reference-python bundled -v
                                                      Ran 448 in 8,659 s: 2 FAIL, 1 expected failure (diffs_review6's
                                                      fresh home), no `released:` rebuild. FAIL: the two HistoryNotYet cases
                                                      (compat_io ProbesDiff.test_source_and_api_checks, codex_homes
                                                      HomeDiff.test_schema_variants), the final-port seat's (Integration 11).
                                                      No red from the guard.
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0: every standard binary the same with and without advanced/,
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0: every standard binary the same with and without src/advanced/,
                                                      profile-path scan none in any .exe, .dll or .pdb
 the 15 frozen modules (test_parts --worker; CODEX_AR_CORE=rust)    456 pass on both, 0 differ (Python 239 s, Rust 236 s)
 advproxy/ledger.py --run (bare: GREEN + ready, bundled 3.14.10)    GREEN 9 of 32: the 7 GREEN files again, and two ready
@@ -3794,9 +3794,9 @@ does not exist, the main session's rule of 2026-11-27):
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check: advisories, bans, licenses, sources ok
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
-python -X utf8 rust/tools/check_groundwork.py        OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every binary the same with and without advanced/; profile-path scan none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
+python -X utf8 src/rust/tools/check_groundwork.py        OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every binary the same with and without src/advanced/; profile-path scan none
 run.py --build --reference v0.6.26 --reference-python bundled -v
                                                      Ran 372 tests in 8,642 s: OK - no FAIL, no expected failure (the two
                                                      HistoryNotYet reds and diffs_review6's expected failure are gone)
@@ -3814,18 +3814,18 @@ outside the GUI lock; no picture made.
 
 | Today (v0.6.26) | Now |
 |---|---|
-| `RuntimeChoice.Python`/`BundledPython` (the bridges, the launchers) | `gui/CoreExe.cs`: `CoreExe.Path(root)` = `root\app\bin\codex-auto-resume.exe`, in `[installer]` (the setup programs are compiled with it too). `RuntimeChoice.cs` deleted, its `[settings]` line gone |
+| `RuntimeChoice.Python`/`BundledPython` (the bridges, the launchers) | `src/gui/CoreExe.cs`: `CoreExe.Path(root)` = `root\app\bin\codex-auto-resume.exe`, in `[installer]` (the setup programs are compiled with it too). `RuntimeChoice.cs` deleted, its `[settings]` line gone |
 | one-shot bridge `python -X disable-remote-debug -c CODE app\src <cmd> [-]` | `codex-auto-resume.exe bridge <cmd> [-]`: the argument on stdin as before, `UseShellExecute=false`, `CreateNoWindow=true`, the same limits; `Bridge.Available` = the core is there; `Bridge.Core` for the long-lived one |
 | long-lived `... serve`, and after three failures the move from a chosen Python to the bundled one (v0.6.23) | `codex-auto-resume.exe bridge serve` from `once.Core`; three failures give it up for `RetryMilliseconds`, as before v0.6.23 (no other program to move to; `UseBundled` gone) |
 | Repair `runtime\python.exe app\scripts\plugin_setup.py setup --keep-state` | `codex-auto-resume.exe setup --keep-state`; the install lock, `CODEX_AUTO_RESUME_PLUGIN_HOME`, the five outcomes unchanged; "incomplete" = no core |
 | the Desktop shortcut `python plugin_setup.py desktop-shortcut make|remove` | `codex-auto-resume.exe desktop-shortcut make|remove` (`DesktopShortcut.Change`); no core = `NotChanged` |
 | strings cache key `"2"`, plugin.json, five `.py`, the catalogs | `"3"`, plugin.json, `app\bin\codex-auto-resume.exe`, the catalogs at `app\src\codex_auto_resume\locales` (their shipped path) |
 | `ChildTree.Spared = "pythonw.exe"` | `Spared = { "CodexAutoResume.exe", "pythonw.exe" }`, `IsSpared(image)` (ordinal, case ignored) |
-| `gui/McpLauncher.cs` (+ `RuntimeChoice.cs`) built by `make_gui.ps1` | car-bin's `codex-auto-resume-mcp.exe` (D18, already Integration 8's); `McpLauncher.cs` deleted; `make_gui.ps1` builds the window alone; `gui_stamp.py` has the one kind `window`; `make_release.collect_gui` takes the launcher from `rust/target/release` (`RUST_BUILT`), as `rust_release.py` does |
+| `gui/McpLauncher.cs` (+ `RuntimeChoice.cs`) built by `make_gui.ps1` | car-bin's `codex-auto-resume-mcp.exe` (D18, already Integration 8's); `McpLauncher.cs` deleted; `make_gui.ps1` builds the window alone; `gui_stamp.py` has the one kind `window`; `make_release.collect_gui` takes the launcher from `src/rust/target/release` (`RUST_BUILT`), as `rust_release.py` does |
 | `gui/HookLauncher.cs` (advanced, never packed) | car-adv-bin's `codex-auto-resume-hook.exe` (`src/bin/hook.rs` over `src/hook_launcher.rs`): `codex-auto-resume.exe hook --home <home>` through car-platform's one starter, three piped streams, input on its own thread, stderr dropped, the 8 s bound, only an exit 0 relayed, every way out 0 (a panic too). Built in the advanced workspace only and **not packed**, as v0.6.26's advanced archive does not carry the C# one; car-adv-bin gains the car-platform edge (check_groundwork) |
 
 No `.py` is named in a string the window's code holds but the advanced sentinel `__init__.py` (InstallerFlow's
-`EditionOfSource`/`EditionOfArchive`); comments still cite the Python a rule was ported from. `advanced/gui/AdvancedPythons.cs`
+`EditionOfSource`/`EditionOfArchive`); comments still cite the Python a rule was ported from. `src/advanced/gui/AdvancedPythons.cs`
 is S7.3's (D8) and untouched.
 
 ### The tests (each fails with the change reverted)
@@ -3861,14 +3861,14 @@ since the final (`git diff --stat`), then test_window_core, test_hook_launcher, 
   `car_adv::hook::handler::main(argv, stdin, stdout, None, Some(live hands))`), and pack `codex-auto-resume-hook.exe` at
   `payload/app/hook/` with the release's word when the capability is shown.
 * **S8 (the release)**: `.github/workflows/release.yml`'s Python archive steps now need car-bin's launcher in
-  `rust/target/release` (make_release says how to build it); the Rust release is `rust_release.py`.
+  `src/rust/target/release` (make_release says how to build it); the Rust release is `rust_release.py`.
 * car-bin's `launcher::install_home` answers a relative path with no USERPROFILE (AUDIT-v0628, S6.2a); the hook launcher asks
   `home_dir` as the C# launchers did.
 ## P6 seat S6.3: the surfaces the C# host draws, their plans (branch `car-v0627-s63`, 2026-11-26)
 
 ### S6.3 done (seat S6.3f, 2026-11-27): what is proved, by which test, and what B and C need
 
-Every surface P6-DESIGN 2.3 names is C# on `gui/host.sources` `[surface]` (38 files), `HostSurfaces` implements
+Every surface P6-DESIGN 2.3 names is C# on `src/gui/host.sources` `[surface]` (38 files), `HostSurfaces` implements
 `ISurfaces`, and the host's render mode and probe mode are in (`SurfaceRender.Run()`, `SurfaceRender.Probe(args)`).
 Nothing was shown, captured or drawn on a screen; no picture was made; nothing was pushed.
 
@@ -3905,14 +3905,14 @@ Nothing was shown, captured or drawn on a screen; no picture was made; nothing w
 Cut from `car-v0627-p6abi` `b1761926b` (Integration 7 + P6 step 0). `outputs/plans/v0627-rust/P6-DESIGN.md` 2.3 (the module map),
 3 (the proofs) and 4.1 row 1c, under the maintainer's Q1 (C# owns layout, motion, stack, shadow and corner), Q8 (the same flat GDI+/GDI
 calls) and Q9 (pictures byte for byte). No Rust changed. No window was shown, nothing was drawn on the screen or captured, no picture
-was made; `gui/window.sources`, every file it lists and `build/make_gui.ps1` are byte-identical to `b1761926b`, so the window both
+was made; `src/gui/window.sources`, every file it lists and `build/make_gui.ps1` are byte-identical to `b1761926b`, so the window both
 editions build is the one the base built. Nothing was pushed.
 
 ### What is here: every pure half of the surfaces, ported call for call and held exact
 
-| C# (`gui/host.sources` `[surface]`) | Python ported | State |
+| C# (`src/gui/host.sources` `[surface]`) | Python ported | State |
 |---|---|---|
-| `SurfaceJson.cs` | `gui/WindowJson.cs`'s `Json`, byte for byte (the window's file needs Windows Forms) | held equal by test |
+| `SurfaceJson.cs` | `src/gui/WindowJson.cs`'s `Json`, byte for byte (the window's file needs Windows Forms) | held equal by test |
 | `SurfaceNative.cs` | `ui/popup/win32.py` (+ the tray's and the card's few calls): the declarations, the structures, the scoped Per-Monitor-v2 context, `screen_at`, `gui_resources`, `icon_rect`, `_icon_from_pixels` | compiled |
 | `PopupWords.cs` | `ui/popup/words.py`'s drawing half: `say`, `one_line`, `unbroken`, by code point and on Python's spaces | via the plans |
 | `SurfaceFonts.cs` | `ui/popup/fonts.py`, `win/typeface.py`'s `ui_face`/`lacks`/`face_for`/`letters`, `Renderer.lines`/`measure`, `TipRenderer.metrics`/`ink`; `ITextCalc` (GDI or a job's table) | via the plans |
@@ -3936,7 +3936,7 @@ icon 6 states x 2 fines x reduce x 17 moments, colours, frames at 16/20/24/32 px
 and 200 % in en/ko/ar in light/dark x Soft/Classic/Plain x High Contrast off/on (a fixed system-colour table). **All exact.**
 
 * **Found on the way**: .NET Framework's `Math.Cos`/`Math.Pow` are not the C runtime's, which Python's `math` calls: a light frame came
-  out one place off (attention at 2200 ms). `SurfaceMath` calls `ucrtbase.dll`'s. `gui/Brand.cs`'s generated `Glow` and `Mark` (the
+  out one place off (attention at 2200 ms). `SurfaceMath` calls `ucrtbase.dll`'s. `src/gui/Brand.cs`'s generated `Glow` and `Mark` (the
   window's light and taskbar button) use .NET's and are left as they are (AUDIT line).
 * **Mutation checks** (each alone, restored): `SwitchGap` 10->11 (popup), `MenuCheck` 24->25 (menu), `TipPadY` 13->14 (tip), `SwapMs`
   130->131 (card life), `GlideFrameMs` 31->30 (icon), hover's edge `accent_hover`->`accent` (paint), the nearest-edge tie `<`->`<=`
@@ -3963,10 +3963,10 @@ and 200 % in en/ko/ar in light/dark x Soft/Classic/Plain x High Contrast off/on 
 ### Seams for the next seats
 
 * **S6.2b (the host shell)**: the host's `Main` asks `SurfaceRender.Run()` first (`int?`: null when no job is named, else the exit
-  code) and loads no DLL when it answers. `gui/host.sources` exists with `[surface]` and `[generated]`; `[host]` goes above
-  `[surface]`. `[shape]` is not in it: `gui/SoftShape.cs` reads the window's `Palette` and `Design` (`Shape.Smoothing`) and does not
+  code) and loads no DLL when it answers. `src/gui/host.sources` exists with `[surface]` and `[generated]`; `[host]` goes above
+  `[surface]`. `[shape]` is not in it: `src/gui/SoftShape.cs` reads the window's `Palette` and `Design` (`Shape.Smoothing`) and does not
   compile without the window - a decision for the main session (split `Smoothing` out, or the host's own port of `brand/shape.py`).
-  The host's JSON is `gui/SurfaceJson.cs` (`Json`, the window's byte for byte); `HostCore`'s replies can use it.
+  The host's JSON is `src/gui/SurfaceJson.cs` (`Json`, the window's byte for byte); `HostCore`'s replies can use it.
 * **The core (S6.1/S6.2b)**: the surfaces draw from the reference's view models (`popup_view`, `notice_card.view`,
   `tooltip_parts`, `menu_items`/`row_menu`) as `Json.Parse` gives them. The event table carries a `snapshot`, not the popup's view: the
   core must hand the host the popup's view model (car-surface's `PopupModel.view`) and the strings' locale (the host has no
@@ -4060,7 +4060,7 @@ mode to write each frame's BGRA, not only its digest - not started, not run). It
 **Step 0, done.** `tests/surfacebidi.py` now runs itself under the bundled CPython 3.14.10 (`refpython.command(...,
 which="bundled")`, always bundled whatever `--reference-python` says, as the other Unicode generators are), refuses a
 runtime whose `unicodedata` is not `UNICODE = "16.0.0"` (exit 2), and `--check` refuses a file that names another stamp or
-differs (exit 1). `gui/SurfaceBidi.cs` is regenerated at 16.0.0. comparison A's `bidi/all` takes its expected answers from
+differs (exit 1). `src/gui/SurfaceBidi.cs` is regenerated at 16.0.0. comparison A's `bidi/all` takes its expected answers from
 the same runtime (`surfacebidi.first_strong`), not from the test's interpreter: 27 of its sampled code points read
 differently at 15.1.0, so the case now proves the 16.0.0 table. `SurfaceSourceTests` runs `--check` (no skip any more).
 AUDIT-v0628's S6.3b bidi line says what is true now.
@@ -4074,7 +4074,7 @@ lane, in-box csc, one compile, ~30 s; 3 tests, all exact):
 | `TrayPlace.cs` | `tray_place.py` whole: `IconPlacement` over `ICurrentUserKeys` (the real one is `Registry.CurrentUser`, read only, REG_DWORD unsigned and REG_EXPAND_SZ unexpanded as winreg gives them), `overflow_open` over `IOverflowWindows`, `battery_saver`, `known_folder`, `process_image`, `_same_path` (ntpath `splitroot`/`normpath` and `normcase` through `LCMapStringEx`, as CPython calls it) | `trayplace/` (16 cases): 15 runs of registry states and clock readings, 22 paths, 12 flyout window sets |
 | `TipCard.cs` | `ui/tray/tipcard.py`'s window half: `tip_light` (+ `model.snapshot_activity`), `tip_place`, `tip_away`, `tip_pointer`, `tip_screen`, `TipCard` (create, destroy, show, hide at once or fading, tick, the backstop's watch, `_lay` with the text-size fit, frame, render, the light's band, fade in/out, gone, the window procedure); `brand.day_look_at` | `tipwindow/` (17 runs): the reference's own `TipCard` driven by a script (its user32 window calls stood in, nothing shown) and the C#'s over a window made and **never shown** (`OnScreen = false`), messages sent to its procedure: after each of 70 steps shown/alpha/fade/frame timer/place/size/text/picture digest and the answers to WM_MOUSEACTIVATE and WM_NCHITTEST; and the **live-path proof** (step 3) for the card: its own `Render()` == the render mode's `DrawTip` for the same parts and frame == the reference's, byte for byte, 0 GDI+ objects left |
 
-`SurfaceRender` is now `partial`: the windows' cases are in `gui/SurfaceRenderWindows.cs` (`tray_words`, `tray_place`,
+`SurfaceRender` is now `partial`: the windows' cases are in `src/gui/SurfaceRenderWindows.cs` (`tray_words`, `tray_place`,
 `tip_window`; a case it does not know falls through to "no surface"). Mutations (each alone, restored, each fails):
 `TipChars` 127, the meter's `<= LOW_LEFT` as `<`, the cut's row-first order, the strip's U+202F; `LOOK_AGAIN_S` 29, the
 promoted entries' `or`, the flyout's 16-window bound, normpath's `..` at the root, a bool UID; `TIP_AWAY_S` 0.9,
@@ -4102,9 +4102,9 @@ for this head (above).
 
 **The contract change (the main session's decision, DECISIONS.md "The popup's model at the host boundary"), done.**
 car-host `abi.rs`: `EventKind::fields` gives `snapshot` `[snapshot, popup]` and `strings` `[strings, locale, letters]`;
-`Event::Snapshot`/`Event::Strings` carry and write them in that order (an abi unit test writes both). `gui/ISurfaces.cs`:
+`Event::Snapshot`/`Event::Strings` carry and write them in that order (an abi unit test writes both). `src/gui/ISurfaces.cs`:
 `ISurfaces.Snapshot(SnapshotEvent)` and `Strings(StringsEvent)`, whose properties `test_host_contract` holds to abi.rs's
-fields (13 tests). Nothing else in the tables moved. `gui/ISurfaces.cs` is now the `[contract]` group of `gui/host.sources`
+fields (13 tests). Nothing else in the tables moved. `src/gui/ISurfaces.cs` is now the `[contract]` group of `src/gui/host.sources`
 (the surfaces post through `IHostActions` and will implement `ISurfaces`); the comparisons compile `[contract]` first.
 
 **The popup field's shape** (what the core must put in `snapshot.popup`; the host draws from it and computes nothing):
@@ -4164,7 +4164,7 @@ step 4 (BGRA frames; the retargets, not run); step 5 (one `make_gui.ps1` at the 
 
 **The addendum (DECISIONS.md, "The popup's model at the host boundary", ~22:30), done.** car-host `abi.rs`:
 `EventKind::fields` gives `surfaces` `[icon, strings, settings, edition, demo, locale, letters]` and `Surfaces` carries and
-writes the two (the abi unit test writes them); `gui/ISurfaces.cs`'s `SurfacesEvent` has `Locale` and `Letters` before the
+writes the two (the abi unit test writes them); `src/gui/ISurfaces.cs`'s `SurfacesEvent` has `Locale` and `Letters` before the
 pump's `Actions`; `test_host_contract` holds both, and names the seven fields. So the first frame is drawn in the catalog's
 language: nothing falls back to "en" before the first `strings` event once the class that implements `ISurfaces` reads
 `SurfacesEvent.Locale`/`Letters` (step 2 below).
@@ -4213,7 +4213,7 @@ catalog at once, so its walk reads the catalog the window last drew with, as the
   posts `closed` there. The cards' attach/detach are posted as `cards_attached`/`cards_detached` where the reference's
   CardStack attached to and left the inbox.
 
-**Step 2, done.** `gui/HostSurfaces.cs` implements `ISurfaces`: `Start` builds the `TrayIcon` from the `surfaces` event (its
+**Step 2, done.** `src/gui/HostSurfaces.cs` implements `ISurfaces`: `Start` builds the `TrayIcon` from the `surfaces` event (its
 catalog, `Locale` and `Letters` - the first frame in that language -, the adopted look, the edition, the demo's name),
 posts `tray_started` once it is up (nothing when it cannot be made, see the seams); `Snapshot` hands the icon its
 snapshot and the popup its view, `Strings` the catalog with its locale and letters, `Settings` the look (the popup's
@@ -4226,13 +4226,13 @@ the shell told the reference's `tooltip` words in each language, `cards_attached
 `closed` (mutation: a `Start` that drops the event's catalog fails it).
 
 **Step 5, done for this head.** `make_gui.ps1` on `git archive` trees of `b1761926b` and of this head, both editions:
-every `.exe` byte-identical (`ec1ae342...`, `101f257d...`, `382bbb9c...`); `gui/window.sources`, the files it lists and
+every `.exe` byte-identical (`ec1ae342...`, `101f257d...`, `382bbb9c...`); `src/gui/window.sources`, the files it lists and
 `build/make_gui.ps1` have no diff from the base.
 
 **Checks:** the GUI set (24 modules, one at a time through `gui_lock.sh`): OK, but `test_gui_v065_controls` - its GUID
 rule found `SurfaceAccess.cs`' interface ids spelled as text (now built from their parts, as access.py builds them) and
-its UI Automation focus test failed beside the set; alone under `quiet.sh` all 26 pass. Gates in `rust/` and
-`advanced/rust/` (fmt, clippy -D warnings, test, deny), `check_groundwork.py`, `check_rebuild.sh`: all pass.
+its UI Automation focus test failed beside the set; alone under `quiet.sh` all 26 pass. Gates in `src/rust/` and
+`src/advanced/rust/` (fmt, clippy -D warnings, test, deny), `check_groundwork.py`, `check_rebuild.sh`: all pass.
 
 **Left, in this order (nothing of it started):** step 3's live-path proof for the menu and card windows (each window's
 own paint into its buffer against the render mode's bytes, as `popupwindow/` and `tipwindow/` hold theirs); step 4 (the
@@ -4251,7 +4251,7 @@ calls in the same order). Both answer `[window digest, render digest, plans equa
 (each alone, restored, each fails): `DrawMenu` without the item in hand, the card's hover not carried, its last breath not
 carried.
 
-**Step 4, done (not run).** `gui/SurfaceRenderServe.cs`: a render-mode job with `"serve": true` answers one call per line
+**Step 4, done (not run).** `src/gui/SurfaceRenderServe.cs`: a render-mode job with `"serve": true` answers one call per line
 on standard input/output (the reference renderers' own calls; see its header) and writes every picture to the job's
 `frames` folder as raw premultiplied BGRA with its digest. `NoticeCard.Born`/`Motion` are settable, as motion_card sets
 a card's. `build/surface_render.py` runs it (a built host named by `CODEX_AR_SURFACE_EXE`, or the `[contract]`,
@@ -4267,7 +4267,7 @@ hands them one session when `CODEX_AR_SURFACE_RENDER` is set; `make_screenshots.
 (S6.3c); they are built from their parts now.
 
 **Step 5, done for this head**: `make_gui.ps1` on `git archive` trees of `b1761926b` and of this head, both editions:
-every `.exe` byte-identical (`ec1ae342...`, `101f257d...`, `382bbb9c...`); `gui/window.sources`, its files and
+every `.exe` byte-identical (`ec1ae342...`, `101f257d...`, `382bbb9c...`); `src/gui/window.sources`, its files and
 `build/make_gui.ps1` have no diff from the base. `rediff_host_surface.py` now also watches `ui/tray/icon.py`, `menu.py`,
 `animation.py`, `clicks.py`, `cards.py`, `win32.py`, `__init__.py` and `ui/popup/access.py`: exact against v0.6.26 (29
 tests; only `ui/popup/model.py` differs from the tag, as before).
@@ -4282,9 +4282,9 @@ window was shown (every host run has show_tray off; the pump's window is message
 
 | Commit | What |
 |---|---|
-| `e44a74af2` | The decided contract taken word for word from car-v0627-s63 (`5fc0226ab`, `874cfd91e`): abi.rs's tables (`surfaces` + `locale`, `letters`; `snapshot` + `popup`; `strings` + `locale`, `letters`), `gui/ISurfaces.cs`, test_host_contract's SurfaceTests, guiscan's `host_group` - identical hunks for Integration 10 |
+| `e44a74af2` | The decided contract taken word for word from car-v0627-s63 (`5fc0226ab`, `874cfd91e`): abi.rs's tables (`surfaces` + `locale`, `letters`; `snapshot` + `popup`; `strings` + `locale`, `letters`), `src/gui/ISurfaces.cs`, test_host_contract's SurfaceTests, guiscan's `host_group` - identical hunks for Integration 10 |
 | `257973aa6` | car-host's six over car-watcher's `api::Watcher`: `car_start` starts it (project root = the folder above the image's `bin`; a second start `bad_request`), `car_stop` signals its stop (0), `car_bridge` = `Watcher::bridge` on `run_deep`, `car_next_event`/`car_post_action` the watcher's (the abi queue still first, for tests). A caught export panic is also recorded as `App._record_failure` records one (`Watcher::record_failure`: `"<export> failed (panic); no submission was made"`, the detail in `errors.log`). car-watcher `surface` (new): the catalog's locale and letters (`locale_of`, `typeface.letters(l10n.catalog(locale))`), the popup's model read and drawn (`snapshot.popup = {view, menus, read, attention}`), the snapshot's `failure_unseen`, `unconfirmed_unseen`, `power_armed`; a `strings` event, a popup call and a seen failure are each followed by a snapshot at once. `post_action` answers `popup` (`ControlPopup`: car-control with actor `gui` and the popup's names), `failure_seen`/`mark_seen` (`acknowledge_failure()`). Feature `panic-test` (car-host -> car-watcher `trip`): `CAR_CORE_PANIC` trips the tick, the toasts worker or an export once |
-| `793a74402` | `gui/HostMain.cs`, `gui/HostPump.cs`, `gui/HostStandIn.cs`, `gui/SurfaceJson.cs` (s63's, word for word), `gui/host.manifest`, `gui/host.sources` (`[host]`, `[contract]`, `[standin]`); make_gui.ps1 builds `CodexAutoResume.exe` in the standard run (Q3), gui_stamp kind `host`; rust_release `HOST` staged once for both editions; `tests/test_host_shell.py` |
+| `793a74402` | `src/gui/HostMain.cs`, `src/gui/HostPump.cs`, `gui/HostStandIn.cs`, `src/gui/SurfaceJson.cs` (s63's, word for word), `src/gui/host.manifest`, `src/gui/host.sources` (`[host]`, `[contract]`, `[standin]`); make_gui.ps1 builds `CodexAutoResume.exe` in the standard run (Q3), gui_stamp kind `host`; rust_release `HOST` staged once for both editions; `tests/test_host_shell.py` |
 | `858f8d875` | car-bin `main.rs` -> `main_with(&[])`; the stub is `car-core-proof.exe` (`src/bin/proof.rs`), which the installer proofs and the bootstraps' entry run use |
 
 ### Decided here, with the evidence
@@ -4297,7 +4297,7 @@ window was shown (every host run has show_tray off; the pump's window is message
   installer's commands, and the real `setup` writes the Run value, the AUMID and the link handler into the real HKCU
   (a scratch profile does not redirect HKCU). Now the proofs never run the real core: `rust_stage` copies
   `car-core-proof.exe` over the staged `codex-auto-resume.exe` (test_review9_install shares it), and
-  `rust_legacy_bootstraps.entry_from_archive` takes the stub built beside car-legacy (`rust/target/release`), not the
+  `rust_legacy_bootstraps.entry_from_archive` takes the stub built beside car-legacy (`src/rust/target/release`), not the
   archive's core. The release's own guard is unchanged: a core with the test forward that is not the stub stops it.
 * **The host's surfaces until Integration 10**: `[standin]` (`SurfaceRender.Run/Probe` -> null, `HostSurfaces` with no
   icon). Integration 10 deletes `gui/HostStandIn.cs` and the `[standin]` group and takes S6.3's `[surface]` and
@@ -4355,10 +4355,10 @@ needed on this. The commit with S6.3's surfaces drawing (GDI+, the popup) is the
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check: advisories, bans, licenses, sources ok
-## advanced/rust   fmt rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
+## src/advanced/rust   fmt rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny: all four ok
 cargo test -p car-host -p car-watcher --features car-host/panic-test     every result ok (panic_feature 1, toasts 8)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every binary the same with and without advanced/;
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every binary the same with and without src/advanced/;
                                                      profile-path scan none
 cargo build --release -p car-host; CAR_CORE_DLL=<release car_core.dll> cargo test -p car-host --test abi_exports
                                                      3 passed: the six, and no panic wire in the release DLL
@@ -4367,7 +4367,7 @@ Python (wait_quiet.sh): test_host_shell test_host_contract test_guiscan  Ran 32,
 
 ### For the next seats
 
-* **Integration 10**: drop `[standin]` and `gui/HostStandIn.cs`, take S6.3's host.sources groups; `gui/SurfaceJson.cs`
+* **Integration 10**: drop `[standin]` and `gui/HostStandIn.cs`, take S6.3's host.sources groups; `src/gui/SurfaceJson.cs`
   and the contract files are identical on both branches. guiscan's `HOST` is `[host]` + `[contract]`.
 * **The engine join** (above, "Not done"): `Watcher::start_with(.., maker)` is the seam; car-host's `abi::start` calls
   `Watcher::start` today and would pass the maker.
@@ -4464,7 +4464,7 @@ ConfigError line), the tick's trip moved outside `guarded` (panic_feature: the l
   for the icon's strings).
 * **`test_rust_release` fails on both lanes, one test**: `EntryRunTests.test_every_bootstrap_line_reaches_the_core` -
   "does not reach the core: missing the core" (car-legacy's exit 1). It came with the first part's `858f8d875`
-  (the entry run now takes `car-core-proof.exe` from rust/target/release), which never ran it (both proofs timed out
+  (the entry run now takes `car-core-proof.exe` from src/rust/target/release), which never ran it (both proofs timed out
   there); this part touched neither car-legacy, car-bin nor `build/rust_legacy_bootstraps.py`, and the stub itself,
   run directly in a scratch profile as `<home>\app\bin\codex-auto-resume.exe setup`, answers 3 (NOT_PORTED). Left
   for the main session: why car-legacy's runtime python.exe does not find the stub at `app\bin` in the entry run.
@@ -4478,11 +4478,11 @@ test_rust_release, standard and advanced lanes (detached)                   Ran 
 test_rust_install, standard and advanced lanes (detached)                   Ran 11, OK (skipped=7) each
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check rc=0
-## advanced/rust   fmt rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (its lock learned the
+## src/advanced/rust   fmt rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (its lock learned the
                    car-watcher -> car-scheduler edge, `507aa8366`)
-python -X utf8 rust/tools/check_groundwork.py        OK (17 standard crates, 3 advanced crates) after EXPECTED learned
+python -X utf8 src/rust/tools/check_groundwork.py        OK (17 standard crates, 3 advanced crates) after EXPECTED learned
                                                      car-watcher -> car-scheduler (`c170c6c73`)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every binary the same with and without advanced/;
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every binary the same with and without src/advanced/;
                                                      profile-path scan none
 run.py --build --reference v0.6.26 --reference-python bundled -k diffs_watcher -k diffs_bridge_acting
                                                      Ran 29 in 1104 s, OK
@@ -4525,7 +4525,7 @@ it with no capability on (edition advanced, badge "Advanced", the trait's defaul
 NULL while nothing is on). S7.3d puts the capabilities behind the same factory. `abi_exports` with `CAR_CORE_DLL` on
 the advanced release DLL: 3 passed.
 
-**4. The entry test (`85bfd58f4`).** Cause: `EntryRunTests` still took `rust/target/release/codex-auto-resume.exe`,
+**4. The entry test (`85bfd58f4`).** Cause: `EntryRunTests` still took `src/rust/target/release/codex-auto-resume.exe`,
 which 858f8d875 made the real core, while the proof's own `entry_from_archive` was moved to the stub; the real core
 answered the bootstraps' lines itself (car-legacy passes its code through; 1 reads "missing the core"). It now takes
 `PROOF_CORE`: Ran 2, OK. No real value changed: this PC's Run value is still the installed Python watcher's, and
@@ -4546,7 +4546,7 @@ neither the AUMID key nor a link handler of ours exists.
 * The `demo` event (`App._demo`, `show_demo` over the inbox) is not wired.
 
 **rustflags (`3538dacf2`).** check_rebuild found the scratch checkout's path in the advanced `car_core.dll` once it
-exported the six (car-host and car-policy are path dependencies outside advanced/rust). Both `tools/rustflags.sh`
+exported the six (car-host and car-policy are path dependencies outside src/advanced/rust). Both `tools/rustflags.sh`
 (identical) now remap the repository, found by its car-host crate, to `/repo` first; the workspace's own remap still
 wins for its files, so the standard binaries are unchanged.
 
@@ -4555,9 +4555,9 @@ wins for its files, so the standard binaries are unchanged.
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check rc=0
-## advanced/rust   fmt rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0 (at 3538dacf2), every binary the same; profile-path scan none
+## src/advanced/rust   fmt rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0 (at 3538dacf2), every binary the same; profile-path scan none
 python -X utf8 tests/rustdiff/rediff_host.py --reference v0.6.26     rc=0: diffs_watcher, diffs_bridge_acting (112 golden
                                                      cases, 270 streams), diffs_engine, diffs_surface_notifier equal
 test_rust_release, standard and advanced lanes (detached)    Ran 25, OK (skipped=1) each
@@ -4608,9 +4608,9 @@ run.py --build --reference v0.6.26 --reference-python bundled -k diffs_host_chec
                          cases through car-watcher; detection-check over 24 worlds, rescan over 10, equal to the tag
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after the demo log's needless
                    borrow); test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-## advanced/rust   fmt rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0 (at 53879617f), every binary the same; profile-path scan none
+## src/advanced/rust   fmt rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0 (at 53879617f), every binary the same; profile-path scan none
 Mutations, each alone, each failed its test: `brought` with `||` for `&&` (CheckupDiff: the golden home, paused, ...);
   an unknown home key judged by the default home's engine (RescanDiff: a record of a home Settings do not know);
   `history_not_yet` true for a SourceError (CheckupDiff: the history gone, damaged); every home `current`
@@ -4626,7 +4626,7 @@ Mutations, each alone, each failed its test: `brought` with `||` for `&&` (Check
   check's and judge's followed files; not rerun whole here (its other four diffs were last run by the third part).
 ## P6 seat S6.4: the Python UI tests on the C# host (branch `car-v0627-s64`, 2026-11-27)
 
-Writes only `tests/` and this section (Q5 (a)). Nothing in `gui/`, `src/`, `build/` or `rust/` changed; no window was shown, nothing was
+Writes only `tests/` and this section (Q5 (a)). Nothing in `src/gui/`, `src/`, `build/` or `src/rust/` changed; no window was shown, nothing was
 captured or drawn on a screen, nothing was pushed. Base `8753199c7` (S6.3 complete).
 
 ### What is done
@@ -4636,7 +4636,7 @@ captured or drawn on a screen, nothing was pushed. Base `8753199c7` (S6.3 comple
 | **The ledger**: the 84 test files that import the Python UI (`codex_auto_resume.ui`, `notice_window`, `tray_place`; found by AST, as P6-DESIGN 3.4 counts), one row each: kind (pure 16, drawn 28, window 29, scan 11), its classes by kind, how many of its 1,976 tests touch the UI (985; the rest are `unaffected`), status, and for a row not on the host `why` and `needs` | `tests/rustdiff/surface_ledger.json` | held by `tests/test_surface_ledger.py` (the row set equals the AST set both ways; every class, test and twin a row names is there; the pending count is held to a ceiling that only ever goes down: 66) |
 | **Pure, through the shim**: `CODEX_AR_CORE=rust` puts car-surface behind the popup's words (`say`, `one_line`, `kept`, `locale_of`) and view model (`activity`, `light_for`, `icon_attention`, `watcher_known_running`, `snapshot_activity`, `urgency`, `is_waiting`, `_blocked`, `task_item`, `row_menu`, `view_model`, `busy_key`, `select_action`), car-words behind `ui/words.py` (`countdown`, `age`, `clock_time`, `window_name`, `share`, `left`, `usage_windows`, `usage_line`: the `say` it is handed is matched to the catalog it speaks) and car-surface's `snapshot_from` over the store the test hands in; the icon's words (`tooltip_parts`, `tooltip`, `tooltip_joined`, `meter_line`), its menu (`menu_items`) and its state (`icon_state`) are answered by the host's own C# (TrayWords, TrayMenu, TrayMotion) in a probe process | `tests/rustdiff/surfaceproxy.py`, `tests/rustdiff/shim.py` (the names), `tests/rustdiff/surfacehost.py` and `tests/rustdiff/HostProbe.cs` (the test-owned C# entry, compiled with `[contract]`, `[surface]`, `[generated]`; never shown, never loads the DLL) | **102 tests run on it and pass**, and pass on the Python product unchanged |
 | **Window behaviour, through the host's probe**: `IconPlacement` (where Windows keeps the icon: the registry, the clock, every read counted) and `OverflowOpen` (is the flyout open) in the host's own code, each test its Python original's body | `tests/test_host_tray_place.py` (16 tests) | twins of `test_tray_icon_motion.PlacementTests` and `test_tray_overflow_open.OverflowOpenTests` |
-| **Source scans, re-pointed to `gui/host.sources`**: the popup's and the tip card's shape rules (`HostListTests`, `AskWindowsNothingTests`, `OneDefinitionTests`, `TipCardTests`), the menu's fallbacks (`MenuFallbackTests`), what the surfaces may send, drive and use (`ReachTests`) | `tests/test_host_shape.py` (14 tests) | twins of `test_popup_shape`, `test_tray_tip_shape`, `test_tray_menu_fallbacks` and `test_tray_popup.SafetyTests`; `no_twin` names the tests whose subject is Python's own packaging (re-exports, import order) |
+| **Source scans, re-pointed to `src/gui/host.sources`**: the popup's and the tip card's shape rules (`HostListTests`, `AskWindowsNothingTests`, `OneDefinitionTests`, `TipCardTests`), the menu's fallbacks (`MenuFallbackTests`), what the surfaces may send, drive and use (`ReachTests`) | `tests/test_host_shape.py` (14 tests) | twins of `test_popup_shape`, `test_tray_tip_shape`, `test_tray_menu_fallbacks` and `test_tray_popup.SafetyTests`; `no_twin` names the tests whose subject is Python's own packaging (re-exports, import order) |
 | S6.3's own comparison tests | `test_surface_parity` (21), `test_surface_windows` (8), `test_surface_render_retarget` (4) | rows with status `host`; run one at a time through `gui_lock.sh`: OK |
 | The re-diff for the final | `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26` | lists the UI files and ledgered tests that changed, the test files that import the UI at the tag and have no row, then runs every ledger test the shim runs, and the ledger and the twins, with the tag's package first on the path |
 
@@ -4700,14 +4700,14 @@ PYTHONPATH="src;tests" python -m unittest <the same>                            
 test_surface_ledger test_host_shape test_host_tray_place                                          Ran 37, OK
 test_surface_parity, test_surface_windows, test_surface_render_retarget (gui_lock.sh, one each)  OK 21 + 8 + 4
 ```
-No Rust, advanced or `gui/` file changed, so the Rust gates (fmt, clippy, test, deny, `check_rebuild.sh`) are unchanged from S6.3's; `python -X utf8
-rust/tools/check_groundwork.py`: OK. Every run set `CODEX_AUTO_RESUME_CODEX_EXE` to a path that does not exist (the main session's notice of
+No Rust, advanced or `src/gui/` file changed, so the Rust gates (fmt, clippy, test, deny, `check_rebuild.sh`) are unchanged from S6.3's; `python -X utf8
+src/rust/tools/check_groundwork.py`: OK. Every run set `CODEX_AUTO_RESUME_CODEX_EXE` to a path that does not exist (the main session's notice of
 2026-11-27), and the proxy's harness and the host probe set it themselves, so no test of this seat can start this PC's codex.exe.
 
 ### S6.4b (continuation, 2026-11-27): the pure group's ask-back, and what is still pending
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/` or `rust/` crates changed; no window shown, nothing captured,
-nothing pushed. Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path. This worktree had no `rust/target`, so the runs used
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/` or `src/rust/` crates changed; no window shown, nothing captured,
+nothing pushed. Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path. This worktree had no `src/rust/target`, so the runs used
 `CODEX_AR_HARNESS_EXE` = a copy of the `car-harness.exe` built in `car-v0627-finalport` (its car-surface crate is byte-identical to this
 tree's; car-words differs only in `bidi_tables.rs`, which no UI test reads).
 
@@ -4736,7 +4736,7 @@ model, `busy` returned as strings, a raised control error answered as a value: *
   stop), `test_plug_points.MovedTests` (the store's plug calls), `test_surface_properties.JournalIsWriteOnlyTests`, most of `test_screenshots`
   (the pictures' manifest and run tool), `test_tray_shape` (the Python tray package's own file order). Those are Python-source scans of the Python product; they
   stay on it, and the rows need the per-test count re-made (the ledger's `ui_tests` is by class) before they can be `host` with `no_twin` reasons. Those that read
-  `gui/*.cs` (`test_gui_v0623_*`, `test_focus_rings`, `test_tray_reuses_window.WindowSideTests`) need a twin in `tests/test_host_shape.py`'s way.
+  `src/gui/*.cs` (`test_gui_v0623_*`, `test_focus_rings`, `test_tray_reuses_window.WindowSideTests`) need a twin in `tests/test_host_shape.py`'s way.
 * **Window** (271) and **drawn** (447): not started. The route is unchanged from S6.4's notes (a `case` per window class in `HostProbe.cs`; the plan dump rebuilt
   as the reference's plan objects). `test_card_shadow_under_body`, for one, compares the Python card's GDI+ layers pixel by pixel: its C# twin needs
   `CardWindow`'s layers dumped by a new probe call.
@@ -4753,9 +4753,9 @@ model, `busy` returned as strings, a raised control error answered as a value: *
 
 ### S6.4c (continuation, 2026-11-27): the scan group re-counted, and the first window rows on the probe
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/` or `rust/` changed; no window shown, nothing captured, nothing
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/` or `src/rust/` changed; no window shown, nothing captured, nothing
 pushed. Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`; the shim runs used
-`CODEX_AR_HARNESS_EXE` = S6.4b's copy of the finalport `car-harness.exe` (this worktree has no `rust/target`).
+`CODEX_AR_HARNESS_EXE` = S6.4b's copy of the finalport `car-harness.exe` (this worktree has no `src/rust/target`).
 
 | What | Where | State |
 |---|---|---|
@@ -4812,8 +4812,8 @@ CODEX_AR_CORE=rust: test_tray_tip_whole test_edition_label.TooltipTests test_app
 python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26 (gui_lock.sh, detached)
   129 ledger tests on the shim pass, the ledger and every twin home pass; no row: test_status_newest_usage.py   exit 0
 ```
-No Rust, advanced or `gui/` file changed, so the Rust gates (fmt, clippy, test, deny, `check_rebuild.sh`) are S6.3's and Integration 11's;
-`python -X utf8 rust/tools/check_groundwork.py`: OK.
+No Rust, advanced or `src/gui/` file changed, so the Rust gates (fmt, clippy, test, deny, `check_rebuild.sh`) are S6.3's and Integration 11's;
+`python -X utf8 src/rust/tools/check_groundwork.py`: OK.
 
 ### S6.4c, second part (the coordinator's go-on, 2026-11-27): where it stopped
 
@@ -4825,14 +4825,14 @@ Ledger: **host 29, pending 54** (ceiling 54), python-only 1. `test_status_newest
 Left, in the coordinator's order (every count is UI tests not yet held):
 1. **Window, 244 tests, 22 rows** - the `test_host_icon_tick.py` pattern. Found while reading them:
    * `test_surface_properties.TrayMenuTests` (9): the Python `_act(MENU_*)` calls the icon's callbacks; the host's `TrayMenu.Act` (private,
-     gui/TrayMenu.cs) posts `HostActions.Toggle/OpenDashboard/Stop` through `IHostActions` instead. A probe `icon_act` (a TrayIcon with a
+     src/gui/TrayMenu.cs) posts `HostActions.Toggle/OpenDashboard/Stop` through `IHostActions` instead. A probe `icon_act` (a TrayIcon with a
      recording IHostActions, Act by reflection) and a twin that maps each posted action to the callback the test wired (OpenDashboard page
      None = on_open, page "pending" = on_pending, Toggle(paused) = on_toggle, Stop = on_stop); `test_the_window_is_only_ever_opened_on_a_page_it_has`
      is the opener's (step 2).
    * `test_failure_seen.IconTests` (6): `test_a_failure_turns_the_icon_red_and_says_so_when_hovered` is already routed by the shim (icon_state,
      tooltip: add it to host_tests), `test_every_language_says_it` is l10n only (unaffected); the other four drive the Python icon's control
      layer, which on the port is the core's (`failure_unseen` rides the snapshot, `TrayIcon.FailureUnseen`; the seen mark is a posted action,
-     gui/TrayIcon.cs near `Actions == null || !...failures`): a probe over those two and a twin per test.
+     src/gui/TrayIcon.cs near `Actions == null || !...failures`): a probe over those two and a twin per test.
    * the rest as listed in "What is left" above, largest first: `test_tray_menu_drawn` 36, `test_popup_row_menu_drawn` 27, `test_tray_tipcard` 22,
      `test_popup_access` 21, `test_tray_tip_messages` 17, `test_popup_card_still` 14, `test_gui_v0623_surfaces` 12, `test_popup_card_window` 11,
      `test_popup_opening_motion` 11, `test_tray_open_popup` 11, `test_popup_motion_held` 10, `test_menu_opening_motion` 6, `test_card_focus` 5,
@@ -4844,9 +4844,9 @@ Left, in the coordinator's order (every count is UI tests not yet held):
 4. `test_screenshots` (34): pending, "moves with the pictures (main session's pass)" - done.
 ### S6.4d (2026-11-27): the window rows - the icon's commands, its failure, its menu
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/` or `rust/` changed; no window shown, nothing captured,
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/` or `src/rust/` changed; no window shown, nothing captured,
 nothing pushed. Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`; the shim runs used
-`CODEX_AR_HARNESS_EXE` = a copy of `car-v0627-rust`'s `rust/target/release/car-harness.exe` (this worktree has no `rust/target`).
+`CODEX_AR_HARNESS_EXE` = a copy of `car-v0627-rust`'s `src/rust/target/release/car-harness.exe` (this worktree has no `src/rust/target`).
 
 | What | Where | State |
 |---|---|---|
@@ -4861,7 +4861,7 @@ for the integration to set), python-only 1. Partly moved, still pending: `test_s
 opener's page refusal is S6.4e's), `test_tray_menu_drawn` (20 twins + 1 routed of 37; LiveWindowTests 3 left, and PlacementTests 6,
 RightToLeftTests 1, LookTests 6 marked as the drawing's, S6.4f's). `summary.by_status` re-counted (it still said host 20 / pending 63).
 
-**Mutation checks** (each alone through `gui_lock.sh`, restored byte for byte; `scratchpad/car-v0627-s64d-mutate.py`): on gui/ - Act's toggle
+**Mutation checks** (each alone through `gui_lock.sh`, restored byte for byte; `scratchpad/car-v0627-s64d-mutate.py`): on src/gui/ - Act's toggle
 told `!paused`, Stop posting open_dashboard, Post's catch not logging, FailureSeen without Refresh (2 fail), Unseen's failing read red, Refresh
 telling the shell every second, Unseen with no control layer still asking, NativeMenu's grayed flag inverted, a broken drawn menu tried again,
 the menu drawn with no window, the drawn choice told `!paused`, Pending always offered in the drawn menu, DropMenu not destroying,
@@ -4939,11 +4939,11 @@ test_surface_ledger test_failure_seen test_surface_properties (the Python origin
 CODEX_AR_CORE=rust: test_failure_seen.IconTests.test_a_failure_turns_the_icon_red_and_says_so_when_hovered   Ran 1, OK (rustdiff_surfaceproxy)
 python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26 (gui_lock.sh, detached)   130 ledger tests on the shim and the ledger + every twin home (85) pass against the tag; no row: test_status_newest_usage.py   exit 0
 ```
-No Rust, advanced or `gui/` file changed, so the Rust gates (fmt, clippy, test, deny, `check_rebuild.sh`) are S6.3's and Integration 11's;
-`python -X utf8 rust/tools/check_groundwork.py`: OK.
+No Rust, advanced or `src/gui/` file changed, so the Rust gates (fmt, clippy, test, deny, `check_rebuild.sh`) are S6.3's and Integration 11's;
+`python -X utf8 src/rust/tools/check_groundwork.py`: OK.
 ### S6.4d2 (continuation, 2026-11-28): the popup's row menu and focus, the tip card's screen reader and backstop
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/` or `rust/` changed; no window shown (every probe
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/` or `src/rust/` changed; no window shown (every probe
 window here is a message-only window of the probe's own, `CreateWindowExW("STATIC", ..., HWND_MESSAGE)`, destroyed after the
 run), nothing captured, nothing pushed. Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`.
 
@@ -4954,12 +4954,12 @@ run), nothing captured, nothing pushed. Every run kept `CODEX_AUTO_RESUME_CODEX_
 | **`tip_steps`**, **`tip_access`**: a TipCard over a message-only window (OnScreen false, AskReduced from the step's `moves`, Pointer and Monotonic the test's patched tip_pointer and time.monotonic at that step), steps visible/fade/plan/screen/origin/hide/message, Visible and Fade after each; the TipSource SurfaceAccess.Attach(TipCard) answers with, in an AccessObject, asked through its own table at slots 10/13/14/8 (the table's entries are its own managed delegates, called with DynamicInvoke) | `tests/rustdiff/HostProbe.cs` | - |
 | **`HostPopup`**: the reference Popup as test_popup_row_menu_drawn drives it. The core's popup is the test's model (`model.view(now)` at the test's last `now`, `model.menu_for` per task: the same two calls car-watcher's surface field makes); each assignment and call is a step of one history replayed from the start per question; posts go to the test's `_run` as the reference's tuple (`popup {call, args}` -> (kind, *args); `open_dashboard` -> ("dashboard",) / ("dashboard_row", ...)); each opening asked back of the test's object (what make_menu made, as often as the host made one, or the `_row_menu` it set) with the host's entries, point, owner (-> the test's `hwnd`) and click-away (-> this object's `hide`); a hide the host made while handling a message goes to the test's replaced `hide`, with the closes that hide made dropped (the reference's replaced hide made none). Where the host reaches Windows' menu the twin fails | `tests/rustdiff/hostpopup.py` | - |
 | **`HostTip`**: the reference TipCard as CardStateTests drives it, every assignment and call a step replayed per question | `tests/rustdiff/hosttip.py` | - |
-| Twins | `tests/test_host_row_menu.py` (+7: ParityOnHostTests 3, FallbackOnHostTests 1 - the host icon's popup is made with `MakeMenu = () => Accessible(new MenuWindow(Log))`, a scan of gui/TrayIcon.cs -, PopupFocusOnHostTests 1, WindowsOnHostTests 2; 26 in the module), `tests/test_host_tipcard.py` (3: AccessibleOnHostTests 1, CardStateOnHostTests 2; on test_surface_ledger's HOST_SIDE: it reads the reference's MSAA constants) | OK through `gui_lock.sh`, one module at a time |
+| Twins | `tests/test_host_row_menu.py` (+7: ParityOnHostTests 3, FallbackOnHostTests 1 - the host icon's popup is made with `MakeMenu = () => Accessible(new MenuWindow(Log))`, a scan of src/gui/TrayIcon.cs -, PopupFocusOnHostTests 1, WindowsOnHostTests 2; 26 in the module), `tests/test_host_tipcard.py` (3: AccessibleOnHostTests 1, CardStateOnHostTests 2; on test_surface_ledger's HOST_SIDE: it reads the reference's MSAA constants) | OK through `gui_lock.sh`, one module at a time |
 
 Ledger: `test_popup_row_menu_drawn` 17 of 27 twinned; `test_tray_tipcard` 14 of 33 held (11 routed, 3 twins); both still pending.
 Host 30, pending 53, ceiling left at 54. `summary.on_host` (195) was not recounted by this seat.
 
-**Waiting for gui/ (the C# seat's; written in the rows' why/needs):**
+**Waiting for src/gui/ (the C# seat's; written in the rows' why/needs):**
 * `PopupWindow.ContextMenu` makes Windows' own row menu with `SurfaceNative.CreatePopupMenu/AppendMenuW/TrackPopupMenu/DestroyMenu`
   directly, not through SurfaceScreen (TrayMenu.NativeMenu records them while probed). Until it does, ParityTests'
   `test_a_choice_in_the_drawn_menu_runs_the_action_windows_menu_runs` and FallbackTests' three cannot run unrecorded; then
@@ -4968,14 +4968,14 @@ Host 30, pending 53, ceiling left at 54. `summary.on_host` (195) was not recount
   backstop's hide count the card's ShowWindow(SW_HIDE); once recorded, tip_steps reports them and HostTip hands them on.
 * The mirrored plan and PlacementTests 5 (row menu), PlanTests 9, DrawTests 5, PlaceTests 3 (tip card) are the drawing's (S6.4f).
 
-**Mutation checks** (21, each alone through `gui_lock.sh`, restored byte for byte; `scratchpad/car-v0627-s64d-mut6.json`): on gui/ -
+**Mutation checks** (21, each alone through `gui_lock.sh`, restored byte for byte; `scratchpad/car-v0627-s64d-mut6.json`): on src/gui/ -
 ContextMenu's point swapped, no click-away handed over, the keyboard's point at the row's bottom, Numbered from zero, WM_ACTIVATE
 hiding with its own menu in front, Hide not closing the row menu, Dispose not destroying it, the icon's popup made with no drawn
 menu, MenuWindow's class renamed, no submenu arrow drawn, TipAway always away, the icon's margin not scaled in, a suspend kept,
 Hide leaving it visible, TipSource's role, its fixed state, its name, a child, the tooltip role's number; on the twin's side - a
 replaced hide's closes delivered too: 20 fail their test. **Survivor**: hosttip not handing the clock on - equivalent for the two
 CardState twins (the pointer never leaves in the one, the other is the power message); the clock decides only the backstop's
-hide, which waits for gui/'s ShowWindow seam.
+hide, which waits for src/gui/'s ShowWindow seam.
 
 ### What is left of the window rows after S6.4d2 (per row, the route)
 
@@ -5001,14 +5001,14 @@ privacy_scan.py on the new and changed files                       clean
 Re-diff (11-28, `gui_lock.sh`, detached), after taking S6.4e's 090b0b70b (the bundled runtime never imports tests/sitecustomize.py,
 so every earlier "ledger tests on the shim pass" of this script, S6.4d's two included, ran on the tag's Python and was hollow):
 `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26` with `CODEX_AR_HARNESS_EXE` = a copy of car-v0627-rust's
-release car-harness.exe (this worktree has no rust/target; without it the shim's first run had 1,309 FileNotFoundError failures) -
+release car-harness.exe (this worktree has no src/rust/target; without it the shim's first run had 1,309 FileNotFoundError failures) -
 the shim installed: 130 ledger tests + test_surface_askback (Ran 134, OK, no skip); the ledger and every twin home (Ran 114, OK);
 no row: test_status_newest_usage.py (not this seat's: it imports the UI from v0.6.26 on and has no ledger row yet); exit 0.
-No Rust, advanced or `gui/` file changed, so the Rust gates are S6.3's and the integration's.
+No Rust, advanced or `src/gui/` file changed, so the Rust gates are S6.3's and the integration's.
 
 ### S6.4d3 (continuation, 2026-11-28): the popup for a screen reader and at Windows' text size
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/` or `rust/` changed; no window shown (every probe window
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/` or `src/rust/` changed; no window shown (every probe window
 here is message-only), nothing captured, nothing pushed. Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and
 `CAR_NO_REAL_ENGINE=1`.
 
@@ -5042,11 +5042,11 @@ too, the announcement made without the keyboard's place: 21 fail their test. Inv
 
 Ledger: `test_tray_tip_messages` 14 of 17 twinned, still pending: `ShowTests.test_the_first_rest_makes_the_card_with_what_the_tooltip_says`
 (what the card is made with is not seen: ShowTip makes `new TipCard(TipContent, PopupHeld, Log, Days)` itself and MakeTip replaces the making
-whole - a gui/ MakeTip that takes those three would), LiveCardTests 2 (the real card shown off the screen: TipCard's ShowWindow and timers are
+whole - a src/gui/ MakeTip that takes those three would), LiveCardTests 2 (the real card shown off the screen: TipCard's ShowWindow and timers are
 user32's directly). Host 30, pending 53, ceiling 54.
 
 **Mutation checks** (13, each alone through `gui_lock.sh`, restored; `scratchpad/car-v0627-s64d-mut9.json`, `-mut10.json`, `-mut11.json`): on
-gui/TrayIcon.cs - NIF_SHOWTIP inverted, the anchor read unsigned, the leave hiding at once, three silent visits, a resting pointer not counted,
+src/gui/TrayIcon.cs - NIF_SHOWTIP inverted, the anchor read unsigned, the leave hiding at once, three silent visits, a resting pointer not counted,
 shown over the popup, SetVersion not dropping the flag after, TipGone not telling the shell, the word keeping the fallback, the icon's end not
 destroying the card; on the twin's side - hides not handed on, the shell's version answer taken as yes: 12 fail their test. Invalid: a first
 "TipGone not telling the shell" written as `Hwnd = Hwnd` does not compile (`-warnaserror`), rewritten as the Notify removed.
@@ -5061,7 +5061,7 @@ S6.4e's opener), `test_popup_motion_held` 10, `test_menu_opening_motion` 6 (Menu
 `test_tray` 5 (PowerMenuTests: icon_steps with power_armed and MenuPowerOff; LiveIconTests), `test_tray_menu_no_glow` 5,
 `test_corners_by_design` 4 (S6.4f), `test_tray_tip_header_ink` 4, `test_motion_popup` 3, `test_notice_click` 3 and `test_notice_stay` 2 (CardStack's
 clicks and holds on windows of its own: CardMotion is S6.4f's replay, the stack a probe with message-only windows), `test_tray_menu_drawn.LiveWindowTests` 3,
-`test_surface_properties`' opener test (S6.4e), and the first rest and live card of `test_tray_tip_messages` (gui/ seams above).
+`test_surface_properties`' opener test (S6.4e), and the first rest and live card of `test_tray_tip_messages` (src/gui/ seams above).
 
 ### Checks (S6.4d3)
 
@@ -5075,11 +5075,11 @@ privacy_scan.py on the new and changed files                       clean
 Re-diff (11-28, `gui_lock.sh`, detached, `CODEX_AR_HARNESS_EXE` = the scratchpad copy of car-v0627-rust's release car-harness.exe):
 `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26` - the shim installed: 130 ledger tests + test_surface_askback
 (Ran 134, OK); the ledger and every twin home (Ran 148, OK: 114 before, + 20 + 14); no row: test_status_newest_usage.py; exit 0.
-No Rust, advanced or `gui/` file changed, so the Rust gates are S6.3's and the integration's; `check_groundwork.py`: OK.
+No Rust, advanced or `src/gui/` file changed, so the Rust gates are S6.3's and the integration's; `check_groundwork.py`: OK.
 
 ### S6.4d4 (continuation, 2026-11-28): the popup's shadow window and seventh press, the icon's popup item and power item
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/` or `rust/` changed; no window shown (no probe here makes
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/` or `src/rust/` changed; no window shown (no probe here makes
 a window at all: CardLayers is given none, the popup's Hwnd is none), nothing captured, nothing pushed. Every run kept
 `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`.
 
@@ -5090,7 +5090,7 @@ a window at all: CardLayers is given none, the popup's Hwnd is none), nothing ca
 | **`popup_press`**: a PopupWindow with no window (Update and SyncFrames reach nothing, every Windows call recorded besides) given reduced, contrast, visible, the painted plan's items and the strings; steps press (the private TitlePressed), set_aside (AsideFrom), aside_words (the private AsideWords with the step's clock as Monotonic); ops `layout` (the host renderer's items and targets) and `hit` (PopupPlace.HitTest) | `HostProbe.cs` | - |
 | `icon_steps` gains the `popup_failed` state (TrayIcon.PopupFailed) and a `power_armed` step (TrayMenu.Armed); `HostTray` hands `_popup_failed` on, gains `_power_armed`, and hands the disarm post to `disarm_power_action(actor="tray")` as the reference calls it | `HostProbe.cs`, `tests/rustdiff/hosticon.py` | the icon twins rerun: icon_act 13, icon_menu 20, tray_tip_messages 14 OK |
 | Twins: ShadowLayerOnHostTests 2 + RecipeOnHostTests 1 (the popup's float shadows the host's, held equal to the reference card's) | `tests/test_host_popup_card_still.py` (HOST_SIDE) | Ran 3, OK through `gui_lock.sh` |
-| PopupPressOnHostTests 6 (the hidden.py rule over PopupWindow's "seventh press" members, read from gui/host.sources' [surface] files) | `tests/test_host_popup_press.py` (HOST_SIDE) | Ran 6, OK |
+| PopupPressOnHostTests 6 (the hidden.py rule over PopupWindow's "seventh press" members, read from src/gui/host.sources' [surface] files) | `tests/test_host_popup_press.py` (HOST_SIDE) | Ran 6, OK |
 | ItemOnHostTests 3 + OfferedOnHostTests 2 (the reference's icon with no control layer is the host's with no IHostActions: on the host every callback is a post through it) | `tests/test_host_tray_open_popup.py` | Ran 5, OK |
 | PowerMenuOnHostTests 4 (the strings the core would send - its "surfaces"/"strings" events - stand in from the test's stored language) | `tests/test_host_tray_power.py` (HOST_SIDE) | Ran 4, OK |
 
@@ -5100,7 +5100,7 @@ S6.4e's opener), `test_tray` 9 of 10 (LiveIconTests 1: the live-window route). A
 left at 54; `summary.on_host` not recounted (the integration's).
 
 **Mutation checks** (29, each alone through `gui_lock.sh`, restored byte for byte; `scratchpad/car-v0627-s64d-mut12.json`, `-mut13.json`,
-`-mut13b.json`, `-mut14.json`): on gui/ - Shade not cutting the card out, FloatReach a pixel further, the layers' end keeping its images,
+`-mut13b.json`, `-mut14.json`): on src/gui/ - Shade not cutting the card out, FloatReach a pixel further, the layers' end keeping its images,
 the popup floating one shadow fewer, six presses starting it, a 0.8 s gap, reduced motion still sweeping, the sentence a second longer,
 a press right of the title counted, the seventh press logging, the title a target in the layout, a broken popup still offered, the popup's
 command 7, the letter staying on the item in hand, Windows' menu leaving the popup out, the power item before Pause, the power item
@@ -5125,7 +5125,7 @@ SurfaceScreen.Update recorded; the window-geometry half needs the maintainer's w
 `test_popup_motion_held` 10, `test_menu_opening_motion` 6 (MenuWindow's fade: `menu_messages` with its clock), `test_card_focus` 5,
 `test_notice_click` 3 and `test_notice_stay` 2 (CardStack on message-only windows), `test_tray_menu_drawn.LiveWindowTests` 3 and
 `test_tray.LiveIconTests` 1 (the live icon), `test_tray_open_popup.OpensTests` 6 and `test_surface_properties`' opener test (S6.4e),
-the first rest and live card of `test_tray_tip_messages` and the tip card's two hides (gui/ seams, S6.3e). Read as the drawing's, for
+the first rest and live card of `test_tray_tip_messages` and the tip card's two hides (src/gui/ seams, S6.3e). Read as the drawing's, for
 S6.4f: `test_tray_menu_no_glow` 5 (the menu's pixels round and inside its card, and a source rule of the renderer),
 `test_tray_tip_header_ink` 4 (where the tip card's light, pill and name stand: its plan), `test_motion_popup` 3 (the motion
 generator's plan), `test_corners_by_design` 4.
@@ -5144,11 +5144,11 @@ privacy_scan.py on the new and changed files                        clean
 Re-diff (11-28, `gui_lock.sh`, detached, `CODEX_AR_HARNESS_EXE` = the scratchpad copy of car-v0627-rust's release car-harness.exe):
 `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26` - the shim installed: 130 ledger tests + test_surface_askback
 (Ran 134, OK); the ledger and every twin home (Ran 166, OK: 148 before, + 3 + 6 + 5 + 4); no row: test_status_newest_usage.py; exit 0.
-No Rust, advanced or `gui/` file changed, so the Rust gates are S6.3's and the integration's; `check_groundwork.py`: OK.
+No Rust, advanced or `src/gui/` file changed, so the Rust gates are S6.3's and the integration's; `check_groundwork.py`: OK.
 
 ### S6.4d5 (continuation, 2026-11-28): the popup's own real windows, its opening and gates, the drawn menu's fade
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/` or `rust/` changed; nothing captured, nothing pushed.
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/` or `src/rust/` changed; nothing captured, nothing pushed.
 Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`. **Windows shown:** by the main
 session's answer to S6.4d4 (2026-11-28), the card window and opening twins make the host's PopupWindow with its own real windows
 (PopupWindow.Create: the card and its shadow, top-level layered windows) exactly as the Python originals make theirs - shown at
@@ -5164,7 +5164,7 @@ probe mode with no window or the reference test's number.
 | **`menu_fade`**: a replay over a MenuWindow whose window is the number 900 in probe mode, its clock the test's ms, its picture drawn once and marked so a step that draws again is seen (appear, close quietly or not, the fade's WM_TIMER, visible) | `HostProbe.cs` | - |
 | Twins: CardWindowOnHostTests 11 | `tests/test_host_popup_card_window.py` | Ran 11, OK through `gui_lock.sh` |
 | WindowOnHostTests 6 (the kept-alive test in the host's terms: the procedure Windows calls is the popup's own delegate while its window exists, and the window goes with it) | `tests/test_host_popup_opening_motion.py` | Ran 6, OK |
-| WindowOnHostTests 1 (a SendMessageW from the test reaches the host's window for real, the look handed over first), GateOnHostTests 7 (the ask-still test also holds the host's own source rule: ReadLook's `Still = AskStill();`, the tick's `Still = AskStillNow();`), IconReadingOnHostTests 2 (plus gui/TrayIcon.cs's popup made with PopupHeld and PopupHeld's reading) | `tests/test_host_popup_motion_held.py` (HOST_SIDE) | Ran 10, OK |
+| WindowOnHostTests 1 (a SendMessageW from the test reaches the host's window for real, the look handed over first), GateOnHostTests 7 (the ask-still test also holds the host's own source rule: ReadLook's `Still = AskStill();`, the tick's `Still = AskStillNow();`), IconReadingOnHostTests 2 (plus src/gui/TrayIcon.cs's popup made with PopupHeld and PopupHeld's reading) | `tests/test_host_popup_motion_held.py` (HOST_SIDE) | Ran 10, OK |
 | FadeOnHostTests 4, ReducedFadeOnHostTests 4, ContrastFadeOnHostTests 4 | `tests/test_host_menu_opening_motion.py` | Ran 12, OK |
 | **`card_focus`**: CardStack.FocusLine, its private Plain, FocusSnapshot (this machine's front window, read only, as the original reads it), and a replay whose Focus answers the test's answers in order (asked back of the test one at a time; "raise" throws): after (FocusAfterNow), and with `create` a CardStack made by its own Create (its window message-only) in probe mode - card windows made, never shown - show and message. **`card_stack`**: the same stack with its actions posted to RecordingActions and its worker inline: show (the core's `notice` event: notice_card.view, title, stays, letters), message to a card's body window, tick, hold; per card: on the stack, the view's click and actions, size, targets, phase. **`card_motion`**: CardMotion's frame, gone, wait, pause, retire (an endless hold sent as "inf") | `HostProbe.cs` | - |
 | FocusLineOnHostTests 4, SecondLookOnHostTests 1 (the test module's `stack` and `win32` the host's) | `tests/test_host_card_focus.py` (HOST_SIDE) | Ran 5, OK |
@@ -5176,7 +5176,7 @@ as the UI tests they are: ui_tests 8, unaffected 0; WindowTests 1 left); `test_c
 **host** (3 of 3), `test_notice_stay` **host** (2 of 2). **Host 35, pending 48** (the ceiling stays 54 for the integration to set).
 
 **Mutation checks** (each alone through `gui_lock.sh`, restored byte for byte; `scratchpad/car-v0627-s64d-mut15.json` .. `-mut18.json`):
-on gui/ - the shadow window without WS_EX_TRANSPARENT, a light frame's dirty rows a row too far, the opening's first picture not
+on src/gui/ - the shadow window without WS_EX_TRANSPARENT, a light frame's dirty rows a row too far, the opening's first picture not
 see-through, Plain keeping WS_EX_LAYERED, the layers' end keeping the shadow window, the shadow a pixel right, the taskbar gap SPACING
 xs, Hide leaving the shadow shown, the opening's rise a pixel lower, the opening on the light's frames, Hide not ending the opening, a
 face taking twice its time, the tick not asking held again, the light breathing while held, the day scene moving while held, the light
@@ -5203,7 +5203,7 @@ off every screen and read by the test's own AccessibleObjectFromWindow across pr
 questions, not only peek, for COM's cross-apartment calls - a `menu_live` beside `popup_live` with a pumping idle loop) and
 `test_tray.LiveIconTests` 1 (the host's TrayIcon started for real - its window, NIM_ADD with the scratch .ico, its tooltip after an update
 read as LastTip, stopped and its thread ended; the main session allowed both live-icon routes under the card window's rule), `test_tray_open_popup.OpensTests` 6 and `test_surface_properties`' opener test
-(S6.4e), the first rest and live card of `test_tray_tip_messages` and the tip card's two hides (gui/ seams, S6.3e). The drawing's
+(S6.4e), the first rest and live card of `test_tray_tip_messages` and the tip card's two hides (src/gui/ seams, S6.3e). The drawing's
 (S6.4f): `test_popup_opening_motion` ArithmeticTests 3 + FaceDrawnTests 2, `test_tray_menu_no_glow` 5, `test_tray_tip_header_ink` 4,
 `test_motion_popup` 3, `test_corners_by_design` 4.
 
@@ -5223,11 +5223,11 @@ privacy_scan.py on the new and changed files                      clean
 Re-diff (11-28, `gui_lock.sh`, detached, `CODEX_AR_HARNESS_EXE` = the scratchpad copy of car-v0627-rust's release car-harness.exe):
 `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26` - the shim installed: 130 ledger tests + test_surface_askback
 (Ran 134, OK); the ledger and every twin home (Ran 215, OK: 166 before, + 11 + 6 + 10 + 12 + 5 + 5); no row: test_status_newest_usage.py;
-exit 0. No Rust, advanced or `gui/` file changed, so the Rust gates are S6.3's and the integration's; `check_groundwork.py`: OK.
+exit 0. No Rust, advanced or `src/gui/` file changed, so the Rust gates are S6.3's and the integration's; `check_groundwork.py`: OK.
 
 ### S6.4d6 (continuation, 2026-11-28): the drawn menu's real window, a screen reader across processes, the icon started for real
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/` or `rust/` changed; nothing captured, nothing pushed.
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/` or `src/rust/` changed; nothing captured, nothing pushed.
 Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`. **Shown:** by the main session's rule for
 these three (2026-11-28), each twin shows what its Python original shows, exactly as the original does: the host's real menu
 window, put at (-32000, -32000) by the test's own UpdateLayeredWindow and ShowWindow(SW_SHOWNOACTIVATE), never activated, destroyed
@@ -5263,7 +5263,7 @@ either.
 
 None of the window rows' live tests is left to this seat. Still pending and not this seat's: `test_tray_open_popup.OpensTests` 6 and
 `test_surface_properties`' opener test (S6.4e, the Dashboard opener); the first rest and live card of `test_tray_tip_messages` and the
-tip card's two hides (gui/ seams, S6.3e); the drawing's (S6.4f): `test_tray_menu_drawn` PlacementTests 6, RightToLeftTests 1,
+tip card's two hides (src/gui/ seams, S6.3e); the drawing's (S6.4f): `test_tray_menu_drawn` PlacementTests 6, RightToLeftTests 1,
 LookTests 6, `test_popup_opening_motion` ArithmeticTests 3 + FaceDrawnTests 2, `test_tray_menu_no_glow` 5, `test_tray_tip_header_ink` 4,
 `test_motion_popup` 3, `test_corners_by_design` 4.
 
@@ -5279,16 +5279,16 @@ privacy_scan.py on the new and changed files                      clean
 Re-diff (11-28, `gui_lock.sh`, detached, `CODEX_AR_HARNESS_EXE` = the scratchpad copy of car-v0627-rust's release car-harness.exe):
 `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26` - the shim installed: 130 ledger tests + test_surface_askback
 (Ran 134, OK); the ledger and every twin home (Ran 220, OK: 215 before, + 1 + 3 + 1); no row: test_status_newest_usage.py; exit 0.
-No Rust, advanced or `gui/` file changed, so the Rust gates are S6.3's and the integration's; `check_groundwork.py`: OK.
+No Rust, advanced or `src/gui/` file changed, so the Rust gates are S6.3's and the integration's; `check_groundwork.py`: OK.
 ### S6.4e (seat S6.4e, branch `car-v0627-s64e`, 2026-11-27): the Dashboard opener rows
 
-Writes only `rust/crates/car-harness` (the one writer of it in this wave), `tests/` and this section; no product crate, nothing in `gui/`,
+Writes only `src/rust/crates/car-harness` (the one writer of it in this wave), `tests/` and this section; no product crate, nothing in `src/gui/`,
 `src/` or `build/` changed; no window shown, nothing captured, nothing started, nothing pushed. Every run kept
-`CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`. This worktree built its own `rust/target` (release harness).
+`CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`. This worktree built its own `src/rust/target` (release harness).
 
 | What | Where | State |
 |---|---|---|
-| **The opener's own Rust over a scratch world**: `build.rs` copies car-watcher's `dashboard.rs` and car-platform's `handover.rs` into OUT_DIR with only their Windows names (`use windows::...`, `crate::kernel::process_image`) and their start (`car_platform::spawn::{Spawn, SystemStarter}`, `car_platform::handover::hand_over`) re-pointed at `opener.rs`'s `world`; each re-pointing is counted and the build fails when a product file's lines move. The harness links no `windows` crate, so a Windows call left in a copy cannot compile. The world lists the windows `EnumWindows` gives (visible, owner, process, class, the `WM_COPYDATA` answer), each process's image and whether the start fails, and records the images asked, `AllowSetForegroundWindow`, every message (window, message, wparam, mark, size, bytes, flags, timeout), the hand-over asked and the start (argv, cwd, flags, command line) | `rust/crates/car-harness/build.rs`, `src/opener.rs`; `surface.batch` cases `opener.dashboard`, `opener.chat`, `opener.row_argument`, `opener.request_text`, `opener.spelled`, `opener.windows_of`, `opener.consts` | built |
+| **The opener's own Rust over a scratch world**: `build.rs` copies car-watcher's `dashboard.rs` and car-platform's `handover.rs` into OUT_DIR with only their Windows names (`use windows::...`, `crate::kernel::process_image`) and their start (`car_platform::spawn::{Spawn, SystemStarter}`, `car_platform::handover::hand_over`) re-pointed at `opener.rs`'s `world`; each re-pointing is counted and the build fails when a product file's lines move. The harness links no `windows` crate, so a Windows call left in a copy cannot compile. The world lists the windows `EnumWindows` gives (visible, owner, process, class, the `WM_COPYDATA` answer), each process's image and whether the start fails, and records the images asked, `AllowSetForegroundWindow`, every message (window, message, wparam, mark, size, bytes, flags, timeout), the hand-over asked and the start (argv, cwd, flags, command line) | `src/rust/crates/car-harness/build.rs`, `src/opener.rs`; `surface.batch` cases `opener.dashboard`, `opener.chat`, `opener.row_argument`, `opener.request_text`, `opener.spelled`, `opener.windows_of`, `opener.consts` | built |
 | **The diff**: the same worlds through the tag's `dashboard.py`/`handover.py` (`handover._dll` answered from the world, `dashboard.subprocess` a recorder) | `tests/rustdiff/diffs_ui_opener.py` (`OpenerDiff`, `PiecesDiff`) | 486 `open_dashboard` + 40 `open_chat` cases (140 messages, 81 starts) and 106 pieces equal v0.6.26 on the bundled 3.14.10 |
 | Three product differences, each an expected failure of its own family (an unexpected success fails the run, so the marker goes when the product is fixed) | `OpenerDiff.test_a_start_that_fails` (dashboard.rs drops a failed start's error and answers true; the reference raises OSError), `test_an_image_written_with_forward_slashes` (handover.rs splits the image at `\` only), `test_a_row_python_unpacks` (the reference unpacks a three-character text or a dict as the row) | named in AUDIT-v0628.md; none reachable from the host (the host sends an array or nothing; Windows writes images with `\`), the first changes only a log line |
 | **The proxy** beside perform's: `open_dashboard`, `open_chat`, `PAGES`, `ROW_DIALOGS` of `ui/tray/dashboard.py` from `opener.*`; the hand-over asked back of the test's `win.handover.hand_over` in the reference's shape (`(exe, page)`, or `(exe, page, row)`; the exe a Path), the recorded start handed to the test's `subprocess.Popen(argv, cwd=, close_fds=True, creationflags=)`; an OSError from it dropped as dashboard.rs drops it | `tests/rustdiff/surfaceproxy.py` `_opener`, `shim.SURFACE` + `codex_auto_resume.ui.tray.dashboard` | held by `tests/test_surface_opener.py` (5 tests: 960 open_dashboard and 14 open_chat combinations against `__wrapped__` on recording stand-ins) |
@@ -5308,7 +5308,7 @@ copies (rebuilt each time): handover.rs reading any answer as TAKEN (OpenerDiff)
 asking an owned window (OpenerDiff and PiecesDiff), a re-pointed line moved (`build.rs` refuses to build). All restored; the restored build's diff
 is OK (3 expected failures).
 
-Checks (code at `9ae93bbf0`): rust/ fmt --check, clippy --locked --all-targets -D warnings, test --locked, deny: rc 0 each; advanced/rust the
+Checks (code at `9ae93bbf0`): src/rust/ fmt --check, clippy --locked --all-targets -D warnings, test --locked, deny: rc 0 each; src/advanced/rust the
 same four rc 0; `check_rebuild.sh` rc 0; `check_groundwork.py` OK after it learned `FN_TYPES` (opener.rs names the copied hand-over's
 `unsafe extern "system" fn(HWND, LPARAM) -> BOOL` callback type: a fn type, held to that file, as car-host's fn types are).
 
@@ -5331,9 +5331,9 @@ Seams and what later seats need:
 
 ### S6.4f (2026-11-27/28): the drawn rows on the plan proxy
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/`, `rust/` or HostProbe.cs/surfaceproxy.py changed; no window
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/`, `src/rust/` or HostProbe.cs/surfaceproxy.py changed; no window
 shown, nothing captured, nothing pushed. Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`; the shim
-runs used `CODEX_AR_HARNESS_EXE` = S6.4b's copy of the finalport `car-harness.exe` (no `rust/target` here; the plan proxy needs none).
+runs used `CODEX_AR_HARNESS_EXE` = S6.4b's copy of the finalport `car-harness.exe` (no `src/rust/target` here; the plan proxy needs none).
 
 | What | Where | State |
 |---|---|---|
@@ -5370,7 +5370,7 @@ two-theme images). 148 tests found, 145 kept in `host_tests` (three of `test_pic
 
 ### What is left (per row, the route), for the next seat
 
-* **Not routed, drawn** - each needs one more op in PlanProbe.cs (no gui/ change): the icon's raster frames (`build_icon_frames`,
+* **Not routed, drawn** - each needs one more op in PlanProbe.cs (no src/gui/ change): the icon's raster frames (`build_icon_frames`,
   `IconFrames`, the frame table and budget: TrayMotion/IconMark `Samples`/`Pixel`; `test_tray_icon_motion` FrameTests/BudgetTests,
   `test_gui_v065_taskbar` 23, `test_social_motion` 1, `test_motion_card_strip`, `test_motion_tray_story` 3); the fonts (`font_faces`,
   `font_candidates`, `message_face`: a `lacks` callable asked back and Windows' own face; `test_tray_popup.FontTests`, `test_typeface`,
@@ -5380,7 +5380,7 @@ two-theme images). 148 tests found, 145 kept in `host_tests` (three of `test_pic
   ThemeResolutionTests, `test_settings_unreadable`, `test_tray_cards.AppWiringTests`, ReduceMotionSettingTests); `notice_presence`'s policy
   (`test_notice_card.PolicyTests`, not a drawing: its row part may be re-kinded).
 * **Drawn by Python** (~60): tests that hand the host's plan to Python's `Renderer.draw`/`card_still`/`pixels` and read pixels. Route: the
-  render mode's serve (gui/SurfaceRenderServe.cs `open_renderer`, `layout`, `draw`, `pixels`, `card_still`) behind a proxy of `Renderer`
+  render mode's serve (src/gui/SurfaceRenderServe.cs `open_renderer`, `layout`, `draw`, `pixels`, `card_still`) behind a proxy of `Renderer`
   whose `draw` and `canvas.pixels()` are the host's; `test_tray_popup_depth.PixelTests`, `_designs.DesignRendererTests`, `_v064.DarkRendererTests`,
   `test_gui_v0623_days.PopupSceneTests` 12, `test_day_wide_cards`, `test_right_to_left` 4, `test_focus_rings`, `test_day_frame_cost`.
 * **Window parts of drawn rows** (WindowsTests, TimerTests, NextOpenTests, ...): the probe route (S6.4d's HostProbe.cs).
@@ -5395,13 +5395,13 @@ test_surface_ledger                                                             
 rediff_ui_tests.py --reference v0.6.26 (gui_lock.sh, detached): 274 ledger tests on the shim pass (129 before), the ledger and
   every twin home pass; no row: test_status_newest_usage.py (waits for Integration 12)                      exit 0
 ```
-No Rust, advanced or `gui/` file changed, so the Rust gates are Integration 11's; `python -X utf8 rust/tools/check_groundwork.py`: OK.
+No Rust, advanced or `src/gui/` file changed, so the Rust gates are Integration 11's; `python -X utf8 src/rust/tools/check_groundwork.py`: OK.
 The re-diff: `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26` (runs every row's host_tests on the shim, the plan
 proxy with them): 274 pass, exit 0.
 
 ### S6.4f2 (continuation, 2026-11-28): the host draws, and the icon's frames, the fonts and the theme's choices
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/`, `rust/`, HostProbe.cs or surfaceproxy.py changed; no
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/`, `src/rust/`, HostProbe.cs or surfaceproxy.py changed; no
 window shown, nothing captured, nothing pushed; every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`.
 
 **The re-diff was hollow before this seat** (S6.4e's finding): the bundled runtime never imports tests/sitecustomize.py, so
@@ -5417,7 +5417,7 @@ S6.4f and of this seat ran on the system Python with `PYTHONPATH=src;tests`, whi
 | **The icon's raster frames**: a test's `IconFrames(...)` and `build_icon_frames(...)` are the C#'s `IconFrames` (ground, compose, `heads` and `_mark` read from its private tables by reflection, `is` held where the C# answers from its store, ArgumentException -> ValueError, KeyNotFoundException -> KeyError; the budget is `TrayMotion.BuildBudgetMs` over the test's clock, as TrayIcon checks it) | `planproxy._HostIconFrames`, `icon_frames_*` | routed |
 | **The fonts**: `font_faces`, `font_candidates`, `message_face` are `SurfaceFonts.FontFaces`/`FontCandidates`/`UiFace`; a `lacks` the test hands in is **asked back** over the same pipe (`{"ask": "lacks"}` out, its answer or what it raised back; `Probe.ask(_callbacks=...)`) | `planproxy._fonts_faces`, `PlanProbe.AskBack` | routed |
 | **The theme's choices**: `theme_choice`, `effective_theme`, `appearance`, `design_choice` are `SurfaceTheme`'s. The adopted settings (`set_theme`, `theme_setting`, `set_reduce_motion`, `reduced_motion`, `adopt_settings`, ...) stay Python's: the product's own callers set that one state and a test reads it (the sweep showed a second, C# state reading 'system' where the watcher had adopted 'dark'); their ops are in PlanProbe.cs for a twin | `planproxy._theme_readers` | routed (choices) |
-| **`notice_card.corner_coverage` is the host's**: S6.4f's host gap was a name only - it is `CardCorner.Coverage` (gui/CardWindow.cs) | `planproxy._corners`, `corner_coverage` | routed |
+| **`notice_card.corner_coverage` is the host's**: S6.4f's host gap was a name only - it is `CardCorner.Coverage` (src/gui/CardWindow.cs) | `planproxy._corners`, `corner_coverage` | routed |
 | The tray story's two glide-frame tests: a **twin** on the host's `PopupMotion.GlideFrameMs` (PlanProbe `constant`); test_host_tray_story.py is in test_surface_ledger's HOST_SIDE | `tests/test_host_tray_story.py` | twins |
 | Registration: `shim.PLAN` gains `ui.popup.layers` (one line) | `tests/rustdiff/shim.py` | - |
 
@@ -5467,7 +5467,7 @@ test_surface_ledger + test_host_tray_story                                      
 rediff_ui_tests.py --reference v0.6.26 (shim really loaded, ids read from a file): 326 ledger tests + test_surface_askback,
   Ran 330 OK; the ledger and the host twins (test_host_tray_story among them), Ran 55 OK      exit 0
 ```
-No Rust, advanced or `gui/` file changed, so the Rust gates are Integration 11's; `python -X utf8 rust/tools/check_groundwork.py`: OK.
+No Rust, advanced or `src/gui/` file changed, so the Rust gates are Integration 11's; `python -X utf8 src/rust/tools/check_groundwork.py`: OK.
 The re-diff: `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`. Its shim run now reads the ids from the
 file `CAR_UI_REDIFF_IDS` names (`SHIM_UNITTEST_FROM_FILE`): at 326 ids one command line passed Windows' 32,767 characters
 (WinError 206). A harness note: the probe has one stand-in for Windows' UI font (`SurfaceFonts.Pinned`), so a test that
@@ -5475,7 +5475,7 @@ patches `message_face` to answer None (Windows could not be asked) gets the C# a
 
 ### S6.4f3 (continuation, 2026-11-28): the renderer's own state, plans of a test's own, the shadow window and the icon's card
 
-Writes only `tests/` and this section; nothing in `gui/`, `src/`, `build/`, `rust/`, HostProbe.cs or surfaceproxy.py changed (shim.py:
+Writes only `tests/` and this section; nothing in `src/gui/`, `src/`, `build/`, `src/rust/`, HostProbe.cs or surfaceproxy.py changed (shim.py:
 the PLAN registration line only); no window shown, nothing captured, nothing pushed; every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a
 missing path and `CAR_NO_REAL_ENGINE=1`. The eight tests S6.4f2 left failing on the shim (they had passed only while their renderer was
 Python's) are answered by the host where the C# can be asked, and named as host gaps where it cannot:
@@ -5513,18 +5513,18 @@ of their own (above); the other three are not the drawing and stay off the host:
 * `test_popup_card_still AloneTests` 2 and `test_gui_v0623_surfaces PopupSweepDrawnTests` 2: window rows (S6.4d's), not written here.
 
 **Host gaps for the C# seat (S6.3e; never edited here)**:
-* gui/SurfaceRenderer.cs `DrawText`: the DrawTextW flags (DT_RIGHT, DT_RTLREADING, ...) are worked out inline and handed straight to
+* src/gui/SurfaceRenderer.cs `DrawText`: the DrawTextW flags (DT_RIGHT, DT_RTLREADING, ...) are worked out inline and handed straight to
   P/Invoke, so nothing can read the (text, flags) a frame draws - `test_right_to_left PopupMirrorTests.test_every_line_is_aligned_right_
   and_read_right_to_left_but_a_name_in_its_own_direction` patches the Python's user32.DrawTextW. Needs e.g. an internal
   `TextFlags(PlanItem, SurfacePlan)` the loop calls, or a draw log a probe can switch on.
-* gui/SurfaceRenderer.cs `Scene`/`SceneShape` and gui/SurfaceGdip.cs `SurfacePainter`: no count of the pieces a frame fills nor of the
+* src/gui/SurfaceRenderer.cs `Scene`/`SceneShape` and src/gui/SurfaceGdip.cs `SurfacePainter`: no count of the pieces a frame fills nor of the
   brushes it makes - `test_day_frame_cost PopupFrameTests.test_a_frame_fills_no_speck_out_of_sight` (patches `Renderer._scene_shape`)
   and `test_a_frame_makes_each_colour_s_brush_once` (`_Painter._brush`). Needs a piece and brush counter (or a hook) a probe can read.
 
 **Item 4, `win/typeface.py`'s `language_face` and `lacks`**: not routed, on purpose. `test_language_faces` (host whole since S6.4f2)
 holds the host's `font_faces` to `typeface.language_face` as the expectation - routing it would hold the C# to itself; `test_typeface`
 hands `typeface.lacks` in as the `lacks` the C# asks back (its subject is `font_candidates`, routed). `language_face`'s C# counterpart
-is the window's (gui/SoftTheme.cs), S6.4d's.
+is the window's (src/gui/SoftTheme.cs), S6.4d's.
 
 **For S6.4d / the integration (window rows, not written by this seat)**: now passing on the shim through the routes above and failing a
 mutation rule - test_tray_tipcard DrawTests 3 (the meter drawn in the ground and the warning bar, plans of their own: dictplan; High Contrast: pixels, ink) and PlaceTests 2 (tipplace); test_popup_card_still ShadowLayerTests 2 (nothing of the shadow under the card: alpha; one image a shadow: layerimages, leak); test_day_wide_cards TipCardTests.test_the_card_takes_the_day_at_its_outer_side (pixels, ink; a window-kind class of a drawn row, left to the integration as S6.4f2 left window-kind classes). Routed and passing but failing no rule of scratchpad/s64f/mutatew.sh yet: test_tray_tipcard DrawTests.test_a_frame_of_the_light_redraws_only_its_band and test_plan_and_draw_take_at_most_30_ms_at_150_percent, test_day_wide_cards TipCardTests.test_none_in_high_contrast_or_classic. And `test_corners_by_design` (window row) fails on the shim since S6.4f2's host renderer: the test reads
@@ -5548,7 +5548,7 @@ test_surface_ledger + test_host_tray_story                                      
 rediff_ui_tests.py --reference v0.6.26 (shim really loaded, ids from a file): 352 ledger tests + test_surface_askback,
   Ran 356 OK; the ledger and the host twins (DrawnOnHostTests among them), Ran 57 OK                    exit 0
 ```
-No Rust, advanced or `gui/` file changed, so the Rust gates are Integration 11's; `python -X utf8 rust/tools/check_groundwork.py`: OK.
+No Rust, advanced or `src/gui/` file changed, so the Rust gates are Integration 11's; `python -X utf8 src/rust/tools/check_groundwork.py`: OK.
 The re-diff: `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`.
 
 ## Seat S7.4: the measurement harness, `measure.py` + `evidence.py` (branch `car-v0627-s74`, 2026-11-27)
@@ -5633,16 +5633,16 @@ then one commit per step.
 | Merge | Branch | What came in |
 |---|---|---|
 | `55714ad89` | car-v0627-finalport `d20bd1b4c` | FINAL-DELTA #1-#11, #15: HistoryNotYet, the package engines, get_status's newest usage reading |
-| `7b9a6b4cc` | car-v0627-s62a `ec40a5481` | the window starts codex-auto-resume.exe (gui/CoreExe.cs); the MCP and Stop hook launchers are Rust's |
-| `90b09dd63` | car-v0627-s63 `8753199c7` | every surface the host draws, in C# (gui/host.sources `[surface]`, `[generated]`) |
+| `7b9a6b4cc` | car-v0627-s62a `ec40a5481` | the window starts codex-auto-resume.exe (src/gui/CoreExe.cs); the MCP and Stop hook launchers are Rust's |
+| `90b09dd63` | car-v0627-s63 `8753199c7` | every surface the host draws, in C# (src/gui/host.sources `[surface]`, `[generated]`) |
 | `948ef9304` | car-v0627-s62b `c0800cee3` | the host shell, the engine join, the real-engine guard, cards, checkup/rescan, demo, `main_with`, car-core-proof.exe |
 | `7e8260c98` | car-v0627-s64 `7cd03bf02` | S6.4's ledger and the UI tests routed to the C# host (tests/ only) |
 | `79a1843b1` | car-v0627-s74 `d907afb8c` | S7.4 part 1: evidence and 22 measurement probes |
 
-Conflicts and how each was kept: `rust/GROUNDWORK.md` in every merge (sections appended in merge order; for s62b the
+Conflicts and how each was kept: `docs/rust/GROUNDWORK.md` in every merge (sections appended in merge order; for s62b the
 whole of this branch's file and then s62b's own sections, since diff3 had split them). `tests/guiscan.py`: s62a's
 launchers are gone, so `SEPARATE = HOST + SURFACE` with `HOST = [host] + [contract]` (s62b) and `SURFACE` (s63);
-`ScanError` is defined before `host_group`, which runs at import. `gui/host.sources`: `[host]` HostCore/HostMain/HostPump,
+`ScanError` is defined before `host_group`, which runs at import. `src/gui/host.sources`: `[host]` HostCore/HostMain/HostPump,
 `[contract]`, S6.3's `[surface]` and `[generated]`; `gui/HostStandIn.cs` and `[standin]` removed, so Main's
 `SurfaceRender.Run()`/`Probe(args)` are S6.3's. `build/make_gui.ps1` and `build/gui_stamp.py`: kinds `window` and `host`
 (no `launcher`: Rust's since S6.2a). `car-engine` seam: `WorkerSend` (Integration 10) and s62b's `impl Backend for Arc<T>`,
@@ -5662,8 +5662,8 @@ the popup's pure half through surfaceproxy (S6.4) and the advanced package throu
 * `3149b0ba1`: diffs_advcourier_state's served token is `example-token-0123456789` (same length and characters) for
   test_listing_scan.
 * `b7edb2d51`: the guards meet the merged host - test_host_shell (other host files import only Windows' own libraries,
-  `SYSTEM_DLLS`; gui/Brand.cs is the palette both lists share), test_repo_hygiene and test_privacy_bare_hosts read
-  gui/host.manifest as gui/app.manifest, test_window_core pins S6.3's deliberate consumer-field change (`0622dbeb3`),
+  `SYSTEM_DLLS`; src/gui/Brand.cs is the palette both lists share), test_repo_hygiene and test_privacy_bare_hosts read
+  src/gui/host.manifest as src/gui/app.manifest, test_window_core pins S6.3's deliberate consumer-field change (`0622dbeb3`),
   rediff_host_surface/rediff_ui_tests start the tag's tests through `refpython.command` with refguard's boot.
 * `39f981e49`: tests/data/rust_release_budget.json `standard_binaries_mib` 0.8 -> 8.3 (PLAN 6.6, P6's first full build:
   8.244 measured).
@@ -5679,16 +5679,16 @@ compiler emit `<PrivateImplementationDetails>{GUID}` - 12 string switches of 6 o
 SurfaceAccess, SurfaceRender `IntsOrNull`, SurfaceRenderer `PointsOf`/`SceneShape`, GdiTextCalc/TableTextCalc) and
 constant primitive array initializers (SurfaceBidi's 1,820-entry `Starts`, 7,280 bytes, and about ten of 3-6 constants:
 TrayPlace, SurfaceScreen, MenuWindow, PopupWindow `ContextMenu`, SurfaceAccess, SurfaceRender). The repository's way
-(gui/DashboardData.cs, gui/SoftEdit.cs, build/make_brand.py) is an if chain and arrays filled one by one; that rewrite is
+(src/gui/DashboardData.cs, src/gui/SoftEdit.cs, build/make_brand.py) is an if chain and arrays filled one by one; that rewrite is
 S6.3's code (one writer per design) and every GUI module must be rerun after it. The advanced run built (the window).
 
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`; reference v0.6.26 on the bundled 3.14.10; rustc 1.100.0)
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0
 make_gui.ps1 (scratch -Out)                          standard: window built (c7b4879a...), host REFUSED by normalize_pe
                                                      (above); advanced: window built
 run.py --build --reference v0.6.26 --reference-python bundled -v
@@ -5725,7 +5725,7 @@ what the reference lets out of `surfaces.answer` is a hook that failed (HookFail
 
 ### Ported (module -> crate)
 
-| Python (`advanced/src/codex_auto_resume_advanced/`) | car-adv |
+| Python (`src/advanced/src/codex_auto_resume_advanced/`) | car-adv |
 |---|---|
 | `surfaces.py` (999) | `surfaces.rs`: `answer`, `badge`, `status`, `meter_view`, `notice_view`, `update_view`, `account_view`, `autoswitch_view`, `diagnostics`, `feed_view`, `fleet_view`, `headless_stop`, `runs`, `rows` (with `_silent`, `_compacting`, `_listed`, `_kind` and its KIND_SECONDS cache), `bridge` (ARGUMENTS as `arguments(command)`), `report`, `measure`, `measure_verdict`, `tools()` (TOOLS), `mcp` |
 | `control/resets.py` (305) | `control/resets.rs`, with the helpers every card shares (`_refused`, `_stale`, `_on`, `_standing`, `switched_off`, `words_limit`, `occasion_problem`, `count_unproven`) and the state's call surface by Python name (`resets::call`, which checks `runtime.faults` first, so a test's `patch.object(runtime.state, ...)` reaches it through the proxy) |
@@ -5793,10 +5793,10 @@ what the reference lets out of `surfaces.answer` is a hook that failed (HookFail
 ### Gates (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `. tools/rustflags.sh` first; rustc 1.100.0)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 7e29aa966); test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 7e29aa966); test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
 ## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without advanced/; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same with and without src/advanced/; profile-path scan: none
 diffs_advsurface (debug advserve, after the clippy fixes)   Ran 1, OK (184 answers equal)
 privacy_scan.py on every file added                  clean
 ```
@@ -5840,7 +5840,7 @@ privacy_scan.py on every file added                  clean
   test_advanced_autoswitch_control (12 green files); test_advanced_power_tasks 23 of 24, test_advanced_analytics 17 of
   23, test_advanced_manual_switch 16 of 17, test_advanced_conversations 6 of 12 (the same with the card's forwarder off) -
   RUN_WAITS names what holds each.
-* **Gates** (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, rustflags): advanced/rust and rust fmt --check, clippy
+* **Gates** (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, rustflags): src/advanced/rust and rust fmt --check, clippy
   --all-targets -D warnings, test --no-fail-fast and cargo deny all rc=0 (advanced fmt after 28be6d482);
   check_groundwork OK (17 standard, 3 advanced crates); check_rebuild rc=0, every standard binary the same, no profile path;
   privacy_scan clean on every file the pass touched; diffs_advsurface 269 answers equal (release, `run.py --build`).
@@ -5971,14 +5971,14 @@ in this order; then one commit per step.
 | `50899420b` | car-v0627-proxy2 `ba268814a` | proxy completion 1 and 2: worlds.rs/worlds.py, refused.rs, NO_CODE, state::builds, proxyplug.rs, credits::make's world |
 | `db4fc8131` | origin/dev `7d17e69b0` | the v0.6.26 final (29115e6e6), its pin's tree (85f9095c0), the day-header probe fix: 49 commits, 131 files |
 
-Conflicts and how each was kept: `rust/GROUNDWORK.md` each time (S7.3a's branch carried its section twice with a
+Conflicts and how each was kept: `docs/rust/GROUNDWORK.md` each time (S7.3a's branch carried its section twice with a
 duplicate run of S7.3b..Integration 10 between: the section is here once, the newer "For later seats" with the S7.3a2
 part; proxy2's two sections appended). `tests/rustdiff/advproxy/ledger.py`: every GREEN and RUN_WAITS row of both, and
 proxy2's NO_CODE; `test_advanced_word_keys.py` left out of RUN_WAITS as proxy2 left it (its imports say what it waits
 for). car-harness `proxy.rs`: Integration 11's `Arc<Guarded>` around proxy2's `plug::named(request)`. car-adv
 `engine/usagestop.rs`: both branches added `as_any`; once. `tests/test_privacy_claims.py`: the shipped list has
-v0.6.26-beta.2 (dev) and v0.6.26 (this branch). Merged without a conflict and read: gui/DashboardMaintenance.cs and
-gui/InstallerFlow.cs (this branch's CoreExe repair and shortcut, dev's handover answers), scripts/bootstrap.ps1,
+v0.6.26-beta.2 (dev) and v0.6.26 (this branch). Merged without a conflict and read: src/gui/DashboardMaintenance.cs and
+src/gui/InstallerFlow.cs (this branch's CoreExe repair and shortcut, dev's handover answers), scripts/bootstrap.ps1,
 scripts/ko_branch.json, test_convergence, test_no_console_windows; the Korean documents as dev has them.
 
 **refused.rs after S7.3a**: S7.3a2 gave `start_with_codex` (car-platform's PowerShell running the WMI create) and
@@ -6015,9 +6015,9 @@ refused. `Empty` (refused.rs) learned finalport's `package_roots`.
 
 * `ad790925a` test_reproducible, `31637d660` test_tooling_round2, `110ecc936` test_edition_build: make_gui.ps1 builds and
   describes two executables since S6.2b (the window by edition; the watcher host, standard run only, from
-  gui/host.sources); the tests count both and name the host's. Both lanes and CODEX_AR_TREE=main: OK.
-* `2017a395d` test_consumer_fields: the host shell's receivers (gui/HostMain.cs `answer` = car_start's reply,
-  gui/HostPump.cs `found` = a car_next_event event) are car_core.dll's answers, placed in LOCAL; no gui/ file changed.
+  src/gui/host.sources); the tests count both and name the host's. Both lanes and CODEX_AR_TREE=main: OK.
+* `2017a395d` test_consumer_fields: the host shell's receivers (src/gui/HostMain.cs `answer` = car_start's reply,
+  src/gui/HostPump.cs `found` = a car_next_event event) are car_core.dll's answers, placed in LOCAL; no src/gui/ file changed.
   `a0ce3664b`: test_window_core's pin of that file moves to 2017a395d (tests/golden/bridge unchanged since 0622dbeb3).
 * Suspect 5 (test_advanced_python_retire InUseProbeTests, main-tree part 2, 1 of 7): not ours. Under an 8.3 TEMP
   (`...\5F5EF4~1\DE5767~1\SCRATC~1\CAA5B4~1`) it passed 3 of 3 in both trees, the test really ran (0.3 s, not skipped),
@@ -6039,7 +6039,7 @@ refused. `Empty` (refused.rs) learned finalport's `package_roots`.
   - with dev's changed test_convergence, test_edition_installer, test_no_console_windows, test_privacy_claims,
   test_usage_surfaces: standard lane Ran 170 OK, advanced lane Ran 170 OK; test_setup_handover +
   test_installer_chosen_python_line through gui_lock (nothing on the screen) both lanes OK; test_gui_v0624_day_header 15
-  OK; advanced/tests' three new files (meter_engine_elsewhere, meter_skip_wait, package_engine_kept) OK.
+  OK; src/advanced/tests' three new files (meter_engine_elsewhere, meter_skip_wait, package_engine_kept) OK.
 * Under CODEX_AR_CORE=rust (test_parts worker, the seven files): 80 test ids pass on both lanes, 0 differ. The shim
   forwards the entry points' `main` (controlcli, mcpserver, cli), `codex_auto_resume.engine` (engineproxy), the popup and
   tray models (surfaceproxy) and the advanced package. So on Rust: test_status_newest_usage's two UI tests (car-surface)
@@ -6056,9 +6056,9 @@ refused. `Empty` (refused.rs) learned finalport's `package_roots`.
 ```
 disk free before                                     79 GB
 ## rust            fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny: rc=0
-## advanced/rust   fmt --check, clippy, test --locked --no-fail-fast (advserve's refused tests 4 ok), cargo deny: rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+## src/advanced/rust   fmt --check, clippy, test --locked --no-fail-fast (advserve's refused tests 4 ok), cargo deny: rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
 run.py --build --reference v0.6.26 --reference-python bundled -v
                                                      Ran 469 in 9,008 s: 1 FAIL (AdvSurfaceDiff line 184, the tray's
                                                      open_codex - fixed in 4bc01bb42); then -k advsurface -k finalport:
@@ -6095,7 +6095,7 @@ control/codexstart.py and runs `test_start_for_codex` beside diffs_advsurface).
 ### For the next seats
 
 * **S6.3d**: the host's reproducibility (Integration 11's section) - test_reproducible.VersionResourceTests,
-  test_edition_window and the rust package job fail on it; nothing of gui/ changed here.
+  test_edition_window and the rust package job fail on it; nothing of src/gui/ changed here.
 * **The proxy seats**: an asked world (worlds.rs + worlds.py) for start_with_codex (its `Runner`, `available`) and
   open_codex_button (its `read`, `clock`) turns their two files' remaining tests (6 and 1) green without reaching this
   PC; the queue's five files and rows now reach core's engine proxy - trace what differs (P11 or the queue's world).
@@ -6117,13 +6117,13 @@ failed).
 
 | Commit | What |
 |---|---|
-| `3b54120c9` | Every constant array: `new int[4]` / `new int[3]` where the elements are zero (`SurfaceLayers.Nothing`, `MenuWindow.Work`, `TrayMotion`'s two), `" :  ".ToCharArray()` (TrayWords), and `SurfaceMath.Three(a, b, c)` / `Four(a, b, c, d)` (in `gui/PopupLayout.cs`, filled one element at a time) for the others: the timer lists of TipCard, PopupWindow (x2) and CardStack, the opening's `{255, 0, 1}`, MSAA's tables, the icon's rectangle in the render mode (x2). The 1,820-entry `Starts` of `gui/SurfaceBidi.cs`: the generator (`tests/surfacebidi.py`, regenerated on the bundled 3.14.10, `--check` exact) now writes the runs' first code points as a packed string (the distance from the one before, 5 bits to a base 64 character, the sixth bit set while more follow, 2,137 characters) and the C# `Unpack` builds the `int[]` once when `SurfaceBidi` is first used. `KindOf` and `FirstStrong` are the same lines. |
+| `3b54120c9` | Every constant array: `new int[4]` / `new int[3]` where the elements are zero (`SurfaceLayers.Nothing`, `MenuWindow.Work`, `TrayMotion`'s two), `" :  ".ToCharArray()` (TrayWords), and `SurfaceMath.Three(a, b, c)` / `Four(a, b, c, d)` (in `src/gui/PopupLayout.cs`, filled one element at a time) for the others: the timer lists of TipCard, PopupWindow (x2) and CardStack, the opening's `{255, 0, 1}`, MSAA's tables, the icon's rectangle in the render mode (x2). The 1,820-entry `Starts` of `src/gui/SurfaceBidi.cs`: the generator (`tests/surfacebidi.py`, regenerated on the bundled 3.14.10, `--check` exact) now writes the runs' first code points as a packed string (the distance from the one before, 5 bits to a base 64 character, the sixth bit set while more follow, 2,137 characters) and the C# `Unpack` builds the `int[]` once when `SurfaceBidi` is first used. `KindOf` and `FirstStrong` are the same lines. |
 | `815d30970` | Every string switch of six labels or more became an if chain by a mechanical rewrite (`==` on a string is the ordinal compare a switch does; a null falls through to the default as before; the chains that had `break` are `else if` chains): SurfaceFonts x2 (RoleBase, RoleWeight), SurfaceTheme x3 (SystemIndex, ContrastColour, Token), SurfaceDays (the motion kinds), SurfaceLight x2 (StatusFill, StatusSystem), PopupLayout.StateInk, TrayMotion x2 (ForLight, StatusFill), SurfaceRender x3 (the surface, the card-life verbs, the painter's calls), SurfaceRenderWindows, SurfaceRenderServe (the serve calls). A `string word = state as string;` is read once where the switch expression was not a name. |
 | `0c4eab0b5`, `4590ef199`, `e045d52b0` | The guards, the re-diff's build proof and the widened MSAA walk, below. |
 
 ### The guards
 
-* `tests/test_reproducible.py`: `HostSourceRuleTests` reads gui/host.sources' files (`guiscan.SEPARATE` plus its
+* `tests/test_reproducible.py`: `HostSourceRuleTests` reads src/gui/host.sources' files (`guiscan.SEPARATE` plus its
   `[generated]`) and fails on a string switch of six labels or more and on a constant primitive array of three elements
   or more (constants = the numbers and chars written out and the names of `const` primitives), and on the same array in
   the window's sources; its own test shows the two readers a switch/array to refuse and ones to let through (comments,
@@ -6169,10 +6169,10 @@ failed).
 
 ### Seams and what later seats need
 
-* Nothing in `rust/` or in the advanced workspace changed; no new dependency. No picture was made.
-* A source that adds a string switch of six labels or a constant array of three elements to gui/host.sources fails
+* Nothing in `src/rust/` or in the advanced workspace changed; no new dependency. No picture was made.
+* A source that adds a string switch of six labels or a constant array of three elements to src/gui/host.sources fails
   `HostSourceRuleTests` with the file and line; write an if chain, `new int[n]`, `SurfaceMath.Three`/`Four`, or build a
-  table once from a compact string as `gui/SurfaceBidi.cs` does. A generated source changes through its generator.
+  table once from a compact string as `src/gui/SurfaceBidi.cs` does. A generated source changes through its generator.
 * The window's sources are not touched; `HostSourceRuleTests` also holds them to the array rule.
 
 ## Seat S6.3e: the host's seams the UI tests wait for (branch `car-v0627-s63e`, from S6.3d `cec10a859`, 2026-11-28)
@@ -6239,7 +6239,7 @@ colour (mutation below).
 
 ### notice_card.corner_coverage (item 3): resolved by S6.4f2, nothing ported
 
-Its C# counterpart is `CardCorner.Coverage` (gui/CardWindow.cs; a naming miss in S6.4f's note), held by
+Its C# counterpart is `CardCorner.Coverage` (src/gui/CardWindow.cs; a naming miss in S6.4f's note), held by
 test_surface_parity's `cards/corners` (5 radii x 3 smoothings, by digest) and routed by the plan proxy on
 car-v0627-s64f. Not changed here. Found on the way, for whoever owns that row next (not fixed, the coordinator's
 word): at radii no card has, the C# differs from the reference - a radius at or below -1 (size `Ceiling` < 0) throws
@@ -6264,8 +6264,8 @@ whole-band SpeckFrame (no `within`) - the C# has `SurfaceDays.SpeckFrame(look, m
 whole band, so a twin can compare DrawScene's pixels with a frame drawn with `within` null (not a seam added here).
 
 **test_corners_by_design's two names:** the reference's `renderer._corner(item, scale)` is `SurfaceRenderer.Corner(PlanItem
-item, double scale)` (gui/SurfaceRenderer.cs: `corner` role -> the design's radius x scale rounded, else the item's
-`radius`); `canvas.smoothing` is `SurfaceCanvas.Smoothing` (double?, gui/SurfaceGdip.cs), set by the renderer from
+item, double scale)` (src/gui/SurfaceRenderer.cs: `corner` role -> the design's radius x scale rounded, else the item's
+`radius`); `canvas.smoothing` is `SurfaceCanvas.Smoothing` (double?, src/gui/SurfaceGdip.cs), set by the renderer from
 `SurfaceRenderer.Smoothing()` (`Brand.DesignSmoothing` of the design, Soft's in High Contrast) whenever the look is set
 (`_corners_follow_the_look`), and read by each `SurfacePainter` it makes. Both exist; nothing added.
 
@@ -6301,9 +6301,9 @@ host-compiling modules, both lanes, one at a time (gui_lock.sh)     17 x 2 OK af
   (the settings window under load; quiet.sh alone: Ran 26, OK)
 test_consumer_fields (window set, standard)                       FAIL on the base too: 4 HostMain.cs `answer` receivers
   unplaced (neither file changed here)
-the other ~180 window-set modules                                  not rerun: they read gui/window.sources only, and no
+the other ~180 window-set modules                                  not rerun: they read src/gui/window.sources only, and no
   window source changed (the window exe's digest is the base's)
-cargo fmt --check, clippy -D warnings, test, deny (rust/, advanced/rust/)   OK (241 and 29 tests); check_groundwork OK;
+cargo fmt --check, clippy -D warnings, test, deny (src/rust/, src/advanced/rust/)   OK (241 and 29 tests); check_groundwork OK;
   check_rebuild OK (same digests)
 privacy_scan.py on every added or changed file                     clean
 ```
@@ -6425,13 +6425,13 @@ Traced: every red was the send of a plug record meeting P11 (step 1); no world o
 before the builds)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 553a80bff's type);
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 553a80bff's type);
                    test --locked --no-fail-fast rc=0 (advserve's tests 5 ok: the_asked_start_and_button_reach_nothing_
                    of_this_pc new); cargo deny --locked check rc=0
-## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of src/rust/
                    changed)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 ledger.py --run (bundled 3.14.10, every GREEN file)  GREEN 51 of 51; none went red
 python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26
@@ -6514,12 +6514,12 @@ early_check, early_by_click, early_check_review, surfaces).
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free 64 GB)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check rc=0
-## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of src/rust/
                    changed)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 59 of 59; every GREEN file green
 ledger.py --run prompt_loose_ends                    NOT GREEN (2 of 4 equal; row written)
@@ -6645,7 +6645,7 @@ sides kept, each branch's own checks run before the next merge; then one commit 
 | `e1cef8fca` | g | #70 item 5: the adopted advanced registry through the install round trip |
 | `17886fa4b` | i | test_advanced_python_retire's in-use probe |
 
-Conflicts and how each was kept: `rust/GROUNDWORK.md` every time (every seat's section whole; the S6.4 chapter holds
+Conflicts and how each was kept: `docs/rust/GROUNDWORK.md` every time (every seat's section whole; the S6.4 chapter holds
 S6.4b..d6, S6.4e, S6.4f..f3 in order, then S7.4; S6.3d, S6.3e and S7.4b after Integration 12). The three build tests
 (test_reproducible, test_tooling_round2, test_edition_build) took S6.3e's comments and its extra host-list count.
 `tests/rustdiff/rediff_ui_tests.py`: S6.4e's SHIM_UNITTEST (asserts `rustdiff_shim`) and S6.4f2's ids from the file
@@ -6663,7 +6663,7 @@ and fail a mutation were added: test_tray_tipcard DrawTests 3 + PlaceTests 2, te
 test_day_wide_cards TipCardTests 1; the three rows' `why` say the new counts. The summary is recounted from the rows:
 **host 48, pending 36, python-only 1**, on_host 642, ui_tests 975. The pending ceiling is set once: **36**.
 
-**FN_TYPES** (S6.4e's allowance in check_groundwork.py): held to `rust/crates/car-harness/src/opener.rs` alone (a
+**FN_TYPES** (S6.4e's allowance in check_groundwork.py): held to `src/rust/crates/car-harness/src/opener.rs` alone (a
 test-only crate, never shipped) - kept, but narrowed: a line passes only when nothing extern is left once its unnamed
 `extern "system" fn(` types are taken out, so an extern block or declaration written beside one on the same line fails.
 
@@ -6696,7 +6696,7 @@ test-only crate, never shipped) - kept, but narrowed: a line passes only when no
   NotADirectoryError as Popen raises them. The harness world offers only that start (build.rs counts the new use line);
   diffs_ui_opener's 3 expected-failure markers are gone and its families grew edges; surfaceproxy raises the test's own
   OSError where the port does. Mutations 6 of 6 caught (scratchpad `car-v0627-rust-i13/mutate_d.py`).
-* **e** (`ac85d9d0d`): gui/CardWindow.cs `Size()` = `int(math.ceil())` + `range`: below zero no rows, NaN
+* **e** (`ac85d9d0d`): src/gui/CardWindow.cs `Size()` = `int(math.ceil())` + `range`: below zero no rows, NaN
   ArgumentException (ValueError), infinity OverflowException. Comparison A `cards/corner_edges` (12 radii x 3
   smoothings, digest or class; NaN/inf sent as repr's words). Failed before (`plan[6]`, -1.0), passes after; 3 of 3
   mutations caught (`mutate_e.py`).
@@ -6719,10 +6719,10 @@ test-only crate, never shipped) - kept, but narrowed: a line passes only when no
   both wip runs). Not a Rust-branch cause: the race is in the test (dev too); the branch's parts only move the timing.
   Now the copy gets the environment without PYTHON*, PYTHONHOME and -s, and the test asserts it still runs before and after
   the sweep. Old body + that assertion: FAIL (exit 1); new: 5 of 5 under an 8.3 TEMP, and `scripts/test_parts.py --lane
-  advanced --part 5/5` on 3.13.15 under the 8.3 TEMP: advanced/tests 531 OK; tests/ 1856 with 7 failures, none ours -
+  advanced --part 5/5` on 3.13.15 under the 8.3 TEMP: src/advanced/tests 531 OK; tests/ 1856 with 7 failures, none ours -
   test_motion_fidelity 6 (stale pictures) and test_cli DiscoveryTests 1 (this run's CODEX_AUTO_RESUME_CODEX_EXE pointing
   nowhere; without it Ran 2 OK).
-* `54987c2b7`: the no-inheritance proof moved to `rust/crates/car-platform/tests/inherit.rs` (a binary of its own): in the
+* `54987c2b7`: the no-inheritance proof moved to `src/rust/crates/car-platform/tests/inherit.rs` (a binary of its own): in the
   lib's parallel tests another test's std Command child inherited the proof's pipe end once (the final gates' one red).
 
 AUDIT-v0628.md: three lines appended ("Integration 13 opener", "CardCorner.Coverage", "MAUTO").
@@ -6733,9 +6733,9 @@ AUDIT-v0628.md: three lines appended ("Integration 13 opener", "CardCorner.Cover
 disk free before                                     72 GB
 ## rust            fmt --check, clippy --locked --all-targets -D warnings: rc=0; test --locked --no-fail-fast: 248 ok,
                    1 FAIL (the inherit proof's race, moved in 54987c2b7: car-platform 3 of 3 OK); cargo deny: ok
-## advanced/rust   fmt --check, clippy, test --locked --no-fail-fast, cargo deny: rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+## src/advanced/rust   fmt --check, clippy, test --locked --no-fail-fast, cargo deny: rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
 make_gui.ps1 standard x2, advanced x2 (fresh folders) byte-identical: host fb183a4e0778... (item e's CardWindow.cs),
                                                      window b01ffeb481e4..., advanced window 8fe63b74ae07...
 run.py --build --reference v0.6.26 --reference-python bundled -v
@@ -6755,7 +6755,7 @@ every `grep -l guiscan tests/test_*.py` module and every tests/test_host_*.py (1
   screen_witness: test_gui_pick_hidden, test_gui_v0623_motion and test_gui_v0624_setup_corner (advanced) put a window up
   running without the lock and take it from now on; nothing ran beside them.
 test_installer_window, alone, both lanes                 Ran 53 OK (532 s / 540 s)
-scripts/test_parts.py --lane advanced --part 5/5 (3.13.15, 8.3 TEMP)   advanced/tests 531 OK; tests/ 1856: 7 red, none
+scripts/test_parts.py --lane advanced --part 5/5 (3.13.15, 8.3 TEMP)   src/advanced/tests 531 OK; tests/ 1856: 7 red, none
                                                      ours (test_motion_fidelity 6 stale; test_cli 1 from the missing exe)
 Python guards after d04385a6c: standard (33 modules) Ran 479, 1 FAIL - test_rustdiff_refguard.TheSource: S6.3d's build
   proof in rediff_host_surface.py started this checkout's tests on sys.executable without the guard's boot; it boots
@@ -6870,15 +6870,15 @@ unit tests), a plug per Control (car-bin `plugs_tests`), the launcher's P13 aski
    (AUDIT "S7.3d"). Hand car-watcher's `SharedLog` (and car-bin's App log) through the factory, or a process-wide sink.
 6. **WatcherHost's plug in car-bin** (`roles::system_machine_for`): Diagnostics' check and Rescan's judge in the console
    core still take `Guarded::null()` (the machine is made before a home is known); the watcher's own host has the plug.
-7. **Retire `advanced/gui/AdvancedPythons.cs` and the Pythons card** (D8, Q1 (a)): not done. It is the advanced window's
+7. **Retire `src/advanced/gui/AdvancedPythons.cs` and the Pythons card** (D8, Q1 (a)): not done. It is the advanced window's
    C# (AdvancedPage.cs `PythonId`/`ReadPython`/`BuildPython`, AdvancedPageAudit.cs `advanced-python`, window.sources) and
-   the Python product's tests that read it (`advanced/tests/test_advanced_python_card_reads.py`,
+   the Python product's tests that read it (`src/advanced/tests/test_advanced_python_card_reads.py`,
    `test_advanced_python_choice.py` and the other `test_advanced_python_*` of D8), with `tests/data/durations.json` and the
    advanced proxy's ledger rows (tests/rustdiff/advproxy/*, which this seat may not edit): the whole GUI set one module at
    a time through gui_lock.sh afterwards (rule 9).
 8. **The edition audit on both built archives** (`build/edition_audit.py` through `build/rust_release.py`): not run here;
    it needs both archives built, and the standard host build is still refused by normalize_pe (Integration 12, S6.3d).
-   The placement test for `advanced/src` (P7-DESIGN risk 4) is not written either.
+   The placement test for `src/advanced/src` (P7-DESIGN risk 4) is not written either.
 
 ### Seams left
 
@@ -6900,11 +6900,11 @@ unit tests), a plug per Control (car-bin `plugs_tests`), the launcher's P13 aski
 ```
 disk free before                                     71 GB
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (at 3597d47a4)
-## advanced/rust   fmt --check rc=0; clippy rc=0 (after 32d797e0d's as_chunks); test --locked --no-fail-fast rc=0; cargo deny rc=0 (at 32d797e0d)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates) (after car-adv-host
+## src/advanced/rust   fmt --check rc=0; clippy rc=0 (after 32d797e0d's as_chunks); test --locked --no-fail-fast rc=0; cargo deny rc=0 (at 32d797e0d)
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates) (after car-adv-host
                                                      lost car-config/car-control, 32d797e0d)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0 at 3597d47a4: every standard binary the same; profile-path scan none
-                                                     (32d797e0d changes advanced/ only)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0 at 3597d47a4: every standard binary the same; profile-path scan none
+                                                     (32d797e0d changes src/advanced/ only)
 diffs_advroles (bundled 3.14.10, v0.6.26)            Ran 7, OK (23 hook runs, 14 courier runs, 5 table runs)
 Python guards (standard lane, wait_quiet.sh): test_app_server_unmatched test_bridge_set_aside_sweep test_hook_launcher
   test_host_contract test_no_console_windows test_rustdiff_script_command test_workflow_privilege test_python315_encoding
@@ -6914,7 +6914,7 @@ Python guards (standard lane, wait_quiet.sh): test_app_server_unmatched test_bri
 
 Not run here (named so nobody takes them as run): the whole `run.py --build` (the other families: this seat changed no
 family's subject but the plug factory's type, which car-harness's builds already compile), `advproxy/ledger.py --run`,
-the 15 frozen modules on Rust, the GUI set (no gui/*.cs changed), the edition audit on built archives (item 8 above).
+the 15 frozen modules on Rust, the GUI set (no src/gui/*.cs changed), the edition audit on built archives (item 8 above).
 
 ## Seat S7.3d2: the live hands, finishing S7.3d (branch `car-v0627-s73d`, 2026-11-28)
 
@@ -6965,14 +6965,14 @@ wake timer, no registry write, no network, no window).
   machine's own `Plugs`, so Diagnostics' check and Rescan's judge run with the edition's plug of the home asked.
 * **REVIEW-adv N2**: `hook::handler::main` makes its hands on the worker after the input is read, inside the budget and
   the panic guard (`HandsFor` is a fn pointer).
-* **D8 / Q1 (a)**: `advanced/gui/AdvancedPythons.cs` and every use (AdvancedPage.cs, AdvancedPageAudit.cs,
+* **D8 / Q1 (a)**: `src/advanced/gui/AdvancedPythons.cs` and every use (AdvancedPage.cs, AdvancedPageAudit.cs,
   window.sources) retired; `test_advanced_python_*` (6 files) and test_advanced_page_resets' python-limits case retired,
   their rows out of `tests/data/durations.json`. `python_choice` keeps its hidden definition; the catalogs keep the
   `page.python.*` words (unused keys are allowed; test_advanced_word_keys checks sources -> catalog).
 
 ### Left (exactly)
 
-* **Left 8** (Integration 14, as the brief says): the edition audit on both built archives, the `advanced/src`
+* **Left 8** (Integration 14, as the brief says): the edition audit on both built archives, the `src/advanced/src`
   placement test.
 * **advserve / the proxy (proxy completion 3's files, not edited here)**: adopt `runtime::make_raised` in advserve's
   makers so a test capability whose `make` raises is logged with its own class (AUDIT S7.2a3), and drop the advproxy
@@ -7012,9 +7012,9 @@ wake timer, no registry write, no network, no window).
   under rustfmt).
 * The GUI set after the Pythons card's retirement, one module at a time through gui_lock.sh: 166 guiscan modules
   (test_gui_v066_dialog refused by rule; test_install_motion, test_motion_*, test_screenshots and test_setup_capture not
-  run - pictures are the main session's) and the advanced window set (48 advanced/tests files with `tests` on the path;
+  run - pictures are the main session's) and the advanced window set (48 src/advanced/tests files with `tests` on the path;
   test_advanced_shots and test_advanced_shots_render not run, for the same reason): all OK but three, each the standard
-  window refused by normalize_pe (`<PrivateImplementationDetails>{GUID}` in CodexAutoResume.exe, built from gui/*.cs
+  window refused by normalize_pe (`<PrivateImplementationDetails>{GUID}` in CodexAutoResume.exe, built from src/gui/*.cs
   alone, which this seat did not touch - Integration 12's known S6.3d refusal): test_reproducible, test_edition_window,
   test_advanced_page_standard.
 * The re-diff: `python -X utf8 tests/rustdiff/rediff_adv73d.py --reference v0.6.26` (now with the live hands' files and
@@ -7025,9 +7025,9 @@ wake timer, no registry write, no network, no window).
 ```
 disk free before                                     47 GB
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       exit 0: every standard binary the same; profile-path scan none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       exit 0: every standard binary the same; profile-path scan none
 Python guards (standard lane, wait_quiet.sh): test_rustdiff_script_command test_no_console_windows test_repo_hygiene
   test_privacy_claims test_privacy_bare_hosts test_rustdiff_refguard test_host_contract test_hook_launcher
   test_durations_refresh: Ran 121, OK (skipped=5)
@@ -7110,10 +7110,10 @@ no pythonw beside `bin` and MW answered "not started". Advanced only: no standar
 
 ```
 disk free before                                     85 GB
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
 ## rust            fmt --check rc=0; clippy rc=0; test rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       exit 0: every standard binary the same; profile-path scan none
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       exit 0: every standard binary the same; profile-path scan none
 rediff_advmw.py --reference v0.6.26 (run.py --build) Ran 12 tests in 53.6 s, OK: diffs equal
 diffs_advmw MwLiveTests, CODEX_AR_LIVE_WMI=1, once   Ran 1 test in 52.0 s, OK (no process of the chains left)
 Python guards (standard lane, wait_quiet.sh): test_rustdiff_script_command test_no_console_windows test_repo_hygiene
@@ -7226,12 +7226,12 @@ bundled 3.14.10; code at `644502d9f`.
 
 ```
 ## rust            fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny: rc=0
-## advanced/rust   fmt --check, clippy, test --locked --no-fail-fast (review7_attach 2 ok), cargo deny: rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+## src/advanced/rust   fmt --check, clippy, test --locked --no-fail-fast (review7_attach 2 ok), cargo deny: rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
 diffs_portfixa (7 families) + CourierStateDiff.test_loopback_api: OK; before each fix its family failed
 car-engine transport unit tests 3 ok; Python: test_rustdiff_refguard test_rustdiff_script_command
   test_rustdiff_reference_python test_surface_ledger Ran 44 OK (reference.py's long-script file)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
 run.py --build --reference v0.6.26 --reference-python bundled -v (after two reboots cut the first two off)
                                                      Ran 498 in 16,209 s: 497 OK, 1 FAIL - AdvSurfaceDiff: the
   reference's own mkdir of its fixed %TEMP%\car-surface-fleet-s73a (one name for every worktree) met the folder held
@@ -7284,7 +7284,7 @@ fixed, and caught by mutations. One commit per item.
   icon's strings, the demo, the snapshot words). **For S7.3d2 / the integration**: car-adv's `surfaces::World.windows_languages`
   (`Arc::new(Vec::new)` at surfaces.rs) is S7.3d2's to point at `car_platform::languages::preferred_ui_languages` (the
   same `fn() -> Vec<String>`); tests/test_rust_windows_languages.py scans the standard workspace only - extend its
-  `CRATES` to advanced/rust once S7.3d2's lands.
+  `CRATES` to src/advanced/rust once S7.3d2's lands.
 * Proof: `tests/rustdiff/diffs_languages.py` (WindowsPreferredDiff, 91 cases: 29 texts, 14 call shapes - failures, a buffer
   shorter or far longer than the list, a written size inside or past it - 5 lone surrogates by the choice alone; each case
   as the list and as `from_system({})`), `ctypes.windll` replaced by a recorder in the tag; no real call in the diff.
@@ -7373,7 +7373,7 @@ row and a bad conversation on the running watcher: the old code answered the fou
 
 The reference's rule is the install double's host (`tests/install_double.py` `watch --flavour rust`, `own_image`): the
 file at the path the host was started from, as (volume, file index); once nothing is there or another file is, it ends
-as on its stop event. gui/HostPump.cs `HostImage.Identity(path)` = CreateFileW(FILE_READ_ATTRIBUTES, share read, write
+as on its stop event. src/gui/HostPump.cs `HostImage.Identity(path)` = CreateFileW(FILE_READ_ATTRIBUTES, share read, write
 and delete, BACKUP_SEMANTICS) + GetFileInformationByHandle -> "<volume serial>:<64-bit index>", null where nothing opens
 (os.stat's st_dev/st_ino, None); the pump looks before every pull (at most 250 ms apart: at least four times a second,
 the contract asks one), and the first time it differs it says one launcher.log line ("watcher host: <image> was moved
@@ -7386,7 +7386,7 @@ Python watcher takes the mutex next) and `test_a_host_whose_program_stays_runs_o
 
 ### b5: verified
 
-* :250 closed: gui/HostSurfaces.cs makes one TrayIcon and posts `tray_started` (Integration 10).
+* :250 closed: src/gui/HostSurfaces.cs makes one TrayIcon and posts `tray_started` (Integration 10).
 * :260 / :272 closed: `advref.run` and `popen` start the reference through `reference.command` / `script_command`, i.e.
   `--reference-python` (bundled 3.14.10 by default; tests/rustdiff/README "Routed").
 * :295 still true and not this seat's: `Runtime.claim` (P11) is not forwarded by the advanced proxy; the files wait for the
@@ -7515,12 +7515,12 @@ measured, watch_log).
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free 57 GB)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
                    (advserve's tests 9 ok: four new of ops_proxy4b2); cargo deny --locked check rc=0
-## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of src/rust/
                    changed)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 privacy_scan.py on the four new files                clean
 rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 65 of 65; every GREEN file green
@@ -7636,12 +7636,12 @@ prompt_loose_ends, resident_unreadable, resident_state_busy).
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free 47 GB)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
                    (advserve's tests 12 ok: three new of ops_proxy4b3); cargo deny --locked check rc=0
-## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of src/rust/
                    changed)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 privacy_scan.py on the five new files                clean
 rediff_advproxy.py --reference v0.6.26 (release advserve built)   scope changed: none; GREEN 72 of 72; every GREEN file green
@@ -7697,7 +7697,7 @@ network_off green under the installed Python (RUN_WAITS, below).
 ### What is left (exactly, in the brief's order)
 
 * network_off: GREEN on `--reference-python system` (3.13.15); on the bundled embeddable runtime its first test's child
-  (`sys.executable -c`, PYTHONPATH=src;advanced/src) fails on BOTH lanes - the embeddable runtime ignores PYTHONPATH.
+  (`sys.executable -c`, PYTHONPATH=src;src/advanced/src) fails on BOTH lanes - the embeddable runtime ignores PYTHONPATH.
   RUN_WAITS says so; not a Rust difference.
 * remote_setup_floor: `setup_time`/`starts`/`stopped` are pure forwarders (an asked `journal_times`), but its last test
   binds `remote.Resident` to a SimpleNamespace scoped: car-adv's `Binding` reaches the runtime's concrete `Scoped`; a
@@ -7732,12 +7732,12 @@ network_off green under the installed Python (RUN_WAITS, below).
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check rc=0
-## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of src/rust/
                    changed)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 privacy_scan.py on the two new files                 clean
 rediff_advproxy.py --reference v0.6.26 --build       first run (after two reboots, the PC under a memory test): GREEN
@@ -7858,13 +7858,13 @@ are its own section.
 before the builds)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
                    (advserve's tests 6 ok: the_asked_anchor_reaches_nothing_of_this_pc new); cargo deny --locked check rc=0
-## rust            nothing of rust/ changed since cdda98f3d: fmt --check rc=0; cargo deny rc=0 (clippy and test as proxy3's)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+## rust            nothing of src/rust/ changed since cdda98f3d: fmt --check rc=0; cargo deny rc=0 (clippy and test as proxy3's)
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 ledger.py --run, this seat's runs (bundled 3.14.10)  15 new files GREEN (above); the rest of the runs' files in RUN_WAITS
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
 python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26
                                                      scope changed: none; GREEN 66 of 66; every GREEN file green
                                                      (the 51 of proxy3 among them, after the errand guard change)
@@ -7982,20 +7982,20 @@ ledger.py names each one's reason. In groups:
 (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free 63 GB)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
                    (advserve's refused tests 7 ok: the_asked_items_read_only_the_told_home new); cargo deny --locked check rc=0
-## rust            nothing of rust/ but this file changed since cdda98f3d: fmt --check rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+## rust            nothing of src/rust/ but this file changed since cdda98f3d: fmt --check rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 run.py --reference v0.6.26 --reference-python bundled -k Proxy4aPureDiff                    Ran 1, OK
 ledger.py --run (bundled 3.14.10, every GREEN and ready file)   GREEN 78 of 78; none went red
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
 python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
                                                      scope changed: none; GREEN 78 of 78; every GREEN file green
                                                      (rerun from the start after the PC's two reboots of 11-29)
 ```
 
-A note on the line endings: advanced/rust is `eol=lf` (.gitattributes); an editor that writes CRLF there breaks the
+A note on the line endings: src/advanced/rust is `eol=lf` (.gitattributes); an editor that writes CRLF there breaks the
 include_str! scans of refused.rs (`"
 }
 "`) - the commits are LF either way, the working copy must be too.
@@ -8058,7 +8058,7 @@ include_str! scans of refused.rs (`"
   NOT GREEN each; 3 of 3 caught, restored, advserve rebuilt. M7 proves an asked start (the code's `_launch`); the launch
   world's answer for a patched `launch.start_due` itself is still proved by no GREEN file (network_off and push_events
   reach no start; a mutation that drops the world would spawn a real courier, so none was run).
-* Checks after the merge and the feed (advanced/rust): fmt --check, clippy --locked --all-targets -D warnings, test
+* Checks after the merge and the feed (src/advanced/rust): fmt --check, clippy --locked --all-targets -D warnings, test
   --locked --no-fail-fast, cargo deny: rc=0; check_groundwork OK; check_rebuild rc=0 (every standard binary the same,
   profile-path scan none); test_rustdiff_advproxy_lane + listing_scan + repo_hygiene + refguard Ran 32 OK; release
   advserve rebuilt, `ledger.py --run` feed, courier_http, mail_time GREEN; mail_tls_time NOT GREEN in about one run of three
@@ -8095,7 +8095,7 @@ It is not a diff: `run.py` never runs it (minutes to hours, and its subject is a
 All of it under `%TEMP%\car-soak-*` (the real-engine guard decides "real" by Windows' known folders, so a scratch tree there is
 none of them), removed at the end (`--keep` keeps it). No window, no network, no registry key, no Start-menu entry.
 
-* **The watcher.** `--engine rust`: `CodexAutoResume.exe` (gui/host.sources compiled as `tests/test_host_shell.py` compiles it)
+* **The watcher.** `--engine rust`: `CodexAutoResume.exe` (src/gui/host.sources compiled as `tests/test_host_shell.py` compiles it)
   beside this tree's `car_core.dll`, started `--home H run`. `--engine python`: the v0.6.26 product (this tree's `src` is the
   tag's: `git diff v0.6.26 HEAD -- src` is empty; `--reference TAG` takes a tag's out of git) on the bundled Python 3.14.10,
   with the product's folder put on `sys.path` in the program text (the embeddable runtime ignores PYTHONPATH), and **without
@@ -8191,13 +8191,13 @@ test reached `Soak.check` yet; `CheckTests` was added and it now fails.)
    world that has a desktop to draw on, which this one does not make.
 4. **Children.** The Rust watcher started `codex.exe` (the engine, for its checks, a send and the usage probe) and nothing else
    in the hour (no PowerShell, no console host); the Python watcher also keeps one `conhost.exe` child.
-5. **`rust/target` was removed from this worktree twice** while the seat worked (by something that clears finished seats'
+5. **`src/rust/target` was removed from this worktree twice** while the seat worked (by something that clears finished seats'
    `target/`); the DLL the trial ran is a copy outside the worktree, `--core-dir` names it.
 
 ### For the 24-hour run (the main session's)
 
 ```
-cargo build --release --locked -p car-host                         (in rust/; or the alpha candidate's car_core.dll via --core-dir)
+cargo build --release --locked -p car-host                         (in src/rust/; or the alpha candidate's car_core.dll via --core-dir)
 python -X utf8 tests/rustdiff/soak.py --engine rust   --hours 24 --report-dir <outside the repository>
 python -X utf8 tests/rustdiff/soak.py --engine python --hours 24 --report-dir <outside the repository>
 ```
@@ -8213,13 +8213,13 @@ medians and the counts, and the report has every minute's sample.
 * The wake check cannot tell cause from a tick that was due (above).
 * The soak is a no-window run: the C# host's pump window is message-only; nothing was drawn.
 
-### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, engine path missing; code at `718402343`, nothing under rust/ changed)
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, engine path missing; code at `718402343`, nothing under src/rust/ changed)
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0; profile-path scan: none
 Python (wait_quiet.sh): test_rustdiff_soak (CAR_SOAK_SELFCHECK=0) test_rustdiff_refguard test_rustdiff_reference_python
   test_rustdiff_script_command test_repo_hygiene test_privacy_claims test_privacy_bare_hosts test_edition_audit test_srcscan
   test_stack test_layers test_structural_invariants test_no_console_windows test_guiscan test_listing_scan
@@ -8271,9 +8271,9 @@ changelog entry's notes, then runs the workflow-reading modules).
 
 ### For the next seats
 
-* **release.yml still builds the PYTHON archive** (`make_release.py`), whose `collect_gui` now needs `rust/target/release/codex-auto-resume-mcp.exe`
+* **release.yml still builds the PYTHON archive** (`make_release.py`), whose `collect_gui` now needs `src/rust/target/release/codex-auto-resume-mcp.exe`
   and whose build job has no cargo step; the Rust release is `build/rust_release.py` (S8). Before the alpha's tag run, the build job needs
-  the Rust build (`rustup toolchain install`, `. tools/rustflags.sh release && cargo build --release --locked` in `rust/`) and the switch to
+  the Rust build (`rustup toolchain install`, `. tools/rustflags.sh release && cargo build --release --locked` in `src/rust/`) and the switch to
   `rust_release.py`; this seat did not change what the workflow builds. The repository-free parts above do not depend on it.
 * `test_reproducible.VersionResourceTests` (5) fails on the host's executable (`normalize_pe.locate`), as Integration 11 recorded; not this seat's.
 * Pre-release links of a rebuilt public pre-release come out public by themselves (`--repository` is the run's), so the final needs no edit.
@@ -8319,7 +8319,7 @@ executable is made from, never from a hand list:
   from CARGO_HOME's registry sources where they are: a file is tokenized only when it spells a literal still open). A
   Rust tokenizer (`rust_tokens`) reads escapes, raw and byte strings, nested comments, chars and lifetimes; comments are no
   literal. The one-plain-word rule (`plain_word`) stays;
-* a C# executable (`CSHARP_SOURCES`: the window by gui/window.sources, the host by gui/host.sources): the identifiers of its
+* a C# executable (`CSHARP_SOURCES`: the window by src/gui/window.sources, the host by src/gui/host.sources): the identifiers of its
   own compile list (a literal one of them spells). The window has no `timeoutMs`, so a window holding it is still found.
 
 `edition_audit._holds` now looks for the bytes before it runs the word search (the same answer; the whole audit with (h)
@@ -8332,14 +8332,14 @@ codex-auto-resume.exe and bootstrap.ps1, as before).
 ### 2. test_advanced_page_standard
 
 Its scratch tree's make_gui never builds `build/codex-auto-resume-mcp.exe` since S6.2a. The test now reads the launcher a
-release packs, `make_release.RUST_BUILT / MCP_EXE` (rust/target/release), by the Rust audit's (d), where it is built; the
+release packs, `make_release.RUST_BUILT / MCP_EXE` (src/rust/target/release), by the Rust audit's (d), where it is built; the
 window is held to the Python audit's (d) beside a stand-in launcher that holds nothing (test lanes build no Rust, as
 test_edition_build stages one), and the advanced window is still shown to hold `ArmAdvanced` and `advanced-arm`.
 
 ### 3. release.yml on the Rust payload (privrel merged: `a20e380df`)
 
 The build job: the pinned toolchain for both workspaces; `cargo build --release --locked` after `. tools/rustflags.sh
-release` in rust/ and advanced/rust (one step each); make_gui both editions (window + host); the reproducibility step now
+release` in src/rust/ and src/advanced/rust (one step each); make_gui both editions (window + host); the reproducibility step now
 counts three executables; `rust_release.py --edition standard|advanced --version $VERSION --output build/dist --setup` (the
 archives, setup programs and sidecars under the names and folder the later steps and the publish job read);
 `rust_release.py --check-budget` (new: tests/data/rust_release_budget.json held in the build job, since a private run has
@@ -8388,19 +8388,19 @@ standard lane: test_rust_release test_edition_audit (69) OK; the workflow set (6
   test_structural_invariants, test_tooling_round2, test_edition_build, test_edition_window) OK; the changed modules again
   after the last commit (184, 1 skipped) OK
 advanced lane: the same non-GUI set + test_rust_release (681, 5 skipped) OK; the 8 GUI-set modules one at a time OK;
-  advanced/tests test_advanced_page_standard (gui_lock.sh, the built launcher read) 2 OK
+  src/advanced/tests test_advanced_page_standard (gui_lock.sh, the built launcher read) 2 OK
 CODEX_AR_TREE=main: the workflow set (357) 1 FAIL - test_korean.BranchTests.test_the_branch_holds_the_languages_it_should
   ("main must carry no Korean document": this worktree carries dev's Korean documents; the main view needs a tree made
   into main's, the main session's three_views); the GUI-set modules one at a time OK
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
 privacy_scan.py on every added or changed file       clean
 ```
 
 Not run here: `rust_edition_audit.py --rebuild` ((e) on the real archives; the release run makes it, and check_rebuild.sh holds the
-standard binaries without advanced/), and release.yml itself.
+standard binaries without src/advanced/), and release.yml itself.
 
 ### For the next seats
 
@@ -8413,7 +8413,7 @@ standard binaries without advanced/), and release.yml itself.
 ## Seat ui2: the UI ledger's pending rows on the host (branch `car-v0627-ui2`, from Integration 13 `e89c793f8`, 2026-11-29)
 
 Writes only `tests/` (tests/rustdiff/PlanProbe.cs, planproxy.py, shim.py's PLAN line, surface_ledger.json, and the new
-tests/test_host_look_scans.py) and this section; nothing in `gui/`, `src/`, `build/`, `rust/` or `advanced/` changed; no
+tests/test_host_look_scans.py) and this section; nothing in `src/gui/`, `src/`, `build/`, `src/rust/` or `src/advanced/` changed; no
 window shown, nothing captured, nothing pushed; every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and
 `CAR_NO_REAL_ENGINE=1`. A row moved to `host` only when every UI test of it runs on the host (routed through the plan proxy,
 or held by a twin) and each routed test fails at least one `CAR_PLAN_MUTATE` rule of the host answer it rests on.
@@ -8425,7 +8425,7 @@ or held by a twin) and each routed test fails at least one `CAR_PLAN_MUTATE` rul
 | **Corners**: a host renderer's `_corner(item, scale)` is `SurfaceRenderer.Corner` on the kept plan's item, `_radii()` its `Radius` per role, `canvas.smoothing` `SurfaceCanvas.Smoothing` in the look the test set | PlanProbe `renderer_corner`, `renderer_radii`, `renderer_smoothing` | routed |
 | **The menu and the icon's card a test makes itself**: `menuwindow.MenuRenderer()` is a `HostMenuRenderer` (MenuLayout, DrawMenu); `tipcard.TipRenderer()` a `HostTipRenderer` (before, Python's). Its `_lift`/`_inner` refuse when called and are never called (the C# draws its own; a test that wraps them sees no call - its pixel half is the C#'s) | `planproxy.HostMenuRenderer`, `_made_by_a_test`; PlanProbe `renderer_menu_layout`, `renderer_draw_menu` | routed |
 | **Plans of a test's own measure**: `tipplan.tip_layout` (TipPlan.Layout over the recorded measure/metrics/ink tables), `tipplan.tip_anchor` (TipPlan.Anchor), `menuplan.menu_layout` (MenuPlan.Layout over the measure table), `menu_mirror`, `menu_place`, `menu_beside` (MenuPlan's), `layout.mirror` (PopupLayout.Mirror) - each on the kept plan, or a dict of the test's own as `plan_from_dict` | PlanProbe `tip_layout_kept`, `tip_anchor`, `menu_layout_kept`, `menu_mirror_kept`, `menu_place`, `menu_beside`, `mirror_kept`; `planproxy._tipplan`, `_menuplan`, `_popup_mirror` | routed |
-| Twins (scan): the menu's drawing asks no lift on its card and no inset light, `Lift(..., bool lights = true)` with no caller turning the lights off (gui/SurfaceDrawn.cs DrawMenu, SurfaceRenderer.cs Lift); the notification card takes the day only from the watcher's icon (TrayIcon.CardLook, NoticeCard's constructor) | `tests/test_host_look_scans.py` | twins |
+| Twins (scan): the menu's drawing asks no lift on its card and no inset light, `Lift(..., bool lights = true)` with no caller turning the lights off (src/gui/SurfaceDrawn.cs DrawMenu, SurfaceRenderer.cs Lift); the notification card takes the day only from the watcher's icon (TrayIcon.CardLook, NoticeCard's constructor) | `tests/test_host_look_scans.py` | twins |
 | Registration: shim.PLAN gains `ui.popup.menuwindow`, `ui.tray.tipplan`, `ui.popup.menuplan` | `tests/rustdiff/shim.py` | - |
 
 New mutation rules (`CAR_PLAN_MUTATE`, mutation checks only): rtlflags, rightflags, textdrop (the lines told), everyspeck,
@@ -8446,9 +8446,9 @@ halostill (halorows survives), the 30 ms test slowdraw, PlanTests text/drop/chip
 the anchor test anchor; test_day_wide_cards' High Contrast/Classic test tipday; test_tray_menu_no_glow alpha (2), ink (2);
 test_tray_tip_header_ink pixels (3), vflip (4); test_tray_menu_drawn menuplace, menuplacefar, textshrink, rtlflip, shift,
 drop, ink, alpha, holes (each of the 13 one or more); test_popup_row_menu_drawn menuplace, menuplacefar, rtlflip, noarrow;
-test_mcpui_v065 TileLiftTests shadow (mask survives). The two scan twins are not mutated (no gui/ edit is this seat's).
+test_mcpui_v065 TileLiftTests shadow (mask survives). The two scan twins are not mutated (no src/gui/ edit is this seat's).
 
-**Checks** (`CODEX_AR_CORE=rust`, the plan proxy; no Rust, advanced or gui/ file changed, so the Rust gates are Integration
+**Checks** (`CODEX_AR_CORE=rust`, the plan proxy; no Rust, advanced or src/gui/ file changed, so the Rust gates are Integration
 13's): every module above through gui_lock.sh on the system Python (test_tray_tipcard, test_popup_row_menu_drawn,
 test_corners_by_design, test_day_wide_cards, test_right_to_left's popup and card classes, test_day_frame_cost: Ran 94 OK;
 test_tray_menu_drawn, test_popup_row_menu_drawn, test_tray_menu_no_glow: Ran 78 OK); test_surface_ledger +
@@ -8456,7 +8456,7 @@ test_host_look_scans Ran 9 OK; `rediff_ui_tests.py --reference v0.6.26` (gui_loc
 ledger tests on the host through the shim pass** (381 before), the ledger and the twins (test_host_seams and
 test_host_look_scans now among them) Ran 240 OK, exit 0; check_groundwork OK; privacy_scan clean.
 
-### For portfixb (gui/, not edited here) and later seats
+### For portfixb (src/gui/, not edited here) and later seats
 
 * `TipPlan.Anchor` differs from `tipplan.tip_anchor` at an empty box: the Python treats `()` as no box (falsy), the C#
   an empty array as a box (it returns it, or reads past its end). No caller hands one (the icon passes
@@ -8505,10 +8505,10 @@ car-v0627-page, car-v0627-stdfix, and nothing of car-v0627-proxy4b past `cb2b454
 | `5a0b87fb3` | g: car-v0627-pack `782b0e8eb` (with privrel) | the audit's Core, release.yml on the Rust payload, test_private_release |
 | `9ce7cd681` | h: car-v0627-ui2 `01e9dac90` | PlanProbe/planproxy, surface_ledger (host 56 / pending 28 / python-only 1), test_host_look_scans; PENDING_CEILING 36 -> 28 |
 | `dfbd7e8fc` | n | advref.run(private_temp=True): TEMP/TMP = the run's own folder for advsurface's two lanes; test_rustdiff_private_temp |
-| `ad742959d` | j | both advanced entry points install `car_platform::languages::preferred_ui_languages`; test_rust_windows_languages scans advanced/rust |
+| `ad742959d` | j | both advanced entry points install `car_platform::languages::preferred_ui_languages`; test_rust_windows_languages scans src/advanced/rust |
 | `0a0db0052` | l | advproxy ledger.RETIRED_D8: no row for the six retired files (275 of 281 listed); test_rustdiff_advproxy_retired |
 | `45e8752b4`, `f3b3e25bf` | k | advserve's maker calls `runtime::make_raised`; diffs_advmake (AdvMakeRaisedDiff) |
-| `cbd557307` | i | advanced/tests/test_advanced_rust_placement.py: car-adv's 201 modules on test_advanced_stack's items, 7 port edges |
+| `cbd557307` | i | src/advanced/tests/test_advanced_rust_placement.py: car-adv's 201 modules on test_advanced_stack's items, 7 port edges |
 | `0c7a3c7d5` | m | rust_release ADVANCED_BINARIES (codex-auto-resume-measure.exe, advanced only), rust_edition_audit ADVANCED_ONLY; AdvancedOnlyTests |
 
 ### Each merge's own checks (before the next merge)
@@ -8552,11 +8552,11 @@ soak's owner: a self-check with `--sample-seconds 10` and events spaced for a 30
 ```
 disk free before                                     C: 96 GB, D: holds the targets
 ## rust            fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny: rc=0
-## advanced/rust   fmt --check, clippy, cargo deny: rc=0; test --locked --no-fail-fast: 1 FAIL in parallel - car-adv-bin
+## src/advanced/rust   fmt --check, clippy, cargo deny: rc=0; test --locked --no-fail-fast: 1 FAIL in parallel - car-adv-bin
                    hook_launcher's held-pipe test (its 6 s bound under the workspace's parallel load); alone 3 of 3 OK
                    (10 passed each); no source of it changed here
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0
 make_gui.ps1 standard x2, advanced x2 (fresh folders) byte-identical: host 135a0d154dc5... (portfixb's HostPump),
                                                      window b01ffeb481e4..., advanced window 7edee4f85f18...
 ```
@@ -8589,13 +8589,13 @@ failing on the old code), fixed, and caught by mutations. One commit per finding
 | N3 | `66a48d06e` | the MCP launcher prints McpLauncher.cs's `error.Message` bytes; the launcher's start failures say `[WinError N] ...` |
 | ui2's tip item | `cb55144b5` | TipPlan.Anchor takes an empty box or point as none, as tip_anchor does (the coordinator's item) |
 | - | `261f5d35b` | `tests/rustdiff/rediff_stdfix.py` |
-| - | `9ceddb420` | rust/tools/check_groundwork.py counts the product's crate edges, not a crate's dev-dependencies (car-host's new test-only car-platform) |
+| - | `9ceddb420` | src/rust/tools/check_groundwork.py counts the product's crate edges, not a crate's dev-dependencies (car-host's new test-only car-platform) |
 | (this) | - | this section |
 
 ### F1: the surfaces' log
 
 * **The action** (both tables; tests/test_host_contract.py holds them equal, 15 now): car-host abi.rs `ActionKind::Log`
-  (`"log"`, field `line`), gui/ISurfaces.cs `HostActions.Log`. car-watcher api.rs `post_action("log")`: no home yet ->
+  (`"log"`, field `line`), src/gui/ISurfaces.cs `HostActions.Log`. car-watcher api.rs `post_action("log")`: no home yet ->
   `{"ok": false}`; else `Watcher::info(line)` (the Logbook's `[YYYY-mm-dd HH:MM:SS] <line>` + CRLF, a "\n" inside the
   line CRLF too) and `{"ok": true}`; a line with a lone surrogate is answered ok and written nowhere.
 * **The wiring**: `HostMain.MakeSurfaces(home)` (Main's one construction) gives the surfaces `new HostLog(home, new
@@ -8608,7 +8608,7 @@ failing on the old code), fixed, and caught by mutations. One commit per finding
   and tests/test_host_seams.py's `Posts` (an IHostActions of its own). They compare the TEXT of each Log call with the
   reference's; the product's wiring of that text is now HostLogDiff's.
 * **The case through the product's wiring**: tests/rustdiff/HostShellProbe.cs (this seat's probe, compiled with every
-  file of gui/host.sources and `-main:CodexAutoResume.HostShellProbe`) `log <home> <job>`: HostMain.Load of its own
+  file of src/gui/host.sources and `-main:CodexAutoResume.HostShellProbe`) `log <home> <job>`: HostMain.Load of its own
   folder (the release car_core.dll copied beside it in `<home>\app\bin`), a line logged through MakeSurfaces BEFORE
   car_start (-> launcher.log), car_start as Main makes it, "watcher started" waited for, the job's lines through a
   second MakeSurfaces, a sentinel, car_stop, events pulled to "ended". show_tray off and HostSurfaces.Start never called:
@@ -8644,7 +8644,7 @@ tests/watcher_api.rs the same in its `scratch()`; car-watcher api.rs's unit test
 unguarded, then runs the harness's setup and asserts `powerdown::refuses()` and the variable. Nothing arms or takes a
 power action. car-host gained the dev-dependency car-platform (a path; Cargo.lock one line). The grep of every other
 integration test of both workspaces that builds App or reaches `powerdown::act`: none (car-host abi_exports refuses before
-a start; car-platform golden.rs refuses first itself; car-control acting.rs only scans sources; advanced/rust's one
+a start; car-platform golden.rs refuses first itself; car-control acting.rs only scans sources; src/advanced/rust's one
 integration test, car-adv review7_attach.rs, builds no App; car-adv-host's unit tests stop at a refused car_start).
 
 ### N2: the held word
@@ -8679,10 +8679,10 @@ ZWJ, 300 letters): equal files, 17 named by both.
 
 ### ui2's item: the tip card's anchor
 
-gui/TipPlan.cs `Anchor`: an empty icon rectangle, anchor point or pointer is none (`some(box)`: not null and not empty),
+src/gui/TipPlan.cs `Anchor`: an empty icon rectangle, anchor point or pointer is none (`some(box)`: not null and not empty),
 as v0.6.26's `tip_anchor` tests `if icon` / `if spot` / `bool(spot and rect)`; the old code indexed it
 (IndexOutOfRangeException). tests/test_surface_parity.py's tip anchors gain six cases with empty boxes and points
-(reference against the C# probe). Host-only (TipPlan.cs is not on gui/window.sources).
+(reference against the C# probe). Host-only (TipPlan.cs is not on src/gui/window.sources).
 
 ### Failing before, passing after
 
@@ -8725,7 +8725,7 @@ Each alone, the file put back byte for byte (scratchpad `car-v0627-stdfix-mutate
 missing; v0.6.26 on the bundled 3.14.10; code at `261f5d35b` / `9ceddb420`)
 
 * rust: fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny --locked check:
-  rc=0. advanced/rust: the same four, rc=0. check_groundwork: OK (17 standard crates, 3 advanced) after `9ceddb420`.
+  rc=0. src/advanced/rust: the same four, rc=0. check_groundwork: OK (17 standard crates, 3 advanced) after `9ceddb420`.
   check_rebuild.sh HEAD: rc=0 (every binary the same, no profile path).
 * rediff_stdfix.py --reference v0.6.26: followed files unchanged; diffs pass (5 tests: HostLogDiff 11 records, HostNoteDiff
   19 cases, HeldWordDiff 32 words, McpStartDiff 2 cases, the reference's OSError text); contract, host guard, watcher api,
@@ -8849,13 +8849,13 @@ Traced: every red was the send of a plug record meeting P11 (step 1); no world o
 before the builds)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 553a80bff's type);
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 553a80bff's type);
                    test --locked --no-fail-fast rc=0 (advserve's tests 5 ok: the_asked_start_and_button_reach_nothing_
                    of_this_pc new); cargo deny --locked check rc=0
-## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of src/rust/
                    changed)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 ledger.py --run (bundled 3.14.10, every GREEN file)  GREEN 51 of 51; none went red
 python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26
@@ -8882,10 +8882,10 @@ both lanes on the bundled 3.14.10. Maintainer Q3 (c). GREEN after this seat: **9
 
 ### What the page's tests talk to, on each side
 
-* **The window**: `pagecase.compile_window` compiles the advanced window from this tree's `gui/*.cs` and the overlay
-  (`advanced/gui/window.sources`) - the same C# on both lanes - and an STA PowerShell loads it and calls its hooks
+* **The window**: `pagecase.compile_window` compiles the advanced window from this tree's `src/gui/*.cs` and the overlay
+  (`src/advanced/gui/window.sources`) - the same C# on both lanes - and an STA PowerShell loads it and calls its hooks
   (`AdvancedPageRun`, `AdvancedLayoutAudit`, `AdvancedExamplesAudit`). The window is never shown and starts no core: every
-  reply it reads is one the test hands it, so the page needs nothing of the Rust host itself; nothing of `gui/*.cs` changed.
+  reply it reads is one the test hands it, so the page needs nothing of the Rust host itself; nothing of `src/gui/*.cs` changed.
 * **The replies**: `pagecase.Bridge` - core's `controlcli.serve` over `control.Control` with the advanced plug. On the
   proxy lane (CODEX_AR_CORE=rust) the plug's runtime, its state and arming, and every forwarded `surfaces.*` are
   car-adv's in advserve (S7.2a3, S7.3a), so each reply is car-adv's: `calls` counts the `runtime` calls (the surfaces
@@ -8955,12 +8955,12 @@ the one file right after each build; `source clean: yes`).
 ### Checks
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
                    (car-adv's new asked test among them); cargo deny --locked check rc=0
 ## rust            fmt --check, clippy, test --locked --no-fail-fast, cargo deny: rc=0 on the merge f7d4ddf1c; nothing
-                   of rust/ changed since
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+                   of src/rust/ changed since
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_listing_scan test_repo_hygiene (wait_quiet.sh, standard lane)   Ran 13, OK
 python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
                                                      scope changed: none; 47 window modules left out; GREEN 51 of 51
@@ -9019,7 +9019,7 @@ downgrade.rs, unchanged).
 * **Step 3, the proof.** tests/test_rust_install_undo_state.py (beside test_review9_install, its `setup-fails-after`
   wrapper extended): the wrapper's `setup` raises the state through v0.6.26's own store (`Store(config,
   migrate=True)`, the migration the core keeps) and opens an advanced state on form 9 (and turns its capability off
-  under `--edition-from`); its `downgrade-state` runs the REAL release core (rust/target/release/codex-auto-resume.exe,
+  under `--edition-from`); its `downgrade-state` runs the REAL release core (src/rust/target/release/codex-auto-resume.exe,
   scratch home only, CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE=1), or answers `failed` / `watcher-running`
   for the two refusals. install_double's Python watcher takes CAR_DOUBLE_WATCHER_SCHEMA=N: over a state above N it ends
   with 4 holding nothing (v0.6.10's EXIT_SCHEMA_NEWER). The states are written and read by the tags' own stores (v0.6.10:
@@ -9047,11 +9047,11 @@ downgrade.rs, unchanged).
   whose own migration then raises and, on a failure, converts again. An Undo that ends 'partial' (a tree could not be
   moved back) has already converted the state; the Rust version left in place opens it by migrating it up again (the
   core's copy beside it holds the schema-5 one). The proof's `downgrade-state` is the real release core, so
-  test_rust_install_undo_state needs `cargo build --release` in rust/ (test_rust_install's SKIP covers it).
+  test_rust_install_undo_state needs `cargo build --release` in src/rust/ (test_rust_install's SKIP covers it).
 * **Runs**: test_rust_install_undo_state + test_review9_install + test_rust_install, standard lane Ran 32 OK (1816 s),
-  advanced lane (CODEX_AR_EDITION=advanced, advanced/src on the path) Ran 32 OK (2049 s), detached; no skip.
+  advanced lane (CODEX_AR_EDITION=advanced, src/advanced/src on the path) Ran 32 OK (2049 s), detached; no skip.
 * **Gates** (both workspaces, no Rust source changed by this seat): fmt --check, clippy --locked --all-targets -D warnings,
-  test --locked --no-fail-fast, deny --locked check: rc=0 in rust/ and advanced/rust/; check_groundwork rc=0;
+  test --locked --no-fail-fast, deny --locked check: rc=0 in src/rust/ and src/advanced/rust/; check_groundwork rc=0;
   check_rebuild rc=0 (every standard binary the same, profile-path scan none); privacy_scan clean on every file touched.
 
 ## Seat instfix: review install2's findings fixed (branch `car-v0627-instfix`, from migundo `a227bb65c`, 2026-11-29)
@@ -9072,17 +9072,17 @@ each its own commit with a proof that fails before the fix.
   (`start_inheriting_nothing`); kept: car-legacy's relay (it stands in for the process its starter started, which
   inherited the same handles in v0.6.26), the courier (suspended into a KILL_ON_JOB_CLOSE job, it ends with its
   parent); the link handler is note 3's new program, detached too. The piped and waited starts keep std's inheritance
-  (AUDIT-v0628: a later car-platform seat). Proofs: `rust/crates/car-platform/tests/detached.rs` (a binary of its own,
+  (AUDIT-v0628: a later car-platform seat). Proofs: `src/rust/crates/car-platform/tests/detached.rs` (a binary of its own,
   one test: a pipe whose write end the child would inherit has no writer while the child runs, std's start the control;
   the child's streams are NUL, FILE_TYPE_CHAR; the environment, the folder, wait, kill, the refusals),
-  `rust/crates/car-control/tests/launch_detached.rs` (this binary as the parent: a caller reading it to its end returns
+  `src/rust/crates/car-control/tests/launch_detached.rs` (this binary as the parent: a caller reading it to its end returns
   when it ends, not when the watcher it launched does).
 * **B2 (`c5c6ab37c`): a Rust installation's watcher is its host.** car-control lifecycle.rs `launch_watcher`: where
   `<home>\app\bin\CodexAutoResume.exe` is there, it is launched as setup launches it (`--home <home> run`, DETACHED plus
   the caller's flags); a watcher-launcher.py a Python version left beside it is not the installed watcher; without a host
   the reference's refusals stand in its order. car-platform startup.rs `HOST_PROGRAM`, `host_program`, `host_argv`,
   `host_command` are the one spelling (cli::watcher_command and setup's start use them). Proofs:
-  `rust/crates/car-control/tests/rust_watcher.rs` (a recording host; start_watcher's JSON is v0.6.26's for a watcher that
+  `src/rust/crates/car-control/tests/rust_watcher.rs` (a recording host; start_watcher's JSON is v0.6.26's for a watcher that
   exited; the start with Codex with CREATE_BREAKAWAY_FROM_JOB; the refusals with nothing there and with only a launcher),
   `tests/test_rust_instfix.py` StartWatcherTests against the real release core: `bridge start-watcher` on a Rust home and
   v0.6.26's controlcli on a v0.6.26 home (its watcher-launcher.py takes the tag's mutex) answer the same, running and
@@ -9099,7 +9099,7 @@ each its own commit with a proof that fails before the fix.
   once, never closed: the process's end unloads it); with none, a null root that refuses every call. It compiles only with
   `CAR_PROOF_REGISTRY_BUILD=1` (a const assert) and carries `registry::proof::MARK` ("car-proof-registry-build"). Build:
   `CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-bin --bin codex-auto-resume --features
-  car-platform/proof-registry --target-dir target/proofreg` (in rust/, after `. tools/rustflags.sh release`), never into
+  car-platform/proof-registry --target-dir target/proofreg` (in src/rust/, after `. tools/rustflags.sh release`), never into
   target/release. ProofCoreTests: the mark is in the proof core and not in the release core; with no hive `startup` is
   refused; install.ps1 staged by test_rust_install's `rust_stage` (its stand-ins, the stub replaced by the proof core, the
   host by `standin_host`, the link program added) installs with the setup window's progress request: it returns while the
@@ -9140,12 +9140,12 @@ each its own commit with a proof that fails before the fix.
   control/watcher.py, controlcli.py, startup.py, v0.6.26's install.ps1; builds the release workspace, the three examples
   and the proof core, runs the three Rust proofs, test_rust_instfix and test_rust_install).
 * **Gates** (both workspaces, after the last source commit `5eb3d9f0d`): fmt --check, clippy --locked --all-targets -D
-  warnings, test --locked --no-fail-fast, deny --locked check: rc=0 in rust/ and advanced/rust/; check_groundwork rc=0.
+  warnings, test --locked --no-fail-fast, deny --locked check: rc=0 in src/rust/ and src/advanced/rust/; check_groundwork rc=0.
   Standard lane (test_rust_instfix, test_rust_install, test_review9_install, test_rust_install_undo_state,
   test_no_console_windows): Ran 69, OK, no skip (3528 s, detached).
-* **Advanced lane** (CODEX_AR_EDITION=advanced, advanced/src on the path, the same five modules): Ran 69, OK, no skip
+* **Advanced lane** (CODEX_AR_EDITION=advanced, src/advanced/src on the path, the same five modules): Ran 69, OK, no skip
   (4990 s, detached). **check_rebuild** (CAR_REBUILD_DIR=/d/car-target/car-v0627-instfix/rebuild, a POSIX path: the first
-  run's `D:\...` was refused by tar before any build) rc=0: every standard binary the same with and without advanced/,
+  run's `D:\...` was refused by tar before any build) rc=0: every standard binary the same with and without src/advanced/,
   codex-auto-resume-link.exe among them; profile-path scan none. Nothing of this seat is left undone but Integration 15's
   items above.
 
@@ -9156,7 +9156,7 @@ repo): P1 (parity + hollow) and the section "Observations read, not reproduced".
 
 ### What is done
 
-* **P1, the account read that raises** (`advanced/rust/crates/car-adv/src/codex/swap.rs`): `swap::Reading` (`Fn() -> Result<Value,
+* **P1, the account read that raises** (`src/advanced/rust/crates/car-adv/src/codex/swap.rs`): `swap::Reading` (`Fn() -> Result<Value,
   Fault>`), `swap::switch_reading` and `swap::read_answer_reading` are NEW; `switch` and `read_answer` keep their signatures and
   call them with a read that is always Ok (proxy5c adds to this file: no public signature changed). A raise out of the read
   leaves exactly where the tag's leaves: before the restart (outside the intent's `try`, nothing begun), after it
@@ -9230,10 +9230,10 @@ runs `-k diffs_advaccount_swap -k test_other_engines` on the bundled Python). Au
 ### Checks (detached, scratchpad `car-v0627-adv2fix-final.log`; `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/ changed)
-python -X utf8 rust/tools/check_groundwork.py        rc=0
-bash advanced/rust/tools/check_rebuild.sh            rc=0, profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of src/rust/ changed)
+python -X utf8 src/rust/tools/check_groundwork.py        rc=0
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, profile-path scan: none
 run.py --build --reference v0.6.26 --reference-python bundled -k swap      Ran 6 tests, OK (564 s)
 run.py --reference v0.6.26 --reference-python bundled -k account           Ran 24 tests, OK (1667 s)
 privacy_scan.py on every file added or changed       clean
@@ -9267,7 +9267,7 @@ anything the reference keeps.
   equals v0.6.26's, and its first reading leaves beside the state what v0.6.26's does (a schema-4/3 state: one
   `state.v<N>-backup-<stamp>.sqlite`).
 * **Repair** (the same stage again): "Repaired ... kept", every file nothing of the product rewrites byte-equal, the log's
-  lines kept as its start, the Rust reading again equal; then the real Rust host (gui/host.sources compiled as
+  lines kept as its start, the Rust reading again equal; then the real Rust host (src/gui/host.sources compiled as
   make_gui.ps1 does, the edition's car_core.dll from the payload) starts on a copy of the home - runtime.json rewritten to
   name the copy, or the launcher runs on the home it was copied from (found: the first run's host ran on the original) -
   says "watcher started", and the core's own `stop` ends it with 0.
@@ -9288,12 +9288,12 @@ PC's Python (the module's reference processes, as test_rust_install's), refguard
 
 ```
 standard lane  python -m unittest test_rust_updown          Ran 5 tests in 1,996 s, OK
-advanced lane  (CODEX_AR_EDITION=advanced, src;advanced/src;tests)   Ran 5 tests in 1,243 s, OK
+advanced lane  (CODEX_AR_EDITION=advanced, src;src/advanced/src;tests)   Ran 5 tests in 1,243 s, OK
 standard lane  python -m unittest test_rust_install         Ran 11 tests in 645 s, OK
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py   rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh       rc=0, every standard binary the same; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py   rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh       rc=0, every standard binary the same; profile-path scan: none
 privacy_scan.py on the two added files          clean
 ```
 
@@ -9313,7 +9313,7 @@ Seven, each caught (the module FAILED), every file restored byte for byte (`git 
 | 4 | a downgrade that skips the conversion (Convert-StateForOlder answers `nothing`) | scripts/bootstrap.ps1 | further down: `nothing` != `converted 27 5 0 1 0` |
 | 5 | the repair rewrites a setting (theme dark -> light) | build/rust_install/install.ps1 | the bytes after the repair |
 | 6 | the way back drops the log (Stop-WatcherBeforeOlder removes it) | scripts/bootstrap.ps1 | "the way back keeps the log's lines" |
-| 7 | the Rust migration 4 -> 5 loses the waiting_reset rows | rust/crates/car-store/src/migrations.rs (release rebuilt, then restored and rebuilt) | the schema-4 test's Rust reading after the update |
+| 7 | the Rust migration 4 -> 5 loses the waiting_reset rows | src/rust/crates/car-store/src/migrations.rs (release rebuilt, then restored and rebuilt) | the schema-4 test's Rust reading after the update |
 
 2 and 3 run only at the second `setup --keep-state` (a marker in the scratch folder), after the Rust side has read the state, so
 only the readers can tell.
@@ -9337,8 +9337,8 @@ fix. Every step is bounded (each process 300-600 s, each watcher's start 120 s, 
 
 ### For later seats
 
-* `test_rust_updown` needs both workspaces' release build (`cargo build --release --locked` in rust/ and advanced/rust/,
-  and `-p car-platform --example probe` in rust/) and the in-box C# compiler; five tests, about 25 minutes, detached.
+* `test_rust_updown` needs both workspaces' release build (`cargo build --release --locked` in src/rust/ and src/advanced/rust/,
+  and `-p car-platform --example probe` in src/rust/) and the in-box C# compiler; five tests, about 25 minutes, detached.
 * A new store schema, a setting, a bridge read or an arming field changes what both sides read - the module compares
   whole answers, so it holds a Rust change only where the reference makes the same.
 * Undo-Migration (seat migundo) is not walked here: every update in this module completes.
@@ -9347,17 +9347,17 @@ fix. Every step is bounded (each process 300-600 s, each watcher's start 120 s, 
 
 Maintainer 2026-11-29 (DECISIONS.md "Gate check 2 and the tag's edited tests", after plans/v0627-rust/TEST-EDITS.md): a named
 amendment list for the tag test files maintainer decisions broke, frozen by a test, and a Rust twin for every check a W-d edit
-dropped. No tag test file was edited; nothing in `src/`, `gui/`, `build/` or `.github/` changed; nothing pushed; no window,
+dropped. No tag test file was edited; nothing in `src/`, `src/gui/`, `build/` or `.github/` changed; nothing pushed; no window,
 no capture, no real codex.exe.
 
 | What | Where |
 |---|---|
 | **The list**: 32 amended (class W-i/W-d/S/H/A, the decision, the non-merge commits, the sha-256 of the file now with CRLF read as LF, what stays asserted, each W-d file's twin), 7 restored by their seats (gate2ci: test_split_runs, test_release_notes_bound, test_build_tooling_audit, test_installer_v0623_audit, test_setup, test_legacy_bootstraps; ui4 + Integration 15: test_advanced_page_standard) - expected byte-equal to the tag, accepted meanwhile only as the text they wait in, 2 dev versions (test_gui_v0624_day_header `5cefe5161`, test_advanced_measured `5769996f0`), 7 retired by D8 (the six deleted test_advanced_python_*; test_advanced_courier_stream_headers kept as the tag's, not counted), durations.json without a verdict | `tests/tag_amendments.json` |
-| **The judge**: every file the tag has under tests/ and advanced/tests/ (rustdiff excluded) is the tag's (git blob), dev's (recorded digest), amended at its frozen digest, restored/waiting, or retired; a listed file back to the tag's text must leave the list; test_convergence's entry carries `pending` (gate2ci's restored workflow lines, the launcher.rs read kept); the commits named made the edit; 281 tag advanced files, 274 counted; planted-input JudgeTests | `tests/test_tag_amendments.py` (18 tests) |
-| (a) **MCP launcher's version resource**: car-bin's build.rs writes a .res (std only; serde_json, locked, as build- and dev-dependency reads the manifest) linked into codex-auto-resume-mcp.exe alone: FileVersion M.m.p.0, ProductVersion as written, ProductName, CompanyName, `Copyright (c) <publisher>. MIT License.`, "Codex Auto Resume MCP launcher", translation 0x0000/0x04b0 | `rust/crates/car-bin/build.rs`; read from the built exe by `rust/crates/car-bin/tests/mcp_launcher_image.rs`, through FileVersionInfo by `tests/test_rust_launcher_twins.py` |
-| (b) **hook launcher built twice**: check_rebuild.sh builds the advanced workspace a second time from nothing (target/ deleted) in the same folder and compares every .exe/.dll (codex-auto-resume-hook.exe required); `CAR_REBUILD_ADVANCED_ELSEWHERE=1` builds it in a third folder instead, as the tag's test did - which **fails today** (below); every archive carries `.codex-plugin` (build.rs reads it) | `advanced/rust/tools/check_rebuild.sh` |
+| **The judge**: every file the tag has under tests/ and src/advanced/tests/ (rustdiff excluded) is the tag's (git blob), dev's (recorded digest), amended at its frozen digest, restored/waiting, or retired; a listed file back to the tag's text must leave the list; test_convergence's entry carries `pending` (gate2ci's restored workflow lines, the launcher.rs read kept); the commits named made the edit; 281 tag advanced files, 274 counted; planted-input JudgeTests | `tests/test_tag_amendments.py` (18 tests) |
+| (a) **MCP launcher's version resource**: car-bin's build.rs writes a .res (std only; serde_json, locked, as build- and dev-dependency reads the manifest) linked into codex-auto-resume-mcp.exe alone: FileVersion M.m.p.0, ProductVersion as written, ProductName, CompanyName, `Copyright (c) <publisher>. MIT License.`, "Codex Auto Resume MCP launcher", translation 0x0000/0x04b0 | `src/rust/crates/car-bin/build.rs`; read from the built exe by `src/rust/crates/car-bin/tests/mcp_launcher_image.rs`, through FileVersionInfo by `tests/test_rust_launcher_twins.py` |
+| (b) **hook launcher built twice**: check_rebuild.sh builds the advanced workspace a second time from nothing (target/ deleted) in the same folder and compares every .exe/.dll (codex-auto-resume-hook.exe required); `CAR_REBUILD_ADVANCED_ELSEWHERE=1` builds it in a third folder instead, as the tag's test did - which **fails today** (below); every archive carries `.codex-plugin` (build.rs reads it) | `src/advanced/rust/tools/check_rebuild.sh` |
 | (c) **test_edition_window's launcher lines**: subsystem 3 from cargo's build (mcp_launcher_image); the launcher's bytes with and without the advanced tree: check_rebuild's standard comparison, which now requires codex-auto-resume-mcp.exe among its names | as above |
-| (d) **remote debug**: every line car-legacy accepts goes to a Rust program in app\bin, never an interpreter, no interpreter word handed on; an option-first line plans what its bare line does (13 paired, 2 alone); the core's own interpreter starts (codexstart start_through_route, lifecycle launch_watcher) put NO_REMOTE_DEBUG right after the interpreter, the sign-in value (set_startup_enabled) keeps the released form | `rust/crates/car-legacy/tests/no_interpreter.rs`; `tests/test_rust_launcher_twins.py` InterpreterStartTests |
+| (d) **remote debug**: every line car-legacy accepts goes to a Rust program in app\bin, never an interpreter, no interpreter word handed on; an option-first line plans what its bare line does (13 paired, 2 alone); the core's own interpreter starts (codexstart start_through_route, lifecycle launch_watcher) put NO_REMOTE_DEBUG right after the interpreter, the sign-in value (set_startup_enabled) keeps the released form | `src/rust/crates/car-legacy/tests/no_interpreter.rs`; `tests/test_rust_launcher_twins.py` InterpreterStartTests |
 | (e) the rest: test_structural_invariants' C# entry rows and test_chosen_runtime's reader tests are gone by S6.2a and D8 (one line each in the list); test_hook_launcher's C# anchors are its Rust ones already; the stale-launcher refusal by provenance is gate2ci's | the list's `twin` lines |
 | Re-check | `python -X utf8 tests/rustdiff/rediff_tagtests.py --reference v0.6.26 [--cargo]` |
 
@@ -9366,19 +9366,19 @@ launcher"; M-a2 FileVersion without `.0`; M-a3 no .res linked; M-a4 CompanyName 
 M-c1 `windows_subsystem = "windows"` on mcp.rs; M-d1 a setup line's tail_from 3 -> 1 (the option handed on); M-d2 HOST =
 pythonw.exe; M-d3 the MCP line's tail_from 6 -> 4; M-d4 codexstart's options `&[]`; M-d5 the option after the entry;
 planted edits to tests/test_engine.py (on no list), tests/test_hook_launcher.py (listed) and
-advanced/tests/test_advanced_page_standard.py (restored) each failed test_tag_amendments; M-b (a dangling commit whose
+src/advanced/tests/test_advanced_page_standard.py (restored) each failed test_tag_amendments; M-b (a dangling commit whose
 hook launcher embeds `env!("CARGO_MANIFEST_DIR")`) through check_rebuild: see the gates below.
 
 **Found: the advanced programs are not the same bytes from two checkout folders.** check_rebuild with the advanced
 workspace built in two folders (`d02ebeb1a`, rc=1): the standard comparison all same (11 programs, codex-auto-resume-mcp.exe
 included), profile-path scan none, but car_core.dll, codex-auto-resume-hook.exe, codex-auto-resume-setup.exe and
-codex-auto-resume.exe of advanced/rust DIFFERENT (codex-auto-resume-measure.exe same). Cause, measured with `cargo check
+codex-auto-resume.exe of src/advanced/rust DIFFERENT (codex-auto-resume-measure.exe same). Cause, measured with `cargo check
 --release -p car-platform` in two folders: car_platform's metadata hash (`libcar_platform-<hash>.rmeta`) is the same in
-rust/ (b5d86e64f0423f06 both) and differs in advanced/rust (0385f5e901568766 vs efcb7b3e0f556667) - cargo hashes a path
+src/rust/ (b5d86e64f0423f06 both) and differs in src/advanced/rust (0385f5e901568766 vs efcb7b3e0f556667) - cargo hashes a path
 dependency outside the workspace root (`../../../../rust/crates/...`) by its absolute path, and the hash reaches symbol
 names and so the layout; `--remap-path-prefix` does not touch it. Same folder, built again from nothing: see the gates.
 v0.6.26's C# hook launcher was the same bytes from two folders once normalised, so this is a loss for the advanced
-edition until a build seat fixes it (the advanced workspace's root above rust/, or the standard crates reached through a
+edition until a build seat fixes it (the advanced workspace's root above src/rust/, or the standard crates reached through a
 workspace-relative path); not fixed here (build layout, D2's two workspaces).
 
 **For Integration 15 and later seats**
@@ -9406,7 +9406,7 @@ workspace-relative path); not fixed here (build layout, D2's two workspaces).
 
 ```
 rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after d02ebeb1a's as_chunks); test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-advanced/rust   fmt rc=0; clippy rc=0; test rc=101 once: hook_launcher::a_child_that_ended_while_its_own_child_held_the_pipe_is_relayed_as_far_as_it_was_read
+src/advanced/rust   fmt rc=0; clippy rc=0; test rc=101 once: hook_launcher::a_child_that_ended_while_its_own_child_held_the_pipe_is_relayed_as_far_as_it_was_read
                 (its < 6 s bound, two release builds running beside it); alone afterwards: ok (5.13 s); cargo deny rc=0
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
 python (standard lane) test_tag_amendments test_rust_launcher_twins test_repo_hygiene test_listing_scan test_python315_encoding
@@ -9428,10 +9428,10 @@ window_anchor, tokens_reader, usage_meter_skips, app_running_answers, meter_skip
 headless, compact_done, compact_continue, off_cleanup, silent_rearm, model_fallback, headless_run,
 silent_continuation). The other proxy5 seat's files are its own section.
 
-A note for whoever runs `--run` in a fresh worktree: the files whose TakingCase drives core's engine need the rust/
+A note for whoever runs `--run` in a fresh worktree: the files whose TakingCase drives core's engine need the src/rust/
 workspace's `car-harness` release build (tests/rustdiff/engineproxy.py `harness()`), not only advserve's - without it
 stop_held_windows, usagestop_carry and their kind fail on the Rust lane with FileNotFoundError and zero calls
-(`cargo build --release --locked -p car-harness` in rust/).
+(`cargo build --release --locked -p car-harness` in src/rust/).
 
 ### Group 0: the "ready" window_anchor (`b5077f4f9`)
 
@@ -9638,12 +9638,12 @@ courier_channels, courier_process, courier_start).
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check rc=0
-## rust            nothing of rust/ but this file changed since cb2b4542d: fmt --check rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK
+## rust            nothing of src/rust/ but this file changed since cb2b4542d: fmt --check rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
 python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
                                                      scope changed: none; GREEN 116 of 116; every GREEN file green
 ```
@@ -9868,7 +9868,7 @@ forwarded (each run makes `p5g` calls), and each goes red under a mutation below
   car-adv test seam `UsageAnalytics::with_pass_bytes`); M10 caught. GREEN is **125** with it.
 * At `e6ddfe872`: advanced fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast rc=0;
   test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard Ran 32, OK. Not rerun after
-  the analytics edit: the whole rediff (the last, at `004f34827`, was 123 of 124) and check_rebuild (nothing of rust/
+  the analytics edit: the whole rediff (the last, at `004f34827`, was 123 of 124) and check_rebuild (nothing of src/rust/
   changed since `004f34827`).
 
 ### What still waits in this seat's families
@@ -9904,14 +9904,14 @@ forwarded (each run makes `p5g` calls), and each goes red under a mutation below
 (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after LaunchGuard's GuardRaised,
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after LaunchGuard's GuardRaised,
                    hooked.rs's annotated transmutes, ops_proxy5a2's two types); test --locked --no-fail-fast: advserve's
                    tests 14 ok once this seat's files were back to LF (its refused tests read worlds.rs by "
 }
 "),
                    car-adv-bin's hook_launcher pipe test failed once under load (8.6 s) and passed alone (10 ok);
                    cargo deny --locked check rc=0
-## rust            nothing of rust/ but this file changed: fmt --check rc=0; cargo deny rc=0
+## rust            nothing of src/rust/ but this file changed: fmt --check rc=0; cargo deny rc=0
 ## Seat proxy5h: the advanced proxy, completion part 5, the files that ran and differed (branch `car-v0627-proxy5h`, 2026-11-29)
 
 From `d347db336` (seat proxy5a, 116 GREEN). The seven RUN_WAITS files moved to this seat; each differing test was traced
@@ -10019,13 +10019,13 @@ it can be wrong - test_advanced_analytics's row said 17 of 23, and it was 6 of 2
 `3577f1e75`)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check rc=0
 ## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
                    (car-harness proxy.rs and proxyplug.rs changed)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
 python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
                                                      scope changed: none; GREEN 121 of 122 - every file of this seat's
                                                      green; test_advanced_courier_mail_time NOT GREEN (below)
@@ -10101,7 +10101,7 @@ long_lines, records_order).
   reset_message too. QueuePauseTests [DisableAutoResume] - `h.engine.managed = SimpleNamespace(disable_auto_resume=True)`
   set a Python attribute of core's engine proxy that car-engine never saw, so the paused take-back never ran on Rust:
   tests/rustdiff/engineproxy.py now hands `managed` (its seven fields) with every call's `sync`, and car-harness
-  proxy.rs `sync` sets car-engine's `Engine.managed` from it (rust/ workspace: the harness only; car-engine unchanged).
+  proxy.rs `sync` sets car-engine's `Engine.managed` from it (src/rust/ workspace: the harness only; car-engine unchanged).
   No product difference in either: both were the proxy's.
 
 ### records_order
@@ -10140,7 +10140,7 @@ long_lines, records_order).
 
 * Checks (seat proxy5a4, 2026-11-30, the closing sitting): `ledger.py --run` of the seven new files 7/7 GREEN on the
   release build; `cargo fmt --check` and `cargo clippy --locked --all-targets -D warnings` rc=0 in both workspaces;
-  `cargo deny --locked check` rc=0 in both; `cargo test --locked --no-fail-fast`: rust/ rc=0, advanced/rust all targets
+  `cargo deny --locked check` rc=0 in both; `cargo test --locked --no-fail-fast`: src/rust/ rc=0, src/advanced/rust all targets
   ok except one timing miss under load, `hook_launcher::tests::a_child_that_ended_while_its_own_child_held_the_pipe_is_relayed_as_far_as_it_was_read`
   (the 6 s bound, hook.rs bin target `codex-auto-resume-hook`), which passes alone 3 of 3 runs (10/10 tests, 4.5-4.8 s);
   `check_groundwork.py` OK (17 standard crates, 3 advanced crates); `check_rebuild.sh HEAD` rc=0 (python.exe and
@@ -10159,8 +10159,8 @@ long_lines, records_order).
   `code_scoped`.
 * A state read a test replaces on the instance: add it to ops_proxy5a3.rs `REPLACEABLE` / `proxy5a3_state.REPLACEABLE`
   and read it through `Faults::replaced` where car-adv reads it.
-python -X utf8 rust/tools/check_groundwork.py        rc=0
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rc=0
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)  Ran 32, OK
 diffs_advcourier_mailtime (bundled 3.14.10)          OK (11 cases); FAILS on the pre-fix smtp.rs (case 0 /ok/under)
 privacy_scan.py on every file added                  clean
@@ -10368,11 +10368,11 @@ proxy4a2's lane guard. GREEN after this seat: **112 of 281** (+5: measure_m4b, m
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after two type aliases in
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after two type aliases in
                    ops_proxy5b3.rs); test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-## rust            nothing of rust/ but this file changed since e669cd7f1: fmt --check rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rc=0
-bash advanced/rust/tools/check_rebuild.sh            rc=0
+## rust            nothing of src/rust/ but this file changed since e669cd7f1: fmt --check rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rc=0
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)  Ran 32, OK
 privacy_scan.py on every file added                  clean
 rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 111 of 113 - courier_mail_time
@@ -10420,7 +10420,7 @@ python_deadlines, python_trickle, python_choice's picker part and courier_stream
 ### Step 2: network_off on the bundled 3.14.10 (`e0acaeaea`)
 
 * ledger.py `_pth_runtime`: for an INSTALLED file on an embeddable reference, both lanes run on a run-private copy of
-  the runtime folder (in the run's scratch folder) whose `python314._pth` adds the absolute `src` and `advanced/src` -
+  the runtime folder (in the run's scratch folder) whose `python314._pth` adds the absolute `src` and `src/advanced/src` -
   what PYTHONPATH gives an installed interpreter; the runtime's own folder is untouched, the lane guard as before, the
   test not edited. An installed reference (`--reference-python system`) honours PYTHONPATH and runs as it is. proxy5b2's
   `_twin` (`py -3.14`, an installed 3.14.7) is gone. test_advanced_resident joined INSTALLED (its NothingWhileOffTests'
@@ -10483,14 +10483,14 @@ python_deadlines, python_trickle, python_choice's picker part and courier_stream
 * A test's child that finds the edition by PYTHONPATH: add the file to ledger.py `INSTALLED` (the ._pth copy).
 * A resident server a test does not hand: ops_proxy4b3 `server_factory` (loopback alone); its requests answer from
   `NoLayer` until server threads can ask the test (local_api's need, above).
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny --locked check rc=0;
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny --locked check rc=0;
                    test --locked --no-fail-fast rc=101: one test, car-adv-bin's hook_launcher
                    a_child_that_ended_while_its_own_child_held_the_pipe_is_relayed_as_far_as_it_was_read, 6.42 s past
                    its 6 s bound on a PC loaded by four seats' runs (nothing of car-adv-bin changed since e669cd7f1);
                    alone afterwards: ok (5.68 s)
-## rust            nothing of rust/ but this file changed since e669cd7f1: fmt --check rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rc=0
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+## rust            nothing of src/rust/ but this file changed since e669cd7f1: fmt --check rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rc=0
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)  Ran 32, OK
 privacy_scan.py on every file added                  clean
 rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 112 of 112; every GREEN file green
@@ -10717,11 +10717,11 @@ proxy4a2's lane guard. GREEN after this seat: **117 of 281** (+2: test_advanced_
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check rc=0   (at ff6b0546a)
-python -X utf8 rust/tools/check_groundwork.py        rc=0
-## rust            nothing of rust/ but this file changed since fddbebbfc: fmt --check rc=0; cargo deny rc=0
-bash advanced/rust/tools/check_rebuild.sh            rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rc=0
+## rust            nothing of src/rust/ but this file changed since fddbebbfc: fmt --check rc=0; cargo deny rc=0
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)  Ran 32, OK
 privacy_scan.py on every file changed                clean
 rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 114 of 114; every GREEN file green
@@ -10843,12 +10843,12 @@ proxy5b4_telegram's), ledger.py GREEN.
 ### Checks (`CARGO_BUILD_JOBS=4`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check rc=0
 ## rust            fmt --check rc=0; clippy rc=0 (after 0590761c6's type alias); test --locked --no-fail-fast rc=0;
                    cargo deny rc=0 (car-platform's credman changed: Calls, System, Through, a stand-in test)
-python -X utf8 rust/tools/check_groundwork.py        rc=0
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rc=0
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)  Ran 32, OK
 ledger.py --run telegram local_api local_api_lan credentials (release)   GREEN 4 of 4
 diffs_advcourier_state test_loopback_api (bundled 3.14.10)               OK (5 cases)
@@ -10957,12 +10957,12 @@ account_narrowing (5), failed_measurement_words (9), account_switch (14), page_a
 * 6 of 6 caught; every source restored, advserve rebuilt (rc=0).
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check rc=0 (car-engine, car-harness changed)
-## advanced/rust   fmt --check rc=0; clippy rc=0; cargo deny rc=0; test --locked --no-fail-fast rc=101: one test,
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; cargo deny rc=0; test --locked --no-fail-fast rc=101: one test,
                    car-adv-bin hook_launcher a_child_that_ended_while_its_own_child_held_the_pipe_is_relayed_as_far_as_it_was_read
                    (6.36 s / 6.82 s alone past its 6 s bound) - nothing of car-adv-bin or car-platform changed since
                    7956e9382; proxy5f recorded the same test over its bound (6.42 s). Not this seat's; left for its owner.
-python -X utf8 rust/tools/check_groundwork.py        rc=0
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rc=0
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard test_rustdiff_engineproxy_seams
                                                      (wait_quiet.sh) Ran 36, OK
 privacy_scan.py on every file added                  clean
@@ -11182,17 +11182,17 @@ differed from the reference in what the file holds; the scandir line above is fo
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0; test: see below
-## rust            fmt --check rc=0; cargo deny rc=0 (nothing of rust/ but this file changed)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0; test: see below
+## rust            fmt --check rc=0; cargo deny rc=0 (nothing of src/rust/ but this file changed)
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 ```
 
 * `cargo test --locked --no-fail-fast` (advanced): every test ok but car-adv-bin's
   `hook_launcher::a_child_that_ended_while_its_own_child_held_the_pipe_is_relayed_as_far_as_it_was_read` (a < 6 s bound on
   a `start /b ping` child) under the PC's load of five seats building; alone it passes (car-adv-bin untouched here).
-  The first run also met this worktree's own copies of worlds.rs and refused.rs written with CRLF (advanced/rust/** is
+  The first run also met this worktree's own copies of worlds.rs and refused.rs written with CRLF (src/advanced/rust/** is
   `eol=lf`): refused.rs's two source-reading tests look for "
 }
 " - the committed blobs were LF; the working copies
@@ -11222,7 +11222,7 @@ autoswitch_security). Every one of proxy5c's 20 files is green but capability_pa
 
 ### 0. The port gap (fixed in car-adv's product code)
 
-* The reference's `usage._switched_at(paths)` (v0.6.26 `advanced/src/codex_auto_resume_advanced/engine/usage.py:140`):
+* The reference's `usage._switched_at(paths)` (v0.6.26 `src/advanced/src/codex_auto_resume_advanced/engine/usage.py:140`):
   `Profiles(paths.home)`'s `last_switch_at()` and the `at` of an `intent()` that is not damaged, `type(at) is int` only,
   the larger, any raise None. Its one reader is `changed_at(paths, stamped_of, profiles=True)` (usage.py:174), read by
   `of_account` (usage.py:189) - the wrap-up's look, the forced stop's `_mark` (usage.py:671), the pause's `holding`, the
@@ -11281,10 +11281,10 @@ autoswitch_security). Every one of proxy5c's 20 files is green but capability_pa
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-## rust            fmt --check rc=0; cargo deny rc=0 (nothing of rust/ but this file changed)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## rust            fmt --check rc=0; cargo deny rc=0 (nothing of src/rust/ but this file changed)
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 ```
 
@@ -11402,13 +11402,13 @@ advanced tests on the bundled 3.14.10. GREEN after this seat: **110 of 281** (+8
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
                    (advserve's tests: only_a_tests_own_scratch_pipe_is_ever_opened new); cargo deny --locked check rc=0
                    (built in D:\car-target\car-v0627-proxy5d\advserve-mutation: the worktree's debug advserve.exe is held)
 ## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (car-platform's
                    ipc_pipe::open_with)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 privacy_scan.py on every new file                    clean
 rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 109 of 110 - courier_mail_time's banner
@@ -11417,7 +11417,7 @@ rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 
 ```
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds compatdata.py,
-autocheck.py, codex/sessions.py, conversation.py, threads.py, wmi_escape.py, advanced/tests/fakeipc.py and core's
+autocheck.py, codex/sessions.py, conversation.py, threads.py, wmi_escape.py, src/advanced/tests/fakeipc.py and core's
 compat/model.py). Audit lines added (AUDIT-v0628.md): none - every difference met was a forwarder's, none car-adv's.
 
 ### For later seats
@@ -11481,7 +11481,7 @@ test_advanced_stage4_routes. Reference: the v0.6.26 tag's advanced tests on the 
   proxy5a_headless.py's class; `headless.restore`, `proxy5d2_headless.py`: car-adv's `codex::headless::restore` over the
   test's session, each `call` asked). Without that line RestoreTests differ (the forwarder has no `_restore`).
   On that scratch merge test_advanced_headless_run (proxy5a's) differed only because this worktree had no
-  rust/target/release/car-harness.exe (core's engine proxy: FileNotFoundError at its start) - built since.
+  src/rust/target/release/car-harness.exe (core's engine proxy: FileNotFoundError at its start) - built since.
 
 ### Mutation checks
 
@@ -11499,12 +11499,12 @@ test_advanced_stage4_routes. Reference: the v0.6.26 tag's advanced tests on the 
 ### Checks
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=101 only
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=101 only
                    for car-adv-bin's hook_launcher held-pipe timing test (7.5 s / 8.5 s under the PC's load, untouched since
                    33a1900ea); alone under quiet.sh on a quiet PC: 10 passed; cargo deny --locked check rc=0
-## rust            nothing of rust/ changed since 33a1900ea: fmt --check rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+## rust            nothing of src/rust/ changed since 33a1900ea: fmt --check rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 privacy_scan.py on every new file                    clean
 rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 111 of 112 - courier_mail_time's banner
@@ -11529,8 +11529,8 @@ codex/headless.py). Audit lines added (AUDIT-v0628.md): none.
 ### What is left
 
 * test_advanced_courier_mail_time (GREEN since proxy4b4) differs on this branch's re-diff every time (21-25 s, not load):
-  trace it - first build 33a1900ea's advserve (`git checkout 33a1900ea -- advanced/rust`, build, `ledger.py --run`, then
-  `git checkout HEAD -- advanced/rust`) to tell this branch's change from the PC; nothing of this seat's touches the
+  trace it - first build 33a1900ea's advserve (`git checkout 33a1900ea -- src/advanced/rust`, build, `ledger.py --run`, then
+  `git checkout HEAD -- src/advanced/rust`) to tell this branch's change from the PC; nothing of this seat's touches the
   courier, but that is a suspect, not a cause.
 * Integration 15: one surfaces world (`ops_proxy5d2::with_measuring(card_world())`), proxy5a's Follower `_restore` line,
   then `ledger.py --run test_advanced_stage4_routes.py`.
@@ -11626,14 +11626,14 @@ stays in RUN_WAITS (two JobTests do not reach car-adv); report and shots wait fo
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free C: 100 GB, D: 350 GB)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
                    (a first pass under load had car-adv-bin's hook_launcher 6 s timing test at 6.16 s; alone it passes);
                    cargo deny --locked check rc=0
-## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of src/rust/
                    but GROUNDWORK.md and tools/check_groundwork.py changed)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates) - after
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates) - after
                    SQLITE_CALLBACKS took advserve's two trace callbacks by file and name (`08416e10a`)
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 run.py --reference v0.6.26 --reference-python bundled -k advhook_handler   Ran 3 OK (hook input: 974 cases)
 privacy_scan.py on every added file: clean
@@ -11709,7 +11709,7 @@ and test_advanced_report_github stay in RUN_WAITS, each with its proved reason (
   `test_a_process_still_running_when_its_starter_ends_is_ended_with_it` - run as the test runs it on the lane
   (scratchpad `car-v0627-proxy5e2-childprobe.py`: the worker's shim installed, `[sys.executable, "-c", ...]` with the
   lane's environment): the child never loads the shim, on the bundled 3.14.10 nor on an installed 3.13 (only the worker
-  installs it; the child's path is src and advanced/src), and its run_process is the reference's.
+  installs it; the child's path is src and src/advanced/src), and its run_process is the reference's.
   `test_one_that_cannot_be_put_in_the_job_is_ended_unrun_and_gh_failed`: its process is started by the test's
   `subprocess.Popen` and its job failures are the reference module's `_job`/`_kernel`, all in the test process;
   car-adv starts gh with car-platform's starter as a `std::process::Child`, which no process the test started can be,
@@ -11734,16 +11734,16 @@ and test_advanced_report_github stay in RUN_WAITS, each with its proved reason (
 ### Checks so far, and what is left (written at 98 % weekly, `aea8e42f3`)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after aea8e42f3's Patched alias);
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after aea8e42f3's Patched alias);
                    test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-## rust            fmt --check rc=0; cargo deny rc=0 (nothing of rust/ but this file changed: clippy and test as proxy5e's)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+## rust            fmt --check rc=0; cargo deny rc=0 (nothing of src/rust/ but this file changed: clippy and test as proxy5e's)
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
 ledger.py --run test_advanced_report.py             GREEN  tests 32  calls {"arming": 1, "open": 29, "p5e": 768, ...}
 ledger.py --run test_advanced_shots.py              NOT GREEN, no test differs between the lanes (MadeTests, above)
 privacy_scan.py ops_proxy5e_flow.rs proxy5e_flow.py  clean
 ```
 
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 
 rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 107 of 108 - test_advanced_courier_mail_time
@@ -11795,7 +11795,7 @@ Every other comparison of every other family still asserts equality directly: a 
   CAR_NO_POWER_ACTION is set the bridge's `power-action` offers no action, each with the reason `no_power_action`
   (arming is refused as for any unavailable action), the watcher's check before a countdown says unavailable, and the
   watcher logs one line at its start. `available` itself (the reference's twin) is unchanged.
-  LEFT, the C# part: gui/SettingsPower.cs `PowerUnavailableLine` does not know `no_power_action` yet (it falls to the
+  LEFT, the C# part: src/gui/SettingsPower.cs `PowerUnavailableLine` does not know `no_power_action` yet (it falls to the
   privilege or sleep sentence). Wanted: in the Then-list loop treat it as `no_privilege` is treated (one line for all
   three) with the new key `power.unavailable.no_power_action`, English "Nothing is offered: CAR_NO_POWER_ACTION is set
   for this program, so it never puts this PC to sleep or shuts it down." - then the GUI set, one module at a time.
@@ -11838,7 +11838,7 @@ English only); the C# key above when the C# part lands.
   (STALE); R4 O2's entry with no source (IntendedShape fails); O3 `contradicts_pass` always false (o3_tests); O1
   `keep_fails` keeps nothing (o1_tests); O4 `available_here` ignores the variable (power_guard); O4 no start line
   (watcher_api); O2 not running answers 2 (table). O5 changes no code: R1 is its mutation.
-- Gates: rust and advanced/rust fmt --check rc=0, clippy --locked --all-targets -D warnings rc=0 (after two test-module
+- Gates: rust and src/advanced/rust fmt --check rc=0, clippy --locked --all-targets -D warnings rc=0 (after two test-module
   fixes: IndexMap `shift_remove`, `format_args!`), cargo test --locked --no-fail-fast rc=0, cargo deny rc=0;
   check_groundwork OK (17 standard, 3 advanced crates); check_rebuild rc=0 (advanced built twice: every program the same;
   no profile path in any binary).
@@ -11857,13 +11857,13 @@ public-repository guard (test_private_release):
 |---|---|---|
 | `rust-build` | both workspaces `. tools/rustflags.sh release && cargo build --release --locked`, and `-p car-adv --example advserve`; the `.exe`/`.dll` of both `target/release` and advserve kept as the artifact `rust-release-build` | about 25 min cold (12 min here, this PC) |
 | `rust-core` (16 jobs) | edition standard and advanced, parts 1-8: the WHOLE standard suite (tests/) on the Rust build, `tests/rustdiff/rust_lanes.py --lane E --part K/8 --must-run tests/test_hook_launcher.py`; outcomes and seconds kept as `rust-outcomes-E-K` | 40-46 min a part (8636 s and 10062 s of Python seconds in 8 parts = 1080 s and 1258 s, times the 2.2 measured here) |
-| `rust-proxy` | the advanced half (P7 Q3 (c), the files left after D8): every GREEN file of advproxy/ledger.py on both lanes on the bundled 3.14.10 (`--proxy --reference-python bundled --report`), then test_advanced_page_standard with `--must-run` (its real-launcher check reads `rust/target/release/codex-auto-resume-mcp.exe`); the report kept as `rust-proxy-report` | about 30 min (102 files, 507 s a lane on Python) |
+| `rust-proxy` | the advanced half (P7 Q3 (c), the files left after D8): every GREEN file of advproxy/ledger.py on both lanes on the bundled 3.14.10 (`--proxy --reference-python bundled --report`), then test_advanced_page_standard with `--must-run` (its real-launcher check reads `src/rust/target/release/codex-auto-resume-mcp.exe`); the report kept as `rust-proxy-report` | about 30 min (102 files, 507 s a lane on Python) |
 
 `tests/rustdiff/rust_lanes.py` runs scripts/test_parts.py's own functions (deal, workers, annotations, outcomes, seconds) on a
 private copy of the module whose lane table is tests/ alone (the advanced lane = test.yml's advanced lane without its second
 suite, whose files are the proxy's), with CODEX_AR_CORE=rust, CAR_NO_REAL_ENGINE=1 and CAR_NO_POWER_ACTION=1 in every worker.
 `--must-run FILE`: refuses to start when the build the file reads is missing (MUST_RUN maps the hook launcher test to
-`advanced/rust/target/release/codex-auto-resume-hook.exe` and test_advanced_page_standard to the MCP launcher), and fails the
+`src/advanced/rust/target/release/codex-auto-resume-hook.exe` and test_advanced_page_standard to the MCP launcher), and fails the
 part when that file's tests skip there. The lanes never write `python scripts/test_parts.py` or `unittest discover`: the tag's
 test_workflow_privilege holds the set of workflows that run the suite to release/sync-ko/test (the lanes still fetch the tags
 and leave no token, which tests/test_rust_lanes.py holds instead). Artifacts are `rust-*`, so durations.yml's `seconds-*`
@@ -11923,13 +11923,13 @@ rebuild (e) runs the scratch tree's own rust_release, so its record is that tree
 
 ### The main session's two CI items for seat ui4 (2026-11-29, in ffa59f109)
 
-* test.yml: both jobs restore `rust/target/release/codex-auto-resume-mcp.exe` (and its .d) from actions/cache, keyed by
-  hashFiles of rust/Cargo.toml, Cargo.lock, rust-toolchain.toml, .cargo/config.toml, tools/rustflags.sh and rust/crates/**,
+* test.yml: both jobs restore `src/rust/target/release/codex-auto-resume-mcp.exe` (and its .d) from actions/cache, keyed by
+  hashFiles of src/rust/Cargo.toml, Cargo.lock, rust-toolchain.toml, .cargo/config.toml, tools/rustflags.sh and src/rust/crates/**,
   and build only the launcher where the cache has none (`cargo build --release --locked -p car-bin --bin
-  codex-auto-resume-mcp` after `. tools/rustflags.sh release`; 5 min 20 s here; nothing in a tree without rust/). Chosen over
+  codex-auto-resume-mcp` after `. tools/rustflags.sh release`; 5 min 20 s here; nothing in a tree without src/rust/). Chosen over
   a whole-workspace build (the Python lanes read only the launcher) and over a shared build job (it would change the tag's
   job shape). No step `if:` (the tag's test_split_runs lists them). test_private_release: test.yml is the tag's text plus
-  exactly these two steps in each job. On a commit that changes rust/, every job of the first run misses the cache and builds.
+  exactly these two steps in each job. On a commit that changes src/rust/, every job of the first run misses the cache and builds.
 * release.yml's reproducibility step wants exactly build/rust_release.py `GUI_EXECUTABLES` (`--gui-executables`):
   build/CodexAutoResumeSettings.exe, build/CodexAutoResume.exe, build/codex-auto-resume-mcp.exe (ui4's placed launcher),
   advanced/CodexAutoResumeSettings.exe. On this branch alone (no ui4) make_gui places no launcher, so the step would refuse
@@ -11953,7 +11953,7 @@ rebuild (e) runs the scratch tree's own rust_release, so its record is that tree
 1. DONE, rc 0: after d954bcf79 (test_release_rust_payload Ran 26 OK), test_rust_lanes, test_launcher_provenance,
    test_private_release and test_workflow_privilege (standard lane); through gui_lock.sh, one module each: test_reproducible,
    test_tooling_round2, test_build_tooling_audit, test_setup, test_edition_audit, test_repo_hygiene. The advanced lane
-   (CODEX_AR_EDITION=advanced, PYTHONPATH src;advanced/src;tests) for the restored tag files: test_build_tooling_audit,
+   (CODEX_AR_EDITION=advanced, PYTHONPATH src;src/advanced/src;tests) for the restored tag files: test_build_tooling_audit,
    test_release_notes_bound, test_installer_v0623_audit, test_convergence, test_setup, test_legacy_bootstraps, test_split_runs.
 2. Mutations: `python scratchpad/car-v0627-gate2ci-mutate.py` (twelve: must-run skips, CODEX_AR_CORE, the advanced lane's
    environment, a dropped part, the dropped --must-run, the provenance's time, record, tree, call and hook checks, --rust
@@ -12124,7 +12124,7 @@ GUI lock and its UI probe spun), test_bridge_encoding (rerun alone: 1 PATCH, con
 ### Gates (at `eb8c43026`'s sources)
 
 rust: fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny --locked check: rc=0.
-advanced/rust: the same four: rc=0. check_groundwork: OK (17 standard crates, 3 advanced). check_rebuild (CAR_REBUILD_DIR on
+src/advanced/rust: the same four: rc=0. check_groundwork: OK (17 standard crates, 3 advanced). check_rebuild (CAR_REBUILD_DIR on
 D:): every standard program the same with and without the advanced tree, profile-path scan clean, rc=0. privacy_scan: clean
 on every added file.
 
@@ -12141,14 +12141,14 @@ the tag, then test_rust_stub_machine on the Python lane and the 22 files this se
   written 2026-11-29 15:35 UTC by an earlier Rust-core run) is left as found: the main session decides (the real install's
   notification buttons go nowhere until a Repair or reinstall registers it again).
 * test_rust_release (advanced lane) and test_gui_layout need parts of their own, or a re-deal from CI's seconds.
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 2deb976c6: an unused import
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 2deb976c6: an unused import
                    in ops_proxy5f3's test); test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-## advanced/rust   fmt --check rc=0 (after `28439e2fa`, cargo fmt); clippy --locked --all-targets -D warnings rc=0;
+## src/advanced/rust   fmt --check rc=0 (after `28439e2fa`, cargo fmt); clippy --locked --all-targets -D warnings rc=0;
                    test --locked --no-fail-fast rc=0 (the asked-fleet test's literal fixed in 28439e2fa; car-adv-bin's
                    hook_launcher passed this time); cargo deny --locked check rc=0
-## rust            nothing of rust/ but this file changed since 6041230b6: fmt --check rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rc=0
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+## rust            nothing of src/rust/ but this file changed since 6041230b6: fmt --check rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rc=0
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard test_rustdiff_engineproxy_seams
                                                      (wait_quiet.sh) Ran 36, OK (again after e932c5767)
 privacy_scan.py on every file added                  clean
@@ -12159,10 +12159,10 @@ rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (its scope now adds
 engine/steer.py, control/steer.py and surfaces.py). Audit lines added (AUDIT-v0628.md): none - nothing of car-adv
 differed from the reference here; I3 is a test gap, not odd reference behaviour.
-## advanced/rust   (at 0eba74688) fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked
+## src/advanced/rust   (at 0eba74688) fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked
                    --no-fail-fast rc=0 (refused.rs 10 ok, waketimer's filetime_exact ok); cargo deny --locked check rc=0
-## rust            nothing of rust/ but this file changed since d347db336: fmt --check rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+## rust            nothing of src/rust/ but this file changed since d347db336: fmt --check rc=0; cargo deny rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 rediff_advproxy.py --reference v0.6.26 --build (at 0eba74688)
                                                      scope changed: none; GREEN 122 of 123 - courier_mail_time's banner
@@ -12180,7 +12180,7 @@ No odd reference behaviour was kept by this seat: AUDIT-v0628.md has no line of 
   world whose every hand answers `__unset__` where the test set none, falling back to those hands (ops_proxy5g.rs).
 * A thread the reference starts with a seam (`start(target)`): hand the test a callable that runs car-adv's target
   back as a nested request (`target.run`); never a car-adv thread that asks the test.
-* advanced/rust/** is LF (.gitattributes): a Python edit in text mode on Windows writes CRLF, and refused.rs's source
+* src/advanced/rust/** is LF (.gitattributes): a Python edit in text mode on Windows writes CRLF, and refused.rs's source
   scans (`find("\n}\n")` of worlds.rs) then fail - write bytes, or run `cargo fmt` (which rewrites only what it formats).
                                                      (wait_quiet.sh) Ran 36, OK
 diffs_advtime_fleet (run.py -k, bundled 3.14.10)     Ran 3, OK (the System Folder makes car-adv's product calls as before)
@@ -12188,9 +12188,9 @@ privacy_scan.py on every file added                  clean
 rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 113 of 113; every GREEN file green
 ```
 
-A first re-diff said 64 of 113: this worktree's rust/target had no car-harness or car-core-stub (the core shim's files
-ran no test, calls {}); after `cargo build --release --locked` in rust/, 113 of 113. A new seat's worktree builds
-rust/'s release binaries before a re-diff.
+A first re-diff said 64 of 113: this worktree's src/rust/target had no car-harness or car-core-stub (the core shim's files
+ran no test, calls {}); after `cargo build --release --locked` in src/rust/, 113 of 113. A new seat's worktree builds
+src/rust/'s release binaries before a re-diff.
                                                      scope changed: none; GREEN 119 of 120 - test_advanced_courier_mail_time
                                                      NOT GREEN (below)
 run.py --reference v0.6.26 -k EngineTraceDiff -k EnginePlugDiff -k EnginePanicDiff (car-harness's guards changed)
@@ -12249,7 +12249,7 @@ test_advanced_parallel). test_advanced_analytics is seat proxy5g's (its UsageAna
 ```json
 "decisions": {"SaidTests": "maintainer 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)"},
 "amended": {
-  "advanced/tests/test_advanced_window_anchor_state.py": {
+  "src/advanced/tests/test_advanced_window_anchor_state.py": {
     "class": "W-i",
     "decision": "SaidTests",
     "commits": ["c49d8cd5c"],
@@ -12321,13 +12321,13 @@ test_advanced_parallel). test_advanced_analytics is seat proxy5g's (its UsageAna
 `67986ea62`)
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 67986ea62's Option::filter);
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 67986ea62's Option::filter);
                    test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
 ## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
                    (car-harness: workers.rs, proxy.rs, engine.rs, main.rs)
-python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+python -X utf8 src/rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
-bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+bash src/advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
 python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
                                                      scope changed: none; GREEN 122 of 122 - every GREEN file green
                                                      (test_advanced_courier_mail_time green again: proxy5h's red did
@@ -12387,8 +12387,8 @@ were not forwarded); paced_expiry 2/4, open_target 15/21, reset_credit 18/22, re
   harness guard read but before the proxyplug exit-order fix, 20 of 22 (two `nothing_waiting` tests); rerun it.
 * Not yet done: ledger.py GREEN rows for the passing files (and RUN_WAITS for reset_credit if it still differs); the
   mutation checks (scratchpad `car-v0627-proxy5i-mutate.py`, I1-I8 written, not run); the gates in both workspaces
-  (rust/ changed: car-harness), check_groundwork, check_rebuild, the four Python guard tests, rediff_advproxy --build
-  (car-harness must be rebuilt too: `cargo build --release --locked -p car-harness` in rust/) - every GREEN file, since
+  (src/rust/ changed: car-harness), check_groundwork, check_rebuild, the four Python guard tests, rediff_advproxy --build
+  (car-harness must be rebuilt too: `cargo build --release --locked -p car-harness` in src/rust/) - every GREEN file, since
   the errand guard is now really read for every errand through car-harness; privacy_scan on the new files.
 * test_advanced_remote_reach: 21 of 23 on Rust; its two (`roles._server_factory` set after the Roles is made; a server
   with `addresses`) and its imports (control.remote, courier.api, courier.keep, engine.fleet, engine.remote,
@@ -12414,11 +12414,11 @@ were not forwarded); paced_expiry 2/4, open_target 15/21, reset_credit 18/22, re
   (git status clean), the debug build rebuilt (rc=0).
                    cargo deny --locked check rc=0
 ## rust            fmt --check rc=0 (after 99364a099); clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-python -X utf8 rust/tools/check_groundwork.py        rc=0
+python -X utf8 src/rust/tools/check_groundwork.py        rc=0
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard
   test_rustdiff_engineproxy_presend test_rustdiff_advproxy_locale (wait_quiet.sh)        Ran 39, OK
 privacy_scan.py on every file added                  clean
-bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+bash src/advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 117 of 117; every GREEN file green
 ```
 
@@ -12430,7 +12430,7 @@ reference; the three gaps were the proxy's.
 
 Writes only `tests/` (tests/rustdiff/HostProbe.cs, PlanProbe.cs, planproxy.py, hostpopup.py, hosttip.py, surfaceproxy.py,
 surface_ledger.json; tests/test_host_tipcard.py, test_host_row_menu.py, test_host_tray_open_popup.py, test_host_tray_story.py,
-test_host_look_scans.py) and this section; nothing in `gui/`, `src/`, `build/`, `rust/` (but this file) or `advanced/` changed;
+test_host_look_scans.py) and this section; nothing in `src/gui/`, `src/`, `build/`, `src/rust/` (but this file) or `src/advanced/` changed;
 no window shown, nothing captured, nothing pushed; every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and
 `CAR_NO_REAL_ENGINE=1`.
 
@@ -12487,7 +12487,7 @@ constant); test_host_look_scans - CAR_SCAN_ROOT, a copy of the tree with one key
 * **The motion picture's timers**: PlanProbe `constant` answers `frame_ms` (PopupWindow.FrameMs); MotionPopupPlanOnHostTests
   (test_host_tray_story.py) runs PopupPlanTests' two timer tests with the Python window's FRAME_MS and the popup's
   GLIDE_FRAME_MS the host's (the plans are the committed files and read neither).
-* **The plug's key** (test_usage_surfaces KeyTests): a scan twin in test_host_look_scans.py, gui/TrayWords.cs `Extra` and
+* **The plug's key** (test_usage_surfaces KeyTests): a scan twin in test_host_look_scans.py, src/gui/TrayWords.cs `Extra` and
   car-surface's `popup::model::EXTRA` against domain/plug's EXTRA. PopupTests' two run through car-surface's newest_reading,
   which now hands back the watcher's own reading object where Rust chose it (the reference returns that very object).
 
@@ -12507,7 +12507,7 @@ unfailed (the failure seen); test_usage_surfaces PopupTests readingcopy (the wat
 KeyOnHostTests with the icon's key changed in a copy of the tree, and with car-surface's.
 
 **Still pending, and what they need** (their rows' `needs` say it): test_tray_tip_messages 3 (ShowTests' first rest needs a
-MakeTip seam in gui/TrayIcon.cs ShowTip, which makes `new TipCard(...)` itself - gui/ is not a test seat's; LiveCardTests 2
+MakeTip seam in src/gui/TrayIcon.cs ShowTip, which makes `new TipCard(...)` itself - src/gui/ is not a test seat's; LiveCardTests 2
 show the real card far off the screen); test_settings_unreadable 3 and test_tray_cards AppWiringTests 8 (app.App - the
 watcher's settings refresh and its cards' wiring - is the Rust watcher's, and no shim route reaches codex_auto_resume.app yet;
 engineproxy routes Engine only); test_screenshots stays the pictures' pass.
@@ -12517,7 +12517,7 @@ test_host_tipcard Ran 5 OK, test_host_row_menu Ran 31 OK, test_host_tray_story R
 test_host_look_scans Ran 3 OK, test_usage_surfaces (shim) Ran 10 OK; the guard modules test_surface_ledger, test_host_look_scans, test_host_shell,
 test_host_contract, test_guiscan Ran 42 OK (3 skips, theirs, none over what this seat changed); `rediff_ui_tests.py --reference v0.6.26`
 (gui_lock.sh, detached; shim asserted): **450 ledger tests on the host through the shim pass** (Ran 454 with the askback), the ledger
-and the host twins Ran 257 OK, exit 0; check_groundwork OK; privacy_scan clean on every changed file. No Rust, advanced or gui/ file
+and the host twins Ran 257 OK, exit 0; check_groundwork OK; privacy_scan clean on every changed file. No Rust, advanced or src/gui/ file
 changed, so the Rust gates and check_rebuild are the integration's (as ui2's). The re-diff command is `python -X utf8
 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`: it reads the rows' host_tests and every twin's home, so this seat's are in it.
 No AUDIT-v0628 line: nothing odd of the reference was found (the reference hands back the watcher's own reading object; the proxy
@@ -12536,8 +12536,8 @@ now does the same).
 Writes `build/make_gui.ps1`, `build/edition_audit.py`, `build/rust_edition_audit.py`, `tests/` (test_edition_build.py,
 test_edition_window.py, test_reproducible.py, rustdiff/HostProbe.cs, PlanProbe.cs, planproxy.py, hosttipicon.py, the new
 rustdiff/hostlivetip.py, test_host_tray_tip_messages.py, the new test_host_days_scene.py, rustdiff/surface_ledger.json) and this
-section. No gui/*.cs file changed (the MakeTipCard seam the ui3 row asked for was already in gui/TrayIcon.cs, S6.3e's
-d1ac4d50e, the live icon's `MakeLiveTip`; gui/TrayIcon.cs was edited only for two source mutations and restored from a copy).
+section. No src/gui/*.cs file changed (the MakeTipCard seam the ui3 row asked for was already in src/gui/TrayIcon.cs, S6.3e's
+d1ac4d50e, the live icon's `MakeLiveTip`; src/gui/TrayIcon.cs was edited only for two source mutations and restored from a copy).
 Nothing pushed; no picture made; the one window shown is LiveCardTests' twin's TipCard at the test's own far-off coordinates
 (-31000, ...), SW_SHOWNOACTIVATE, destroyed in its teardown, under gui_lock.sh (the screen witness saw nothing on the screen).
 Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`.
@@ -12545,7 +12545,7 @@ Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_
 ### 0. test_advanced_page_standard green on both lanes, unedited
 
 * **build/make_gui.ps1**: the standard run places car-bin's `codex-auto-resume-mcp.exe` from the standard workspace's release
-  build (`rust\target\release`, the bytes rust_release.py and make_release.py pack) at `$Out\codex-auto-resume-mcp.exe`, where
+  build (`src\rust\target\release`, the bytes rust_release.py and make_release.py pack) at `$Out\codex-auto-resume-mcp.exe`, where
   v0.6.26's standard run compiled its C# one; the advanced run places none (one launcher for both editions, D18). Missing, it is
   built as `rust_release.build()` builds it (`. tools/rustflags.sh release && cargo build --release --locked`, two jobs unless
   CARGO_BUILD_JOBS says otherwise; Git's bash, never the Windows folder's WSL bash.exe). `-RustWorkspace` names a workspace;
@@ -12561,11 +12561,11 @@ Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_
   for every literal as before.
 * Tests that pinned "no launcher" (v0.6.27 edits, not v0.6.26's): test_edition_build's launcher test (compiles none, places
   cargo's in a standard block of its own), test_edition_window's standard folder listing, test_reproducible's folder (the
-  placed launcher is rust/target/release's byte for byte).
+  placed launcher is src/rust/target/release's byte for byte).
 * Checks: test_advanced_page_standard (advanced lane, Python core and CODEX_AR_CORE=rust, gui_lock.sh) Ran 2 OK each;
   test_edition_build 20 OK, test_edition_window 11 OK, test_reproducible 28 OK, test_edition_audit + test_rust_release 62 OK
   (1 skip, theirs); make_gui standard + advanced twice on a scratch root: the four executables byte-identical, the launcher =
-  rust/target/release's; the launcher deleted, make_gui built it again to the same bytes; from a folder with no workspace, no
+  src/rust/target/release's; the launcher deleted, make_gui built it again to the same bytes; from a folder with no workspace, no
   launcher and rc 0 (scratchpad `car-v0627-ui3-ui4-makegui-check.py`).
 * **For the main session**: the Python test lanes on CI build no Rust, so a make_gui test there builds the standard workspace
   once per lane (minutes; the tests' make_gui timeout is 900 s). rust.yml builds both workspaces before make_gui already.
@@ -12585,7 +12585,7 @@ Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_
   fonts._letters, as the core does) and held at each question, and answers hwnd, visible, text, `_plan["size"]`, `_fade`; the
   original's `_pump` pumps the host's thread (`pump`). The test's own user32 reads the host's window by its handle.
 * Mutation checks (fresh processes, gui_lock.sh; `scratchpad/ui4/mut-*.json`): first rest - tipheld (error: no `__func__`),
-  tipdays, tipcontent (edition dropped); and in gui/TrayIcon.cs itself, ShowTip handing `() => false` for PopupHeld and `!Days`
+  tipdays, tipcontent (edition dropped); and in src/gui/TrayIcon.cs itself, ShowTip handing `() => false` for PopupHeld and `!Days`
   (`src-held`, `src-days`, the file restored); LiveCardTests - tipnoscreen (work one pixel higher) and tipfadeon fail the show
   test, tipslow (a tenth of the pump) fails the fade test.
 * test_host_tray_tip_messages Ran 17 OK (the 14 earlier twins unchanged on MakeTipCard).
@@ -12593,7 +12593,7 @@ Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_
 ### 2. test_settings_unreadable 3 and test_tray_cards AppWiringTests 8: not routed
 
 Not done (the seat's context went to steps 0, 1 and 3; nothing half-made is left in the tree). What each needs, read from the
-tests and from rust/crates/car-watcher/src/app.rs:
+tests and from src/rust/crates/car-watcher/src/app.rs:
 
 * **test_settings_unreadable WatcherTests 3** drive `codex_auto_resume.app.App` itself: `App(paths, codex_home=, enable_logging=False)`
   over a scratch home, `refresh_settings(engine)` with a SimpleNamespace engine (`store`, `apply_policy(values, keys)`
@@ -12645,7 +12645,7 @@ was run over; the guard modules test_surface_ledger, test_host_look_scans, test_
 test_host_tray_tip_messages again) Ran 59 OK; `rediff_ui_tests.py --reference v0.6.26` (gui_lock.sh, detached; shim asserted):
 **455 ledger tests on the host through the shim pass** (Ran 459 with the askback; 450 before), the ledger and the host twins
 Ran 262 OK (257 before), exit 0; check_groundwork OK; privacy_scan clean on every changed and added file. No Rust or
-advanced/ file changed, so the cargo gates and check_rebuild are the integration's (as ui2's and ui3's). The re-diff command is
+src/advanced/ file changed, so the cargo gates and check_rebuild are the integration's (as ui2's and ui3's). The re-diff command is
 `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26` (it reads the rows' host_tests and every twin's home).
 AUDIT-v0628: one line (the page seat's test_advanced_page_standard line resolved, and the launcher's std words).
 
@@ -12661,9 +12661,9 @@ module imported `codex_auto_resume.ui.tray.tipcard` itself; it reaches it throug
 
 ## Seat ui5: the watcher's App on car-watcher (branch `car-v0627-ui3`, from ui4 `85056c65c`, 2026-11-30)
 
-Writes `rust/crates/car-harness/src/watcherapp.rs` (new; `app.*` calls in main.rs), `bridge.rs` (`managed_of` pub(crate)),
-`rust/crates/car-watcher/src/app.rs` (one test-only accessor), `tests/rustdiff/appproxy.py` (new), `tests/rustdiff/shim.py`
-(the APP line), `tests/rustdiff/surface_ledger.json` and this section. No gui/ file, no window, nothing captured, nothing pushed;
+Writes `src/rust/crates/car-harness/src/watcherapp.rs` (new; `app.*` calls in main.rs), `bridge.rs` (`managed_of` pub(crate)),
+`src/rust/crates/car-watcher/src/app.rs` (one test-only accessor), `tests/rustdiff/appproxy.py` (new), `tests/rustdiff/shim.py`
+(the APP line), `tests/rustdiff/surface_ledger.json` and this section. No src/gui/ file, no window, nothing captured, nothing pushed;
 every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`.
 
 * **car-watcher accessor (test-only)**: `App::harness_settings() -> (&settings, &stored)`, `#[doc(hidden)]`; the product
@@ -12707,18 +12707,18 @@ every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_
 through the shim pass** (Ran 465 with the askback; 455 before); the ledger and twins half Ran 262 with one failure, this seat's own
 (the settings row's route word set to `shim`, which a drawn row may not carry), fixed in 5699ccc9a; then the guard modules
 test_surface_ledger, test_host_look_scans, test_host_shell, test_host_contract, test_guiscan Ran 42 OK (only the ledger's field
-changed between the two). test_settings_unreadable on the shim Ran 9 OK; AppWiringTests' three Ran OK. rust/: cargo fmt --check,
+changed between the two). test_settings_unreadable on the shim Ran 9 OK; AppWiringTests' three Ran OK. src/rust/: cargo fmt --check,
 clippy --locked --all-targets -D warnings, cargo test --locked -p car-harness -p car-watcher (the two crates changed), cargo deny
---locked check: all rc 0; check_groundwork OK; check_rebuild rc 0 (every binary the same with and without advanced/, no
-profile path). advanced/rust unchanged. AUDIT-v0628: one line (the refresh gaps above). privacy_scan clean on every changed file.
+--locked check: all rc 0; check_groundwork OK; check_rebuild rc 0 (every binary the same with and without src/advanced/, no
+profile path). src/advanced/rust unchanged. AUDIT-v0628: one line (the refresh gaps above). privacy_scan clean on every changed file.
 The re-diff command is `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`.
 
 ## Seat ui6: test_tray_cards on car-watcher's route and the host's windows (branch `car-v0627-ui3`, from ui5 `4b23d055e`, 2026-11-30)
 
-Writes `rust/crates/car-watcher/src/notices.rs` (a test seam), `surface.rs` (`activate` split), `app.rs` (the announce's
-clock only; refresh_settings and Homes untouched, watchfix's), `rust/crates/car-harness/src/watcherapp.rs`, `main.rs`
+Writes `src/rust/crates/car-watcher/src/notices.rs` (a test seam), `surface.rs` (`activate` split), `app.rs` (the announce's
+clock only; refresh_settings and Homes untouched, watchfix's), `src/rust/crates/car-harness/src/watcherapp.rs`, `main.rs`
 (serve), `tests/rustdiff/appproxy.py`, `HostProbe.cs`, the new `tests/rustdiff/hostcardwire.py` and
-`tests/test_host_tray_cards.py`, `tests/rustdiff/surface_ledger.json` and this section. No gui/ file changed (four were
+`tests/test_host_tray_cards.py`, `tests/rustdiff/surface_ledger.json` and this section. No src/gui/ file changed (four were
 broken for mutation checks and put back from a copy). Nothing pushed, no picture made; the windows shown are the
 originals' own: IconHostTests' twins add the host's real icon to the notification area exactly as the originals add the
 reference's, removed in their teardown, under gui_lock.sh; every card window stays unshown (probe mode). Every run kept
@@ -12760,7 +12760,7 @@ reference's, removed in their teardown, under gui_lock.sh; every card window sta
   `tray.open_dashboard`/`tray.open_chat`), the notices it announces under the same stand-ins as app.announce.
 * **appproxy**: `_start_tray(stop)` asks app.start_tray and, at `surfaces`, makes the test's `tray.Tray` as HostSurfaces.Start
   makes the TrayIcon from that event (icon, catalog, edition, demo name, days, the log) with the three card wires only where
-  gui/'s sources post them (`_host_wires`: TrayIcon.cs `Post(HostActions.CardsAttached,` -> `inbox`; CardStack.cs
+  src/gui/'s sources post them (`_host_wires`: TrayIcon.cs `Post(HostActions.CardsAttached,` -> `inbox`; CardStack.cs
   `NoticeAction,` -> `on_notice_action` = the routed `_notice_action`; `NoticeComplete,` -> `on_notice_complete` =
   notifier.complete); the icon's other actions as the reference's App hands them (the host posts each to the watcher;
   test_tray_reuses_window's toggle still reaches the control layer). `_notice_action(uri)` asks app.notice_action, unless
@@ -12788,7 +12788,7 @@ reference's, removed in their teardown, under gui_lock.sh; every card window sta
 * **Stays pending: IconHostTests.test_a_card_is_drawn_in_the_theme_and_motion_stored_now.** It patches tray_popup's Windows
   probes and notice_presence.battery_saver; TrayIcon.CardLook asks Windows itself (CardStack.Look: SurfaceTheme
   AppsUseLightTheme/HighContrast/ReducedMotion/TextScale, TrayPlace.BatterySaver are static calls with no seam). A twin needs
-  those five made seams in gui/SurfaceTheme.cs and gui/TrayPlace.cs (and the GUI set run), then the stored half handed as
+  those five made seams in src/gui/SurfaceTheme.cs and src/gui/TrayPlace.cs (and the GUI set run), then the stored half handed as
   the watcher's `settings` event (SurfaceTheme.AdoptSettings).
 
 Ledger: test_tray_cards 13 of 15 on the host (8 routed, 5 twins), still pending with the two above: **host 67, pending 17,
@@ -12799,14 +12799,14 @@ Logs `scratchpad/car-v0627-ui3-ui6-mut-*.log`, `-srcmut-*.log`, `-twmut-*.log`; 
 it ran over; the clean pass after each batch was OK.
 * Proxy rules (`CAR_APP_MUTATE`, shim): `notoast` (the toasts not run on the test's PowerShell) fails the setting-off test
   (both subtests); `noticekey`, `absent` (the test's presence says locked) and `clock` (the test's times midnight) fail the
-  card-hosted test; `nostart` fails the icon-wiring test, `nolog` the card-log test; `CAR_APP_GUI_ROOT` (a copy of gui/
+  card-hosted test; `nostart` fails the icon-wiring test, `nolog` the card-log test; `CAR_APP_GUI_ROOT` (a copy of src/gui/
   with one post renamed) fails the icon-wiring test for each of NoticeComplete, NoticeAction and CardsAttached.
 * Rust source (car-watcher, each rebuilt into the release harness and put back from a copy): `card_setting` always true
   (`cardsetting`) fails the setting-off test; Route::deliver handing no inbox (`noinbox`) the card-hosted test;
   start_tray's show_tray check inverted (`notray`) the icon-wiring test; the press's log not forwarded (`nolog`) the
   card-log test.
 * Twin rules (`CAR_CARDWIRE_MUTATE`, gui_lock.sh): `noattach`, `nodetach` fail the with-inbox test; `nolog` the refused-stack
-  test; `since` the entrance test; `quality` the blending test. gui/ source (each put back from a copy): CardStack.Show
+  test; `since` the entrance test; `quality` the blending test. src/gui/ source (each put back from a copy): CardStack.Show
   restarting the motion at 0 (`src-restart`) fails the entrance test; CardSurface asking quality 2 (`src-quality`) the
   blending test; HostCards' `if (!Inbox)` inverted (`src-inbox`) all three IconHost twins; the log line's words changed
   (`src-unavailable`) the refused-stack test.
@@ -12817,9 +12817,9 @@ test_surface_ledger, test_host_look_scans, test_host_shell, test_host_contract, 
 OK; on the shim (system Python 3.13) test_tray_cards, test_settings_unreadable, test_tray_reuses_window and test_notice_click
 Ran 64 OK; `rediff_ui_tests.py --reference v0.6.26` (bundled 3.14.10, shim asserted): **465 ledger tests on the host through
 the shim pass** (Ran 469 with the askback; 461 before), the ledger and the host twins Ran 267 OK (262 before), exit 0.
-rust/: cargo fmt --check, clippy --locked --all-targets -D warnings, the whole workspace's cargo test --locked --no-fail-fast,
+src/rust/: cargo fmt --check, clippy --locked --all-targets -D warnings, the whole workspace's cargo test --locked --no-fail-fast,
 cargo deny --locked check: all rc 0; check_groundwork OK; check_rebuild rc 0 (every binary the same with and without
-advanced/, no profile path). advanced/rust unchanged. privacy_scan clean on every changed and added file. The screen witness
+src/advanced/, no profile path). src/advanced/rust unchanged. privacy_scan clean on every changed and added file. The screen witness
 reported no window of ours put on the screen outside the lock. No AUDIT-v0628 line: nothing odd of the reference was found
 (the Windows-language gap is already the 2026-11-28 portfixb line). The re-diff command is `python -X utf8
 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`.
@@ -12832,7 +12832,7 @@ tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`.
   panic).
 * appproxy leaves a call the reference's wherever the test patched the reference function the route replaces (`_patched`);
   a new route should do the same rather than ignore the test's patch.
-   (CODEX_AR_EDITION=advanced, PYTHONPATH src;advanced/src;tests): test_release_notes_bound, test_installer_v0623_audit,
+   (CODEX_AR_EDITION=advanced, PYTHONPATH src;src/advanced/src;tests): test_release_notes_bound, test_installer_v0623_audit,
    test_convergence, test_legacy_bootstraps, test_split_runs, and through gui_lock.sh test_build_tooling_audit and test_setup.
 2. DONE: the twelve mutations (scratchpad car-v0627-gate2ci-mutate.py), 12 of 12 CAUGHT - M1-M5 by test_rust_lanes (must-run
    ignores skips, no CODEX_AR_CORE, the advanced lane run as standard, a part dropped from rust.yml, --must-run dropped from
@@ -12840,17 +12840,17 @@ tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`.
    stage_edition without the check, the hook launcher not checked), M11 by test_release_rust_payload (--rust handed on),
    M12 by test_installer_v0623_audit (the bootstrap reading $older unguarded). Every file restored; git status clean.
 3. DONE, rc 0: cargo fmt --check, cargo clippy --locked --all-targets -- -D warnings, cargo test --locked and
-   cargo deny --locked check in rust/ and in advanced/rust/; python -X utf8 rust/tools/check_groundwork.py;
-   bash advanced/rust/tools/check_rebuild.sh.
+   cargo deny --locked check in src/rust/ and in src/advanced/rust/; python -X utf8 src/rust/tools/check_groundwork.py;
+   bash src/advanced/rust/tools/check_rebuild.sh.
 
 Left alone, for a new seat (the main session, 2026-11-30): test_control and test_wire_goldens on the Rust core, and
 test_rust_release's binary budget.
 ## Seat watchfix: the settings reload hands the policy on and writes the state (branch `car-v0627-watchfix`, from ui5 `4b23d055e`, 2026-11-30)
 
-Fixes ui5's AUDIT line (car-watcher's refresh_settings did less than v0.6.26). Writes `rust/crates/car-watcher/src/watchloop.rs`
+Fixes ui5's AUDIT line (car-watcher's refresh_settings did less than v0.6.26). Writes `src/rust/crates/car-watcher/src/watchloop.rs`
 (`Reload`, the `World::refresh_settings` signature, tick_body's call), `app.rs` (refresh_settings, `observe_only`, the settings
-stamp), `rust/crates/car-harness/src/watcher.rs` (signature only), `watcherapp.rs` (`app.new {homes, store}`, `app.refresh
-{engine, store, homes, refuse}`), `tests/rustdiff/diffs_watcher_reload.py` (new) and this section. No notices.rs, api.rs, gui/
+stamp), `src/rust/crates/car-harness/src/watcher.rs` (signature only), `watcherapp.rs` (`app.new {homes, store}`, `app.refresh
+{engine, store, homes, refuse}`), `tests/rustdiff/diffs_watcher_reload.py` (new) and this section. No notices.rs, api.rs, src/gui/
 or advanced proxy file; nothing captured, nothing pushed; every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and
 `CAR_NO_REAL_ENGINE=1`.
 
@@ -12886,7 +12886,7 @@ ReloadDiff on the bundled 3.14.10 against v0.6.26: Ran 1 OK (5 scenarios, 30 rel
 were in (scenario 0 step 2, the homes and the Observe-only write). **Mutations** (car-watcher source, rebuilt each time, restored
 from a copy; each alone): no-homes, no-observe, no-pause-changed, no-pause-unchanged, homes-first, writes-first, guarded-homes
 (Homes::apply_policy caught), stamp-none (the old stamp), as-at-4b23d055e (all of them): **9 of 9 fail the diff**. Gates
-(fmt, clippy -D warnings, cargo test, deny in rust/ and advanced/rust, check_groundwork, check_rebuild) and the re-diffs
+(fmt, clippy -D warnings, cargo test, deny in src/rust/ and src/advanced/rust, check_groundwork, check_rebuild) and the re-diffs
 (`python -X utf8 tests/rustdiff/rediff_watcher.py --reference v0.6.26`, which runs ReloadDiff with every diffs_watcher_*, and
 `rediff_engine.py --reference v0.6.26`): run after these commits, results in the seat's return. privacy_scan clean on every
 changed file. AUDIT-v0628: FIXED under ui5's line, plus two lines (the refusal kept, the stamp fixed).
@@ -12926,8 +12926,8 @@ advanced edition every capability would have started off after such a reinstall.
 * **Installer proof (`6520e06ff`, tests/test_rust_edition_left.py, 4 tests).** build/rust_install/install.ps1 whole on a scratch
   home with test_rust_install's Scratch, stage and stand-ins; the wrapper (as test_rust_install_undo_state's) makes two answers
   of the stub core real: `uninstall` also runs the REAL advanced core's own `uninstall` (the core built with car-platform's
-  `proof-registry` into advanced/rust/target/proofreg - `CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-adv-bin
-  --bin codex-auto-resume --features car-platform/proof-registry --target-dir target/proofreg`, in advanced/rust after
+  `proof-registry` into src/advanced/rust/target/proofreg - `CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-adv-bin
+  --bin codex-auto-resume --features car-platform/proof-registry --target-dir target/proofreg`, in src/advanced/rust after
   `. tools/rustflags.sh release` - copied to a scratch `app\bin` with the package's marker in `app\src`, its registry a scratch
   hive, Start menu / Desktop / Codex folders the scratch's), and `setup --edition-from` turns every capability of the advanced
   settings off, as car-adv's `edition_changed` does. Proofs: the real core's note is `advanced\r\n`; after the keep-data
@@ -12946,24 +12946,24 @@ advanced edition every capability would have started off after such a reinstall.
   proof).
 * **Audit line** (AUDIT-v0628.md, edfix): none new - the port was stricter in no way here; it wrote the wrong word. Kept as the
   reference has it: the note's word is the package's presence, so a damaged advanced installation notes advanced.
-* **For later seats / Integration 15:** the advanced proof core (`advanced/rust/target/proofreg`) is a build the installer proofs
+* **For later seats / Integration 15:** the advanced proof core (`src/advanced/rust/target/proofreg`) is a build the installer proofs
   can use for any real-core step of the advanced edition (its registry is a scratch hive; never HKCU); `check_groundwork`
-  forbids the package's name and `advanced\` in rust/, so tests there take `Edition::Advanced.as_str()` and
+  forbids the package's name and `advanced\` in src/rust/, so tests there take `Edition::Advanced.as_str()` and
   `edition::ADVANCED_PACKAGE`. The README of rustdiff and rediff_instfix.py's BUILD line are unchanged; add the advanced
   proof build to a release run's lines where it wants test_rust_edition_left (it skips with the build command otherwise).
 * **Gates** (both workspaces, after the last source commit `566a85292`): fmt --check, clippy --locked --all-targets -D warnings,
-  test --locked --no-fail-fast (rust/: 268 passed, 2 ignored; advanced/rust: 74 passed), deny --locked check: rc=0 in both;
+  test --locked --no-fail-fast (src/rust/: 268 passed, 2 ignored; src/advanced/rust: 74 passed), deny --locked check: rc=0 in both;
   check_groundwork rc=0; **check_rebuild** (CAR_REBUILD_DIR=/d/car-target/car-v0627-edfix/rebuild) rc=0, profile-path scan none.
   Diffs: `run.py --reference v0.6.26 --reference-python bundled -k diffs_edfix -k diffs_cli` rc=0 (CLI commands 35 runs, plugin_setup
   192 runs, the uninstall note equal on both trees). test_rust_edition_left: standard lane Ran 4, OK, no skip (98 s, detached);
-  advanced lane (CODEX_AR_EDITION=advanced, advanced/src on the path) Ran 4, OK, no skip (107 s). Nothing of this seat is left
+  advanced lane (CODEX_AR_EDITION=advanced, src/advanced/src on the path) Ran 4, OK, no skip (107 s). Nothing of this seat is left
   undone; the pictures are not touched (no drawing, panel, bridge answer or version changed).
 
 ## Seat reprofix: the advanced programs the same bytes from any checkout folder (branch `car-v0627-reprofix`, from `car-v0627-gate2twin` `1d66d523e`, 2026-11-30)
 
 gate2twin's finding, fixed: with the advanced workspace built in two folders every advanced program differed, where
 v0.6.26's C# hook launcher was the same bytes from two folders (a loss under "all gains, no loss"). Nothing in `src/`,
-`gui/`, `build/` or `.github/` changed, no crate's code changed, no dependency was added; nothing pushed; no window, no
+`src/gui/`, `build/` or `.github/` changed, no crate's code changed, no dependency was added; nothing pushed; no window, no
 capture, no real codex.exe.
 
 **1. Reproduced** (`CAR_REBUILD_ADVANCED_ELSEWHERE=1 check_rebuild.sh --keep` at `1d66d523e`, scratch
@@ -12986,10 +12986,10 @@ c3452e4d33a99fa4, the exe 15,303 bytes apart; with the wrapper below, the same b
 
 | What | Where |
 |---|---|
-| **The wrapper**: for a rustc call whose source is under CAR_METASEED_ROOT but passed absolute (cargo passes a source inside the workspace root relative, so: outside the root), or which `--extern`s a crate it rewrote (a `.carmeta` beside that crate's file), `-C metadata` becomes FNV-1a-128 (folded to 16 hex) of the call without cargo's paths (out dir, `-L`, extra-filename, remaps, incremental dropped; the source relative to the repository; the root scrubbed from anything else) and of each `--extern` by name and rewritten metadata; the value goes beside the outputs as `<crate><extra>.carmeta` and `lib<crate><extra>.carmeta`. Everything else (registry crates, the workspace's own crates that link nothing rewritten, `-vV`, `--print`) runs unchanged; `@argfile` calls understood; rustc started with CREATE_NO_WINDOW | `advanced/rust/tools/metaseed.rs` (std only, not a crate) |
-| **Where it is on**: `tools/rustflags.sh release` (both copies, identical) builds it with the pinned rustc into `<target>/car-metaseed/metaseed.exe` when missing or older than its source and sets RUSTC_WRAPPER and CAR_METASEED_ROOT - only where the repository is two folders up (the advanced workspace); rust/ gets no wrapper, so the standard bytes are what they were. Non-release sourcing (clippy, tests) gets none and drops a wrapper of ours left from an earlier sourcing. Every release build already sources it: release.yml, rust.yml's package job, rust_release `--build`, rust_edition_audit, check_rebuild | `rust/tools/rustflags.sh`, `advanced/rust/tools/rustflags.sh` |
-| **Its test**: 7 tests on the module itself (`#[path]`): the same standard crate from two checkouts with different cargo metadata, extra-filename, out dir, `-L`, extern files and remaps gets one metadata, the call otherwise untouched; six unit changes (features, crate type, name, opt-level, edition, source file) each a different one; inside-root and registry crates and rustc queries unchanged; a dependant rewritten by what its dependency became; `-Cmetadata=` and Windows spelling; the argument file; field boundaries | `advanced/rust/crates/car-adv-bin/tests/metaseed.rs` (clippy and fmt reach it) |
-| **The proof**: CAR_REBUILD_ADVANCED_ELSEWHERE=1 builds the advanced workspace in twice/ and in a deeper `elsewhere/a-much-longer-folder/than-the-first/checkout` and compares each to with/; the profile scan takes every checkout folder's own path (both slashes) as a needle (4 new planted cases) | `advanced/rust/tools/check_rebuild.sh`, `advanced/rust/tools/profile_scan.py` |
+| **The wrapper**: for a rustc call whose source is under CAR_METASEED_ROOT but passed absolute (cargo passes a source inside the workspace root relative, so: outside the root), or which `--extern`s a crate it rewrote (a `.carmeta` beside that crate's file), `-C metadata` becomes FNV-1a-128 (folded to 16 hex) of the call without cargo's paths (out dir, `-L`, extra-filename, remaps, incremental dropped; the source relative to the repository; the root scrubbed from anything else) and of each `--extern` by name and rewritten metadata; the value goes beside the outputs as `<crate><extra>.carmeta` and `lib<crate><extra>.carmeta`. Everything else (registry crates, the workspace's own crates that link nothing rewritten, `-vV`, `--print`) runs unchanged; `@argfile` calls understood; rustc started with CREATE_NO_WINDOW | `src/advanced/rust/tools/metaseed.rs` (std only, not a crate) |
+| **Where it is on**: `tools/rustflags.sh release` (both copies, identical) builds it with the pinned rustc into `<target>/car-metaseed/metaseed.exe` when missing or older than its source and sets RUSTC_WRAPPER and CAR_METASEED_ROOT - only where the repository is two folders up (the advanced workspace); src/rust/ gets no wrapper, so the standard bytes are what they were. Non-release sourcing (clippy, tests) gets none and drops a wrapper of ours left from an earlier sourcing. Every release build already sources it: release.yml, rust.yml's package job, rust_release `--build`, rust_edition_audit, check_rebuild | `src/rust/tools/rustflags.sh`, `src/advanced/rust/tools/rustflags.sh` |
+| **Its test**: 7 tests on the module itself (`#[path]`): the same standard crate from two checkouts with different cargo metadata, extra-filename, out dir, `-L`, extern files and remaps gets one metadata, the call otherwise untouched; six unit changes (features, crate type, name, opt-level, edition, source file) each a different one; inside-root and registry crates and rustc queries unchanged; a dependant rewritten by what its dependency became; `-Cmetadata=` and Windows spelling; the argument file; field boundaries | `src/advanced/rust/crates/car-adv-bin/tests/metaseed.rs` (clippy and fmt reach it) |
+| **The proof**: CAR_REBUILD_ADVANCED_ELSEWHERE=1 builds the advanced workspace in twice/ and in a deeper `elsewhere/a-much-longer-folder/than-the-first/checkout` and compares each to with/; the profile scan takes every checkout folder's own path (both slashes) as a needle (4 new planted cases) | `src/advanced/rust/tools/check_rebuild.sh`, `src/advanced/rust/tools/profile_scan.py` |
 | Re-check | `python -X utf8 tests/rustdiff/rediff_reprofix.py --reference v0.6.26 [--rebuild]` |
 
 **3. Proof: rc=0.** `CAR_REBUILD_ADVANCED_ELSEWHERE=1 check_rebuild.sh HEAD` at `7e0204451` (a copy of the script
@@ -13036,11 +13036,11 @@ different).
 
 ```
 rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0 (metaseed 7 ok); cargo deny --locked check rc=0
+src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0 (metaseed 7 ok); cargo deny --locked check rc=0
 check_groundwork.py   OK (17 standard crates, 3 advanced crates); profile_scan --self-test: 14 planted cases
 python (standard lane) test_repo_hygiene test_listing_scan test_privacy_bare_hosts test_privacy_claims test_tag_amendments
                 test_rust_launcher_twins test_release_rust_payload test_edition_audit: Ran 113 OK (skipped=3: VersionResourceTests,
-                no codex-auto-resume-mcp.exe in rust/target)
+                no codex-auto-resume-mcp.exe in src/rust/target)
 check_rebuild.sh, ELSEWHERE=1 (7e0204451): rc=0 - the proof above
 rediff_reprofix.py --reference v0.6.26 (without --rebuild): clean; privacy_scan: clean on every added file
 
@@ -13147,22 +13147,22 @@ plugin_setup.py, config.py, addremove.py, setaside.py, runtime/loop.py, cli.py, 
 ```
 rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=101 once (a nested format! in the new car-config test), rc=0 after 16264815b;
                 test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-advanced/rust   fmt rc=0; clippy rc=0; test --no-fail-fast rc=0; cargo deny rc=0
-check_groundwork.py rc=0; check_rebuild.sh rc=0 (standard with/without advanced/ the same bytes; the advanced twice build the same; profile-path scan: none)
+src/advanced/rust   fmt rc=0; clippy rc=0; test --no-fail-fast rc=0; cargo deny rc=0
+check_groundwork.py rc=0; check_rebuild.sh rc=0 (standard with/without src/advanced/ the same bytes; the advanced twice build the same; profile-path scan: none)
 rediff_instfix.py rc=0; rediff_migundo.py rc=0; rediff_portfixc.py --reference v0.6.26 rc=0 (diffs_portfixc 11 runs, WatchLoopDiff, SweepDiff, the three crates' tests)
 test_rust_install test_rust_instfix: 22 tests OK on the standard lane and on the advanced lane, no skip, after cargo build --release in both workspaces
 ```
 
 The rediff runs of instfix and migundo skip nine installer proofs when the advanced workspace's release build is not there
-("not built: advanced\rust\target\release\codex-auto-resume-setup.exe"): build both workspaces first (`cargo build --release --locked`
-in `rust/` and in `advanced/rust/`), as the last line above did. Nothing in the real install, the registry or the watcher was touched.
+("not built: src\advanced\rust\target\release\codex-auto-resume-setup.exe"): build both workspaces first (`cargo build --release --locked`
+in `src/rust/` and in `src/advanced/rust/`), as the last line above did. Nothing in the real install, the registry or the watcher was touched.
 
 **Gates, second step** (2026-12-01; product code at `126e69ba0`, the test fixes at `747d6eff5`; `CAR_NO_REAL_ENGINE=1`, the engine path missing):
 
 ```
 rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after two lints in the new tests); test --locked --no-fail-fast rc=0
                 (golden.rs's one-starter scan sent car-watcher's child start through car-platform's SystemStarter); cargo deny rc=0
-advanced/rust   fmt rc=0; clippy rc=0; test --no-fail-fast rc=0; cargo deny rc=0 (the report mutex's raise compiles in car-adv)
+src/advanced/rust   fmt rc=0; clippy rc=0; test --no-fail-fast rc=0; cargo deny rc=0 (the report mutex's raise compiles in car-adv)
 check_groundwork.py rc=0; check_rebuild.sh (on 8cb965341; the later commit changes #[cfg(test)] and tests/ only) rc=0
 rediff_portfixc.py --reference v0.6.26 --no-build rc=0: 12 diff runs (NoProfile x3, NoProfileMutex, DeepRunRecord x2, DeepManifest x2, DeepSweep,
                 DeepReport, WatchLoopDiff, SweepDiff) and car-bin table, car-config, car-platform lib, car-platform no_home, car-watcher api test
@@ -13227,7 +13227,7 @@ installer's pipe) and the far end never saw them close.
 
 ### Tests
 
-* rust/crates/car-platform/tests/listed.rs (a binary of its own, tests one at a time; the child is the binary's ignored
+* src/rust/crates/car-platform/tests/listed.rs (a binary of its own, tests one at a time; the child is the binary's ignored
   `helper`): the parent makes an inheritable event past 4096 filler handles; std's `Command` child finds the value valid
   (`GetHandleInformation`) and sets the parent's event; a listed child, for three stream mixes, finds it invalid and the
   event stays unset. Echo round trip (UTF-8), stderr apart, a MiB in while the answer is read, a MiB out on each of
@@ -13288,7 +13288,7 @@ diffs_advcodex_session, diffs_advtime_anchor, diffs_advreport_github, diffs_advm
 
 ```
 rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
 check_rebuild.sh      rc=0 (every program the same both builds; profile-path scan: none)
 python (standard lane) test_no_console_windows test_host_shell test_hook_launcher: Ran 46 OK (10 skips: car_core.dll and the
@@ -13432,7 +13432,7 @@ old named pipes - `no_pipe_of_a_start_has_a_name_anyone_can_open` (three names o
 
 ```
 rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
 check_rebuild.sh      rc=0 (every program the same both builds; profile-path scan: none)
 python (standard lane, car_core.dll and the hook exe built) test_no_console_windows test_host_shell test_hook_launcher: Ran 46 OK, no skip
@@ -13502,8 +13502,8 @@ RemovedApiTests FAIL; the old matrix row -> CitationTests FAIL (both files). Ten
 
 ```
 ## rust            fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny: rc=0
-## advanced/rust   fmt --check, clippy, test --locked --no-fail-fast, cargo deny: rc=0
-python -X utf8 rust/tools/check_groundwork.py         rc=0
+## src/advanced/rust   fmt --check, clippy, test --locked --no-fail-fast, cargo deny: rc=0
+python -X utf8 src/rust/tools/check_groundwork.py         rc=0
 check_rebuild.sh HEAD (CAR_REBUILD_DIR on D:)        rc=0, every program the same, profile-path scan none
 rediff_stdfix / instfix / migundo / adv2fix / tagtests --cargo   all pass (instfix 22, migundo 1 + 32, adv2fix 7; no skip)
 rediff_updown                                          1 ERROR (below)
@@ -13649,7 +13649,7 @@ were found in no seat's notes; nothing added for them.
 2n api.addresses on the pre-fix rule      test_loopback_api FAILS (the proof); source restored, tree clean; restored: OK
 release builds (both, rustflags), advserve, car-harness, proofreg      rc=0
 ## rust            fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny: rc=0
-## advanced/rust   fmt, clippy, deny rc=0; test: 1 FAIL (ops_proxy5f3's no-reach test, my comment) -> 6d05cf8a5; again: rc=0
+## src/advanced/rust   fmt, clippy, deny rc=0; test: 1 FAIL (ops_proxy5f3's no-reach test, my comment) -> 6d05cf8a5; again: rc=0
 check_groundwork rc=0; check_rebuild rc=0; check_rebuild with CAR_REBUILD_ADVANCED_ELSEWHERE=1 rc=0
 rediff_corefix     python lane OK; rust core 1 FAIL (test_srcscan: proxy5j2's locale test) -> e020f195a (test_srcscan OK)
 rediff_edfix, rediff_reprofix, rediff_portfixc, rediff_spawnfix, rediff_ui_tests     rc=0
@@ -13793,8 +13793,8 @@ each also by every_measurement_has_a_row_or_is_the_persons_alone; and the wants:
 own count (held_rows) - each also by each_want_reads_its_field_as_the_probe_writes_it.
 
 ### Gates
-Both workspaces (rust/ and advanced/rust/): cargo fmt --check rc=0; cargo clippy --locked --all-targets -- -D warnings
-rc=0; cargo test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0 (rust/ unchanged by this seat). check_groundwork
+Both workspaces (src/rust/ and src/advanced/rust/): cargo fmt --check rc=0; cargo clippy --locked --all-targets -- -D warnings
+rc=0; cargo test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0 (src/rust/ unchanged by this seat). check_groundwork
 OK (17 standard, 3 advanced crates); check_rebuild rc=0 (advanced built twice: every program the same; no profile path in
 any binary). privacy_scan clean on every file added or changed.
 
@@ -13910,10 +13910,10 @@ the 15 frozen modules, test_parts --worker tests (PYTHONPATH=src): Python 456 OK
                 test_checkup BoundTests.test_only_the_newest_conversations_and_it_says_how_many_more (81 != 200, 131 in an
                 earlier run: a time-bounded look under load); alone under quiet.sh on the Rust lane: test_checkup 17 OK
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
 privacy_scan.py on every file the seat added   clean
-check_rebuild.sh (CAR_REBUILD_DIR on D:)        rc=0: 12 standard programs the same with and without advanced/, 5 advanced built
+check_rebuild.sh (CAR_REBUILD_DIR on D:)        rc=0: 12 standard programs the same with and without src/advanced/, 5 advanced built
                 twice the same; profile-path scan: none
 ```
 
@@ -13993,7 +13993,7 @@ kept, no separate switch). Re-diff: `python -X utf8 tests/rustdiff/rediff_gf2.py
   `tries` = `GoalTries::real(paths)`. The examples' worlds (advturns, advserve) give `held`/`engine` None and no tries:
   v0.6.26's worlds have no seam for the try, so nothing is tried there and every v0.6.26 diff stays the tag's.
 
-### F1-F16, each with its test (`advanced/rust/crates/car-adv/tests/goaltry_world.rs` unless named)
+### F1-F16, each with its test (`src/advanced/rust/crates/car-adv/tests/goaltry_world.rs` unless named)
 
 The scenario world: car-adv's real `AdvancedPlug` (runtime, arming, journal in a scratch home; goal_continuation armed
 through the Dashboard's `arm` with its warnings confirmed) inside car-policy's real `Guarded`, asked by car-scheduler's
@@ -14037,7 +14037,7 @@ Built (pick (a)): **car-store `claims.rs` `release_clears_client_id(row)`** - tr
 `channel_not_taken` and whose `withdraw_reason` is `not_delivered_on_open` (a row only the beta's Goal try writes) -
 and `release_withdrawn` adds `recovery_client_id=NULL` to its UPDATE for that row alone. The watch then takes the
 ordinary item's own client id, and F2 ends as the design says: the turn started, recovered.
-* `rust/crates/car-store/tests/release_channel.rs`: `a_goal_try_taken_back_gives_up_its_client_id_when_released` (fails
+* `src/rust/crates/car-store/tests/release_channel.rs`: `a_goal_try_taken_back_gives_up_its_client_id_when_released` (fails
   before: mutation "the clause left out"), `every_other_release_keeps_the_client_id_as_v0626` (paused, observe_only,
   window_ended, queue_for_open's / other_sessions' `not_delivered_on_open`, and `paused` with a `channel_not_taken`
   last error; fails under mutation "clear on every release", option (b)).
@@ -14164,7 +14164,7 @@ After the fixes: `cargo test -p car-adv --test gfr_review -- --include-ignored` 
 `run.py --build --reference v0.6.26 --reference-python bundled -k advturns -k advplug -k ChannelTakeBack -k EngineTraceDiff
 -k EnginePlugDiff -k diffs_store -k watcher -k ntended`: Ran 47 in 1,637 s, OK; engine corpus 81 / 1,023 steps, plug corpus,
 walks 40 / 3,429 and scripted 63 equal; intended differences 46 EQUAL, 1 INTENDED (GF2-release-clears-client-id), 0 DIFFER.
-Gates after them: advanced/rust fmt, clippy -D warnings, test --locked --no-fail-fast, deny: rc=0; rust fmt, clippy, test
+Gates after them: src/advanced/rust fmt, clippy -D warnings, test --locked --no-fail-fast, deny: rc=0; rust fmt, clippy, test
 --locked --no-fail-fast, deny: rc=0; check_groundwork OK; check_rebuild.sh (on D:) rc=0, 17 programs the same, no profile
 path.
 GFR-1 core-wide (the maintainer's answer): `run.py --build -k diffs_engine -k diffs_store -k watcher -k ntended`: 56 tests, all
@@ -14182,13 +14182,13 @@ both workspaces fmt, clippy, test, deny rc=0; check_groundwork OK; check_rebuild
 ### Gates
 
 ```
-## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0; test --locked
+## src/advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0; test --locked
                    --no-fail-fast: 1 FAIL in parallel - car-adv-bin hook_launcher's held-pipe test (its 6 s bound under the
                    PC's load, as Integration 14 saw); alone 3 of 3 OK (10 passed each); nothing of it changed here
 ## rust            nothing but this file changed since c1344341e: fmt --check rc=0; cargo deny rc=0
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
 privacy_scan.py on every file the seat added or wrote   clean
-check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the 5 advanced
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without src/advanced/, the 5 advanced
                       built twice the same; profile-path scan: none
 ```
 
@@ -14278,7 +14278,7 @@ _mal, _mgave, test_advanced_measured, test_advanced_measure_m4, _mqo, _v019 - GR
 
 ### Gates
 
-Both workspaces (rust/ and advanced/rust/): cargo fmt --check rc=0; cargo clippy --locked --all-targets -- -D warnings
+Both workspaces (src/rust/ and src/advanced/rust/): cargo fmt --check rc=0; cargo clippy --locked --all-targets -- -D warnings
 rc=0; cargo test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0. check_groundwork OK (17 standard, 3
 advanced crates); check_rebuild rc=0 (every program the same, no profile path in any binary). privacy_scan clean on
 every file added or changed.
@@ -14357,8 +14357,8 @@ run.py --build -k diffs_advpolicy -k diffs_advsurface -k diffs_advplug -k diffs_
 run.py -k GoalTried -k ntended (after)  OK; 13 cases INTENDED, 0 DIFFER, 0 STALE; every "same" line of the family equal
 build/l10n.py --advanced check          every catalog complete and current
 make_gui.ps1 (standard, advanced)       both build (into the scratchpad)
-GUI set (one module at a time through gui_lock.sh): the 32 tests/ modules that read advanced/gui (standard lane) and 41
-                advanced/tests modules (advanced lane; test_advanced_shots* left out: pictures are the main session's):
+GUI set (one module at a time through gui_lock.sh): the 32 tests/ modules that read src/advanced/gui (standard lane) and 41
+                src/advanced/tests modules (advanced lane; test_advanced_shots* left out: pictures are the main session's):
                 all OK except, under the PC's load, test_gui_first_frame (2 budgets), test_gui_late_words_reopened (2),
                 test_gui_mirrored_window (MirrorAuditTests setUpClass timed out). Alone under quiet.sh: first_frame 11 OK,
                 late_words 8 OK; mirrored_window's audit timed out again (rc 124) - it renders the STANDARD window in each
@@ -14370,7 +14370,7 @@ advanced lane, tag tests on the catalogs (test_advanced_registry, _korean_words,
 tests/wiregolden.py (check)             rc 0: no golden changed - the goldens are the standard edition's bridge and MCP,
                 which this seat does not touch; nothing regenerated
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
-## advanced/rust   fmt --check rc=0 (after faa1defe0); clippy rc=0; test rc=0 except car-adv-bin hook_launcher
+## src/advanced/rust   fmt --check rc=0 (after faa1defe0); clippy rc=0; test rc=0 except car-adv-bin hook_launcher
                 a_child_that_ended_while_its_own_child_held_the_pipe... once under load (a pipe timing; 10 OK alone; not
                 touched); cargo deny rc=0
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
@@ -14427,7 +14427,7 @@ answers; the advanced statement, listing and Diagnostics are not in them).
   goal_continuation's listing and statement differ as above: a ledger line is needed only where a proxied file reads
   them through the product host.
 * TAG TESTS THAT PIN THE CATALOG'S KEYS (fail on every lane, Python and Rust, from this seat's new keys - and from
-  auditleft's `warning.measurement_failed.expired` the same way): `advanced/tests/test_advanced_registry.py`
+  auditleft's `warning.measurement_failed.expired` the same way): `src/advanced/tests/test_advanced_registry.py`
   `ShippedCatalogTests.test_every_language_has_exactly_the_english_keys_and_none_is_empty` and
   `.test_the_page_s_words_are_every_page_key_every_name_and_the_three_states` (they compare the catalogs with v0.6.26's
   `statement.PAGE_KEYS` / `WARNING_KEYS`). Each needs an AMENDED entry by the maintainer's word (tests/tag_amendments.json):
@@ -14523,7 +14523,7 @@ car-scheduler `tests/channel.rs`), F14 (arming's `settle`, the arming suite), F1
 P23 - `diffs_engine*`, `diffs_engine_plug` and the proxy stay the tag's, and GF2's `f16_...`), the real watch and store (GF2's
 `goaltry_world.rs`, F1-F16).
 
-### The try after a recovery claim (`advanced/rust/crates/car-adv/tests/goaltry_claim.rs`, 3 tests)
+### The try after a recovery claim (`src/advanced/rust/crates/car-adv/tests/goaltry_claim.rs`, 3 tests)
 
 fix72's finding (#72): the claim ledger leaves advanced.sqlite ATTACHed to core's connection, so every `BEGIN IMMEDIATE` core takes
 afterwards reserves it, and a write on the advanced state's OWN connection inside such a transaction waits out its 10 s. In a
@@ -14568,11 +14568,11 @@ guard is let go; so car-v0627-fix72 was not merged here.
 ### Gates
 
 ```
-## advanced/rust  fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0;
+## src/advanced/rust  fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0;
                   test --locked --no-fail-fast rc=0 (car-adv: lib 63, goaltry_claim 3, goaltry_world 20, review7_attach 2, advserve 14, ...)
 ## rust           fmt --check rc=0; clippy rc=0; cargo deny rc=0; test --locked --no-fail-fast rc=0 (GF2's car-store change is in this tree)
 check_groundwork.py   OK
-check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the advanced ones built
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without src/advanced/, the advanced ones built
                       twice the same; profile-path scan: none
 run.py --build --reference v0.6.26 --reference-python bundled -k goaltry -k Intended -k AdvTurnsContDiff -k ChannelTakeBack
                       10 tests OK; 176 EQUAL, 153 INTENDED, 0 DIFFER, 0 STALE
@@ -14582,7 +14582,7 @@ privacy_scan.py on every file the seat added or touched   clean
 The first run of the advanced tests had one red test of this seat's own (the claim test's control opened its state inside the guard,
 so what failed was the opening); fixed in 440f957aa, 3 of 3 since.
 
-Not run: the Python lanes (no Python file of the product changed; only the rustdiff harness), the GUI set (no gui/*.cs), the
+Not run: the Python lanes (no Python file of the product changed; only the rustdiff harness), the GUI set (no src/gui/*.cs), the
 pictures (rule 4), `ledger.py --run` of the whole table.
 
 ### For GF5 (the probe)
@@ -14593,7 +14593,7 @@ pictures (rule 4), `ledger.py --run` of the whole table.
 
 ### For the integration
 
-* New: `tests/rustdiff/diffs_advturns_goaltry.py`, `rediff_goal.py`, `advanced/rust/crates/car-adv/tests/goaltry_claim.rs`, 16
+* New: `tests/rustdiff/diffs_advturns_goaltry.py`, `rediff_goal.py`, `src/advanced/rust/crates/car-adv/tests/goaltry_claim.rs`, 16
   entries in `intended.json` (GF1's and GF2's kept; the merge of car-v0627-gf2 had one conflict in that file, both sides' entries kept).
   Touched: `examples/advturns/world.rs` and `main.rs` (additive seams and ops), `tests/rustdiff/advturnsworld.py` (two ops),
   `advproxy/ledger.py` (INTENDED, two GREEN lines, one RUN_WAITS line gone), `advproxy/worlds.py` (the `gate` forwarder), advserve
@@ -14688,9 +14688,9 @@ Gates (this branch's last sources; the PC busy with other seats, so no timing he
 
 ```
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; deny rc=0
-## advanced/rust   fmt --check rc=0 (after cargo fmt of this seat's files); clippy rc=0; test --locked --no-fail-fast rc=0; deny rc=0
+## src/advanced/rust   fmt --check rc=0 (after cargo fmt of this seat's files); clippy rc=0; test --locked --no-fail-fast rc=0; deny rc=0
 check_groundwork.py                     rc=0
-check_rebuild.sh (CAR_REBUILD_DIR on D:) rc=0: standard programs the same with and without advanced/, advanced built twice the
+check_rebuild.sh (CAR_REBUILD_DIR on D:) rc=0: standard programs the same with and without src/advanced/, advanced built twice the
                                         same; profile-path scan: none
 run.py --build --reference v0.6.26 --reference-python bundled -k AnchorClaimDiff -k AnchorCodeDiff -k Intended
                                         7 tests OK; 6 EQUAL, 1 INTENDED (fix72-anchor-after-claim), 0 DIFFER, 0 STALE
@@ -14702,12 +14702,12 @@ no Python file of the product changed (only the rustdiff harness, which run.py r
 
 ### For the integration
 
-* `rust/crates/car-store/src/session.rs` (`transaction_alone`, `detach_attached`) and `plugclaims.rs` (`errand_guard`, its
+* `src/rust/crates/car-store/src/session.rs` (`transaction_alone`, `detach_attached`) and `plugclaims.rs` (`errand_guard`, its
   `fix72` test module): standard workspace files; the change is the errand guard's alone, a no-op where nothing is attached.
-* `tests/rustdiff/advtime.py` (REF_ANCHOR `an`: `core`, `claim`, `enabled`), `advanced/rust/crates/car-adv/examples/advtime/
+* `tests/rustdiff/advtime.py` (REF_ANCHOR `an`: `core`, `claim`, `enabled`), `src/advanced/rust/crates/car-adv/examples/advtime/
   anchor_ops.rs` and `main.rs` (the same, and `asked`: a scripted request for the Rust tests), `examples/advportfix/gil.rs`
   (`plug_with`, the plug on a caller's clock): harness files of S7.2e2 and portfixa, additive.
-* New: `tests/rustdiff/diffs_advtime_anchor_claim.py`, `tests/rustdiff/rediff_fix72.py`, `advanced/rust/crates/car-adv/tests/
+* New: `tests/rustdiff/diffs_advtime_anchor_claim.py`, `tests/rustdiff/rediff_fix72.py`, `src/advanced/rust/crates/car-adv/tests/
   fix72_anchor.rs`, `fix72_carry.rs`; `tests/rustdiff/intended.json` entry `fix72-anchor-after-claim`.
 * GF2 (beside): an errand of the Goal try that writes AdvancedState inside core's errand guard is covered by this fix; one that
   writes it inside a LAUNCH guard (submission_guard / record_guard) is not - keep such writes outside the guard (site 10).
@@ -14750,7 +14750,7 @@ beta's contents, its changelog draft, every intended entry for the maintainer an
 * **(b) 50f9f59a0** `reason.channel_not_taken` in 22 languages: car-words `beta.rs` `OWN` (each language in the words its
   catalog uses for `event.withdraw` and the continuation), `text()` answers the person's language, `UNTRANSLATED` empty; the
   catalogs in `locales/` stay the tag's. Unit test fails before (English everywhere). **Not shown anywhere yet**: the timeline
-  dialog (gui/DashboardActions.cs) shows each event's code and its new state, never the stored reason - a GUI change for the
+  dialog (src/gui/DashboardActions.cs) shows each event's code and its new state, never the stored reason - a GUI change for the
   main session to decide (BETA1-PLAN "Left").
 * **(c) 6bf1ebe28 + b2ca93451** test_advanced_registry's ShippedCatalogTests (2 tests) count `BETA_PAGE_KEYS` (GF3's five
   `page.tried.*`), every assertion kept; tests/tag_amendments.json names the file, class W-i, new decision `beta-features`
@@ -14808,9 +14808,9 @@ Python: test_advanced_registry (advanced lane) 65 OK; tests/ modules that read t
                    --no-fail-fast: 2 FAIL under this seat's environment only - car-platform registry_override and toast_guard
                    set CAR_NO_REAL_REGISTRY / _TOAST themselves and assume a process started without them; with those two
                    unset: 1 + 1 passed. Every other test passed.
-## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; deny rc=0
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; deny rc=0
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
-check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the advanced
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without src/advanced/, the advanced
                       built twice the same; profile-path scan: none
 privacy_scan.py on every file this seat added or wrote   clean
 ```
@@ -14925,7 +14925,7 @@ Release builds of both workspaces at `eddd5e1d2`'s sources, run here file by fil
   test_engine, test_recovery, test_outcomes, test_eligibility, test_queue_for_open, test_record_channel,
   test_conversation_message, test_rescan_usage, test_compaction_core pass.
 
-Gates: rust and advanced/rust - fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny
+Gates: rust and src/advanced/rust - fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny
 --locked check: rc=0; check_groundwork OK (17 standard crates, 3 advanced); check_rebuild (CAR_REBUILD_DIR on D:):
 every program the same with and without the advanced tree, profile-path scan clean, rc=0. privacy_scan clean on every added file.
 
@@ -14962,11 +14962,11 @@ test_rust_proxy_harness RealWorldTests (four places); mutants - the stub's updat
 without them, the lane's "1" kept as the stub's value - caught.
 
 **2. The advanced lane's stub carries the advanced plug** (`6c0548795`). car-core-stub's body is now
-`rust/crates/car-harness/src/corestub.rs` (`main_with(plugs, depth)`), not a module of the car-harness library: the
+`src/rust/crates/car-harness/src/corestub.rs` (`main_with(plugs, depth)`), not a module of the car-harness library: the
 standard stub (`src/bin/car-core-stub.rs`) includes it with `Plugs::null`, and a new example of the advanced workspace,
-`advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs`, includes the same file with the factory the advanced
-codex-auto-resume.exe hands car-bin - car-adv's `product::plug_in` over `advanced/` (an installation holds both packages
-in `app\src`; the repository keeps the advanced one in `advanced/src`, as the Python lane's PYTHONPATH does) - and
+`src/advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs`, includes the same file with the factory the advanced
+codex-auto-resume.exe hands car-bin - car-adv's `product::plug_in` over `src/advanced/` (an installation holds both packages
+in `app\src`; the repository keeps the advanced one in `src/advanced/src`, as the Python lane's PYTHONPATH does) - and
 installs Windows' UI languages as that main does. The shim starts the example where CODEX_AR_EDITION is advanced
 (test_parts' ADVANCED lane) and names the repository to either stub (`CODEX_AR_PROJECT_ROOT`, unless the test set it):
 with target/ a junction to D:, `current_exe()` is the D: path, so the stubs' own "four folders up" was not the
@@ -15003,7 +15003,7 @@ from the advanced plug); test_compat_surfaces and test_doctor_engine_elsewhere a
 Python lane OK, test_plug_points only the amendment list; test_checkup and test_neutral_plug_4 failed again under load
 (row c). Mutations, each reverted: the stub's guards not set; the engine proxy's server without them; the lane's "1" kept
 as the stub's value; the shim ignoring the edition; the advanced example handing `Plugs::null` (release rebuild; test
-caught it, restored and rebuilt, OK) - 5 of 5 caught; item 3 adds no code to mutate. Gates: rust and advanced/rust fmt,
+caught it, restored and rebuilt, OK) - 5 of 5 caught; item 3 adds no code to mutate. Gates: rust and src/advanced/rust fmt,
 clippy -D warnings, test, deny: rc=0; check_groundwork OK after the stub's comments stopped naming the advanced tree
 (`6cb4ee1c2`); check_rebuild (D:) rc=0, every standard program the same with and without the advanced
 tree, profile-path scan clean. privacy_scan clean on every added file.
@@ -15062,8 +15062,8 @@ seat's files.
 ### The coordinator's addition: test_compat_surfaces and test_doctor_engine_elsewhere
 
 `af5b34ed7` merges car-v0627-coreport2 `88c10ed11` (coreport `0b66ec28b` in it: the command line's engine discovery) and
-`05938a0bd` car-v0627-coreharness `59b881b2f` (its follow-ups), each --no-ff, the one conflict rust/GROUNDWORK.md (every
-section kept; coreharness's "Follow-ups" stay in its section). Release build of rust/ after them. test_compat_surfaces on
+`05938a0bd` car-v0627-coreharness `59b881b2f` (its follow-ups), each --no-ff, the one conflict docs/rust/GROUNDWORK.md (every
+section kept; coreharness's "Follow-ups" stay in its section). Release build of src/rust/ after them. test_compat_surfaces on
 the Rust core: 6 failing before the amendment (its FakeCodex), 2 after (the two rows that patch `reported.BUNDLED`, the
 bundled counts file: a forward naming it to the stub). test_doctor_engine_elsewhere (GUI) was not run on the Rust core:
 seat review10's safety note (2026-12-01) - CAR_NO_REAL_LAUNCH does not yet stop every start the core makes, and its
@@ -15134,7 +15134,7 @@ the integration's housekeeping above); Rust core 303 tests of the seven files (t
 exactly LEFT. Gates: rust - fmt --check, clippy --locked --all-targets -D warnings, deny --locked check rc=0; test --locked
 --no-fail-fast rc=101 only through car-platform tests/inherit.rs (2 tests), which start their own `cmd /c pause` and are
 refused by coreport2's CAR_NO_REAL_LAUNCH guard this seat's runs set; run without the two guard variables: 2 of 2 OK.
-advanced/rust - fmt, clippy, test, deny rc=0. check_groundwork OK (17 standard crates, 3 advanced). check_rebuild
+src/advanced/rust - fmt, clippy, test, deny rc=0. check_groundwork OK (17 standard crates, 3 advanced). check_rebuild
 (CAR_REBUILD_DIR on D:): every standard program the same with and without the advanced tree, the advanced workspace built
 twice the same, profile-path scan none, rc=0 (a first attempt failed at its scratch folder's clean-up, `with/advanced/rust`
 busy, before any build; a fresh folder passed). privacy_scan clean on every file this seat added or edited. Nothing pushed.
@@ -15211,7 +15211,7 @@ one doctor-and-compat row, run only with `--after-guardfix`.
 
 ### Round 4: after seat guardfix (2026-12-02)
 
-`64bd5a823` merges car-v0627-guardfix `0b7687da9` (the one conflict, rust/GROUNDWORK.md, whose sections the two branches
+`64bd5a823` merges car-v0627-guardfix `0b7687da9` (the one conflict, docs/rust/GROUNDWORK.md, whose sections the two branches
 ordered differently: this branch's text kept whole, guardfix's section added whole after it, every line of theirs
 present - checked) and `859bba086` its tip `2c84ebdcf` (bridge serve starts v0.6.26's set-aside sweep again: the port gap
 of round 3, fixed in the product). Release builds of both workspaces and advserve; corefix's guard checked (12 OK); every
@@ -15264,13 +15264,13 @@ Left for the next round (each with its plan):
 Seat amend's context ran out after round 4; seat amend2 continued on the same branch from `c31c0e1a1`, no product
 code, no harness file and no GUI file changed. corefix's guard checked first (test_rust_stub_machine 14 OK); every
 run with CAR_NO_REAL_ENGINE/POWER/LAUNCH/SECRETS/NETWORK/PROCESSES and the codex.exe at a missing path. Release builds
-of round 4 (`859bba086`'s product sources; nothing under rust/crates/*/src changed since).
+of round 4 (`859bba086`'s product sources; nothing under src/rust/crates/*/src changed since).
 
 The Rust core at the start (rust_lanes, test_cli + test_downgrade): 80 tests, 14 F + 1 E - test_cli 13 (StartupTests
 2, UninstallSafetyTests 5 rows (one of them its [advanced] subtest), the plug row, logs, watcher loop, power stop,
 DiscoveryTests), test_downgrade 2.
 
-**The shared machine** (`rust/crates/car-bin/tests/twin_machine/mod.rs`): every car-bin twin of this round runs the
+**The shared machine** (`src/rust/crates/car-bin/tests/twin_machine/mod.rs`): every car-bin twin of this round runs the
 command line in process. `guards(name)` sets the process's guards once (a private registry through
 `private_for_this_process`, scratch LOCALAPPDATA/APPDATA/USERPROFILE/HOME/Desktop/CODEX_HOME, every refusal recorded
 into the scratch folder, earlier runs' folders removed); `Knobs` is SystemHost delegated method by method with three
@@ -15291,17 +15291,17 @@ secret or network was reached (only the refused toasts, counted where a twin wan
 
 * test_cli `test_switching_a_conversation_off_tells_the_editions_plug_and_switching_it_on_does_not`: car-bin's
   `cancel` never tells the edition's plug the conversation is off. v0.6.26 `src/codex_auto_resume/commands/records.py:114`
-  (`_told_off(app, thread_id)` in `cmd_cancel`); Rust `rust/crates/car-bin/src/cli.rs:735` `cmd_cancel` has no
+  (`_told_off(app, thread_id)` in `cmd_cancel`); Rust `src/rust/crates/car-bin/src/cli.rs:735` `cmd_cancel` has no
   `machine.plugs.get(&app.paths).conversation_off(&thread)` (`cmd_disable` at :561 has it). Measured in process with a
   recording plug: told once (the disable), not twice.
 * test_cli `test_an_uninstall_that_keeps_the_state_says_which_edition_it_took_away` [advanced]: `uninstall --keep-state`
-  writes `b"standard\r\n"` whatever edition runs - `rust/crates/car-bin/src/cli.rs:1764` (`note_edition_left`), where
+  writes `b"standard\r\n"` whatever edition runs - `src/rust/crates/car-bin/src/cli.rs:1764` (`note_edition_left`), where
   v0.6.26 `src/codex_auto_resume/commands/install.py:137` writes `edition.name().value + "\n"`; the advanced Rust exe
   (car-adv-bin `main_for` over car-bin's cli) notes "standard", so the installer reads an advanced reinstall as an entry
   and starts every capability off (K2). Seen by reading on the same root, not tested here: SystemHost's `edition_name`
-  is a constant "standard" (`rust/crates/car-control/src/host.rs:642`) and car-watcher's WatcherHost delegates to it, so
+  is a constant "standard" (`src/rust/crates/car-control/src/host.rs:642`) and car-watcher's WatcherHost delegates to it, so
   the advanced exe's `setup` would register the Apps entry under the standard edition's key
-  (`rust/crates/car-bin/src/setup.rs:347`; v0.6.26 `scripts/plugin_setup.py` `addremove.register(home,
+  (`src/rust/crates/car-bin/src/setup.rs:347`; v0.6.26 `scripts/plugin_setup.py` `addremove.register(home,
   edition.name().value, ...)`) and status's plugin copy would say installed "standard".
 
 **ENV, not amended:** test_cli DiscoveryTests `test_a_refusal_names_the_checks_that_failed_and_no_version` reads
@@ -15311,7 +15311,7 @@ variable set and passes (2 OK) without it; rust_lanes on CI does not set it. red
 without the variable on the Python lane (its checks are the test's lambdas: nothing starts).
 
 **test_doctor_engine_elsewhere, at the coordinator's word** (`ff6038e8e` merges car-v0627-coreport2 `5009a5014`
---no-ff, the one conflict rust/GROUNDWORK.md, both sides kept whole; `e88063b19`): seat coreport2's follow-up found no
+--no-ff, the one conflict docs/rust/GROUNDWORK.md, both sides kept whole; `e88063b19`): seat coreport2's follow-up found no
 port gap in SetupsLastWordTests `test_an_unofficial_one_still_warns` (round 4 above had it as "looks like a port gap"):
 the scenario is Python patches only, so the Rust core reads the app closed. The row is skipped on the Rust core; its
 twins are diffs_coreport2 PairingDiff on real processes (the unsigned engine of the app's package: unmatched on both
@@ -15338,7 +15338,7 @@ v0.6.26 files the twins stand in for.
 
 **Gates** (both workspaces, CAR_NO_REAL_ENGINE and CAR_NO_REAL_POWER set, the codex.exe at a missing path): rust - fmt
 --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny --locked check: rc 0 each;
-advanced/rust - the same, rc 0 each. car-platform powerdown's unit tests asked `act` for sleep, hibernate, shut_down and
+src/advanced/rust - the same, rc 0 each. car-platform powerdown's unit tests asked `act` for sleep, hibernate, shut_down and
 nonsense, refused and recorded by CAR_NO_REAL_POWER as designed (nothing reached Windows). check_groundwork OK (17
 standard crates, 3 advanced); check_rebuild (CAR_REBUILD_DIR on D:) rc 0: every program the same with and without the
 advanced tree, the advanced workspace built twice the same, profile-path scan none. privacy_scan clean on every file
@@ -15467,7 +15467,7 @@ SharedLog has no console.
 rust: fmt --check, clippy --locked --all-targets -D warnings, deny --locked check: rc=0; test --locked --no-fail-fast: 87
 binaries ok and one failure, car-control tests/acting.rs `the_stand_ins_refuse`, which pinned compat_import and
 compat_live_view as refusals: it now holds that a missing file's import is refused in its answer and writes nothing
-(the live view is not asked there: it would discover and start an engine), and passes (6 of 6). advanced/rust: fmt
+(the live view is not asked there: it would discover and start an engine), and passes (6 of 6). src/advanced/rust: fmt
 --check, clippy, deny, test --locked --no-fail-fast: rc=0. check_groundwork: OK (17 standard crates, 3 advanced).
 check_rebuild (CAR_REBUILD_DIR on D:, at `0bf07b69d`): every standard program the same with and without the advanced tree,
 profile-path scan clean, rc=0. privacy_scan: clean on every added file.
@@ -15592,7 +15592,7 @@ the engine found now ends on the OK line (the matched pairing is car-codex's `de
 At `9b8256b4e`'s sources (this section only after): rust: fmt --check, clippy --locked --all-targets -D warnings,
 deny --locked check: rc=0; test --locked --no-fail-fast: 89 binaries ok, car-platform tests/inherit.rs 2 FAIL only
 because the gate's environment set CAR_NO_REAL_LAUNCH (its two tests start real programs on purpose); rerun without the
-variable, as CI runs it: 2 of 2 ok. advanced/rust: fmt --check, clippy, test --locked --no-fail-fast, deny: rc=0.
+variable, as CI runs it: 2 of 2 ok. src/advanced/rust: fmt --check, clippy, test --locked --no-fail-fast, deny: rc=0.
 check_groundwork: OK. check_rebuild (CAR_REBUILD_DIR on D:): every standard program the same with and without the
 advanced tree, profile-path scan clean, rc=0. privacy_scan: clean on every added file.
 
@@ -15676,7 +15676,7 @@ Rust sources, standard edition): Python lane OK; test_plug_points 120 tests, onl
 test_compat_surfaces 40 OK (the app line held this time); the must-pass files 239 tests, 1 F - test_checkup's budget
 under load (row c). Mutations, each reverted: car-engine's owner None; `_sighted` not forwarded; the early window wrong;
 the loaded cache not refilled; the wake keeping the loaded cache; `_data_patched` seeing nothing - **6 of 7 caught**; the
-usage tuple's setter not forwarded SURVIVES (the test asserts only the wake's clearing). Gates: rust and advanced/rust
+usage tuple's setter not forwarded SURVIVES (the test asserts only the wake's clearing). Gates: rust and src/advanced/rust
 fmt, clippy -D warnings, test, deny rc=0; check_groundwork OK; check_rebuild (D:) rc=0: every standard program the same with and without the advanced tree, the advanced workspace built twice the same, profile-path scan none. privacy_scan clean on every
 added file.
 
@@ -15804,7 +15804,7 @@ At `7e11ed395`'s sources (`afcedcb6f` only reworded two comments): rust: fmt --c
 rest of the workspace with CAR_NO_REAL_POWER=1 CAR_NO_REAL_LAUNCH=1: every binary ok but two that start their test
 programs on purpose through `start_detached` and are now refused by the guard - car-control tests/launch_detached.rs
 (2) and car-watcher api `a_refused_start_says_what_pythons_oserror_says` - both rc=0 rerun without the variable (rust.yml's
-cargo test sets none of the CAR_NO_REAL_* variables). advanced/rust: fmt, clippy, test (with both guards set), deny:
+cargo test sets none of the CAR_NO_REAL_* variables). src/advanced/rust: fmt, clippy, test (with both guards set), deny:
 rc=0. check_groundwork: OK (after `afcedcb6f`). check_rebuild (CAR_REBUILD_DIR=/d/car-target/car-v0627-guardfix/rebuild; two earlier runs in D:/car-target folders of no seat were emptied mid-build, as seat instfix found): rc=0, every standard program the same with and without the advanced tree, the advanced built twice the same, profile-path scan none. Release builds (run.py --build) of both
 workspaces; Rust core, rust_lanes.py --files test_rust_stub_machine test_rust_proxy_harness: standard 29 OK, advanced
 29 OK, nothing skipped (the built-stub tests ran). rediff_coreport2 --reference v0.6.26: diffs_coreport2 9 of 9 OK.
@@ -16019,7 +16019,7 @@ harness and fails on exactly findings 1 and 2; the tripwire stays unchanged in b
   .sha256, a missing file and a tree without rust_smoke_archive.py are each refused (LOCAL CHECKS FAILED, exit 1); the
   good tree-version candidate passes steps 2-6 (LOCAL CHECKS PASSED without audit and smoke), and with step 7 -
   `rust_edition_audit.py --rebuild --setups` in a worktree of `3b6e4f448`, the standard workspace compiled again from
-  `git archive` without advanced/ - (a)-(h) found nothing: the rebuilt standard archive and Setup exe are the same
+  `git archive` without src/advanced/ - (a)-(h) found nothing: the rebuilt standard archive and Setup exe are the same
   bytes as the candidate's (LOCAL CHECKS PASSED, about 70 minutes on this loaded PC).
 * three_views' module list (a self-test cutting the script before its views): the dev worktree's HEAD gives the same
   78 modules as before; this branch's commit asked from the dev worktree gives its own tree's 80
@@ -16159,7 +16159,7 @@ release builds (both, rustflags), advserve, car-harness, both stubs, proofreg   
 ## rust            fmt --check, clippy --locked --all-targets -D warnings, deny: rc=0; test --locked --no-fail-fast as CI
                    runs it (no CAR_NO_REAL_* but ENGINE/POWER): rc=0. With every lane guard set three tests fail by design
                    (toast_guard, registry_override, credman's prefix test hold their variable unset at the start).
-## advanced/rust   fmt, clippy, deny, test: rc=0
+## src/advanced/rust   fmt, clippy, deny, test: rc=0
 check_groundwork rc=0; check_rebuild rc=0; check_rebuild CAR_REBUILD_ADVANCED_ELSEWHERE=1 rc=0
 rediff_corefix     python lane OK; rust core 2 FAIL -> 9c204c425 (test_srcscan) and 6c48d557b (BudgetTests)
 rediff_edfix, rediff_reprofix, rediff_portfixc, rediff_ui_tests (469 + 267)          rc=0
@@ -16216,10 +16216,10 @@ run.py --build --reference v0.6.26 --reference-python bundled -v   Ran 574 in 20
 
 NO-UPKEEP-PLAN row 3, DECISIONS "The no-upkeep plan's questions" Q3. A BETA seat: Python tests only, no Rust file touched.
 
-* **The test that stopped every release on 2027-02-05** (`advanced/tests/test_advanced_compat_data.py`,
+* **The test that stopped every release on 2027-02-05** (`src/advanced/tests/test_advanced_compat_data.py`,
   `PublishedFileTests`, renamed `test_the_published_file_is_valid_and_cites_only_what_exists`): it asks the product's
   validator, `expires_at > published_at` and every cited record, and prints the days left (or "expired N days ago (an old
-  label, not a failure)") to stderr. `advanced/tests/test_advanced_compat_data_dated.py` runs that same test on a stand-in
+  label, not a failure)") to stderr. `src/advanced/tests/test_advanced_compat_data_dated.py` runs that same test on a stand-in
   file: the repository's own and one that expired a day after publication pass; eleven malformed files, a citation of a
   record that is not there and a verdict the record does not say fail.
 * **Every other test that read the clock against a fixed date**, found by running the non-GUI standard modules that read the
@@ -16230,7 +16230,7 @@ NO-UPKEEP-PLAN row 3, DECISIONS "The no-upkeep plan's questions" Q3. A BETA seat
   `test_compat_io` published one in 2031. Now: the fixtures expire in 2099 (that one is published in 2098), and the probe asks on
   the day after the data on main was published. After the change the nine compat modules pass at 0, 211 and 1100 days.
 * **`tests/test_dated_fixtures.py`** holds it: each fixture stands now and thirty years on; the old literal does not stand a
-  year and a half on; no file of `tests/` or `advanced/tests/` writes an expiry before 2060 unless it pins its clock (PINNED:
+  year and a half on; no file of `tests/` or `src/advanced/tests/` writes an expiry before 2060 unless it pins its clock (PINNED:
   test_compat's NOW, test_reported_isolation's lambda, wiregolden's pinned installation) or writes one to be refused.
 * Amendment list: five files, class W-i, decision `no-upkeep Q3`. Not changed: tests whose clock is pinned (test_compat's
   `NOW`, `wiregolden`, `test_reported_isolation`), fixed instants given to a function (`test_own_values`, `test_postpone_and_tiers`,
@@ -16271,7 +16271,7 @@ library only; the toolchain's own llvm-tools-preview (llvm-profdata, llvm-cov) c
 * Run with every CAR_NO_REAL_* guard set, three cargo tests and two diff families fail for the guard's own sake
   (`registry_override`, `toast_guard`, `abi_exports`'s profile-folder lookup; ToastDiff, the advreport env hashes) - listed in
   COVERAGE.md section 1, not product faults.
-* Four diffs name `rust/target` by a fixed path (diffs_advcodex_session's car-fake-codex, diffs_advroles' standard core,
+* Four diffs name `src/rust/target` by a fixed path (diffs_advcodex_session's car-fake-codex, diffs_advroles' standard core,
   gen_vocab, rediff_package); on a seat whose target is elsewhere they run nothing instrumented.
 * Not measured, and the next step if the watcher's own wiring is to be counted: the host lanes (tests/test_host_*.py) and a
   short soak with the instrumented `car_core.dll`, and the advanced proxy ledger (`covmeasure.py proxy`).
@@ -16307,7 +16307,7 @@ never reads (`presend_problem`, `quiet_until`, `policy_values`, `Engine.allowed`
 replacement) or assert Python object identity of views. LEDGER's rule: none is a behavioural difference.
 
 T1 #8 `car-policy edition::load` has no product caller yet and no reference answer a diff could ask (Python imports a package,
-Rust is handed a factory): `rust/crates/car-policy/tests/edition_load.rs` writes edition.py's arms down.
+Rust is handed a factory): `src/rust/crates/car-policy/tests/edition_load.rs` writes edition.py's arms down.
 
 **Port gap found (fixed, its own commit):** car-engine's `Engine::errand` handed every guard call to `store.errand_guard`; the
 reference's `plughands.Errand.run` lets one errand ask for at most ERRAND_GUARDS (8) a tick and answers the ninth with
@@ -16357,7 +16357,7 @@ questions"). Wired into NO capability: a store, the maintainer's rules as pure f
 
 ### What is built
 
-* **`advanced/rust/crates/car-adv/src/engine/localproof.rs` (new; tests in `engine/localproof_tests.rs`)**:
+* **`src/advanced/rust/crates/car-adv/src/engine/localproof.rs` (new; tests in `engine/localproof_tests.rs`)**:
   `config/advanced/localproof.json`, format `car-local-proof/1`: `records[]` = per (route, engine) `verified`,
   `contradicted`, `unknown`, `streak` (verified in a row since the last contradiction or unknown), `last`, `last_at`;
   `pending[]` = attempts in flight, each `key` (sha-256("local-proof:" + the caller's token)[:32]), `route`, `engine`,
@@ -16448,7 +16448,7 @@ write keeps the evidence trusted - 12 of 12 caught.
   this seat (no power code touched; the statement adds nothing with no evidence file). Not rerun without that guard
   (the seat may not drop a guard); the main session's run with its own environment judges it. Both Rust targets of the
   store pass.
-* advanced/rust: fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny: rc=0.
+* src/advanced/rust: fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny: rc=0.
 * rust (nothing of it changed but this file): fmt, clippy, deny rc=0; test rc=101 for two car-platform guard tests
   only (`registry_override`, `toast_guard`), which expect CAR_NO_REAL_REGISTRY / CAR_NO_REAL_TOAST unset at their
   start and this seat's environment sets both to 1 (the registry test refused "1" as not an absolute folder before any
@@ -16521,7 +16521,7 @@ and the main session's Q5). Step 0 merged `car-v0627-nu2` `c5861d59c` (`b60d1c88
   (engineproxy's `_usage_cache` setter asks `_session` inside OptionsMixin.__init__) - pre-existing, named by GF2 and beta1
   at their bases; no file of theirs changed here. Engine corpus, walks, plug families, classify, codex, watcher loop: equal.
 * Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK=1, CAR_NO_POWER_ACTION=1;
-  REGISTRY/TOAST/IPC left to the shim): rust fmt, clippy (after faaa46702), test, deny rc=0; advanced/rust fmt, clippy,
+  REGISTRY/TOAST/IPC left to the shim): rust fmt, clippy (after faaa46702), test, deny rc=0; src/advanced/rust fmt, clippy,
   deny rc=0, test rc=101 for one timing test only (`courier::channels::smtp::tests::a_quit_that_never_ends_is_cut_at_the_time_in_all`,
   left None, under the full run's load) - rerun alone: smtp 4 of 4 pass; car-adv unchanged by this seat but the nu2 merge.
   check_groundwork rc=0; check_rebuild rc=0. privacy_scan clean on every file added or changed.
@@ -16578,7 +16578,7 @@ statement and `seam.rs`' Edges kept: GF3's `tried` and nu2's `local`). Re-diff:
   unchanged (`route` "lifetime" shows `page.analytics.lifetime_only` as before). MTOK's `tokens_used` comparison is not
   part of the check (MTOK's own verdict does not rest on it).
 * **PQ** (`runtime/moved.rs` `after_turn_seen`, `engine/promptqueue.rs` `after_turn_outcome`, `control/prompts.rs`
-  `after_turn`, `advanced/gui/AdvancedEditor.cs`): at P14 a prompt_queue message that went by Codex's queue behind a
+  `after_turn`, `src/advanced/gui/AdvancedEditor.cs`): at P14 a prompt_queue message that went by Codex's queue behind a
   running turn (trigger `after_turn`, or `while_running` `queue`) records delivered VERIFIED / unproven UNKNOWN under
   `prompt_queue.after_turn` (every other end nothing; a prompt's own `expired` is not a Codex outcome and is not
   counted), only where local evidence is kept and MT is unsettled on the Codex in force; written after core's move,
@@ -16622,20 +16622,20 @@ statement and `seam.rs`' Edges kept: GF3's `tried` and nu2's `local`). Re-diff:
 * `rediff_ntc.py --reference v0.6.26` (detached, 9,269 s): 218 tests, 1,197,330 cases EQUAL, 415 INTENDED, 1 DIFFER -
   `diffs_advtime_analytics_ntc`' token_files key, a digest of the scratch path, fixed by `scrubbed()`; rerun with the
   intended rails: 0 DIFFER, 0 STALE - and 1 skip (the long self-check every full run skips).
-* advanced/rust: fmt, clippy `-D warnings`, deny rc=0. `cargo test --locked --no-fail-fast`: 232 passed, 1 ignored,
+* src/advanced/rust: fmt, clippy `-D warnings`, deny rc=0. `cargo test --locked --no-fail-fast`: 232 passed, 1 ignored,
   3 FAIL under the PC's load (other seats' builds, 16+ rustc): car-adv smtp `a_quit_that_never_ends_is_cut_at_the_time_
   in_all` (4 of 4 OK alone) and car-adv-bin hook_launcher's two 5 s bounds (6.0-6.4 s; 3 of 3 runs OK alone,
   `--test-threads=1`) - code this seat does not touch, the same tests GROUNDWORK names under load before.
-* rust/: fmt, clippy `-D warnings`, deny rc=0. `cargo test --locked --no-fail-fast`: 327 passed, 4 ignored, 2 FAIL -
+* src/rust/: fmt, clippy `-D warnings`, deny rc=0. `cargo test --locked --no-fail-fast`: 327 passed, 4 ignored, 2 FAIL -
   car-platform `registry_override` and `toast_guard`, which want CAR_NO_REAL_REGISTRY / CAR_NO_REAL_TOAST unset (nu2's
   two above); not rerun without the guards.
 * `check_groundwork.py` OK (17 standard crates, 3 advanced); `check_rebuild.sh` rc=0 (4,049 s: every binary the same,
   profile-path scan none).
-* GUI set (32 modules reading advanced/gui, one at a time through gui_lock.sh): 27 OK. Alone again: pages_ready_ahead
+* GUI set (32 modules reading src/advanced/gui, one at a time through gui_lock.sh): 27 OK. Alone again: pages_ready_ahead
   9 OK, pressed_before_ready OK, mirrored_window's MirrorSourceTests + MirrorKeyTests OK (the audit renders the standard
   window and timed out past 2,700 s, as for the seats above). test_gui_first_frame stays red alone (the standard
   window's first frame 2.7-5.5 s against 2,500 ms, once the first font 1.2 s against 250 ms): this seat changes nothing
-  of the standard window (no `gui/` file). test_no_console_windows is red at the base (`make_gui.ps1` names
+  of the standard window (no `src/gui/` file). test_no_console_windows is red at the base (`make_gui.ps1` names
   codex-auto-resume-mcp.exe; fixed in Integration 16). test_tag_amendments alone: 1 FAIL, test_hook_launcher.py and
   test_no_console_windows.py edited after the list froze them - base commits `63ba75119` / `5e2d0a08f`, files this seat
   never touches; this seat's own amendment (test_advanced_registry) holds.
@@ -16740,18 +16740,18 @@ and `local_proofs`, both additive). Re-diff: `python -X utf8 tests/rustdiff/redi
   one not kept on (NU9). Not caught: M3 (a future-dated download counted as expired) - an equivalent mutant: `validate`
   already refuses `expires_at <= published_at`, so `now >= expires_at` implies `published_at < now`; the clause is O1's
   `lapsed` test kept for symmetry.
-* Gates: advanced/rust fmt --check rc=0 (after d438d0536), clippy --locked --all-targets -D warnings rc=0, deny rc=0,
+* Gates: src/advanced/rust fmt --check rc=0 (after d438d0536), clippy --locked --all-targets -D warnings rc=0, deny rc=0,
   test --locked --no-fail-fast rc=0 (a first run had courier smtp `a_quit_that_never_ends_is_cut_at_the_time_in_all`
   fail on its time under the PC's load - untouched code; alone OK, the whole suite again rc=0); rust fmt, clippy, deny
-  rc=0 (nothing of rust/ changed but this file; its tests not rerun); check_groundwork OK (17 standard, 3 advanced
+  rc=0 (nothing of src/rust/ changed but this file; its tests not rerun); check_groundwork OK (17 standard, 3 advanced
   crates); check_rebuild rc=0 (every program the same, no profile path).
-* GUI set (advanced/gui changed), one module at a time through gui_lock.sh (each ran without the lock: none shows a
+* GUI set (src/advanced/gui changed), one module at a time through gui_lock.sh (each ran without the lock: none shows a
   window): standard lane test_dialog_list_card, test_edition_audit (37), test_edition_build, test_l10n,
   test_unread_keys_removed, test_rtl_values_kept OK; test_gui_late_words_reopened failed one budget under load, alone
   under quiet.sh 8 OK; advanced lane test_advanced_word_keys, _keep_on, _keep_on_every, _registry, _korean_words,
   _second_round_words, _words_late, _failed_measurement_words, _page_arming, _rows, _window_findings, _page_standard
   OK. NOT RUN (the PC was too loaded for the whole set: the edition modules took 20 minutes each): the other ~26 tests/
-  modules that read advanced/gui (layout, motion, mirrored window, dialogs) and ~40 advanced page/layout modules - the
+  modules that read src/advanced/gui (layout, motion, mirrored window, dialogs) and ~40 advanced page/layout modules - the
   list is scratchpad `car-v0627-nu-b-guiset.sh`; the main session's GUI set or CI judges them.
 
 ### For the beta.2 changelog
@@ -16845,7 +16845,7 @@ additions (GF3's `goal_try`/`goal_tries`/`goal_tries_refused` and `tried` beside
 * rust: fmt --check, clippy --locked --all-targets -D warnings, deny: rc=0; test --locked --no-fail-fast: every test
   passes but car-platform's `registry_override` and `toast_guard`, which want CAR_NO_REAL_REGISTRY / _TOAST unset at
   their start (they set their own); run with those two unset: 1 + 1 passed.
-* advanced/rust: fmt, clippy, test, deny rc=0. check_groundwork OK (17 + 3 crates). check_rebuild (CAR_REBUILD_DIR on
+* src/advanced/rust: fmt, clippy, test, deny rc=0. check_groundwork OK (17 + 3 crates). check_rebuild (CAR_REBUILD_DIR on
   D:, given as /d/...; a `D:\...` value makes tar read it as a host) rc=0, no profile path.
 ## Seat nt-b: reset_credit, parallel_dispatch and account_switch on an unmeasured Codex (branch `car-v0627-nt-b`, from `car-v0627-beta1` `4f29b1703`, 2026-12-02)
 
@@ -16967,7 +16967,7 @@ and `tests/ntr_account.rs`). One commit each, the ntr test passing after it:
 * **Docs still say the old narrowing** (car-docs / the main session's, not this seat's): docs/EDITIONS.md line 909
   (reset credit "until measurement MR has passed ... never spends on its own") and line 1015 (parallel "until MQ
   passes ... never more than 2"), and docs/CHANGELOG.md near line 4549; the Korean twins with them.
-* Gates after the fixes (behind wait_quiet): advanced/rust fmt --check, clippy --locked --all-targets -D warnings and deny rc=0; test --locked --no-fail-fast
+* Gates after the fixes (behind wait_quiet): src/advanced/rust fmt --check, clippy --locked --all-targets -D warnings and deny rc=0; test --locked --no-fail-fast
   rc=101 for five timing tests outside the seat's files (car-adv `courier::channels::smtp::tests::a_quit_that_never_
   ends_is_cut_at_the_time_in_all`, car-adv-bin `hook_launcher::tests` x4) under the PC's load; rerun alone through
   wait_quiet: smtp 4 passed, hook 11 passed, 0 failed (no file of either changed since bd3e05424). rust fmt, clippy,
@@ -16979,7 +16979,7 @@ Every run with CODEX_AUTO_RESUME_CODEX_EXE at a missing path and CAR_NO_REAL_ENG
 NETWORK=1; CAR_NO_REAL_REGISTRY/TOAST/IPC left to the shim (the seat's first two cargo runs had the six under mistyped
 names, CAR_NO_POWER etc., with only CAR_NO_REAL_ENGINE right: those tests drive scripted worlds that reach none of
 them; every later run, the diffs and the gates, used the right names).
-* advanced/rust: fmt --check rc=0 (after 2e2bcbe88), clippy --locked --all-targets -D warnings rc=0, deny rc=0, test
+* src/advanced/rust: fmt --check rc=0 (after 2e2bcbe88), clippy --locked --all-targets -D warnings rc=0, deny rc=0, test
   --locked --no-fail-fast rc=101 for ONE test outside the seat's files - car-adv-bin's
   `hook_launcher::tests::an_input_that_never_ends_does_not_hold_the_launcher` (a timing test, under the PC's load);
   rerun alone: 11 passed, 0 failed. The seat's targets after fmt: 13 + 4 + 6 passed.
@@ -17067,7 +17067,7 @@ has been seen twice half a minute apart; a measurement that failed on an older C
 
 * `rediff_nta.py`'s families on bundled 3.14.10 (`-k narrowtry_a -k AdvTurnsContDiff -k ntended`): 8 tests OK in 653 s;
   tests 5 EQUAL, 3 INTENDED, 0 DIFFER; cases 278 EQUAL, 53 INTENDED, 0 DIFFER, 0 STALE.
-* advanced/rust: fmt --check, clippy --locked --all-targets -D warnings, deny rc=0; test --locked --no-fail-fast rc=101 for
+* src/advanced/rust: fmt --check, clippy --locked --all-targets -D warnings, deny rc=0; test --locked --no-fail-fast rc=101 for
   one car-adv-bin timing test only (`hook_launcher::an_input_that_never_ends_does_not_hold_the_launcher`, a 5 s bound,
   under the PC's load; it passes alone in 0.16 s; nothing of car-adv-bin was touched). rust: fmt, clippy, test, deny rc=0.
 * check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
@@ -17099,12 +17099,12 @@ tagged or promoted; dev, main and every other worktree untouched. The order foll
 
 * One conflict, `tests/data/durations.json`, resolved three-way key by key (a script in the seat's scratchpad, as the
   rehearsal): dev's side (the newer CI run's timings) and dev's `about`; the six D8-retired
-  `advanced/tests/test_advanced_python_*` files (at the base, deleted on the Rust side) dropped from `seconds` and the
+  `src/advanced/tests/test_advanced_python_*` files (at the base, deleted on the Rust side) dropped from `seconds` and the
   `advanced` and `release` tables; no file only the Rust side times; the top-level order kept, inner keys sorted,
   `json.dumps(indent=2, ensure_ascii=False)` + newline (dev's file round-trips byte for byte that way).
 * `scripts/ko_branch.json` merged by itself (the Rust side's `tests/rustdiff/README.md` in `intentionally_english`,
   FEATURE_MATRIX's digest); `ko_sync.stale_translations`: none.
-* rust/ and advanced/rust/ are byte-identical to int16's final tip. Relsmoke's commits came with int16 (its 7a4986d8d..d061a8c15).
+* src/rust/ and src/advanced/rust/ are byte-identical to int16's final tip. Relsmoke's commits came with int16 (its 7a4986d8d..d061a8c15).
 * car-disk's `seat_on_d.ps1` after the merge (target/ junctions to D:\car-target\car-v0627-alpha); the untracked
   `.cargo/config.toml` (`jobs = 4`) at the worktree root, never committed.
 * An incident, repaired before anything ran on it: a chained command whose `cd` into the promotion emulation's scratch
@@ -17135,11 +17135,11 @@ From `outputs/plans/v0627-rust/CHANGELOG-alpha-draft.md`, re-checked against thi
   BranchTests x3 on the standard lane until `8df1dddad`; car-bin's tests OK; test_surface_parity OK in the Python lane and
   on the Rust core (21 each).
 * After covhost, covadv and core5's last three (tip `a0a1203d4`):
-  * rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. test --no-fail-fast: only the guards' known refusals:
+  * src/rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. test --no-fail-fast: only the guards' known refusals:
     car-control launch_detached x2, car-platform credman x1, detached x1, inherit x2, listed x2, registry_override x1,
     toast_guard x1, and car-watcher's `api::tests::a_refused_start_says_what_pythons_oserror_says` (CAR_NO_REAL_LAUNCH
     refuses the start with its own words before Windows can answer 216).
-  * advanced/rust/: fmt, clippy, deny, test: rc=0, nothing failed. check_groundwork: OK (17 standard crates, 3 advanced).
+  * src/advanced/rust/: fmt, clippy, deny, test: rc=0, nothing failed. check_groundwork: OK (17 standard crates, 3 advanced).
   * The release builds of both workspaces, the probe, advserve and car-core-stub: rc=0.
   * rediff_covhost.py --reference v0.6.26: "diffs pass" (diffs_covhost, diffs_bridge_acting with test_power_writers,
     diffs_mcp, diffs_settings_homefind); its second step, `cargo test -p car-bin --test setup_link_programs`, FAILs
@@ -17196,7 +17196,7 @@ Both reproduced here under an 8.3 TEMP (a long-named scratch folder's short name
   The stand-in watcher thread named its mutex from TEMP's spelling. The command line resolves `--home` to the long one,
   as v0.6.26's Paths does (`Path(root).expanduser().resolve()`), so it asked about another mutex and the uninstall
   went on. The holder now uses the resolved home. Result: twin_cli 6/6 under the 8.3 TEMP and the usual one. The
-  whole rust/ workspace under the 8.3 TEMP with --no-fail-fast fails only in the guards' known refusals listed above,
+  whole src/rust/ workspace under the 8.3 TEMP with --no-fail-fast fails only in the guards' known refusals listed above,
   so there is no other runner-only red among the test binaries that CI's stop at twin_cli skipped.
 * `dcb20d8a6`: test_host_shell ProcessTests on the rust-core lanes (red since `96a73f898`, run 46949867897). The
   scratch installation was under TEMP's spelling. The host and v0.6.26's watcher name the stop event and the mutex from
@@ -17308,7 +17308,7 @@ no environment gate); each fix was reverted once (a mutation) and its test faile
   2084 EQUAL, 14 INTENDED, 0 DIFFER, 0 STALE; rediff_nua cases 53 EQUAL, 20 INTENDED, 0 DIFFER, 0 STALE (tests 83 EQUAL,
   5 INTENDED, 9 DIFFER - the engineproxy harness errors above).
 * Both workspaces: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo deny --locked check`
-  clean; `cargo test --locked` green in advanced/rust and in rust except car-platform `registry_override` and
+  clean; `cargo test --locked` green in src/advanced/rust and in rust except car-platform `registry_override` and
   `toast_guard`, which assert the stub registry and toast script and fail only because the run itself sets
   CAR_NO_REAL_REGISTRY/TOAST (green with those two unset). car-bin lib 11 tests and car-adv `nur_tests` 3 OK.
 * check_groundwork.py 0; test_advanced_page_standard 0; check_rebuild.sh 0 (every artefact the same twice, no profile
@@ -17350,7 +17350,7 @@ of it (nu-a already leaves them out of the error-tag count; they are never a pas
 * **The words** (car-words `beta.rs`, EN + 21 translations in every language the line is shown in, so catalogs stay byte-equal
   to the tag): "Codex marks some of your conversations in a way this version does not know: {kind} {word} ({n} in the last day).
   They are not recovered." The advanced variant (`pointer` true) adds the pointer to "Recover every conversation but Codex's
-  own", in each language by that language's own `name.every_conversation` (`advanced/rust/crates/car-adv/tests/nu5_pointer_words.rs`
+  own", in each language by that language's own `name.every_conversation` (`src/advanced/rust/crates/car-adv/tests/nu5_pointer_words.rs`
   reads the advanced locale files and asserts it; the standard line carries no advanced name).
 
 ### Tests, diffs, mutations
@@ -17389,7 +17389,7 @@ of it (nu-a already leaves them out of the error-tag count; they are never a pas
   `test_consumer_fields` (needed one KNOWN_DRIFT line for the new read, bc8971936; passes), `test_gui_v0617_diagnostics` and
   `test_gui_layout` (whose `WithCodexChanged` audits the long line) pass, rc 0 each.
 * Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard and CAR_NO_POWER_ACTION=1): rust: fmt, clippy (--all-targets -D warnings), `cargo deny`, test rc=0 (after 3fd053199: the first full run caught the notices
-  test's wrong default and an unformatted test, both fixed); advanced/rust: fmt, clippy, deny rc=0, test rc=0 with `--no-fail-fast` (the
+  test's wrong default and an unformatted test, both fixed); src/advanced/rust: fmt, clippy, deny rc=0, test rc=0 with `--no-fail-fast` (the
   first full run's only failure was `courier::channels::smtp::tests::a_quit_that_never_ends_is_cut_at_the_time_in_all`, a timing
   test already named by nu-a; rerun alone 4 of 4 pass); check_groundwork OK; check_rebuild rc=0 (every exe `same`, no profile path
   in any .exe, .dll or .pdb); no privacy hit in the added lines.
@@ -17416,7 +17416,7 @@ Codex's own'; the standard edition takes nothing new up." (both editions)
 ## Seat tl: the Timeline dialog says why a Goal try was taken back (branch `car-v0627-tl`, from `car-v0627-beta1` `4f29b1703`, 2026-12-03)
 
 A BETA.2 seat (main-session pick 2026-12-03; BETA1-PLAN "Left" first item and "Steps after the alpha" step 7). The Timeline dialog
-(gui/DashboardActions.cs `BuildTimeline`) listed each journal event with its code and the state it moved to and never the stored reason, so
+(src/gui/DashboardActions.cs `BuildTimeline`) listed each journal event with its code and the state it moved to and never the stored reason, so
 `reason.channel_not_taken` had its words in 22 languages (car-words `beta.rs`) and no surface showed them. A `withdraw` event whose reason is
 `channel_not_taken` now has its Detail cell say it, in the person's language, in the advanced edition; every other line and the whole standard
 window are as v0.6.26 shows them.
@@ -17425,7 +17425,7 @@ window are as v0.6.26 shows them.
 
 * **No wire change.** The `timeline` command's events already carry `reason` (control/records.py, car-control `records.rs`; the
   `TimelineEvent` shape in control/wire.py), and a take-back's journal event is `withdraw` with reason `channel_not_taken`
-  (diffs_engine_channel). Nothing in rust/ changed: car-control and car-surface are untouched, so the bridge and MCP goldens and every
+  (diffs_engine_channel). Nothing in src/rust/ changed: car-control and car-surface are untouched, so the bridge and MCP goldens and every
   bridge diff are as they were. DashboardData needed nothing (the dialog reads the reply's events itself).
 * **The words reach the window the way the Advanced page's words do.** The standard `strings` catalog is the tag's and stays so (a key there
   would show in the standard edition's reply), so the sentence is a page key of the advanced catalogs, `page.timeline.channel_not_taken`
@@ -17433,9 +17433,9 @@ window are as v0.6.26 shows them.
   placed after the tried line's five keys with every other key's order kept, the bases in build/l10n/advanced marked (`l10n.py --advanced
   check`: complete and current). car-adv's `goaltry_surfaces::the_timeline_says_core_s_words_for_a_take_back_in_every_language` holds each
   language's page word equal to `car_words::beta::text("reason.channel_not_taken", locale)` and handed by `Catalogs::words`.
-* **The point.** gui/Dashboard.cs declares `partial void TimelineLineWritten(Dictionary<string, object> item, ListViewItem line)`; `BuildTimeline`
-  calls it once per journal event line (not for a receipt). Only the advanced overlay gives it a body - advanced/gui/AdvancedTimeline.cs, listed
-  in advanced/gui/window.sources - which sets the line's Detail cell (it held the state the event moved to, `withdrawing`) to
+* **The point.** src/gui/Dashboard.cs declares `partial void TimelineLineWritten(Dictionary<string, object> item, ListViewItem line)`; `BuildTimeline`
+  calls it once per journal event line (not for a receipt). Only the advanced overlay gives it a body - src/advanced/gui/AdvancedTimeline.cs, listed
+  in src/advanced/gui/window.sources - which sets the line's Detail cell (it held the state the event moved to, `withdrawing`) to
   `Word("page.timeline.channel_not_taken", <the English>)` when the event's code is `withdraw` and its reason `channel_not_taken`. The Detail cell
   carries the sentence instead of the state's word: the event's own cell says it was taken back and the sentence says why and what follows.
   In the standard window the compiler removes the declaration and the call (as for every other point), so its lines are what v0.6.26 builds.
@@ -17471,15 +17471,15 @@ window are as v0.6.26 shows them.
 
 ### Gates (run on this branch, 2026-12-03)
 
-* `cargo test --locked --no-fail-fast`: advanced/rust 206 passed, 1 failed - `smtp::tests::a_quit_that_never_ends_is_cut_at_the_time_in_all`, a 3 s wall-clock
-  bound that failed while the PC ran other seats' tests and passes alone (`-p car-adv --lib a_quit_that_never_ends`, 10 s); rust/ 327 passed, 2 failed -
+* `cargo test --locked --no-fail-fast`: src/advanced/rust 206 passed, 1 failed - `smtp::tests::a_quit_that_never_ends_is_cut_at_the_time_in_all`, a 3 s wall-clock
+  bound that failed while the PC ran other seats' tests and passes alone (`-p car-adv --lib a_quit_that_never_ends`, 10 s); src/rust/ 327 passed, 2 failed -
   the two car-platform tests that refuse to run under the `CAR_NO_REAL_*` guards, as in every guarded run.
-* `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --check`: both workspaces clean. `cargo deny check` (rust/): advisories, bans,
+* `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --check`: both workspaces clean. `cargo deny check` (src/rust/): advisories, bans,
   licenses, sources ok.
-* `python rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced crates).
-* `bash advanced/rust/tools/check_rebuild.sh` (scratch on D:): rc 0, both editions' binaries identical with and without the advanced tree, the
+* `python src/rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced crates).
+* `bash src/advanced/rust/tools/check_rebuild.sh` (scratch on D:): rc 0, both editions' binaries identical with and without the advanced tree, the
   advanced ones identical on a second build from nothing, no profile path in any .exe, .dll or .pdb.
-* GUI and test modules, one at a time through `gui_lock.sh` from a cwd without `rust/` (make_gui builds a cargo launcher where it sees one), standard
+* GUI and test modules, one at a time through `gui_lock.sh` from a cwd without `src/rust/` (make_gui builds a cargo launcher where it sees one), standard
   edition: test_gui_timeline_reason (7), test_timeline_order, test_reasons, test_wire_types, test_guiscan, test_structural_invariants,
   test_gui_v0626_window_fixes, test_control, test_gui_layout (71, 1770 s), test_edition_audit, test_edition_build, test_dialog_list_card,
   test_gui_v0624_dialog_card, test_gui_v0624_dialog_corner: all OK. Advanced edition: test_advanced_registry (65), test_advanced_page_runs,
@@ -17580,7 +17580,7 @@ or diff ran) taken in order of risk to a person, against the tag: `--reference v
 * `diffs_bridge_acting.test_power_writers`: its power file was written as `codex-auto-resume-power-action/1`, a format the
   tag refuses, so every writer case compared two refusals; it now writes the tag's `codex-auto-resume/power-action/1` and adds
   an Always whose first fresh nonce is the old one (`fresh_nonce`'s loop), once, stopped, armed ahead, old format, not JSON.
-* `rust/crates/car-bin/tests/setup_link_programs.rs` (new, cargo test; **no v0.6.26 entry point**: plugin_setup.py's setup
+* `src/rust/crates/car-bin/tests/setup_link_programs.rs` (new, cargo test; **no v0.6.26 entry point**: plugin_setup.py's setup
   and link were PowerShell and a .cmd there): the setup program from a scratch archive (the installer's log, the Dashboard
   after a good install recorded by the launch guard, none after a failure or with -Silent, the profile's home, refusals
   2/14/1, SystemRoot or windir); the link program (no core: 1; a core refused and recorded; one start without the launch
@@ -17645,7 +17645,7 @@ functions), in the brief's order: account switching, what sends or claims, remot
   `usage` (79: the wordings view, each followed by car-adv's own engine/usage.rs `previews` - the proxy's wordings view
   asks the reference's previews through its `usage_previews` edge, so without this the group compared Python with
   Python), `push` (40: engine/push.rs notice through the advanced plug). advserve has a `covadv` call for the two
-  functions no forwarder reaches (`live_busy`, `previews`). `SameSource` asserts src/ and advanced/src are the tag's.
+  functions no forwarder reaches (`live_busy`, `previews`). `SameSource` asserts src/ and src/advanced/src are the tag's.
   No v0.6.26 entry point reaches `live_busy_with` or `previews` alone; both are compared through these calls.
 * **v0.6.26's own tests through the advanced proxy ledger**: 49 GREEN files of the same code (`rediff_covadv.py`'s
   LEDGER). Seat cov did not run the ledger, which is most of why T5 read 0; run here instrumented (19 of 19 GREEN in the
@@ -17694,7 +17694,7 @@ per-function list is `outputs/plans/v0627-rust/COVERAGE-covadv.txt`.
 **For whoever measures again:** the mutation script must refuse a verdict when its build made no new executable
 (a rustc STATUS_DLL_INIT_FAILED under load left the old advserve in place and a mutation "survived"); a detached
 chain killed with `taskkill /T` keeps its Git Bash children (they are not Windows children) - stop each by command
-line; building from the worktree root with `--manifest-path` uses the stable toolchain, not advanced/rust's pinned one.
+line; building from the worktree root with `--manifest-path` uses the stable toolchain, not src/advanced/rust's pinned one.
 
 **For the integration:** the alpha needs `46fc7f902` (the push notice's boolean time). `371b5d74e` (the card's
 boolean `read_at`) is not needed by the alpha: the product cannot reach it. `db189c4fc` and the family commits are
@@ -17703,10 +17703,10 @@ tests and advserve calls only.
 **Re-diff:** `python -X utf8 tests/rustdiff/rediff_covadv.py --reference v0.6.26 [--only-mine] [--no-ledger]`.
 
 **Gates (every CAR_NO_REAL_* guard set):** both workspaces fmt --check, clippy --locked --all-targets -D warnings and
-deny: rc=0; advanced/rust test --locked: rc=0; rust test --locked --no-fail-fast: 338 passed, 11 failed in 8 targets
+deny: rc=0; src/advanced/rust test --locked: rc=0; rust test --locked --no-fail-fast: 338 passed, 11 failed in 8 targets
 (car-control launch_detached; car-platform lib, detached, inherit, listed, registry_override, toast_guard; car-watcher
 lib) - all of them a start, a registry, a toast or Credential Manager the guards refuse; this seat changed nothing
-under rust/crates (seat cov listed the same kind). check_groundwork rc=0; check_rebuild rc=0 (both exes the same,
+under src/rust/crates (seat cov listed the same kind). check_groundwork rc=0; check_rebuild rc=0 (both exes the same,
 no profile path).
 
 ## Seat covstd: the standard crates' T6 code no diff reached (branch `car-v0627-covstd`, from int16 `96a73f898` + cov `cea738080`, 2026-12-03)
@@ -17802,7 +17802,7 @@ LAUNCH, as CI); corefix's guard first (test_rust_stub_machine 14 OK). Each row w
 |---|---|---|---|
 | test_managed ManagedWatcherTests x3 (`_more_quiet`, Observe only, the pause) | HARNESS | the engine proxy never mirrored car-engine's adopted quiet windows; the App proxy's reload handed car-watcher no store, so Observe only and the administrator's pause were never written | `b0fffe14d` (car-harness proxy `state()` sends `more_quiet`, engineproxy mirrors it); `9a019a922` (watcherapp's `app.refresh` opens the state for that step where the test's engine holds this App's state dir and neither write is patched) |
 | test_watcher_health x1 (1 != 2) | HARNESS | the test assigns `app._stored` and `app.settings`; car-watcher's App kept its own and its refresh adopted the file and asked the stand-in engine's missing `apply_policy` | `ec84843fb` (the App proxy sends what a test assigned; car-watcher's `harness_assign_settings`, doc-hidden) |
-| test_app_server_surfaces CommandLineTests x2 (3 ERROR) | W-d | `App.backend` and its look stood in for in the test's process: the Rust command line finds no engine and prints no "ChatGPT app" line | `9878822ba`: skip on Rust, twin `rust/crates/car-bin/tests/twin_app_server_lines.rs` (twin_machine's stand-in engine and look: unmatched, closed, unknown; status and doctor lines); list `51e7d23f0` |
+| test_app_server_surfaces CommandLineTests x2 (3 ERROR) | W-d | `App.backend` and its look stood in for in the test's process: the Rust command line finds no engine and prints no "ChatGPT app" line | `9878822ba`: skip on Rust, twin `src/rust/crates/car-bin/tests/twin_app_server_lines.rs` (twin_machine's stand-in engine and look: unmatched, closed, unknown; status and doctor lines); list `51e7d23f0` |
 | test_cli cancel-told (PATCH row) | W-d | the edition's plug patched in the test's process | `f62edafe2`: skip on Rust, twin `twin_cancel_told_off.rs` (Integration 16's 3a); list `51e7d23f0` |
 | test_cli [advanced] edition-left subTest (PATCH row) | W-d | `edition.name` patched; on Rust only the running edition's subTest stays | `f62edafe2`: twins cli.rs `edition_note_tests`, car-control `tests/edition_name.rs`; list `51e7d23f0` |
 | test_cli DiscoveryTests x2 | ENV | reads CODEX_AUTO_RESUME_CODEX_EXE: fails on both lanes where a seat keeps it at a missing path; the lanes leave it unset (2 OK on the Rust core with it unset) | none (not edited) |
@@ -17909,11 +17909,11 @@ NTB-rc-due-rule-spends amended by id (source the 12-04 heading, the maintainer's
 
 ### Checks (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard = 1, CAR_NO_POWER_ACTION=1, through wait_quiet)
 
-* advanced/rust: fmt, clippy (--all-targets -D warnings), `cargo deny check` rc 0; test --no-fail-fast 339 passed, 0 failed,
+* src/advanced/rust: fmt, clippy (--all-targets -D warnings), `cargo deny check` rc 0; test --no-fail-fast 339 passed, 0 failed,
   1 ignored (car-adv alone 318 passed before the revision move; rcnow_credit 12, rcnow_revision 2, narrowtry_credit 13).
 * rust: fmt, clippy, deny rc 0; test 418 passed, 11 failed, 4 ignored - the 11 are the guards' own refusals under `=1`
   (CAR_NO_REAL_LAUNCH/SECRETS refuse, CAR_NO_REAL_REGISTRY/TOAST want a folder/file, not "1": launch_detached x2, credman,
-  detached, inherit x2, listed x2, registry_override, toast_guard, car-watcher api); this seat changed nothing under rust/
+  detached, inherit x2, listed x2, registry_override, toast_guard, car-watcher api); this seat changed nothing under src/rust/
   but this section. check_groundwork OK (17 standard crates, 3 advanced crates).
 * Re-diffs (run.py --build --reference v0.6.26 --reference-python bundled; nt-b's families advnarrow_b, diffs_advusage,
   advturns_small, diffs_advsurface, diffs_advfixb, the intended rails, plus the registry/arming families diffs_advpolicy,
@@ -17955,9 +17955,9 @@ spends no continuation, in both editions (maintainer, 2026-12-05)", the maintain
   at 191) charge 0 when the record is a usage limit, it has a parent, and its `no_progress_count` and `budget_resets`
   equal the parent's. `_priced` (line 196) reads the parent in the caller's transaction; claims.py's three sites
   (reserve_detailed 155, release_claim 214, release_withdrawn 294) call it, so a claim and its refund agree. Rust
-  `rust/crates/car-store/src/validate.rs`: before, `claim_cost(row, refund)` at 277 with `("chain_continuations", 1)`
+  `src/rust/crates/car-store/src/validate.rs`: before, `claim_cost(row, refund)` at 277 with `("chain_continuations", 1)`
   at 280; now `progress_link` at 281 and `claim_cost(row, refund, parent)` at 294 (the link at 299);
-  `rust/crates/car-store/src/claims.rs` `priced` at 64, called at 469, 683, 831.
+  `src/rust/crates/car-store/src/claims.rs` `priced` at 64, called at 469, 683, 831.
 * **"Progress" is the no-progress count's own sign.** At birth `inherited()` gives a child its parent's
   `no_progress_count` unchanged when the failed turn made progress (`failed_turn_progress` true) and one more otherwise;
   so an equal count is exactly "the turn this record's parent's continuation started made progress". `budget_resets`
@@ -17972,7 +17972,7 @@ spends no continuation, in both editions (maintainer, 2026-12-05)", the maintain
 
 ### Tests (red on the base, green here)
 
-* `rust/crates/car-store/tests/chainuse.rs` (7): red at the base 2 (the twelve-link chain, the release), green 7;
+* `src/rust/crates/car-store/tests/chainuse.rs` (7): red at the base 2 (the twelve-link chain, the release), green 7;
   `cargo test -p car-store` whole green.
 * `tests/test_chain_usage_progress.py` (new module, 12: UsageAfterProgressTests 7 through the World engine,
   ClaimPriceTests 5 on the store): red at the base 3, green 12, in both lanes.
@@ -18031,7 +18031,7 @@ does not describe the chain cap. No changelog entry; the draft lines:
   436 passed, 11 failed, 4 ignored - the 11 are the guards' own refusals under `=1` (launch_detached x2, credman,
   detached, inherit x2, listed x2, registry_override, toast_guard, car-watcher api), as every seat since rcnow.
   `cargo test -p car-store` whole green; tests/chainuse.rs 7 of 7 (and its scratch folders now removed).
-* advanced/rust: fmt, clippy, deny rc 0; test 340 passed, 0 failed, 1 ignored. check_groundwork OK (17 standard crates, 3
+* src/advanced/rust: fmt, clippy, deny rc 0; test 340 passed, 0 failed, 1 ignored. check_groundwork OK (17 standard crates, 3
   advanced crates); check_rebuild rc 0 (the four exes the same, no profile path).
 * Re-diffs (run.py --build --reference v0.6.26 --reference-python bundled): the first full run above, then the changed
   families after the entries - diffs_engine_chainuse, EngineTraceDiff.test_corpus, test_corpus_with_a_deferring_plug,
@@ -18053,7 +18053,7 @@ does not describe the chain cap. No changelog entry; the draft lines:
 
 * Pre-existing at the base, not this seat's: test_python315_ready flags `tests/rustdiff/diffs_covinst.py:882` (rmtree
   onerror); test_released_calls' frozen-module check reports `test_compat_io` changed by nu1's 623ef607c without an
-  AMENDED word; test_privacy_bare_hosts names `beta.rs` in advanced/gui/AdvancedTimeline.cs and `compatdata.rs` in
+  AMENDED word; test_privacy_bare_hosts names `beta.rs` in src/advanced/gui/AdvancedTimeline.cs and `compatdata.rs` in
   scripts/bootstrap.ps1 (CODE_NAMES needs them).
 * Merge: validate.py/claims.py, car-store validate.rs/claims.rs + tests/chainuse.rs, test_chain_usage_progress.py,
   test_outcomes.py/test_released_calls.py (amended), tag_amendments.json, diffs_engine.py (the chain column masked into
@@ -18072,7 +18072,7 @@ package (19) are cold on purpose and stay as they are.
 ### What changed
 
 * **tests/data/rust_durations.json (new) + tests/rustdiff/rust_deal.py (new)**: a table of Rust seconds in three lanes - `standard`,
-  `advanced` (tests/<file>) and `proxy` (advanced/tests/<file>, both lanes of a file together). Never merged into the Python tables
+  `advanced` (tests/<file>) and `proxy` (src/advanced/tests/<file>, both lanes of a file together). Never merged into the Python tables
   (tests/data/durations.json stays test.yml's). rust_lanes.py's deal (the copy of test_parts it runs) reads the Rust figure, else the
   Python lane's for a file the Rust table lacks (a proxy file: twice the advanced lane's and 5 s), else the median - test_parts' own
   `deal`, so same inputs give same parts. Seed: the job logs of run 47100024302 (read-only `gh api .../jobs/<id>/logs`): each core
@@ -18196,7 +18196,7 @@ doc_checks                       (c) clean; advanced registry lane 65 OK; the ga
                    11 FAIL, every one a guard of this run refusing what the test does (CAR_NO_REAL_LAUNCH / _PROCESSES /
                    _SECRETS / _REGISTRY / _TOAST set): car-control launch_detached 2, car-platform credman 1, detached 1,
                    inherit 2, listed 2, registry_override 1, toast_guard 1, car-watcher api 1 - not rerun without the guards
-## advanced/rust   fmt --check rc=0; clippy rc=0; deny rc=0; test --locked --no-fail-fast rc=0 (207 passed)
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; deny rc=0; test --locked --no-fail-fast rc=0 (207 passed)
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
 check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0; profile-path scan: none
 test_rust_ci_deal + test_rust_lanes   53, 1 FAIL: TheDealTests.test_no_part_is_longer_than_the_plan_says (proxy): 2682 s > 2400 s
@@ -18205,7 +18205,7 @@ test_rust_ci_deal + test_rust_lanes   53, 1 FAIL: TheDealTests.test_no_part_is_l
 ### Left
 
 * test_rust_ci_deal's proxy ceiling: dev's bf997bb92 refreshed test.yml's table and raised the Python advanced lane's figure for
-  advanced/tests/test_advanced_matrix_stop_reset.py from 980.2 to 1308.7 s; the proxy has no Rust figure of its own yet, so its
+  src/advanced/tests/test_advanced_matrix_stop_reset.py from 980.2 to 1308.7 s; the proxy has no Rust figure of its own yet, so its
   estimate (twice that, plus SPAWN) is 2622 s and part 1 is past the 40-minute plan. It was green on ciopt's tip (980.2). Red on
   dev too once ciopt is there. A Rust figure from a rust-proxy run (rust-durations.yml) settles it; not hand-written here.
 * Both Python lanes in full were not run locally (BETA1-PLAN step 4: on dev CI).
@@ -18241,7 +18241,7 @@ in eleven seconds. Two causes, both real, both fixed; nothing of the real instal
 
 ### Cause 2: a popup made after the core's snapshot was never given the view (the KeyError lines)
 
-* The core sends the popup's view with every tick's `snapshot` event; `gui/TrayIcon.cs` `Update` handed it only to a popup that
+* The core sends the popup's view with every tick's `snapshot` event; `src/gui/TrayIcon.cs` `Update` handed it only to a popup that
   already existed, and the icon makes its popup at the first click (`PopupForClick`). That popup's `Show` waited
   FIRST_READ_WAIT_MS for a read; the TimerFirst WM_TIMER then presented a view it was never given: `View()` was empty and
   `PopupLayout.Layout`'s `vm["title"]` raised KeyNotFoundException, logged by `PopupMessages.cs` WindowProc's catch as KeyError.
@@ -18271,7 +18271,7 @@ cargo test --locked --no-fail-fast -p car-platform -p car-control -p car-watcher
                                  toast_guard 1, car-watcher api 1); every other test OK, the three new ones included
 after the reboot (2026-12-05), at c063c2bb2:
 rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0
-advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (207 passed)
+src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (207 passed)
 check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: standard with/without the advanced tree the same bytes, advanced built twice
                                  the same bytes, profile-path scan none
 run.py --build --reference v0.6.26 -k diffs_surface_popup -k diffs_watcher_loop -k diffs_watcher_launcher
@@ -18304,7 +18304,7 @@ no archive any more; the Rust code was tested only by rust.yml on dev.
   concurrency (release-<ref>, cancel-in-progress false) and publish are unchanged.
 * `tests/rustdiff/rust_lanes.py`: `--release-rest [--part K/N]`, `--inventory [--markdown]`, `--plan` adds the release's wall;
   `FILES_STEP`, `REFERENCE_ONLY`, `release_files`, `rust_jobs`, `release_rest`, `inventory`.
-* rust/RELEASE-TESTS.md (inventory), advanced/ko_branch.json (it stays English), CHANGELOG (both) "For contributors:" line,
+* docs/rust/RELEASE-TESTS.md (inventory), src/advanced/ko_branch.json (it stays English), CHANGELOG (both) "For contributors:" line,
   CONTRIBUTING (both) on what the release lane is now.
 
 ### The GitHub facts the shape rests on (docs.github.com, read 2026-12-04)
@@ -18322,9 +18322,9 @@ no archive any more; the Rust code was tested only by rust.yml on dev.
   from every other run's and cancels nothing in a release), and whether workflow_run fires for a called workflow (rust-durations.yml
   listens for "rust" on dev pushes or dispatches only; a release run is named "release").
 
-### Inventory (rust/RELEASE-TESTS.md)
+### Inventory (docs/rust/RELEASE-TESTS.md)
 
-Python release lane 923 files (645 tests/, 278 advanced/tests) -> rust-core standard 645, rust-core advanced 645, rust-proxy 218 + 1
+Python release lane 923 files (645 tests/, 278 src/advanced/tests) -> rust-core standard 645, rust-core advanced 645, rust-proxy 218 + 1
 (its real-launcher step), cargo test (the crates' own, no file of the lane); release.yml `test` on Python 59 (46 window modules +
 5 build/repository/picture files = 51 core-independent; 8 reference-only, kept until the main session decides); left out 0.
 
@@ -18362,7 +18362,7 @@ Jobs: 24 from rust.yml + 2 + build + publish = 28; at most about 22 at once.
 
 ### Found, not fixed (out of this seat)
 
-* advanced/tests/test_advanced_rust_placement.py `test_every_module_is_on_one_item` fails on this branch: `evidence_o3` (car-adv
+* src/advanced/tests/test_advanced_rust_placement.py `test_every_module_is_on_one_item` fails on this branch: `evidence_o3` (car-adv
   evidence.rs) is on no item. It is in the release's rest (a core-independent repository file), so as things stand it would stop
   the first beta's release at `test`. Fix it on dev before the tag.
 
@@ -18395,11 +18395,11 @@ Jobs: 24 from rust.yml + 2 + build + publish = 28; at most about 22 at once.
   computed with the test's own digest() (CRLF read as LF; a plain sha256sum of the CRLF checkout differs).
   test_tag_amendments + test_rust_lanes: 53 OK in the standard lane and 53 OK in the advanced lane.
 * privacy_scan.py over every file this seat wrote or edited: clean. The inventory regenerated at the end matches
-  rust/RELEASE-TESTS.md row for row (61 rows, 0 differ).
+  docs/rust/RELEASE-TESTS.md row for row (61 rows, 0 differ).
 * doc_checks (2026-12-05, after a reboot killed the first run): 1187 tests, 8 FAIL, none from this seat's change. Six are the
   pictures (test_screenshots x5, test_install_motion x2 subtests: the manifest still records 0.6.27-alpha; the main session's
   picture commit). One is test_rustdiff_soak's five-minute self-check (3 of 7 events answered), reproduced alone: it drives the
-  Rust watcher built in rust/target/release (built 2026-12-04 13:59), whose sources this seat does not touch (its diff to
+  Rust watcher built in src/rust/target/release (built 2026-12-04 13:59), whose sources this seat does not touch (its diff to
   9cb1eeb7d holds no Rust, src/ or soak file), so it is not this change's; to check on CI. test_korean, the docs and every
   other derived module: OK; the names check: OK.
 
@@ -18429,10 +18429,10 @@ unwinding uses __CxxFrameHandler3, in vcruntime140.dll). car_core.dll's buffers 
 ### The fix
 
 `-C target-feature=+crt-static` in `.cargo/config.toml` (`[target.x86_64-pc-windows-msvc] rustflags`) and in
-`tools/rustflags.sh` (RUSTFLAGS replaces the config's list), the shared files, identical in rust/ and advanced/rust/. Every
+`tools/rustflags.sh` (RUSTFLAGS replaces the config's list), the shared files, identical in src/rust/ and src/advanced/rust/. Every
 build sources them: rust.yml's checks, package and rust-build jobs, release.yml, test.yml's MCP launcher, make_gui.ps1,
 rust_release.py --build, the edition audit's (e) rebuild, check_rebuild.sh and the rustdiff tools; a bare cargo build takes
-the config. `rust/tools/check_groundwork.py` requires the flag in both. The libsqlite3-sys C code is compiled /MT by cc
+the config. `src/rust/tools/check_groundwork.py` requires the flag in both. The libsqlite3-sys C code is compiled /MT by cc
 (it reads the target feature); the build links clean.
 
 ### The guard
@@ -18468,7 +18468,7 @@ own, so the bootstrap's fetch is the standard edition's only way to new data.
 | route | before (a8d06fd60) | after |
 |---|---|---|
 | update check: the window's Check for updates and the advanced edition's weekly idle check (car-adv `engine/updatecheck.rs`) run `bootstrap.ps1 -CheckOnly`; `Update-CompatibilityData` (bootstrap.ps1, the `compatibility:` line) | `unavailable`, never asked: it required `app\src\codex_auto_resume\controlcli.py`, which no Rust archive carries (and `runtime\python.exe` is car-legacy's stand-in, which refuses the compat-import line) | an installation with the core (`app\bin\codex-auto-resume.exe`, the mark Stop-WatcherBeforeOlder knows a Rust installation by) runs `<core> bridge --home <home> compat-import --file <file> --origin main` - controlcli's own command line, the same answer; one without it takes its Python's controlcli as before. Host named first, time budget, never throwing: unchanged |
-| Diagnostics refresh: gui/DashboardCompat.cs `compat-refresh` -> car-control `compat.rs` `compat_refresh` -> `Host::compat_refresh` | the trait's default on `SystemHost`: NotImplementedError, the window's "failed"; the bootstrap was never started | `SystemHost::compat_refresh` is car-codex's `run_refresh` over the project root's `scripts\bootstrap.ps1 -Compatibility` (System32 PowerShell, no window, CODEX_AUTO_RESUME_PLUGIN_HOME the home), as `compatio.run_refresh`. Where car-platform's network guard (CAR_NO_REAL_NETWORK) is set nothing is started: recorded `network\tpowershell.exe -Compatibility`, answered `unavailable` (a Rust-lane stub's project root holds the real bootstrap, and a test's `run_refresh` patch is Python's) |
+| Diagnostics refresh: src/gui/DashboardCompat.cs `compat-refresh` -> car-control `compat.rs` `compat_refresh` -> `Host::compat_refresh` | the trait's default on `SystemHost`: NotImplementedError, the window's "failed"; the bootstrap was never started | `SystemHost::compat_refresh` is car-codex's `run_refresh` over the project root's `scripts\bootstrap.ps1 -Compatibility` (System32 PowerShell, no window, CODEX_AUTO_RESUME_PLUGIN_HOME the home), as `compatio.run_refresh`. Where car-platform's network guard (CAR_NO_REAL_NETWORK) is set nothing is started: recorded `network\tpowershell.exe -Compatibility`, answered `unavailable` (a Rust-lane stub's project root holds the real bootstrap, and a test's `run_refresh` patch is Python's) |
 | the advanced edition's own data, `Update-AdvancedCompatibilityData` | worked where reached (Get-Edition reads the archive's stub `__init__.py`; the file moved to `config\compat-advanced.download.json` for car-adv `compatdata.rs`) - not reached from the Diagnostics button | reached by both routes |
 | MCP panel | a read-only view, no refresh (v0.6.26 the same) | unchanged |
 | the bridge's `compat-import` (host.rs `compat_import`) | worked (seat coreport) | unchanged |
@@ -18509,7 +18509,7 @@ release builds (tools/rustflags.sh release), both workspaces          rc=0
 ## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0; test --locked --no-fail-fast:
                    11 FAIL, exactly the known guard refusals (launch_detached 2, credman 1, detached 1, inherit 2, listed 2,
                    registry_override 1, toast_guard 1, car-watcher api 1); car-control acting and compat_refresh pass
-## advanced/rust   fmt --check rc=0; clippy rc=0; deny rc=0; test --locked --no-fail-fast rc=0
+## src/advanced/rust   fmt --check rc=0; clippy rc=0; deny rc=0; test --locked --no-fail-fast rc=0
 check_groundwork.py                       OK (17 standard crates, 3 advanced crates)
 check_rebuild.sh HEAD (scratch on D:)     rc=0; same bytes built twice; profile-path scan: none
 rust_release.py both editions (window and host stood in by car-legacy's pythonw), --check-budget
@@ -18519,7 +18519,7 @@ rust_legacy_bootstraps.py --ref v0.6.26   rc=0: both editions taken by all 66, e
 standard lane: test_rust_release test_release_rust_payload test_rust_compat_refresh test_tag_amendments   102 OK
 advanced lane: test_rust_compat_refresh, test_compat_bootstrap(_advanced), test_compat_surfaces, test_compat_io,
                test_update_check, test_edition_bootstrap, test_wire_goldens, test_control                 286 OK
-advanced compat discover (advanced/tests test_*compat*)                                                    18 OK
+advanced compat discover (src/advanced/tests test_*compat*)                                                    18 OK
 ```
 
 Before the merge (a8d06fd60 + this seat): the standard lane's bridge, bootstrap, compat, update, rust_install and legacy modules
@@ -18539,15 +18539,15 @@ GOAL-FALLBACK-DESIGN section 4 gave Diagnostics an advanced row for the Goal cha
 
 ### How the "auto_check" model reaches a person (step 1's finding)
 
-`auto_check` is never drawn on the Dashboard: `surfaces::diagnostics` (advanced/rust/crates/car-adv/src/surfaces.rs, the
+`auto_check` is never drawn on the Dashboard: `surfaces::diagnostics` (src/advanced/rust/crates/car-adv/src/surfaces.rs, the
 `auto_check` insert in `diagnostics`) is asked only by the export, `car-control` `diagnostics.rs` `collect_bundle`
 (`self.plug().surface(Surface::Diagnostics, ..)`, put under the bundle's advanced key). The standard Diagnostics page
-(gui/DashboardPages.cs `DiagnosticsSteps`) has no advanced section and no `partial void` point. The advanced window's
+(src/gui/DashboardPages.cs `DiagnosticsSteps`) has no advanced section and no `partial void` point. The advanced window's
 data route is the status: `surfaces::status` -> the snapshot's `status.advanced.*` -> `SnapshotApplied`
-(advanced/gui/AdvancedPage.cs) -> each part's `...Applied` (AdvancedEarly.cs, AdvancedCourier.cs `FeedApplied`).
+(src/advanced/gui/AdvancedPage.cs) -> each part's `...Applied` (AdvancedEarly.cs, AdvancedCourier.cs `FeedApplied`).
 
 Seat GF3's words are not this: at the base `f2d1bef5d` no window source names `goal_tries`; `page.tried.*` are read only by
-advanced/gui/AdvancedPage.cs `TriedLine` (2227-2250, called at 1268 and 2259) - the Advanced features page's statement for
+src/advanced/gui/AdvancedPage.cs `TriedLine` (2227-2250, called at 1268 and 2259) - the Advanced features page's statement for
 the Codex in force, one engine, whole sentences - never by Diagnostics. The design's Diagnostics title and row had no key
 under any name, so they are added here; GF3's keys are left as they are (their sentences are the statement's, not a row).
 
@@ -18555,7 +18555,7 @@ under any name, so they are added here; GF3's keys are left as they are (their s
 
 * `surfaces::status` carries `goal_tries` (`Arming::goal_tries_view`, the export's own map) only where a try was made or the
   record is refused; a world that cannot try keeps v0.6.26's status (every golden and reference world).
-* advanced/gui/AdvancedGoalTries.cs (new, in advanced/gui/window.sources): from each snapshot, a card under the compatibility
+* src/advanced/gui/AdvancedGoalTries.cs (new, in src/advanced/gui/window.sources): from each snapshot, a card under the compatibility
   card across Diagnostics' grid - the title once, one line per version (`{engine}: worked .., did not work .., unknown ..;
   last: {last}, {when}`, `{last}` the catalog's result word, `{when}` `ClockTime` as Diagnostics writes times, every value
   `Mirror.Embed`ded), the unreadable record's one line, no card and no heading with no try. It joins the page the standard
@@ -18566,7 +18566,7 @@ under any name, so they are added here; GF3's keys are left as they are (their s
   the `unreadable` line is this seat's (the design has no word for beta1's refused record). Translation basis marked
   (build/l10n.py --advanced mark). test_advanced_registry's BETA_PAGE_KEYS counts the six (tag_amendments: beta-features,
   digest and commit 2a7894819).
-* Tests: advanced/tests/test_advanced_diagnostics_goal_tries.py (GUI module: en/ko/ar lines, absent with none and when the
+* Tests: src/advanced/tests/test_advanced_diagnostics_goal_tries.py (GUI module: en/ko/ar lines, absent with none and when the
   record goes, unreadable, no planted id or conversation words, every language's words and placeholders); car-adv
   goaltry_surfaces.rs `the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them` (failed before the
   change) and `every_language_says_the_diagnostics_tries_in_its_own_words`. Mutations, each failing the GUI module: M1 no
@@ -18595,7 +18595,7 @@ first-run hint of `setup` on a home with no installation (car-bin setup.rs `cmd_
 
 ### What changed
 
-* The 22 catalogs of car-words (`rust/crates/car-words/locales/*.json`): each language's own sentence without its Python clause,
+* The 22 catalogs of car-words (`src/rust/crates/car-words/locales/*.json`): each language's own sentence without its Python clause,
   the list joiner mended where one was left over (ar `لا ... ولا`, id `tanpa ... dan tanpa`, tr lower-case after the colon, ja
   and ko start at the administrator clause); nothing else of any sentence moved. `src/` (the reference) keeps the tag's.
 * `tests/rustdiff/gen_catalogs.py` is the generator of those copies, so it carries the 22 sentences (`NOPY`) and writes the tag's
@@ -18640,7 +18640,7 @@ behaviour changes: test tooling and rust.yml's step environment and artifact pat
 ### What it is
 
 * `tests/rustdiff/reach.py` - the recorder. sys.monitoring (Python 3.12+) PY_START over every code object of `src/` and
-  `advanced/src` (functions, methods, lambdas, generators; module and class bodies excluded) and over the route functions
+  `src/advanced/src` (functions, methods, lambdas, generators; module and class bodies excluded) and over the route functions
   (ROUTES): shim `run_stub` (stub, label `stub:<entry> <command>`), engineproxy and appproxy `_Pipe.request`, surfaceproxy
   `Pipe.ask` (`car-harness serve`), advproxy/pipe.py `Pipe.request` (`advserve`). Everything else is DISABLEd at its first
   start; the product's functions stay on, so each test's record counts every call. An audit hook adds process starts (a Rust
@@ -18653,7 +18653,7 @@ behaviour changes: test tooling and rust.yml's step environment and artifact pat
   l10n/domain/edition/brand.
 * The C# host is not Rust: planproxy's `Probe.ask` (PlanProbe.exe) and surfacehost's `Serve.ask` (HostProbe.exe) are
   recorded as `host`, evidence only. The brief listed "the plan proxy" among the Rust calls; it starts PlanProbe.cs over
-  gui/*.cs, so the tool does not count it as Rust (a test with host calls and no product Python is CORE-INDEPENDENT, the
+  src/gui/*.cs, so the tool does not count it as Rust (a test with host calls and no product Python is CORE-INDEPENDENT, the
   design's G meaning).
 * `rust_lanes.py --reach FILE` (with `--lane`, `--files`, `--proxy`; default `CODEX_AR_REACH`, taken out of the environment
   before any test runs): each test_parts worker is started as `reach.py --worker OUT -- <test_parts' own worker argv>`
@@ -18766,7 +18766,7 @@ again, so the comparison still catches any other difference.
 
 Stage 1 of the Rust-centred tests (the maintainer's T1/T2/T7/T10 of 2026-12-06, DECISIONS.md "Tests Rust-centred";
 `plans/v0627-rust/TESTS-RUST-DESIGN.md`). Workflows, test tooling and docs only: no product behaviour changes, `src/` and
-`advanced/src/` are byte-equal to v0.6.26, nothing under `rust/` but this page and RELEASE-TESTS.md changed (so no cargo run).
+`src/advanced/src/` are byte-equal to v0.6.26, nothing under `src/rust/` but this page and RELEASE-TESTS.md changed (so no cargo run).
 
 ### Commit A - side by side
 
@@ -18820,7 +18820,7 @@ after B, and a rust-core part's seconds are not Python-core seconds (Rust/Python
   (`rust_deal.python_share`) hands durations.yml, as `--seconds` files of the standard and advanced lanes, a rust-core
   part's file only when its `reach.json` holds at least one test of it and every one is PYTHON or CORE-INDEPENDENT (no
   Rust call: it ran as the Python lane runs it, the reach recorder's few per cent aside), and the release lane's rest
-  (Python core: advanced/tests to the advanced lane, tests/ to the standard). A file that reached Rust, was skipped or was
+  (Python core: src/advanced/tests to the advanced lane, tests/ to the standard). A file that reached Rust, was skipped or was
   not recorded, a part with no reach, and the proxy are never handed on; such a file keeps its last Python-core figure.
 * Option 4: `.github/workflows/python-lanes.yml`, `cron: "0 17 * * 6"` (Saturday 17:00 UTC, Sunday 02:00 KST) and
   `workflow_dispatch`. The schedule runs main's copy on main, so its `start` job (ubuntu, `actions: write` only, gh by
@@ -18884,7 +18884,7 @@ Stage 2, seat 3a of the Rust-centred tests (`plans/v0627-rust/TESTS-RUST-DESIGN.
 * `tests/rustdiff/shim.py`: ONE hook - `core(name)` (table.py's MODULES, read alone) in the finder, `core_proxy().patch` as the
   module loads, OPT-IN since 3a2: only `CODEX_AR_COREPROXY=1` forwards (see "3a2: opt-in" below).
   Also `install()` iterates a copy of sys.modules (reading the table loads a module).
-* `rust/crates/car-harness/src/coreproxy_store.rs` + lib.rs `coreproxy` (the area dispatch) and `coreproxy_line` (the line read
+* `src/rust/crates/car-harness/src/coreproxy_store.rs` + lib.rs `coreproxy` (the area dispatch) and `coreproxy_line` (the line read
   as `json.loads` reads it: NaN and the infinities the store's checks are handed); main.rs asks `coreproxy_line` first (one
   branch: main.rs's own dispatch is not where the areas register). store.rs's `Call`, `claim` and `claimed` are crate-visible
   (no behaviour change) so the claims can add what `store::call` leaves at its default.
@@ -18921,7 +18921,7 @@ test_version_picker_readable reached no forward (0 calls): no row.
 * ONE real difference (for the main session; no product code changed here): a column added by another connection after
   car-store opened. The reference reads `SELECT *` as it is now and raises RecordSchemaMismatch "Invalid record schema"
   (`src/codex_auto_resume/store/session.py:142` `_row`); car-store takes the column names before the first step
-  (`rust/crates/car-store/src/value.rs:231-232` `rows`) from the statement prepared on its stale schema and returns the row
+  (`src/rust/crates/car-store/src/value.rs:231-232` `rows`) from the statement prepared on its stale schema and returns the row
   without the new column (test_store StoreTests.test_a_row_with_a_column_this_version_does_not_know_is_a_record_schema_error).
 * 13 limits of the proxy: a test that replaces `store._connection` or patches `store.sqlite3.connect` (3, test_store), and a
   plug with its own `claim_ledger` (2 test_store ResendClaimTests, 8 test_launch_pool): P11 over the proxy is the next step.
@@ -18995,7 +18995,7 @@ re-merge brings 3a and 3a2 back whole.
   methods, store.py LEGACY) is a car-store LegacyStore session (`coreproxy.store.legacy_open/call/close`), and
   `downgrade_state`, `downgrade_to_v3`, `downgrade_to_v2` are `coreproxy.store.downgrade` (store.rs `downgrade`), stamped
   with the reference module's `time.time()` as the test's process reads it. Nothing of either is reference-only.
-* Proved (ledger.py --run, both editions, Python 3.13.15; the advanced lane with advanced/src on the path and
+* Proved (ledger.py --run, both editions, Python 3.13.15; the advanced lane with src/advanced/src on the path and
   CODEX_AR_EDITION=advanced): 23 files, 563 test ids held in each edition, 1126 in all (CORE-LEDGER 46 rows; FLOOR_ROWS 46,
   FLOOR_HELD 1126), the same 14 DIFFER ids in both: test_plug_points 4 (three read or trace the store's side
   `_connection`, one skips itself), test_store 4 (value.rs:231-232's column-added row, seat storecol's, and
@@ -19029,8 +19029,8 @@ tests, named beside them in STANDARDS A1, A2, A3, B17, F6, F13 and I15 (both lan
 
 * `tests/rustscan.py` (no test of its own; the twin of srcscan.py): Python standard library only, no cargo. Manifests are read
   with `tomllib`; sources are tokenised (comments, plain/raw/byte strings, characters, lifetimes, identifiers) and every item
-  marked `#[cfg(test)]` or `#[test]` is cut out, so a scan sees what ships: `src/` of every crate of `rust/` and
-  `advanced/rust/` (the dev harness `car-harness` is held out of every product scan and proved depended on by no crate).
+  marked `#[cfg(test)]` or `#[test]` is cut out, so a scan sees what ships: `src/` of every crate of `src/rust/` and
+  `src/advanced/rust/` (the dev harness `car-harness` is held out of every product scan and proved depended on by no crate).
   Every listing raises when it finds nothing, so a renamed crate or file fails loudly.
 * `tests/test_rust_structure.py`: each rule is one function over a `Tree` (`a1_findings` ... `i15_findings`) returning findings;
   one test class per rule asks it of the checkout and wants none. `ShownToFail` asks the same functions of the checkout with ONE
@@ -19102,7 +19102,7 @@ by ledger.py's lanes). Nothing here relies on a default-on proxy, but this branc
 
 ### What is forwarded
 
-* `rust/crates/car-harness/src/coreproxy_codex.rs` (lib.rs arm `codex`): `open` (a LocalSource session on the home, its
+* `src/rust/crates/car-harness/src/coreproxy_codex.rs` (lib.rs arm `codex`): `open` (a LocalSource session on the home, its
   chain memory), `elsewhere`, `call` (every reader car-harness codex.rs `run` answers; `run` became `pub(crate)`, no other
   change), `chains_open`/`chains` (ChainMemory get/extend), `fn` (pure functions: car-codex's, car-policy's classify.rs
   `case`, and `coreproxy_codex_compat.rs` - the registry's format, standing, report and permits read back from the
@@ -19167,7 +19167,7 @@ dev-only harness only: no product crate, no `src/`. It uses 3a's scaffold (`core
 
 ### What it is
 
-* `rust/crates/car-harness/src/coreproxy_settings.rs` (+ `_config.rs`, `_control.rs`): `coreproxy.settings.call {name, args}`,
+* `src/rust/crates/car-harness/src/coreproxy_settings.rs` (+ `_config.rs`, `_control.rs`): `coreproxy.settings.call {name, args}`,
   one function named as the Python's (`settings.read`, `managed.clamp`, `own.amount`, `config.paths`, `control.get_settings`),
   its arguments as `json.loads` reads them, answered by car-policy (`car_policy::settings`, `managed`, `ownvalues`,
   `classify::ladder`), car-config (`Paths`, the settings loaders, version) and car-control's `Control` over a `WorldHost`. The
@@ -19248,7 +19248,7 @@ T3/T4). Test tooling and the dev-only harness only: no product crate, no `src/`.
 
 ### What it is
 
-* `rust/crates/car-harness/src/coreproxy_platform.rs` + lib.rs's `("platform", op)` arm: `coreproxy.platform.call`
+* `src/rust/crates/car-harness/src/coreproxy_platform.rs` + lib.rs's `("platform", op)` arm: `coreproxy.platform.call`
   {method, family, case, args} runs `[case, *args]` as one case of the batch a diff family already proves
   (`policy::batch`, `leaves::batch`, `surface::batch`) and answers that case's entry (`{"ok": v}` / `{"error": class}`).
   No new decision code: every answer is the crate's own, through the cases the rustdiff families hold against the tag.
@@ -19370,7 +19370,7 @@ I15 keeps no Rust module ceiling, but the list of Rust files over 700 lines must
   planted 701-line file (700 passes), a listed file grown one line, a listed file shrunk (passes, told to lower its pin).
   The pre-seat versions of the four callers, put back in memory, give 23 F6 findings, one per switch or path word.
 * Gates (both workspaces): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo deny check`
-  and `rust/tools/check_groundwork.py` clean; `cargo test --locked -p car-adv` green; `cargo test --locked -p car-platform
+  and `src/rust/tools/check_groundwork.py` clean; `cargo test --locked -p car-adv` green; `cargo test --locked -p car-platform
   -p car-codex -p car-bin` green but for seven car-platform tests (credman's real backend, detached, inherit, listed's two
   stream tests, registry_override, toast_guard) that assume the CAR_NO_REAL_* guards are unset - with car-platform's
   `src/` put back to `192e56166` and the guards set they fail the same seven ways, so not this seat's. rustdiff against
@@ -19435,7 +19435,7 @@ writes them; the STANDARDS text is unchanged. Two refactors, no behaviour change
 
 * Pinned first (commit 194cfee13, before anything moved): car-adv `every_case_is_pinned_call_by_call` runs each of GF5's m2b-try
   cases against its fake Codex and holds, per case, the calls in order, every written request's parameters, what the probe
-  observed and a digest of the record it wrote (`advanced/rust/crates/car-adv/tests/data/m2b_try_pinned.txt`, read by
+  observed and a digest of the record it wrote (`src/advanced/rust/crates/car-adv/tests/data/m2b_try_pinned.txt`, read by
   `include_str!`). The same pins pass unchanged after the move (all 9 m2b-try tests).
 * Gates in both workspaces after the merge of dev: cargo fmt --check, clippy --locked --all-targets -D warnings, cargo deny check,
   check_groundwork (17 standard, 3 advanced crates), test_rust_structure (58 tests). cargo test: car-engine, car-harness and
@@ -19556,7 +19556,7 @@ command lines stay held where they were run (twin_pairing_again.rs, twin_doctor_
 ## Seat cpint: the core proxy's five seats on one branch from dev, proven together (branch `car-v0627-cpint`, from origin/dev `192e56166`, then dev `ade3b6973` merged, 2026-12-07)
 
 Stage 2 of the Rust-centred tests (TESTS-RUST-DESIGN 8 rows 3a-3d; maintainer T3/T4), for the main session to merge. Test
-tooling, the dev-only car-harness and one car-store fix (storecol's); no `src/`, no `advanced/src/`.
+tooling, the dev-only car-harness and one car-store fix (storecol's); no `src/`, no `src/advanced/src/`.
 
 ### The merges (as merges, in this order; conflicts resolved as a union, nothing a seat proved dropped)
 
@@ -19641,7 +19641,7 @@ claim ledger is asked, would hold test_plug_points' 8); a whole-lane reach with 
 
 ## Seat sjbump: serde_json 1.0.157 in both workspaces, past RUSTSEC-2026-0649 (branch `car-v0627-sjbump`, from origin/dev `ade3b6973`, 2026-12-07)
 
-cargo deny's advisory check failed in rust/ and advanced/rust/ on RUSTSEC-2026-0649 (serde_json 1.0.154; "Deserializing
+cargo deny's advisory check failed in src/rust/ and src/advanced/rust/ on RUSTSEC-2026-0649 (serde_json 1.0.154; "Deserializing
 RawValue from Map skips JSON validation", published 2026-12-06, patched from 1.0.157), and the rust workflow's cargo deny is a
 blocking step. `cargo update -p serde_json --precise 1.0.157` in each workspace (1.0.157 is the newest on crates.io): the
 two Cargo.lock files change in two lines each, serde_json's version and checksum, and nothing else; no Cargo.toml changed
@@ -19838,7 +19838,7 @@ Mutation: the `?` put back: the test fails.
   (the first full pass over them was stopped at 54 of 88 tests, 0 unexplained DIFFER among those; their only change is the
   held route).
 - Gates, both workspaces: `cargo fmt --check`, `cargo clippy --locked --all-targets -D warnings`, `cargo test --locked
-  --no-fail-fast`, `cargo deny --locked check` all rc=0 (rust and advanced/rust); `check_groundwork.py` OK (17 standard crates,
+  --no-fail-fast`, `cargo deny --locked check` all rc=0 (rust and src/advanced/rust); `check_groundwork.py` OK (17 standard crates,
   3 advanced); `check_rebuild.sh` rc=0 (advanced built twice, every program the same; no profile path in any binary).
 
 ## Seat auditleft: what audit0 left of the maintainer's answers O4, O1 and O2 (branch `car-v0627-auditleft`, from GF1 `c1344341e` + audit0 `579c43e6a` merged as `d6711d1ca`, 2026-12-01)
@@ -19846,7 +19846,7 @@ Mutation: the `?` put back: the test fails.
 A BETA seat (merged only after the v0.6.27-alpha). The base did not hold audit0's fixes (only its rails, 9a7c0a6ea):
 `d6711d1ca` merges `car-v0627-audit0` first (intended.json: GF1's entry kept beside audit0's).
 
-1. **O4, the C# part** (`33434e951`). Before: gui/SettingsPower.cs `ShowPower` sent `no_power_action` to
+1. **O4, the C# part** (`33434e951`). Before: src/gui/SettingsPower.cs `ShowPower` sent `no_power_action` to
    `PowerUnavailableLine`, which said the sleep or hibernate sentence (or the privilege one). After: it is said once for all
    three, as `no_privilege` is (nothing offered, rows and switch greyed, the card itself not), with the key
    `power.unavailable.no_power_action`. The key is in all 22 Python catalogs (right after `power.unavailable.privilege`;
@@ -19892,7 +19892,7 @@ A BETA seat (merged only after the v0.6.27-alpha). The base did not hold audit0'
 
 A BETA seat (RUSTIFY-DESIGN 3.3 "Baseline (R0)", 4 "R0", 5): merged only after the v0.6.27-alpha, touching no product crate's
 `src/`. What it adds is new files, plus the wiring of car-harness (one dependency edge, two subcommands, a counting allocator) and
-the one line of `rust/tools/check_groundwork.py` that lets the harness name car-host. **Nothing here is a baseline**: the PC was
+the one line of `src/rust/tools/check_groundwork.py` that lets the harness name car-host. **Nothing here is a baseline**: the PC was
 loaded (the parity integration's long checks), every tool ran once in a short smoke mode against dev builds to prove it works, and
 those numbers are not recorded as results. Section "To take the baselines" is the exact list the main session runs on a quiet PC.
 
@@ -19900,7 +19900,7 @@ those numbers are not recorded as results. Section "To take the baselines" is th
 
 | Piece | Where | What it does |
 |---|---|---|
-| `car-harness bench tick` | `rust/crates/car-harness/src/bench/{mod,tick,alloc}.rs` | `Engine::tick` of car-engine over a COPY of each fixture (10/100/1,000 waiting records), at the fixture's clock; `--samples` (200), `--warmup` (20), `--budget` seconds per size (60: after three samples a slow size stops); p50/p90/p99/min/max/mean in ms, nearest-rank (`ceil(p/100*n)`); then 5 ticks with the counting allocator on: allocations and bytes per tick; the stand-in backend's questions per tick; the waiting records after. A send fails the run (the records wait for a reset an hour away). `--json FILE` writes `car-bench/1` |
+| `car-harness bench tick` | `src/rust/crates/car-harness/src/bench/{mod,tick,alloc}.rs` | `Engine::tick` of car-engine over a COPY of each fixture (10/100/1,000 waiting records), at the fixture's clock; `--samples` (200), `--warmup` (20), `--budget` seconds per size (60: after three samples a slow size stops); p50/p90/p99/min/max/mean in ms, nearest-rank (`ceil(p/100*n)`); then 5 ticks with the counting allocator on: allocations and bytes per tick; the stand-in backend's questions per tick; the waiting records after. A send fails the run (the records wait for a reset an hour away). `--json FILE` writes `car-bench/1` |
 | `car-harness bench host` | `src/bench/host.rs` | R children of `bench host-once`, each a process that hosts one watcher as the C# host does: a scratch installation (every home variable inside it, a Codex home of its own, no codex.exe where the engine looks, `CAR_NO_REAL_ENGINE=1` and the power-action guard), `car_core`'s six exports in-process (car-host is a dependency of the harness now), `tray_started` and `closed` answered as the surfaces would. Rows: `surfaces` (car_start to the `surfaces` event), `start` (car_start to the first `snapshot`: the core's share of a host start), `bridge` (`get_status` through `car_bridge`, 200 calls after 20 warm-up, pooled over the runs). The parent removes each child's scratch folder after the child ends (its watcher held files until then) |
 | counting allocator | `src/bench/alloc.rs`, registered in `src/main.rs` only | `GlobalAlloc` over `System`: counts allocations (a `realloc` is one, of its new size) and bytes while `start()`..`stop()`; one relaxed load per allocation otherwise. In no shipped crate; car-harness is not in any archive and `check_rebuild` builds it like the rest |
 | `bench stats` | `src/bench/mod.rs` | the row of a list of nanoseconds, so the tests can hold the Rust and the Python percentile rules to each other |
@@ -19927,14 +19927,14 @@ Per shipped crate of both workspaces (16 standard, 3 advanced; car-harness is no
 `TypeError`, `Raised`, `Py<` or `unsafe` at identifier boundaries (`unsafe_code` and `RaisedAgain` are not them), one count per line
 per word, comment-only lines (`//`, `///`, `//!`) counting for nothing, only `src/` (tests, examples, benches and `build.rs` are not
 what ships). The design's grep numbers are therefore a few percent higher. The baseline,
-`rust/crates/car-harness/tests/data/emulation_baseline.json`, is **PROVISIONAL at `710599294`** and is written only by
+`src/rust/crates/car-harness/tests/data/emulation_baseline.json`, is **PROVISIONAL at `710599294`** and is written only by
 
 ```
-cd rust && cargo run --locked -p car-harness -- ratchet --write-baseline --base <the alpha's commit> --status ALPHA
+cd src/rust && cargo run --locked -p car-harness -- ratchet --write-baseline --base <the alpha's commit> --status ALPHA
 ```
 
 (no flag: the counts and the comparison, exit 1 when a count grew, a crate is not in the baseline, or a crate in the baseline is
-gone; `--root` names the `rust/` folder, else it is found from the working directory upward - never from the build: a program
+gone; `--root` names the `src/rust/` folder, else it is found from the working directory upward - never from the build: a program
 that read `CARGO_MANIFEST_DIR` would carry the checkout's path, and the test `the_program_names_no_source_path_of_the_checkout`
 holds that). A count may fall without a rewrite. Counts at `710599294` (TypeError, Raised, Py<, unsafe):
 
@@ -19975,11 +19975,11 @@ python -X utf8 tests/rustdiff/baseline_sizes.py build-tag --tag v0.6.26 --out $B
 $Q python -X utf8 tests/rustdiff/soak.py --engine python --hours 24 --report-dir $B/v0626/soak     # the 24 h rows (memory slope, CPU)
 
 # 2. the alpha (this tree at its commit)
-$Q rust/target/release/car-harness.exe bench tick --fixtures $B/fixtures --samples 200 --warmup 20 --budget 120 --json $B/alpha/tick.json
-$Q rust/target/release/car-harness.exe bench host --runs 20 --bridge-calls 200 --json $B/alpha/core.json
-$Q python -X utf8 tests/rustdiff/baseline_host.py   --engine rust --runs 20 --core-dir rust/target/release --json $B/alpha/host.json
-$Q python -X utf8 tests/rustdiff/baseline_cli.py    --engine rust --exe rust/target/release/codex-auto-resume.exe --runs 50 --json $B/alpha/cli.json
-$Q python -X utf8 tests/rustdiff/baseline_memory.py --engine rust --after 3600 --core-dir rust/target/release --json $B/alpha/memory.json
+$Q src/rust/target/release/car-harness.exe bench tick --fixtures $B/fixtures --samples 200 --warmup 20 --budget 120 --json $B/alpha/tick.json
+$Q src/rust/target/release/car-harness.exe bench host --runs 20 --bridge-calls 200 --json $B/alpha/core.json
+$Q python -X utf8 tests/rustdiff/baseline_host.py   --engine rust --runs 20 --core-dir src/rust/target/release --json $B/alpha/host.json
+$Q python -X utf8 tests/rustdiff/baseline_cli.py    --engine rust --exe src/rust/target/release/codex-auto-resume.exe --runs 50 --json $B/alpha/cli.json
+$Q python -X utf8 tests/rustdiff/baseline_memory.py --engine rust --after 3600 --core-dir src/rust/target/release --json $B/alpha/memory.json
 python -X utf8 tests/rustdiff/baseline_sizes.py build-alpha --out $B/alpha/dist                    # make_gui.ps1 is already built; --build rebuilds both workspaces
 python -X utf8 tests/rustdiff/baseline_sizes.py binaries
 python -X utf8 tests/rustdiff/baseline_sizes.py report --v0626 $B/v0626/dist --alpha $B/alpha/dist --json $B/sizes.json
@@ -20017,9 +20017,9 @@ the Python side skipping refguard.
 
 ```
 rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of advanced/ changed; the ratchet reads it)
+src/advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of src/advanced/ changed; the ratchet reads it)
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
-check_rebuild.sh HEAD (a74aa48fa, CAR_REBUILD_DIR on D:, 4 jobs) rc=0   standard with/without advanced/: 12 programs the same (car-harness.exe
+check_rebuild.sh HEAD (a74aa48fa, CAR_REBUILD_DIR on D:, 4 jobs) rc=0   standard with/without src/advanced/: 12 programs the same (car-harness.exe
                 7d1cad8c..., car_core.dll 50185d0f..., codex-auto-resume.exe d15021a1...); advanced twice: 5 the same; profile-path scan: none
                 (the harness's later commit 4681a2302 only adds four set_var lines to bench/host.rs and was not rebuilt there)
 python (wait_quiet.sh)  test_no_console_windows test_repo_hygiene test_listing_scan test_privacy_bare_hosts test_privacy_claims test_split_runs
@@ -20130,9 +20130,9 @@ At `934ce803b` (scratchpad `car-v0627-r1-chain.sh`, `CARGO_BUILD_JOBS` 4 from th
 
 ```
 rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
-advanced/rust   fmt rc=0; clippy rc=0; test rc=0; cargo deny rc=0
+src/advanced/rust   fmt rc=0; clippy rc=0; test rc=0; cargo deny rc=0
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
-check_rebuild.sh HEAD  rc=0: standard with/without advanced/ 12 programs the same (car_core.dll ba7dc558..., codex-auto-resume.exe 298fb807...),
+check_rebuild.sh HEAD  rc=0: standard with/without src/advanced/ 12 programs the same (car_core.dll ba7dc558..., codex-auto-resume.exe 298fb807...),
                 advanced twice 5 the same; profile-path scan: none
 run.py --build --reference v0.6.26 --reference-python bundled -k diffs_leaves_machine -k diffs_leaves_domain -k diffs_leaves_floats
   -k diffs_nesting_314 -k diffs_deep_threads -k diffs_unicode16 -k diffs_settings_values -k diffs_settings_files -k diffs_store_values
@@ -20148,9 +20148,9 @@ file, so there is no `rediff_r1.py`).
 
 ### For the integration
 
-Files another seat may also touch: `rust/crates/car-machine/Cargo.toml` (serde), `rust/Cargo.lock` and `advanced/rust/Cargo.lock`
-(car-machine's new `serde` line), `rust/crates/car-harness/src/bench/mod.rs` (one line: `json`), `rust/crates/car-harness/src/leaves/machine.rs`
-(the facade), `rust/crates/car-harness/tests/data/emulation_baseline.json` (rewritten at `c1344341e`), this file. New files only
+Files another seat may also touch: `src/rust/crates/car-machine/Cargo.toml` (serde), `src/rust/Cargo.lock` and `src/advanced/rust/Cargo.lock`
+(car-machine's new `serde` line), `src/rust/crates/car-harness/src/bench/mod.rs` (one line: `json`), `src/rust/crates/car-harness/src/leaves/machine.rs`
+(the facade), `src/rust/crates/car-harness/tests/data/emulation_baseline.json` (rewritten at `c1344341e`), this file. New files only
 otherwise. The scratch gate script unsets `CAR_NO_REAL_REGISTRY`, `CAR_NO_REAL_TOAST` and `CAR_NO_REAL_IPC` for `cargo test`:
 car-platform's `registry_override` and `toast_guard` assert they start unset (with them set, those two fail; not a code fault).
 
@@ -20169,7 +20169,7 @@ v0.6.27-alpha). The rule of stage 3: the structure changes, the behaviour does n
 
 ### Step 0 (one commit each)
 * `eb091c9bd` merge of car-v0627-fixa `cbd1e86c2`, `e2c5a54b2` merge of car-v0627-r0 `a778a94cb` (GROUNDWORK: both sides
-  kept). Their own tests on the merge: rust and advanced/rust fmt, clippy -D warnings, test --no-fail-fast, deny rc=0
+  kept). Their own tests on the merge: rust and src/advanced/rust fmt, clippy -D warnings, test --no-fail-fast, deny rc=0
   (but R0's ratchet, below); check_groundwork OK; R0's `tests/test_rust_baseline_tools.py` 37 OK;
   `rediff_fixa.py --reference v0.6.26 --no-build`: every cargo group pass, F9 bytes pass, its run.py set 92 tests with
   2 ERRORs only - `diffs_codex_homes` `test_database_files` and `test_schema_variants`, the REFERENCE's
@@ -20262,7 +20262,7 @@ CAUGHT** (exit 101 each), tree clean after. By hand at `2ea641657`: M9 the refus
 NOT caught, and cannot be (above) - the reason there is no intended entry.
 
 ### Gates
-At `cb0cc61db` (step1 log): rust and advanced/rust fmt --check, clippy --locked --all-targets -D warnings, test --locked
+At `cb0cc61db` (step1 log): rust and src/advanced/rust fmt --check, clippy --locked --all-targets -D warnings, test --locked
 --no-fail-fast (car-platform guarded; inherit + waits without CAR_NO_REAL_LAUNCH), cargo deny: all rc=0; check_groundwork OK;
 ratchet rc=0. Python (wait_quiet): test_rustdiff_script_command, _refguard, _private_temp, test_no_console_windows,
 test_repo_hygiene, test_privacy_claims: 69 run, 1 FAIL that is the base's (refguard's DISCOVERY_SUBJECTS does not name
@@ -20291,25 +20291,25 @@ remain, both other seats' work: the advanced raw-handle seams (`wake`, `restart:
 `win::Handle` when car-adv moves (R8/R9, about 10 lines), and presence's hand-made vtable calls onto the `windows`
 crate's typed WinRT projection (a new `windows` feature and its code size, about 10 lines). The ratchet now holds 166.
 ### For the integration (files another seat may also touch)
-* `rust/crates/car-platform/src/spawn.rs` - **guardfix** (CAR_NO_REAL_LAUNCH in every starter, coordinator
+* `src/rust/crates/car-platform/src/spawn.rs` - **guardfix** (CAR_NO_REAL_LAUNCH in every starter, coordinator
   2026-12-01): R2 changed the bodies of `start_inheriting_nothing` (handle closes), `start_detached` (one unsafe block
   from the NUL open to the attribute list's delete, owned duplicates) and `Starter::run` (wait_child), added
   `wait_child`/`take_from_environment` and `Detached`'s waits; the guards and their order at the top of each start are
   untouched. Every start still goes through `SystemStarter` (one place for the guard).
-* `rust/crates/car-platform/src/registry.rs` (corefix's private hives): only `WinRegistry::query_value`'s two reads
+* `src/rust/crates/car-platform/src/registry.rs` (corefix's private hives): only `WinRegistry::query_value`'s two reads
   became one block.
-* `rust/crates/car-platform/src/powerdown.rs`, `handover.rs` (coreport2's guards): bodies only; `act`'s and
+* `src/rust/crates/car-platform/src/powerdown.rs`, `handover.rs` (coreport2's guards): bodies only; `act`'s and
   `hand_over`'s guard lines untouched.
-* `rust/crates/car-watcher/src/api.rs` (`take_env`, R7's crate later).
-* `rust/crates/car-harness/tests/data/emulation_baseline.json` (R1 too).
-* `rust/GROUNDWORK.md` (this section).
+* `src/rust/crates/car-watcher/src/api.rs` (`take_env`, R7's crate later).
+* `src/rust/crates/car-harness/tests/data/emulation_baseline.json` (R1 too).
+* `docs/rust/GROUNDWORK.md` (this section).
 * Base reds that are not R2's, left for the integration: `tests/test_rustdiff_refguard.py`
   `test_only_the_listed_discovery_subjects_run_discovery_or_leave_the_engine_path_unset` (refguard.DISCOVERY_SUBJECTS
   does not name `diffs_coreport.py` / `diffs_coreport2.py`), and `diffs_coreport2` `RunConsoleDiff` against O4's intended
   log line once fixa (audit0) and coreport2 meet (route its log comparison through `intended.held`, or the O4 entry
   covers that family too).
-* `tests/rustdiff/diffs_r2.py`, `rust/crates/car-platform/examples/probe.rs` (op `kept_mutex_squatted`),
-  `rust/crates/car-platform/tests/squatted.rs`.
+* `tests/rustdiff/diffs_r2.py`, `src/rust/crates/car-platform/examples/probe.rs` (op `kept_mutex_squatted`),
+  `src/rust/crates/car-platform/tests/squatted.rs`.
 * Re-diff: `python -X utf8 tests/rustdiff/rediff_r2.py --reference v0.6.26` (the car-platform sources and the
   reference's `win/` files changed since the tag, then the platform and coreport families and car-platform's tests).
 
@@ -20350,8 +20350,8 @@ promote.py was never run. The real merge happens at the alpha from a newer Rust 
   read by `discover_codex_exe(None, ...)` before discovery - a harness artifact, not the merge (test_cli is dev's, unchanged).
   No Korean-source or generated-ko failure. The dev view was stopped after ko (each view took about 3 h on this loaded
   PC); dev's own CI runs that view.
-* Rust: no file under rust/ or advanced/rust/ differs from `a2843371a`, whose rust run 46481519807 was 4/4 green; the
-  cargo gates were not run again. `python -X utf8 rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced).
+* Rust: no file under src/rust/ or src/advanced/rust/ differs from `a2843371a`, whose rust run 46481519807 was 4/4 green; the
+  cargo gates were not run again. `python -X utf8 src/rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced).
 
 ### For the real merge (the alpha's integration)
 
@@ -20575,14 +20575,14 @@ suites, gui_lock.sh. Storage Sense emptied the extracted v0.6.26 trees run.py ha
 
 * Gates: rust fmt / clippy / deny 0, test 442 passed, 11 failed - the guard refusals (car-control launch_detached x2,
   car-platform credman, detached, inherit x2, listed x2, registry_override, toast_guard, car-watcher api), named above;
-  advanced/rust all 0, 341 passed; check_groundwork 0; check_rebuild 0.
+  src/advanced/rust all 0, 341 passed; check_groundwork 0; check_rebuild 0.
 * `run.py --build --reference v0.6.26 --reference-python bundled -v`: 641 tests, 568 EQUAL, 40 INTENDED, 33 DIFFER; cases
   1199305 EQUAL, 581 INTENDED, 7 DIFFER, 4 STALE (the deleted trees). The 13 hit modules again: 65 tests, 56 EQUAL, 3
   INTENDED, 6 DIFFER (LiveQuestions, SpawnDiff, PortFixAGhDiff, OpenerDiff x2, ToastDiff - guard reds); cases 1538 EQUAL,
   92 INTENDED, 0 DIFFER, 0 STALE.
 * ledger.py --run: rc 0, GREEN 218 of 218.
 * The suites in test_parts' parts (less test_gui_v066_dialog): standard 1/3 failed 10, 2/3 24, 3/3 3; advanced 1/4 1,
-  2/4 29, 3/4 5, 4/4 cut by gui_lock's GUI_MAX (its `tests` suite done, its advanced/tests not). doc_checks: FAIL on the
+  2/4 29, 3/4 5, 4/4 cut by gui_lock's GUI_MAX (its `tests` suite done, its src/advanced/tests not). doc_checks: FAIL on the
   pictures and the soak only; edition audit (c) clean. Classified:
   * stale outputs (the version bump and the merged words; the main session's picture pass, none made here):
     test_screenshots x5 (assets/screenshots.json and its pictures: the recorded version, the render inputs, the panel's
@@ -20622,7 +20622,7 @@ Run detached on `2919d0d8a` with the release builds above in place, one test pro
 (plans/proof/screen_ledger.json "screen"), the picture modules, smoke and Start-menu tests held while the live acceptance of
 v0.6.27-beta ran.
 
-* rust: fmt, clippy, deny 0; test 510 passed, 11 failed - the same guard refusals. advanced/rust: fmt, clippy, deny 0;
+* rust: fmt, clippy, deny 0; test 510 passed, 11 failed - the same guard refusals. src/advanced/rust: fmt, clippy, deny 0;
   test 348 passed. check_groundwork 0.
 * The full-check reds' modules and the merge-touched ones, on both lanes (test_cli, test_listing_scan,
   test_python315_encoding, test_rustdiff_soak, test_window_core, test_codex_layouts, test_dated_fixtures, test_neutral_plug,
@@ -20630,10 +20630,10 @@ v0.6.27-beta ran.
   test_locale, test_privacy_claims): 304 tests each lane, 15 red each - only the guard reds (test_cli DiscoveryTests,
   test_codex_layouts' 13 layouts, test_rustdiff_soak). test_rust_compat_refresh (no vcruntime140 or appmodel refusal on the
   +crt-static builds) and test_rust_release (BudgetTests under 6.5) green.
-* advanced/tests test_advanced_registry + test_advanced_diagnostics_goal_tries: 72 OK.
+* src/advanced/tests test_advanced_registry + test_advanced_diagnostics_goal_tries: 72 OK.
 * Rerun alone through gui_lock: test_gui_long_steps 7 OK (the full run's red was load); test_gui_v0611_access's
   TextSizeAuditTests probe gave no output in its 3000 s, as in the full run - left for CI and for after the acceptance.
-* Advanced part 4's advanced/tests, which the full run's GUI_MAX cut: 70 files, 826 tests, OK (skipped 1).
+* Advanced part 4's src/advanced/tests, which the full run's GUI_MAX cut: 70 files, 826 tests, OK (skipped 1).
 * `run.py -k diffs_leaves -k diffs_classify -k diffs_languages`, the harness as built for the budget (+crt-static): 44
   tests, 43 green, 1 DIFFER - LightDiff `light: ["brand.shadow_alpha", [4, 4, 14, "shadow_dark", 0.55, false], 2, "left",
   1.0]`, 0.10762563303457681 against 0.10762563303457683. car-brand's `pyfmt::erfc` calls the C runtime's erfc: with
@@ -20793,7 +20793,7 @@ MODULES), so no amendment could take the change either.
   3 intended; intended differences 19 EQUAL, 6 INTENDED, 0 DIFFER, cases 3 EQUAL, 9 INTENDED, 0 DIFFER, 0 STALE. The
   engine corpus, generated walks, plug families, panics and pool are equal (diffs_engine_nu6's Rust side is seam::Codex
   over a codexsim home, which corroborates, so NU6 is unchanged).
-* rust/ and advanced/rust/: cargo fmt --check, clippy --all-targets -D warnings rc=0; rust/ cargo deny check ok;
+* src/rust/ and src/advanced/rust/: cargo fmt --check, clippy --all-targets -D warnings rc=0; src/rust/ cargo deny check ok;
   cargo test car-engine (7 + the two new) and car-harness OK; car-watcher's `a_refused_start_says_what_pythons_oserror_says`
   gets CAR_NO_REAL_LAUNCH's refusal here (a local guard refusal; car-watcher untouched). check_groundwork OK;
   test_rust_structure 44 tests, the one known red (LayerTests: car-machine's serde, B17, the maintainer's). privacy_scan clean.
@@ -20841,21 +20841,21 @@ R0 bench edge, not in the test's decided graph) are the beta.2 line's too.
 
 ## Seat skel: no black list body on a page switch, and the skeleton while data is on its way (branch `car-v0627-skel`, from the beta.2 line `280b19eec`, 2026-12-07)
 
-Window C# only (gui/); src/, advanced/src/ and rust/ untouched. The maintainer's report, 2026-12-07: every switch between
+Window C# only (src/gui/); src/, src/advanced/src/ and src/rust/ untouched. The maintainer's report, 2026-12-07: every switch between
 History and Pending showed the list's body solid black for 1-2 frames.
 
 The cause, traced message by message (WH_CALLWNDPROC/WH_CALLWNDPROCRET hooks in the probe, no pixels): a page switch
-paints its page in one WS_EX_COMPOSITED pass (gui/Dashboard.cs PaintAtOnce, since v0.6.24-beta.3). Inside it each list
+paints its page in one WS_EX_COMPOSITED pass (src/gui/Dashboard.cs PaintAtOnce, since v0.6.24-beta.3). Inside it each list
 got its WM_ERASEBKGND and WM_PAINT, and the ListView's own WM_PAINT left the list waiting to be painted again - with
 LVS_EX_DOUBLEBUFFER on and with it off for the pass alike (so the native buffer alone was not the cause) - and put
 nothing of its body into the pass's buffer, black where nothing is painted. Its rows came with the next ordinary paint.
-The fix (gui/SoftList.cs PaintsItself, PaintOwn): while a window around the list is composited, the list answers the
+The fix (src/gui/SoftList.cs PaintsItself, PaintOwn): while a window around the list is composited, the list answers the
 paint itself - its ground, its rows drawn by the ListView into a buffer of its own through WM_PRINTCLIENT (owner-drawn
 as ever, DrawCell), that buffer into the pass beside the header. Only when and how the paint happens changed, not what
 is drawn. An EndPaint inside a composited pass re-marks every child (measured), so each gets one more ordinary paint
 after it; that one draws the same rows.
 
-The skeleton (gui/SoftSkeleton.cs: SkeletonWait, ISkeletonFace, Skeleton), drawn by SoftList, WrapLabel, GroundLabel and
+The skeleton (src/gui/SoftSkeleton.cs: SkeletonWait, ISkeletonFace, Skeleton), drawn by SoftList, WrapLabel, GroundLabel and
 OutcomeChart, wired to the Dashboard's first snapshot (Overview, Pending, History, Diagnostics), Statistics' first read
 and the compatibility card's first read. Numbers: nothing before BusyHold.Milliseconds (150 ms), counted from the moment
 an owner is first on screen; bars in Palette.Inset on the card (half way to Palette.Line where a design's well is its
@@ -20978,7 +20978,7 @@ worlds patch `python_launcher` over Python-shaped homes.
   twin_machine, car-control twin_common, car-watcher checkhost.rs forward the Host seam; car-adv names the reference's
   `python_launcher` only in comments (MW's product chain is `Route::Role`, `codex-auto-resume-measure.exe`). None builds
   a Python line on a Rust home.
-* **Proof.** rust/crates/car-control/tests/rust_watcher.rs (a Scratch host with a process context and a recording
+* **Proof.** src/rust/crates/car-control/tests/rust_watcher.rs (a Scratch host with a process context and a recording
   python_launcher; a plug whose route records the command and answers pid 4242): a. Rust home with a left launcher -
   `started through WMI pid 4242`, the route got `host_command(home)`, python_launcher never asked; b. Rust home with
   runtime.json and no launcher - the same; c. neither runtime.json nor launcher, and runtime.json without a host - `not
@@ -20995,7 +20995,7 @@ worlds patch `python_launcher` over Python-shaped homes.
   value through `intended.held`, the rest compared as always. A left launcher: same answer, route.log the pythonw line vs
   the host's; no launcher: `not started: not installed` vs `started through WMI pid 4242`; program files only: EQUAL.
 * **Gates** (TEMP on D:, CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard set): cargo fmt --check and
-  clippy --locked --all-targets -D warnings in rust/ and advanced/rust/; cargo deny check; check_groundwork;
+  clippy --locked --all-targets -D warnings in src/rust/ and src/advanced/rust/; cargo deny check; check_groundwork;
   `cargo test --no-fail-fast -p car-control -p car-platform -p car-harness`: 153 passed, 10 failed - every failure a
   test of a real launch, registry, credential or toast that the guards refuse (car-control launch_detached x2;
   car-platform lib credman, detached, inherit, listed, registry_override, toast_guard), none on a path this seat changed
@@ -21064,7 +21064,7 @@ line added to the OLD layout; each addition now lives here:
 * Two files main added name the moved paths: car-harness `bench/tick.rs` (`seam::Codex` -> `join::codex::CodexSource`)
   and car-watcher `tests/f2_backend_outside_guard.rs` (`car_engine::transport::Transport` -> `join::codex::Transport`).
 
-The Korean documents stay dev's (main carries none); `src/` and `advanced/src/` are main's: the beta.2 line changed the
+The Korean documents stay dev's (main carries none); `src/` and `src/advanced/src/` are main's: the beta.2 line changed the
 Python reference's locales and store (claims.py, validate.py) and dev had not touched them since `4be7d1a77`.
 
 ## Seat nu11a: NU11's second send route, the core (branch `car-v0627-nu11a`, from the beta.2 rehearsal's `9807c7b3a`, 2026-12-04)
@@ -21123,7 +21123,7 @@ nu11e then, never here). While it is off nothing new runs and every answer is v0
   add through the server's `answers` like any method. `appserver.rs` ops: `transport.second_route <bool>`, `backend.set
   {"second_route": bool}`, `backend.route` (`{route, queue_add_check}`); `reset()` puts the switch back to `SECOND_ROUTE`.
 
-### Tests (`rust/crates/car-codex/tests/nu11_route.rs`, harness = false, the test binary is the stand-in engine)
+### Tests (`src/rust/crates/car-codex/tests/nu11_route.rs`, harness = false, the test binary is the stand-in engine)
 
 58 checks, `cargo test --locked -p car-codex --test nu11_route` (about 3 min: one 25 s add timeout, one 25 s failed open, one
 20 s help timeout), plus `schema.rs`'s unit test `the_queue_add_check_judges_a_schema`:
@@ -21164,11 +21164,11 @@ mutate: core never stores it (`start_prepared` makes it and hands it to the writ
 
 ### Gates (tip `1104dd0d1`, every guard set, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
-* rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. test --no-fail-fast: 419 passed, 4 ignored, and only the guards'
+* src/rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. test --no-fail-fast: 419 passed, 4 ignored, and only the guards'
   known 11 refusals (the list after covhost/covadv/core5 above: car-control launch_detached x2, car-platform credman x1,
   detached x1, inherit x2, listed x2, registry_override x1, toast_guard x1, car-watcher `api::tests` x1); `nu11_route`: every
   check holds.
-* advanced/rust/: fmt, clippy, deny, test: rc=0 (322 passed, 1 ignored). check_groundwork: OK (17 standard crates, 3
+* src/advanced/rust/: fmt, clippy, deny, test: rc=0 (322 passed, 1 ignored). check_groundwork: OK (17 standard crates, 3
   advanced) after `1104dd0d1` (schema.rs first named the advanced crate in three comments).
 * rustdiff `-k codex` against v0.6.26 on the bundled Python 3.14.10: Ran 88 tests, OK; tests 85 EQUAL, 3 INTENDED (GF5 and
   NU8's, none of this seat's), 0 DIFFER; cases 1150609 EQUAL, 15 INTENDED, 0 DIFFER, 0 STALE - diffs_advcodex_autocheck
@@ -21199,7 +21199,7 @@ mutate: core never stores it (`start_prepared` makes it and hands it to the writ
   1.8); the engine log/status sentences (both forms of 1.8) in car-watcher `join/maker.rs` (:26-46 and the `engine_verified`
   word at :436 - false on the route), `cliengine.rs` (:26-34) and car-bin `cli.rs` (:1020-1032), chosen by
   `Backend::last_route() == Some(Route::AppServer)` (or the report's `checks.protocol_queue_add_method == "PASS"` beside
-  `queue_flags == "FAIL"`); the new sentence in car-control `ownreport/evidence.rs` `ENGINE_LOG_PASSES`; gui/DashboardCompat.cs
+  `queue_flags == "FAIL"`); the new sentence in car-control `ownreport/evidence.rs` `ENGINE_LOG_PASSES`; src/gui/DashboardCompat.cs
   one "Send route" line derived from the view's `checks` (`protocol_queue_add_method` present and PASS with `queue_flags` FAIL
   -> app server, else codex queue; the key is absent on every PASS engine). `queue_add_refused` needs no word: the engine
   records any not-started send (but consent) as `queue_process_not_started`.
@@ -21245,7 +21245,7 @@ NU13 of plans/v0627-rust/NU11-13-DESIGN.md section 3, beta.3 wave A, core part o
   summary): `compatibility`, `compat-refresh`, `registry` x4, `get_status`, `open_settings`, the 600-request run, `tools 160-200` and
   `view 0..5` and the like; every other family is EQUAL (the `host checks`, MCP framing, panel, resources/read lines above).
 * Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard and CAR_NO_POWER_ACTION=1): fmt, clippy (--all-targets -D warnings)
-  and deny rc=0 in rust/ and advanced/rust/; `cargo test` advanced 322 passed 0 failed; standard 431 passed, 11 failed - the 11 are
+  and deny rc=0 in src/rust/ and src/advanced/rust/; `cargo test` advanced 322 passed 0 failed; standard 431 passed, 11 failed - the 11 are
   guard-refusal tests that need a guard unset (not unset here, none touches `local`). check_groundwork OK. The bridge-set Python modules
   under `CODEX_AR_CORE=rust`: 752 tests OK (6 skipped).
 
@@ -21253,7 +21253,7 @@ NU13 of plans/v0627-rust/NU11-13-DESIGN.md section 3, beta.3 wave A, core part o
 
 * nusurf: car-words keys `compat.local` ("Worked here"), `compat.local.counts` ("recovered {recovered} · failed {failed} · neither
   {neither}"), `compat.local.none_yet` ("none yet"), `compat.local.meaning`; one sentence on `compat.meaning.COMPATIBLE`; the C# line
-  under `ReportedLine` in `gui/DashboardCompat.cs` ("-" for unavailable); a KNOWN_DRIFT line for `test_consumer_fields` if needed; the
+  under `ReportedLine` in `src/gui/DashboardCompat.cs` ("-" for unavailable); a KNOWN_DRIFT line for `test_consumer_fields` if needed; the
   GUI test module; the pictures (main session).
 * nud: the intended entry `NU13-status-local` and `NU13-meaning-compatible` for the catalog sentence (nusurf's change).
 
@@ -21301,7 +21301,7 @@ anything stays required. 23 required columns before, 22 after.
 Verdict: exactly one column is a hint, and it moves - the design's `rollout_end_byte_offset`. No other required column is read only for a hint, a
 label or a diagnostic (the labels - name, cwd, project_id - and `final_agent_item_id`, `created_at_ms` were already optional).
 
-### Tests (`rust/crates/car-codex/tests/nu12a_hint_column.rs`, 7 tests, `cargo test --locked -p car-codex --test nu12a_hint_column`)
+### Tests (`src/rust/crates/car-codex/tests/nu12a_hint_column.rs`, 7 tests, `cargo test --locked -p car-codex --test nu12a_hint_column`)
 
 * `the_required_columns_are_the_decision_columns_and_the_hint_column_is_optional`: the required lists written out in the test (6 + 8 + 5 + 3), the
   byte bound the one entry of `optional`, no column both.
@@ -21325,10 +21325,10 @@ names it (M12), the reader's `schema_ok` requires the optional list too (M13), t
 
 (every run with every CAR_NO_REAL_* guard and CAR_NO_POWER_ACTION=1 set, CODEX_AUTO_RESUME_CODEX_EXE at a missing path)
 
-* rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. `cargo test --locked --no-fail-fast`: 439 passed, 11 failed, 4 ignored; the 11 are the guards'
+* src/rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. `cargo test --locked --no-fail-fast`: 439 passed, 11 failed, 4 ignored; the 11 are the guards'
   known refusals only (car-control launch_detached x2, car-platform credman x1, detached x1, inherit x2, listed x2, registry_override x1, toast_guard x1,
   car-watcher `api::tests` x1; none unset); `nu11_route`: every check holds; `nu12a_hint_column`: 7 of 7.
-* advanced/rust/: fmt, clippy, deny: rc=0; test 322 passed, 1 ignored. check_groundwork: OK (17 standard crates, 3 advanced).
+* src/advanced/rust/: fmt, clippy, deny: rc=0; test 322 passed, 1 ignored. check_groundwork: OK (17 standard crates, 3 advanced).
 * rustdiff `run.py --build -v -k codex --reference v0.6.26 --reference-python bundled` (bundled 3.14.10): Ran 88 tests; tests 84 EQUAL, 3 INTENDED (GF5 and
   NU8's, none of this seat's), 1 DIFFER = `diffs_codex_homes.HomeDiff.test_schema_variants`; cases through the rails 1150609 EQUAL, 15 INTENDED, 0 DIFFER, 0 STALE.
   Every family that reads a home WITH the column is EQUAL (reset hints 42 homes 6384 calls, odd rows, splits, items and markers, superseded, stalled, eligibility,
@@ -21342,7 +21342,7 @@ names it (M12), the reader's `schema_ok` requires the optional list too (M13), t
   `rollout_end_byte_offset` NULL in every row, RUST on the same home with the column DROPPED (`ALTER TABLE ... DROP COLUMN`) - 97 homes, 50693 calls
   (the 97 `written` reads left out: the rewrite changes mtimes), 0 differences. So Rust without the column answers what v0.6.26 answers with the column
   holding none: the only difference to the tag is where the tag refuses.
-* check_rebuild (`CAR_REBUILD_DIR=D:/car-v0627-nu12a-rebuild bash advanced/rust/tools/check_rebuild.sh HEAD`, HEAD `9e7bed28a`): rc=0 - the 12 standard binaries `same` with and without
+* check_rebuild (`CAR_REBUILD_DIR=D:/car-v0627-nu12a-rebuild bash src/advanced/rust/tools/check_rebuild.sh HEAD`, HEAD `9e7bed28a`): rc=0 - the 12 standard binaries `same` with and without
   the advanced tree, the 5 advanced ones `same` built twice, "profile-path scan: none in any .exe, .dll or .pdb"; the script removed what it made (the empty named folder is left).
 
 ### For nud (`tests/rustdiff/diffs_codex_nu11.py` and `tests/rustdiff/intended.json`; this seat adds neither)
@@ -21386,7 +21386,7 @@ release evidence made once on core's own App Server send; nothing reads it at ru
 * The record is content-free: booleans, counts, a bucket, R4's number; `thread_given: true` only. The route is forced by the
   probe-only argument inside a stub launch guard (`body(true)`); reads use core's own `LocalSource` readers (`queue_row`,
   `queued_rows`, `marker_rows`).
-* `rust/MQR-RUNBOOK.md` (new; Pre/Run/App/See/Record and the hand-off checklist). `advanced/ko_branch.json`: the runbook is
+* `docs/rust/MQR-RUNBOOK.md` (new; Pre/Run/App/See/Record and the hand-off checklist). `src/advanced/ko_branch.json`: the runbook is
   `intentionally_english`.
 
 ### Where it departs from the design text (decided here, each for a stated reason)
@@ -21423,8 +21423,8 @@ release evidence made once on core's own App Server send; nothing reads it at ru
 
 ### Gates (tip = the commit before this section, every guard set, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
-* advanced/rust: fmt, clippy `--all-targets -D warnings`, deny rc=0; `cargo test --workspace` 323 passed 0 failed, `nu11p_mqr` 46 checks.
-* rust/: fmt, clippy, deny rc=0; `cargo test --workspace --no-fail-fast` 432 passed, 11 failed: the known guard refusals (they need a
+* src/advanced/rust: fmt, clippy `--all-targets -D warnings`, deny rc=0; `cargo test --workspace` 323 passed 0 failed, `nu11p_mqr` 46 checks.
+* src/rust/: fmt, clippy, deny rc=0; `cargo test --workspace --no-fail-fast` 432 passed, 11 failed: the known guard refusals (they need a
   guard unset; none touches this seat). check_groundwork OK (17 standard crates, 3 advanced). `tests/test_korean.py` OK (34, 1 skipped).
 * rustdiff (`--build --reference v0.6.26 --reference-python bundled`, `-k VocabularyDiff -k test_protocol -k diffs_advmeasure -k
   O3Diff -k diffs_intended`): Ran 38; tests 33 EQUAL, 3 INTENDED, 2 DIFFER; cases 8688 EQUAL, 85 INTENDED, 2 DIFFER, 0 STALE. The two
@@ -21442,7 +21442,7 @@ release evidence made once on core's own App Server send; nothing reads it at ru
 * Main session (skills, outside the repo): car-measure `bridge.ps1` `$script:CarIds` gets `'mqr'` (one throwaway thread, not a list)
   and `-MaySpend` is allowed for `mqr` beside `mr` (as the maintainer's yes for the throwaway's turns, never a credit; keep
   `-OwnerSaidYes`; pass `may_spend`); car-advanced-compat `catalog.json` gets the `mqr` row (release evidence made once, not compat
-  data; run by the measurement session in three states); `measure_runbook.md` gets the MQR section copied from `rust/MQR-RUNBOOK.md`.
+  data; run by the measurement session in three states); `measure_runbook.md` gets the MQR section copied from `docs/rust/MQR-RUNBOOK.md`.
 * Maintainer: a FAIL (the second route stays off), the three-state live run, nu11e's STANDARDS amendment after a PASS. R6 (an add while a
   TUI or IDE server holds the thread) is not measured here.
 
@@ -21458,7 +21458,7 @@ sentences. The second route stays compiled OFF (`SECOND_ROUTE`); every surface b
   `.none_yet`, `.meaning`; `compat.route` ("Send route"), `.queue` ("codex queue", the command's name: the same in every language),
   `.app_server` ("Codex's app server (codex queue changed)"), `.meaning` - and one sentence added to `compat.meaning.COMPATIBLE`.
   22 locales x 9 = 198 values: the Python catalogs (`src/codex_auto_resume/locales`, canonical), their digests (`build/l10n/*.basis.json`, 21)
-  and the LF copies in `rust/crates/car-words/locales`. The text of all 22 came from one script kept out of the tree, which also checks the
+  and the LF copies in `src/rust/crates/car-words/locales`. The text of all 22 came from one script kept out of the tree, which also checks the
   three copies against each other. `tests/golden/bridge/strings.json` was regenerated with `tests/wiregolden.py --write` (the Python catalogs
   changed, so the golden follows) and is on the amendment list (W-i, beta-features).
 * Held by: `test_l10n`, `test_locale`, `test_gui_compat_local.test_every_language_says_both_lines_in_its_own_words` (the seven new words are a
@@ -21482,7 +21482,7 @@ sentences. The second route stays compiled OFF (`SECOND_ROUTE`); every surface b
 
 ### The card (`2918e50f7`, `8c5539850`)
 
-* `gui/DashboardCompat.cs` (+55 -1): a "Worked here" line directly under Reported (secondary ink, never a state colour; "-" for an unusable view,
+* `src/gui/DashboardCompat.cs` (+55 -1): a "Worked here" line directly under Reported (secondary ink, never a state colour; "-" for an unusable view,
   an unreadable state, `unavailable`; "none yet"; the counts) with its legend after Reported's, and a "Send route" line after the server line
   ("codex queue", or "Codex's app server (codex queue changed)" where `checks.protocol_queue_add_method` is PASS beside `queue_flags` FAIL), with
   its legend only on that route. Neither is an input of the overall word or a notice. `tests/test_gui_compat_local.py` (15 tests) drives it.
@@ -21501,8 +21501,8 @@ tests were made stricter, the two commits after the first run).
 
 ### Gates (tip `0e456818c`, every guard set, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
-* rust/: fmt, clippy `--all-targets -D warnings`, deny rc=0; test `--no-fail-fast`: 440 passed, 4 ignored, 11 failed - the guards' known 11
-  refusals (launch_detached x2, credman, detached, inherit x2, listed x2, registry_override, toast_guard, `api::tests`), unchanged. advanced/rust/:
+* src/rust/: fmt, clippy `--all-targets -D warnings`, deny rc=0; test `--no-fail-fast`: 440 passed, 4 ignored, 11 failed - the guards' known 11
+  refusals (launch_detached x2, credman, detached, inherit x2, listed x2, registry_override, toast_guard, `api::tests`), unchanged. src/advanced/rust/:
   fmt, clippy, deny, test rc=0 (322 passed, 1 ignored). check_groundwork OK.
 * Python (standard lane, 119 modules: docs, bridge, split, core sets minus the window modules, the shape tests, test_tag_amendments, test_app_server_surfaces):
   3064 tests, 4 failures: `test_locale` (fixed in `1486dc0b1`), `test_screenshots` (expected: the window sources, bridge envelope and panel
@@ -21517,7 +21517,7 @@ tests were made stricter, the two commits after the first run).
   COMPATIBLE sentence, 43 are nu13's `"local"` key, 1 is `test_catalogs`' whole text); cases through the rails 1153211 EQUAL, 22 INTENDED, 0 DIFFER;
   the engine, transport, pairing, autocheck, registry, compat_io, own-report and cli families are EQUAL (the route is off).
 
-* check_rebuild (`bash advanced/rust/tools/check_rebuild.sh`, tip `0e456818c`, `CAR_REBUILD_DIR` on D:): rc=0 - every standard and advanced exe and dll
+* check_rebuild (`bash src/advanced/rust/tools/check_rebuild.sh`, tip `0e456818c`, `CAR_REBUILD_DIR` on D:): rc=0 - every standard and advanced exe and dll
   `same` with and without the advanced folder and across the advanced second build, profile-path scan none. (A first run was cut off by a
   fork-resource failure and the reboot; this is the rerun.)
 
@@ -21660,7 +21660,7 @@ an entry fixes the number of objects/keys per case. Hooked at `diffs_bridge`, `d
   test holds that one more line, one changed word or a missing line is not forgiven) and nothing was weakened. Because that edits a tag file,
   `tests/tag_amendments.json` names `tests/test_released_calls.py` (W-i, decision "no-upkeep Q3", commit ab61b3c65): the maintainer should
   confirm that Q3 covers this file.
-* `advanced/tests/test_advanced_rust_placement.py`: `arming_nur_tests` (policy items, the NU9 tests beside arming) and `measure_route`
+* `src/advanced/tests/test_advanced_rust_placement.py`: `arming_nur_tests` (policy items, the NU9 tests beside arming) and `measure_route`
   (tooling, beside the other `measure_*`) placed, with the edges the MQR probe's imports add.
 
 ### Left for the main session and the maintainer
@@ -21679,8 +21679,8 @@ an entry fixes the number of objects/keys per case. Hooked at `diffs_bridge`, `d
   `test_bootstrap_advanced_old_label`, `test_legacy_bootstraps` 85 tests OK (1 skipped); `test_released_calls_3` (test_compat_io's share) OK.
   Advanced lane: `test_advanced_rust_placement` 5 OK. Revert proofs: the HEAD text of `bootstrap.ps1` -> `test_privacy_bare_hosts` red, of
   `test_released_calls.py` -> its test red, of the placement test -> 2 of 5 red; each put back, green.
-* `gen_catalogs.py --check` rc 0. `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` rc 0 in `rust/` and `advanced/rust/`;
-  `cargo test --workspace --no-fail-fast` with every `CAR_NO_REAL_*` guard set: `advanced/rust` 323 passed, 0 failed; `rust/` 447 passed, 11 failed
+* `gen_catalogs.py --check` rc 0. `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` rc 0 in `src/rust/` and `src/advanced/rust/`;
+  `cargo test --workspace --no-fail-fast` with every `CAR_NO_REAL_*` guard set: `src/advanced/rust` 323 passed, 0 failed; `src/rust/` 447 passed, 11 failed
   - the 11 known guard-refusal tests of car-control, car-platform and car-watcher (launch_detached 2, credman 1, detached 1, inherit 2, listed 2,
   registry_override 1, toast_guard 1, api 1), none in car-harness. `check_groundwork`: OK (17 standard crates, 3 advanced crates).
 
@@ -21895,7 +21895,7 @@ Every except/finally of v0.6.26's `control/account.py` and `control/autoswitch.p
   keeps a card busy); autoswitch.py:92-96 `_sweep`, 109-112 and 392-395 `usable`, 114-117 `stamped`, 126-129 and 376-379
   `registry.get` (cannot fail in Rust), 141-145 `_watcher_usage`. No seam reaches a panic in them; a later seat may wrap them.
 
-Tests: `advanced/rust/crates/car-adv/tests/d15_account.rs` (nt-b's harness; one World installed per process whose slots
+Tests: `src/advanced/rust/crates/car-adv/tests/d15_account.rs` (nt-b's harness; one World installed per process whose slots
 `account_switch`, `account_read`, `restart_run`, `accounts_add`, `accounts_read_one`, `accounts_put_in` and the runtime's clock
 on the job thread panic on demand; seals a stand-in, the Codex home a scratch one through `supervise::install_codex_home`).
 Nine tests, all red before (reverse-applied fix: "still waiting/restarting/reading/switching: the job ended without settling
@@ -22026,7 +22026,7 @@ mapped writable           0.14    0.14    constant
     1.70 MiB in steps and never dropped in 3 h.
   * That is the difference between the host's growth (+3.1 MiB) and the console's (+2.0 MiB).
   * Whether it is gen2 garbage that a full GC would free or C# objects that are kept is not settled: there is no
-    managed-side probe, because gui/*.cs was not touched in this seat. It needs `GC.GetTotalMemory` and
+    managed-side probe, because src/gui/*.cs was not touched in this seat. It needs `GC.GetTotalMemory` and
     `GC.CollectionCount(2)` in a soak-only host build (below).
 * **The Rust core's part** (the console run, and the host's heap):
   * Rust's live bytes grow about 1.5-3 KB an event.
@@ -22106,7 +22106,7 @@ the same after `GC.Collect()`, and `GC.CollectionCount(2)` every 30 s. If it dro
 * **rust test --locked --no-fail-fast:** everything ok except car-platform `registry_override` and `toast_guard`, which
   failed only because the gate's environment set `CAR_NO_REAL_REGISTRY` and `CAR_NO_REAL_TOAST` themselves. Rerun
   without them: 2 of 2 ok.
-* **advanced/rust:** fmt, clippy, test, deny all rc=0.
+* **src/advanced/rust:** fmt, clippy, test, deny all rc=0.
 * **The feature build:** clippy -D warnings rc=0.
 * **check_groundwork:** OK. **check_rebuild** (CAR_REBUILD_DIR on D:): every standard and advanced program the same;
   profile-path scan clean.
@@ -22182,7 +22182,7 @@ same script plus 1 MiB. Handles stay within +25 and threads within +8.
 CAR_NO_REAL_ENGINE=1, CAR_NO_REAL_POWER=1, CAR_NO_REAL_LAUNCH=1 and CODEX_AUTO_RESUME_CODEX_EXE at a missing path):
 
 ```
-cargo build --release --locked -p car-host                         (in rust/)
+cargo build --release --locked -p car-host                         (in src/rust/)
 # 1. the one-hour pair at the default slot (150 s): are two worlds at once sound?
 python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 1 --report-dir <folder outside the repository>
 # 2a. both reports answer every event: the 24-hour pair
@@ -22211,7 +22211,7 @@ quiet); then take 2b. The Rust verdict passes only with every event answered AND
 * Revert proof (`car-v0627-soakmem-quiet2.log`): this seat's HostMain.cs diff reverse-applied, test_gui_first_frame
   under quiet.sh fails the same way (2812 ms; 683 ms); the patch was then restored.
 * So that failure is the PC's load (this seat's soak and other seats' work), not this change. The change is compiled out
-  without SOAK_PROBE, and HostMain.cs is not in gui/window.sources, which is what that test builds and times. It needs a
+  without SOAK_PROBE, and HostMain.cs is not in src/gui/window.sources, which is what that test builds and times. It needs a
   rerun on a quiet PC.
 
 ## Seat advheadless: audit row 174 (F12), the launch guard around a headless resume - KEEP (branch `car-v0627-advheadless`, from `50816756e`, 2026-12-05)
@@ -22229,7 +22229,7 @@ and v0.6.26 did it on purpose: the row is **KEEP**, nothing in the code changes,
 * `src/codex_auto_resume/store/claims.py:64-79`: `submission_guard` is a SQLite write transaction; holding it over a session
   that spawns `codex app-server`, resumes the thread and lists models (seconds) would make a Pause, a Cancel or an
   observe-only switch wait behind the route - the thing the docstring forbids.
-* `advanced/src/codex_auto_resume_advanced/codex/headless.py:344-347`: the guard's `with` covers the permission check; the
+* `src/advanced/src/codex_auto_resume_advanced/codex/headless.py:344-347`: the guard's `with` covers the permission check; the
   session opens after it (line 347).
 * What stands in for the guard at the send: `src/codex_auto_resume/engine/routes.py:156-169`, `still_unloaded`, asks consent
   again through a fresh `submission_guard(key)` (Cancel, Pause, hold, observe-only, conversation switched off) together with the
@@ -22242,14 +22242,14 @@ and v0.6.26 did it on purpose: the row is **KEEP**, nothing in the code changes,
 
 ### What the Rust build does (this branch)
 
-* `rust/crates/car-engine/src/routes.rs:271-280`: core enters `submission_guard(&key, &mut Value::Bool)` and leaves it, and calls
+* `src/rust/crates/car-engine/src/routes.rs:271-280`: core enters `submission_guard(&key, &mut Value::Bool)` and leaves it, and calls
   `route.resume` only where it permitted - `plughands.Route.resume`'s shape.
-* `rust/crates/car-engine/src/routes.rs:235-258`: `still_unloaded` enters a fresh `submission_guard` (consent read again, a no
+* `src/rust/crates/car-engine/src/routes.rs:235-258`: `still_unloaded` enters a fresh `submission_guard` (consent read again, a no
   marks `refused`), then the app's look - `routes.py:156-169`.
-* `rust/crates/car-store/src/claims.rs:337-363`: `submission_guard` is the same write transaction with the same conditions.
-* `advanced/rust/crates/car-adv/src/engine/headless.rs:184-204`: the route is handed no guard (`None`), as the tag's
+* `src/rust/crates/car-store/src/claims.rs:337-363`: `submission_guard` is the same write transaction with the same conditions.
+* `src/advanced/rust/crates/car-adv/src/engine/headless.rs:184-204`: the route is handed no guard (`None`), as the tag's
   `nullcontext(True)`.
-* `advanced/rust/crates/car-adv/src/codex/headless.rs:653-668`: a guard handed in is answered (enter and exit together) before
+* `src/advanced/rust/crates/car-adv/src/codex/headless.rs:653-668`: a guard handed in is answered (enter and exit together) before
   the session opens (line 665); `:747-751` asks `still_unloaded` after `thread/resume`, the settings check and `model/list`, and
   `:765` starts the turn - the tag's lines 344-380 step for step.
 
@@ -22262,9 +22262,9 @@ and the `turn/start` write on an open pipe (no process start, no Codex wait), ex
 
 ### Checks
 
-No code changed. `python -X utf8 rust/tools/check_groundwork.py` OK (17 standard crates, 3 advanced crates); privacy_scan clean; the
+No code changed. `python -X utf8 src/rust/tools/check_groundwork.py` OK (17 standard crates, 3 advanced crates); privacy_scan clean; the
 cargo gates were not run (nothing under
-`rust/` or `advanced/rust/` but this file changed).
+`src/rust/` or `src/advanced/rust/` but this file changed).
 
 ## Seat sk1: no list body left out of a page switch's composited pass (branch `car-v0627-sk1`, from dev `28ada3dce`, 2026-12-08)
 
@@ -22279,14 +22279,14 @@ page's first build.
 * (a) the first snapshot pending, the skeleton inside its 150 ms hold: refuted. Every in-pass list WM_PAINT (wParam 0,
   composited ancestor) was answered by `SoftList.PaintOwn`, which fills the ground before WM_PRINTCLIENT; its buffer had
   no black sample (0 of ~8000) with the snapshot held, the skeleton waiting or on screen.
-* (b) the handle or `PaintsItself` (gui/SoftList.cs:1419) not yet true on a cold first switch: refuted under the probe in
+* (b) the handle or `PaintsItself` (src/gui/SoftList.cs:1419) not yet true on a cold first switch: refuted under the probe in
   every state tried - held, fresh, ready, prepared ahead, mid-preparation (PrepareNext steps 1, 2, 3, 6), 8 and 200 rows,
   standard and advanced. The client sizes matched; the update rect of a list built in the click was 26 px short, which is
   the h-scroll-bar height ListClip hides, so not visible.
 * (c) the reopen-after-update path: it opens the same form through the same ShowPage/PaintAtOnce; nothing in it was found
   to differ for the pass. Not reproducible here (it needs the real update).
 
-**The gap found.** `PaintAtOnce` (gui/Dashboard.cs:1799) turns the page host composited and calls PaintNow
+**The gap found.** `PaintAtOnce` (src/gui/Dashboard.cs:1799) turns the page host composited and calls PaintNow
 (RDW_UPDATENOW | RDW_ALLCHILDREN), which paints only what waits to be painted. Nothing made a shown list wait whole. With
 each shown list validated as the pass began (its header, a window of its own, still waiting), the Pending switch got no
 list paint in the pass at all and the History switch got one with an empty update rect: the header drawn, the body
@@ -22294,7 +22294,7 @@ whatever the pass's buffer held - black. That is the shot's exact shape. What va
 (ShowPage's Redraw(pageHost, true) normally invalidates everything) was not reproduced; any path that does it - a list
 painted between the redraw hold and the pass, a BeginInvoked layout, the update's reopen - is closed by the fix.
 
-**The fix** (`bf04315f9`). `ListsWaitWhole(host)` (gui/Dashboard.cs:1820), called in PaintAtOnce between setting
+**The fix** (`bf04315f9`). `ListsWaitWhole(host)` (src/gui/Dashboard.cs:1820), called in PaintAtOnce between setting
 WS_EX_COMPOSITED and PaintNow: every list shown in the host (recursing only into shown controls) gets RDW_INVALIDATE |
 RDW_ERASE | RDW_ALLCHILDREN, so the pass paints its body through PaintOwn whatever it holds - no data, skeleton waiting,
 skeleton showing, rows. Nothing else changes: the skeleton's hold and look, one composited pass, no extra paint outside
@@ -22490,7 +22490,7 @@ keys; beta.rs held four. EN/OWN (English and the Dashboard's own spelling, laid 
 
 ### What moved where
 
-* Every language's catalog, `src/codex_auto_resume/locales` and `rust/crates/car-words/locales`, in the same place and
+* Every language's catalog, `src/codex_auto_resume/locales` and `src/rust/crates/car-words/locales`, in the same place and
   words: `reason.channel_not_taken` after `reason.usage_limit`; the two `selfcheck.unknown_label*` after
   `selfcheck.unpaired_after_update`; the power line after
   `power.unavailable.privilege` (as Python had it). `build/l10n/*.basis.json` marks the three in 21 locales.
@@ -22555,7 +22555,7 @@ rust.yml 48218251013 and test.yml 48218251515 on `f3ad1dbe0`, one commit per red
 * cargo-deny `error[yanked]`: serde, serde_core and serde_derive 1.0.229 were yanked on crates.io after beta.2.
   `cargo update -p serde` in each workspace moved all three to 1.0.230 (no manifest pins a serde version; no other
   file names 1.0.229). `cargo deny --locked check` (0.22.0, rust.yml's line and version): advisories, bans, licenses,
-  sources ok in both workspaces; `rust/tools/check_groundwork.py` OK.
+  sources ok in both workspaces; `src/rust/tools/check_groundwork.py` OK.
 * test_neutral_plug ScenarioListTests: `tests/test_rustdiff_soak.py` gained the word codexsim in seat soakmem's
   read-only-open test (4724b99db), in a comment alone; the module builds no engine. First listed in NOT_SCENARIOS
   (2751c2425), but `tests/neutral.py` is a tag file frozen by `tests/tag_amendments.json` (class H, maintainerword), so
@@ -22643,7 +22643,7 @@ update the watcher named the command-line engine (codex-cli 0.167.0-alpha.4.1) f
   in use now - makes the grade unavailable ("-"), never "none yet". An unplaced record whose surrounding lines name only
   other versions (a record older than every line included) leaves "none yet" alone, so a long history whose oldest
   records predate the rotated logs does not turn every new version into "-". `evidence::span` became `pub` (no change).
-  The card already says "-" for `unavailable` (`gui/DashboardCompat.cs` `LocalLine`): no C# change.
+  The card already says "-" for `unavailable` (`src/gui/DashboardCompat.cs` `LocalLine`): no C# change.
 * Tests (`car-control/tests/nu13_worked.rs`): `v23w_recoveries_a_later_watcher_start_follows_are_never_read_as_none_yet`
   (the two-engine log, standard and advanced home; fails without the fix: "none_yet") and
   `v23w_unplaced_records_the_log_names_only_other_versions_around_leave_none_yet` (the rule's limit).
@@ -22652,7 +22652,7 @@ update the watcher named the command-line engine (codex-cli 0.167.0-alpha.4.1) f
   command-line engine under `%LOCALAPPDATA%\OpenAI\Codex\bin`, which passes. The app's engine is taken up when a pairing
   look sees the app serving from another official engine (`engine_moved`, maker.rs `served_elsewhere`); with nothing
   waiting, core makes no such look, and on the advanced edition the look is the usage meter's
-  (`advanced/rust/crates/car-adv/src/engine/usage.rs` `UsageMeter::tick`, the `poll_minutes` spacing since the last read
+  (`src/advanced/rust/crates/car-adv/src/engine/usage.rs` `UsageMeter::tick`, the `poll_minutes` spacing since the last read
   kept in the state, `inuse::saw` after it). The first look after a restart is therefore due when that spacing since
   the previous watcher's last read has passed - 4.2 and 4.6 minutes in the sitting - not a full interval from the start.
 
@@ -22663,7 +22663,7 @@ MQR's add now goes through `Engine::dispatch_measurement`, as m2b-try's does (DE
 
 - Before: `measure_route.rs` `add` called `Backend::send_within` on the throwaway conversation itself, the one send site
   no dispatch entry reached (`tests/test_rust_structure.py` `UNDISPATCHED_BY_DESIGN`, seat b3int).
-- Now: `advanced/rust/crates/car-adv/src/measure_route_send.rs` (split out so `measure_route.rs` stays under 700 lines,
+- Now: `src/advanced/rust/crates/car-adv/src/measure_route_send.rs` (split out so `measure_route.rs` stays under 700 lines,
   I15) holds `RoutePlug`, a one-channel plug whose `sender` names `RouteChannel` for any record, and `RouteChannel::send`,
   which is the old `send_within` with the same permitting stub guard. `add` hands the words to
   `Engine::dispatch_measurement(&plug, {thread_id}, thread, words, None, ..)`; the engine enters its measurement guard
@@ -22689,7 +22689,7 @@ started 43 short codex.exe in 40 s (beta.2: 80). The watcher started none.
   five starts a read with one engine installed, more with two. Each saved account's session (Read usage, the switch)
   added a new Backend on that home and its own two checks (`Live::backend`'s `Some(home)` branch). The saved-accounts
   card itself (`advanced-accounts`) starts none.
-- Now: `advanced/rust/crates/car-adv/src/codex/kept.rs` keeps the Backend `inuse::backend` made for 30 s (`KEPT_FOR`),
+- Now: `src/advanced/rust/crates/car-adv/src/codex/kept.rs` keeps the Backend `inuse::backend` made for 30 s (`KEPT_FOR`),
   keyed by everything it was found from (installation, settings file, the `codex_exe` setting, CODEX_AUTO_RESUME_CODEX_EXE,
   the Codex home, what the watcher told, the product's version) and checked against the engine file's stamp (size,
   written). A hit hands out `Backend::checked_copy` (car-codex `transport/route.rs`, new): the same codex.exe and homes,
@@ -22708,24 +22708,24 @@ started 43 short codex.exe in 40 s (beta.2: 80). The watcher started none.
 ## Seat dash2 (2026-12-10)
 
 * beta.3 live acceptance W4 note 10 (two v0.6.26 Dashboards after Install another version... down from beta.3). Cause:
-  `SettingsForm.OpenNewDashboard` (gui/DashboardMaintenance.cs), which both the update (InstallUpdate) and a pick
+  `SettingsForm.OpenNewDashboard` (src/gui/DashboardMaintenance.cs), which both the update (InstallUpdate) and a pick
   (InstallPick) call once the installer window closes, started the new installation's Dashboard unconditionally. The
   started process asks an open window to take its start (HandOverTo in Program.Main, v0.6.20), but only a visible
   Windows Forms window that is already shown: the one opened from the Start menu 1.8 s earlier was still starting, so
   both built. The old window runs from `CodexAutoResumeSettings.exe.old-<stamp>`, so no HandOverTo ever matched it.
-* Why beta.2 (V0a) differed: the same code (gui/ between the beta.2 and beta.3 tags differs on this path only in
+* Why beta.2 (V0a) differed: the same code (src/gui/ between the beta.2 and beta.3 tags differs on this path only in
   comment words). V0a's Finish page closed 37 s after the Start-menu open, when that window was on screen and took the
   started process's request, which ended before building anything. A race on timing, not a change.
 * Fix: OpenNewDashboard first asks an open window of the new program to come forward (HandOverTo, page ""), and where
   none answers it starts nothing if a process other than this one runs that very file (new `SettingsForm.RunsAlready`,
-  gui/WindowReopen.cs: process name, then the full image path as HandOverTo compares it) - one still starting, or one
+  src/gui/WindowReopen.cs: process name, then the full image path as HandOverTo compares it) - one still starting, or one
   from before v0.6.20 that answers no open request. The old window then closes as before.
 * Test: tests/test_dashboard_not_opened_twice.py, a stand-in program copied in as a scratch installation's Dashboard
   (an offscreen, never-activated window that takes the open request, or a windowless process), OpenNewDashboard by
   reflection. Two behaviour tests and one source test fail with the fix reverted.
 * Left open: the setup program's Finish (build/setup/SetupWindow.cs OpenDashboard) still starts the Dashboard without
   this look; its started Dashboard hands over to a shown one, so only the same first-seconds race remains there. It is
-  compiled without gui/WindowReopen.cs, so the look would have to move into gui/HostApp.cs first.
+  compiled without src/gui/WindowReopen.cs, so the look would have to move into src/gui/HostApp.cs first.
 
 ## Seat minor4 (2026-12-10)
 
@@ -22746,22 +22746,22 @@ Two small findings of the beta.3 live check (`plans/v0627-beta3-live-acceptance-
 * **V9: the arming confirmation's sentence follows the box.** The advanced Turn on dialog opens with Keep it on ticked (the
   design, unchanged) and said "Keep it on, below, is ticked" after the person unticked it. `page.confirm.keep_choice` stays as
   the ticked sentence in every language; the new `page.confirm.keep_choice_off` is the unticked one, written in each of the
-  22 catalogs (the English first) from each language's own words for the box and the ticked sentence. `gui/DashboardActions.cs`
+  22 catalogs (the English first) from each language's own words for the box and the ticked sentence. `src/gui/DashboardActions.cs`
   `Dialog(..., Func<bool,string> follow)` asks for the words for the box's state when the dialog opens and again on each
-  `CheckedChanged`, and sizes the dialog for the larger of the two readings; `advanced/gui/AdvancedPage.cs` `ArmAdvanced` hands
+  `CheckedChanged`, and sizes the dialog for the larger of the two readings; `src/advanced/gui/AdvancedPage.cs` `ArmAdvanced` hands
   it the two sentences (and what-it-needs line on both); where the box cannot be ticked (own check failed here) there is the
   one sentence, as before. In a window a test drives the question written down is the one for the box as the test leaves it.
   The key's other homes follow the #74 precedent: `tests/rustdiff/gen_advpolicy.py` AMENDED `page_keys` (so
   `statement_gen.rs`'s `PAGE_KEYS` carries it; `--check` holds), the Rust side of intended.json's
   `acctmask-full-email-page-keys` entry, `build/l10n/advanced/*.basis.json`, and `BETA_PAGE_KEYS` of the amended
-  `advanced/tests/test_advanced_registry.py` (digest and keeps text in `tests/tag_amendments.json`). Proof:
-  `advanced/tests/test_advanced_arming_keep_choice_follows.py`. Not tested: the live switch of the real modal dialog (a test
+  `src/advanced/tests/test_advanced_registry.py` (digest and keeps text in `tests/tag_amendments.json`). Proof:
+  `src/advanced/tests/test_advanced_arming_keep_choice_follows.py`. Not tested: the live switch of the real modal dialog (a test
   never shows a dialog); it is `CheckedChanged` on a plain CheckBox subclass, in the live acceptance's reach.
 * **Reported, not changed (V9): the dialog names the app's last engine while the app is closed, Diagnostics the CLI engine.**
-  The dialog's `engine_version` is `advanced/rust/crates/car-adv/src/arming.rs:84` `engine_version(view)` of the view
-  `Arming::view()` (`arming.rs:848`) reads; the view is the reader's compatibility view (`rust/crates/car-control/src/compat.rs:37`
+  The dialog's `engine_version` is `src/advanced/rust/crates/car-adv/src/arming.rs:84` `engine_version(view)` of the view
+  `Arming::view()` (`arming.rs:848`) reads; the view is the reader's compatibility view (`src/rust/crates/car-control/src/compat.rs:37`
   `compatibility` -> `host.rs:528` `compat_view`, the watcher's report in the state folder), while Diagnostics builds its
-  own view with the explicit `codex_exe` setting (`rust/crates/car-control/src/diagnostics.rs:469` `bundle_compatibility`). Which
+  own view with the explicit `codex_exe` setting (`src/rust/crates/car-control/src/diagnostics.rs:469` `bundle_compatibility`). Which
   of the two names the app's engine when the app is closed was not measured here.
 
 ## Seat soakgrow (2026-12-10)
@@ -22852,7 +22852,7 @@ answer, the transient (44 s) answered 281 s after it. No product code was change
 its three earlier recoveries fell due, and the product's own cadence then made each wait past its deadline:
 
 * a tick every 30 s (the state's `poll_seconds`, `src/codex_auto_resume/store/schema.py` `INSERT INTO settings ... 30`,
-  `runtime/loop.py` `DEFAULT_POLL`; `rust/crates/car-watcher/src/watchloop.rs` `DEFAULT_POLL`);
+  `runtime/loop.py` `DEFAULT_POLL`; `src/rust/crates/car-watcher/src/watchloop.rs` `DEFAULT_POLL`);
 * a usage-limit record is due 60 s after its reset (`engine/options.py` `reset_grace_seconds`; `car-engine/src/options.rs`);
 * a due record that finds no app (`engine/dispatch.py` `_no_app_reason()` -> `waiting_for_app`; `dispatch.rs` `no_app_reason`)
   or loses it mid-dispatch (`loaded_recheck_failed`, delay 60) looks again 60 s later (`state_poll_seconds`), not when the
@@ -22906,7 +22906,7 @@ compact script names its three blocked recoveries; fails on the old script) and
   stood WS_VISIBLE at the bottom-left above the taskbar, 237 x 39 px, after the popup lost the foreground to the
   Dashboard and the Dashboard closed. 237 x 39 is exactly SM_CXMINIMIZED x SM_CYMINIMIZED on this PC at every DPI, and
   the PrintWindow picture of it (`a-W6-2`) is a minimized window's caption: Windows had shown the hidden window
-  minimized. No call in gui/ minimizes or shows it then; every way the popup hides (WM_ACTIVATE inactive, Esc, WM_CLOSE,
+  minimized. No call in src/gui/ minimizes or shows it then; every way the popup hides (WM_ACTIVATE inactive, Esc, WM_CLOSE,
   the Dashboard button and row item, a second click on the icon, Plain) runs PopupWindow.Hide, which hides it.
   Which Windows path minimized it is not known (no live measurement here).
 * The fix is one place, the shadow's own window procedure (PopupMessages.ShadowProc): while the popup is hidden,
@@ -22939,9 +22939,9 @@ though account_switch's column shows the same saved accounts.
   (`switch_mask`), kept as the row read when the switch began. `Held::switching` now keeps the profile's id too, and
   `control::autoswitch::view` names the account as its row reads now.
 * No wire shape changed (no new field, no new command): goldens and rustdiff untouched.
-* Tests: `advanced/tests/test_advanced_page_full_email.py` (the window: account_switch's column shows the switch and note,
+* Tests: `src/advanced/tests/test_advanced_page_full_email.py` (the window: account_switch's column shows the switch and note,
   a press sends account_auto_switch's option, both columns then draw it on, hidden with none kept) and two tests in
-  `advanced/rust/crates/car-adv/tests/acctmask_card.rs` (an automatic switch never turned on does not block it; the switch's
+  `src/advanced/rust/crates/car-adv/tests/acctmask_card.rs` (an automatic switch never turned on does not block it; the switch's
   ending reads as its row does now). The harness gained a scratch Codex home with a sign-in file and a put-in that switches.
 
 ## Seat sk1b (2026-12-10)
@@ -22956,7 +22956,7 @@ taken off again) and right after the click: every switch to History or Pending, 
 100 % pure black there; 16 ms later (one pumped turn: the ordinary paint the pass leaves after it) the rows were there.
 So the black was on the window every time and was seen only when the screen took a frame before that paint - the thread
 still busy with what ShowPage does after PaintAtOnce (RefreshNow, WriteCountdowns, the loads, the answers). Bisected
-inside SoftList.PaintOwn (gui/SoftList.cs, the WM_PRINTCLIENT at the old line 1582): a red ground alone reached the
+inside SoftList.PaintOwn (src/gui/SoftList.cs, the WM_PRINTCLIENT at the old line 1582): a red ground alone reached the
 surface; with the ListView's WM_PRINTCLIENT it was black, although PaintOwn's own buffer and the pass DC read back after
 buffer.Render held the rows. The message trace showed why: the ListView answers WM_PRINTCLIENT by painting its header
 window there and then (a WM_PAINT of the SysHeader32 nested inside the list's BeginPaint). A paint nested in the list's
@@ -22988,13 +22988,13 @@ Dev CI reds on 62fc7b35f (tests 48388955192, rust 48388956275), each fixed at it
 * **test_advanced_page_account_switch QuestionTests.test_cancel_is_the_default** (every advanced lane, and the only
   NOT GREEN file of rust-proxy part 1): the frozen tag test pins `return Dialog(question, affirm, S("action.cancel",
   "Cancel"), choice);`, and seat minor4's follow overload had sent every unscripted AskAdvanced through
-  `Dialog(..., choice, false, follow)`. advanced/gui/AdvancedPage.cs AskAdvanced takes the tag's call when there are no
+  `Dialog(..., choice, false, follow)`. src/advanced/gui/AdvancedPage.cs AskAdvanced takes the tag's call when there are no
   follow-up words and the follow overload when there are: the same dialog, Cancel the default, no tag amendment.
 * **test_rust_ci_deal**: six core-lane files without a Rust figure (at most five allowed); each gets the lane's median
   (2.3 s standard, 1.9 s advanced) in tests/data/rust_durations.json until rust-durations.yml measures them.
 * **test_surface_ledger**: tests/test_host_popup_shadow_hidden.py (seat popw6) imports the Python popup only to drive
   the C# host's PopupWindow, so it joins HOST_SIDE beside test_host_popup_first_open.py rather than taking a row.
-* **test_window_modules ListTests** (3.13 lanes): advanced/tests/test_advanced_page_full_email.py (seat fullemail2) is
+* **test_window_modules ListTests** (3.13 lanes): src/advanced/tests/test_advanced_page_full_email.py (seat fullemail2) is
   a window module - all 4 of its tests build the window; `python tests/windowscan.py --write` added it, nothing else.
 
 ## Seat cispeed6 (2026-12-10)
@@ -23023,7 +23023,7 @@ CI-SPEED-PLAN step 6 and NO-UPKEEP Q10 (branch `car-v0627-cispeed6`, from dev `e
 
 Seat bridge43's left-open item: the usage reads still found Codex at every read.
 
-- Cause: `advanced/rust/crates/car-adv/src/engine/usage.rs` `system_backend` called `codex::inuse::backend` with the live
+- Cause: `src/advanced/rust/crates/car-adv/src/engine/usage.rs` `system_backend` called `codex::inuse::backend` with the live
   discovery each time: `codex --version` and `codex queue --help` for each engine discovery weighs, the two again for the
   one picked. Every advanced caller of "the installation's Codex" goes through it: the usage meter's look (`World::backend`,
   the Dashboard's and the watcher's poll where no engine was told), the credits opener (`credits::system_opener`), the
@@ -23075,22 +23075,22 @@ Diagnostics (read at V15, ~01:05) and the doctor named 0.167.0-alpha.4.1 (the co
 changed, because the two views do not differ and the choice left is the maintainer's.
 
 * **The dialog and the Diagnostics card read the very same thing.** The dialog's version is the statement's
-  `engine_version` (`advanced/rust/crates/car-adv/src/arming.rs:2445`, `engine_version(view)` at :84 of `Arming::view()`
+  `engine_version` (`src/advanced/rust/crates/car-adv/src/arming.rs:2445`, `engine_version(view)` at :84 of `Arming::view()`
   :848), the product's view being `SystemEdges::default_view` (`car-adv/src/product/edges.rs:91`) =
   `CompatViews::default_view` (`car-adv/src/compat_views.rs:41`) = `car_codex::compat::views::reader_view` over the
   watcher's report (`<state>/compatibility.json`) with the settings' `codex_exe`. The card's `compatibility` is
-  `Control::compatibility` (`rust/crates/car-control/src/compat.rs:23`) -> `host.rs:528 compat_view` = the same
+  `Control::compatibility` (`src/rust/crates/car-control/src/compat.rs:23`) -> `host.rs:528 compat_view` = the same
   `reader_view` over the same file with the same `codex_exe`; the bundle's `bundle_compatibility` (`diagnostics.rs:460`)
   the same again. `reader_view` reads only the report: the app open or closed, the CLI alone or both change only whether
   the report stays bound (`views.rs:159 binding_holds`: the named path and the official folder, then the app's package
   on disk - R2b - then the engines served now), never which engine it names. Same in v0.6.26
-  (`advanced/src/codex_auto_resume_advanced/arming.py:299 _view_of`, `compatio.reader_view`).
+  (`src/advanced/src/codex_auto_resume_advanced/arming.py:299 _view_of`, `compatio.reader_view`).
 * **What did differ at V9.** The arm itself proves the report named 0.174 at ~01:13: `Arming::arm` refuses
   `stale_confirmation` unless the acknowledged version equals `engine_version(self.view())` (arming.rs:1628), and the row
   was stored with 0.174. The doctor is a fresh discovery (`car-watcher/src/cliengine.rs:194`, `ask_app` false,
   `ask_app_if_none` true): with codex-cli 0.167 under `%LOCALAPPDATA%\OpenAI\Codex\bin` passing, the app is never asked, so
   it names 0.167 whether the app runs or not. A live check (`compatibility {"live":true}`: the Diagnostics refresh button,
-  or the check after an update check's refresh, `gui/DashboardCompat.cs` `CheckAfterRefresh`) discovers with
+  or the check after an update check's refresh, `src/gui/DashboardCompat.cs` `CheckAfterRefresh`) discovers with
   `ask_app` false too (`car-codex/src/compat/probes.rs:406 discover`) and names 0.167; the card shows it over any report
   older than it (`LiveStands`) - up to 75 min (`CompatMaxAge` 4500) while no watcher rewrites the report. The watcher
   drives the app's engine only after it has seen the app serve it (`car-watcher/src/join/maker.rs` `engine_moved` /
@@ -23115,15 +23115,15 @@ changed, because the two views do not differ and the choice left is the maintain
 * Seat dash2's left-open item: the setup program's Finish (`build/setup/SetupWindow.cs` `OpenDashboard`) started the
   installation's Dashboard with no look, so a Dashboard opened from the Start menu that was still starting as Finish
   closed got a second one beside it (the same first-seconds race as beta.3's W4 note 10). The setup is compiled without
-  `gui/WindowReopen.cs`, where dash2's look lived.
-* Fix: the asking side moved, unchanged, from `SettingsForm` (gui/WindowReopen.cs) into a new static class `HandOver` in
-  `gui/HostApp.cs`, the one window source both programs compile: `To` (was HandOverTo), `RunsAlready`, `AskToComeForward`,
+  `src/gui/WindowReopen.cs`, where dash2's look lived.
+* Fix: the asking side moved, unchanged, from `SettingsForm` (src/gui/WindowReopen.cs) into a new static class `HandOver` in
+  `src/gui/HostApp.cs`, the one window source both programs compile: `To` (was HandOverTo), `RunsAlready`, `AskToComeForward`,
   `ProgramOf`, `SameFile`, their P/Invokes and constants, plus `OpenOnce(exe, directory)` = ask, then look, then
   `HostApp.StartInFront`. `SettingsForm.HandOverTo` forwards to `HandOver.To` (Program.Main unchanged);
   `SettingsForm.OpenNewDashboard` and `SetupWindow.OpenDashboard` both call `HandOver.OpenOnce`. The receiving side
   (TakeOpenRequest, its constants and CopyData) stays in the window; HandOver's mark, answer and message hold the same
   literals, which a test compares. Where no Dashboard runs nothing changes: it is started in front as before.
-* Test: `tests/test_setup_finish_opens_once.py` - gui/HostApp.cs compiled alone (what the setup has) into a probe calling
+* Test: `tests/test_setup_finish_opens_once.py` - src/gui/HostApp.cs compiled alone (what the setup has) into a probe calling
   `HandOver.OpenOnce` on a scratch installation whose Dashboard is test_dashboard_not_opened_twice's stand-in (none open:
   started; an open window: asked, none started; one still starting: none started; a missing file: false), and source
   tests for Finish's call and the shared constants. The source tests of test_dashboard_not_opened_twice,
@@ -23134,16 +23134,16 @@ changed, because the two views do not differ and the choice left is the maintain
 Beta.3 live acceptance W5 / note 12: the Dashboard v0.6.26's *Check for updates* opened on beta.3 came up on Overview, while
 the old v0.6.26 window had stood on Pending. **Expected deviation: v0.6.26 hands the new Dashboard no page.** Nothing changed.
 
-* What v0.6.26 passes (tag v0.6.26): `gui/DashboardMaintenance.cs` InstallUpdate runs `scripts/bootstrap.ps1 -Version <v>
+* What v0.6.26 passes (tag v0.6.26): `src/gui/DashboardMaintenance.cs` InstallUpdate runs `scripts/bootstrap.ps1 -Version <v>
   -AskFirst` with only `CODEX_AUTO_RESUME_PLUGIN_HOME`, `CODEX_AUTO_RESUME_UPDATING_DASHBOARD` (its own process id) and the
   progress-lines switch in the environment. The bootstrap's handover (`bootstrap.ps1` ~2965) starts the archive's setup with
   `-Handover update -Edition <e>` (plus -SkipStartup / -AllowEditionChange / -DeleteSavedAccounts) - no page word.
 * No reopen record either: the installer leaves the starter out of the windows it asks to close
   (`build/rust_install/install.ps1` Get-OwnedDashboardProcess skips the UPDATING_DASHBOARD pid), and v0.6.26's own
-  `CloseForUpdate` (`gui/WindowReopen.cs`) returns early while `updatingHere` - so no `config\reopen-after-update-<pid>.txt`
+  `CloseForUpdate` (`src/gui/WindowReopen.cs`) returns early while `updatingHere` - so no `config\reopen-after-update-<pid>.txt`
   and no fallback page (`Get-DashboardPage` reads `--page=` only from a window closed by the fallback; a Start-menu window's
   command line has none anyway). The old window closes itself on `handover`.
-* What beta.3 does with it: `rust/crates/car-bin/src/lib.rs` `open_dashboard` starts `CodexAutoResumeSettings.exe` with no
+* What beta.3 does with it: `src/rust/crates/car-bin/src/lib.rs` `open_dashboard` starts `CodexAutoResumeSettings.exe` with no
   arguments, so the new window opens on its default page, Overview. There is no page it drops.
 * The reopen-on-the-same-page paths (a reopen for language/theme/scale; a window asked to close by an update another
   program runs, through its reopen record and `--page=`) are unchanged and not involved here.
@@ -23156,14 +23156,14 @@ the old v0.6.26 window had stood on Pending. **Expected deviation: v0.6.26 hands
 **Built after all (main session's decision, 2026-12-10):** an update or *Install another version...* the Dashboard starts
 itself now opens the new Dashboard on the page it stood on, from this version on. It cannot help an update started by
 v0.6.26 or older (they pass no page: their new Dashboard still opens on the Overview, as in W5).
-* `gui/DashboardMaintenance.cs` `PageArgument()`: the page as the window's own reopen writes it (`--page=<name>` for a
+* `src/gui/DashboardMaintenance.cs` `PageArgument()`: the page as the window's own reopen writes it (`--page=<name>` for a
   PageOrder page, the advanced pages through `ReopenArgumentsWritten`), null otherwise. InstallUpdate and InstallPick set
   `UpdatingPage` beside `updatingHere`; `StartBootstrap` puts the name in `CODEX_AUTO_RESUME_UPDATING_PAGE` (removed
   where none), which the bootstrap's handover passes on to the setup program by inheritance - no bootstrap change.
-  `OpenNewDashboard(root, page)` opens it through seat setupfin's `HandOver.OpenOnce(exe, root, page)` (gui/HostApp.cs:
+  `OpenNewDashboard(root, page)` opens it through seat setupfin's `HandOver.OpenOnce(exe, root, page)` (src/gui/HostApp.cs:
   ask, look, then `StartInFront(exe, arguments, directory)`); a window of the new installation that is already open is
   still only asked to come forward where it is (`To(exe, "")`), and the setup program's Finish passes no page (null).
-* `rust/crates/car-bin/src/lib.rs` `open_dashboard`: takes `UPDATING_PAGE` out of the new window's environment and adds
+* `src/rust/crates/car-bin/src/lib.rs` `open_dashboard`: takes `UPDATING_PAGE` out of the new window's environment and adds
   `page_word(value)` - `--page=<name>` only for install.ps1's Open-ClosedDashboard page words; anything else, none.
 * Tests: `tests/test_update_reopens_on_page.py` (source, both paths and the one variable name), car-bin's
   `page_word` unit test and `setup_opens_the_new_dashboard_on_the_page_the_updating_one_stood_on`.
@@ -23185,7 +23185,7 @@ v0.6.26 or older (they pass no page: their new Dashboard still opens on the Over
 ## Seat welcomedisc (2026-12-10)
 
 The maintainer during the beta.3 live check (2026-12-10 14:23): the Welcome page's point numbers would be better centred.
-* `gui/InstallerWindow.cs` `Lay`: a `StepMark.Kinds.Number` disc is still placed beside its title's first line as before
+* `src/gui/InstallerWindow.cs` `Lay`: a `StepMark.Kinds.Number` disc is still placed beside its title's first line as before
   (so the rows, their gaps and the "a row beside a taller mark" push are exactly what they were), then, once its column's
   rows are laid, `Centre` moves it to the middle of the block - the title's top to the bottom of the line under it,
   however many lines each wraps to. A block shorter than the disc keeps the old place. Only the disc's top changes: its
@@ -23223,7 +23223,7 @@ the app read as closed, the pairing failed closed (`desktop_app_unavailable`).
   written AND resolved (a junction to another drive), the same `openai.chatgpt-*\...\codex.exe` shape, nothing wider
   (Python `_extension_engine`, Rust `extension_engine` / `pairing/reported.rs` `extension_under`).
 * Tests (each fails with its change reverse-applied): `tests/test_moved_app_drive.py` (14; real junctions in scratch
-  folders), `rust/crates/car-codex/tests/movedapp_reported.rs` (2). By reading the diffs, no rustdiff world names a package outside the
+  folders), `src/rust/crates/car-codex/tests/movedapp_reported.rs` (2). By reading the diffs, no rustdiff world names a package outside the
   world's own WindowsApps or an extensions junction, so no intended entry was needed.
 
 ## Seat legacybridge (2026-12-10)
@@ -23231,8 +23231,8 @@ the app read as closed, the pairing failed closed (`desktop_app_unavailable`).
 The maintainer's decision 8 (DECISIONS.md, the answers of 2026-12-10; oldup's gap of the windows that stay, listed as
 gap 2 in "Seat oldup"): a settings window or Dashboard of an earlier version, still open across the update to the Rust
 core, keeps its buttons. Before, car-legacy refused its bridge lines, so its pages failed until it was opened again.
-* The shapes, from every tag's own code (`rust/tools/legacy_lines.py` `bridge_lines`, `control_commands`): the one-shot
-  bridge (gui/SettingsApp.cs `Bridge.Call`) and the Dashboard's long-lived one (gui/Dashboard.cs `PersistentBridge`,
+* The shapes, from every tag's own code (`src/rust/tools/legacy_lines.py` `bridge_lines`, `control_commands`): the one-shot
+  bridge (src/gui/SettingsApp.cs `Bridge.Call`) and the Dashboard's long-lived one (src/gui/Dashboard.cs `PersistentBridge`,
   v0.6.0 on) start `runtime\python.exe [-X disable-remote-debug] -c <controlcli code> <home>\app\src <command> [after]`.
   The code is the same bytes in every tag; `-X ...` from v0.6.19-beta.3; the JSON argument on the command line as one
   word v0.5.2-v0.6.2, `-` (on stdin) from v0.6.3; `serve` from the Dashboard. The commands are every command each tag's
@@ -23246,7 +23246,7 @@ core, keeps its buttons. Before, car-legacy refused its bridge lines, so its pag
   default home (the installation above `app`), so the window reads the answers and codes it always read. Nothing of a
   line is run or looked into; another code, module, function, folder, command, form or option is refused (2) as any
   unknown line is, and pythonw.exe takes none of them.
-* Tests: `rust/crates/car-legacy/tests/bridge.rs` (every form planned to the core's bridge with nothing of the
+* Tests: `src/rust/crates/car-legacy/tests/bridge.rs` (every form planned to the core's bridge with nothing of the
   interpreter's handed on; the v0.6.26 window's own lines; 31 altered lines refused; the stand-in run for real hands
   `bridge status`, `bridge update -`, `bridge serve` to the core and starts nothing for an altered one; every command is
   one the core's bridge parser has), and `published.rs` holds ACCEPTED plus BRIDGE to `published.txt` both ways. With
@@ -23255,7 +23255,7 @@ core, keeps its buttons. Before, car-legacy refused its bridge lines, so its pag
 * Not this seat's: the advanced edition's chosen runtime (`runtimes\<version>\python.exe`) is not car-legacy; a window
   whose chosen interpreter does not answer falls back to `runtime\python.exe` itself (UseBundled), and so reaches this.
 
-  folders), `rust/crates/car-codex/tests/movedapp_reported.rs` (2). rustdiff `-k PairingDiff -k PackageEnginesDiff -k Nu8
+  folders), `src/rust/crates/car-codex/tests/movedapp_reported.rs` (2). rustdiff `-k PairingDiff -k PackageEnginesDiff -k Nu8
   -k Transport`: 13 tests OK, every call equal to v0.6.26 (no world names a package outside its own WindowsApps or an
   extensions junction), so no intended entry.
 
@@ -23294,7 +23294,7 @@ The maintainer's answers of 2026-12-10 (DECISIONS.md, the waiting list) to the b
 * Decision 7 (finding 6, a reinstall after a keep-data uninstall turned "Run at Windows sign-in" back on):
   `build/rust_install/install.ps1` `Save-SignInLeft` writes `config\sign-in-left.txt` (`on`/`off`, from the engine's
   `removed: ... login autostart value` line) when an uninstall keeps the data, and `Remove-SignInLeft` deletes it once a
-  setup succeeded; `gui/InstallerFlow.cs` `SignInLeftAt` reads it and `build/setup/SetupWindow.cs` `FlowFor` starts the box
+  setup succeeded; `src/gui/InstallerFlow.cs` `SignInLeftAt` reads it and `build/setup/SetupWindow.cs` `FlowFor` starts the box
   off where it says `off`. install.ps1 never overrides a choice: the window still passes -SkipStartup.
   Test: `tests/test_installer_signin_kept.py` (11; 9 red reverted).
 * Decision 6 (finding 5, `codex plugin list --json` took 135.7 s and the step list stood on a finished step): install.ps1
@@ -23308,37 +23308,37 @@ The maintainer's answers of 2026-12-10 (DECISIONS.md, the waiting list) to the b
   marked, bridge golden `strings.json` rewritten - a tag file, amended under the new decision `codex-wait`); the differential harness takes them out of whole-catalog streams as it
   takes the moved words (`nu13.SETUP`, counted as `setup_words`, not judged by an entry: no release-build run was made
   here, so the main session's next rustdiff run is the check). Test: `tests/test_installer_codex_wait.py` (9; 8 red reverted).
-* Decision 5 (finding 2, the setup program showed no window during a handover): `rust/crates/car-bin` `setup_main` ->
+* Decision 5 (finding 2, the setup program showed no window during a handover): `src/rust/crates/car-bin` `setup_main` ->
   `progress_argv` + `run_handed` start the archive's `payload\CodexAutoResumeSettings.exe --setup-progress <mode>` (not for
   -Silent), hand it every installer line on its stdin through a writer thread (a slow window never holds the installer),
   then `codex-auto-resume-setup: ended <code>`; install.ps1 is asked for its counts (CODEX_AUTO_RESUME_PROGRESS_LINES=1),
   which go to the window and stay out of the setup log. The window is waited for 30 s after a run that ended well (it
   closes itself as its bar fills) and 300 s otherwise, then ended (that one child); a window that cannot start is one log
-  line and nothing else. C#: `InstallerHandover` (gui/InstallerFlow.cs: switch, flow, relay, the log's last line
-  `update: handover <from> <version> <code>`), `SetupHandover.Run` (gui/SetupHandover.cs, dispatched in SettingsApp Main),
+  line and nothing else. C#: `InstallerHandover` (src/gui/InstallerFlow.cs: switch, flow, relay, the log's last line
+  `update: handover <from> <version> <code>`), `SetupHandover.Run` (src/gui/SetupHandover.cs, dispatched in SettingsApp Main),
   and the installer window's `ClosesWhenDone`: 480 wide and as tall as its pages need, the update's Progress page, closing
   when the run ended well; a failure ends on the Finish page with the log. BRIDGE 4 unchanged; HandOver.OpenOnce untouched.
-  Tests: `rust/crates/car-bin/tests/setup_progress_window.rs` (6) and `tests/test_setup_progress_window.py` (10; 10 red
+  Tests: `src/rust/crates/car-bin/tests/setup_progress_window.rs` (6) and `tests/test_setup_progress_window.py` (10; 10 red
   reverted, the Rust ones do not build reverted). `tests/test_guiscan.py` (a tag file) counts 129 window types and lists
   SetupHandover.cs among the non-form sources, amended under the decision `setup-progress` in `tests/tag_amendments.json`; the tag file `tests/test_installer_page_fill.py` lists `codex_wait` in its uninstall runs (decision `codex-wait`).
 * Pictures: the uninstall's step list and Finish page change only on an uninstall whose Codex is slow (not pictured); the
-  handover window is new and not pictured. test_screenshots' inputs (gui/*.cs, the catalogs) moved, so its staleness check
+  handover window is new and not pictured. test_screenshots' inputs (src/gui/*.cs, the catalogs) moved, so its staleness check
   may ask for a remake although no pictured page's words changed.
 
 ## Seat cifix5 (2026-12-10)
 
 Dev CI 48492305528 (dev c525481eb) was red on four real failures beside the pictures (the main session's):
 
-* `test_privacy_bare_hosts` (5 of 7 lanes): `gui/HostApp.cs`'s comment named car-platform's Rust file by its name, and
-  `gui/WindowReopen.cs` calls `HandOver.To` - both read as hosts under the `.rs` and `.to` endings. The comment now says
-  "car-platform's handover module". `HandOver.To` is code: the comment on `HandOverTo` in `gui/WindowReopen.cs` now
+* `test_privacy_bare_hosts` (5 of 7 lanes): `src/gui/HostApp.cs`'s comment named car-platform's Rust file by its name, and
+  `src/gui/WindowReopen.cs` calls `HandOver.To` - both read as hosts under the `.rs` and `.to` endings. The comment now says
+  "car-platform's handover module". `HandOver.To` is code: the comment on `HandOverTo` in `src/gui/WindowReopen.cs` now
   also names `HandOver.OpenOnce`, which the setup program's Finish goes through, so `HandOver` is a receiver in that
   file by the scan's own rule. `tests/test_privacy_bare_hosts.py` is a tag file on the amendment list: CODE_NAMES and
   ALLOWED are untouched (a first try that added `handover.to` to CODE_NAMES failed `test_tag_amendments`). The two lanes that did
   not report it are 3.14 and 3.15 standard: the test is dealt to part 3 there, and that part's interpreter was ended
   by make_release's SystemExit (below) before it reported anything. `test_feature_matrix` missed the same two lanes for
   the same reason.
-* `test_edition_window` (7 of 7): seat w5page's `PageArgument` (gui/DashboardMaintenance.cs) called the point
+* `test_edition_window` (7 of 7): seat w5page's `PageArgument` (src/gui/DashboardMaintenance.cs) called the point
   `ReopenArgumentsWritten` a second time, so the cut-out count was 23 + 26 and the call table held 2 where it pins 1.
   The standard window was still the file without the points; the count was what moved. Fixed in the code, not the
   frozen test: `PageArgument` reads the page word out of `ReopenArguments` itself (the reopen's one call of the point
@@ -23376,7 +23376,7 @@ against dev 2b5160de1 first.
    installer still held the install lock (gate closed, one look only), and "Open the Dashboard" was unticked, so no
    bridge sweep_soon. Nothing held it later (0 holders). Fixed (2f3e5c2e9): car-watcher setaside::look_again runs the
    bridge's sweep_soon (3 s .. 10 min) from the watcher's start sweep where its look left something. Nothing is killed.
-5. **"Open the Dashboard" ticked by default** - v0.6.26 ticked it too (gui/InstallerFlow.cs `OpenDashboard = true` since
+5. **"Open the Dashboard" ticked by default** - v0.6.26 ticked it too (src/gui/InstallerFlow.cs `OpenDashboard = true` since
    11a28a9c4, v0.6.16's installer window). Kept as designed; no change.
 
 Pictures stale: test_install_motion (docs/images/install-motion.png, install-en/install-ko inputs moved).
@@ -23393,7 +23393,7 @@ Four small behaviour items of DEFERRED.md 0-3 (beta.6's "small behaviour problem
 * **`config\codex-layout.json` keeps an old app version - kept, v0.6.26's.** The file is written at a look of the app's
   processes, and the watcher looks only where a record is checked (`Backend.app_identity`), in v0.6.26 and in the port
   alike; after an app update with nothing waiting the file keeps the old version until the next look rewrites it.
-  `rust/crates/car-codex/tests/smallbeh_layout_rewrite.rs` holds that (a scratch home: no look, no write; the first look
+  `src/rust/crates/car-codex/tests/smallbeh_layout_rewrite.rs` holds that (a scratch home: no look, no write; the first look
   writes the new version). AUDIT-v0628.md has it.
 * **The advanced program built in a source tree finds the tree (car-adv `product::project_root_of`).** A program under
   `<tree>\rust\target\...` or `<tree>\advanced\rust\target\...`, `<tree>` holding `.codex-plugin\plugin.json` and
@@ -23401,7 +23401,7 @@ Four small behaviour items of DEFERRED.md 0-3 (beta.6's "small behaviour problem
   from the program's path as started, never resolved (the `target` folders may be links). `package_src` looks for the
   advanced package in `<root>\src` (an installation) or, where that has none, `<root>\advanced\src`; the plug's look and
   the catalogs (`locales`) use it. An installation (`app\bin\<exe>`) and any other path answer the folder above `bin` as
-  before. So the m2b-try run from `advanced\rust\target\release` loads the advanced plug (beta.2 finding 2 (b): "unknown
+  before. So the m2b-try run from `src\advanced\rust\target\release` loads the advanced plug (beta.2 finding 2 (b): "unknown
   command" for `measure` without a junction) and its record's `product_version` is the tree's version, not "unknown".
   Core's own root (car-bin `project_root_of`) is unchanged: in a source tree core still reads `target`.
 * **`product_version` "unknown" on installations too (car-adv `codex/kept.rs` `live`, `codex/account.rs`
@@ -23425,7 +23425,7 @@ Python days, re-checked on the Rust port with stand-ins and scratch homes (never
    Restart Manager names as the holder of the home's newest state/queue database and fails closed
    (`desktop_server_missing_or_ambiguous`) where none can be told apart; car-engine `freshness.rs` says that wait as
    `app_server_unmatched` - v0.6.26's `codex/pairing.py` and `engine/freshness.py` alike (diffs_codex_appserver_pairing
-   holds the layouts byte for byte). `rust/crates/car-codex/tests/dec15_second_server.rs`: the 26.930 layout, the
+   holds the layouts byte for byte). `src/rust/crates/car-codex/tests/dec15_second_server.rs`: the 26.930 layout, the
    order reversed, no holder / both holding, and #67's grandchild. Nothing to change.
 2. **parse_usage at 100 % while credits remain - needs a measurement.** v0.6.26 `codex/usage.py` and car-codex
    `usage.rs` (`parse_usage`, the `blocked` branch) read the same allowlist: any exposed window at 100 % answers
@@ -23439,7 +23439,7 @@ Python days, re-checked on the Rust port with stand-ins and scratch homes (never
    "credits still allow work". Not changed: the measurement first (the original note said "measure before changing").
 3. **The setup window's sign-in DPI - fixed (3c6ee13b5).** build/setup/SetupWindow.cs drew the window at
    GetDpiForSystem's scale on every monitor (per-monitor v2 manifest: Windows never stretches it). It now adopts the
-   scale of the monitor under the pointer as gui/SettingsRemove.cs `Look` does (`SetupWindow.AdoptScale`, the stand-in
+   scale of the monitor under the pointer as src/gui/SettingsRemove.cs `Look` does (`SetupWindow.AdoptScale`, the stand-in
    `SettingsForm.AdoptDisplayScale` / `ScaleOfMonitor` / `AtDisplayScale`, FontFactor = monitor / sign-in); a picture's
    window takes the primary screen's. `tests/test_setup_monitor_scale.py` builds the setup program and lays the window out
    at 100/150/200 % handed in (never the screen): the scale and the font follow the monitor, 600 logical px, every page
@@ -23448,7 +23448,7 @@ Python days, re-checked on the Rust port with stand-ins and scratch homes (never
 4. **The pick's finished page and the next update's 30 seconds - fixed (7ce144703).** `updatingHere` stayed set until
    the finished page was closed, so the next update's request was not answered: install.ps1 `Close-OwnedDashboard`
    waited AnswerSeconds 10, its CloseMainWindow fallback is not taken while the modal page stands, CloseSeconds 20, then
-   "A Dashboard window could not be closed". gui/WindowReopen.cs `CloseForUpdate` now closes the finished page of a run
+   "A Dashboard window could not be closed". src/gui/WindowReopen.cs `CloseForUpdate` now closes the finished page of a run
    that has ended (`OwnRunEnded`: not running, a code) and, once `InstallUpdate` / `InstallPick` has returned, answers as
    any window does (`AnsweredAfterOwn`: reopen record and its own close, nothing opened by itself; unsaved changes kept
    and said). A request while its own install runs is still declined. `tests/test_update_after_own_finish.py` (compiled
@@ -23479,13 +23479,13 @@ KG/SP/PQ/UA (DEFERRED 0-3) read these rows.
   table as `verdict` reads them. `localproof_diag::beta_rows` gives `goal_tries` then `local_proof`; `surfaces::status` and
   `surfaces::diagnostics` each extend with it in place of goaldiag's own `goal_tries` insert, so the export and the window
   carry the same map (in the export `compat_data` now comes after them). Every reference world keeps no evidence (`local_proofs` None): no diff moves.
-* advanced/gui/AdvancedLocalProof.cs (new, in advanced/gui/window.sources): from each snapshot's
+* src/advanced/gui/AdvancedLocalProof.cs (new, in src/advanced/gui/window.sources): from each snapshot's
   `status.advanced.local_proof`, a card across Diagnostics' grid under the compatibility card and the Goal tries card
   (row 3; the Goal tries card keeps row 2): the title once, one line per feature - its Advanced-page name
   (`name.<capability>`), then the Goal tries row's counts in the same result words (`page.diagnostics.goal_tries.last.*`
   reused: verified -> worked, contradicted -> did not work, unknown) and `ClockTime`, every value `Mirror.Embed`ded - or
   "{feature}: none yet"; the unreadable record's one line; no card and no heading while the status carries none. Joined
-  as AdvancedGoalTries.cs is (`LocalProofApplied` in SnapshotApplied, `DiagnosticsGrid()`), so gui/ gains nothing and the
+  as AdvancedGoalTries.cs is (`LocalProofApplied` in SnapshotApplied, `DiagnosticsGrid()`), so src/gui/ gains nothing and the
   standard build is unchanged. `Look()` reports `local_proof`. Rows show counts and the last result only; whether a
   wider route is open (`wide`, `because`) is in the export for the live checks, not on the card.
 * Words (advanced catalogs, all 22, basis recorded): `page.diagnostics.local_proof.{title,row,none_yet,unreadable}`. The row
@@ -23494,7 +23494,7 @@ KG/SP/PQ/UA (DEFERRED 0-3) read these rows.
   BETA_PAGE_KEYS counts the four (tag_amendments: beta-features).
 * Tests: Rust `localproof_diag_tests.rs` (six `diagnostics_*` tests over MemoryFile), `tests/localproof_diagnostics.rs` (status
   and export carry the same map; none without evidence; hidden capability never named; unreadable; FAIL here) - three of
-  its four fail with the surfaces change reverted; window `advanced/tests/test_advanced_diagnostics_local_proof.py`
+  its four fail with the surfaces change reverted; window `src/advanced/tests/test_advanced_diagnostics_local_proof.py`
   (en/ko/ar lines, right to left, none -> card -> none, unreadable, beside the Goal tries card, no id; words in every
   language; the standard window and catalogs hold none of it).
 * Pictures: no pictured page changes (no picture is drawn with local evidence), but the advanced catalogs moved, so
@@ -23514,7 +23514,7 @@ records are seat localproof's, not this one's.
   FailElsewhere with readable evidence). `control::analytics::aggregate` then adds `route_by: "check"` beside `route:
   "lifetime"`; a FAIL made here, unreadable evidence, the per-day route and every world without local evidence (all
   v0.6.26 worlds) answer without the field - no wire golden or earlier diff moves.
-* `advanced/gui/AdvancedAnalytics.cs`: with `route_by` "check" the Tokens card shows the new
+* `src/advanced/gui/AdvancedAnalytics.cs`: with `route_by` "check" the Tokens card shows the new
   `page.analytics.lifetime_checked` ("These counts did not hold up in two checks in a row on this PC, so each
   conversation's lifetime total is shown instead until a check reads them cleanly again."), else
   `page.analytics.lifetime_only` as before. 22 catalogs (placed after lifetime_only, key order kept), bases recorded,
@@ -23522,7 +23522,7 @@ records are seat localproof's, not this one's.
 * Tests: car-adv `tests/ntc_surfaces.rs` `the_analytics_card_says_which_route_its_lifetime_totals_came_from` (seven
   worlds through the real `aggregate`, the Codex home pinned to a scratch folder with `inuse::tell`) and
   `every_language_says_the_lifetime_totals_came_from_this_pcs_check`; GUI module
-  `advanced/tests/test_advanced_page_analytics_route.py` (3 scenarios; listed in tests/data/window_modules.json).
+  `src/advanced/tests/test_advanced_page_analytics_route.py` (3 scenarios; listed in tests/data/window_modules.json).
   Reverted, the card test fails on route_by (control) and the GUI test on the sentence (C#).
 
 ### MTOK's `tokens_used` comparison (NARROW-TRY-DESIGN 2.6 "for an idle conversation the last total equal to its tokens_used")
@@ -23547,14 +23547,14 @@ records are seat localproof's, not this one's.
 
 ### Checks run (guards set)
 
-* advanced/rust: `cargo fmt --check` clean, `cargo clippy --locked -p car-adv --all-targets -D warnings` clean,
+* src/advanced/rust: `cargo fmt --check` clean, `cargo clippy --locked -p car-adv --all-targets -D warnings` clean,
   `cargo test --locked -p car-adv --no-fail-fast` 0 failed (ntc_surfaces 6, engine::analytics 9 among them).
 * rustdiff `-k analytics_ntc -k Intended` (reference v0.6.26, bundled Python): 5 EQUAL, 9 INTENDED, 0 DIFFER, 0 STALE;
   diffs_intended OK (152 entries).
 * Python, advanced lane: test_advanced_registry (65) OK, test_tag_amendments (20) OK, test_advanced_word_keys
   test_advanced_words_late test_unread_keys_removed test_l10n test_window_modules test_repo_hygiene test_pyword_scan (96)
   OK; GUI modules one at a time under gui_lock: test_advanced_page_analytics_route (3) and test_advanced_page_analytics
-  (5) OK. The other window modules that read advanced/gui were not run here (the sentence is one HelpText in the Tokens
+  (5) OK. The other window modules that read src/advanced/gui were not run here (the sentence is one HelpText in the Tokens
   card; the main session's GUI set covers them).
 * Not rerun after the wiring: a revert proof of the ingest call itself (a release rebuild of the harness, about 30 min
   on this PC); by construction its four NTC6 cases would DIFFER (no `tokens_used` in the log, VERIFIED kept).
@@ -23666,8 +23666,8 @@ D15's missing guard (D15-PANIC-PLAN section 4, DEFERRED 0-9) and abi.rs's D15 no
 * **cargo-vet blocking (D7): not runnable offline here.** cargo-vet is not installed on this PC (`cargo vet` = "no such
   command") and neither workspace has a `supply-chain/` folder; installing it and the first `cargo vet` both need the
   network, so nothing was fetched. What the CI step needs, for v0.6.28: (1) `cargo install --locked cargo-vet` (or a
-  pinned install action) in rust.yml's lint job; (2) once, with network, `cargo vet init` in `rust/` and in
-  `advanced/rust/` (54 registry crates in each Cargo.lock), imports of the audit sets the maintainer trusts in
+  pinned install action) in rust.yml's lint job; (2) once, with network, `cargo vet init` in `src/rust/` and in
+  `src/advanced/rust/` (54 registry crates in each Cargo.lock), imports of the audit sets the maintainer trusts in
   `supply-chain/config.toml`, the rest as exemptions, and `supply-chain/{config.toml,audits.toml,imports.lock}`
   committed; (3) the step `cargo vet --locked --frozen` beside `cargo deny` (`--frozen` reads only the committed
   imports.lock, so the CI step itself needs no network and fails on any crate neither audited nor exempted). The comment
@@ -23678,7 +23678,7 @@ D15's missing guard (D15-PANIC-PLAN section 4, DEFERRED 0-9) and abi.rs's D15 no
 
 A BETA.6 seat (branch `car-v0627-nunext`, from the beta.6 integration `car-v0627-b6int` `61c23cc58`): NO-UPKEEP-PLAN NU3
 (lift the narrowings), NU4 (the account switch verified) and NU12b's measurement request (DEFERRED.md 0-3, DECISIONS.md
-"The final split in two" item (c)). Paths are car-adv's (`advanced/rust/crates/car-adv/src/`) unless named otherwise.
+"The final split in two" item (c)). Paths are car-adv's (`src/advanced/rust/crates/car-adv/src/`) unless named otherwise.
 
 ### Step 0: what was already done (read from the code at `61c23cc58`, before any change)
 
@@ -23777,7 +23777,7 @@ NU12b (NU11-13-DESIGN.md 2.4-2.8) is not built: it waits for MDS and MDR and the
 ### Checks run
 
 Nothing in the product changed (this section only), so no cargo or Python lane was run beyond the groundwork checks:
-`python rust/tools/check_groundwork.py` and the hygiene/privacy tests over this file (results in the seat's report).
+`python src/rust/tools/check_groundwork.py` and the hygiene/privacy tests over this file (results in the seat's report).
 ## Seat auditbugs (2026-12-11)
 
 The audit's remaining bugs for beta.6 (DECISIONS.md, "The final split in two, and beta.6 as the last beta"): OPEN-FIX rows 394, 396 and 438 of
@@ -23822,7 +23822,7 @@ from dev `2b5160de1`. Each fix has a test written first and red on that tip.
   to open and the wait answered "still-finishing" after ten seconds while the watcher ran on. Stop watcher now signals again after
   each wait, before the next look, while the look said the mutex is held and no signal has landed; it stops at the first that lands
   and after a signal that raised (one asked again would raise again). Each signal still opens and creates nothing, so no stop is
-  left for a later watcher. Test `rust/crates/car-control/tests/race_stop_watcher.rs` (a scripted host whose clock only its sleeps
+  left for a later watcher. Test `src/rust/crates/car-control/tests/race_stop_watcher.rs` (a scripted host whose clock only its sleeps
   move): the stop in the first moments is "stopped", signalled, after two signals and one wait (red before: still-finishing); a
   watcher whose event never opens still answers still-finishing, signalled false, after the whole wait; a signal that raised is
   asked once. diffs_bridge_acting `test_stop` now judges the Host calls through `intended.held` (`held_calls`); its case "stop: held
@@ -23832,7 +23832,7 @@ from dev `2b5160de1`. Each fix has a test written first and red on that tip.
   and asking again there would add a probe to the calls of every diffs_cli stop case. The watcher-side window (a signal between
   `CreateEventW` and the reset in car-platform `StopEvent::enter`, sync.rs:184-186) stays: the reset is what keeps a stale stop from
   stopping a fresh watcher, and moving the event before the mutex would let a second watcher's start clear a running one's stop.
-* HostLog's queue (gui/HostMain.cs): the surfaces' log lines are posted by a thread-pool worker, a background thread, and Main
+* HostLog's queue (src/gui/HostMain.cs): the surfaces' log lines are posted by a thread-pool worker, a background thread, and Main
   returned as soon as the message loop ended, so the lines said last (as the watcher ended) died with the process. `HostLog.Flush`
   waits, bounded by `HostMain.LogDrainMilliseconds` (5 s), until every line written before it is taken by the core or noted in
   launcher.log; Main makes the HostLog itself (`MakeSurfaces(HostLog)`; the one-argument `MakeSurfaces(home)` stays for the rustdiff
@@ -23842,10 +23842,10 @@ from dev `2b5160de1`. Each fix has a test written first and red on that tip.
 
 Gates (every CAR_NO_REAL_* set, the engine's path missing):
 
-* rust/: fmt, clippy --all-targets -D warnings, `cargo deny --locked check`: rc=0. `cargo test --locked --workspace --no-fail-fast`:
+* src/rust/: fmt, clippy --all-targets -D warnings, `cargo deny --locked check`: rc=0. `cargo test --locked --workspace --no-fail-fast`:
   664 passed, 9 failed, 5 ignored; the 9 are the guards' known refusals only (car-platform credman x1, detached x1, inherit x2,
   listed x2, registry_override x1, toast_guard x1, car-watcher `api::tests` x1).
-* advanced/rust/: fmt (rustfmt per changed file: `cargo fmt --all` stops there on Windows' "os error 206"), clippy, deny: rc=0;
+* src/advanced/rust/: fmt (rustfmt per changed file: `cargo fmt --all` stops there on Windows' "os error 206"), clippy, deny: rc=0;
   `cargo test --locked --workspace --no-fail-fast` 427 passed, 0 failed, 1 ignored. check_groundwork OK; check_rebuild on HEAD
   exit 0 (standard binaries the same with and without the advanced tree, advanced built twice the same, no profile path).
 * rustdiff (binaries from `run.py --build`): WatcherDiff 3 of 3 with the new entry INTENDED, diffs_intended (152 entries) OK;
@@ -23914,12 +23914,12 @@ while a reading is owed and due (nothing owed: DEFER as before). Test: rcnow_cre
 
 ### Gates
 
-* rust/ and advanced/rust/: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo deny
-  --locked check`: clean. `cargo test --locked --no-fail-fast`: advanced/rust/ all ok; rust/ ok but for the known local
+* src/rust/ and src/advanced/rust/: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo deny
+  --locked check`: clean. `cargo test --locked --no-fail-fast`: src/advanced/rust/ all ok; src/rust/ ok but for the known local
   guard refusals (car-platform credman 1, detached 1, inherit 2, listed 2, registry_override 1, toast_guard 1;
   car-watcher `api::tests` 1), none on a path this seat changed.
 * car-adv-host `the_factory_is_edition_load` was red on the base in every source-tree run: seat smallbeh's
-  `project_root_of` makes the test program find the tree's `advanced\src`, so `advanced_plug` was no longer NULL. The
+  `project_root_of` makes the test program find the tree's `src\advanced\src`, so `advanced_plug` was no longer NULL. The
   look is now `plug_in` on a scratch `app` (test only).
 * `check_groundwork`: OK. `check_rebuild.sh HEAD`: OK.
 ## Seat stopfix (2026-12-11)
@@ -23956,10 +23956,10 @@ Runs and gates (every CAR_NO_REAL_* set, the engine's path missing):
   diffs_portfixc, WatcherDiff) 33 tests, 9 failures, all diffs_cli calls of the cases above; R2 recorded them
   (CAR_RUSTDIFF_RECORD); R3 (diffs_cli, diffs_edfix, diffs_portfixc.Deep*, diffs_intended, WatcherDiff) 28 tests OK:
   tests 22 EQUAL, 6 INTENDED, 0 DIFFER; cases 332 EQUAL, 15 INTENDED, 0 DIFFER, 0 STALE; 183 entries.
-* rust/: fmt, clippy --all-targets -D warnings: clean. `cargo test --locked --workspace --no-fail-fast`: 671 passed,
+* src/rust/: fmt, clippy --all-targets -D warnings: clean. `cargo test --locked --workspace --no-fail-fast`: 671 passed,
   9 failed, 5 ignored; the 9 are the guards' known local refusals (credman 1, detached 1, inherit 2, listed 2,
   registry_override 1, toast_guard 1, car-watcher `api::tests` 1).
-* advanced/rust/ (not changed here): clippy clean; tests 448 passed, 0 failed, 1 ignored. `cargo fmt --all --check`
+* src/advanced/rust/ (not changed here): clippy clean; tests 448 passed, 0 failed, 1 ignored. `cargo fmt --all --check`
   stops on Windows' "os error 206"; rustfmt per file flags only the generated measured_gen.rs / registry_gen.rs.
 * check_groundwork OK; check_rebuild OK (same binaries with and without the advanced tree, no profile path). Python:
   test_rust_structure, test_rust_ci_deal, test_rust_panic_boundaries, test_tag_amendments: 131 tests OK.
@@ -23972,7 +23972,7 @@ and +1.84 MiB (v0.6.26 +0.08, allowed 1.08), climbing steadily 15.7 -> 18.0 MiB 
 Branch `car-v0627-memfix` from dev `84ddaece4`; seats memfix and memfixb (its continuation).
 
 **Cause: the C# host's pump, not the Rust core.** `HostPump.Run` looks at the file it was started from before every pull
-of the core's next event, at least four times a second (`LookAtImage` -> `HostImage.Identity`, gui/HostPump.cs, since
+of the core's next event, at least four times a second (`LookAtImage` -> `HostImage.Identity`, src/gui/HostPump.cs, since
 `be9bc2f6b` of 2026-11-28 - after the flat trial of `bb82ba73d`, +0.5 MiB). Each look built a string,
 `"<volume>:<index>"` from two `ToString` calls; about 3 MB of managed garbage an hour. The .NET runtime of a quiet
 process almost never collects on its own, so the youngest generation's committed pages inside the CLR's 384 MiB
@@ -23994,7 +23994,7 @@ Fix (`3f4b8641f`): `HostImage.Identity` returns a struct `Id { Found, Volume, In
 Behaviour is v0.6.26's install double's and the host's before: a host started where nothing could be opened never looks;
 a program gone or replaced asks the stop once, then pulls on until "ended".
 
-Test (`38853cfde`): tests/test_host_memory.py compiles the host's sources (gui/host.sources) with a console entry of its
+Test (`38853cfde`): tests/test_host_memory.py compiles the host's sources (src/gui/host.sources) with a console entry of its
 own, makes a pump over a scratch file without starting it (car_core.dll is never loaded) and runs its `LookAtImage`
 20,000 times (about 80 minutes of a running host), reading `AppDomain.MonitoringTotalAllocatedMemorySize` around them
 after a collection: at most 64 KiB. Mutation: the string look put back (the fix reverse-applied) allocates 4,016,544
@@ -24013,12 +24013,12 @@ Runs and gates (every CAR_NO_REAL_* set, the engine's path missing):
   test_no_console_windows test_repo_hygiene test_structural_invariants test_reproducible test_tooling_round2
   test_pyword_scan test_vocabulary test_window_modules test_split_runs: OK.
   test_rustdiff_soak test_rust_baseline_tools test_rust_structure: 156 tests OK.
-* rust/: fmt (`62ba9e61c` laid out the probe's walk as rustfmt does, before it went), clippy --all-targets -D warnings
+* src/rust/: fmt (`62ba9e61c` laid out the probe's walk as rustfmt does, before it went), clippy --all-targets -D warnings
   (also with car-host's soak-probe): clean. `cargo test --locked --workspace --no-fail-fast`: 671 passed, 9 failed, 5
   ignored before `f69585a71` - the ratchet's two (car-platform unsafe 225 > 218, fixed there: ratchet 13 OK) and the
   guards' known local refusals (credman 1, detached 1, inherit 2, listed 2, car-watcher `api::tests` 1;
   registry_override and toast_guard passed this time). cargo deny: ok.
-* advanced/rust/ (not changed): clippy clean; tests 448 passed, 0 failed, 1 ignored; deny ok.
+* src/advanced/rust/ (not changed): clippy clean; tests 448 passed, 0 failed, 1 ignored; deny ok.
 * check_groundwork OK; check_rebuild OK (same binaries with and without the advanced tree, no profile path).
 * Changelog sentence (returned, not written): "The watcher's memory no longer creeps up while it runs for hours."
 
@@ -24106,7 +24106,7 @@ and notes only: no Rust and no product code changed (so no cargo run).
   says "maintainer" as every other decision does; test_split_runs is amended under first-beta-release, onewindowpython and
   then tests-rust-centred (it came to dev last), test_build_tooling_audit under tests-rust-centred; every merged entry names
   both lines' commits, keeps both "keeps", and holds its digest now.
-* rust/GROUNDWORK.md: both sides' sections; seat gate's after seat nopy's follow-up (dev had named that follow-up nopy's,
+* docs/rust/GROUNDWORK.md: both sides' sections; seat gate's after seat nopy's follow-up (dev had named that follow-up nopy's,
   and line B had put its section between them), seat diffci's after the last dev section, then this one.
 * scripts/ko_branch.json: dev's, with docs/CONTRIBUTING.md reviewed again (`ko_sync.py --reviewed`); the CONTRIBUTING pair
   itself merged without a conflict. tests/rustdiff/rust_lanes.py: line B's words, with "maintainer".
@@ -24141,7 +24141,7 @@ and notes only: no Rust and no product code changed (so no cargo run).
   seven parts, on another Python, the live WMI step without --no-skips, a job without its time limit; release.yml's
   publish needing only the build, without the gate's word, and rustdiff called with release: false; python-lanes.yml's
   launcher key without the manifest, and a lane run there without its window modules.
-* `python -X utf8 rust/tools/check_groundwork.py`: OK. No Rust file changed.
+* `python -X utf8 src/rust/tools/check_groundwork.py`: OK. No Rust file changed.
 
 ### Left (the main session's)
 
@@ -24243,7 +24243,7 @@ Facts read-only from the maintainer's home: `plans/v0627-beta6-v23-facts.md`.
   runs. So with the app closed beta.6 names 0.167 as v0.6.26 would; beta.3's 0.174 was a watcher that had taken the
   app's engine up and kept it (seat engname).
 * **V26 note 4.** Source: the Advanced page reads the open capability again with every read of the window's
-  (`advanced/gui/AdvancedPage.cs` `ReadAdvanced` from the status read, "While the page is on screen it follows every read",
+  (`src/advanced/gui/AdvancedPage.cs` `ReadAdvanced` from the status read, "While the page is on screen it follows every read",
   the same in v0.6.26), and `advanced-account` (`control/account.rs` `view`) asked Codex's App Server at every read
   (`codex::account::read`; v0.6.26 `control/account.py` `view` the same). Now `control::account::card_read` keeps the
   last read Codex answered per home for `READ_KEPT_FOR` (= `codex::kept::KEPT_FOR`, 30 s) while
@@ -24435,7 +24435,7 @@ answers two watcher-side groups from their Rust crates. The plan, today's reach 
 
 DECISIONS.md T8 (the maintainer's yes of 2026-12-06: "the 8 reference-only advanced files kept until the final, then
 retired with dated entries"), brought into v0.6.27-beta.8 by the maintainer's answer of 2026-12-14 ~00:55 KST ("메모리 수정과
-제품 코드를 안 바꾸는 항목만 넣자"). Test-only: no file under src/, gui/, advanced/gui/, build/ or rust/crates changed.
+제품 코드를 안 바꾸는 항목만 넣자"). Test-only: no file under src/, src/gui/, src/advanced/gui/, build/ or src/rust/crates changed.
 
 * **The convention followed.** A retired file keeps its own content and its row of truth in one dated table beside the
   table it leaves (as `RETIRED_D8` beside advproxy's ledger), and every test id the old lanes ran that no kept job runs
@@ -24464,7 +24464,7 @@ retired with dated entries"), brought into v0.6.27-beta.8 by the maintainer's an
   D8; a retired file in the tree, in the weekly lane, in no release job and not in REFERENCE_ONLY; REFERENCE_ONLY exactly
   the three kept; every test id of a retired file RETIRED in the ledger and no other entry citing RETIRED_T8) and
   ReleaseCallTests (the rest is the release lane less the Rust jobs' files less the retired ones; the inventory names
-  what the release leaves out). `rust/RELEASE-TESTS.md`'s counts and table regenerated (`--inventory --markdown`).
+  what the release leaves out). `docs/rust/RELEASE-TESTS.md`'s counts and table regenerated (`--inventory --markdown`).
 
 ## Seat memfix2: the watcher host on the segment heap (branch `car-v0627-memfix2`, from dev `49f962b07`, 2026-12-14)
 
@@ -24496,7 +24496,7 @@ host has them; accelerated soak `--slot-seconds 25`, 1.5-2.5 h, scratchpad `car-
   MiB over 1.5 h (soak samples, 15-minute medians 15.05, 15.8, 16.0, 16.1, 16.3, 16.6, 16.2); the heap's committed pages
   flat at 5.0-5.5 MiB from the second quarter hour while the blocks grew as before.
 
-**Fix (`9c57c71e6`).** gui/host.manifest asks for `heapType SegmentHeap` (the 2020 WindowsSettings namespace, Windows 10
+**Fix (`9c57c71e6`).** src/gui/host.manifest asks for `heapType SegmentHeap` (the 2020 WindowsSettings namespace, Windows 10
 2004 and later; older Windows read nothing there and keep the default heap). The process heap is then a segment heap: the
 same blocks, and the pages a tick's reads freed go back to Windows between ticks. No Rust, no C# code and no behaviour
 changed: the same outputs, timing, retries and texts; only the heap under them. The probe-only host additions
@@ -24557,7 +24557,7 @@ Discussion #76 item 1 (@cervinho; the maintainer 2026-12-14 "0.6.27 beta.8에 �
 into beta.8"): History is one timeline, sortable by a heading's click and filtered by a row over the list, in both editions.
 
 * **Where.** All in the window; the core's `history` rows and their order (detected_at DESC) are unchanged, so an older or
-  a Python core is sorted and filtered the same way and no wire golden but `strings` moves. gui/DashboardData.cs, section
+  a Python core is sorted and filtered the same way and no wire golden but `strings` moves. src/gui/DashboardData.cs, section
   "History as one timeline": `HistoryTimeline` (called from `FillList` for History after `ListRowsJoined`) puts every row
   in one order, with Show me what happens' made-up row first and never filtered. Before any click the recoveries keep
   the core's order and each edition row stands before the first recovery older than it (`MergeTimeline`), so nothing a
@@ -24571,7 +24571,7 @@ into beta.8"): History is one timeline, sortable by a heading's click and filter
   and the later fill, finding the same rows, kept those widths (test_gui_v065_rows' columns caught it). `ShowHistoryEmpty` says
   `history.filter.none` for a list the filters emptied. Clear history is offered on every recovery History has
   (`HistoryRecoveries`), and the advanced Clear history counts them from `HistoryRows()`, filtered out or not.
-* **Advanced.** advanced/gui/AdvancedSchedule.cs `Timed`: a delivered message's row carries `detected_at` = due_at and
+* **Advanced.** src/advanced/gui/AdvancedSchedule.cs `Timed`: a delivered message's row carries `detected_at` = due_at and
   `outcome_at` = finished_at, a steer's created_at / finished_at, so they stand among the recoveries by time instead of
   under all of them. Pending is untouched.
 * **Words.** Six keys after `history.empty` in all 22 catalogs of both copies (src locales, car-words via
@@ -24598,12 +24598,12 @@ maintainer's "0.6.27 beta.8에 같이 넣자"); item 1 (History) is seat hist76'
   `at` the start stamp, `result` the first of fixed/unfixed/failed/timed_out journalled at or after it (else null), the
   two token counts only beside a result and only where Codex reported a count of 1 or more (`anchor_last_of`,
   tests/anchor_last_status.rs, 6). The page's anchor card says "Last start: HH:MM." and how its request ended, then the
-  tokens where both counts came (advanced/gui/AdvancedAnchor.cs AnchorLastText); a status without the key - an older
+  tokens where both counts came (src/advanced/gui/AdvancedAnchor.cs AnchorLastText); a status without the key - an older
   core - says nothing. The tasks power card (AdvancedPowerTasks.cs) says the power action's one `last` record, the
   Settings card's (core's power-action.json keeps one, its keys unchanged so an older core still reads the file), in the
   Settings card's words but `not_met`, said in words that fit tasks too (page.powertasks.last.not_met).
-  gui/SettingsPower.cs ApplyPowerStatus keeps the status's `power_action` before the Settings card is built.
-* **Item 3, View logs....** gui/DashboardTools.cs LogsButton / OpenLogsFor: the existing Log dialog (BuildLogs) opened with
+  src/gui/SettingsPower.cs ApplyPowerStatus keeps the status's `power_action` before the Settings card is built.
+* **Item 3, View logs....** src/gui/DashboardTools.cs LogsButton / OpenLogsFor: the existing Log dialog (BuildLogs) opened with
   the feature's words in its search box, searched at once; an audited window notes what was asked (logsAskedFor) and
   opens nothing. Buttons: Settings' power card ("power action" - every power_* line but the countdown's start and the
   unreadable file's), and on the advanced page window_anchor ("window anchor", its LOG_PREFIX), idle_update_check
@@ -24618,7 +24618,7 @@ maintainer's "0.6.27 beta.8에 같이 넣자"); item 1 (History) is seat hist76'
   "<label> [logs76]", with intended.json `logs76-words-*` (15 entries mirroring `setup-words-*`, a quarter of their
   counts). The strings golden gains the one key (wiregolden.py --write); tag_amendments.json: test_advanced_registry.py
   (BETA_PAGE_KEYS) and tests/golden/bridge/strings.json under 'beta-features'.
-* **Tests.** tests/test_gui_view_logs.py (9) and advanced/tests/test_advanced_page_logs76.py (7, a window module).
+* **Tests.** tests/test_gui_view_logs.py (9) and src/advanced/tests/test_advanced_page_logs76.py (7, a window module).
   Mutations (temporary, reverted), each RED: dialog prefill dropped; PowerLogWords "power"; LogWordsOf "anchor"; tokens
   never said; not_met in the recovery words; the power record read only once Settings is built; the page's button call
   removed; the tasks card's last line left out when nothing is armed; car-adv tokens beside no result; max_by for min_by.
@@ -24706,7 +24706,7 @@ capping it (DECISIONS.md "The state database's page cache is capped at 256 KiB")
 * **The reference diff.** `tests/rustdiff/diffs_store.py` `ConnectionDiff.test_pragmas` compares `cache_size` with
   Python's and reads -2000 against -256: the intended difference `sqlcache-state-page-cache` of intended.json (case
   "pragmas"), resting on DECISIONS.md. Nothing else in the store families differs.
-* **Tests.** `rust/crates/car-store/tests/sqlcache.rs`: the store opened the product's way, and `connect`, report -256
+* **Tests.** `src/rust/crates/car-store/tests/sqlcache.rs`: the store opened the product's way, and `connect`, report -256
   where Python's way reports -2000, and the next connection does not inherit it; a 3 MB state read whole holds at most
   twice the cap where Python's connection holds over four times as much (SQLite's `SQLITE_DBSTATUS_CACHE_USED`, read
   in the test: no soak-probe feature); a sweep of write-transaction sizes (under 64 pages, 64 to 440, every size from 425
@@ -24804,7 +24804,7 @@ it only ticked - Codex at its weekly limit, no log line after 23:53, the status 
 process. Its '.NET CLR Memory' counters: 126.7 MB in all heaps after 23 gen-2 collections, the large object heap 82.8 MB, gen 2
 43.5 MB, handles, GDI and USER objects flat. The soaks' watchers never move the light (no tray), so they held 0.12 MB.
 
-* **Cause.** `gui/TrayIcon.cs` `MakeIcon` wrote every frame icon's probe-record name into `iconNames` (`Dictionary<long, string>`,
+* **Cause.** `src/gui/TrayIcon.cs` `MakeIcon` wrote every frame icon's probe-record name into `iconNames` (`Dictionary<long, string>`,
   the handle's value to "frameN"), live as well as in the probe, and `DestroyIcon` never took it out. While the light moves
   (`watching`: monitoring, waiting and checking, so the weekly-limit wait too; `attention`, `recovering`, `failed`) `FrameFor`
   makes a new HICON whenever the head or the breathing level changes and destroys the one before: 36,900 frames a simulated hour.
@@ -24831,7 +24831,7 @@ process. Its '.NET CLR Memory' counters: 126.7 MB in all heaps after 23 gen-2 co
   Before: about 3.2 MB an hour, in steps (the real watcher: 3.9 MB an hour, +17 MB in one hour at 02h - a doubling). After:
   flat from the first hour (its 2.2 MB are the counters' own reading caches and the composed frames). The hour-0 LOH reading
   is the runtime's start-up figure, before its first collection.
-* **Guard.** `tests/test_host_tray_memory.py` compiles gui/host.sources with a console entry of its own (as test_host_memory),
+* **Guard.** `tests/test_host_tray_memory.py` compiles src/gui/host.sources with a console entry of its own (as test_host_memory),
   makes a `TrayIcon` that is never created (no window, no notification-area icon, no shell call) and drives its own `FrameFor`
   and `DestroyIcon` at the frame timer's pace through one simulated hour, with real icon handles (CreateIconIndirect,
   offscreen): at most 4 names kept and under 512 KiB of managed growth. With the removal reverted it fails (36,896 names).
@@ -24955,14 +24955,14 @@ the update and the installation, standards unchanged").
   no threats"; MpCmdRun's exit 2 means a detection or an error alike, so the detections' lines decide which is said. Whether GitHub's
   Windows image lets MpCmdRun scan (its setup turns real-time protection off and excludes C:\ and D:\; -DisableRemediation ignores file
   exclusions) is known only from a run there.
-* **Kept objects.** gui/CardStack.cs Show drops the notice of a card it could not place; gui/SurfaceAccess.cs holds its client objects in a
+* **Kept objects.** src/gui/CardStack.cs Show drops the notice of a card it could not place; src/gui/SurfaceAccess.cs holds its client objects in a
   weak table, with a finalizer that leaves the native table alone while a reader still counts a reference.
 * **Tests.** tests/test_installer_blocked_program.py (scratch PCs: gone or denied at each start), tests/test_defender_scan.py (a stand-in
   scanner; no detection was ever made), tests/test_kept_surface_objects.py. Each fails with its fix reverted.
 
 ## Seat dash of v0.6.28: the open Dashboard keeps its helper, and a refresh that says nothing new costs less (branch `car-v0628-dash`, from `6fd7d4990`, 2026-12-20)
 
-No Rust changed. C#: gui/Dashboard.cs (PersistentBridge, the idle turns, List), DashboardData.cs (SteadyFact), DashboardTools.cs
+No Rust changed. C#: src/gui/Dashboard.cs (PersistentBridge, the idle turns, List), DashboardData.cs (SteadyFact), DashboardTools.cs
 (BuildLogs), one line of SettingsApp.cs.
 
 * **Why the helper was replaced.** The recorders of 2026-12-18 (a sample every 10 s) show five replacements - four just after midnight
@@ -24988,7 +24988,7 @@ No Rust changed. C#: gui/Dashboard.cs (PersistentBridge, the idle turns, List), 
   441,872 -> 33,963; reading the answer 283,064 -> 2,216. Whether the open Dashboard's floor of 2026-12-18 (58 to 78 MiB over a night)
   is lower for it is NOT measured: it needs hours of a person's Dashboard.
 * **Kept objects.** A list made by `List(...)` leaves columnWeights, wholeColumns and cellWidths as it is disposed. `StopIdleTurns` (on
-  Disposed) ends PreparePagesLater and the urgent page. BuildEditorsLater's handler (gui/SettingsPage.cs, not this seat's) has the same
+  Disposed) ends PreparePagesLater and the urgent page. BuildEditorsLater's handler (src/gui/SettingsPage.cs, not this seat's) has the same
   shape and is as it was.
 
 ## Seat line: the watcher's number line, and a first look that fails after a start or a sleep (branch `car-v0628-line`, 2026-12-20)
@@ -25075,7 +25075,7 @@ starts: the core's path is compared, never used. A stale pair alone (HKCU\Enviro
 
 
 **Stage 1b: the Dashboard starts the release's setup program.** An update or a pick runs scripts/bootstrap.ps1, which started that
-program itself. The window now offers to (`gui/SetupStart.cs`):
+program itself. The window now offers to (`src/gui/SetupStart.cs`):
 
 * `CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP=<32 lower-case hex digits>` beside `..._UPDATING_DASHBOARD` and a redirected input. A variable,
   not a switch: an older bootstrap fails on a switch it does not know, and passes over a variable. The digits are the end of the folder

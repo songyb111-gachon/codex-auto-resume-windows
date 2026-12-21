@@ -23,9 +23,9 @@ Windows puts in the protocol handler's "%1". Bootstrap.ps1's Update-Compatibilit
 (`-c <code> ... compat-import`), but only where app\\src\\codex_auto_resume\\controlcli.py exists, which a Rust archive
 never carries: it is listed under `never`, so a test can say it stays unreachable.
 
-    python rust/tools/legacy_lines.py            # print the table
-    python rust/tools/legacy_lines.py --write    # write rust/crates/car-legacy/tests/data/published.txt
-    python rust/tools/legacy_lines.py --check    # rc 1 when that file is not what the tags say
+    python src/rust/tools/legacy_lines.py            # print the table
+    python src/rust/tools/legacy_lines.py --write    # write src/rust/crates/car-legacy/tests/data/published.txt
+    python src/rust/tools/legacy_lines.py --check    # rc 1 when that file is not what the tags say
 
 The file is one line per accepted command line: program, first tag, last tag, the number of tags, then the arguments,
 all separated by tabs (no argument holds a tab). `--ref dev` adds a branch tip after the tags (the v0.6.26 final's
@@ -40,8 +40,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "rust" / "crates" / "car-legacy" / "tests" / "data" / "published.txt"
+ROOT = Path(__file__).resolve().parents[3]
+OUT = ROOT / "src" / "rust" / "crates" / "car-legacy" / "tests" / "data" / "published.txt"
 TAG = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-(alpha|beta)(?:\.([0-9]+))?)?")
 FIRST = (0, 5, 2)
 # v0.6.26 is the last Python release: from v0.6.27 on a tag is a Rust release, whose installation car-legacy is part of,
@@ -505,7 +505,7 @@ def collect(refs: list[tuple[str, str]]) -> tuple[dict, dict]:
         startup = show("src/codex_auto_resume/startup.py")
         if startup is not None:
             found += [("pythonw.exe", line) for line in startup_lines(startup)]
-        launcher = show("gui/McpLauncher.cs")
+        launcher = show("gui/McpLauncher.cs") or show("src/gui/McpLauncher.cs")
         if launcher is not None:
             found += [("python.exe", line) for line in mcp_lines(launcher)]
         published = []
@@ -524,7 +524,7 @@ def collect(refs: list[tuple[str, str]]) -> tuple[dict, dict]:
             if text is not None:
                 found += [("pythonw.exe", line) for line in shortcut_lines(text)]
         window = {}
-        for path in matching(ref, r"ProcessStartInfo\(python|info\.FileName = python|hook import main", "gui/*.cs"):
+        for path in matching(ref, r"ProcessStartInfo\(python|info\.FileName = python|hook import main", "gui/*.cs", "src/gui/*.cs"):
             if path.endswith(".cs"):
                 text = show(path)
                 if text is not None:
@@ -579,7 +579,7 @@ def main(argv=None) -> int:
         # The tags alone decide the file: a --ref adds rows the committed file need not have.
         current = OUT.read_bytes().decode("utf-8") if OUT.is_file() else ""
         if current != text:
-            print("%s is not what the tags say; run rust/tools/legacy_lines.py --write" % OUT.relative_to(ROOT).as_posix())
+            print("%s is not what the tags say; run src/rust/tools/legacy_lines.py --write" % OUT.relative_to(ROOT).as_posix())
             return 1
         print("published lines: %d, from %d refs, as the file has them" % (len(table), len(refs)))
     else:

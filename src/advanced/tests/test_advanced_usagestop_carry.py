@@ -15,7 +15,7 @@ takes nothing of this reset. V3: a message held for a person (count_gap) may nev
 message already in that paused queue (sent there before this version) starts no turn beside it; the person is asked to
 press Resume, and a chat message sent there meanwhile is still left with Codex.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_carry
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_carry
 """
 from __future__ import annotations
 

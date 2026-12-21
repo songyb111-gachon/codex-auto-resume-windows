@@ -3,7 +3,7 @@
 build/make_screenshots.py's surface functions and build/motion_{popup,tip,card}.py draw the popup, the icon's hover card and
 the notification card through the reference's own renderers. With the render mode asked for (`CODEX_AR_SURFACE_RENDER=1`,
 or a session handed to them) they make the same calls, with the same arguments, of the stand-ins here, which ask the C#
-surfaces (gui/host.sources [surface], gui/SurfaceRenderServe.cs) to make them: the plans are the C#'s, and every picture
+surfaces (src/gui/host.sources [surface], src/gui/SurfaceRenderServe.cs) to make them: the plans are the C#'s, and every picture
 is the C#'s premultiplied BGRA, read back from the render mode's frames folder. The scripts around them - the motion
 plans, the moments, the faces, the compositing, the PNG and APNG writers - are unchanged.
 
@@ -56,9 +56,9 @@ def wanted() -> bool:
 
 
 def sources(root: Path = ROOT) -> list:
-    """The [contract], [surface] and [generated] files of gui/host.sources, in order (tests/guiscan.py reads it alike)."""
+    """The [contract], [surface] and [generated] files of src/gui/host.sources, in order (tests/guiscan.py reads it alike)."""
     groups, group = {}, None
-    for line in (root / "gui" / "host.sources").read_text(encoding="utf-8").splitlines():
+    for line in (root / "src" / "gui" / "host.sources").read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue

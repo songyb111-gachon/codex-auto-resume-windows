@@ -14,7 +14,7 @@
 //! This file is its own harness (`harness = false`): run with no arguments it is the test; started as `codex.exe`
 //! (a copy in a scratch bin folder) it answers `--version`, `queue --help` and a send, the send starting one copy of
 //! itself (`--review7-linger`, CREATE_NO_WINDOW) that sleeps LINGER seconds and holds the pipe. Fails today.
-//! Run: `cargo test --locked -p car-codex --test review7_send_receipt` (in rust/; about 75 s).
+//! Run: `cargo test --locked -p car-codex --test review7_send_receipt` (in src/rust/; about 75 s).
 
 use std::os::windows::process::CommandExt;
 use std::sync::Arc;

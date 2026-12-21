@@ -113,9 +113,9 @@ class WindowWaitTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.page = (ROOT / "gui" / "SettingsPage.cs").read_text(encoding="utf-8")
-        cls.dashboard = (ROOT / "gui" / "Dashboard.cs").read_text(encoding="utf-8")
-        cls.settings = (ROOT / "gui" / "SettingsApp.cs").read_text(encoding="utf-8")
+        cls.page = (ROOT / "src" / "gui" / "SettingsPage.cs").read_text(encoding="utf-8")
+        cls.dashboard = (ROOT / "src" / "gui" / "Dashboard.cs").read_text(encoding="utf-8")
+        cls.settings = (ROOT / "src" / "gui" / "SettingsApp.cs").read_text(encoding="utf-8")
         cls.start = guiscan.member_body("SettingsForm", "StartWatcher")
 
     def milliseconds(self, source, name):

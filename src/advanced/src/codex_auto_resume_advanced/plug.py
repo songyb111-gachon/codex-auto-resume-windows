@@ -24,7 +24,7 @@ class AdvancedPlug(Plug):
 
     Every capability is off until a person turns it on, and while none is on every decision
     answers as NULL does: an advanced installation with nothing on is the standard one
-    (advanced/tests/test_advanced_package.py holds that at every point). What it adds is on its
+    (src/advanced/tests/test_advanced_package.py holds that at every point). What it adds is on its
     surfaces: the Dashboard's bridge commands and a model's MCP tools, which list the
     capabilities and turn them off."""
     __slots__ = ("paths", "_options", "_runtime")

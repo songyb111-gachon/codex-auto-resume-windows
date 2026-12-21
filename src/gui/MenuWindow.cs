@@ -1,7 +1,7 @@
 // Codex Auto Resume - the drawn menu's window: the icon's right-click menu and the popup's row menus (v0.6.27, S6.3d).
 //
-// ui/popup/menuwindow.py's Menu, ported call for call (its picture is SurfaceRenderer.MenuLayout/DrawMenu, gui/SurfaceDrawn.cs;
-// where everything goes, gui/MenuPlan.cs). One layered window - an alpha for every pixel - that opens at the pointer, takes
+// ui/popup/menuwindow.py's Menu, ported call for call (its picture is SurfaceRenderer.MenuLayout/DrawMenu, src/gui/SurfaceDrawn.cs;
+// where everything goes, src/gui/MenuPlan.cs). One layered window - an alpha for every pixel - that opens at the pointer, takes
 // the keyboard and closes on Esc, Alt or F10, a click anywhere else, or anything that takes the focus; Up and Down, Home and
 // End, Enter, a letter; the pointer puts an item in hand and a release chooses it. An item with an arrow opens a second Menu
 // beside it, never activated, its keys heard by the first. Choosing hands the item's id to the caller after the menu has

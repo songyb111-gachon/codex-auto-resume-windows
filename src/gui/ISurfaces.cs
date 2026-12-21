@@ -3,7 +3,7 @@
 // The surfaces are the icon, its popup and menu, the tip and the notification cards: drawn by C# (Q1: C# owns their
 // layout, motion, stack, shadow and corner), told what to show by the Rust core. ISurfaces is the interface S6.3's
 // designer implements; the host's pump (S6.2b) calls it. The names here are the closed tables of
-// car-host's abi module (rust/crates/car-host/src), word for word (tests/test_host_contract.py holds them):
+// car-host's abi module (src/rust/crates/car-host/src), word for word (tests/test_host_contract.py holds them):
 //
 //   * events, Rust to C# (HostEvents): each one is {"kind": ..., <fields>}, pulled by HostCore.NextEvent on the pump
 //     thread and handed to the UI thread with one posted message. Every kind but "ended" is one ISurfaces method;
@@ -12,7 +12,7 @@
 //     thread, never the UI thread (a popup call waits for the control layer). A name outside the table is refused by
 //     the core ("unknown_action"); a popup call is only one of HostActions.PopupCalls. Q2: the actors stay as today.
 //
-// Every JSON value arrives as Json.Parse gives it (gui/WindowJson.cs): an object is a Dictionary<string, object>.
+// Every JSON value arrives as Json.Parse gives it (src/gui/WindowJson.cs): an object is a Dictionary<string, object>.
 // This file is not part of the settings window: it is compiled by tests/test_host_contract.py alone and, from S6.2b,
 // into the host through gui/host.sources.
 using System.Collections.Generic;

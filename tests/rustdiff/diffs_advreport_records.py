@@ -2,7 +2,7 @@
 
 Every case is one question put to the tag's own advanced edition (`report/records.py`, `report/document.py` and the core
 `ownreport/*` they read through) and to car-adv's `advreport` example, over homes the tag's own fixtures make (a product
-home and a Codex home in a scratch folder, `advanced/tests/reportfixtures.py`), hand-edited where a fixture cannot say
+home and a Codex home in a scratch folder, `src/advanced/tests/reportfixtures.py`), hand-edited where a fixture cannot say
 what a damaged one would. Both answer as JSON and every answer must be the same, the refusal's class and its code
 included:
 

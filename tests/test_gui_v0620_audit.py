@@ -360,7 +360,7 @@ class MinorTests(unittest.TestCase):
     region it replaces (its IL calls Region.Dispose, read 2026-10-22), so Cut is left as it was."""
 
     def test_the_log_dialog_s_five_second_look_waits_while_one_is_on_its_way(self):
-        tools = guiscan.read("gui/DashboardTools.cs")
+        tools = guiscan.read("src/gui/DashboardTools.cs")
         self.assertIn("if (lookingAgain && looking > 0) return;", tools)
         self.assertIn("looking = Math.Max(0, looking - 1);", tools)
 

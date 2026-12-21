@@ -4,7 +4,7 @@ The maintainer's rule: the product's catalogs say 워처 for the watcher (src/co
 advanced catalog is the product's too - a person reads its statements beside the window's words. The Korean documents
 keep 감시기, and are not held here.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from pathlib import Path
 import sys
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
-for entry in (ROOT / "advanced" / "src", ROOT / "src"):
+ROOT = Path(__file__).resolve().parents[3]
+for entry in (ROOT / "src" / "advanced" / "src", ROOT / "src"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 

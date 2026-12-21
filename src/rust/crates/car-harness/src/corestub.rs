@@ -39,7 +39,7 @@ fn project_root(depth: usize) -> String {
 
 /// The stub's `main`: `plugs` makes the edition's plugs (the standard edition's NULL, or the advanced edition's own
 /// factory, as each edition's codex-auto-resume.exe hands car-bin), and the repository is `depth` folders above this
-/// program (`rust/target/release/car-core-stub.exe`: 4; the other workspace's example, one folder deeper in a workspace
+/// program (`src/rust/target/release/car-core-stub.exe`: 4; the other workspace's example, one folder deeper in a workspace
 /// one folder deeper: 6).
 pub fn main_with(plugs: fn() -> Arc<car_bin::cli::Plugs>, depth: usize) {
     // The real-engine guard (car-platform `realengine`): a test-only binary never finds, lists or starts this PC's

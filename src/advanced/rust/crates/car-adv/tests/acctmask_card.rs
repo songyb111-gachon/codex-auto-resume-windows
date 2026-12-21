@@ -4,7 +4,7 @@
 //! seat nt-b's (`narrowtry_account.rs` by way of `ntr_account.rs`), copied whole so its private helpers serve. Scratch
 //! homes under %TEMP%; the cards' world is scripted; the profiles' seal is the proxy's stand-in; no Codex is asked.
 //!
-//! Run: `cargo test --locked -p car-adv --test acctmask_card` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test acctmask_card` (in src/advanced/rust).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};

@@ -4,7 +4,7 @@ inuse: random walks of `tell`, `told`, `forget`, `saw`, `elsewhere` and `home` o
 several spellings: case, slashes), three engines (case and slash variants of the told one, and others) and the paths a
 look saw the app main run instead - the final's units (FINAL-DELTA rows 20-23): what is kept only where the look was
 made on the told codex.exe (case-folded), forgotten on every new telling and on `forget`, and what core's
-`_served_elsewhere` would read back through the plug (`elsewhere`). The cases of advanced/tests/
+`_served_elsewhere` would read back through the plug (`elsewhere`). The cases of src/advanced/tests/
 test_advanced_meter_engine_elsewhere.py's `LiveCaseTests` (:125, :163, :171) are walks of these. Then `backend`: the
 told engine checked (fake engines signed and not), and, told nothing, the `codex_exe` setting, and discovery under a
 scratch LOCALAPPDATA with none, one, two and failing official engines.

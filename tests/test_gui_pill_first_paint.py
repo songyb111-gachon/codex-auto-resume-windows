@@ -150,7 +150,7 @@ class PillFirstPaintTests(unittest.TestCase):
             exe = folder / "PillFirst.exe"
             built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
                                     "/main:CodexAutoResume.PillFirstProbe",
-                                    "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                    "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                     "/reference:System.dll", "/reference:System.Drawing.dll",
                                     "/reference:System.Windows.Forms.dll",
                                     *[str(path) for path in guiscan.sources()], str(probe)],
@@ -202,7 +202,7 @@ class PillFirstPaintTests(unittest.TestCase):
 class PillFirstSourceTests(unittest.TestCase):
     def test_the_window_reads_its_version_as_it_is_built(self):
         """Before the first paint: in the constructor, once the tabs and the pill are made, not on a bridge's answer."""
-        built = guiscan.read("gui/SettingsApp.cs")
+        built = guiscan.read("src/gui/SettingsApp.cs")
         start = built.index("BuildDashboard();")
         self.assertLess(start, built.index("ShowLocalVersion(installRoot);", start))
         body = guiscan.member_body("SettingsForm", "ShowLocalVersion")

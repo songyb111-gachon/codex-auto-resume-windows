@@ -20,9 +20,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 ENGINE = ("usage", "usagestop", "resetmessage", "resetwatch", "credits", "earlyreset", "wrapwords", "continued",
           "capacity")
-PORTED = (["advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in ENGINE]
-          + ["advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in ("credits", "inuse", "ipc")]
-          + ["advanced/src/codex_auto_resume_advanced/state/%s.py" % name
+PORTED = (["src/advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in ENGINE]
+          + ["src/advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in ("credits", "inuse", "ipc")]
+          + ["src/advanced/src/codex_auto_resume_advanced/state/%s.py" % name
              for name in ("meter", "continuations", "resets", "choices")]
           + ["src/codex_auto_resume/continuation.py", "src/codex_auto_resume/domain/plughands.py"])
 BASE = "v0.6.26"

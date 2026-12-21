@@ -1,4 +1,4 @@
-r"""v0.6.24 (stage 1, surface A): the frame of a window whose caption is its own (gui/SoftChrome.cs).
+r"""v0.6.24 (stage 1, surface A): the frame of a window whose caption is its own (src/gui/SoftChrome.cs).
 
 Windows works a window's client area out in WM_NCCALCSIZE. The window keeps Windows' answer for the left, right and
 bottom frames and puts the top back at the window's top - no caption strip, no top frame (Chrome.ClientFor); maximised, a

@@ -5,7 +5,7 @@ window reports a reset of now + 5 h that does not count down) and the measured r
 Every usage read is a fake session and every request a stub process: no test opens a Codex session or starts codex.exe,
 and every home is a temporary folder.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest test_advanced_window_anchor
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest test_advanced_window_anchor
 """
 from __future__ import annotations
 

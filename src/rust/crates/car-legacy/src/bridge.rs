@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::{Program, matches};
 
-/// The code every published window's bridges run (gui/SettingsApp.cs `Bridge.Call`, gui/Dashboard.cs
+/// The code every published window's bridges run (src/gui/SettingsApp.cs `Bridge.Call`, src/gui/Dashboard.cs
 /// `PersistentBridge`, v0.5.2 to v0.6.26), as they join it. A line is a bridge line only with this code byte for byte.
 pub const BRIDGE_CODE: &str = "import sys;sys.path.insert(0,sys.argv[1]);from codex_auto_resume.controlcli import main;sys.exit(main(sys.argv[2:]))";
 /// The folder the windows hand that code (`appSrc`).

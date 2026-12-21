@@ -1,5 +1,5 @@
 //! The repeat check over the Rust engine, advanced edition (v0.6.28 stages 3 and 4): the same events as the standard
-//! edition's (rust/crates/car-harness/tests/repeat/events.rs), asked of an engine whose plug is this edition's, with
+//! edition's (src/rust/crates/car-harness/tests/repeat/events.rs), asked of an engine whose plug is this edition's, with
 //! the installation's own options on the world's clock.
 
 mod armed;

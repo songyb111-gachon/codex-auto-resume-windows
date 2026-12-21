@@ -1,7 +1,7 @@
 r"""v0.6.24: a text box's right-click menu is ours, with Windows' six edit commands in Windows' own words.
 
 Every editable box of both editions is a SoftTextArea's Box or a SoftNumber's edit part, and both hand it to
-EditMenu.Attach (gui/SoftEdit.cs): the box's WM_CONTEXTMENU opens a SoftMenu and never reaches Windows' menu. Its six
+EditMenu.Attach (src/gui/SoftEdit.cs): the box's WM_CONTEXTMENU opens a SoftMenu and never reaches Windows' menu. Its six
 items - Undo | Cut, Copy, Paste, Delete | Select all - carry user32's own words for the six commands, read on the first
 right-click and taken by command, never by position, with the English words when they cannot be read; each item is
 usable when Windows' is.
@@ -25,7 +25,7 @@ import guiscan
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
               / "WindowsPowerShell" / "v1.0" / "powershell.exe")
-ADVANCED_GUI = guiscan.ROOT / "advanced" / "gui"
+ADVANCED_GUI = guiscan.ROOT / "src" / "advanced" / "gui"
 
 ENGLISH = ["&Undo", "Cu&t", "&Copy", "&Paste", "&Delete", "Select &All"]
 
@@ -39,15 +39,15 @@ def every_source() -> dict[str, str]:
     """Every hand-written window source of both editions."""
     found = {name: guiscan.read(name) for name in guiscan.handwritten()}
     for path in sorted(ADVANCED_GUI.glob("*.cs")):
-        found["advanced/gui/" + path.name] = path.read_text(encoding="utf-8")
+        found["src/advanced/gui/" + path.name] = path.read_text(encoding="utf-8")
     return found
 
 
 class SourceTests(unittest.TestCase):
     def test_the_menu_is_compiled_with_the_controls(self):
-        self.assertIn("gui/SoftEdit.cs", guiscan.group("controls"))
-        self.assertLess(guiscan.group("controls").index("gui/SoftMenu.cs"),
-                        guiscan.group("controls").index("gui/SoftEdit.cs"))
+        self.assertIn("src/gui/SoftEdit.cs", guiscan.group("controls"))
+        self.assertLess(guiscan.group("controls").index("src/gui/SoftMenu.cs"),
+                        guiscan.group("controls").index("src/gui/SoftEdit.cs"))
 
     def test_every_editable_box_is_made_in_one_of_the_two_places(self):
         """A text box, a number box, a rich or masked box: made only as SoftTextArea's Box and SoftNumber's Spin, and
@@ -63,7 +63,7 @@ class SourceTests(unittest.TestCase):
                                             r"UpDownBase|NumericUpDown|DomainUpDown)\b", code))
                 for style in re.findall(r"DropDownStyle\s*=\s*([\w.]+)", code):
                     self.assertEqual(style, "ComboBoxStyle.DropDownList")
-        self.assertEqual(sorted(made), [("gui/SoftFields.cs", "NumericUpDown"), ("gui/SoftFields.cs", "TextBox")])
+        self.assertEqual(sorted(made), [("src/gui/SoftFields.cs", "NumericUpDown"), ("src/gui/SoftFields.cs", "TextBox")])
         self.assertIn("internal readonly TextBox Box = new TextBox();", guiscan.type_body("SoftTextArea"))
         self.assertIn("internal readonly NumericUpDown Spin = new NumericUpDown();", guiscan.type_body("SoftNumber"))
 
@@ -74,7 +74,7 @@ class SourceTests(unittest.TestCase):
 
     def test_the_hook_keeps_the_message_from_windows_menu(self):
         """WM_CONTEXTMENU opens ours and returns before the base; only if ours throws does Windows' own open."""
-        body = code_only(guiscan.type_body("Hook", "gui/SoftEdit.cs"))
+        body = code_only(guiscan.type_body("Hook", "src/gui/SoftEdit.cs"))
         self.assertIn(": NativeWindow", body)
         proc = re.search(r"protected override void WndProc\(ref Message m\)\s*\{(.*)\}\s*\}\s*$", body, re.S).group(1)
         taken = re.search(r"if \(m\.Msg == WM_CONTEXTMENU\)\s*\{\s*try\s*\{(.*?)\}\s*catch", proc, re.S)
@@ -112,7 +112,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("int slot = Slot((int)id);", match)
         self.assertIn("mine[slot] = text.ToString()", match)
         self.assertIn("if (string.IsNullOrEmpty(word)) return null;", match)
-        attach = guiscan.member_body("EditMenu", "Attach") + guiscan.type_body("Hook", "gui/SoftEdit.cs")
+        attach = guiscan.member_body("EditMenu", "Attach") + guiscan.type_body("Hook", "src/gui/SoftEdit.cs")
         for asked in ("Words(", "Read(", "LoadMenuW", "EnumResource"):
             self.assertNotIn(asked, attach)
 

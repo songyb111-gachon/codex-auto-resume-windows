@@ -1,7 +1,7 @@
 """nopy: the reference's first-run hint, read as the maintainer has amended it (maintainer, 2026-12-06, "응").
 
 v0.6.26's catalogs say "Nothing else is needed first: no Python, no administrator rights and no manual download." (in
-22 languages); the Rust build says the same without the Python clause (rust/PYWORD-AUDIT.md C12), because the product
+22 languages); the Rust build says the same without the Python clause (docs/rust/PYWORD-AUDIT.md C12), because the product
 has no Python. The sentence is one value of one key, `msg.not_installed_hint`, but a person meets it in several of the
 reference's answers: the catalogs themselves (diffs_leaves_words), the bridge's `strings` (every diffs_bridge* stream
 that asks for the vocabulary) and `setup` on a home with nothing installed (diffs_cli). The one intended entry,

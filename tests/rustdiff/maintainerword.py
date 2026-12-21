@@ -2,7 +2,7 @@
 
 "owner 라는 표현을 전부 프로젝트 관리자 정도로 순화하자" and "고정본도 바꿔주고": the person who runs the project is named
 the maintainer, the frozen v0.6.26 copy included. Where a diff holds a file of the checkout to the tag's bytes (the panel's
-CSS and JS, gui/Brand.cs as make_brand renders it), it compares the checkout with the tag's text after exactly these
+CSS and JS, src/gui/Brand.cs as make_brand renders it), it compares the checkout with the tag's text after exactly these
 replacements - each must be found the number of times written here, so a word that moves otherwise still fails.
 Comments only: nothing here is a word the product shows.
 """
@@ -24,7 +24,7 @@ WORDING = {
         ("beside the version (the owner, 2026-10-05)", "beside the version (the maintainer, 2026-10-05)", 1),
         ("// v0.6.24 (the owner, 2026-11-19,", "// v0.6.24 (the maintainer, 2026-11-19,", 1),
     ],
-    "gui/Brand.cs": [
+    "src/gui/Brand.cs": [
         ("on the version's pill (the owner, 2026-11-18).", "on the version's pill (the maintainer, 2026-11-18).", 2),
     ],
 }

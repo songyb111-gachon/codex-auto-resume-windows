@@ -15,7 +15,7 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 TOOL = ROOT / "build" / "vocab_export.py"
 _BUILD = str(ROOT / "build")
 if _BUILD not in sys.path:

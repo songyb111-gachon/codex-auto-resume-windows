@@ -6,7 +6,7 @@ time changes; cancelled when nothing waits, when that time has come, when Window
 power source in use, when recovery is paused or the capability is off (the watch), or when the watcher stops (the
 handle). Every Windows call is a fake that records it: no timer is set and no power setting is read.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

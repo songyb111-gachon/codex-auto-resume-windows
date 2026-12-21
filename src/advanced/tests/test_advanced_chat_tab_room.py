@@ -35,7 +35,7 @@ WIDTHS = (0, 880)
 # (display scale, text size): 100, 150 and 200 %, at text size 1 and at the largest a 3840 by 2160 screen allows,
 # where the eight tabs need to be drawn closer than six.
 CASES = ((1.0, 1.0), (1.5, 1.0), (2.0, 1.0), (1.0, 2.25), (1.5, 2.25), (2.0, 1.75))
-WORDS = ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
+WORDS = ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
 
 PROBE = r"""
 using System;
@@ -165,7 +165,7 @@ class ChatTabRoomTests(unittest.TestCase):
         exe = work / "ChatRoom.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
                                 "/main:CodexAutoResume.ChatRoomProbe",
-                                "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], *[str(path) for path in overlay_sources()],
                                 str(probe)],
@@ -215,11 +215,11 @@ class ChatTabRoomTests(unittest.TestCase):
 
 class ChatTabRoomSourceTests(unittest.TestCase):
     def test_the_row_and_the_window_count_the_held_tab(self):
-        window = guiscan.read("gui/SettingsApp.cs")
+        window = guiscan.read("src/gui/SettingsApp.cs")
         self.assertIn("TabsHeld(held);", window)
-        page = (ROOT / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
+        page = (ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
         self.assertIn("(!Soft.OwnVisible(tab) && !held.Contains(tab))", page)
-        chat = (ROOT / "advanced" / "gui" / "AdvancedChat.cs").read_text(encoding="utf-8")
+        chat = (ROOT / "src" / "advanced" / "gui" / "AdvancedChat.cs").read_text(encoding="utf-8")
         self.assertIn("if (chatTab != null && !chatTabKnown && !Soft.OwnVisible(chatTab)) held.Add(chatTab);", chat)
 
 

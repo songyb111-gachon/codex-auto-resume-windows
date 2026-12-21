@@ -5,7 +5,7 @@ journal's only reader, and nothing a model can reach.
 
 Run from the repository root:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from codex_auto_resume_advanced import arming, statement, surfaces, watchlog  # 
 from codex_auto_resume_advanced.state import WATCH_LIMIT, AdvancedState  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import JournalCode, McpTool, Refusal  # noqa: E402
 
-PACKAGE = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced"
+PACKAGE = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
 DAY = 86400
 RECORD_A = {"interruption_id": ac.KEY, "thread_id": ac.THREAD}
 RECORD_B = {"interruption_id": "b" * 64, "thread_id": ac.OTHER_THREAD}

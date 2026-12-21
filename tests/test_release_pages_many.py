@@ -142,14 +142,14 @@ class ManyReleasesTests(unittest.TestCase):
         # are more than the budget, and a run that gets there ends by the budget (test_release_pages_budget).
         self.assertEqual(c["PickPageTimeoutMax"], 60)
         self.assertLessEqual(c["PickPageTimeoutMax"], c["PickBudgetSeconds"])
-        source = (ROOT / "gui" / "DashboardVersions.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "gui" / "DashboardVersions.cs").read_text(encoding="utf-8")
         waits = re.findall(r"private const int ListMilliseconds = (\d+);", source)
         self.assertEqual(len(waits), 1)
         wait = int(waits[0]) / 1000
         self.assertGreater(wait, c["PickBudgetSeconds"], "the window waits longer than the listing's budget")
         self.assertLessEqual(wait, c["PickBudgetSeconds"] + 60, "and only a little longer")
         # -Pick reads the same pages before it installs, inside the window's wait for an install.
-        maintenance = (ROOT / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
+        maintenance = (ROOT / "src" / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
         update = int(re.findall(r"private const int UpdateMilliseconds = (\d+);", maintenance)[0]) / 1000
         self.assertLessEqual(c["PickBudgetSeconds"] * 2, update)
 

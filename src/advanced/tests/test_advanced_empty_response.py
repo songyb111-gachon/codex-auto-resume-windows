@@ -4,7 +4,7 @@ judged only by the kinds of item it left; a goal Codex keeps going or stopped is
 Held against the shipped definition and statement and against core's own engine, store and simulated Codex home
 (takingcase.py), the capability reading that simulated home's history and a goals database of the test's own.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

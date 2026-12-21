@@ -6,7 +6,7 @@ as the switch's own rule picks it; the profile file an earlier build still reads
 Every home is a temporary folder, every sign-in file a fixture of no one's, and Codex, its app and the clock are fakes:
 nothing real is read, closed, started or switched.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -286,7 +286,7 @@ class ReadNowBridgeTests(ControlCase):
                 time.sleep(0.01)
 
     def test_the_card_s_answer_carries_the_meters(self):
-        """The fields the window reads (advanced/gui/AdvancedAccounts.cs), and never an address."""
+        """The fields the window reads (src/advanced/gui/AdvancedAccounts.cs), and never an address."""
         self.on()
         self.store.save(TWO, "two@example.com", "plus")
         shown = accounts.view(self.rt, store=self.store, codex_home=self.codex, usage={}, now=NOW)

@@ -1,7 +1,7 @@
 """v0.6.23 (second round, F3): the popup opens with the brand's fade and a small rise, and its buttons' faces glide.
 
-The window's controls have glided since the first round (gui/SoftFields.cs: hover in brand's transition, a press and its
-release in brand's press time; gui/SoftMenu.cs: a menu fades in and rises SPACING xs into place). The popup, the surface
+The window's controls have glided since the first round (src/gui/SoftFields.cs: hover in brand's transition, a press and its
+release in brand's press time; src/gui/SoftMenu.cs: a menu fades in and rises SPACING xs into place). The popup, the surface
 opened most, was simply there in one frame and its buttons changed in one frame. Now:
 
 - it opens on a layered window that fades in over brand's transition and rises into place (motion.opening), an ordinary

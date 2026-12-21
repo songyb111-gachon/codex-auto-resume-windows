@@ -27,8 +27,8 @@ BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FOLLOWED = ["src/codex_auto_resume/win", "src/codex_auto_resume/pwsh.py", "src/codex_auto_resume/startup.py",
             "src/codex_auto_resume/shortcut.py", "src/codex_auto_resume/addremove.py", "scripts/watcher_launcher.py",
-            "advanced/src/codex_auto_resume_advanced/codex/ipc.py",
-            "advanced/src/codex_auto_resume_advanced/report/flow.py"]
+            "src/advanced/src/codex_auto_resume_advanced/codex/ipc.py",
+            "src/advanced/src/codex_auto_resume_advanced/report/flow.py"]
 FAMILIES = ["platform_", "coreport", "corefix", "codex_homes", "watcher_launcher", "stdfix_launcher"]
 
 
@@ -59,17 +59,17 @@ def main(argv=None) -> int:
         outcomes = {"diffs": subprocess.run(command, cwd=ROOT, env=guarded, stdin=subprocess.DEVNULL,
                                             creationflags=NO_WINDOW).returncode}
         if not args.no_cargo:
-            tests = sorted(path.stem for path in (ROOT / "rust/crates/car-platform/tests").glob("*.rs"))
+            tests = sorted(path.stem for path in (ROOT / "src/rust/crates/car-platform/tests").glob("*.rs"))
             plain = [each for each in tests if each not in ("inherit", "waits")]
             cargo = ["cargo", "test", "--locked", "--no-fail-fast", "-p", "car-platform"]
             outcomes["car-platform guarded"] = subprocess.run(
-                cargo + ["--lib"] + [part for each in plain for part in ("--test", each)], cwd=ROOT / "rust",
+                cargo + ["--lib"] + [part for each in plain for part in ("--test", each)], cwd=ROOT / "src" / "rust",
                 env=dict(guarded, CARGO_BUILD_JOBS=guarded.get("CARGO_BUILD_JOBS", "4")), stdin=subprocess.DEVNULL,
                 creationflags=NO_WINDOW).returncode
             unguarded = dict(guarded)
             unguarded.pop("CAR_NO_REAL_LAUNCH")
             outcomes["car-platform inherit and waits"] = subprocess.run(
-                cargo + ["--test", "inherit", "--test", "waits"], cwd=ROOT / "rust",
+                cargo + ["--test", "inherit", "--test", "waits"], cwd=ROOT / "src" / "rust",
                 env=dict(unguarded, CARGO_BUILD_JOBS=unguarded.get("CARGO_BUILD_JOBS", "4")),
                 stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
         reached = [name for name in ("power.txt", "launches.txt") if (Path(scratch) / name).exists()]

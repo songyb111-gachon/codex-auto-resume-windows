@@ -151,7 +151,7 @@ class NoValueInScriptTests(unittest.TestCase):
         the app-server escape). `srcscan` reads only `src/`, so those callers are not held to the
         same rule there; this holds them here - every `pwsh.run` script in the advanced package is
         a module-level constant, and the callers are exactly the two that make a WMI create."""
-        advanced_src = ROOT / "advanced" / "src"
+        advanced_src = ROOT / "src" / "advanced" / "src"
         if not advanced_src.is_dir():
             self.skipTest("the advanced package is not present")
         callers = []

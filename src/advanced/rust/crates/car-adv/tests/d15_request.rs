@@ -7,7 +7,7 @@
 //! the last three armed by the World slot that runs just before the span, so nothing before it panics. The harness is
 //! `ntr_account.rs`'s. Scratch homes under %TEMP%; no Codex is asked; seals are a stand-in, never DPAPI.
 //!
-//! Run: `cargo test --locked -p car-adv --test d15_request` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test d15_request` (in src/advanced/rust).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};

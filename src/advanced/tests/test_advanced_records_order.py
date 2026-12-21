@@ -3,7 +3,7 @@ flight first, the longest in flight first, from a place that moves on each tick 
 then one due record of each capability in the registry's order; then the rest - so no capability waits behind another
 for more than a tick.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

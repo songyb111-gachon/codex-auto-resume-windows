@@ -160,7 +160,7 @@ class NoPreReleaseTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "NoPreRelease.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.NoPreReleaseProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.NoPreReleaseProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)
@@ -225,13 +225,13 @@ class NoPreReleaseSourceTests(unittest.TestCase):
     def test_only_the_pill_is_cut_and_both_routes_go_through_show_version(self):
         shown = guiscan.member_body("SettingsForm", "ShowVersion")
         self.assertIn('label == versionText ? WithoutPreRelease(number) : "v" + number', shown)
-        self.assertIn("2026-12-05", guiscan.read("gui/SettingsPage.cs"))
+        self.assertIn("2026-12-05", guiscan.read("src/gui/SettingsPage.cs"))
         local = guiscan.member_body("SettingsForm", "ShowLocalVersion")
         self.assertIn("ShowVersion(versionText,", local)
         self.assertNotIn("WithoutPreRelease", local, "one place: ShowVersion")
         # Nothing else strips it: the tray, the setup window, the picker and the answers keep the full version.
         for name in ("Dashboard.cs", "DashboardData.cs", "DashboardVersions.cs", "SettingsApp.cs"):
-            self.assertNotIn("WithoutPreRelease", guiscan.read("gui/" + name), name)
+            self.assertNotIn("WithoutPreRelease", guiscan.read("src/gui/" + name), name)
 
 
 if __name__ == "__main__":

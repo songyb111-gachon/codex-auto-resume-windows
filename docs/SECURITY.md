@@ -155,7 +155,7 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   the standard core imports no networking library (no `winhttp.dll`, no `ws2_32.dll`), so the watcher
   opens no connection of its own. The Python sources in `src/` that the core replaces, still in the
   tree as the reference its tests compare it with, import no networking module either - nor, in the
-  advanced edition, its package's `advanced/src/` but for its courier - and a test fails if one gains
+  advanced edition, its package's `src/advanced/src/` but for its courier - and a test fails if one gains
   such an import. That is a property of the code, not a sandbox. In the advanced edition, from v0.6.20, the courier (the package's `courier/`) is the
   one exception, and only while push notices, the status feed, the status server or Telegram's commands are on: a
   short-lived process of its own that sends to the services a person typed in and reads status.openai.com - or, for the
@@ -415,7 +415,7 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   which there also offers the engine path, have no destructive annotation requesting approval,
   and a pause-withdrawn recovery there is cancelled outright. The advanced edition adds three
   tools that list its capabilities or turn them off. They carry no destructive annotation, because they
-  only ever do less, and no tool turns a capability on (`advanced/tests/test_advanced_surfaces.py`).
+  only ever do less, and no tool turns a capability on (`src/advanced/tests/test_advanced_surfaces.py`).
 - **The Custom message is written in the Dashboard, and nowhere else.** New in v0.6.3. It is
   the one piece of text a person writes that this product then sends by itself, into that
   person's conversations, at every interruption it covers, while nobody is watching. So it is
@@ -600,10 +600,10 @@ edition - and the setup window says so first; it offers a box, off unless ticked
 **How the two editions are kept apart.**
 
 - **The standard archive holds none of the advanced code.** It is built from a list of trees that
-  does not name `advanced/`, and `build/edition_audit.py` proves the rest from the two archives'
+  does not name `src/advanced/`, and `build/edition_audit.py` proves the rest from the two archives'
   and the two setup programs' own bytes in every release build, before anything is kept: no
   advanced path, file, name or marker in any entry of the standard ones, the standard archive
-  built again from `git archive` with `advanced/` deleted is the same file, and every standard
+  built again from `git archive` with `src/advanced/` deleted is the same file, and every standard
   entry is in the advanced archive unchanged (`tests/test_edition_audit.py`,
   `tests/test_edition_build.py`).
 - **An installation updates within its edition.** An update, and a pre-release the update check
@@ -625,9 +625,9 @@ edition - and the setup window says so first; it offers a box, off unless ticked
   list was read at - so that nothing turned off since is undone by a request that had not seen it -
   the warnings shown, and, for on, the Codex version shown. Every other surface may only turn
   capabilities off, and no MCP tool turns one on, whatever a client sends
-  (`advanced/tests/test_advanced_arming.py`, `advanced/tests/test_advanced_surfaces.py`). The
+  (`src/advanced/tests/test_advanced_arming.py`, `src/advanced/tests/test_advanced_surfaces.py`). The
   Dashboard's **Advanced features** page is what makes that request, sending exactly what it showed
-  (`advanced/tests/test_advanced_page_arming.py`). Like every request on that bridge, it is open to
+  (`src/advanced/tests/test_advanced_page_arming.py`). Like every request on that bridge, it is open to
   anything running as you; what cannot make it is a model through the plugin's MCP tools. A
   capability watched first journals what it would have done and does nothing, and nothing moves it
   from watched to on but a request of this kind.
@@ -698,7 +698,7 @@ edition - and the setup window says so first; it offers a box, off unless ticked
   check or send runs at a time for an installation, across processes, under a named mutex of the
   user's. A send that ended part way is told by the next check, from what is on GitHub: the
   report's branch left on the fork with no pull request open. No MCP tool reaches any of it
-  (`advanced/tests/test_advanced_report.py`, `advanced/tests/test_advanced_report_github.py`).
+  (`src/advanced/tests/test_advanced_report.py`, `src/advanced/tests/test_advanced_report_github.py`).
 - **The goal continuation.** It departs from 0.5 (a goal's state is never changed), A2, A11 (nothing
   is done for a conversation the app does not hold), B3 and B4. For a usage limit only. Where the
   app does not hold the conversation and the limit paused its goal, it sets that existing goal
@@ -958,7 +958,7 @@ version resource described below are new in v0.6.0.
   or time is in the bytes. The release build's edition audit builds the standard archive a second
   time, from `git archive` of the tag with `advanced/` deleted, in another folder, and refuses to
   publish unless it is the same file; on every push, rust.yml builds the standard binaries twice, in
-  two folders, with and without `advanced/`, and compares them byte for byte. Two
+  two folders, with and without `src/advanced/`, and compares them byte for byte. Two
   different MSVC linker builds are not expected to give the same bytes: rebuild with the one the
   tag's run used.
 - **Reproducible executables.** From v0.6.0. The in-box C# compiler stamps every build with the

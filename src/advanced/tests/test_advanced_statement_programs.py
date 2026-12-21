@@ -8,7 +8,7 @@
   python.org publishes alone (control/pythons.py `_signed` checks every .exe, .dll and .pyd; the zip and ._pth run at
   the import step). The risks said nothing of it.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest test_advanced_statement_programs
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest test_advanced_statement_programs
 """
 from __future__ import annotations
 

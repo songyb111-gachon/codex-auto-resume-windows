@@ -5,7 +5,7 @@
 // The reset rules still to act (AdvancedResets.cs, their own form stays on their card) and the messages still to go
 // (AdvancedQueue.cs) are rows of Pending's one list, after the recoveries - no tab strip, nothing above the list. The
 // list stays flat (window-lists-stay-flat), and its Kind column tells a recovery, a scheduled message and a reset rule
-// apart. A row of this edition's own (gui/Dashboard.cs RowKindKey) is offered none of a recovery's buttons: under the
+// apart. A row of this edition's own (src/gui/Dashboard.cs RowKindKey) is offered none of a recovery's buttons: under the
 // list, the buttons that apply to the chosen row's kind show and the others are hidden - a recovery's Retry now,
 // Cancel, Timeline and Turn off; a message's Edit..., Go on and Cancel; a rule's Go on and Cancel - in one group as
 // wide as the widest kind's, so Cancel all and Rescan never move as the choice moves, and the row stands on one line in
@@ -26,7 +26,7 @@
 // person can see them, since this product does not check what the Codex app shows of a steered line. Clear history leaves the steers as they are.
 //
 // v0.6.27-beta.8 (Discussion #76, seat hist76): History is one timeline - these rows stand among the recoveries by when
-// each happened, not under them, sorted and filtered as the person chose (gui/DashboardData.cs HistoryTimeline); each carries
+// each happened, not under them, sorted and filtered as the person chose (src/gui/DashboardData.cs HistoryTimeline); each carries
 // its two times as a recovery's row does (Timed), and Clear history counts every recovery History has, filtered out or not.
 //
 // C# 5 (the in-box compiler), as the rest of the window.

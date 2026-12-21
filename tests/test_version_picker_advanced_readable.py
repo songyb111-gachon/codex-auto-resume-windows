@@ -2,7 +2,7 @@
 says every advanced feature is off in a version picked only where that version cannot use the file - one older than
 the readable-from mark ($AdvancedMarkSince, v0.6.17), or on a form older than the one the file is marked readable from
 ($AdvancedReadableFrom, the advanced state's schema.READABLE_FROM). v0.6.17 and v0.6.18 read a version-8 file as it is
-(advanced/tests/test_advanced_schema_v8.py runs their own code on one); v0.6.16 refuses it.
+(src/advanced/tests/test_advanced_schema_v8.py runs their own code on one); v0.6.16 refuses it.
 
 The bootstrap's functions are lifted and run as tests/test_version_picker.py runs them (LIFT), with nothing but these
 rows; nothing is fetched and nothing installed.
@@ -77,7 +77,7 @@ class ReadableFromTests(unittest.TestCase):
 
     def test_the_constants_are_the_advanced_states(self):
         c = self.answer["constants"]
-        text =(ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "state" / "schema.py").read_text(
+        text =(ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "state" / "schema.py").read_text(
             encoding="utf-8")
         readable = int(re.search(r"^READABLE_FROM = (\d+)$", text, re.M).group(1))
         self.assertEqual(c["AdvancedReadableFrom"], readable)

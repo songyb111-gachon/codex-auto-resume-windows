@@ -161,7 +161,7 @@ LISTS = {
     "projects.POLICIES": ("tuple", 3, "db754fee43e7f8d8"),
     # v0.6.11: nine more catalogs after pt-BR - ru, it, tr, pl, uk, vi, id, ar, he - of which ar and he
     # were held: registered and complete, never offered or reached, until every surface mirrored. v0.6.20
-    # mirrored the last of them, the window (gui/SoftMirror.cs), and offers every catalog.
+    # mirrored the last of them, the window (src/gui/SoftMirror.cs), and offers every catalog.
     # v0.6.23: Persian, Czech, Hungarian and Thai.
     "l10n.LOCALES": ("tuple", 22, "eeadbea164d88705"),
     "l10n.OFFERED": ("tuple", 22, "eeadbea164d88705"),

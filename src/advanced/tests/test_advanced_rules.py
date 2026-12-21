@@ -9,7 +9,7 @@ or a rule removed takes nothing up, or ends what it took up unsent; watched, it 
 unit is spent before the send; past its ceilings nothing is taken up; a send it cannot prove turns it
 off; a policy refuses it; and MCP writes no rule.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

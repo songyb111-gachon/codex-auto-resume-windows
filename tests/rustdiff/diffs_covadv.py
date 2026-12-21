@@ -9,9 +9,9 @@ from rustdiff import covadv, reference
 
 # The Python both lanes run must be the tag's: advref.run puts the tag's own trees (advref.trees, taken out of git) on the
 # path of both lanes, and the proxy lane forwards only what advproxy/table.py names and runs the rest of that tree as it is.
-# The checkout's own src/ and advanced/src are not run (on the beta line they differ from the tag by design), so the check
+# The checkout's own src/ and src/advanced/src are not run (on the beta line they differ from the tag by design), so the check
 # is that the trees run are the tag's files, every one, and none of them the checkout's.
-SOURCES = ("src/codex_auto_resume", "advanced/src/codex_auto_resume_advanced")
+SOURCES = ("src/codex_auto_resume", "src/advanced/src/codex_auto_resume_advanced")
 CRLF, LF = bytes((13, 10)), bytes((10,))
 
 

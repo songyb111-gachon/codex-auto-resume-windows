@@ -1,5 +1,5 @@
 """The plug's runtime traced (seat S7.2a, P7-DESIGN 3.2 `diffs_advplug_*`): one scenario format, run by the reference
-tag's own `Runtime` (`advanced/src/codex_auto_resume_advanced/runtime.py`) and by car-adv's `runtime` in the example
+tag's own `Runtime` (`src/advanced/src/codex_auto_resume_advanced/runtime.py`) and by car-adv's `runtime` in the example
 `advtrace`, over the same scripted capability, the same clock and the same catalogs, each on a scratch home of its own.
 
 A scenario (`scenario(...)`) is the tests' own capability definitions (`advancedcase.definition()`'s shape, dumped as

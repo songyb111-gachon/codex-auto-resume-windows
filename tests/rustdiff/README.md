@@ -9,15 +9,15 @@ Python 3.14.10 (`refpython.py`, below).
 | Piece | Where | What it does |
 |---|---|---|
 | reference | `reference.py` | the tag's tree (`released.package`), run with every home in a scratch folder, PYTHONPATH the tag's `src` alone, no console window; answers are kept as bytes |
-| Rust | `rust/crates/car-harness` (PLAN 1.2 row 17, `publish = false`) | `car-harness serve`: JSON-lines calls, the framing `controlcli serve` uses; `car-core-stub`: the stand-in for `codex-auto-resume.exe` (`bridge`/`mcp`/`cli` + the Python entry point's argv) |
+| Rust | `src/rust/crates/car-harness` (PLAN 1.2 row 17, `publish = false`) | `car-harness serve`: JSON-lines calls, the framing `controlcli serve` uses; `car-core-stub`: the stand-in for `codex-auto-resume.exe` (`bridge`/`mcp`/`cli` + the Python entry point's argv) |
 | Rust, from Python | `core.py` | where the binaries are (`CODEX_AR_CORE_EXE`, `CODEX_AR_HARNESS_EXE`, `CARGO_TARGET_DIR`, else the crate's release build), `build()`, `stub()`, `Harness` |
 | shim | `shim.py` | `CODEX_AR_CORE=rust`: the entry points' `main` runs the Rust binary (below) |
 | diffs | `diffs.py`, `diffs_*.py` (each seat's own: `diffs_store.py`, S1.2) | the comparisons, as unittest cases; run.py loads `diffs.py` and then every `diffs_*.py` in name order. The folder has no `__init__.py` (a namespace package) and no `test*.py`, so the lanes' discovery never enters it: it imports nothing of it and runs none of it |
 | ledger | `LEDGER` | tests that fail on Rust only for reading a Python internal, each with its reason; only shrinks; empty (S4.2: the 15 frozen modules need no entry) |
 | scenario proxy | `engineproxy.py` | `CODEX_AR_CORE=rust`: the `Engine` the frozen modules build, as car-engine (S4.2) |
 | entry point | `run.py` | the one command CI and a person run |
-| soak | `soak.py`, `soak_advanced.py`, `SoakWorld.cs`, `rediff_soak.py` | gate check 6 (`DECISIONS.md`): a watcher (`--engine rust` or `python`) on a scratch home beside a stand-in Codex for `--hours`, a scripted day of events, its private commit sampled every minute, a verdict; not a diff, so `run.py` never runs it (`rust/GROUNDWORK.md`, "Soak"). `--edition advanced` (`soak_advanced.py`): the same script on the advanced edition's watcher with the capabilities of its table turned on, beside v0.6.26's advanced edition; it ends at its start where the edition was not loaded ("Seat advsoak") |
-| baseline | `bench_reference.py`, `baseline_host.py`, `baseline_cli.py`, `baseline_memory.py`, `baseline_sizes.py`, `baseline_common.py`, and the one-command run `baseline_all.py` (+ `baseline_sheet.py`: interleaved rounds of every tool, the PC's load beside each, the 24-hour soak's rows, the `panic = "abort"` saving, one sheet and one raw JSON); Rust side `car-harness bench` and `ratchet` | seat R0 (RUSTIFY-DESIGN 3.3 and 5): the numbers stage 4 compares - `Engine.tick` at 10/100/1,000 waiting records (the reference's and car-engine's, the same fixtures and row), host start, the command line's start, private memory, file sizes (v0.6.26's built offline from the tag); each prints a table and, with `--json`, writes it; not diffs, so `run.py` never runs them (`rust/GROUNDWORK.md`, "Seat R0" holds the commands for a quiet PC) |
+| soak | `soak.py`, `soak_advanced.py`, `SoakWorld.cs`, `rediff_soak.py` | gate check 6 (`DECISIONS.md`): a watcher (`--engine rust` or `python`) on a scratch home beside a stand-in Codex for `--hours`, a scripted day of events, its private commit sampled every minute, a verdict; not a diff, so `run.py` never runs it (`docs/rust/GROUNDWORK.md`, "Soak"). `--edition advanced` (`soak_advanced.py`): the same script on the advanced edition's watcher with the capabilities of its table turned on, beside v0.6.26's advanced edition; it ends at its start where the edition was not loaded ("Seat advsoak") |
+| baseline | `bench_reference.py`, `baseline_host.py`, `baseline_cli.py`, `baseline_memory.py`, `baseline_sizes.py`, `baseline_common.py`, and the one-command run `baseline_all.py` (+ `baseline_sheet.py`: interleaved rounds of every tool, the PC's load beside each, the 24-hour soak's rows, the `panic = "abort"` saving, one sheet and one raw JSON); Rust side `car-harness bench` and `ratchet` | seat R0 (RUSTIFY-DESIGN 3.3 and 5): the numbers stage 4 compares - `Engine.tick` at 10/100/1,000 waiting records (the reference's and car-engine's, the same fixtures and row), host start, the command line's start, private memory, file sizes (v0.6.26's built offline from the tag); each prints a table and, with `--json`, writes it; not diffs, so `run.py` never runs them (`docs/rust/GROUNDWORK.md`, "Seat R0" holds the commands for a quiet PC) |
 
 ## The entry point
 
@@ -26,12 +26,12 @@ python -X utf8 tests/rustdiff/run.py --build
 ```
 
 From the repository root, on any PYTHONPATH. `--build` runs `cargo build --release --locked --manifest-path
-rust/crates/car-harness/Cargo.toml` (CARGO_BUILD_JOBS 4 unless set) and then (Integration 6, `core.build_rest`) the
+src/rust/crates/car-harness/Cargo.toml` (CARGO_BUILD_JOBS 4 unless set) and then (Integration 6, `core.build_rest`) the
 standard workspace's release binaries and car-adv's `advprobe` and `advstore` examples, so no diff runs a stale binary; then
 every diff. Exit 0 identical, 1 a
 difference or a failure, 2 binaries missing. `--reference TAG` names another reference; the tag must be in the
 checkout (CI fetches the tags; a missing one fails there, as in `tests/released.py`). The crate is a member of
-the `rust/` workspace: its build goes to `rust/target` and its lock is `rust/Cargo.lock`.
+the `src/rust/` workspace: its build goes to `src/rust/target` and its lock is `src/rust/Cargo.lock`.
 
 ## The reference's Python (`refpython.py`)
 
@@ -118,7 +118,7 @@ and `rust_core()` returns False: no module loaded, nothing patched.
 
 S4.2: `codex_auto_resume.engine`'s `Engine` becomes `engineproxy.py`'s - car-engine in a session of one `car-harness
 serve` per test process, its store, source and backend the test's own objects asked back over the pipe
-(rust/GROUNDWORK.md, "The scenario proxy"). The `Store` and `LocalSource` stay Python's: their proxies are not needed,
+(docs/rust/GROUNDWORK.md, "The scenario proxy"). The `Store` and `LocalSource` stay Python's: their proxies are not needed,
 because what the frozen modules hold is what the engine decides. Not here yet: a `serve` that streams
 a live pipe (the shim reads the whole input first, as a test's StringIO allows); `python -m
 codex_auto_resume.<entry>`, which runs as `__main__` and never passes the finder (no test does that today);
@@ -130,7 +130,7 @@ The whole harness (the build cached; from clean it took 1 min 46 s):
 
 ```
 $ CARGO_BUILD_JOBS=4 python -X utf8 tests/rustdiff/run.py --build -v
-reference v0.6.26-beta.2; rust rust/target/release
+reference v0.6.26-beta.2; rust src/rust/target/release
 test_defaults (rustdiff.diffs.DefaultsDiff.test_defaults) ... ok
 test_both_seams_reach_rust (rustdiff.diffs.ShimRoutes.test_both_seams_reach_rust) ... ok
 test_no_variable_no_shim (rustdiff.diffs.ShimRoutes.test_no_variable_no_shim) ... ok
@@ -173,8 +173,8 @@ Each reply line equals `json.dumps({"id": n, "reply": {"ok": true, "value": <the
 ### car-brand (`diffs_leaves_brand.py`, S1.1)
 
 `python -X utf8 tests/rustdiff/run.py -k Brand -k CssDiff -k PaletteDiff -k LightDiff -k MarkDiff -k ShapeDiff -k DaysDiff
--k TrayDiff` (8 tests, about 20 s). gui/Brand.cs from car-brand's `make_brand::render()` is the committed file (`git show
-HEAD:gui/Brand.cs`, LF) and the tag's own `build/make_brand.py` `render()`, byte for byte (149,471 bytes); every function
+-k TrayDiff` (8 tests, about 20 s). src/gui/Brand.cs from car-brand's `make_brand::render()` is the committed file (`git show
+HEAD:src/gui/Brand.cs`, LF) and the tag's own `build/make_brand.py` `render()`, byte for byte (149,471 bytes); every function
 of brand/css.py, and the brand functions the panel, the popup and the window read, over about 88,000 generated cases,
 floats by their JSON text. The tables are the tag's, written by `gen_brand.py --write` (`--check` says whether
 `car-brand/src/tables_gen.rs` is stale). Two of Python's `math` functions are not Rust's: `math.hypot` is CPython's own
@@ -227,7 +227,7 @@ dependency of car-store, which the harness reaches it through; and `serde_json` 
 ## Platform diffs (S3.1, car-platform)
 
 Three modules named `*_diffs`, which `run.py` loads beside `diffs.py` (a seat adds its own; nothing of another seat's
-is edited). They do not use `car-harness`: car-platform has its own probe, `rust/crates/car-platform/examples/probe.rs`
+is edited). They do not use `car-harness`: car-platform has its own probe, `src/rust/crates/car-platform/examples/probe.rs`
 (an example, never shipped; built on demand with `cargo build -p car-platform --example probe`, two jobs, or named by
 `CODEX_AR_PLATFORM_PROBE`). Alone: `python -X utf8 tests/rustdiff/platform_diffs.py` (or `-m unittest
 rustdiff.platform_live_diffs`, `rustdiff.platform_registry_diffs`).
@@ -474,7 +474,7 @@ conversations). The final's re-diff: `python -X utf8 tests/rustdiff/rediff_engin
 
 Run 2026-11-25 (`run.py --build --reference v0.6.26-beta.2 -k EngineTraceDiff -v`, 926 s, OK): corpus 81 scenarios, 1,023
 steps equal (63 sends); random walks 60 scenarios, 5,153 steps equal (122 sends). Eight broken rules each failed a trace
-(rust/GROUNDWORK.md, "The engine").
+(docs/rust/GROUNDWORK.md, "The engine").
 
 ### 4. car-control's quiet bridge (S5.1a, `diffs_bridge.py`, `diffs_bridge_commands.py`, `bridgeworld.py`)
 
@@ -531,7 +531,7 @@ python scripts/test_parts.py --compare py.json rs.json
 
 (`PYTHONPATH="src;tests"`, the harness built first.) Run 2026-11-25: 456 test ids, all pass on both, 0 differ. Three
 broken engine rules (the day's cap, the settle, the queue launch retries) each turned two frozen tests red on the Rust
-lane (rust/GROUNDWORK.md, "The scenario proxy").
+lane (docs/rust/GROUNDWORK.md, "The scenario proxy").
 
 ## car-surface (seat S6.0)
 
@@ -553,7 +553,7 @@ The re-diff: `python -X utf8 tests/rustdiff/rediff_surface.py --reference v0.6.2
 
 ## car-watcher (seat S6.1)
 
-`car-harness serve` answers three calls of `rust/crates/car-harness/src/watcher.rs` (and its `watcher/` modules): `watcher.loop`
+`car-harness serve` answers three calls of `src/rust/crates/car-harness/src/watcher.rs` (and its `watcher/` modules): `watcher.loop`
 {home, script} (the watch loop over a scripted world), `watcher.launcher` {here, argv, env, script} (the launcher's logic over a
 scripted world, the plug's answers checked by car-policy's own `Guarded`) and `watcher.batch` {cases} (the smaller pieces, case by
 case). Every world answers from the case: no named object of the product's, no timer, no window, no Codex, no process started; the
@@ -605,7 +605,7 @@ The built advanced core (car-adv-bin's `codex-auto-resume.exe`, which `run.py --
 (`advref.run`, the tag's advanced lane) in one scratch profile, with the same argv and standard input; the exit code and
 standard output must be equal byte for byte. Only lines that pass before a live hand are run (argument refusals, inputs
 the handler drops, `--check`); `RoleTableDiff` holds that the role words never fall through to the command line and that
-the standard words answer as the standard core's (`rust/target/release/codex-auto-resume.exe`). The re-diff:
+the standard words answer as the standard core's (`src/rust/target/release/codex-auto-resume.exe`). The re-diff:
 `python -X utf8 tests/rustdiff/rediff_adv73d.py --reference v0.6.26`.
 
 ## Intended differences (seat audit0, from the first v0.6.27 beta)

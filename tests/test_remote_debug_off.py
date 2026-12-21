@@ -43,9 +43,9 @@ from codex_auto_resume import config, control, startup  # noqa: E402
 OPTION = "disable-remote-debug"
 WRONG = "disable_remote_debug"
 # Every Python file the product runs: the engine, the two scripts that start or set it up, the advanced package.
-PRODUCT_PY = (sorted((ROOT / "src").rglob("*.py")) + [ROOT / "scripts" / "plugin_setup.py",
-              ROOT / "scripts" / "watcher_launcher.py"] + sorted((ROOT / "advanced" / "src").rglob("*.py")))
-WINDOW_CS = sorted((ROOT / "gui").glob("*.cs")) + sorted((ROOT / "advanced" / "gui").glob("*.cs")) + \
+PRODUCT_PY = ([ROOT / "src" / "auto_resume.py"] + sorted((ROOT / "src" / "codex_auto_resume").rglob("*.py")) + [ROOT / "scripts" / "plugin_setup.py",
+              ROOT / "scripts" / "watcher_launcher.py"] + sorted((ROOT / "src" / "advanced" / "src").rglob("*.py")))
+WINDOW_CS = sorted((ROOT / "src" / "gui").glob("*.cs")) + sorted((ROOT / "src" / "advanced" / "gui").glob("*.cs")) + \
     sorted((ROOT / "build" / "setup").glob("*.cs"))
 PRODUCT_PS = (ROOT / "build" / "install" / "install.ps1", ROOT / "scripts" / "bootstrap.ps1")
 # The first element of an argument list that is an interpreter of the product's.
@@ -95,7 +95,7 @@ class StaticTests(unittest.TestCase):
         # The scan reaches the starts it is about, so a renamed variable cannot make it pass by seeing nothing.
         for expected in ("src/codex_auto_resume/control/watcher.py", "scripts/plugin_setup.py",
                          "scripts/watcher_launcher.py", "src/codex_auto_resume/startup.py",
-                         "advanced/src/codex_auto_resume_advanced/codex/wmi_escape.py"):
+                         "src/advanced/src/codex_auto_resume_advanced/codex/wmi_escape.py"):
             self.assertTrue(any(site.startswith(expected + ":") for site in seen), expected)
         self.assertGreaterEqual(len(seen), 11, seen)
 
@@ -125,7 +125,7 @@ class StaticTests(unittest.TestCase):
         self.assertIn("*startup.NO_REMOTE_DEBUG, str(target)", call)
 
     def test_the_window_starts_no_interpreter_since_the_rust_core(self):
-        """v0.6.27 (P6 S6.2a): every start of the window's is the installation's core (gui/CoreExe.cs), and the MCP and
+        """v0.6.27 (P6 S6.2a): every start of the window's is the installation's core (src/gui/CoreExe.cs), and the MCP and
         Stop hook launchers are Rust, so no C# source starts a python.exe to give the option to. Fails with a start of an
         interpreter, or the option the window put first, back in a window source."""
         starts = []
@@ -140,8 +140,8 @@ class StaticTests(unittest.TestCase):
                 self.assertNotIn("NoRemoteDebug", text)
                 self.assertNotIn(OPTION, text)
         self.assertEqual(starts, [])
-        self.assertFalse((ROOT / "gui" / "McpLauncher.cs").exists())
-        self.assertFalse((ROOT / "gui" / "HookLauncher.cs").exists())
+        self.assertFalse((ROOT / "src" / "gui" / "McpLauncher.cs").exists())
+        self.assertFalse((ROOT / "src" / "gui" / "HookLauncher.cs").exists())
 
     def test_every_bundled_python_the_installer_and_the_bootstrap_run_is_given_the_option_first(self):
         seen = 0

@@ -27,10 +27,10 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PACKAGE = "advanced/src/codex_auto_resume_advanced/"
+PACKAGE = "src/advanced/src/codex_auto_resume_advanced/"
 FOLLOWED = tuple(PACKAGE + name for name in (
     "compatdata.py", "arming.py", "autocheck.py", "surfaces.py", "vocabulary.py", "locales/en.json")) + (
-    "advanced/gui/AdvancedPage.cs", "advanced/gui/AdvancedKeepOn.cs", "scripts/bootstrap.ps1")
+    "src/advanced/gui/AdvancedPage.cs", "src/advanced/gui/AdvancedKeepOn.cs", "scripts/bootstrap.ps1")
 BASE = "v0.6.26"
 DIFFS = ("diffs_nub", "ntended", "CompatDataDiff", "diffs_audit0", "ArmingPureDiff", "diffs_advpolicy_arming",
          "diffs_advsurface")
@@ -73,7 +73,7 @@ def main(argv=None) -> int:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
     for name, target in RUST:
-        results[name] = run(["cargo", "test", "--locked", "-p", "car-adv", *target], cwd=ROOT / "advanced" / "rust",
+        results[name] = run(["cargo", "test", "--locked", "-p", "car-adv", *target], cwd=ROOT / "src" / "advanced" / "rust",
                             env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))

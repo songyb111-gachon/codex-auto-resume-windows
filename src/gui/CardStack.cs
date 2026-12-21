@@ -2,7 +2,7 @@
 // window procedure that runs them (v0.6.27, S6.3d).
 //
 // ui/card/stack.py's CardStack and ui/card/win32.py's screen half (screen, look, focus_snapshot, taskbar_corner), ported
-// call for call; one card is NoticeCard (gui/CardWindow.cs), whose windows it makes through ICardHost. It runs on the
+// call for call; one card is NoticeCard (src/gui/CardWindow.cs), whose windows it makes through ICardHost. It runs on the
 // host's UI thread (P6-DESIGN 1.4). The notifier's inbox is the core's: each card arrives as a `notice` event (`Show`), in
 // this shape -
 //

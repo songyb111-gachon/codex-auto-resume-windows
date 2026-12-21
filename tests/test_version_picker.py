@@ -565,7 +565,7 @@ class PolicySinceTests(unittest.TestCase):
 
 def advanced_schema_version(tree, ref=None):
     """The advanced state's SCHEMA_VERSION in `tree`'s checkout, or at tag `ref` of it; None where it has none."""
-    name = "advanced/src/codex_auto_resume_advanced/state/schema.py"
+    name = "src/advanced/src/codex_auto_resume_advanced/state/schema.py"
     if ref is None:
         path = Path(tree) / name
         if not path.is_file():

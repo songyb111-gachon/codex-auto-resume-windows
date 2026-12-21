@@ -117,15 +117,15 @@ class WhoAsksTests(unittest.TestCase):
         """v0.6.27 (P6 S6.2a, D8): the window, its launchers and Repair run the installation's one core, so there is no C#
         reader of the record to ask and no bundled runtime to fall back to. Fails with RuntimeChoice.cs, or a start on the
         bundled interpreter's path, put back."""
-        self.assertFalse((ROOT / "gui" / "RuntimeChoice.cs").exists())
-        for path in sorted((ROOT / "gui").glob("*.cs")):
+        self.assertFalse((ROOT / "src" / "gui" / "RuntimeChoice.cs").exists())
+        for path in sorted((ROOT / "src" / "gui").glob("*.cs")):
             text = path.read_text(encoding="utf-8")
             with self.subTest(path.name):
                 self.assertNotIn("RuntimeChoice", text)
                 self.assertNotIn('"runtime", "python.exe"', text)
                 self.assertNotIn('"runtime"), "python.exe"', text)
         self.assertNotIn("RuntimeChoice", self.read("build/make_gui.ps1"))
-        self.assertNotIn("UseBundled", self.read("gui/Dashboard.cs"))
+        self.assertNotIn("UseBundled", self.read("src/gui/Dashboard.cs"))
 
     def test_the_installer_knows_the_folder(self):
         """The watcher under a chosen Python is stopped for an update, uninstall removes the folder, the standard edition drops it."""
@@ -360,7 +360,7 @@ class LauncherTests(unittest.TestCase):
 class StandardEditionTests(unittest.TestCase):
     def test_the_standard_tree_holds_none_of_the_feature(self):
         """Only the record's reader is core's: the fetch, the verification, the card and the words are the advanced edition's."""
-        for pattern in ("src/**/*.py", "scripts/*.py", "gui/*.cs"):
+        for pattern in ("src/**/*.py", "scripts/*.py", "src/gui/*.cs"):
             for path in ROOT.glob(pattern):
                 text = path.read_text(encoding="utf-8", errors="replace")
                 with self.subTest(str(path.relative_to(ROOT))):

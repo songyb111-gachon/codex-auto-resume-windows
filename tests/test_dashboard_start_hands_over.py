@@ -149,7 +149,7 @@ class StartSourceTests(unittest.TestCase):
         self.assertIn("SettingsForm.HandOverTo(Application.ExecutablePath, SettingsForm.HandOverPage(argv))", main)
 
     def test_it_asks_only_windows_forms_windows_of_other_processes_under_the_one_mark(self):
-        # v0.6.27-beta.4: the asking lives in gui/HostApp.cs (HandOver), which the setup program compiles too, and the
+        # v0.6.27-beta.4: the asking lives in src/gui/HostApp.cs (HandOver), which the setup program compiles too, and the
         # window's HandOverTo hands it there.
         self.assertIn("return HandOver.To(exe, page);", guiscan.member_body("SettingsForm", "HandOverTo"))
         body = guiscan.member_body("HandOver", "To")
@@ -159,7 +159,7 @@ class StartSourceTests(unittest.TestCase):
         ask = guiscan.member_body("HandOver", "AskToComeForward")
         self.assertIn("copy.Data = new IntPtr(OpenRequestMark);", ask)
         self.assertIn("answer.ToInt64() == OpenRequestTaken", ask)
-        self.assertIn('FormsClass = "%s"' % handover.FORMS_CLASS, guiscan.type_body("HandOver", "gui/HostApp.cs"))
+        self.assertIn('FormsClass = "%s"' % handover.FORMS_CLASS, guiscan.type_body("HandOver", "src/gui/HostApp.cs"))
 
 
 if __name__ == "__main__":

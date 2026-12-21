@@ -8,7 +8,7 @@ held less than a period keeps its slot (test_advanced_go_on_window).
 
 Held against core's own engine, store and simulated Codex home (takingcase.py), as test_advanced_prompt_queue is.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_go_on_series
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_go_on_series
 """
 from __future__ import annotations
 

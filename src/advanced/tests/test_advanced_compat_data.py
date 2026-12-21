@@ -7,7 +7,7 @@ the one seam (Arming's default `measured`, compatdata.table_for) moves a stateme
 
 Run from the repository root:
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -244,7 +244,7 @@ class PublishedFileTests(unittest.TestCase):
     def test_it_is_not_the_standard_data(self):
         standard = ac.ROOT / "src" / "codex_auto_resume" / "data" / "codex_compat.json"
         self.assertNotEqual(json.loads(standard.read_text(encoding="utf-8"))["format"], compatdata.FORMAT)
-        self.assertFalse(compatdata.REPOSITORY_PATH.startswith(("src/", "advanced/src/")),
+        self.assertFalse(compatdata.REPOSITORY_PATH.startswith(("src/", "src/advanced/src/")),
                          "outside both packages: no archive carries it, and its address names no package")
         self.assertIsNone(compatdata.in_force(None))
 

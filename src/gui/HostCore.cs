@@ -2,7 +2,7 @@
 //
 // CodexAutoResume.exe is the C# watcher host and car_core.dll the Rust core it loads, in one process. Between the two
 // there are exactly six exports, and this file is the host's whole view of them: each DllImport below matches
-// car-host's abi module (export_core!, rust/crates/car-host/src) name for name and type for type, and no other
+// car-host's abi module (export_core!, src/rust/crates/car-host/src) name for name and type for type, and no other
 // file of ours imports car_core.dll (tests/test_host_contract.py holds both).
 //
 //   Rust (extern "C")                                              C#

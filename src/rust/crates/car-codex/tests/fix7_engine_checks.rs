@@ -12,7 +12,7 @@
 //! Its own harness (`harness = false`), as review7_send_receipt is: run with no arguments it is the test; started as
 //! `codex.exe` (a copy in a scratch bin folder) it answers `--version`, `queue --help` and `app-server --stdio`'s initialize, starting one copy of itself
 //! (`--fix7-linger N`, CREATE_NO_WINDOW) that sleeps N seconds holding the pipe, where the scratch folder's name says
-//! so. Run: `cargo test --locked -p car-codex --test fix7_engine_checks` (in rust/; about 45 s).
+//! so. Run: `cargo test --locked -p car-codex --test fix7_engine_checks` (in src/rust/; about 45 s).
 
 use std::os::windows::process::CommandExt;
 use std::sync::Arc;

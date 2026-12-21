@@ -5,9 +5,9 @@
 
 `build/vocab_export.py --ref TAG` reads every closed vocabulary out of a tag (D17: v0.6.26, `reference.STAND_IN`). The modules whose Python is ported by S1.1 land in three crates:
 
-    car-machine  domain.*, compat.model        rust/crates/car-machine/src/vocab_gen.rs
-    car-config   config, logbook               rust/crates/car-config/src/vocab_gen.rs
-    car-words    l10n                          rust/crates/car-words/src/vocab_gen.rs
+    car-machine  domain.*, compat.model        src/rust/crates/car-machine/src/vocab_gen.rs
+    car-config   config, logbook               src/rust/crates/car-config/src/vocab_gen.rs
+    car-words    l10n                          src/rust/crates/car-words/src/vocab_gen.rs
 
 Each generated file holds, per Python module, the enums (members in definition order, a typed Rust enum with
 `as_str`, `parse` and `ALL`) and the constants (a `&str`, a `&[&str]` or a `Const::Node` tree) and a
@@ -28,7 +28,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-RUST = ROOT / "rust" / "crates"
+RUST = ROOT / "src" / "rust" / "crates"
 
 MACHINE = ("domain.compat_vocabulary", "domain.ids", "domain.power_vocabulary", "domain.public",
            "domain.reason_vocabulary", "domain.skips", "domain.states", "domain.usage", "domain.vocabulary",
@@ -137,7 +137,7 @@ def generate(vocab: dict) -> dict:
 
 
 def vocabulary(ref: str) -> dict:
-    scratch = ROOT / "rust" / "target" / ("vocab-%s.json" % ref.replace("/", "_"))
+    scratch = ROOT / "src" / "rust" / "target" / ("vocab-%s.json" % ref.replace("/", "_"))
     scratch.parent.mkdir(parents=True, exist_ok=True)
     sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests")]
     from rustdiff import reference  # the reference's Python (`--reference-python`), not sys.executable

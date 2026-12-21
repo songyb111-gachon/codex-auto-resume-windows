@@ -1,7 +1,7 @@
-"""Where every module of advanced/src goes when the core is Rust, and what may call what once it does.
+"""Where every module of src/advanced/src goes when the core is Rust, and what may call what once it does.
 
 `tests/test_stack.py` places every module of `src/` on one item and holds the crate graph the imports make.
-This is that test for `advanced/src`, which it does not read (it places `srcscan.modules()`, and that is `src/`
+This is that test for `src/advanced/src`, which it does not read (it places `srcscan.modules()`, and that is `src/`
 only). The v0.6.27 port gives the advanced edition one crate in the alpha, `car-adv` (D19), because the nine groups
 its modules fall into make one cycle through seven of them: `arming.py` reads `engine.usage`, `state/schema.py`
 reads `registry`, `engine/push.py` reads `report.records`, `courier/api.py` reads `control.remote`, `ledger.py` reads
@@ -33,8 +33,8 @@ from pathlib import Path
 import subprocess
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "advanced" / "src"
+ROOT = Path(__file__).resolve().parents[3]
+SRC = ROOT / "src" / "advanced" / "src"
 PACKAGE = "codex_auto_resume_advanced"
 
 
@@ -172,7 +172,7 @@ EDGES = {
 def modules() -> dict:
     """Dotted module name -> its file, for every tracked `.py` file under advanced/src. Loud: no git, or a
     listing with no package in it, raises rather than returning nothing, because a scan over nothing passes."""
-    listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", "advanced/src"],
+    listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", "src/advanced/src"],
                              capture_output=True, timeout=120)
     if listing.returncode != 0:
         raise RuntimeError("git ls-files failed: %s" % listing.stderr.decode("utf-8", "replace").strip())
@@ -217,7 +217,7 @@ def _ancestors(name: str, importer: str) -> list:
 
 @lru_cache(maxsize=None)
 def imports(module: str) -> tuple:
-    """The modules of advanced/src that a module imports, named or loaded with what it names; itself excluded."""
+    """The modules of src/advanced/src that a module imports, named or loaded with what it names; itself excluded."""
     path = modules()[module]
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     found = []

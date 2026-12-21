@@ -17,6 +17,11 @@ import io
 import subprocess
 import sys
 import tarfile
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_ROOT / "scripts"))
+from move_sources import revision_path
 
 PACKAGE = "codex_auto_resume_advanced"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -60,7 +65,7 @@ def seat(module: str) -> str:
 
 
 def files(tag: str) -> dict:
-    archive = subprocess.run(["git", "archive", "--format=tar", tag, "advanced/tests"], capture_output=True,
+    archive = subprocess.run(["git", "archive", "--format=tar", tag, revision_path(_ROOT, tag, "advanced/tests")], capture_output=True,
                              creationflags=NO_WINDOW, check=True)
     found = {}
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
@@ -99,13 +104,14 @@ def real(module: str, known: set) -> str:
 
 
 def ledger(tag: str) -> list:
-    source = subprocess.run(["git", "ls-tree", "-r", "--name-only", tag, "advanced/src/" + PACKAGE],
+    prefix = revision_path(_ROOT, tag, "advanced/src/" + PACKAGE)
+    source = subprocess.run(["git", "ls-tree", "-r", "--name-only", tag, prefix],
                             capture_output=True, creationflags=NO_WINDOW, check=True, text=True,
                             encoding="utf-8").stdout.split()
     known = {""}
     for path in source:
         if path.endswith(".py"):
-            dotted = path[len("advanced/src/" + PACKAGE) + 1:-3].replace("/", ".")
+            dotted = path[len(prefix) + 1:-3].replace("/", ".")
             known.add(dotted[:-9] if dotted.endswith(".__init__") else dotted)
     tests = files(tag)
     rows = []

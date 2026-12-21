@@ -3,7 +3,7 @@ folder a person syncs, and the other PCs' files read from it, checked.
 
 Every home and every folder is a temporary one, and every synced file is one made here. No network is reached anywhere.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest advanced/tests/test_advanced_fleet.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest src/advanced/tests/test_advanced_fleet.py
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from codex_auto_resume_advanced.engine import fleet  # noqa: E402
 from codex_auto_resume_advanced.registry import FLEET_VIEW  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import BridgeCommand, OptionKey, Refusal, WordingKey  # noqa: E402
 
-PACKAGE = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced"
+PACKAGE = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
 LOCALES = sorted(path.stem for path in (PACKAGE / "locales").glob("*.json"))
 THREAD = "11111111-1111-7111-8111-111111111111"
 SECRET_ROW = {"interruption_id": "22222222-2222-7222-8222-222222222222", "thread_id": THREAD, "state": "waiting_reset",

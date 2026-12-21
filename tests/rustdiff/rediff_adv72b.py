@@ -20,7 +20,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ADVANCED = "advanced/src/codex_auto_resume_advanced/"
+ADVANCED = "src/advanced/src/codex_auto_resume_advanced/"
 PORTED = ([ADVANCED + "codex/%s.py" % name for name in ("authfile", "account", "swap", "restart")]
           + [ADVANCED + "win/appclose.py", ADVANCED + "engine/account.py", ADVANCED + "engine/autoswitch.py",
              ADVANCED + "profiles.py", "src/codex_auto_resume/codex/pairing.py", "src/codex_auto_resume/codex/usage.py",

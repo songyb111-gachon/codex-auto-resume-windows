@@ -1,6 +1,6 @@
 """The window's squircle, asked from Python: the window's sources compiled with one console probe beside them.
 
-tests/test_squircle_parity.py and tests/test_squircle_shadows.py hold the C# half of the corner (gui/SoftShape.cs,
+tests/test_squircle_parity.py and tests/test_squircle_shadows.py hold the C# half of the corner (src/gui/SoftShape.cs,
 Soft.Rounded, Elevation's coverage and stamps) to brand/shape.py's. The probe shows no window: it builds paths and
 bitmaps in memory, adopts a design and a theme in the window's Palette, and prints what it found as JSON. It is a
 console program, started without a console window of its own. One compile per test process, kept here.

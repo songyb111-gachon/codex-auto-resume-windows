@@ -2,7 +2,7 @@
 and how, and the proof that the watcher really loaded it.
 
 The advanced watcher is another program than the standard one: its core is the advanced workspace's `car_core.dll`
-(advanced/rust car-adv-host) beside the same C# host, it keeps a second database open (config/advanced/advanced.sqlite) and
+(src/advanced/rust car-adv-host) beside the same C# host, it keeps a second database open (config/advanced/advanced.sqlite) and
 its capabilities hold state of their own. So:
 
 * the layout is the archive's. Rust: `app\\bin` holds the host, the advanced core, the advanced console core (the bridge's
@@ -47,7 +47,7 @@ ROOT = HERE.parents[1]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 EDITION = "advanced"
 PACKAGE = "codex_auto_resume_advanced"
-CORE_DIR = ROOT / "advanced" / "rust" / "target" / "release"
+CORE_DIR = ROOT / "src" / "advanced" / "rust" / "target" / "release"
 # How long the watcher has, from its start, to show that the advanced edition is loaded and at work.
 PROOF_SECONDS = 180.0
 
@@ -139,7 +139,7 @@ def reference_tree(tag: str, folder: Path) -> Path:
     """`tag`'s advanced edition as its archive lays it out, taken out of git into `folder`: `app\\src` with core and the
     advanced package beside it, the manifest in `app\\.codex-plugin`. Answers that `src`."""
     archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag, "src/codex_auto_resume",
-                              "advanced/src/" + PACKAGE, ".codex-plugin/plugin.json"], capture_output=True,
+                              "src/advanced/src/" + PACKAGE, ".codex-plugin/plugin.json"], capture_output=True,
                              creationflags=NO_WINDOW)
     if archive.returncode != 0:
         raise SystemExit("%s's advanced edition is not in this checkout: %s" % (

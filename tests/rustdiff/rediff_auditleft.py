@@ -20,11 +20,11 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-FOLLOWED = ("scripts/bootstrap.ps1", "scripts/plugin_setup.py", "gui/SettingsPower.cs", "src/codex_auto_resume/locales",
+FOLLOWED = ("scripts/bootstrap.ps1", "scripts/plugin_setup.py", "src/gui/SettingsPower.cs", "src/codex_auto_resume/locales",
             "src/codex_auto_resume/control/poweraction.py",
-            "advanced/src/codex_auto_resume_advanced/compatdata.py",
-            "advanced/src/codex_auto_resume_advanced/arming.py",
-            "advanced/src/codex_auto_resume_advanced/locales")
+            "src/advanced/src/codex_auto_resume_advanced/compatdata.py",
+            "src/advanced/src/codex_auto_resume_advanced/arming.py",
+            "src/advanced/src/codex_auto_resume_advanced/locales")
 BASE = "v0.6.26"
 DIFFS = ("O4WordsDiff", "SetupDiff", "diffs_bridge", "diffs_audit0", "Intended")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -61,7 +61,7 @@ def main(argv=None) -> int:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
     for name, command, workspace in (("words beta", ["-p", "car-words", "--lib", "beta"], "rust"),
-                                     ("adv o1", ["-p", "car-adv", "--lib", "o1_"], "advanced/rust")):
+                                     ("adv o1", ["-p", "car-adv", "--lib", "o1_"], "src/advanced/rust")):
         results[name] = run(["cargo", "test", "--locked", *command], cwd=ROOT / workspace, env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))

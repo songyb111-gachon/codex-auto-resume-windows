@@ -129,7 +129,7 @@ fn a_sentence_that_is_not_the_watchers_is_not_placed() {
 #[test]
 fn the_registry_cannot_lift_the_route_above_compatible() {
     let bundled = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../src/codex_auto_resume/data/codex_compat.json");
+        .join("../../../codex_auto_resume/data/codex_compat.json");
     let bundled = bundled.to_string_lossy().into_owned();
     let nowhere = std::env::temp_dir().join("car-nusurf-no-cache.json");
     let cache = nowhere.to_string_lossy().into_owned();

@@ -2,7 +2,7 @@
 capabilities store, journal or answer with, added in one block before any of them is built - and the stage's bridge
 commands, which the bridge passes over until the capability that answers one is built.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

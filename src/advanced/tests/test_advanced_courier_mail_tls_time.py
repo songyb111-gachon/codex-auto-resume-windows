@@ -10,7 +10,7 @@ The mail server is one on this PC's loopback that answers each command at once b
 one does to the socket (detaches it into a new object) without TLS, as no certificate is made here. Nothing reaches the
 network.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_courier_mail_tls_time
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_courier_mail_tls_time
 """
 from __future__ import annotations
 

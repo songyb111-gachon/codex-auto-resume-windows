@@ -31,8 +31,10 @@ from .vocabulary import AutoResult, CheckGrade, Measurement, NoteCode, ObservedW
 # keeps the two spellings identical, so neither can move without the other.
 MEASUREMENT_FORMAT = "codex-auto-resume-measurement/1"
 # Where the records go, from the source tree: <repo>/docs/evidence/live/. This module sits at
-# advanced/src/codex_auto_resume_advanced/evidence.py, four parents below the repository root.
-DEFAULT_DIRECTORY = Path(__file__).resolve().parents[3] / "docs" / "evidence" / "live"
+# src/advanced/src/codex_auto_resume_advanced/evidence.py, five parents below the repository root.
+_source = Path(__file__).resolve()
+_depth = 4 if _source.parents[2].name == "advanced" and _source.parents[3].name == "src" else 3
+DEFAULT_DIRECTORY = _source.parents[_depth] / "docs" / "evidence" / "live"
 
 # An id is recorded only as the alias the diagnostics export writes: a prefix and eight hex.
 ALIAS_RE = re.compile(r"^(?:thread|record|chain)-[0-9a-f]{8}$")

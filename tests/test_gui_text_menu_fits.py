@@ -1,7 +1,7 @@
 r"""v0.6.24 final: a text box's own right-click menu opens where it fits - above the pointer near the window's foot.
 
 The final's live acceptance (J12): the Custom message box in Settings > Continuation message sits near the Dashboard's
-bottom edge, and its menu (EditMenu, gui/SoftEdit.cs) opened below the pointer and ran past the window onto the desktop.
+bottom edge, and its menu (EditMenu, src/gui/SoftEdit.cs) opened below the pointer and ran past the window onto the desktop.
 EditMenu.Place now opens it below the point where its card fits between the point and the bottom of the window's client
 area, and above it where it does not (EditMenu.Upward); the card is kept inside the screen's working area as every soft
 menu's is (SoftMenuLayer.Place, Within), and the layer puts the card's corner at the point the menu was opened at
@@ -138,7 +138,7 @@ class TextMenuFitsTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "TextMenu.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.TextMenuProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.TextMenuProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)
@@ -203,7 +203,7 @@ class TextMenuFitsSourceTests(unittest.TestCase):
         self.assertIn("ToolStripDropDownDirection direction = Place(box, menu, screen, out card);", body)
         self.assertIn("menu.Layer.Anchor = screen;", body)
         self.assertIn("menu.Show(box, box.PointToClient(screen), direction);", body)
-        self.assertIn("Point at = Anchor ?? Cursor.Position;", guiscan.read("gui/SoftMenu.cs"))
+        self.assertIn("Point at = Anchor ?? Cursor.Position;", guiscan.read("src/gui/SoftMenu.cs"))
 
 
 if __name__ == "__main__":

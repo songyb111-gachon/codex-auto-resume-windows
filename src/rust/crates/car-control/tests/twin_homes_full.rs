@@ -1,5 +1,5 @@
 //! Rust twin of tests/test_home_suggestions.py ControlTests `test_three_added_it_says_so_and_a_fourth_is_refused`
-//! (rust/LEDGER-DIFFS-REVIEW.md C14), which the core proxy cannot carry: it patches `homefind.looks`,
+//! (docs/rust/LEDGER-DIFFS-REVIEW.md C14), which the core proxy cannot carry: it patches `homefind.looks`,
 //! `homefind.app_homes` and `userenv.codex_home`, Python functions car-control's home discovery never meets. Here the
 //! same three answers come from the scratch host's seams (`installed`, `app_homes`, `account_codex_home`), and
 //! car-control's own Control is asked: the account's folder is offered, three homes added say the list is full while

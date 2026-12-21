@@ -17,7 +17,7 @@
 //!
 //! This file is its own harness (`harness = false`): run with no arguments it is the test; started as `codex.exe` (a
 //! copy in a scratch bin folder) it answers `--version`, `queue --help` and a send.
-//! Run: `cargo test --locked -p car-watcher --test f2_backend_outside_guard` (in rust/; about 2 s, 25 s on failure).
+//! Run: `cargo test --locked -p car-watcher --test f2_backend_outside_guard` (in src/rust/; about 2 s, 25 s on failure).
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;

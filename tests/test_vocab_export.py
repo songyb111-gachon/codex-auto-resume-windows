@@ -5,7 +5,7 @@ the ways a generator cannot check: it is read from a tag and never from a workin
 whenever the vocabularies are the same, it leaves out what is not a word (a number, a version, a sentence),
 and the standard file carries no name of the advanced edition.
 
-Most of it is held on a small repository of its own made here (src/ and advanced/src/ with a few
+Most of it is held on a small repository of its own made here (src/ and src/advanced/src/ with a few
 vocabularies, a tag, a commit after it and a file edited and not committed), because what matters is what
 is read - the tag and not the working tree - and that nothing is written in the repository the tool is run on.
 One run is on this repository's own HEAD: it parses, it holds the words every other test holds the code to,
@@ -122,8 +122,8 @@ def build_repo(repo: Path, advanced: bool = True) -> None:
     _write(base / "broken.py", BROKEN)
     _write(base / "win" / "__init__.py", WINDOW)
     if advanced:
-        _write(repo / "advanced" / "src" / ADVANCED / "__init__.py", '"""The edition."""\n')
-        _write(repo / "advanced" / "src" / ADVANCED / "vocabulary.py", ADVANCED_VOCABULARY)
+        _write(repo / "src" / "advanced" / "src" / ADVANCED / "__init__.py", '"""The edition."""\n')
+        _write(repo / "src" / "advanced" / "src" / ADVANCED / "vocabulary.py", ADVANCED_VOCABULARY)
     _git(repo, "add", "--all")
     _git(repo, "commit", "--quiet", "-m", "One")
     _git(repo, "tag", "v1")

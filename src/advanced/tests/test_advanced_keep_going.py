@@ -5,7 +5,7 @@ goal, a failed or interrupted turn and the count used; picked in the Dashboard's
 Held against the shipped definition and statement and against core's own engine, store and simulated Codex home
 (takingcase.py), the capability reading that home's history and a goals database of the test's own.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

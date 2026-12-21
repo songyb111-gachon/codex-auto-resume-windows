@@ -181,7 +181,7 @@ class StateTests(unittest.TestCase):
         """Every GLOW key is generated into the window's status light (Brand.cs), which draws none of these. Since
         v0.6.5 the window's taskbar button wears this icon's motion, and reads them from Brand.Mark alone."""
         self.assertFalse(set(MOTION) & set(brand.GLOW))
-        source = (ROOT / "gui" / "Brand.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "gui" / "Brand.cs").read_text(encoding="utf-8")
         light, _, mark = source.partition("        internal static class Mark\n")
         self.assertTrue(mark, "Brand.cs declares no Brand.Mark")
         for name in ("TurnEvery", "TurnMs", "Breaths", "BreatheFrame", "TurnFrame", "IconMotion"):

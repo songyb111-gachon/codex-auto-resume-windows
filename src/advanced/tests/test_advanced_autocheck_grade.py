@@ -4,7 +4,7 @@
 Every rule against the shipped registry's own rows where one shows it, and a test capability where the shipped table has no
 such case. A record is written the way the watcher writes it; nothing here starts a process.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_autocheck_grade.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_autocheck_grade.py
 """
 from __future__ import annotations
 

@@ -3,8 +3,8 @@
 Twins of tests/test_popup_access.py:
 
 * AccessibleItemsTests: the originals' bodies through `super()`, with the screen reader's rules the host's - `accessible_items`,
-  `access.pick`, `access.changes`, `access.switch_name` and the keyboard's `focus_order` answered by gui/SurfaceAccess.cs and
-  gui/PopupPlace.cs (HostProbe.cs `popup_access`), over the same view and plan the test made.
+  `access.pick`, `access.changes`, `access.switch_name` and the keyboard's `focus_order` answered by src/gui/SurfaceAccess.cs and
+  src/gui/PopupPlace.cs (HostProbe.cs `popup_access`), over the same view and plan the test made.
 * TextSizeTests' two UI tests: the card's fit is CardPlan.Fitting (`card_fitting`); "the one place a test replaces" is the
   host popup's AskTextScale, which a new PopupWindow points at SurfaceTheme.TextScale and ReadLook takes whatever it answers.
 * ScreenReaderTests: the host's PopupWindow given the core's popup (the reference's model over the same rows), its window a

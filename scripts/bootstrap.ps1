@@ -218,7 +218,7 @@ Set-StrictMode -Version 2.0
 # compat/evaluator.py read this script's output as UTF-8. A process with no console to set is no failure.
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
 
-# The Dashboard that started this run can start a release's setup program itself (v0.6.28-beta.2, gui/SetupStart.cs), and
+# The Dashboard that started this run can start a release's setup program itself (v0.6.28-beta.2, src/gui/SetupStart.cs), and
 # says in which folder this run is to unpack then: the 32 digits its name ends with. Read here, before the outside gate, and
 # taken out of the environment at once: a run outside another app's view has another parent and no input of that window's,
 # and nothing this run starts may take the word for its own. Believed only beside the window's own process id and with an input
@@ -247,7 +247,7 @@ $CompatibilityMaxBytes = 262144
 $AdvancedCompatibilityUrl = 'https://raw.githubusercontent.com/songyb111-gachon/codex-auto-resume-windows/main/advanced/compat/codex_compat_advanced.json'
 
 # The refresh that rides on an update check shares that check's time. The settings window
-# waits 120 s for -CheckOnly (gui/DashboardMaintenance.cs, CheckMilliseconds) and calls anything slower
+# waits 120 s for -CheckOnly (src/gui/DashboardMaintenance.cs, CheckMilliseconds) and calls anything slower
 # "running", and the update answer is printed after the refresh - so the refresh must be
 # over, or never started, well inside that, whatever the network does. The HEAD to
 # github.com alone can take its 60 s plus a name lookup, which -TimeoutSec does not count.
@@ -1882,7 +1882,7 @@ function Update-CompatibilityData {
     # v0.6.27 (seat compatfix): a Rust installation (build/rust_release.py's layout) has no controlcli.py, and its
     # runtime\python.exe is car-legacy's stand-in, which takes only the published command lines. Its validator is the
     # core's own compat-import - the same command, arguments and answer - which the settings window reaches the same
-    # way (gui/CoreExe.cs). An installation with the core is asked through it (the mark Stop-WatcherBeforeOlder knows a
+    # way (src/gui/CoreExe.cs). An installation with the core is asked through it (the mark Stop-WatcherBeforeOlder knows a
     # Rust installation by), and one without it (v0.6.26 and older, before the migration) through its Python as before.
     $rust = Test-Path -LiteralPath $Core -PathType Leaf
     if (-not $rust -and (-not (Test-Path -LiteralPath $Python) -or
@@ -2710,7 +2710,7 @@ function Restore-AfterFailedPick {
 
 # ---------------------------------------------------------------------------- run
 
-# The setup window's progress lines (CODEX_AUTO_RESUME_PROGRESS_LINES=1, gui/InstallerFlow.cs InstallerProgress): this
+# The setup window's progress lines (CODEX_AUTO_RESUME_PROGRESS_LINES=1, src/gui/InstallerFlow.cs InstallerProgress): this
 # script counts one thing itself, the archive's bytes as they arrive (Get-Remote -Count, Save-StreamedDownload:
 # `progress: download <bytes>/<total>`, where the response says its length), and passes the request on to the installer
 # it runs and to nothing else it starts (the installed setup, a watcher started again). The download used to be one

@@ -1,7 +1,7 @@
 """The icon's right-click menu, drawn in the product's design (v0.6.20).
 
 Until v0.6.20 the menu was Windows' own (TrackPopupMenu). The maintainer asked for it in the product's design
-(2026-11-01), as the window's menus are (gui/SoftMenu.cs), with everything Windows' menu gave a person. These tests
+(2026-11-01), as the window's menus are (src/gui/SoftMenu.cs), with everything Windows' menu gave a person. These tests
 hold it to that, in four parts:
 
 * parity - both ways of showing the menu are built from one list (ui/tray/menu.py menu_items), so the drawn one has

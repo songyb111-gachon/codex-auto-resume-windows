@@ -25,13 +25,14 @@ DONE_SEATS = {"S7.1", "S7.2a", "S7.2c", "S7.3c", "S7.2e1"}
 
 
 def rows(tag: str) -> list:
-    source = base.subprocess.run(["git", "ls-tree", "-r", "--name-only", tag, "advanced/src/" + base.PACKAGE],
+    prefix = base.revision_path(base._ROOT, tag, "advanced/src/" + base.PACKAGE)
+    source = base.subprocess.run(["git", "ls-tree", "-r", "--name-only", tag, prefix],
                                  capture_output=True, creationflags=base.NO_WINDOW, check=True,
                                  text=True).stdout.split()
     known = {""}
     for path in source:
         if path.endswith(".py"):
-            dotted = path[len("advanced/src/" + base.PACKAGE) + 1:-3].replace("/", ".")
+            dotted = path[len(prefix) + 1:-3].replace("/", ".")
             known.add(dotted[:-9] if dotted.endswith(".__init__") else dotted)
     tests = base.files(tag)
     found = []

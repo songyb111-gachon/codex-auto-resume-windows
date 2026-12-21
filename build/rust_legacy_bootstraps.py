@@ -9,7 +9,7 @@
       the archive by that exact name - and, unpacked, finds that program inside the folder with no link on the way, a
       PE image of the Windows GUI subsystem (Resolve-SetupProgram). It would then start it.
   (c) The compatibility entry run: every runtime\\python.exe line a bootstrap starts against the INSTALLED home (its
-      repair branch, Invoke-InstalledSetup and what calls it: rust/tools/legacy_lines.py's bootstrap_lines of that
+      repair branch, Invoke-InstalledSetup and what calls it: src/rust/tools/legacy_lines.py's bootstrap_lines of that
       tag) is run for real, by the tag's own Invoke-InstalledSetup where it has one (lifted from git, as (b) lifts its
       functions; without -Outside) or by the call operator over the same argument array where it has none, against a
       scratch installation made of the archive's runtime\\python.exe (car-legacy) and app\\bin\\codex-auto-resume.exe (the
@@ -24,7 +24,7 @@ own function definitions run, from git, in Windows PowerShell 5.1 as the setting
 and against nothing but the archives and a temporary folder: no installation, no registry, nothing started.
 
     python build/rust_legacy_bootstraps.py --dist build/dist/rust --version 0.6.27-alpha --ref v0.6.26
-    python build/rust_legacy_bootstraps.py --entry-from rust/target/release      # (c) alone, from a cargo build
+    python build/rust_legacy_bootstraps.py --entry-from src/rust/target/release      # (c) alone, from a cargo build
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ if _HERE not in sys.path:
 import legacy_bootstraps as legacy  # noqa: E402
 import rust_release  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "rust" / "tools"))
+sys.path.insert(0, str(ROOT / "src" / "rust" / "tools"))
 import legacy_lines  # noqa: E402
 
 # What the stub core ends every command with (car-bin's NOT_PORTED): a line car-legacy handed on.
@@ -295,9 +295,9 @@ def entry_from_archive(standard: Path, work: Path) -> tuple[Path, Path]:
     with zipfile.ZipFile(standard) as archive:
         target = work / "python.exe"
         target.write_bytes(archive.read("payload/runtime/python.exe"))
-    core = ROOT / "rust" / "target" / "release" / PROOF_CORE
+    core = ROOT / "src" / "rust" / "target" / "release" / PROOF_CORE
     if not core.is_file():
-        raise SystemExit("%s is not built (cargo build --release in rust/): the entry run never reaches the real core"
+        raise SystemExit("%s is not built (cargo build --release in src/rust/): the entry run never reaches the real core"
                          % core)
     return target, core
 

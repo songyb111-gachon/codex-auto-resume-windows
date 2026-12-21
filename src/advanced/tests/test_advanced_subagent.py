@@ -5,7 +5,7 @@ normally (5b) - and nothing is ever sent to a subagent.
 Held against the shipped definition and statement and against core's own engine, store and simulated Codex home
 (takingcase.py), whose state database is given the spawn edges Codex keeps.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

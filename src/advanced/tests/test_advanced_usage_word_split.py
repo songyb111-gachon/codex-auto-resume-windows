@@ -8,7 +8,7 @@ Here, in every language the advanced catalogs carry:
 - used: the limits a person sets (Warn at, Wrap up at, Pause at, Ask to stop at, "85%"), the statements that explain
   them (85%, 90% and 97% by default) and the analytics' change over the last hour ("8% used in the last hour").
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests -p test_advanced_usage_word_split.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests -p test_advanced_usage_word_split.py
 """
 from __future__ import annotations
 

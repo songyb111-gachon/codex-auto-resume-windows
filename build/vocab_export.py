@@ -22,7 +22,7 @@ v0.6.26 tag, and only it).
   settings' keys in the order the schema has them with each one's type, and the interruption categories
   with what the product says of each.
 * The advanced edition is kept apart: its vocabularies go to a second file, `<out stem>-advanced.json`,
-  written only with `--advanced`, by a child that is the only one to put `advanced/src` on its path. The
+  written only with `--advanced`, by a child that is the only one to put `src/advanced/src` on its path. The
   standard child never imports the package, and a core constant that spells the advanced edition's package,
   skill or sentinel (`edition.ADVANCED_PACKAGE`) is moved out of the standard file into the advanced one
   (`core_edition`): a Rust standard build generated from this file must not hold what the edition audit
@@ -337,12 +337,12 @@ def export(repo: Path, ref: str, advanced: bool) -> tuple[str, dict, dict | None
     commit = resolve(repo, ref)
     scratch = Path(tempfile.mkdtemp(prefix="car-vocab-"))
     try:
-        trees = ("src", "advanced/src") if advanced else ("src",)
+        trees = ("src", "src/advanced/src") if advanced else ("src",)
         try:
             extract(repo, commit, trees, scratch / "tree")
         except SystemExit as stop:
             if advanced and "advanced" in str(stop):
-                raise SystemExit("%s has no advanced/src to read" % ref)
+                raise SystemExit("%s has no src/advanced/src to read" % ref)
             raise
         standard = run_child("standard", scratch)
         kept, taken = withhold(standard["core"]["modules"])

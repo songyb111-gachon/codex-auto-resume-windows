@@ -1,4 +1,4 @@
-r"""v0.6.24 (stage 1, surface E): the window's own outer corner on a live window, off every screen (gui/SoftWindowShape.cs).
+r"""v0.6.24 (stage 1, surface E): the window's own outer corner on a live window, off every screen (src/gui/SoftWindowShape.cs).
 
 A window of the window's own code - its caption (ChromeHost) installed as the Dashboard's is - shown 30000 px off the
 desktop, never activated, nothing captured:
@@ -272,7 +272,7 @@ class CornerSyncTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "CornerSync.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.CornerSyncProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.CornerSyncProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

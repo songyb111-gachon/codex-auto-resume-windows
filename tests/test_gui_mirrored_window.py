@@ -2,7 +2,7 @@
 
 Arabic, Hebrew and Persian read from the right, so a window in any of them is mirrored: what stands at the left in every
 other language stands at the right - a table's columns, a row's buttons, a card's light and its words, a switch's knob, the
-scroll bar - and its words read right to left (gui/SoftMirror.cs). Measured in v0.6.11
+scroll bar - and its words read right to left (src/gui/SoftMirror.cs). Measured in v0.6.11
 (plans/v0611-sources/s2c_rtl_gaps.md): Windows' own mirroring (Form.RightToLeftLayout, WS_EX_LAYOUTRTL) reaches only a
 form's direct children and draws GDI+ text reversed in a double-buffered control, so the window sets RightToLeft on each
 form - which mirrors every table, flowing row and anchor in them - and each of its own layout engines and painters asks
@@ -44,10 +44,10 @@ RIGHT_TO_LEFT = sorted(l10n.RIGHT_TO_LEFT)
 
 class MirrorSourceTests(unittest.TestCase):
     def setUp(self):
-        self.mirror = guiscan.read("gui/SoftMirror.cs")
+        self.mirror = guiscan.read("src/gui/SoftMirror.cs")
 
     def test_the_mirror_is_one_of_the_controls(self):
-        self.assertIn("gui/SoftMirror.cs", guiscan.group("controls"))
+        self.assertIn("src/gui/SoftMirror.cs", guiscan.group("controls"))
         self.assertIn("internal static class Mirror", self.mirror)
 
     def test_the_languages_it_mirrors_are_the_catalogs_written_right_to_left(self):
@@ -58,7 +58,7 @@ class MirrorSourceTests(unittest.TestCase):
         self.assertIn('"iw"', language)
 
     def test_the_window_takes_it_from_its_words_before_anything_is_built(self):
-        window = guiscan.read("gui/SettingsApp.cs")
+        window = guiscan.read("src/gui/SettingsApp.cs")
         taken = window.index("Mirror.Window = Mirror.Language(wordsLanguage);")
         self.assertLess(window.index("Typeface.ForLanguage(Font, strings, wordsLanguage)"), taken,
                         "the words' language is known only once the strings are adopted")
@@ -75,7 +75,7 @@ class MirrorSourceTests(unittest.TestCase):
                         "mirrored in light as in dark")
         for source in guiscan.sources() + [ROOT / name for name in advanced_sources()]:
             text = source.read_text(encoding="utf-8")
-            # v0.6.24: a dialog is a SoftDialog (gui/SoftChrome.cs).
+            # v0.6.24: a dialog is a SoftDialog (src/gui/SoftChrome.cs).
             for match in re.finditer(r"var dialog = new (?:Form|SoftDialog)\(\);|using \(var dialog = new (?:Form|SoftDialog)\(\)\)",
                                      text):
                 with self.subTest(source=source.name, at=match.start()):
@@ -95,7 +95,7 @@ class MirrorSourceTests(unittest.TestCase):
     def test_the_light_still_falls_from_the_top_left(self):
         """The decision recorded for the maintainer in v0.6.11, the same on the popup, the card and the panel: the brand's lift
         is the room's light, not the reading direction, so no shadow offset asks the mirror."""
-        depth = guiscan.read("gui/SoftDepth.cs")
+        depth = guiscan.read("src/gui/SoftDepth.cs")
         self.assertNotIn("Mirror.", depth)
 
     def test_every_painter_and_layout_engine_of_the_controls_asks_it(self):
@@ -169,7 +169,7 @@ class MirrorSourceTests(unittest.TestCase):
 
 
 def advanced_sources() -> list:
-    lines = (ROOT / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()
+    lines = (ROOT / "src" / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()
     return [line.strip() for line in lines if line.strip() and not line.startswith(("#", "["))]
 
 

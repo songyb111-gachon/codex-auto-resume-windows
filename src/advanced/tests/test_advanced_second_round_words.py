@@ -9,7 +9,7 @@ words, not "did not finish and was undone", which is what it is not.
 
 Read as source (guiscan); the words in every catalog.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -27,8 +27,8 @@ from codex_auto_resume_advanced import statement  # noqa: E402
 from codex_auto_resume_advanced.codex import swap  # noqa: E402
 from codex_auto_resume_advanced.registry import USAGE_PAUSE  # noqa: E402
 
-LOCALES = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
-GUI = ac.ROOT / "advanced" / "gui"
+LOCALES = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
+GUI = ac.ROOT / "src" / "advanced" / "gui"
 PAUSE_WORDS, UNVERIFIED_WORDS = "page.pause_limits", "page.accounts.switch_unverified"
 
 

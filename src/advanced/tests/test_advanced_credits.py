@@ -3,7 +3,7 @@ credits and when the soonest expires - never a credit's id, title or description
 
 Run from the repository root:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import advancedcase  # noqa: E402,F401  (puts src and advanced/src on the path)
+import advancedcase  # noqa: E402,F401  (puts src and src/advanced/src on the path)
 from codex_auto_resume.codex.usage import parse_usage  # noqa: E402
 from codex_auto_resume.domain import usage as readings  # noqa: E402
 from codex_auto_resume_advanced.codex import credits  # noqa: E402

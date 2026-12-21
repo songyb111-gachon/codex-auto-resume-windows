@@ -14,7 +14,7 @@ command to tests/install_double.py). This module's wrapper makes two of the stub
 
 * `uninstall` (what `-Uninstall` asks of the installed core) also runs the REAL advanced core's `uninstall`, which is
   what notes the edition: the advanced core built with car-platform's `proof-registry` feature into
-  advanced/rust/target/proofreg (a registry that is the scratch hive CAR_PROOF_REGISTRY_HIVE names, never HKCU or HKLM),
+  src/advanced/rust/target/proofreg (a registry that is the scratch hive CAR_PROOF_REGISTRY_HIVE names, never HKCU or HKLM),
   copied into a scratch app\\bin with the advanced package's marker beside it in app\\src - where the core looks for the
   edition it runs as - and its Start-menu, Desktop and Codex folders the scratch's;
 * `setup --edition-from <edition>` turns every capability of the advanced settings off, as the advanced core's setup does
@@ -43,10 +43,10 @@ if _TESTS not in sys.path:
 import test_rust_install as proofs  # noqa: E402
 from rustdiff import refguard  # noqa: E402
 
-PROOF = ROOT / "advanced" / "rust" / "target" / "proofreg" / "release" / "codex-auto-resume.exe"
+PROOF = ROOT / "src" / "advanced" / "rust" / "target" / "proofreg" / "release" / "codex-auto-resume.exe"
 PROOF_BUILD = ("CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-adv-bin --bin codex-auto-resume "
-               "--features car-platform/proof-registry --target-dir target/proofreg (in advanced/rust/, after "
-               ". tools/rustflags.sh release in rust/)")
+               "--features car-platform/proof-registry --target-dir target/proofreg (in src/advanced/rust/, after "
+               ". tools/rustflags.sh release in src/rust/)")
 MARK = b"car-proof-registry-build"
 NOTE = "config/edition-left.txt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

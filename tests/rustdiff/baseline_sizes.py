@@ -8,7 +8,7 @@ v0.6.27 alpha and, built OFFLINE from its tag, for v0.6.26.
     python -X utf8 tests/rustdiff/baseline_sizes.py build-alpha --out DIR [--build]
     python -X utf8 tests/rustdiff/baseline_sizes.py report --v0626 DIR --alpha DIR [--json FILE]
 
-* `binaries` reads `rust/target/release` and `advanced/rust/target/release` (or `--standard-dir` / `--advanced-dir`): the
+* `binaries` reads `src/rust/target/release` and `src/advanced/rust/target/release` (or `--standard-dir` / `--advanced-dir`): the
   sizes of the files as the linker wrote them, never a compressed size.
 * `archives` finds in `--dist` the two zips and the two Setup exes by their names (Advanced or not, .zip or .exe) and reads
   their sizes and sidecar digests; a missing one is said, not guessed.
@@ -236,8 +236,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     each = sub.add_parser("binaries")
-    each.add_argument("--standard-dir", default=str(ROOT / "rust" / "target" / "release"))
-    each.add_argument("--advanced-dir", default=str(ROOT / "advanced" / "rust" / "target" / "release"))
+    each.add_argument("--standard-dir", default=str(ROOT / "src" / "rust" / "target" / "release"))
+    each.add_argument("--advanced-dir", default=str(ROOT / "src" / "advanced" / "rust" / "target" / "release"))
     each = sub.add_parser("archives")
     each.add_argument("--dist", required=True)
     each.add_argument("--label", default="")
@@ -252,8 +252,8 @@ def main(argv=None) -> int:
     each = sub.add_parser("report")
     each.add_argument("--v0626", required=True)
     each.add_argument("--alpha", required=True)
-    each.add_argument("--standard-dir", default=str(ROOT / "rust" / "target" / "release"))
-    each.add_argument("--advanced-dir", default=str(ROOT / "advanced" / "rust" / "target" / "release"))
+    each.add_argument("--standard-dir", default=str(ROOT / "src" / "rust" / "target" / "release"))
+    each.add_argument("--advanced-dir", default=str(ROOT / "src" / "advanced" / "rust" / "target" / "release"))
     each.add_argument("--json", default=None)
     args = parser.parse_args(argv)
     if args.command == "binaries":

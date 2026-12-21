@@ -1,13 +1,13 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
 """See an example (v0.6.20; the maintainer's decision of 2026-10-29): every capability's before and after, drawn by the window
-itself from sample data (advanced/gui/AdvancedExamples.cs) - its table of samples held to the registry and its words to the
+itself from sample data (src/advanced/gui/AdvancedExamples.cs) - its table of samples held to the registry and its words to the
 catalogs, without compiling anything.
 
 Every capability the registry defines, and every one registry.WAITING holds back until its measurement passes, has exactly
 one example with a Before and an After; a capability added without one fails here. The samples name only the tests'
 fixtures, and every word a pane says is one the window is handed (core's catalog, advanced-words).
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_examples.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_examples.py
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ import guiscan  # noqa: E402
 from codex_auto_resume import l10n  # noqa: E402
 from codex_auto_resume_advanced import registry, statement  # noqa: E402
 
-SOURCE = ROOT / "advanced" / "gui" / "AdvancedExamples.cs"
+SOURCE = ROOT / "src" / "advanced" / "gui" / "AdvancedExamples.cs"
 FIXTURES = {"ExampleProject": "example-project", "ExampleService": "example-service", "ExampleApp": "example-app",
             "ExampleDocs": "example-docs"}
 KEYS = ("page.example.button", "page.example.title", "page.example.before", "page.example.after", "page.example.note")

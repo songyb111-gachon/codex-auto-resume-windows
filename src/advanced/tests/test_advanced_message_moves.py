@@ -2,7 +2,7 @@
 already in Codex's queue asking core to take it back, and HANDED_OVER, SUPERSEDED, WITHDRAWN and WITHDRAW_REFUSED each
 ending it - or, refused, leaving it where it is - and none of them turning reset_message off.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

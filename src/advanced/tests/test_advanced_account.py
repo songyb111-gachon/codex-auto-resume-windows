@@ -9,7 +9,7 @@ same account; a read that failed, or found no one signed in, changes nothing. Tu
 Every read, Credential Manager and core's hold are fakes here - no Codex runs, no real credential is read or written -
 but for the last class, which holds a record in a real core store of the test's own.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -414,7 +414,7 @@ class NoticeTests(unittest.TestCase):
         for locale in l10n.LOCALES:
             with self.subTest(locale=locale):
                 self.assertTrue(l10n.text("why.account_changed", locale))
-        source = (ac.ROOT / "gui" / "DashboardActions.cs").read_text(encoding="utf-8")
+        source = (ac.ROOT / "src" / "gui" / "DashboardActions.cs").read_text(encoding="utf-8")
         self.assertIn('hold == "account_changed"', source)
 
 

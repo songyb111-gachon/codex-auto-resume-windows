@@ -20,8 +20,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 CODEX = ("__init__", "protocol", "inuse", "turns", "lineage", "threads", "conversation", "sessions", "goals", "credits")
-PORTED = (["advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in CODEX]
-          + ["advanced/src/codex_auto_resume_advanced/%s.py" % name for name in ("autocheck", "compatdata", "vocabulary",
+PORTED = (["src/advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in CODEX]
+          + ["src/advanced/src/codex_auto_resume_advanced/%s.py" % name for name in ("autocheck", "compatdata", "vocabulary",
                                                                                    "measured")]
           + ["src/codex_auto_resume/compat/model.py", "src/codex_auto_resume/compat/files.py",
              "src/codex_auto_resume/codex/transport.py", "src/codex_auto_resume/codex/pairing.py",

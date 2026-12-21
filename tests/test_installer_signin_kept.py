@@ -5,7 +5,7 @@ installation had not started at sign-in, for the choice lived only in the Run va
 * build/rust_install/install.ps1 Save-SignInLeft writes config\sign-in-left.txt (`on`/`off`) from the engine's
   `removed:` line after an uninstall that keeps the data, and Remove-SignInLeft takes it away once an installation has
   been set up again - lifted out of the script and run against scratch folders (no registry, no engine, no Codex).
-* build/setup/SetupWindow.cs FlowFor starts the switch from it (gui/InstallerFlow.cs SignInLeftAt): compiled into a
+* build/setup/SetupWindow.cs FlowFor starts the switch from it (src/gui/InstallerFlow.cs SignInLeftAt): compiled into a
   setup program around a TEST archive and called through reflection, as tests/test_installer_window.py does, no window.
 """
 from __future__ import annotations
@@ -111,7 +111,7 @@ class InstallerSourceTests(unittest.TestCase):
                       else "    Remove-LeftLauncher\n    Remove-SignInLeft\n", INSTALL_PS1)
 
     def test_the_window_and_the_installer_name_the_same_file(self):
-        flow = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+        flow = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
         self.assertIn('internal const string SignInLeftFile = "sign-in-left.txt";', flow)
         self.assertIn("$SignInLeftName = 'sign-in-left.txt'", INSTALL_PS1)
 

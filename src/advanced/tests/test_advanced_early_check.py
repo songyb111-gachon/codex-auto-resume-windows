@@ -8,7 +8,7 @@ nothing; nothing is sent without every gate; with no watcher nothing stays asked
 unless early_reset stands on; and the line says when it last read, what it read and whether anything went on. A Check
 now request left in the standard edition's state changes nothing there.
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest discover -s advanced/tests -p test_advanced_early_check.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest discover -s src/advanced/tests -p test_advanced_early_check.py
 """
 from __future__ import annotations
 

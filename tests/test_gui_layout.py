@@ -1530,7 +1530,7 @@ SHORTEST_AT_150 = 1008 - 11
 # The languages' audits at every scaling (LayoutAudit and OverviewStatesAudit, 2 x 5 a language), dealt over this module
 # and AUDIT_MODULES - 1 modules of their own, tests/test_gui_layout_audit_<n>.py: one file held all 22 languages and was the
 # slowest of every lane, 1210 s of CI's standard lane after the window chrome's audits came (2026-11-17), and
-# scripts/test_parts.py deals by file (v0.6.26 audit Z2; advanced/tests/pagecase.py layout_deal does the same for the
+# scripts/test_parts.py deals by file (v0.6.26 audit Z2; src/advanced/tests/pagecase.py layout_deal does the same for the
 # Advanced page). The modules together audit every language; this one keeps the rest of the probe as well.
 AUDIT_MODULES = 4
 
@@ -1894,7 +1894,7 @@ class LayoutAuditTests(LayoutProbeCase):
         150%, whose work area (1008 device pixels) leaves the window's client area 997, where KeepOnScreen makes it that
         tall: the work area less the window's frame below it, 11 px at 144 DPI (SM_CYSIZEFRAME 5 + SM_CXPADDEDBORDER 6).
         v0.6.24: 952 until then - less Windows' title bar and the top frame too, 45 more (SM_CYCAPTION 34 + 11), which no
-        window has now (gui/SoftChrome.cs). The window is shorter outside than it was: in English the shortest is 976 + 11
+        window has now (src/gui/SoftChrome.cs). The window is shorter outside than it was: in English the shortest is 976 + 11
         = 987 px where it was 949 + 56 = 1005 - its client 27 px taller for the caption buttons in the hero, 45 less
         frame."""
         for locale in self.AUDITED:

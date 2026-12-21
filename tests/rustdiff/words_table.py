@@ -3,7 +3,7 @@
     python -X utf8 tests/rustdiff/words_table.py --write <table.json>
     python -X utf8 tests/rustdiff/words_table.py --compare <before.json> <after.json> [--added KEY ...]
 
-`--write` runs car-words' example `words_table` (rust/crates/car-words/examples/words_table.rs): for each of the 22
+`--write` runs car-words' example `words_table` (src/rust/crates/car-words/examples/words_table.rs): for each of the 22
 locales every key's sentence as the core reads it (`text`), the Dashboard's strings in their order (`strings`, the
 bridge's `strings`) and the self-check's unknown-label line (`label`). `--compare` prints, per locale, how many of each
 are the same and every difference; the one difference it lets through is a key of `--added` that the after table's
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def write(path: str) -> int:
     done = subprocess.run(["cargo", "run", "-q", "-p", "car-words", "--example", "words_table", "--",
-                           str(Path(path).resolve())], cwd=ROOT / "rust")
+                           str(Path(path).resolve())], cwd=ROOT / "src" / "rust")
     return done.returncode
 
 

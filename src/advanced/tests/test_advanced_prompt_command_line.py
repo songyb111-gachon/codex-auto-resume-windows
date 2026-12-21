@@ -5,7 +5,7 @@ whose command line passed Windows' 32,766 units - one of quotes, or of emoji - a
 (continuation.validate_prompt) counts that line, so the Dashboard is told at once: prompt_refused, nothing kept, nothing
 sent. A message at the line's exact boundary is added and sent. Held against core's own engine and a simulated Codex.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

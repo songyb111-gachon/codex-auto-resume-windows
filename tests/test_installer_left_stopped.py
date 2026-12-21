@@ -38,7 +38,7 @@ from test_installer_window import CSC, POWERSHELL, NO_WINDOW, _build, _powershel
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "build" / "install" / "install.ps1"
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 
 

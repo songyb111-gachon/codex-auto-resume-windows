@@ -1,4 +1,4 @@
-//! gui/Brand.cs, written from the brand (build/make_brand.py's `render()`).
+//! src/gui/Brand.cs, written from the brand (build/make_brand.py's `render()`).
 //!
 //! The settings window is C# and cannot read the brand, so its colours, sizes, rules and the icon's frames are
 //! generated into one file and the file is committed. This is the generator, line for line: `render()` returns the
@@ -1477,7 +1477,7 @@ fn design_classes() -> Py<String> {
     Ok(lines.concat())
 }
 
-/// `mark_frames(size)`: one size's frames as the window reads them (MarkFrames in gui/Marks.cs).
+/// `mark_frames(size)`: one size's frames as the window reads them (MarkFrames in src/gui/Marks.cs).
 pub fn mark_frames(size: i64) -> Py<Vec<u8>> {
     let frames = IconFrames::new(size, 1, None)?;
     let ground = &frames.ground;
@@ -1929,7 +1929,7 @@ fn mark_class() -> Py<String> {
     Ok(lines.concat())
 }
 
-/// `render()`: gui/Brand.cs as build/make_brand.py writes it (LF line ends).
+/// `render()`: src/gui/Brand.cs as build/make_brand.py writes it (LF line ends).
 pub fn render() -> Py<String> {
     let mut lines: Vec<String> = vec![HEADER.to_owned()];
     lines.extend(colours("light", "        ", DEFAULT_DESIGN.s())?);

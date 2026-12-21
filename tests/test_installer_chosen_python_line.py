@@ -2,7 +2,7 @@
 
 The 2026-11-24 acceptance read "[ok] Bundled Python 3.14 (no system Python needed)" in an update's log while the watcher
 ran on the python.org 3.15.2 the person had chosen in the advanced edition (runtimes\\3.15.2). The bundled line stays as
-it was - it still runs setup and the launcher, and the setup window's step reads its start (gui/InstallerFlow.cs) - and
+it was - it still runs setup and the launcher, and the setup window's step reads its start (src/gui/InstallerFlow.cs) - and
 a line after it names the chosen Python where the program's own rule (chosen_runtime.chosen: the record and every file
 chosen_runtime.required names) would have every launcher take it - asked of the program just copied, never a second
 copy of the rule in PowerShell. The edition may still take the choice back at the watcher's start (its switch off), so
@@ -106,7 +106,7 @@ class ChosenPythonLineTests(unittest.TestCase):
         self.assertEqual(self.log("standard"), ["[ok] Bundled Python 3.14 (no system Python needed)"])
 
     def test_the_setup_windows_step_still_reads_the_bundled_line_first(self):
-        flow = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+        flow = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
         self.assertEqual(flow.count('new Milestone("[ok] Bundled Python"'), 2)
         self.assertNotIn("Chosen Python", flow)
 

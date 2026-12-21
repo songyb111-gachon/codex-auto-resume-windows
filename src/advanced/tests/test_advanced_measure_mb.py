@@ -10,7 +10,7 @@ the stale-version write carried null, which Codex never checks, and MB could not
 
 Every session is a fake on a scratch home the probe makes; no Codex runs.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

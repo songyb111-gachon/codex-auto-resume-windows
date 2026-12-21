@@ -69,7 +69,7 @@ def main(argv=None) -> int:
     python = dict(environment, PYTHONPATH=os.pathsep.join((str(ROOT / "src"), str(ROOT / "tests"))))
     results["F9 bytes"] = run([sys.executable, "-X", "utf8", "-m", "unittest", "test_rust_install_bytes"], env=python)
     for name, command in CARGO:
-        results[name] = run(["cargo", "test", "--locked", *command], cwd=ROOT / "rust", env=environment)
+        results[name] = run(["cargo", "test", "--locked", *command], cwd=ROOT / "src" / "rust", env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))
     return 0 if all(code == 0 for code in results.values()) else 1

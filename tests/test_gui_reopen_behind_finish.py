@@ -6,7 +6,7 @@ might wait for a window they could not see. Such a start now opens without takin
 OpensBehind) and stands directly behind the window in front (HostApp.StandBehindFront), as its handle is made and once
 more as it is shown. Every other start opens as it always did.
 
-The source half reads gui/*.cs through guiscan. The built half compiles the real window and, with windows far off every
+The source half reads src/gui/*.cs through guiscan. The built half compiles the real window and, with windows far off every
 screen that are never activated, asks HostApp to stand a hidden window behind another, then shows it without activation
 as the Form does: it stays behind, and the foreground stays where it was. Nothing is ever on screen; nothing of the real
 installation is read.
@@ -113,7 +113,7 @@ CASES = [
 class SourceTests(unittest.TestCase):
     def test_a_window_the_setup_opened_again_shows_without_activation(self):
         """Fails with the old body, which activated it: the capture's event alone opened a window without it."""
-        form = guiscan.type_body("SettingsForm", "gui/DashboardData.cs")
+        form = guiscan.type_body("SettingsForm", "src/gui/DashboardData.cs")
         start = form.index("protected override bool ShowWithoutActivation")
         body = form[start:form.index("}", form.index("get", start))]
         self.assertIn("Soft.StillReady != null || OpensBehind || base.ShowWithoutActivation", body)

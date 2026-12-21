@@ -12,7 +12,7 @@ the app holds it still serves through its own channel.
 Held against the shipped definitions and statements and against core's own engine, store and simulated Codex home
 (takingcase.py); marker-free's channel speaks to the fake app server of test_advanced_marker_free.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

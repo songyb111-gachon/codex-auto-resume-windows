@@ -4,7 +4,7 @@ It used to jump to a step's place when the step began and then sit there. Now th
 so on a progress line of their own - `progress: <step> <done>/<total>` - and the bar takes that share of the way to the
 next milestone; nothing moves it with time. What it draws glides up to that place and never past it.
 
-* ProgressTests - gui/InstallerFlow.cs InstallerProgress and gui/InstallerWindow.cs, compiled into a setup program around
+* ProgressTests - src/gui/InstallerFlow.cs InstallerProgress and src/gui/InstallerWindow.cs, compiled into a setup program around
   a TEST archive (never the real installer) and called through reflection, with no window shown: a line read, its
   share mapped onto the gap to the next milestone, forward only, never past that milestone nor to the whole bar, a
   line of another step ignored, no line at all exactly as before; the glide, which never overshoots or goes back; no
@@ -37,7 +37,7 @@ for _path in (str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
 
 from test_installer_window import CSC, INSTALLING, NO_WINDOW, POWERSHELL, REMOVING, UPDATING, _build, _powershell  # noqa: E402
 
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
 VARIABLE = "CODEX_AUTO_RESUME_PROGRESS_LINES"
@@ -564,12 +564,12 @@ class RouteTests(unittest.TestCase):
         self.assertIn("else start.EnvironmentVariables.Remove(CodexAutoResume.InstallerProgress.Variable);", setup)
 
     def test_the_dashboard_s_update_asks_only_for_its_window_and_keeps_no_progress_line(self):
-        dashboard = (ROOT / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
+        dashboard = (ROOT / "src" / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
         # Asked for only while its window hears the lines: tests/test_gui_pick_window.py holds those two.
         self.assertIn("if (!InstallerProgress.IsProgress(line)) lines.Append(line)", dashboard)
 
     def test_the_uninstall_from_settings_asks_for_its_window(self):
-        remove = (ROOT / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
+        remove = (ROOT / "src" / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
         self.assertIn("start.EnvironmentVariables[InstallerProgress.Variable] = \"1\";", remove)
 
 

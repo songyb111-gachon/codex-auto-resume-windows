@@ -261,7 +261,7 @@ class DiscoveredSuiteTests(unittest.TestCase):
                               creationflags=NO_WINDOW)
         answer = json.loads(done.stdout.decode("utf-8").strip().splitlines()[-1])
         suites = {entry["suite"]: entry for entry in answer["suites"]}
-        self.assertEqual(sorted(suites), ["advanced/tests", "tests"], answer)
+        self.assertEqual(sorted(suites), ["src/advanced/tests", "tests"], answer)
         for suite, entry in suites.items():
             with self.subTest(suite):
                 self.assertNotIn("error", entry, entry.get("error"))
@@ -272,7 +272,7 @@ class DiscoveredSuiteTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, answer)
 
     def test_the_files_dealt_are_the_files_discover_imports(self):
-        for suite in ("tests", "advanced/tests"):
+        for suite in ("tests", "src/advanced/tests"):
             with self.subTest(suite):
                 listed = sorted(path.name for path in (ROOT / suite).glob("test*.py"))
                 self.assertEqual(parts.suite_files(suite), listed)
@@ -729,7 +729,7 @@ class PartTests(unittest.TestCase):
         said = []
         with mock.patch.object(parts, "say", said.append):
             merged = parts.run_part("advanced", 1, 1, annotate=True, worker=worker)
-        self.assertEqual([suite for suite, _ in ran], ["tests", "advanced/tests"])
+        self.assertEqual([suite for suite, _ in ran], ["tests", "src/advanced/tests"])
         self.assertFalse(merged["ok"])
         self.assertEqual(merged["outcomes"], {"test_a.A.test_x": "fail", "test_b.B.test_y": "pass"})
         self.assertEqual(merged["counts"], {"run": 2, "failures": 1})
@@ -747,7 +747,7 @@ class PartTests(unittest.TestCase):
 
         with mock.patch.object(parts, "say"):
             merged = parts.run_part("advanced", None, 1, worker=worker)
-        self.assertEqual(seen, [("tests", []), ("advanced/tests", [])])
+        self.assertEqual(seen, [("tests", []), ("src/advanced/tests", [])])
         self.assertTrue(merged["ok"])
 
     def test_a_worker_that_died_fails_its_part(self):
@@ -842,13 +842,13 @@ class HeldTests(unittest.TestCase):
 
     OLD = {"lane": "standard", "parts": 4, "part": "1/4", "files": ["tests/test_a.py"],
            "outcomes": {"test_a.A.test_x": "pass", "test_a.A.test_y": "skip"}}
-    OLD_ADVANCED = {"lane": "advanced", "parts": 6, "part": "1/6", "files": ["advanced/tests/test_q.py"],
+    OLD_ADVANCED = {"lane": "advanced", "parts": 6, "part": "1/6", "files": ["src/advanced/tests/test_q.py"],
                     "outcomes": {"test_q.Q.test_z": "pass"}}
     MAIN = {"lane": "release", "parts": 6, "part": "1/6", "files": ["tests/test_a.py"],
             "outcomes": {"test_a.A.test_x": "pass"}}
     NEW = {"lane": "standard", "parts": 7, "part": "1/7", "files": ["tests/test_a.py"],
            "outcomes": {"test_a.A.test_x": "pass", "test_a.A.test_y": "skip"}}
-    PROXY = {"lane": "proxy", "parts": 4, "part": "1/4", "files": ["advanced/tests/test_q.py"],
+    PROXY = {"lane": "proxy", "parts": 4, "part": "1/4", "files": ["src/advanced/tests/test_q.py"],
              "outcomes": {"test_q.Q.test_z": "pass"}}
     MAIN_NEW = {"lane": "standard", "parts": 7, "part": "1/7", "files": ["tests/test_a.py"],
                 "outcomes": {"test_a.A.test_x": "pass"}}
@@ -931,7 +931,7 @@ class HeldTests(unittest.TestCase):
         intended = dict(failing, intended={"test_q.Q.test_z": "INTENDED.md row 7"})
         self.assertEqual(self.held(self.run_of(**{"rust-proxy-1": intended}))[0], 0)
 
-    TWIN = "rust/crates/car-bin/tests/twin_cli.rs"
+    TWIN = "src/rust/crates/car-bin/tests/twin_cli.rs"
 
     def test_the_ledger_holds_an_id_only_with_a_kind_and_a_holder(self):
         artifacts = self.run_of(**{"rust-main-view-1": None})
@@ -1016,7 +1016,7 @@ class HeldTests(unittest.TestCase):
         for test_id, entry in ledger.items():
             with self.subTest(test_id):
                 module, cls, method = test_id.split(".")
-                found = [ROOT / suite / (module + ".py") for suite in ("tests", "advanced/tests")
+                found = [ROOT / suite / (module + ".py") for suite in ("tests", "src/advanced/tests")
                          if (ROOT / suite / (module + ".py")).is_file()]
                 self.assertEqual(len(found), 1)
                 source = found[0].read_text(encoding="utf-8")
@@ -1061,12 +1061,12 @@ class HeldTests(unittest.TestCase):
 
 class LaneTests(unittest.TestCase):
     def test_each_lane_runs_its_suites_with_its_path(self):
-        advanced_path = os.pathsep.join(("src", "advanced/src"))
+        advanced_path = os.pathsep.join(("src", "src/advanced/src"))
         self.assertEqual({lane: [(suite, env["PYTHONPATH"], env["CODEX_AR_EDITION"]) for suite, env in suites]
                           for lane, suites in parts.LANES.items()}, {
             "standard": [("tests", "src", "standard")],
-            "advanced": [("tests", advanced_path, "advanced"), ("advanced/tests", advanced_path, "advanced")],
-            "release": [("tests", "src", "standard"), ("advanced/tests", advanced_path, "advanced")],
+            "advanced": [("tests", advanced_path, "advanced"), ("src/advanced/tests", advanced_path, "advanced")],
+            "release": [("tests", "src", "standard"), ("src/advanced/tests", advanced_path, "advanced")],
         })
 
     def test_the_runner_starts_every_child_with_no_window_and_never_pythonw(self):

@@ -209,10 +209,10 @@ class GateOnHostTests(GATE_BASE):  # noqa: F821
     def test_it_asks_on_each_opening_and_a_question_that_fails_holds_nothing(self):
         super().test_it_asks_on_each_opening_and_a_question_that_fails_holds_nothing()
         # and the host's own: asked in ReadLook, and again on the one-second tick
-        window = (ROOT / "gui" / "PopupWindow.cs").read_text(encoding="utf-8")
+        window = (ROOT / "src" / "gui" / "PopupWindow.cs").read_text(encoding="utf-8")
         read_look = window.split("internal void ReadLook()", 1)[1].split("\n        }\n", 1)[0]
         self.assertIn("Still = AskStill();", read_look)
-        messages = (ROOT / "gui" / "PopupMessages.cs").read_text(encoding="utf-8")
+        messages = (ROOT / "src" / "gui" / "PopupMessages.cs").read_text(encoding="utf-8")
         tick = messages.split("else if (wparam == TimerTick)", 1)[1].split("else if", 1)[0]
         self.assertIn("Still = AskStillNow();", tick, "and again every second while it is open")
 
@@ -236,7 +236,7 @@ class IconReadingOnHostTests(ICON_BASE):  # noqa: F821
     def test_the_popup_is_made_with_it(self):
         super().test_the_popup_is_made_with_it()
         # and the host's own: the icon makes its popup with its reading, and the reading is battery saver and the session
-        icon = (ROOT / "gui" / "TrayIcon.cs").read_text(encoding="utf-8")
+        icon = (ROOT / "src" / "gui" / "TrayIcon.cs").read_text(encoding="utf-8")
         self.assertIn("new PopupWindow(strings, locale, letters, Days, PopupHeld)", icon)
         held = icon.split("internal bool PopupHeld()", 1)[1].split("\n        }\n", 1)[0]
         self.assertIn("TrayMotion.MotionAllowed(batterySaver: AskBatterySaver(), locked: SessionLocked || SessionAway)", held)

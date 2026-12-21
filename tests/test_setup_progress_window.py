@@ -2,12 +2,12 @@ r"""The setup program's progress window during a handover (v0.6.27-beta.4, the m
 beta's live acceptance, finding 2: while codex-auto-resume-setup.exe installed an update v0.6.26 handed over to it, no
 window of its own showed, and the contract's `update: handover` line was never seen).
 
-* gui/InstallerFlow.cs - InstallerHandover: the switch, the flow (the update's Progress page, closing by itself once it
+* src/gui/InstallerFlow.cs - InstallerHandover: the switch, the flow (the update's Progress page, closing by itself once it
   ended well), the relay of the setup program's lines up to its end line, and the handover line the log ends with.
-* gui/InstallerWindow.cs - a flow that closes when done has the setup window's own size, for it takes the place of the
+* src/gui/InstallerWindow.cs - a flow that closes when done has the setup window's own size, for it takes the place of the
   Dashboard's window (v0.6.28; it was a smaller one beside it), and a run that ended well closes it rather than showing the Finish page; one that did not still ends on the Finish page.
-* gui/SettingsApp.cs, gui/SetupHandover.cs - the window program answers `--setup-progress <mode>` with that window.
-* rust/crates/car-bin (setup_main, run_handed) - the other half; its own tests are tests/setup_progress_window.rs. Here
+* src/gui/SettingsApp.cs, src/gui/SetupHandover.cs - the window program answers `--setup-progress <mode>` with that window.
+* src/rust/crates/car-bin (setup_main, run_handed) - the other half; its own tests are tests/setup_progress_window.rs. Here
   only the words the two halves share are held equal.
 
 Compiled into a setup program around a TEST archive and called through reflection; the window is built, never shown.
@@ -227,7 +227,7 @@ class HalvesTests(unittest.TestCase):
     def test_the_window_program_answers_the_switch_with_the_progress_window(self):
         main = _text("gui", "SettingsApp.cs")
         self.assertIn("if (InstallerHandover.IsAsked(argv)) return SetupHandover.Run(argv);", main)
-        self.assertIn("gui/SetupHandover.cs", _text("gui", "window.sources").split("\n"))
+        self.assertIn("src/gui/SetupHandover.cs", _text("gui", "window.sources").split("\n"))
         handover = _text("gui", "SetupHandover.cs")
         self.assertIn("InstallerHandover.Relay(input, heard)", handover)
         self.assertIn("new UTF8Encoding(false)", handover)

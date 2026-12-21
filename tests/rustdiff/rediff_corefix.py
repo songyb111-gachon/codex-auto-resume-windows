@@ -32,7 +32,7 @@ STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/
              "src/codex_auto_resume/domain/plug.py", "src/codex_auto_resume/notify.py", "src/codex_auto_resume/pwsh.py",
              "src/codex_auto_resume/startup.py", "tests/callrecord.py", "tests/neutral.py", "tests/released.py",
              "tests/no_real_toast.py", "tests/wiregolden.py"]
-# What the seat made pass on the Rust core (rust/GROUNDWORK.md "Seat corefix").
+# What the seat made pass on the Rust core (docs/rust/GROUNDWORK.md "Seat corefix").
 PASSING = ["test_wire_goldens", "test_conversation_message", "test_rescan_usage", "test_compaction_core",
            "test_eligibility", "test_queue_for_open", "test_record_channel", "test_srcscan", "test_no_real_toast",
            "test_released_calls_1", "test_released_calls_2", "test_released_calls_3", "test_released_calls_4",

@@ -7,7 +7,7 @@ the evidence no longer says, nor stays quiet about what it does.
 
 Run from the repository root:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from codex_auto_resume_advanced.vocabulary import Measurement, Verdict  # noqa: 
 
 RECORDS = ac.ROOT / "docs" / "evidence" / "live"
 # The beta's tries (v0.6.27-beta, #70's GF5): `m2b-try` checks the Goal try on an engine M2b was not made on, and its
-# probe writes its record beside the measurements; a try is never a row of the table (rust/GROUNDWORK.md "Seat GF5").
+# probe writes its record beside the measurements; a try is never a row of the table (docs/rust/GROUNDWORK.md "Seat GF5").
 TRIES = frozenset({"m2b-try"})
 
 

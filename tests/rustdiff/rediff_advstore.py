@@ -20,13 +20,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 STATE = ("__init__", "schema", "choices", "resets", "prompts", "continuations", "arming", "session", "journal",
          "records", "chat", "analytics", "steers", "spend", "runs", "meter", "opens", "account", "restarts")
-PORTED = (["advanced/src/codex_auto_resume_advanced/state/%s.py" % name for name in STATE]
-          + ["advanced/src/codex_auto_resume_advanced/%s.py" % name
+PORTED = (["src/advanced/src/codex_auto_resume_advanced/state/%s.py" % name for name in STATE]
+          + ["src/advanced/src/codex_auto_resume_advanced/%s.py" % name
              for name in ("profiles", "ledger", "watchlog", "images", "vocabulary", "registry")]
-          + ["advanced/src/codex_auto_resume_advanced/engine/hookclaims.py",
-             "advanced/src/codex_auto_resume_advanced/control/sendnow.py",
-             "advanced/src/codex_auto_resume_advanced/codex/authfile.py",
-             "advanced/src/codex_auto_resume_advanced/codex/account.py",
+          + ["src/advanced/src/codex_auto_resume_advanced/engine/hookclaims.py",
+             "src/advanced/src/codex_auto_resume_advanced/control/sendnow.py",
+             "src/advanced/src/codex_auto_resume_advanced/codex/authfile.py",
+             "src/advanced/src/codex_auto_resume_advanced/codex/account.py",
              "src/codex_auto_resume/domain/ids.py", "src/codex_auto_resume/domain/states.py",
              "src/codex_auto_resume/failures.py", "src/codex_auto_resume/domain/plug.py",
              "src/codex_auto_resume/ladder.py", "src/codex_auto_resume/config.py"])

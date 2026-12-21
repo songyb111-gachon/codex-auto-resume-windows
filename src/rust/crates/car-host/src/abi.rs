@@ -61,7 +61,7 @@ pub use calls::*;
 pub const ABI: i64 = 1;
 
 /// The whole export table of `car_core.dll`, in the order of P6-DESIGN 1.2. The DLL exports these names and no other
-/// (the export-table test reads the built DLL's PE export directory), and `gui/HostCore.cs` imports exactly these.
+/// (the export-table test reads the built DLL's PE export directory), and `src/gui/HostCore.cs` imports exactly these.
 pub const EXPORTS: [&str; 6] = [
     "car_start",
     "car_stop",

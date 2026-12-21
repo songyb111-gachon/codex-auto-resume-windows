@@ -1,6 +1,6 @@
 // Codex Auto Resume - ending a child of the window's, with what it started (v0.6.18).
 //
-// The one-shot bridge (Bridge.Call in gui/SettingsApp.cs) runs the core's bridge in a process of its own. When that child
+// The one-shot bridge (Bridge.Call in src/gui/SettingsApp.cs) runs the core's bridge in a process of its own. When that child
 // does not answer in time it is ended - and so is what it started and still runs, since a probe of Codex that kept
 // the child's stdout open holds the window's read of it past the child's own end. .NET Framework has no
 // Kill(entireProcessTree), so the tree is read from one snapshot of every process (CreateToolhelp32Snapshot): the

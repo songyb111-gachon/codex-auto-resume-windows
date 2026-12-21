@@ -10,7 +10,7 @@ GDI takes it from a face linked to it, a browser from the next face of its stack
 shape and weight, so one word is set in two faces.
 
 So a language whose letters Windows' UI font does not all have, and Segoe UI does, is set in Segoe
-UI (`face_for`) - as it is on every Windows set to that language - on the Dashboard (gui/SoftTheme.cs,
+UI (`face_for`) - as it is on every Windows set to that language - on the Dashboard (src/gui/SoftTheme.cs,
 Typeface, the same rule), the popup, the card and the panel alike. Every language the UI font has
 whole is set in it, exactly as before; on an English Windows that is every language.
 
@@ -39,7 +39,7 @@ from .dll import library
 # The face every Windows has, with every letter of every language not set in a script face of its own.
 SEGOE = "Segoe UI"
 # The face Windows sets each language with a script face of its own in, on a Windows set to that language (v0.6.17,
-# #48): the window (gui/SoftTheme.cs, Typeface.ScriptFaces), the popup and the card (ui/popup/fonts.py) and the panel
+# #48): the window (src/gui/SoftTheme.cs, Typeface.ScriptFaces), the popup and the card (ui/popup/fonts.py) and the panel
 # (mcp/assets/panel.css, a rule on the page's language) all set these languages in them. Thai (v0.6.23) is set in
 # Leelawadee UI, as Windows sets it: Segoe UI has no Thai letters, which Windows links in from that face.
 SCRIPT_FACES = {"ko": "Malgun Gothic", "ja": "Yu Gothic UI", "zh-CN": "Microsoft YaHei UI", "zh-TW": "Microsoft JhengHei UI",

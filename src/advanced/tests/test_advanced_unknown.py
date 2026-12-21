@@ -10,7 +10,7 @@ leaves no sample; watched, it only journals; the unit is spent before the send; 
 nothing is taken up; a send it cannot prove turns it off; a policy reads it down; and MCP writes no
 choice.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

@@ -6,7 +6,7 @@ a run cut short leaves the old table whole. The way down: v0.6.16 compared colum
 every feature on; since version 8 (v0.6.19) the oldest release that reads this version's file is v0.6.17 (OLDEST_READER),
 which reads the mark - and its own code still refuses a name it does not know.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from codex_auto_resume_advanced.state import schema as schema_module  # noqa: E4
 from codex_auto_resume_advanced.vocabulary import (Actor, ArmingState, KeepOn, OptionKey,  # noqa: E402
                                                    Refusal)
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 UNKNOWN = "tries"                                   # a name no version's vocabulary holds
 MARKED_7 = schema_module.MARK | 7
 # What a file is once this version opened it: its version (8 since v0.6.19, schema.SCHEMA_VERSION), marked readable from 7,
@@ -460,7 +460,7 @@ class DowngradeTests(OptionsCase):
     def oldest(self):
         """The oldest reader's own sources, from its tag; skipped where the tag is not in the checkout."""
         archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", OLDEST_READER, "--",
-                                  "src/codex_auto_resume", "advanced/src/codex_auto_resume_advanced"],
+                                  "src/codex_auto_resume", "src/advanced/src/codex_auto_resume_advanced"],
                                  capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if archive.returncode != 0:
             self.skipTest("the %s tag is not in this checkout" % OLDEST_READER)
@@ -474,7 +474,7 @@ class DowngradeTests(OptionsCase):
         """`script` run by the oldest reader's own sources against this home, `arguments` after it: what it printed."""
         tree = self.oldest()
         ran = subprocess.run([sys.executable, "-I", "-c", script, str(self.home), *arguments, str(tree / "src"),
-                              str(tree / "advanced" / "src")], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
+                              str(tree / "src" / "advanced" / "src")], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
                              env=dict(os.environ, CODEX_AR_EDITION="advanced"), cwd=tree,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.assertEqual(ran.returncode, 0, ran.stderr)
@@ -535,7 +535,7 @@ class DowngradeTests(OptionsCase):
         path = self.migrated()
         tree = self.oldest()
         ran = subprocess.run([sys.executable, "-I", "-c", V0616, str(self.home), str(tree / "src"),
-                              str(tree / "advanced" / "src")], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
+                              str(tree / "src" / "advanced" / "src")], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
                              env=dict(os.environ, CODEX_AR_EDITION="advanced"), cwd=tree,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.assertEqual(ran.returncode, 0, ran.stderr)

@@ -5,7 +5,7 @@ while it stands on; RESTART once a supervised watcher ended abnormally - not cle
 stop asked through the stop event - at most three an hour, each a `restarts` row written first; the fourth left stopped
 with one notice of its own kind. The stop event, the wait and the notice are fakes: nothing real is opened or shown.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -157,7 +157,7 @@ class WhyNotSupervisedTests(SuperviseCase):
         self.assertEqual(supervise.view(self.rt), {})
 
     def test_the_launcher_keeps_the_same_file_name(self):
-        launcher = (Path(__file__).resolve().parents[2] / "scripts" / "watcher_launcher.py").read_text(encoding="utf-8")
+        launcher = (Path(__file__).resolve().parents[3] / "scripts" / "watcher_launcher.py").read_text(encoding="utf-8")
         self.assertIn('UNSUPERVISED_FILE = "%s"' % supervise.UNSUPERVISED_FILE, launcher)
 
 

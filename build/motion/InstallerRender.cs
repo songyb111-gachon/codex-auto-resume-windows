@@ -1,7 +1,7 @@
 // Codex Auto Resume - the setup program's window drawing frames of itself, offscreen, for the install motion picture
 // (build/make_install_motion.py). Picture-build only.
 //
-// This file is never part of anything shipped: it is not in gui/window.sources and not in what build/make_setup.py
+// This file is never part of anything shipped: it is not in src/gui/window.sources and not in what build/make_setup.py
 // compiles (tests/test_install_motion.py holds both). The picture's generator compiles it TOGETHER with the setup
 // program's own sources - build/setup/Setup.cs, build/setup/SetupWindow.cs and the window's [installer], [controls] and
 // [generated] groups, exactly as make_setup.py lists them - into a scratch program whose entry point is Main below, so
@@ -16,7 +16,7 @@
 // job's folder: the runner only hands the window the plan's lines.
 //
 // For each frame of the job the window is put in the frame's page and progress (forward only), its log shown or folded
-// away where the frame says (`log`, by the page's own toggle), its primary button in its hover or pressed face (the button's own `hover` flag and Press, as gui/WindowRender.cs gives a face), its light
+// away where the frame says (`log`, by the page's own toggle), its primary button in its hover or pressed face (the button's own `hover` flag and Press, as src/gui/WindowRender.cs gives a face), its light
 // held at the frame's moment of the state it is in (Soft.StillLightMs), and drawn into a bitmap, never shown: built as
 // a child of Windows' parking window, as the render mode builds the Dashboard. Only what changed since the frame
 // before is written, as raw RGB, with frames.json beside it, in the render mode's own format.
@@ -63,7 +63,7 @@ namespace CodexAutoResume
         // The longest one step of the window may take to be shown, in milliseconds.
         private const int StepLimit = 10000;
         // v0.6.26 (fourth-round audit F2): the window's font size in a render whose scale the job pinned - Windows' own
-        // default for its message font, 9 points - whatever this machine's is (gui/WindowRender.cs RenderPoints).
+        // default for its message font, 9 points - whatever this machine's is (src/gui/WindowRender.cs RenderPoints).
         private const float RenderPoints = 9f;
 
         [STAThread]
@@ -161,7 +161,7 @@ namespace CodexAutoResume
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Soft.ReduceMotionSetting = false;
-                // v0.6.26 (fourth-round audit F2): never in High Contrast, whatever this machine says, as gui/WindowRender.cs
+                // v0.6.26 (fourth-round audit F2): never in High Contrast, whatever this machine says, as src/gui/WindowRender.cs
                 // renders: the same picture on any machine, every glide drawn (Soft.ReduceMotion).
                 Theme.HighContrastOn = delegate { return false; };
                 Palette.AdoptDesign(design);
@@ -237,7 +237,7 @@ namespace CodexAutoResume
                 if (bar == null) throw new InvalidOperationException("the window has no progress bar");
                 // v0.6.26 (audit-apng M6): a job whose frames carry their moment draws every glide as a person with Windows'
                 // animation effects on sees it (the default), whatever this machine's switch says (Soft.WindowsAnimates), as
-                // gui/WindowRender.cs does: the same picture on any machine.
+                // src/gui/WindowRender.cs does: the same picture on any machine.
                 if (Clocked(Items(job, "frames"))) Soft.WindowsAnimates = delegate { return true; };
             }
 
@@ -400,7 +400,7 @@ namespace CodexAutoResume
             }
 
             /// The hover or pressed face of the control a frame names, as the pointer gives it - changed only when it changes,
-            /// so a glide it starts goes on over the frames after (v0.6.26, audit-apng M6), as gui/WindowRender.cs gives one.
+            /// so a glide it starts goes on over the frames after (v0.6.26, audit-apng M6), as src/gui/WindowRender.cs gives one.
             private void Face(string hover, string pressed)
             {
                 string name = pressed ?? hover;
@@ -420,7 +420,7 @@ namespace CodexAutoResume
 
             private const System.Reflection.BindingFlags Own = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
 
-            /// `control` given its face by its own change (gui/WindowRender.cs SetRenderFace): its Press, and its `hover` flag
+            /// `control` given its face by its own change (src/gui/WindowRender.cs SetRenderFace): its Press, and its `hover` flag
             /// with the glide its pointer's coming and going starts (its Hover, or its SoftSurfaceGlide's Changed) - entering,
             /// the hover first; leaving, the press first. No event is raised. Outside a picture's clock, arrived at once.
             private static void SetFace(Control control, bool hover, bool pressed)
@@ -627,7 +627,7 @@ namespace CodexAutoResume
 
         /// Writes each frame as the rectangle that changed since the one before - the first, and any after the window
         /// changed size, whole - as raw RGB, and frames.json: each frame's client size, rectangle and file, the bounds
-        /// of its targets, what was noted. gui/WindowRender.cs's format, with the client size per frame.
+        /// of its targets, what was noted. src/gui/WindowRender.cs's format, with the client size per frame.
         private sealed class Writer
         {
             private readonly string folder;
@@ -714,7 +714,7 @@ namespace CodexAutoResume
         }
     }
     /// v0.6.20: the still a capture takes of the setup window, its corners cut as build/capture_window.ps1 cuts them -
-    /// v0.6.24: and no title bar, the window's caption its own. The very members of gui/WindowRender.cs (SettingsForm),
+    /// v0.6.24: and no title bar, the window's caption its own. The very members of src/gui/WindowRender.cs (SettingsForm),
     /// which this program does not compile: tests/test_pinned_stills.py holds each one to the window's, character for
     /// character.
     internal static class StillFrame

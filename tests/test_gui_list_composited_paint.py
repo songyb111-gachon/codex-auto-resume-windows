@@ -4,7 +4,7 @@ The maintainer, 2026-12-07, with a screen recording of the installed advanced v0
 and Pending, both ways and every time, showed the page whole - header, tabs, column headings, the side card, the buttons -
 except the list's body, solid black for 1-2 frames (33-60 ms at the recording's 30 fps), then the page as it should be.
 
-The cause (gui/Dashboard.cs PaintAtOnce, gui/SoftList.cs SoftList): since v0.6.24-beta.3 a page shown is painted offscreen
+The cause (src/gui/Dashboard.cs PaintAtOnce, src/gui/SoftList.cs SoftList): since v0.6.24-beta.3 a page shown is painted offscreen
 and put on the window's surface in one go - WS_EX_COMPOSITED on the page host for that one paint (RDW_UPDATENOW |
 RDW_ALLCHILDREN). Traced message by message in this probe (no pixels): inside that pass each list got its WM_ERASEBKGND and
 WM_PAINT, and after the ListView's own WM_PAINT the list waited to be painted AGAIN - with its native buffer
@@ -661,7 +661,7 @@ def _probe_built():
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "ListPass.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.ListPassProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.ListPassProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

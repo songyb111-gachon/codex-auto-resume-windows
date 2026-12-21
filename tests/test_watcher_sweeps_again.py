@@ -6,7 +6,7 @@ moment keeps its folder (only bin\codex-auto-resume.exe was left). Two sweeps ta
 its start, and the Dashboard bridge's (sweep_soon, 3 s to 10 min). The watcher a Repair starts runs its sweep while the
 installer still holds the install lock, so that gate is closed and it never looked again; with "Open the Dashboard"
 unticked no bridge ran, and the folder waited for the next installer run (W3's uninstall). The watcher now looks again as
-the bridge does where its first look left anything (rust/crates/car-watcher setaside::look_again, whose own test is
+the bridge does where its first look left anything (src/rust/crates/car-watcher setaside::look_again, whose own test is
 the_watchers_sweep_looks_again_once_the_installer_that_started_it_has_ended); nothing is ever ended to free a folder.
 """
 from __future__ import annotations
@@ -16,8 +16,8 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "rust" / "crates" / "car-watcher" / "src" / "app.rs"
-SETASIDE = ROOT / "rust" / "crates" / "car-watcher" / "src" / "setaside.rs"
+APP = ROOT / "src" / "rust" / "crates" / "car-watcher" / "src" / "app.rs"
+SETASIDE = ROOT / "src" / "rust" / "crates" / "car-watcher" / "src" / "setaside.rs"
 
 
 def function(text: str, signature: str) -> str:

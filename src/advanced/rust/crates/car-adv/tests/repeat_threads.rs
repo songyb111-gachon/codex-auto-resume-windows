@@ -1,7 +1,7 @@
 //! The threads this edition starts again and again for something outside this PC's Codex - a request to the local API, a
 //! headless turn followed, a helper program's output, a check begun - each begun and ended for real, N, 2N and 4N times,
 //! with what it asks for stood in (v0.6.28's fast check; tests/data/repeat_coverage.json names each as an answer). What is
-//! given back is blocks, bytes, native memory, handles and threads (rust/crates/car-harness/tests/repeat/meter.rs).
+//! given back is blocks, bytes, native memory, handles and threads (src/rust/crates/car-harness/tests/repeat/meter.rs).
 
 #[path = "../../../../../rust/crates/car-harness/tests/repeat/meter.rs"]
 mod meter;

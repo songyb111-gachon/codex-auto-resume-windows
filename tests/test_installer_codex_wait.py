@@ -6,7 +6,7 @@ waiting without a limit, the step list standing on its first step, done, with th
   past it the codex.exe it started is ended and the uninstall says, rather than leaves unsaid, that the plugin stays
   registered at the folder it removes, and what to do. Lifted out of the script and run against a stand-in codex.exe
   compiled here that sleeps (never Codex), with the limit made short.
-* gui/InstallerFlow.cs - the step list: an uninstall's first steps begin after a setup program's unpacking, and the wait
+* src/gui/InstallerFlow.cs - the step list: an uninstall's first steps begin after a setup program's unpacking, and the wait
   on Codex is a step of its own (codex_wait); the Finish page says the plugin was left (installer.done.plugin_left).
   Compiled into a setup program around a TEST archive and called through reflection; the window is built, never shown.
 """
@@ -31,7 +31,7 @@ import test_installer_window as window_tests  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "build" / "rust_install" / "install.ps1"
 INSTALL_PS1 = INSTALL.read_text(encoding="utf-8").replace("\r\n", "\n")
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 POWERSHELL = window_tests.POWERSHELL
 CSC = window_tests.CSC
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

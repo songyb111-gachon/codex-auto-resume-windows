@@ -592,7 +592,7 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
 fn system(base: &Path) -> (car_config::Paths, car_adv::product::edges::SystemEdges) {
     let paths = paths_of(base);
     let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../..");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../..");
     let edges = car_adv::product::edges::SystemEdges::new(paths.clone(), &root, registry);
     (paths, edges)
 }

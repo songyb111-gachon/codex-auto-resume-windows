@@ -38,8 +38,8 @@ WINDOWS = os.name == "nt"
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
-VERSIONS = (ROOT / "gui" / "DashboardVersions.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+VERSIONS = (ROOT / "src" / "gui" / "DashboardVersions.cs").read_text(encoding="utf-8")
 LINE = "installer.options.saved_accounts"
 BOX = "installer.options.delete_saved_accounts"
 

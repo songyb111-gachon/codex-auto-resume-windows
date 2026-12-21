@@ -145,7 +145,7 @@ ConvertTo-Json -InputObject $out -Compress
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             homes = {"nothing": root / "nothing", "no_app": root / "no_app", "bare_app": root / "bare",
-                     "standard": root / "standard", "advanced": root / "advanced",
+                     "standard": root / "standard", "advanced": root / "src" / "advanced",
                      "cache_only": root / "cache_only"}
             (homes["no_app"] / "runtime").mkdir(parents=True)
             (homes["bare_app"] / "app").mkdir(parents=True)

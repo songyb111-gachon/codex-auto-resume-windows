@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ADVANCED = os.environ.get("CODEX_AR_EDITION") == "advanced"
 PACKAGES = ("codex_auto_resume", "codex_auto_resume_advanced") if ADVANCED else ("codex_auto_resume",)
-PATHS = [str(ROOT / "src")] + ([str(ROOT / "advanced" / "src")] if ADVANCED else [])
+PATHS = [str(ROOT / "src")] + ([str(ROOT / "src" / "advanced" / "src")] if ADVANCED else [])
 
 # What a person's click asks of the bridge, with nothing else imported first.
 ANSWERS = r'''
@@ -151,7 +151,7 @@ class NothingRegistersAcrossModulesTests(unittest.TestCase):
 
     def test_no_module_writes_into_another_as_it_is_imported(self):
         found = []
-        for tree_name in ("src", "advanced/src"):
+        for tree_name in ("src", "src/advanced/src"):
             for path in sorted((ROOT / tree_name).rglob("*.py")):
                 for line, name in self.top_level_writes(ast.parse(path.read_bytes())):
                     found.append("%s:%d through %s" % (path.relative_to(ROOT).as_posix(), line, name))

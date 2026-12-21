@@ -90,15 +90,15 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
 
     def test_the_pinned_toolchain_is_installed_for_both_workspaces(self):
         step = _step(self.build, "Install the pinned Rust toolchain")
-        self.assertIn("(cd rust && rustup toolchain install", step)
-        self.assertIn("(cd advanced/rust && rustup toolchain install)", step)
+        self.assertIn("(cd src/rust && rustup toolchain install", step)
+        self.assertIn("(cd src/advanced/rust && rustup toolchain install)", step)
         # One pin: both workspaces' files are the same, so the two installs are one toolchain.
-        self.assertEqual((ROOT / "rust" / "rust-toolchain.toml").read_bytes(),
-                         (ROOT / "advanced" / "rust" / "rust-toolchain.toml").read_bytes())
+        self.assertEqual((ROOT / "src" / "rust" / "rust-toolchain.toml").read_bytes(),
+                         (ROOT / "src" / "advanced" / "rust" / "rust-toolchain.toml").read_bytes())
 
     def test_both_workspaces_are_built_as_every_checked_build_is(self):
-        for name, folder in (("Build the standard Rust workspace", "rust"),
-                             ("Build the advanced Rust workspace", "advanced/rust")):
+        for name, folder in (("Build the standard Rust workspace", "src/rust"),
+                             ("Build the advanced Rust workspace", "src/advanced/rust")):
             with self.subTest(step=name):
                 step = _step(self.build, name)
                 self.assertIn("working-directory: %s\n" % folder, step)
@@ -247,7 +247,7 @@ class GuiExecutablesTests(unittest.TestCase):
                 "for name in %r:\n    print(name)\n" % (list(rust_release.GUI_EXECUTABLES),), encoding="utf-8")
             (work / "build" / "make_gui.ps1").write_text("Write-Output 'built'\n", encoding="utf-8")
             for name in files:
-                folder = work / "build" / ("advanced" if name.startswith("advanced/") else "")
+                folder = work / "build" / ("advanced" if name.startswith("src/advanced/") else "")
                 (folder / name.split("/")[-1]).write_bytes(b"MZ " + name.encode("ascii"))
             (work / "step.ps1").write_text("$ErrorActionPreference = 'stop'\n" + "\n".join(lines) + "\n",
                                            encoding="utf-8")

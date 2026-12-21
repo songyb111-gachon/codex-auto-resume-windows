@@ -9,7 +9,7 @@ automatic switch waited `engine_alive`, and a person's switch was refused, while
 
 Fixture rows only (test_pairing_roles' rows and its folder): no process is read, opened or ended.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_swap_engine_row
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_swap_engine_row
 """
 from __future__ import annotations
 

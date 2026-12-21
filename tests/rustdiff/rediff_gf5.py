@@ -21,7 +21,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-FOLLOWED = ["advanced/src/codex_auto_resume_advanced/%s.py" % name
+FOLLOWED = ["src/advanced/src/codex_auto_resume_advanced/%s.py" % name
             for name in ("measure", "evidence", "vocabulary", "codex/protocol", "engine/goal")]
 BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

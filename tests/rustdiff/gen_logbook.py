@@ -13,7 +13,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGET = ROOT / "rust" / "crates" / "car-config" / "src" / "logbook_gen.rs"
+TARGET = ROOT / "src" / "rust" / "crates" / "car-config" / "src" / "logbook_gen.rs"
 SCRIPT = r'''
 import json
 from codex_auto_resume import logbook

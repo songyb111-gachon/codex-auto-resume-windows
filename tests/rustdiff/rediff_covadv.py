@@ -20,7 +20,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PACKAGE = "advanced/src/codex_auto_resume_advanced/"
+PACKAGE = "src/advanced/src/codex_auto_resume_advanced/"
 FOLLOWED = [PACKAGE + name + ".py" for name in (
     "control/account", "control/autoswitch", "control/follow", "control/remote", "control/courier",
     "codex/account", "codex/restart", "engine/autoswitch", "engine/admitted", "engine/push", "engine/usage",

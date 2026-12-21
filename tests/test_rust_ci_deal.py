@@ -564,7 +564,7 @@ class ThePythonShareTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             build(root)
-            share, lines, runs = deal.python_share([root / "rust"], [root / "seconds"])
+            share, lines, runs = deal.python_share([root / "src" / "rust"], [root / "seconds"])
             out = root / "share"
             written = deal.write_share(share, runs, out)
             documents = {path.name: json.loads(path.read_text(encoding="utf-8")) for path in written}
@@ -572,7 +572,7 @@ class ThePythonShareTests(unittest.TestCase):
 
     def test_only_files_whose_every_test_ran_no_rust_are_taken(self):
         def build(root):
-            self.part(root / "rust", "standard", 1,
+            self.part(root / "src" / "rust", "standard", 1,
                       {"tests/test_py.py": 10.0, "tests/test_ci.py": 4.0, "tests/test_mixed.py": 20.0,
                        "tests/test_rust.py": 30.0, "tests/test_skip.py": 5.0, "tests/test_unrecorded.py": 6.0},
                       {"tests/test_py.py": ["PYTHON", "PYTHON"], "tests/test_ci.py": ["CORE-INDEPENDENT", "PYTHON"],
@@ -590,12 +590,12 @@ class ThePythonShareTests(unittest.TestCase):
 
     def test_a_part_without_its_reach_gives_nothing_and_the_proxy_is_never_read(self):
         def build(root):
-            self.part(root / "rust", "advanced", 2, {"tests/test_py.py": 10.0}, {"tests/test_py.py": ["PYTHON"]},
+            self.part(root / "src" / "rust", "advanced", 2, {"tests/test_py.py": 10.0}, {"tests/test_py.py": ["PYTHON"]},
                       reach=False)
-            proxy = root / "rust" / "rust-proxy-1"
-            self.write(proxy, "seconds.json", {"lane": "proxy", "seconds": {"advanced/tests/test_advanced_x.py": 50.0}})
+            proxy = root / "src" / "rust" / "rust-proxy-1"
+            self.write(proxy, "seconds.json", {"lane": "proxy", "seconds": {"src/advanced/tests/test_advanced_x.py": 50.0}})
             self.write(proxy, "reach.json", {"lane": "proxy", "tests": {
-                "test_advanced_x.Case.test_0": {"file": "advanced/tests/test_advanced_x.py", "class": "PYTHON"}}})
+                "test_advanced_x.Case.test_0": {"file": "src/advanced/tests/test_advanced_x.py", "class": "PYTHON"}}})
         share, lines, documents = self.share(build)
         self.assertEqual(share, {})
         self.assertEqual(documents, {})
@@ -606,17 +606,17 @@ class ThePythonShareTests(unittest.TestCase):
             for tree, factor in (("dev", 1.0), ("main", 3.0)):
                 self.write(root / "seconds" / ("seconds-release-rest-%s-1" % tree), "seconds.json", {
                     "lane": "release", "parts": 2, "part": 1, "python": "3.14.10", "run": "9",
-                    "seconds": {"advanced/tests/test_advanced_page_x.py": 100.0 * factor, "tests/test_build_y.py": 8.0}})
-            self.part(root / "rust", "advanced", 1, {"tests/test_py.py": 12.0}, {"tests/test_py.py": ["PYTHON"]})
+                    "seconds": {"src/advanced/tests/test_advanced_page_x.py": 100.0 * factor, "tests/test_build_y.py": 8.0}})
+            self.part(root / "src" / "rust", "advanced", 1, {"tests/test_py.py": 12.0}, {"tests/test_py.py": ["PYTHON"]})
         share, _, documents = self.share(build)
-        self.assertEqual(share, {"advanced": {"advanced/tests/test_advanced_page_x.py": 200.0, "tests/test_py.py": 12.0},
+        self.assertEqual(share, {"advanced": {"src/advanced/tests/test_advanced_page_x.py": 200.0, "tests/test_py.py": 12.0},
                                  "standard": {"tests/test_build_y.py": 8.0}})
         self.assertEqual(sorted(documents), ["python-share-advanced.json", "python-share-standard.json"])
 
     def test_a_reach_of_another_lane_is_refused(self):
         def build(root):
-            self.part(root / "rust", "standard", 1, {"tests/test_py.py": 10.0}, {"tests/test_py.py": ["PYTHON"]})
-            reach = root / "rust" / "rust-outcomes-standard-1" / "reach.json"
+            self.part(root / "src" / "rust", "standard", 1, {"tests/test_py.py": 10.0}, {"tests/test_py.py": ["PYTHON"]})
+            reach = root / "src" / "rust" / "rust-outcomes-standard-1" / "reach.json"
             document = json.loads(reach.read_text(encoding="utf-8"))
             document["lane"] = "advanced"
             reach.write_text(json.dumps(document), encoding="utf-8")
@@ -636,8 +636,8 @@ class ThePythonShareTests(unittest.TestCase):
             table = root / "durations.json"
             table.write_bytes((ROOT / "tests" / "data" / "durations.json").read_bytes())
             took = {names[0]: standard[names[0]] * 3 + 120, names[1]: standard[names[1]] * 3 + 120}
-            self.part(root / "rust", "standard", 1, took, {names[0]: ["PYTHON"], names[1]: ["MIXED"]})
-            share, _, runs = deal.python_share([root / "rust"], [])
+            self.part(root / "src" / "rust", "standard", 1, took, {names[0]: ["PYTHON"], names[1]: ["MIXED"]})
+            share, _, runs = deal.python_share([root / "src" / "rust"], [])
             deal.write_share(share, runs, root / "share")
             parts.refresh_seconds([root / "share"], {"standard": 4, "advanced": 6, "release": 2}, table)
             _, after = parts.read_durations(table)
@@ -650,9 +650,9 @@ class ThePythonShareTests(unittest.TestCase):
     def test_the_command_line_writes_the_share_where_it_is_told(self):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
-            self.part(root / "rust", "standard", 1, {"tests/test_py.py": 10.0}, {"tests/test_py.py": ["PYTHON"]})
+            self.part(root / "src" / "rust", "standard", 1, {"tests/test_py.py": 10.0}, {"tests/test_py.py": ["PYTHON"]})
             with unittest.mock.patch("sys.stdout") as out:
-                code = lanes.main(["--python-share", str(root / "rust"), "--rest", str(root / "seconds"),
+                code = lanes.main(["--python-share", str(root / "src" / "rust"), "--rest", str(root / "seconds"),
                                    "--out", str(root / "share")])
             self.assertEqual(code, 0)
             self.assertTrue((root / "share" / "python-share-standard.json").is_file())

@@ -322,7 +322,7 @@ class WindowTests(unittest.TestCase):
         return guiscan.member_body("SettingsForm", name)
 
     def test_the_dialog_is_a_window_source_of_the_dashboard(self):
-        self.assertIn("gui/DashboardVersions.cs", guiscan.group("dashboard"))
+        self.assertIn("src/gui/DashboardVersions.cs", guiscan.group("dashboard"))
 
     def test_the_button_follows_show_me_what_happens_and_has_one_handler(self):
         """It was last in the Tools card from v0.6.12; v0.6.16-beta.3's check of why a failure was not taken up
@@ -479,7 +479,7 @@ class WindowTests(unittest.TestCase):
                           ("edition.standard", "Standard"), ("edition.advanced", "Advanced")):
             with self.subTest(key):
                 self.assertEqual(english[key], said)
-                self.assertIn('S("%s", "%s")' % (key, said), guiscan.read("gui/DashboardVersions.cs"))
+                self.assertIn('S("%s", "%s")' % (key, said), guiscan.read("src/gui/DashboardVersions.cs"))
 
 
 if __name__ == "__main__":

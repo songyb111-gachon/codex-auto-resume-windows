@@ -161,7 +161,7 @@ fn every_bridge_line_goes_to_the_cores_bridge_with_the_words_from_the_command_on
 
 #[test]
 fn the_v0626_dashboards_own_lines_are_taken() {
-    // gui/SettingsApp.cs Bridge.Call and gui/Dashboard.cs PersistentBridge at v0.6.26, as Windows splits their
+    // src/gui/SettingsApp.cs Bridge.Call and src/gui/Dashboard.cs PersistentBridge at v0.6.26, as Windows splits their
     // command lines: the window's first reads, a Save, Pending's Cancel, the long-lived pipe.
     let scratch = Scratch::new("v0626");
     let source = scratch.source();

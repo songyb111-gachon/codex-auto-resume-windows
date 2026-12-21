@@ -1,4 +1,4 @@
-//! The heap the watcher has (v0.6.28, DESIGN-REPLACE-24H.md part C). The host's manifest (gui/host.manifest) asks
+//! The heap the watcher has (v0.6.28, DESIGN-REPLACE-24H.md part C). The host's manifest (src/gui/host.manifest) asks
 //! Windows for the segment heap; a test program has none, so what it commits would be the default heap's, which a day of
 //! small blocks of every size leaves in pieces (from 16.0 to 22.5 MiB in a 24-hour run of v0.6.27). So the program
 //! runs again from a copy of itself with the host's own manifest in it; `CAR_REPEAT_HEAP=default` leaves the manifest

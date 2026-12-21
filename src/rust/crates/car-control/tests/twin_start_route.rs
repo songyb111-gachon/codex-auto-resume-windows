@@ -1,4 +1,4 @@
-//! Rust twin of tests/test_plug_points.py StartRouteTests (rust/LEDGER-DIFFS-REVIEW.md E1-E6), which the core proxy
+//! Rust twin of tests/test_plug_points.py StartRouteTests (docs/rust/LEDGER-DIFFS-REVIEW.md E1-E6), which the core proxy
 //! cannot carry: their Control holds a plug that answers in Python, and car-control asks only a Rust plug. Here
 //! car-control's own `start_for_codex` runs over a scratch installation (twin_common) with a plug of this file's that
 //! writes down every hook it is asked and names the route each case scripts; the host answers Windows' job, the install

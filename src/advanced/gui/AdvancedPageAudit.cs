@@ -1,9 +1,9 @@
 // ADVANCED-EDITION-CODE: in the advanced edition's window, never the standard one's.
 //
-// Codex Auto Resume - the Advanced features page checking itself, on demand (advanced/gui/AdvancedPage.cs).
+// Codex Auto Resume - the Advanced features page checking itself, on demand (src/advanced/gui/AdvancedPage.cs).
 //
-// Two entry points, as the standard window has LayoutAudit (gui/WindowAudit.cs), and run by
-// advanced/tests/test_advanced_page_*.py (their shared harness is advanced/tests/pagecase.py), never by the window a
+// Two entry points, as the standard window has LayoutAudit (src/gui/WindowAudit.cs), and run by
+// src/advanced/tests/test_advanced_page_*.py (their shared harness is src/advanced/tests/pagecase.py), never by the window a
 // person opens:
 //
 //   * AdvancedLayoutAudit lays the page out in one language at one scaling, each capability open in turn - the
@@ -201,8 +201,8 @@ namespace CodexAutoResume
                 {
                     form.OpenAdvanced(id);
                     form.FillAdvancedList();
-                    form.AuditAdvanced("advanced/" + id, findings);
-                    form.AuditCustomValues("advanced/" + id, dialogsSeen, findings);
+                    form.AuditAdvanced("src/advanced/" + id, findings);
+                    form.AuditCustomValues("src/advanced/" + id, dialogsSeen, findings);
                 }
                 var reports = Json.Parse(reportsJson) as List<object> ?? new List<object>();
                 foreach (string id in ids)
@@ -215,7 +215,7 @@ namespace CodexAutoResume
                         form.AdoptReportState(item, reports[n] as Dictionary<string, object>);
                         form.FillAdvancedList();
                         form.RefreshReport();
-                        form.AuditAdvanced("advanced/" + id + "/report " + n, findings);
+                        form.AuditAdvanced("src/advanced/" + id + "/report " + n, findings);
                     }
                     form.AdoptReportState(item, null);
                 }
@@ -257,9 +257,9 @@ namespace CodexAutoResume
                 {
                     form.ShowAdvancedList(listing);
                     form.OpenAdvanced(ids[0]);
-                    form.AuditNarrowestOn(int.MaxValue, "advanced/" + ids[0] + " at the narrowest", findings);
+                    form.AuditNarrowestOn(int.MaxValue, "src/advanced/" + ids[0] + " at the narrowest", findings);
                     form.AuditNarrowestOn(form.Px(TextScale.NarrowestWidth),
-                                          "advanced/" + ids[0] + " at the narrowest on the narrowest screen", findings);
+                                          "src/advanced/" + ids[0] + " at the narrowest on the narrowest screen", findings);
                 }
             });
             return string.Join("\n", findings.ToArray());

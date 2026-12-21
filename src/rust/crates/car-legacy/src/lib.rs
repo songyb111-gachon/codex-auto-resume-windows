@@ -9,7 +9,7 @@
 //! Start-menu shortcut `install` made where the home had no settings window, and a settings window of an earlier
 //! version still open across the update (its Repair, its Desktop-shortcut box, and its bridges: the maintainer's
 //! decision 8, 2026-12-10). This program answers to those names, and to nothing else: it accepts only the exact command
-//! lines in [`ACCEPTED`] and [`BRIDGE`], which `rust/tools/legacy_lines.py` collects from every tag
+//! lines in [`ACCEPTED`] and [`BRIDGE`], which `src/rust/tools/legacy_lines.py` collects from every tag
 //! (`tests/data/published.txt`; the test `published` holds the two to each other both ways). Any other command line is
 //! refused with nothing run. No line's code is ever run or looked into: a bridge line is known by its code being, byte
 //! for byte, the one every published window wrote, and by a command word from a fixed list.
@@ -165,7 +165,7 @@ macro_rules! windowless {
 }
 
 /// Every command line a published version starts `runtime\python.exe` or `runtime\pythonw.exe` with, and nothing more.
-/// `tests/published.rs` holds this to `tests/data/published.txt` (`rust/tools/legacy_lines.py`) both ways.
+/// `tests/published.rs` holds this to `tests/data/published.txt` (`src/rust/tools/legacy_lines.py`) both ways.
 pub const ACCEPTED: &[Line] = &[
     // The bootstraps' repair branch (v0.5.2-v0.5.7 without --keep-state) and Invoke-InstalledSetup (v0.6.12 on);
     // `-X disable-remote-debug` from v0.6.19-beta.3.
@@ -293,7 +293,7 @@ pub const ACCEPTED: &[Line] = &[
     console!(Command, 1, [SETUP, "logs", "--lines", "{value}"]),
     console!(Command, 1, [SETUP, "uninstall"]),
     console!(Command, 1, [SETUP, "uninstall", "--purge"]),
-    // A settings window of v0.6.19-beta.3 on, open across the update: its Desktop-shortcut box (gui/InstallerFlow.cs).
+    // A settings window of v0.6.19-beta.3 on, open across the update: its Desktop-shortcut box (src/gui/InstallerFlow.cs).
     console!(
         Command,
         3,

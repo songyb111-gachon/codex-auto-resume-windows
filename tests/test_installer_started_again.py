@@ -40,8 +40,8 @@ from test_installer_window import CSC, PAIRS, POWERSHELL, _build, _powershell
 from codex_auto_resume import l10n
 
 ROOT = Path(__file__).resolve().parents[1]
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
-WINDOW = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+WINDOW = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
 SETUP_WINDOW = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 KEY = "installer.done.started_again"

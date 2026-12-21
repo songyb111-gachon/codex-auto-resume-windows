@@ -22,24 +22,24 @@
   실행으로 보입니다. 릴리스는 3.14로 빌드합니다. 테스트하는 버전을 늘려도 그 고정은 바뀌지 않습니다. 워크플로나, 이 문서와 README가 밝히는
   최소 버전이 그 파일과 어긋나면 `tests/test_python_support.py`가 실패합니다.
 - Rust 코어를 위해서는 rustup, Microsoft C++ 빌드 도구(MSVC. Rust의 Windows 대상이 그 `link.exe`로 링크합니다), Git
-  Bash. Cargo 작업 공간은 둘입니다. 표준판의 `rust/`(코어의 크레이트, car-legacy, MCP 런처)와 고급판의 `advanced/rust/`이며,
-  고급판은 표준 크레이트에 경로로 닿고 `rust/`는 고급판을 가리키지 않습니다. 작업 공간마다 `rust-toolchain.toml`에 Rust
+  Bash. Cargo 작업 공간은 둘입니다. 표준판의 `src/rust/`(코어의 크레이트, car-legacy, MCP 런처)와 고급판의 `src/advanced/rust/`이며,
+  고급판은 표준 크레이트에 경로로 닿고 `src/rust/`는 고급판을 가리키지 않습니다. 작업 공간마다 `rust-toolchain.toml`에 Rust
   1.100.0을 고정하고(그 폴더에서 `rustup toolchain install`을 실행하면 설치됩니다) `Cargo.lock`으로 의존성을 잠급니다. 검사하는
   빌드는 모두 `tools/rustflags.sh`를 먼저 불러오고 cargo를 `--locked`로 실행합니다.
-  [`rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/rust/GROUNDWORK.md)가
+  [`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)가
   작업 공간과 크레이트 그래프와 그 검사를 설명하고, cargo-deny 0.22.0(`cargo deny --locked check`)이 라이선스, 금지 목록,
   출처, 보안 권고를 확인합니다.
 - 유닛 테스트 이상을 실행하려면 ChatGPT/Codex 데스크톱 앱.
-- 창, 워처 호스트(`CodexAutoResume.exe`. `gui/host.sources`로 컴파일하며 코어의 `car_core.dll`을 불러옵니다), 설치
+- 창, 워처 호스트(`CodexAutoResume.exe`. `src/gui/host.sources`로 컴파일하며 코어의 `car_core.dll`을 불러옵니다), 설치
   마법사(`build/setup/`, `build/make_setup.py`가 빌드), 이 C# 프로그램 세 개를 빌드하려면 .NET Framework
   4.8(지원되는 모든 Windows에 이미 들어 있습니다). v0.6.27부터 MCP 런처는 Rust 프로그램(car-bin의
-  `codex-auto-resume-mcp.exe`)입니다. 창 자체는 `gui/SettingsApp.cs`(창과 설정 페이지)와
-  `gui/Dashboard.cs`(페이지 이동과 개요, 대기 중, 기록, 통계, 진단 페이지)이고, 두 파일이 그리는 데 쓰는
-  부드러운 컨트롤은 `gui/SoftTheme.cs`(색과 크기와 모션), `gui/SoftDepth.cs`(그림자),
-  `gui/SoftLayout.cs`(무엇이 무엇을 담는지), `gui/SoftFields.cs`(버튼, 체크박스, 선택, 텍스트),
-  `gui/SoftCombo.cs`(드롭다운), `gui/SoftCallout.cs`(따로 짚어 둔 알림인 콜아웃), `gui/SoftList.cs`,
-  `gui/Marks.cs`(상태 불빛)입니다. `gui/Brand.cs`는 생성된 팔레트입니다. 컴파일 목록은
-  `gui/window.sources` 한 곳에만 있습니다. 창 소스를 새로 만들면 그 파일 하나에만 추가하면 되고,
+  `codex-auto-resume-mcp.exe`)입니다. 창 자체는 `src/gui/SettingsApp.cs`(창과 설정 페이지)와
+  `src/gui/Dashboard.cs`(페이지 이동과 개요, 대기 중, 기록, 통계, 진단 페이지)이고, 두 파일이 그리는 데 쓰는
+  부드러운 컨트롤은 `src/gui/SoftTheme.cs`(색과 크기와 모션), `src/gui/SoftDepth.cs`(그림자),
+  `src/gui/SoftLayout.cs`(무엇이 무엇을 담는지), `src/gui/SoftFields.cs`(버튼, 체크박스, 선택, 텍스트),
+  `src/gui/SoftCombo.cs`(드롭다운), `src/gui/SoftCallout.cs`(따로 짚어 둔 알림인 콜아웃), `src/gui/SoftList.cs`,
+  `src/gui/Marks.cs`(상태 불빛)입니다. `src/gui/Brand.cs`는 생성된 팔레트입니다. 컴파일 목록은
+  `src/gui/window.sources` 한 곳에만 있습니다. 창 소스를 새로 만들면 그 파일 하나에만 추가하면 되고,
   `build/make_gui.ps1`과 모든 테스트가 그 파일을 읽습니다.
 
 여기 있는 어느 것도 관리자 권한이 필요하지 않습니다. 다만 MSVC 빌드 도구를 설치할 때는 필요할 수 있습니다.
@@ -53,19 +53,19 @@ python -m unittest discover -s tests
 먼저 `PYTHONPATH=src`를 설정하거나, `src`를 import할 수 있는 체크아웃에서 실행하세요.
 
 이것은 `src/`의 Python 기준 코드를 대상으로 테스트 모음을 돌립니다. v0.6.27부터는 같은 테스트 모음이 고치지 않은 채
-Rust 코어를 대상으로도 돕니다. 두 작업 공간을 빌드한 뒤(`rust/`와 `advanced/rust/`에서 `. tools/rustflags.sh release &&
+Rust 코어를 대상으로도 돕니다. 두 작업 공간을 빌드한 뒤(`src/rust/`와 `src/advanced/rust/`에서 `. tools/rustflags.sh release &&
 cargo build --release --locked`), `python tests/rustdiff/rust_lanes.py --lane standard --part 1/7 -v`가 `CODEX_AR_CORE=rust`로
 한 부분을 돌려 진입점, 엔진, 고급판 패키지를 Rust 빌드로 보냅니다. 크레이트에는 따로 테스트가 있습니다. 작업 공간 폴더마다
 `. tools/rustflags.sh`를 불러온 뒤 CI처럼 `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`,
 `cargo test --locked`, `cargo deny --locked check`를 실행하세요.
 
 CI는 Rust 코어를 돌립니다. `.github/workflows/test.yml`은 `dev`와 `main`에 푸시할 때마다, 그리고 모든 풀 리퀘스트에서,
-릴리스가 하듯 `.github/workflows/rust.yml`을 부릅니다. 두 작업 공간의 cargo 검사, 표준판 바이너리를 `advanced/`가 있을 때와
+릴리스가 하듯 `.github/workflows/rust.yml`을 부릅니다. 두 작업 공간의 cargo 검사, 표준판 바이너리를 `src/advanced/`가 있을 때와
 없을 때 두 폴더에서 빌드해 바이트 단위로 비교하는 다시 빌드 검사, 두 압축 파일과 설치 마법사를 빌드해 판 감사와 공개된 모든
 부트스트랩과 설치 프로그램의 증명을 돌리는 패키지 작업, 판마다 그 프로그램을 임시 홈에서 설치, 상태, 제거까지 돌려 보는
 검사, 그리고 Rust 코어를 대상으로 판마다 일곱 부분으로 나눈 테스트 모음과 네 부분으로 나눈 고급판 프록시 파일입니다. 트리가
 아직 main의 것이 아니면 표준 레인과 프록시를 main의 트리에서 한 번 더 돌립니다. 그 옆에서 test.yml은 Rust 작업이 돌리지 않는
-릴리스 레인의 파일만(`rust/RELEASE-TESTS.md`) 두 트리에서 Python 코어로 돌리고, 도구 작업 하나를 가장 새 Python으로
+릴리스 레인의 파일만(`docs/rust/RELEASE-TESTS.md`) 두 트리에서 Python 코어로 돌리고, 도구 작업 하나를 가장 새 Python으로
 돌립니다. fork에서 온 풀 리퀘스트도 이 모두를 읽기 전용 토큰으로, 비밀값 없이, 캐시를 쓰지 않고 돌립니다. `rust.yml`은
 Rust 작업 브랜치에 푸시할 때 혼자서도 돕니다.
 
@@ -106,7 +106,7 @@ python scripts/test_parts.py                                # suite 전체: `uni
 
 레인에 맞는 `PYTHONPATH`와 `CODEX_AR_EDITION`은 스크립트가 직접 설정합니다. 레인은 `standard`,
 `advanced`, `release`(코어가 Python이던 동안 릴리스가 빌드 전에 돌리던 두 테스트 모음. 이제 릴리스는 Rust 코어의 CI를 먼저
-돌리고, Python으로는 이 레인의 파일 중 어떤 Rust 작업도 돌리지 않는 것만 돌립니다. `rust/RELEASE-TESTS.md`가 그 목록입니다)입니다.
+돌리고, Python으로는 이 레인의 파일 중 어떤 Rust 작업도 돌리지 않는 것만 돌립니다. `docs/rust/RELEASE-TESTS.md`가 그 목록입니다)입니다.
 병렬 실행의 각 부분에는 자기만의 `TEMP`와 `TMP`를 주고, 모든 자식 프로세스는 콘솔 창 없이 시작합니다. 병렬 부분들은 한 컴퓨터를 나눠 쓰므로, 빨라지는
 정도는 프로세서에 남는 여유만큼입니다. 창 테스트들은 데스크톱 하나를 두고 다툽니다. 모든 쪽을 모든 언어로 다섯
 배율에서 배치해 보는 창의 배치 감사는 언어별로 네 모듈에 나뉩니다. `tests/test_gui_layout.py`가 첫 몫을,
@@ -175,7 +175,7 @@ job을 한 번 다시 돌립니다. 그래서 러너가 잠깐 탈이 나도 REA
 
 ## 창을 재기
 
-빠르기도 다른 주장과 같아서, 믿는 대신 확인하는 방법이 `build/measure_window.py`입니다. `gui/*.cs`를 임시
+빠르기도 다른 주장과 같아서, 믿는 대신 확인하는 방법이 `build/measure_window.py`입니다. `src/gui/*.cs`를 임시
 폴더에 빌드한 뒤 진짜 창을 쪽마다, 구역마다 걷습니다. 화면 밖에서 브리지도 타이머도 없이 도는
 `SettingsForm.LayoutAudit`이며, 두 언어와 두 배율에서 재고 중앙값을 찍습니다.
 
@@ -201,8 +201,8 @@ py build/measure_window.py --tree <다른 체크아웃>
 v0.5.7까지의 모든 압축 파일은 action을 움직이는 태그로 참조하던 예전의 단일 작업 워크플로가 빌드했고, 그 실행 파일은 재현할 수 없습니다.
 
 ```bash
-(cd rust && . tools/rustflags.sh release && cargo build --release --locked)
-(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
+(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
+(cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
 python build/make_release.py --edition standard --rust --version <version> --output build/dist --setup
@@ -303,7 +303,7 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
   `/Brepro`(링크 타임스탬프 없음)와 `/DEBUG:NONE`(PDB 없음)으로 링크하며 빌드 폴더, `CARGO_HOME`, `RUSTUP_HOME`의 경로를
   다시 매기므로, 빌드한 기기의 경로가 바이트에 들어가지 않습니다. 자기 루트 밖의 크레이트에 닿는 작업 공간은
   `tools/metaseed.rs`를 거쳐 빌드하며, 그것이 그 크레이트에 폴더가 빠진 메타데이터 해시를 줍니다.
-  `advanced/rust/tools/check_rebuild.sh`는 표준판 바이너리를 `advanced/`가 있을 때와 없을 때 두 폴더에서 두 번 빌드해 모든
+  `src/advanced/rust/tools/check_rebuild.sh`는 표준판 바이너리를 `src/advanced/`가 있을 때와 없을 때 두 폴더에서 두 번 빌드해 모든
   `.exe`와 `.dll`을 바이트 단위로 비교하고 프로필 경로가 들어 있는지 살핍니다. 서로 다른 MSVC 링커 빌드가 같은 바이트를
   낸다고 기대하지는 않습니다.
 - **압축 파일.** `build/make_release.py`가 파일 순서, 항목 타임스탬프, 압축 수준을 고정하고, 빌드한
@@ -424,9 +424,9 @@ v0.6.0에서 새로 생겼습니다. v0.5.0부터 v0.5.7까지의 모든 압축 
 
 색상, 아이콘, 그리고 그것들을 담고 있는 생성 파일은
 [docs/BRAND.ko.md](BRAND.ko.md)에서 다룹니다. 요약하면 이렇습니다. 팔레트는
-`src/codex_auto_resume/brand/`에 있고, `gui/Brand.cs`와 `assets/brand/icon.svg`는 거기서
+`src/codex_auto_resume/brand/`에 있고, `src/gui/Brand.cs`와 `assets/brand/icon.svg`는 거기서
 생성되며, `tests/test_brand.py`가 둘을 다시 생성해 비교합니다. 창이나 패널 스타일시트에 색상 리터럴을
-직접 쓰지 마세요. `tests/test_gui_theme.py`가 창의 손으로 쓰는 모든 소스, 곧 `gui/window.sources`의
+직접 쓰지 마세요. `tests/test_gui_theme.py`가 창의 손으로 쓰는 모든 소스, 곧 `src/gui/window.sources`의
 `[settings]`, `[dashboard]`, `[controls]` 그룹에서 그것 - 리터럴, 이름 있는 색, 직접 그린 밝은 브랜드
 색 - 을 거부하므로, 그룹에 파일을 더해도 따로 고치지 않아도 검사됩니다. 크기를 픽셀로 직접 적은 것을
 잡아내는 테스트(`tests/test_brand.py`)는 `[settings]` 쪽만 읽으므로, 대시보드 파일에 픽셀 크기를 직접
@@ -478,7 +478,7 @@ python build/l10n.py check                  # 하나라도 불완전하면 종�
 베트남어처럼) 그 언어는 대시보드, 팝업, 카드, 패널 모두에서 Segoe UI로 씁니다(`win/typeface.py`). 오른쪽에서 왼쪽으로
 쓰는 언어에서는 모든 화면이 좌우를 뒤집어 그려집니다. 팝업, 카드, 패널(`tests/test_right_to_left.py`), 그리고
 대시보드와 그 대화 상자, 고급 기능 페이지, 설치 창은 양쪽으로 한 번씩 배치해 왼쪽에서 오른쪽 배치를 그대로
-뒤집은 모습인지 확인합니다(`gui/SoftMirror.cs`, `tests/test_gui_mirrored_window.py`, `tests/test_setup_mirrored.py`).
+뒤집은 모습인지 확인합니다(`src/gui/SoftMirror.cs`, `tests/test_gui_mirrored_window.py`, `tests/test_setup_mirrored.py`).
 
 ## 브랜치와 언어
 
@@ -596,7 +596,7 @@ embeddable Python을 `build/cache/`로 내려받기도 합니다.
 디자인도 같은 방식으로 고정합니다. 디자인별 그림이 아니면 모든 그림은 부드럽게입니다.
 
 `assets/screenshots.json`에는 각 이미지가 어떤 입력에서 렌더링되었는지 다이제스트가 기록됩니다.
-창은 두 부분으로 나누어 기록합니다. 하나는 창을 컴파일하는 파일들입니다 — `gui/window.sources`가 컴파일하는 모든 소스(`<window sources>` 입력 하나), DPI
+창은 두 부분으로 나누어 기록합니다. 하나는 창을 컴파일하는 파일들입니다 — `src/gui/window.sources`가 컴파일하는 모든 소스(`<window sources>` 입력 하나), DPI
 매니페스트, 플러그인 매니페스트, 아이콘, 캡처·빌드 스크립트. 그 목록이 `build/make_screenshots.py`의
 `WINDOW_INPUTS`입니다. 다른 하나는 브리지가 창에 건네는 내용입니다. 생성기가 임시 설치본을 상대로 창이
 묻는 것과 똑같은 질문을 브리지에 던지고, 시계와 경로와 기계마다 달라지는 답은 고정한 채 그 응답의
@@ -806,9 +806,9 @@ GitHub가 여러분의 계정에 대해 알려 주는 그대로이며, 파일에
 
 ## 코드의 계층
 
-v0.6.27부터 제품은 Rust 코어, 곧 `rust/`와 `advanced/rust/`의 크레이트입니다. 그 그래프는 cargo가 강제하고
-`rust/tools/check_groundwork.py`가 계획과 양방향으로 맞춥니다
-([`rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/rust/GROUNDWORK.md)).
+v0.6.27부터 제품은 Rust 코어, 곧 `src/rust/`와 `src/advanced/rust/`의 크레이트입니다. 그 그래프는 cargo가 강제하고
+`src/rust/tools/check_groundwork.py`가 계획과 양방향으로 맞춥니다
+([`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)).
 이 절이 설명하는 Python 패키지는 Rust 코어가 동작 하나하나를 대신하는 기준으로 `src/`에 남아 있고, 아래 규칙은 지금도
 그것을 묶어 둡니다.
 
@@ -848,7 +848,7 @@ Python 패키지는 계층으로 짜여 있고, import는 한 방향으로만 �
 어느 부분이 어느 부분을 호출하는지의 그래프입니다. 계층이 맞으면서도 두 부분에 걸친 모듈이 있을 수
 있으므로, 모듈을 새로 만들면 `test_layers.py`뿐 아니라 거기에도 한 줄이 필요합니다.
 
-창의 C#도 같은 방식으로 묶어 둡니다. `gui/window.sources`가 컴파일 목록이고 그것이 적힌 유일한
+창의 C#도 같은 방식으로 묶어 둡니다. `src/gui/window.sources`가 컴파일 목록이고 그것이 적힌 유일한
 곳이며, `[settings]`, `[dashboard]`, `[controls]`, `[generated]`로 나뉩니다. `tests/guiscan.py`가
 그것을 읽고, 창의 코드에 대한 규칙은 파일 이름이 아니라 그룹을 묻습니다. 그래서 그룹에 파일을 더하면
 그 그룹에 대한 모든 규칙이 함께 적용됩니다. `guiscan.type_body`와 `guiscan.member_body`는 타입이나

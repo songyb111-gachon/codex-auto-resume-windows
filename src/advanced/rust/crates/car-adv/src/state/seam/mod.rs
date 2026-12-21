@@ -1,4 +1,4 @@
-//! What the advanced store reads of modules other seats port, behind seams the integration replaces (rust/GROUNDWORK.md,
+//! What the advanced store reads of modules other seats port, behind seams the integration replaces (docs/rust/GROUNDWORK.md,
 //! "The advanced store (S7.1a)" and "Integration 5"). The registry and the vocabulary are no longer seams: the store
 //! reads `crate::registry` and `crate::vocabulary` (S7.1b's) directly.
 //!

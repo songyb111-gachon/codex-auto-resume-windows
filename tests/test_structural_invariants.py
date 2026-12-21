@@ -221,7 +221,7 @@ class OneSenderTests(unittest.TestCase):
         neither edition ever calls it: a parent hears of its subagents in its own continuation (the advanced
         engine/subagent.py), and nothing is ever written to a subagent. No source file of either names it."""
         root = Path(__file__).resolve().parents[1]
-        named = sorted(str(path.relative_to(root)) for folder in (root / "src", root / "advanced" / "src")
+        named = sorted(str(path.relative_to(root)) for folder in (root / "src", root / "src" / "advanced" / "src")
                        for path in folder.rglob("*") if path.suffix in (".py", ".ps1", ".js", ".cs")
                        and "inject_items" in path.read_text(encoding="utf-8", errors="replace"))
         self.assertEqual(named, [])
@@ -332,7 +332,7 @@ class EntryPointTests(unittest.TestCase):
         ("codex_auto_resume.cli", "main", "scripts/plugin_setup.py", "from codex_auto_resume.cli import main"),
         # v0.6.27 (P6 S6.2a): the window and the MCP launcher no longer start Python - they run the installation's core,
         # `codex-auto-resume.exe bridge ...` and `mcp` (tests/test_window_core.py) - so controlcli's and mcpserver's rows,
-        # which named gui/SettingsApp.cs, gui/Dashboard.cs and gui/McpLauncher.cs as their callers, went with them.
+        # which named src/gui/SettingsApp.cs, src/gui/Dashboard.cs and gui/McpLauncher.cs as their callers, went with them.
         ("codex_auto_resume.app", "App", "scripts/plugin_setup.py", "from codex_auto_resume.app import App"),
         ("codex_auto_resume.config", "Paths", "scripts/plugin_setup.py", "config.Paths("),
         ("codex_auto_resume.control", "Control", "scripts/plugin_setup.py", "control.Control("),

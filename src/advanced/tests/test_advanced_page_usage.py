@@ -8,7 +8,7 @@ here reads the real installation, the real Software\\Policies keys or a real Cod
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_page_usage.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_page_usage.py
 """
 from __future__ import annotations
 

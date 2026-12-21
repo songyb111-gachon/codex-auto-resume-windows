@@ -5,7 +5,7 @@ undone two minutes later had already lost the person's words, where core's route
 (DUE_FOR) for a conversation it does not find. Now the stop's turn waits that day: back within it, the message is carried;
 only after it does the message end, as one that waited too long ("not sent: it waited too long" on the page).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_archive_grace
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_archive_grace
 """
 from __future__ import annotations
 

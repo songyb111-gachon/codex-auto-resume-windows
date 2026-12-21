@@ -9,7 +9,7 @@ A server on this PC's loopback answers over plain HTTP - the address check let t
 test_advanced_courier_http's trickle tests do - and sends a header line every 0.1 s, inside each read's 1 s timeout. The
 courier's own opener is used (no opener given), so its held connection is what is tested. Nothing reaches the network.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_courier_stream_headers
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_courier_stream_headers
 """
 from __future__ import annotations
 

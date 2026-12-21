@@ -103,7 +103,7 @@ class Numbers(unittest.TestCase):
 
     def test_the_window_s_one_shot_call_outlasts_the_longest_wait(self):
         """The Start button's call ends at LongCallMilliseconds: the longer wait, with an interpreter's start, fits."""
-        settings = (ROOT / "gui" / "SettingsApp.cs").read_text(encoding="utf-8")
+        settings = (ROOT / "src" / "gui" / "SettingsApp.cs").read_text(encoding="utf-8")
         long_call = int(re.search(r"\bLongCallMilliseconds = (\d+);", settings).group(1))
         self.assertGreater(long_call, control.CHOSEN_START_TIMEOUT * 1000 + 30000)
 

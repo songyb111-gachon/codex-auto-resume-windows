@@ -472,7 +472,7 @@ namespace CodexAutoResume
         /// version from before v0.6.20, which answers nothing, was not asked, and two Dashboards stood on top of each other.
         /// So the window that is open is asked to come forward here, and where it does not answer, a Dashboard running that
         /// very program (RunsAlready) is left to show itself: nothing is started, and this window closes as it always did.
-        /// The setup program's Finish opens it the same way (HandOver.OpenOnce, gui/HostApp.cs, which both compile).
+        /// The setup program's Finish opens it the same way (HandOver.OpenOnce, src/gui/HostApp.cs, which both compile).
         /// Started, it opens on `page`, the page this window stood on (PageArgument; null: the Overview).
         private static bool OpenNewDashboard(string root, string page)
         {
@@ -505,7 +505,7 @@ namespace CodexAutoResume
 
         /// The environment variable that carries it to the release's setup program, through the bootstrap's handover: the
         /// page's name alone, which the setup checks against the window's pages before it opens the new Dashboard on it
-        /// (rust/crates/car-bin, open_dashboard).
+        /// (src/rust/crates/car-bin, open_dashboard).
         internal const string UpdatingPageVariable = "CODEX_AUTO_RESUME_UPDATING_PAGE";
 
         /// The identity of the process holding the watcher's heartbeat, or null where there

@@ -16,23 +16,23 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ENGINE = "advanced/src/codex_auto_resume_advanced/engine/"
+ENGINE = "src/advanced/src/codex_auto_resume_advanced/engine/"
 PORTED = [ENGINE + name + ".py" for name in ("silent", "everyconversation", "parallel", "sessions", "oncemore",
                                              "headless", "compact", "fallback", "retries",
                                              # S7.2e1b
                                              "emptyreply", "keepgoing", "goal", "subagent", "markerfree", "foropen",
                                              "opentarget", "steer", "promptqueue", "chat", "admitted")] + [
     # what the ported code reads beside them
-    "advanced/src/codex_auto_resume_advanced/codex/headless.py", "advanced/src/codex_auto_resume_advanced/runtime.py",
-    "advanced/src/codex_auto_resume_advanced/state/runs.py", "src/codex_auto_resume/machine.py",
+    "src/advanced/src/codex_auto_resume_advanced/codex/headless.py", "src/advanced/src/codex_auto_resume_advanced/runtime.py",
+    "src/advanced/src/codex_auto_resume_advanced/state/runs.py", "src/codex_auto_resume/machine.py",
     "src/codex_auto_resume/domain/gates.py",
     # S7.2e1b: what the continuation family and the channels read beside them
-    "advanced/src/codex_auto_resume_advanced/state/continuations.py",
-    "advanced/src/codex_auto_resume_advanced/state/prompts.py", "advanced/src/codex_auto_resume_advanced/state/opens.py",
-    "advanced/src/codex_auto_resume_advanced/state/steers.py", "advanced/src/codex_auto_resume_advanced/state/chat.py",
-    "advanced/src/codex_auto_resume_advanced/state/choices.py", "advanced/src/codex_auto_resume_advanced/images.py",
-    "advanced/src/codex_auto_resume_advanced/codex/protocol.py", "advanced/src/codex_auto_resume_advanced/codex/ipc.py",
-    "advanced/src/codex_auto_resume_advanced/locales/en.json", "src/codex_auto_resume/engine/foropen.py",
+    "src/advanced/src/codex_auto_resume_advanced/state/continuations.py",
+    "src/advanced/src/codex_auto_resume_advanced/state/prompts.py", "src/advanced/src/codex_auto_resume_advanced/state/opens.py",
+    "src/advanced/src/codex_auto_resume_advanced/state/steers.py", "src/advanced/src/codex_auto_resume_advanced/state/chat.py",
+    "src/advanced/src/codex_auto_resume_advanced/state/choices.py", "src/advanced/src/codex_auto_resume_advanced/images.py",
+    "src/advanced/src/codex_auto_resume_advanced/codex/protocol.py", "src/advanced/src/codex_auto_resume_advanced/codex/ipc.py",
+    "src/advanced/src/codex_auto_resume_advanced/locales/en.json", "src/codex_auto_resume/engine/foropen.py",
     "src/codex_auto_resume/failures.py", "src/codex_auto_resume/continuation.py"]
 BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

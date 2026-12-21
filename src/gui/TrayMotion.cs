@@ -5,12 +5,12 @@
 // the head's colours (icon_head_colour, icon_level_colour), the frame table's arithmetic (icon_turn, icon_frame and
 // icon_frame_ms, with the notification area's finer steps), what may move (icon_motion_allowed), and the frames as
 // pixels (IconFrames, build_icon_frames) from brand/mark.py's rasteriser (icon_samples, icon_pixel, icon_head_box).
-// Pure: the frames need no Windows. Brand.Mark (gui/Brand.cs) is the same motion for the window's taskbar button,
+// Pure: the frames need no Windows. Brand.Mark (src/gui/Brand.cs) is the same motion for the window's taskbar button,
 // generated, at its 24 positions and with .NET's own cosine; the icon's frames here run on `fine` steps and the C
 // runtime's functions, as the Python's do.
 //
 // A special day's look (IconFrames' `look`) is the day's body in place of the badge's two colours and, from MOTIF_LEAST
-// px, its mark laid over the badge (_mark_cover, _marked, gui/SurfaceDays.cs's MarkColour).
+// px, its mark laid over the badge (_mark_cover, _marked, src/gui/SurfaceDays.cs's MarkColour).
 using System;
 using System.Collections.Generic;
 using System.Drawing;

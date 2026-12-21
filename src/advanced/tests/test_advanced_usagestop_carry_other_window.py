@@ -11,7 +11,7 @@ weekly stop - it does not expire (`_held_by_stop`).
 
 Both directions: a weekly stop with a five-hour message, and a five-hour stop with a weekly message.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_carry_other_window
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_carry_other_window
 """
 from __future__ import annotations
 

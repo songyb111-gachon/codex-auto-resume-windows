@@ -52,7 +52,7 @@ POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "W
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 ENGLISH = json.loads((ROOT / "src" / "codex_auto_resume" / "locales" / "en.json").read_text(encoding="utf-8"))
 LABEL = ENGLISH["installer.done.desktop_shortcut"]
 KEEP_LABEL = ENGLISH["installer.done.desktop_shortcut_keep"]
@@ -304,9 +304,9 @@ class EngineTests(Scratch):
         self.assertEqual((code, link.read_bytes()), (0, before), out)
         self.assertNotIn("desktop shortcut", out)
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): pwsh.run is patched in this process, which the Rust core's PowerShell never is;
-        # the Rust twin is rust/crates/car-bin/tests/twin_desktop_uninstall.rs.
+        # the Rust twin is src/rust/crates/car-bin/tests/twin_desktop_uninstall.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_desktop_uninstall.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_desktop_uninstall.rs")
         with patch.object(pwsh, "run", return_value=1):
             code, out = self.run_cli("uninstall", "--keep-state")
         self.assertEqual((code, link.read_bytes()), (0, before), out)
@@ -977,7 +977,7 @@ class WindowTests(unittest.TestCase):
         self.assertNotIn(said, self.answer["confirm_absent"])
 
     def test_the_uninstall_from_settings_apps_knows_as_the_setup_window_does(self):
-        remove = (ROOT / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
+        remove = (ROOT / "src" / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
         self.assertIn("flow.KnowDesktopShortcut(DesktopShortcut.OursAt(home));", remove)
         setup = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")
         self.assertIn("flow.KnowDesktopShortcut(DesktopShortcut.OursAt(home));", setup)
@@ -994,7 +994,7 @@ class WindowTests(unittest.TestCase):
 class SourceTests(unittest.TestCase):
     """Where the box stands, read from the sources: the same on a machine that cannot compile them."""
 
-    WINDOW = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+    WINDOW = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
 
     def test_the_word_is_a_finish_key_in_every_language_and_not_an_options_key(self):
         locales = sorted(LOCALES.glob("*.json"))

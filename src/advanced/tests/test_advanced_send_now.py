@@ -8,7 +8,7 @@ unit, and the request is used; one not used lapses after fifteen minutes, and on
 capability last moved - turned off and on again, or read down by ForceShadow - passes nothing; the
 claim uses it once; and its paid send gone unknown turns it off. No MCP tool reaches it.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

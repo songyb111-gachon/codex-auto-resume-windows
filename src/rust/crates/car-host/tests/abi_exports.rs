@@ -1,6 +1,6 @@
 //! P6 step 0's done-check, the Rust half: the built `car_core.dll` exports exactly the six names of `abi::EXPORTS`
 //! and nothing else, read from its PE export directory (the DLL is never loaded), and the six have the types
-//! `gui/HostCore.cs` imports them with. `tests/test_host_contract.py` is the C# half.
+//! `src/gui/HostCore.cs` imports them with. `tests/test_host_contract.py` is the C# half.
 //!
 //! The DLL read is the one this `cargo test` built beside this test (the newest `car_core.dll` of this profile's
 //! folder), or the one `CAR_CORE_DLL` names (a release build, the other edition's).

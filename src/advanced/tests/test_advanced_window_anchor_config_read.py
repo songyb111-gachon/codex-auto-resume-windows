@@ -6,7 +6,7 @@ Python's tomllib refuses - named no server off, and the person's MCP servers sta
 
 Every request is a stub process and every home a temporary folder: no test starts codex.exe or reads a real Codex home.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_window_anchor_config_read
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_window_anchor_config_read
 """
 from __future__ import annotations
 

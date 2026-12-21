@@ -9,7 +9,7 @@ Codex's sign-in file, and nothing but the Dashboard's command handler starts a s
 
 Every child here is a fake runner and every read a fake: no Codex runs, nobody is signed out, no credential is touched.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from codex_auto_resume_advanced.vocabulary import Actor, Measurement, Refusal, V
 
 CAP = "account_switch"
 ONE = {"account": {"type": "chatgpt", "email": "someone@example.com", "planType": "plus"}}
-PACKAGE = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced"
+PACKAGE = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
 
 
 class Backend:

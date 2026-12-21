@@ -4,7 +4,7 @@ only booleans, counts, buckets and closed words, and MB opens only a scratch Cod
 Every session is a fake that refuses a method its measurement did not declare, as the real one does; the files MO,
 MXA and MC2 read are a temporary Codex home's. Nothing here opens a real Codex.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -18,12 +18,12 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import advancedcase  # noqa: E402,F401  (puts src, advanced/src and tests on the path)
+import advancedcase  # noqa: E402,F401  (puts src, src/advanced/src and tests on the path)
 from codex_auto_resume_advanced import evidence, measure  # noqa: E402
 from codex_auto_resume_advanced.codex import protocol, sessions  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import Measurement, ObservedWord, Verdict  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 import live_evidence  # noqa: E402
 

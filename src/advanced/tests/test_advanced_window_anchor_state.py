@@ -11,7 +11,7 @@ the watcher's log now says which capability, the exception's type and where in t
 
 Every usage read is a fake session and every request a stub process; every home is a temporary folder.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

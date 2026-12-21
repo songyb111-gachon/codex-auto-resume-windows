@@ -2,7 +2,7 @@
 the beta.3 live check of 2026-12-10, that the numbers here would be better centred).
 
 Each of the page's three points is a title in the name's weight and a line under it, in the column past a numbered disc
-at the card's leading edge (gui/InstallerWindow.cs Point). The disc stood level with the title's line; it now stands in
+at the card's leading edge (src/gui/InstallerWindow.cs Point). The disc stood level with the title's line; it now stands in
 the middle of the block - the title's top to the bottom of the line under it, however many lines each wraps to - and
 nothing else moves. Held here on the window built and never shown (the probe pattern of
 tests/test_installer_page_fill.py), left to right and right to left, at Windows' usual text size and at larger ones where

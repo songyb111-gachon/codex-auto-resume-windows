@@ -323,12 +323,12 @@ python.org의 것보다 모듈이 적으며 다시 압축된 것입니다.
 ### v0.6.26보다 나중 릴리스 다시 빌드하기
 
 v0.6.26 이후의 릴리스 압축 파일은 Rust 모양의 것입니다(`build/make_release.py --rust`가 실행하는
-`build/rust_release.py`). 두 Rust 작업 공간(`rust/`와 `advanced/rust/`)에서 나온 Rust 코어의 프로그램과
+`build/rust_release.py`). 두 Rust 작업 공간(`src/rust/`와 `src/advanced/rust/`)에서 나온 Rust 코어의 프로그램과
 `car_core.dll`, `build/make_gui.ps1`이 만든 설정 창과 워처 호스트, 그리고 플러그인 트리와 데이터가 들어 있습니다.
 Python 인터프리터는 더는 내려받지도 함께 넣지도 않습니다. 위에 적은 것 말고도 다음이 필요합니다.
 
 - rustup. 작업 공간마다 `rust-toolchain.toml`이 도구 모음(Rust 1.100.0, 대상 `x86_64-pc-windows-msvc`)을 고정하며,
-  릴리스 워크플로처럼 `rust\`와 `advanced\rust\`에서 `rustup toolchain install`을 실행하면 설치됩니다.
+  릴리스 워크플로처럼 `rust\`와 `src\advanced\rust\`에서 `rustup toolchain install`을 실행하면 설치됩니다.
 - Microsoft C++ 빌드 도구(MSVC). Rust의 Windows 대상은 그 `link.exe`로 링크합니다. 설치에는 관리자 권한이 필요할
   수 있지만 빌드에는 필요하지 않습니다. MSVC 링커 빌드가 다르면 바이트도 다르므로, 다이제스트를 비교하려면 태그를
   빌드할 때 GitHub의 `windows-latest` 이미지에 있던 것이 필요합니다.
@@ -338,8 +338,8 @@ Python 인터프리터는 더는 내려받지도 함께 넣지도 않습니다. 
 표준 작업 공간의 빌드에서 MCP 런처를 가져다 놓습니다), 이어서 창, 그다음 압축 파일을 빌드합니다.
 
 ```powershell
-bash -c "cd rust && . tools/rustflags.sh release && cargo build --release --locked"
-bash -c "cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked"
+bash -c "cd src/rust && . tools/rustflags.sh release && cargo build --release --locked"
+bash -c "cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked"
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
 python build/make_release.py --edition standard --rust --version X.Y.Z --output build/dist --setup
@@ -348,7 +348,7 @@ python build/edition_audit.py --rust --dist build/dist --version X.Y.Z --rebuild
 Get-Content .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip.sha256
 ```
 
-판 감사의 `--rebuild`는 표준판 압축 파일을 `advanced/`를 지운 `git archive`에서 다른 폴더에 다시 빌드해 같은 파일이어야
+판 감사의 `--rebuild`는 표준판 압축 파일을 `src/advanced/`를 지운 `git archive`에서 다른 폴더에 다시 빌드해 같은 파일이어야
 한다고 확인하며, 시간이 걸립니다.
 
 ### v0.6.26 이전 릴리스 다시 빌드하기
@@ -386,7 +386,7 @@ python build/edition_audit.py
 ```
 
 마지막 명령은 릴리스 워크플로가 무엇이든 공개하기 전에 실행하는 증명입니다. `build\dist`의 두 압축 파일과 두
-설치 마법사를 읽어, 표준판 쪽에 고급판의 것이 하나도 없다는 것, `advanced/`를 지우고 다시 만든 표준판 압축 파일이
+설치 마법사를 읽어, 표준판 쪽에 고급판의 것이 하나도 없다는 것, `src/advanced/`를 지우고 다시 만든 표준판 압축 파일이
 같은 파일이라는 것, 표준판의 모든 항목이 고급판 압축 파일에 바뀌지 않은 채 들어 있다는 것을 확인합니다. 그러려고
 표준판을 다시 빌드하므로, 릴리스 빌드에 필요한 것이 모두 필요합니다.
 

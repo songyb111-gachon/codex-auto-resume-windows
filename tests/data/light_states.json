@@ -3,7 +3,7 @@
     "Which word and which light a header shows, as test vectors (v0.6.10, F5). One rule, held against",
     "three implementations by tests/test_light_parity.py: the popup (ui/popup/model.py activity and",
     "light_for), the Codex panel (mcp/assets/panel.js activity and lightFor, run in Node) and the settings",
-    "window (gui/DashboardActions.cs ActivityWord and Activity, compiled with csc).",
+    "window (src/gui/DashboardActions.cs ActivityWord and Activity, compiled with csc).",
     "",
     "Each vector is what a surface read - get_status (`status`, null when it could not be read) and",
     "list_pending (`rows`, null when it could not be read) - at `now`, and the header's `word`",

@@ -225,7 +225,7 @@ class GuardsTests(unittest.TestCase):
 
     def test_every_guard_car_platform_knows_is_named_here(self):
         known = set()
-        for path in (ROOT / "rust" / "crates" / "car-platform" / "src").glob("*.rs"):
+        for path in (ROOT / "src" / "rust" / "crates" / "car-platform" / "src").glob("*.rs"):
             known.update(re.findall(r'"(CAR_NO_REAL_[A-Z]+)"', path.read_text(encoding="utf-8")))
         self.assertTrue(known)
         self.assertEqual(known, set(FLAG_GUARDS + PATH_GUARDS) - {"CAR_NO_POWER_ACTION"})
@@ -543,14 +543,14 @@ class BuildTests(unittest.TestCase):
         upload = dict(steps(self.build))["Keep the binaries for the parts"]
         for name in sorted(wanted):
             with self.subTest(name):
-                self.assertIn("advanced/rust/target/release/examples/%s.exe\n" % name, upload)
+                self.assertIn("src/advanced/rust/target/release/examples/%s.exe\n" % name, upload)
         # platform_diffs' probe: a debug build where probe_path looks for it.
-        self.assertIn("(cd rust && . tools/rustflags.sh && cargo build --locked -p car-platform --example probe)",
+        self.assertIn("(cd src/rust && . tools/rustflags.sh && cargo build --locked -p car-platform --example probe)",
                       self.step)
         self.assertIn('core.target_dir() / "debug" / "examples" / "probe.exe"',
                       (HARNESS / "platform_diffs.py").read_text(encoding="utf-8"))
-        self.assertIn("rust/target/debug/examples/probe.exe\n", upload)
-        for folder in ("rust", "advanced/rust"):
+        self.assertIn("src/rust/target/debug/examples/probe.exe\n", upload)
+        for folder in ("src/rust", "src/advanced/rust"):
             with self.subTest(folder):
                 self.assertIn("(cd %s && . tools/rustflags.sh release && cargo build --release --locked)" % folder,
                               self.step)

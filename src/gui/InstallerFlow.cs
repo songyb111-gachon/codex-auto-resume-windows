@@ -578,7 +578,7 @@ namespace CodexAutoResume
         /// What a change that could not even be asked for ends with: no core there, or it did not end in time.
         internal const int NotChanged = 1;
         /// The longest one change may take: the core's start and the shortcut, which the core asks of the Windows shell itself
-        /// (rust/crates/car-platform, shortcut.rs) and gives up on by its own limit. No PowerShell is started for it.
+        /// (src/rust/crates/car-platform, shortcut.rs) and gives up on by its own limit. No PowerShell is started for it.
         internal const int ChangeMilliseconds = 60000;
 
         /// Makes (`make`) or removes this installation's shortcut on the Desktop, by asking the installed engine - the same
@@ -892,7 +892,7 @@ namespace CodexAutoResume
     /// installer window shows how far it is - its Progress page, in the installation's own look, the bar moved only by the
     /// installer's lines and counts - where until then nothing showed but v0.6.26's own window waiting. The setup program
     /// starts the archive's window program with `--setup-progress <update|another|install>`, hands it every line the
-    /// installer prints on its standard input and, last, EndLine with the installer's exit code (rust/crates/car-bin,
+    /// installer prints on its standard input and, last, EndLine with the installer's exit code (src/rust/crates/car-bin,
     /// setup_main). The window only shows: it runs nothing and writes nothing.
     internal static class InstallerHandover
     {

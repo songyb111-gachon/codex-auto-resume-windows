@@ -1,10 +1,10 @@
 // Codex Auto Resume - the watcher host's JSON reader and writer (v0.6.27, S6.3).
 //
 // The host speaks JSON with the core (HostCore: every request and reply) and reads its render jobs in it, and the
-// surfaces take every value as the window's Json.Parse gives it (gui/ISurfaces.cs). The window's reader is in
-// gui/WindowJson.cs beside its strings cache, which needs Windows Forms and the window's own process; the host has
+// surfaces take every value as the window's Json.Parse gives it (src/gui/ISurfaces.cs). The window's reader is in
+// src/gui/WindowJson.cs beside its strings cache, which needs Windows Forms and the window's own process; the host has
 // neither (its references are System.dll and System.Drawing.dll). So the host compiles this copy of that one class,
-// and tests/test_surface_parity.py holds it to gui/WindowJson.cs's `Json` byte for byte: one reader, kept in two
+// and tests/test_surface_parity.py holds it to src/gui/WindowJson.cs's `Json` byte for byte: one reader, kept in two
 // lists, never two readers. A change to either is a change to both.
 
 using System;

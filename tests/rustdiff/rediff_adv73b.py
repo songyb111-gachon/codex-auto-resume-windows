@@ -20,7 +20,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ADVANCED = "advanced/src/codex_auto_resume_advanced/"
+ADVANCED = "src/advanced/src/codex_auto_resume_advanced/"
 PORTED = ([ADVANCED + "courier/%s.py" % name for name in ("__init__", "__main__", "address", "api", "channels", "feed",
                                                           "http", "keep", "launch", "outbox", "page", "resident",
                                                           "telegram")]

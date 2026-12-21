@@ -3,7 +3,7 @@
 One request - a scratch home, a pinned clock, the registry, a token counter and a list of operations - runs through
 the reference tag's own `codex_auto_resume_advanced` (advref.py: the tag's core and advanced trees, the
 advanced lane's path and CODEX_AR_EDITION=advanced) and through car-adv's `advstore` example
-(advanced/rust/crates/car-adv/examples/advstore.rs), each on its own copy of the home; both write one JSON line per
+(src/advanced/rust/crates/car-adv/examples/advstore.rs), each on its own copy of the home; both write one JSON line per
 operation, and every file they leave is dumped in a stable order (`dump_home`). `secrets.token_hex` is a counter in
 both, the only randomness the store has.
 
@@ -23,7 +23,7 @@ import urllib.parse
 from rustdiff import advref
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKSPACE = ROOT / "advanced" / "rust"
+WORKSPACE = ROOT / "src" / "advanced" / "rust"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CLOCK = 1_764_000_000.0
 THREAD = "0a1b2c3d-0001-7000-8000-000000000001"

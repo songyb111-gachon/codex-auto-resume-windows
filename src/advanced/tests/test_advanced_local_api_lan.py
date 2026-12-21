@@ -5,7 +5,7 @@ No test here binds beyond 127.0.0.1: listening on every network would bring Wind
 What is bound is read where the address is made, and every request goes to a real server on 127.0.0.1 that was told it
 is open to the network.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

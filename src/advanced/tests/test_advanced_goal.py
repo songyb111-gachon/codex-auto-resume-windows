@@ -17,7 +17,7 @@ standard edition sends only what it would.
 No test opens a real Codex or reads the real Codex home: the capability is pointed at the harness's
 home and its session speaks to a fake app server.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

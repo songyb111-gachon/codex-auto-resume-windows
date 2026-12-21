@@ -76,12 +76,12 @@ class TheLanesInRustYmlTests(unittest.TestCase):
 
     def test_the_build_is_both_workspaces_release_locked_and_the_proxys_server(self):
         step = _step(self.jobs["rust-build"], "Build both workspaces (release, the checked flags) and the advanced proxy's server")
-        for line in ("(cd rust && . tools/rustflags.sh release && cargo build --release --locked)",
-                     "(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)",
-                     "(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv "
+        for line in ("(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)",
+                     "(cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)",
+                     "(cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv "
                      "--example advserve)",
                      # seat coreharness: the advanced lane's stub, with the advanced edition's plug
-                     "(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin "
+                     "(cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin "
                      "--example car-core-stub)"):
             self.assertIn(line + "\n", step + "\n")
         self.assertIn("shell: bash", step)
@@ -91,9 +91,9 @@ class TheLanesInRustYmlTests(unittest.TestCase):
         globs = re.findall(r"(?m)^            (\S+)$", upload.split("path: |", 1)[1])
         self.assertIn("if-no-files-found: error", upload)
         # The shim's binary, the engine's and the surface's harness, the hook launcher, the MCP launcher, advserve.
-        read = ["rust/target/release/car-core-stub.exe", "rust/target/release/car-harness.exe",
-                "advanced/rust/target/release/examples/advserve.exe",
-                "advanced/rust/target/release/examples/car-core-stub.exe", *lanes.MUST_RUN.values()]
+        read = ["src/rust/target/release/car-core-stub.exe", "src/rust/target/release/car-harness.exe",
+                "src/advanced/rust/target/release/examples/advserve.exe",
+                "src/advanced/rust/target/release/examples/car-core-stub.exe", *lanes.MUST_RUN.values()]
         for path in read:
             with self.subTest(path=path):
                 self.assertTrue(any(fnmatch.fnmatch(path, each) for each in globs), globs)
@@ -147,13 +147,13 @@ class TheLanesInRustYmlTests(unittest.TestCase):
                                      '--seconds "$env:RUNNER_TEMP\\seconds.json" '
                                      '--outcomes "$env:RUNNER_TEMP\\proxy-outcomes.json"')
         # test.yml's advanced lane's schema opt-in (seat gate) runs here, not skip.
-        self.assertIn("CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema", step)
+        self.assertIn("CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/src/advanced/tests/data/app-server-schema", step)
         page = _step(proxy, "The advanced window test that reads the real MCP launcher")
         # once in the run: in the last part only
         self.assertIn("if: always() && matrix.part == %d" % declared, page)
         run = _run(page)
-        self.assertIn("--lane advanced --files advanced/tests/test_advanced_page_standard.py", run)
-        self.assertIn("--must-run advanced/tests/test_advanced_page_standard.py", run)
+        self.assertIn("--lane advanced --files src/advanced/tests/test_advanced_page_standard.py", run)
+        self.assertIn("--must-run src/advanced/tests/test_advanced_page_standard.py", run)
 
     def test_what_each_run_found_is_kept_under_a_name_durations_never_merges(self):
         for name, step in (("rust-core", "Keep this part's outcomes and seconds"),
@@ -260,11 +260,11 @@ class MustRunTests(unittest.TestCase):
             tp.LANES = original
 
     def test_each_must_run_file_names_the_build_it_reads_and_a_missing_build_is_named(self):
-        self.assertEqual(sorted(lanes.MUST_RUN), ["advanced/tests/test_advanced_page_standard.py", self.HOOK])
+        self.assertEqual(sorted(lanes.MUST_RUN), ["src/advanced/tests/test_advanced_page_standard.py", self.HOOK])
         for path, built in lanes.MUST_RUN.items():
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).is_file())
-                self.assertTrue(built.startswith(("rust/target/release/", "advanced/rust/target/release/")))
+                self.assertTrue(built.startswith(("src/rust/target/release/", "src/advanced/rust/target/release/")))
         with tempfile.TemporaryDirectory() as scratch:
             with unittest.mock.patch.object(lanes, "ROOT", Path(scratch)):
                 found = lanes.missing([self.HOOK])
@@ -383,7 +383,7 @@ class MainViewTests(unittest.TestCase):
         page = _step(proxy, "The advanced window test that reads the real MCP launcher, on main's tree")
         self.assertIn("if: always() && matrix.part == 4", page)
         self.assertEqual(re.findall(r"--files (\S+)", _run(page)), list(lanes.FILES_STEP))
-        self.assertIn("--must-run advanced/tests/test_advanced_page_standard.py", _run(page))
+        self.assertIn("--must-run src/advanced/tests/test_advanced_page_standard.py", _run(page))
 
     def test_no_proxy_step_opts_into_the_live_wmi_test(self):
         """The proxy forwards wmi_escape.probe to car-adv, which makes no job or process there
@@ -394,7 +394,7 @@ class MainViewTests(unittest.TestCase):
                                                      "and on Rust, this part")):
             with self.subTest(job=name):
                 self.assertNotRegex(self.jobs[name], r"(?m)^\s+CODEX_AR_LIVE_WMI:")
-                self.assertIn("CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema",
+                self.assertIn("CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/src/advanced/tests/data/app-server-schema",
                               _step(self.jobs[name], title))
         self.assertNotRegex(_text(), r"(?m)^\s+CODEX_AR_LIVE_WMI:", "no Rust job runs the live chain through the proxy")
 
@@ -441,11 +441,11 @@ class RustSmokeTests(unittest.TestCase):
 
     def test_it_runs_the_editions_own_program(self):
         cli = re.search(r"(?m)^          CLI: \$\{\{(.*)\}\}\s*$", self.step).group(1)
-        for edition, wanted in (("standard", "rust\\target\\release\\codex-auto-resume.exe"),
-                                ("advanced", "advanced\\rust\\target\\release\\codex-auto-resume.exe")):
+        for edition, wanted in (("standard", "src\\rust\\target\\release\\codex-auto-resume.exe"),
+                                ("advanced", "src\\advanced\\rust\\target\\release\\codex-auto-resume.exe")):
             self.assertEqual(conditions.evaluate(cli, {"matrix.edition": edition}), wanted)
         build = _step(_jobs()["rust-build"], "Keep the binaries for the lanes")
-        for glob in ("rust/target/release/*.exe", "advanced/rust/target/release/*.exe"):
+        for glob in ("src/rust/target/release/*.exe", "src/advanced/rust/target/release/*.exe"):
             self.assertIn(glob, build)
 
     def test_every_command_counts_and_the_guards_are_set(self):
@@ -606,7 +606,7 @@ class ReleaseCallTests(unittest.TestCase):
         release, ran, rest = lanes.release_files(), lanes.rust_jobs(), lanes.release_rest()
         self.assertEqual(release, lanes.parts_module().lane_files("release"))
         # ... but the files T8 retired (RETIRED_T8), which no Rust job runs either and the release leaves out
-        retired = {"advanced/tests/" + name for name in lanes.RETIRED_T8}
+        retired = {"src/advanced/tests/" + name for name in lanes.RETIRED_T8}
         self.assertLessEqual(retired, set(release) - set(ran))
         self.assertEqual(sorted(set(release) - set(ran) - retired), sorted(rest))
         self.assertEqual(len(rest), len(set(rest)))
@@ -616,7 +616,7 @@ class ReleaseCallTests(unittest.TestCase):
                 self.assertEqual(ran.get(name), ["rust-core standard", "rust-core advanced"], name)
         ledger = lanes.deal.ledger()
         for name in rest:
-            self.assertTrue(name.startswith("advanced/tests/"), name)
+            self.assertTrue(name.startswith("src/advanced/tests/"), name)
             short = name.split("/")[-1]
             self.assertTrue(ledger.page_file(short) or short not in ledger.GREEN, name)
         for name in lanes.FILES_STEP:
@@ -636,13 +636,13 @@ class ReleaseCallTests(unittest.TestCase):
             return 0, b"", {"ok": True, "counts": {"run": len(names)}}
 
         with unittest.mock.patch.object(tp, "run_worker", worker), \
-                unittest.mock.patch.object(lanes, "release_rest", lambda: ["advanced/tests/test_advanced_a.py",
-                                                                           "advanced/tests/test_advanced_b.py"]), \
+                unittest.mock.patch.object(lanes, "release_rest", lambda: ["src/advanced/tests/test_advanced_a.py",
+                                                                           "src/advanced/tests/test_advanced_b.py"]), \
                 unittest.mock.patch.dict(os.environ, {}, clear=False), unittest.mock.patch.object(tp, "say", lambda text: None):
             os.environ.pop("CODEX_AR_CORE", None)
             self.assertEqual(lanes.main(["--release-rest", "-v"]), 0)
             self.assertNotIn("CODEX_AR_CORE", os.environ, "the Python core, as the release lane ran it")
-        self.assertEqual(calls, [("advanced/tests", ["test_advanced_a.py", "test_advanced_b.py"], tp.ADVANCED)])
+        self.assertEqual(calls, [("src/advanced/tests", ["test_advanced_a.py", "test_advanced_b.py"], tp.ADVANCED)])
         # A part is a deal of the rest by the release lane's Python seconds, and the parts are the rest, each file once.
         rest = lanes.release_rest()
         dealt = tp.deal(rest, 2, dict(tp.python_load_durations("release")))
@@ -661,7 +661,7 @@ class ReleaseCallTests(unittest.TestCase):
         for record in ({"ok": False, "counts": {"run": 2}}, {"ok": True, "counts": {"run": 0}}, {}):
             with self.subTest(record=record):
                 with unittest.mock.patch.object(tp, "run_worker", lambda *_: (0, b"", record)), \
-                        unittest.mock.patch.object(lanes, "release_rest", lambda: ["advanced/tests/test_advanced_a.py"]), \
+                        unittest.mock.patch.object(lanes, "release_rest", lambda: ["src/advanced/tests/test_advanced_a.py"]), \
                         unittest.mock.patch.object(tp, "say", lambda text: None):
                     self.assertEqual(lanes.run_release_rest(None, False, False), 1)
 
@@ -725,7 +725,7 @@ class RetiredT8Tests(unittest.TestCase):
     @staticmethod
     def ids_of(name: str) -> list:
         import ast
-        tree = ast.parse((ROOT / "advanced" / "tests" / name).read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "src" / "advanced" / "tests" / name).read_text(encoding="utf-8"))
         return ["%s.%s.%s" % (name[:-3], node.name, item.name) for node in tree.body if isinstance(node, ast.ClassDef)
                 for item in node.body if isinstance(item, ast.FunctionDef) and item.name.startswith("test")]
 
@@ -745,7 +745,7 @@ class RetiredT8Tests(unittest.TestCase):
         release, rest, ran = lanes.release_files(), lanes.release_rest(), lanes.rust_jobs()
         weekly = lanes.parts_module().lane_files("advanced")
         for name in lanes.RETIRED_T8:
-            path = "advanced/tests/" + name
+            path = "src/advanced/tests/" + name
             with self.subTest(name):
                 self.assertTrue((ROOT / path).is_file(), "a retired file stays in the tree, unedited")
                 self.assertIn(path, release)

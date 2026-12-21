@@ -561,7 +561,7 @@ impl Turned {
                 continue;
             };
             passed("host event");
-            // A notice's id is in its card, as the host reads it (gui/HostPump.cs).
+            // A notice's id is in its card, as the host reads it (src/gui/HostPump.cs).
             let id = match event.get("notice") {
                 Some(Value::Object(card)) => card.get("id"),
                 _ => None,

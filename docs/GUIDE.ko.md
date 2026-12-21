@@ -622,7 +622,7 @@ Codex 앱만 켜 두었는데 이 이유가 보이면 먼저 업데이트를 확
 *두 번째 상태 데이터베이스*의 유일한 예외는 고급판의 상태입니다. 어느 기능이 켜져 있는지, 저마다 얼마나 썼는지,
 무엇을 했는지, 선택과 규칙이 있는 기능에 사람이 정한 선택과 규칙, 어느 기능이 어느 중단을 맡았는지, 아무것도
 분류하지 못한 실패의 표본, 재설정 규칙, 그리고 보낼 때까지는 재설정 때 보낼 메시지의 내용은 워처 자신의 상태와 따로 `config/advanced/advanced.sqlite`에 두므로, 그 때문에 표준판의
-데이터베이스가 바뀌는 것은 없습니다(`advanced/tests/test_advanced_state.py`). 이 파일은 고급판에만 있고, 거기서도
+데이터베이스가 바뀌는 것은 없습니다(`src/advanced/tests/test_advanced_state.py`). 이 파일은 고급판에만 있고, 거기서도
 무언가를 처음 켜거나 바꿀 때에야 만들어집니다. 표준판은 이 파일을 만들지 않으며, `Uninstall.cmd -Purge`는
 `config\`의 나머지와 함께 이것도 지웁니다.
 
@@ -866,18 +866,18 @@ Codex 앱이 패널을 그곳에 제대로 보여 주는지 재는 측정 MP1~MP
 
 ## 소스에서 실행하기
 
-개발용이거나, 직접 빌드해 보고 싶을 때를 위한 방법입니다. v0.6.27부터 제품은 Rust(코어는 `rust/`,
-고급판의 코어는 `advanced/rust/`)와 C#(워처 호스트, 설정 창, 설치 창은 `gui/`)으로 빌드합니다. 그 프로그램들은
+개발용이거나, 직접 빌드해 보고 싶을 때를 위한 방법입니다. v0.6.27부터 제품은 Rust(코어는 `src/rust/`,
+고급판의 코어는 `src/advanced/rust/`)와 C#(워처 호스트, 설정 창, 설치 창은 `src/gui/`)으로 빌드합니다. 그 프로그램들은
 체크아웃에서 바로 실행하지 않습니다. 코어는 설치본이 두는 자리, 곧 `app\src\codex_auto_resume\` 옆의
 `app\bin\`에서 자기 데이터를 찾으므로, 빌드한 것은 설치해서 씁니다. 빌드에는 Rust 1.100.0(`rustup`이
-`rust/rust-toolchain.toml`을 보고 설치합니다)과 그 `x86_64-pc-windows-msvc` 대상을 위한 Visual Studio C++
+`src/rust/rust-toolchain.toml`을 보고 설치합니다)과 그 `x86_64-pc-windows-msvc` 대상을 위한 Visual Studio C++
 빌드 도구, Windows의 .NET Framework에 들어 있는 C# 컴파일러, 빌드 스크립트를 돌릴 Python(CI는 3.14.10)이
 필요합니다. Git Bash에서, CI가 표준판을 빌드하는 순서대로:
 
 ```bash
 git clone https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
-(cd rust && . tools/rustflags.sh release && cargo build --release --locked)
+(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
 python build/rust_release.py --edition standard --version X.Y.Z --setup
 ```
@@ -1800,7 +1800,7 @@ python -m unittest discover -s tests
 가장 최신 릴리스를 받아 소스를 늘 가장 새 Python으로 시험합니다. 두 번째 워크플로는 Rust 코어를 빌드해 같은
 묶음을 거기에 돌리고(`tests/rustdiff/rust_lanes.py`), 고급판 자신의 테스트는 파일마다 Python 엔진과 맞춰
 보며, 그 곁에서 Rust 작업 공간 자체의 점검(`cargo fmt --check`, `cargo clippy`, `cargo test`, `cargo deny`)과
-임시 폴더에서 하는 설치 프로그램 증명을 돌립니다. Rust 작업 공간 자체의 테스트는 `rust/`와 `advanced/rust/`에서
+임시 폴더에서 하는 설치 프로그램 증명을 돌립니다. Rust 작업 공간 자체의 테스트는 `src/rust/`와 `src/advanced/rust/`에서
 `cargo test --locked`로 돌립니다.
 
 실제 환경을 상대로 하는 점검도 있으며, 직접 켜야만 실행됩니다. 바이너리 탐색, 앱 페어링, 로드 상태

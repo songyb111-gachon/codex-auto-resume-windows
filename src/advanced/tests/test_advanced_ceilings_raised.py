@@ -5,7 +5,7 @@ registry holds (the engines' own caps, core's bounds a plug cannot widen) and th
 in every language. The global hourly ceiling is also the highest a person may set, so its stored form is held:
 a file made before this version names 12 in its CHECK, and is made again on opening with 24, keeping every other row.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests;advanced/tests" python -m unittest test_advanced_ceilings_raised
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests;src/advanced/tests" python -m unittest test_advanced_ceilings_raised
 """
 from __future__ import annotations
 

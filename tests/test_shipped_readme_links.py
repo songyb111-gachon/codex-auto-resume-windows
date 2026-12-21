@@ -116,7 +116,7 @@ class StagedReadmeTests(unittest.TestCase):
             app = stage / "payload" / "app"
             cls.carried = {path.relative_to(app).as_posix() for path in app.rglob("*") if path.is_file()}
             cls.shipped = (app / "README.md").read_bytes().decode("utf-8")
-            if (ROOT / "advanced").is_dir():
+            if (ROOT / "src" / "advanced").is_dir():
                 cls.make.collect_advanced(stage)
                 cls.shipped_advanced = (app / "README.md").read_bytes().decode("utf-8")
             else:

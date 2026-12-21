@@ -8,7 +8,7 @@ the lines that rest on a measurement: Keep a conversation going's held count (MK
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_page_failed_measurement.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_page_failed_measurement.py
 """
 from __future__ import annotations
 

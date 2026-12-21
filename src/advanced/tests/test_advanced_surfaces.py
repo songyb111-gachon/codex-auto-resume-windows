@@ -4,7 +4,7 @@ never turn anything on.
 
 Run from the repository root:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -227,7 +227,7 @@ class McpTests(SurfaceCase):
         self.assertIn("disarm", named)
 
     def test_the_advanced_skill_names_every_tool_and_none_that_turns_anything_on(self):
-        text = (ac.ROOT / "advanced" / "skills" / "codex-auto-resume-advanced" / "SKILL.md").read_text(
+        text = (ac.ROOT / "src" / "advanced" / "skills" / "codex-auto-resume-advanced" / "SKILL.md").read_text(
             encoding="utf-8")
         for tool in McpTool:
             self.assertIn("`%s`" % tool, text)

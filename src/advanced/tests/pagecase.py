@@ -1,4 +1,4 @@
-"""What every test module of the Dashboard's Advanced features page shares (advanced/gui/AdvancedPage.cs).
+"""What every test module of the Dashboard's Advanced features page shares (src/advanced/gui/AdvancedPage.cs).
 
 The page's tests are split by what they drive, so that no one file bounds a CI part (scripts/test_parts.py deals the
 suite by file): test_advanced_page_arming (the list, Turn on, Watch, Turn off, the hourly limit, the policy, the
@@ -10,7 +10,7 @@ language at every scaling, each module its share dealt by cost, every audit in o
 
 Here: the advanced window compiled from the standard window's sources and the overlay's (compile_window), the probe
 that loads it in an STA PowerShell and drives the page through the window's own hooks (AdvancedPageRun,
-AdvancedLayoutAudit in advanced/gui/AdvancedPageAudit.cs) the way tests/test_gui_layout.py drives the standard pages
+AdvancedLayoutAudit in src/advanced/gui/AdvancedPageAudit.cs) the way tests/test_gui_layout.py drives the standard pages
 through LayoutAudit, this edition's real bridge in a temporary home (Bridge), the report card's job replies,
 PageCase - each module's PageTests, which runs every scenario_* of its own in one window process - and LayoutCase,
 each layout module's LayoutTests, which runs its audits (layout_jobs) in four window processes. The window
@@ -49,7 +49,7 @@ from codex_auto_resume_advanced.vocabulary import ArmingWarning, Measurement, Ve
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
               / "WindowsPowerShell" / "v1.0" / "powershell.exe")
-OVERLAY = ROOT / "advanced" / "gui" / "window.sources"
+OVERLAY = ROOT / "src" / "advanced" / "gui" / "window.sources"
 WINDOW = "CodexAutoResumeSettings.exe"
 SCALES = (1.0, 1.25, 1.5, 1.75, 2.0)
 # v0.6.20: every capability this edition runs - DEFINITIONS and, once its measurement passed, open_to_send (MOPEN).
@@ -410,7 +410,7 @@ def audit_data(locale: str, bridge: Bridge) -> dict:  # noqa: C901 - one layout'
                      "advanced-prompts": fullest_prompts(shot, listing["generation"]),
                      "advanced-analytics": fullest_analytics(), "snapshot": shot,
                      # v0.6.20: the account card at its fullest - the plan, the masked address, the button and the
-                     # longest way a sign-in can end (advanced/gui/AdvancedAccount.cs); v0.6.20 final: after a sign-in,
+                     # longest way a sign-in can end (src/advanced/gui/AdvancedAccount.cs); v0.6.20 final: after a sign-in,
                      # a restart that could not close Codex, asked again while Codex is busy - every line and both
                      # buttons of the restart.
                      "advanced-account": {"done": True, "refusal": None, "present": True, "plan": "enterprise",
@@ -418,7 +418,7 @@ def audit_data(locale: str, bridge: Bridge) -> dict:  # noqa: C901 - one layout'
                                           "button": True, "switch": "signed_in", "restart": "not_ended",
                                           "busy": ["turn_running"]},
                      # v0.6.22: the other PCs at their fullest - rows that fill the list, each way a row can read, a
-                     # long path and a count of what was ignored (advanced/gui/AdvancedFleet.cs).
+                     # long path and a count of what was ignored (src/advanced/gui/AdvancedFleet.cs).
                      "advanced-fleet": {"done": True, "refusal": None, "state": "armed", "alias": "W" * 32,
                                         "folder": "C:\\Sync\\" + "shared-folder-" * 15, "stand": "ok", "ignored": 16,
                                         "peers": [{"alias": ("W%d" % index) * 10, "watcher": watcher, "recovery": recovery,
@@ -430,7 +430,7 @@ def audit_data(locale: str, bridge: Bridge) -> dict:  # noqa: C901 - one layout'
                                                        ("running", "on", "clock"), ("running", "on", "old"),
                                                        ("running", "on", "fresh"), ("running", "on", "fresh")))]},
                      # v0.6.22: the saved accounts at their fullest - every state word, the line for a sign-in outside
-                     # a file and an add that did not finish (advanced/gui/AdvancedAccounts.cs); drawn once offered. The
+                     # a file and an add that did not finish (src/advanced/gui/AdvancedAccounts.cs); drawn once offered. The
                      # final's meters too: the row in use, one near its limit, one never read, one whose read broke, the
                      # line under them, a Read usage under way and its wait (AdvancedMeter.cs).
                      # v0.6.22 final: Switch to this account on the rows that offer it, and its longest ending.

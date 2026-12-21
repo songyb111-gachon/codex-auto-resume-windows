@@ -1,7 +1,7 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
 """See an example's view fits the screen (v0.6.20): every capability's example built and never shown on a working area
 the audit stands in - GitHub's runners have a 1024 by 768 screen, and the window opens there at 175 % and 200 % too - and
-held to the window's own audit (AdvancedExamplesAudit in advanced/gui/AdvancedExamples.cs): nothing cut off, nothing
+held to the window's own audit (AdvancedExamplesAudit in src/advanced/gui/AdvancedExamples.cs): nothing cut off, nothing
 scrolling sideways, every control named, each list on History's card with its columns within it, the two panes one above
 the other where they have no room beside each other, and the dialog within the working area. In the languages that stretch
 it most - German's long words, Japanese and Korean, Arabic written right to left - and in English, with a canary that shows
@@ -9,7 +9,7 @@ the audit finds a working area too small for it.
 
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh, one module at a time).
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_page_examples_layout.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_page_examples_layout.py
 """
 from __future__ import annotations
 

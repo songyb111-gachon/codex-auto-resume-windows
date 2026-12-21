@@ -9,7 +9,7 @@ advanced edition, and the core catalog for the S("key", ...) calls the same sour
 
 M17: the editor's header comment said "up to four" pictures after the limits became ten of up to 20 MB each.
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_word_keys.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_word_keys.py
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from advancedcase import ROOT  # noqa: E402
 from codex_auto_resume import l10n  # noqa: E402
 from codex_auto_resume_advanced import images, statement  # noqa: E402
 
-SOURCES = sorted((ROOT / "advanced" / "gui").glob("*.cs"))
+SOURCES = sorted((ROOT / "src" / "advanced" / "gui").glob("*.cs"))
 # A literal key followed by `+` is a prefix the code finishes (Word("name." + id, ...)).
 WORD = re.compile(r'\bWord\(\s*"([^"]+)"(\s*\+)?')
 SAID = re.compile(r'\bS\(\s*"([^"]+)"(\s*\+)?')
@@ -59,7 +59,7 @@ class WordKeyTests(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_the_chat_says_turn_it_on_first_by_its_page_key_in_every_language(self):
-        source = (ROOT / "advanced" / "gui" / "AdvancedChat.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "advanced" / "gui" / "AdvancedChat.cs").read_text(encoding="utf-8")
         self.assertIn('Word("page.refused.not_on", "Turn it on first.")', source)
         self.assertNotRegex(source, r'Word\("refused\.')
         for locale in l10n.LOCALES:
@@ -70,7 +70,7 @@ class WordKeyTests(unittest.TestCase):
 class EditorCommentTests(unittest.TestCase):
     def test_the_editors_comment_gives_the_limits_the_images_module_holds(self):
         self.assertEqual((images.MOST_IMAGES, images.MOST_BYTES), (10, 20 * 1024 * 1024))
-        source = (ROOT / "advanced" / "gui" / "AdvancedEditor.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "advanced" / "gui" / "AdvancedEditor.cs").read_text(encoding="utf-8")
         header = source[:source.index("using System")]
         self.assertNotRegex(header, r"(?i)up to four|four pictures")
         self.assertIn("up to ten, each of up to\n// 20 MB (images.MOST_IMAGES, MOST_BYTES)", header)

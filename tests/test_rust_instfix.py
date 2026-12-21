@@ -11,7 +11,7 @@ and H1.
   not when the host does.
 
 * H1 (with S1 and S2): the proof core - the real codex-auto-resume.exe built with car-platform's `proof-registry`
-  feature into rust/target/proofreg, whose registry is the scratch hive CAR_PROOF_REGISTRY_HIVE names and never HKCU
+  feature into src/rust/target/proofreg, whose registry is the scratch hive CAR_PROOF_REGISTRY_HIVE names and never HKCU
   or HKLM - runs `setup` under build/rust_install/install.ps1 as the release stages it (test_rust_install's stage and
   stand-ins, the stub core replaced by the proof core): the install returns while the watcher runs, the watcher it
   starts has no progress-lines request, and the sign-in value setup writes is the one the bridge's `startup` writes.
@@ -41,16 +41,16 @@ import released  # noqa: E402
 from rustdiff import refguard, refpython  # noqa: E402
 
 REFERENCE = "v0.6.26"
-RELEASE = ROOT / "rust" / "target" / "release"
+RELEASE = ROOT / "src" / "rust" / "target" / "release"
 CORE = RELEASE / "codex-auto-resume.exe"
 STANDIN = RELEASE / "examples" / "standin_host.exe"
 # The link handler's windowless program, and a console stand-in for the core it starts (dev-only, never shipped).
 LINK = RELEASE / "codex-auto-resume-link.exe"
 STANDIN_CONSOLE = RELEASE / "examples" / "standin_console.exe"
 # The proof core (car-platform's proof-registry feature), in a target folder of its own.
-PROOF = ROOT / "rust" / "target" / "proofreg" / "release" / "codex-auto-resume.exe"
+PROOF = ROOT / "src" / "rust" / "target" / "proofreg" / "release" / "codex-auto-resume.exe"
 PROOF_BUILD = ("CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-bin --bin codex-auto-resume "
-               "--features car-platform/proof-registry --target-dir target/proofreg (in rust/)")
+               "--features car-platform/proof-registry --target-dir target/proofreg (in src/rust/)")
 MARK = b"car-proof-registry-build"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 PROTOCOL_COMMAND_KEY = r"Software\Classes\codex-auto-resume\shell\open\command"
@@ -67,7 +67,7 @@ def missing_build() -> str | None:
     for path in (CORE, RELEASE / "python.exe", RELEASE / "pythonw.exe", STANDIN, LINK, STANDIN_CONSOLE):
         if not path.is_file():
             return ("not built: %s (cargo build --release --locked, and --example standin_host --example "
-                    "standin_console -p car-platform, in rust/)" % path)
+                    "standin_console -p car-platform, in src/rust/)" % path)
     if not POWERSHELL.is_file():
         return "no Windows PowerShell"
     return None

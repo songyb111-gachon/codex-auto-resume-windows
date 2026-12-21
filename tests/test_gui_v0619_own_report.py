@@ -1,7 +1,7 @@
 r"""v0.6.19: Diagnostics' Compatibility report from this PC..., held through the compiled window and its source.
 
 The button is the Tools card's last (so no button before it moves) and opens a dialog of its own
-(gui/DashboardOwnReport.cs) that asks the bridge's `own-report` on the bridge's worker, shows what it says in a
+(src/gui/DashboardOwnReport.cs) that asks the bridge's `own-report` on the bridge's worker, shows what it says in a
 read-only well and copies the report's own text, so the SHA-256 shown holds for what is pasted. What the well says
 is a static method (OwnReportText), asked here without a window over answers of the test's own; the source is read
 for where the button sits, which bridge command it asks, and that the layout audit builds the dialog.
@@ -169,13 +169,13 @@ class SourceTests(unittest.TestCase):
         self.assertIn("well.Box.ReadOnly = true;", body)
 
     def test_it_is_compiled_with_the_dashboard_and_the_audit_builds_it(self):
-        self.assertIn(ROOT / "gui" / "DashboardOwnReport.cs", [Path(path).resolve() for path in guiscan.sources()])
-        self.assertIn("gui/DashboardOwnReport.cs", guiscan.group("dashboard"))
-        audit = (ROOT / "gui" / "WindowAudit.cs").read_text(encoding="utf-8")
+        self.assertIn(ROOT / "src" / "gui" / "DashboardOwnReport.cs", [Path(path).resolve() for path in guiscan.sources()])
+        self.assertIn("src/gui/DashboardOwnReport.cs", guiscan.group("dashboard"))
+        audit = (ROOT / "src" / "gui" / "WindowAudit.cs").read_text(encoding="utf-8")
         self.assertIn('AuditSpoken("own_report", dialog, findings);', audit)
 
     def test_every_word_it_says_is_in_the_english_catalog(self):
-        source = (ROOT / "gui" / "DashboardOwnReport.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "gui" / "DashboardOwnReport.cs").read_text(encoding="utf-8")
         english = json.loads((ROOT / "src" / "codex_auto_resume" / "locales" / "en.json").read_text(encoding="utf-8"))
         said = dict(re.findall(r'S\("([a-z_.]+)", "((?:[^"\\]|\\.)*)"\)', source))
         self.assertGreaterEqual(len(said), 15)

@@ -32,7 +32,7 @@ pub static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 pub fn root() -> String {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
-        .nth(3)
+        .nth(4)
         .expect("the repository")
         .to_string_lossy()
         .into_owned()

@@ -10,7 +10,7 @@ takes, after every answer queued for it. The compatibility card's first answer t
 line, each line laying the whole page out again: one message of 0.7-1.5 s (ShowCompatibility, SetLines, ShowParts), with
 the page painted a control at a time on either side of it.
 
-Now (gui/Dashboard.cs, gui/DashboardCompat.cs):
+Now (src/gui/Dashboard.cs, src/gui/DashboardCompat.cs):
 * the page a tab shows is painted whole, with its tab, before the press returns (ShowPage, PaintNow);
 * the compatibility card written into Diagnostics on screen is written as ShowPage shows a page: its painting paused,
   everything in it that lays others out held, let go innermost first, the page laid out once and painted whole
@@ -347,7 +347,7 @@ class FirstSwitchTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "FirstSwitch.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.FirstSwitchProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.FirstSwitchProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

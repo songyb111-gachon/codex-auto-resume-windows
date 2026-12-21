@@ -2,7 +2,7 @@
 //!
 //! Deterministic: a pixel is ICON_SUPERSAMPLE squared samples, each the head, the ring or the badge's vertical
 //! gradient, and the pixel their integer average - the same arithmetic as the tag's, so the .ico, the icon's
-//! frames and gui/Brand.cs's frames are the same pixels.
+//! frames and src/gui/Brand.cs's frames are the same pixels.
 
 use std::f64::consts::PI;
 

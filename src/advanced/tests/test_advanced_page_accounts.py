@@ -1,4 +1,4 @@
-"""The saved-accounts card of the automatic account switch (v0.6.22, advanced/gui/AdvancedAccounts.cs), read as source.
+"""The saved-accounts card of the automatic account switch (v0.6.22, src/advanced/gui/AdvancedAccounts.cs), read as source.
 
 The card is the Settings page's own pieces - a group, help lines, flat check rows and card buttons - so it takes both
 themes, both designs and the right-to-left mirror from the page; it draws no colour, icon or tile of its own. Every
@@ -6,7 +6,7 @@ word it says is in statement.PAGE_KEYS and every catalog, and every bridge comma
 answers, with only the arguments the bridge takes. The capability waited hidden in registry.WAITING until MPROFILE and
 MSWAP passed (2026-11-06) and is offered now; the page audit is handed its fullest data (pagecase.audit_data).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ import advancedcase as ac  # noqa: E402
 from codex_auto_resume_advanced import statement, surfaces  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import BridgeCommand  # noqa: E402
 
-CARD = ac.ROOT / "advanced" / "gui" / "AdvancedAccounts.cs"
-PAGE = ac.ROOT / "advanced" / "gui" / "AdvancedPage.cs"
+CARD = ac.ROOT / "src" / "advanced" / "gui" / "AdvancedAccounts.cs"
+PAGE = ac.ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs"
 
 
 def source(path=CARD) -> str:
@@ -33,8 +33,8 @@ def source(path=CARD) -> str:
 class CardSourceTests(unittest.TestCase):
     def test_it_is_compiled_into_the_advanced_window(self):
         listed = [line.split("#", 1)[0].strip() for line in
-                  (ac.ROOT / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()]
-        self.assertIn("advanced/gui/AdvancedAccounts.cs", listed)
+                  (ac.ROOT / "src" / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()]
+        self.assertIn("src/advanced/gui/AdvancedAccounts.cs", listed)
 
     def test_the_page_reads_builds_forgets_and_enables_it(self):
         """Fails with any of the page's five hooks taken out: the card would never be read, drawn or enabled."""
@@ -63,7 +63,7 @@ class CardSourceTests(unittest.TestCase):
                 # Seat acctmask: and #74's note under Show full email addresses, a page key the Rust build adds
                 # (DECISIONS.md "Issue #74: saved accounts told apart under the mask, ..."; tests/tag_amendments.json).
                 self.assertIn(key, statement.PAGE_KEYS + ("page.option.full_email_note",))
-                for locale_file in sorted((ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales")
+                for locale_file in sorted((ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales")
                                           .glob("*.json")):
                     words = json.loads(locale_file.read_text(encoding="utf-8"))
                     self.assertTrue(words.get(key, "").strip(), locale_file.name)

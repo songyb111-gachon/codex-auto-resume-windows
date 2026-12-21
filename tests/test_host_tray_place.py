@@ -1,7 +1,7 @@
 """Where Windows keeps the icon, held of the C# host (S6.4, P6-DESIGN 3.4 "window behaviour").
 
 The twins of tests/test_tray_icon_motion.py's `PlacementTests` and tests/test_tray_overflow_open.py's `OverflowOpenTests`,
-which hold `tray_place.IconPlacement` and `overflow_open` to what Windows says. Here the host's own code (gui/TrayPlace.cs:
+which hold `tray_place.IconPlacement` and `overflow_open` to what Windows says. Here the host's own code (src/gui/TrayPlace.cs:
 `IconPlacement`, `TrayPlace.OverflowOpen`) answers, in the host's probe (tests/rustdiff/HostProbe.cs, compiled with the
 surfaces and never shown): a registry and a list of windows the tests make, a clock they move, and every read the placement
 made reported back. Each test is its Python original's body: the same keys, the same clock readings, the same asserted
@@ -62,7 +62,7 @@ class PlacementTests(unittest.TestCase):
         from codex_auto_resume import tray_place as place
         self.assertEqual((self.SETTINGS, self.CHEVRON, LOOK_AGAIN_S),
                          (place.NOTIFY_ICON_SETTINGS, place.TRAY_NOTIFY, place.IconPlacement.LOOK_AGAIN_S))
-        text = (ROOT / "gui" / "TrayPlace.cs").read_text(encoding="utf-8")
+        text = (ROOT / "src" / "gui" / "TrayPlace.cs").read_text(encoding="utf-8")
         self.assertIn('NotifyIconSettings = @"Control Panel\\NotifyIconSettings"', text)
         self.assertIn("LookAgainS = 30.0", text)
 
@@ -171,7 +171,7 @@ class OverflowOpenTests(unittest.TestCase):
     def test_the_two_class_names_are_windows_own(self):
         from codex_auto_resume import tray_place as place
         self.assertEqual(place.OVERFLOW_WINDOWS, (WIN11, WIN10))
-        text = (ROOT / "gui" / "TrayPlace.cs").read_text(encoding="utf-8")
+        text = (ROOT / "src" / "gui" / "TrayPlace.cs").read_text(encoding="utf-8")
         self.assertIn('OverflowWindows = { "%s", "%s" }' % (WIN11, WIN10), text)
 
 

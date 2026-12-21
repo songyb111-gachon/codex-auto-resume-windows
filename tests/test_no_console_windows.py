@@ -91,11 +91,11 @@ def _tracked(*paths) -> tuple:
 def _advanced_trees() -> tuple:
     """What `make_release.py --edition advanced` adds (ADVANCED_TREES): the package and its skill,
     under advanced/. The rule is the same in both editions, so the scan is too; the names are read
-    from the build script, which spells each of them as "advanced/<kind>/" + a constant."""
+    from the build script, which spells each of them as "src/advanced/<kind>/" + a constant."""
     source = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
-    trees = tuple(sorted(set(re.findall(r'"(advanced/(?:src|skills|gui))/"', source))))
-    if "advanced/src" not in trees:
-        raise AssertionError("build/make_release.py no longer adds advanced/src to the advanced edition")
+    trees = tuple(sorted(set(re.findall(r'"(src/advanced/(?:src|skills|gui))/"', source))))
+    if "src/advanced/src" not in trees:
+        raise AssertionError("build/make_release.py no longer adds src/advanced/src to the advanced edition")
     return trees
 
 
@@ -108,7 +108,7 @@ SHIPPED_PY = tuple(name for name in SHIPPED if name.endswith(".py"))
 POWERSHELL = tuple(name for name in SHIPPED + _tracked("build/install") if name.endswith(".ps1"))
 CMD = tuple(name for name in _tracked("build/install") if name.endswith((".cmd", ".bat")))
 WINDOW_CS = tuple(name for name in guiscan.tracked() if name.endswith(".cs")) + tuple(
-    name for name in _tracked("advanced/gui") if name.endswith(".cs"))
+    name for name in _tracked("src/advanced/gui") if name.endswith(".cs"))
 
 
 def _read(name: str) -> str:
@@ -233,7 +233,7 @@ class PythonStartTests(unittest.TestCase):
         # v0.6.23: a launcher that a program on a chosen Python started goes back under the bundled pythonw.exe; and the
         # Python choice's own restart of the watcher, on that same pythonw.exe, through its launcher.
         ("scripts/watcher_launcher.py", "_again_under_bundled"): "the launcher again, once, under the bundled runtime",
-        ("advanced/src/codex_auto_resume_advanced/control/pythons.py", "restart_watcher"):
+        ("src/advanced/src/codex_auto_resume_advanced/control/pythons.py", "restart_watcher"):
             "the watcher started again, on the bundled pythonw.exe, after a Python was chosen or taken back",
         ("src/codex_auto_resume/startup.py", "again_without_remote_debug"):
             "src/auto_resume.py or setup again, once, with remote debugging off",
@@ -525,17 +525,17 @@ class WindowStartTests(unittest.TestCase):
     # Starts in the window's C# that set no CreateNoWindow, because the target is a GUI program
     # and Windows makes no console for one: (file, target as written) -> why.
     GUI_TARGETS = {
-        ("gui/WindowReopen.cs", "typeof(SettingsForm).Assembly.Location"):
+        ("src/gui/WindowReopen.cs", "typeof(SettingsForm).Assembly.Location"):
             "the window starting itself again, compiled /target:winexe by build/make_gui.ps1",
-        ("gui/DashboardMaintenance.cs", '"explorer.exe"'):
+        ("src/gui/DashboardMaintenance.cs", '"explorer.exe"'):
             "File Explorer on the logs folder the person asked to open, through the shell",
         # v0.6.16, the installer window's three.
         # v0.6.17: the Dashboard after Finish and after an update, started in front from one place.
-        ("gui/HostApp.cs", "exe"):
+        ("src/gui/HostApp.cs", "exe"):
             "the installation's Dashboard after Finish or an update, CodexAutoResumeSettings.exe, built /target:winexe",
-        ("gui/SettingsRemove.cs", "copy"):
+        ("src/gui/SettingsRemove.cs", "copy"):
             "the window's own copy in the temporary folder, which shows the uninstall: the same /target:winexe program",
-        ("gui/InstallerWindow.cs", "Guide"):
+        ("src/gui/InstallerWindow.cs", "Guide"):
             "the guide's web page the person asked to read, in their browser, through the shell",
     }
 
@@ -579,9 +579,9 @@ class WindowStartTests(unittest.TestCase):
 
     def test_the_scan_finds_the_windows_starts(self):
         targets = {(name, target) for name, _, target, _ in self.starts()}
-        # v0.6.27 (P6 S6.2a): the four starts of the installation's core (gui/CoreExe.cs), each a console program.
-        for start in (("gui/SettingsApp.cs", "core"), ("gui/Dashboard.cs", "once.Core"),
-                      ("gui/DashboardMaintenance.cs", "core"), ("gui/InstallerFlow.cs", "core")):
+        # v0.6.27 (P6 S6.2a): the four starts of the installation's core (src/gui/CoreExe.cs), each a console program.
+        for start in (("src/gui/SettingsApp.cs", "core"), ("src/gui/Dashboard.cs", "once.Core"),
+                      ("src/gui/DashboardMaintenance.cs", "core"), ("src/gui/InstallerFlow.cs", "core")):
             self.assertIn(start, targets)
         self.assertGreaterEqual(len(targets), 7)
 
@@ -629,10 +629,10 @@ class WindowStartTests(unittest.TestCase):
         self.assertRegex(script, r"\$placed = Join-Path \$Out 'codex-auto-resume-mcp\.exe'")
         self.assertNotRegex(script, r"Build -Name 'codex-auto-resume-mcp\.exe'")
         self.assertNotRegex(script, r"-Target 'exe'")
-        for main in ("rust/crates/car-bin/src/bin/mcp.rs", "advanced/rust/crates/car-adv-bin/src/bin/hook.rs"):
+        for main in ("src/rust/crates/car-bin/src/bin/mcp.rs", "src/advanced/rust/crates/car-adv-bin/src/bin/hook.rs"):
             with self.subTest(main):
                 self.assertNotIn("windows_subsystem", _read(main))
-        for relay in ("rust/crates/car-bin/src/launcher.rs", "advanced/rust/crates/car-adv-bin/src/hook_launcher.rs"):
+        for relay in ("src/rust/crates/car-bin/src/launcher.rs", "src/advanced/rust/crates/car-adv-bin/src/hook_launcher.rs"):
             with self.subTest(relay):
                 self.assertIn("SystemStarter.start_listed(", _read(relay))
                 self.assertNotIn("Command::new", _read(relay))
@@ -728,10 +728,10 @@ class SetupStartTests(unittest.TestCase):
         # The Dashboard, a Windows program, by its full path in the installation it has just made - started in front
         # by HostApp.StartInFront since v0.6.17, which WindowStartTests holds to UseShellExecute false.
         self.assertEqual(len(re.findall(r"\bProcess\.Start\(", self.window)), 0)
-        # v0.6.27-beta.4 (seat setupfin): opened once, through HandOver.OpenOnce (gui/HostApp.cs), whose one start is
+        # v0.6.27-beta.4 (seat setupfin): opened once, through HandOver.OpenOnce (src/gui/HostApp.cs), whose one start is
         # that same HostApp.StartInFront - with no page from the setup.
         self.assertIn("HandOver.OpenOnce(exe, home, null);", self.window)
-        host = _read("gui/HostApp.cs")
+        host = _read("src/gui/HostApp.cs")
         once = host[host.index("internal static bool OpenOnce("):]
         once = once[:once.index("\n        }\n")]
         self.assertIn("return HostApp.StartInFront(exe, arguments, directory);", once)

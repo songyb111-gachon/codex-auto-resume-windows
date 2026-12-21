@@ -1112,7 +1112,7 @@ class OutputEncodingTests(unittest.TestCase):
                 self.assertIn(self.WORD, self.through(self.setting(script)[0]))
 
     def test_the_dashboard_reads_the_bootstrap_as_utf8(self):
-        source = (ROOT / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
         body = source[source.index("string StartBootstrap("):]
         body = body[:body.index("Process.Start(info)")]
         self.assertIn("info.StandardOutputEncoding = Encoding.UTF8;", body)

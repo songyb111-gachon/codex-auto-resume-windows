@@ -9,7 +9,7 @@ its language (TakeLateWords), so it is in one language all along.
 The real compiled advanced window's LocaleArgument is asked of a window object no constructor made (nothing is built,
 nothing shown, no bridge), with the fields it reads set.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_late_words_locale.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_late_words_locale.py
 """
 from __future__ import annotations
 

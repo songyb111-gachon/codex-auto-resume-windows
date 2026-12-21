@@ -9,7 +9,7 @@ for one that is on, from the real bridge's answers in a home of its own; off, th
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_page_watched.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_page_watched.py
 """
 from __future__ import annotations
 

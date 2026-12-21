@@ -7,7 +7,7 @@ gone, or any while MIMG failed, is not sent.
 Held against the shipped definition and core's own engine, store and simulated Codex home (takingcase.py), with a fake
 app-server session: no real Codex is asked anything.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p "test_advanced_prompt_images*.py"
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p "test_advanced_prompt_images*.py"
 """
 from __future__ import annotations
 

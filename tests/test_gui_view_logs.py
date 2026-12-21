@@ -1,7 +1,7 @@
 r"""v0.6.27-beta.8, GitHub Discussion #76 (item 3; the maintainer, 2026-12-14, "0.6.27 beta.8에 같이 넣자"): a feature with
 log lines of its own has a View logs... button that opens the existing Log dialog with that feature's words filled in. In
-the standard window that is the power card (gui/SettingsPower.cs, PowerLogWords "power action"); the advanced page's buttons
-are advanced/tests/test_advanced_page_logs76.py's.
+the standard window that is the power card (src/gui/SettingsPower.cs, PowerLogWords "power action"); the advanced page's buttons
+are src/advanced/tests/test_advanced_page_logs76.py's.
 
 The words half holds what the button searches for against the lines the core writes: every power_* line of the log carries
 "power action" but the countdown's start and the unreadable file's (the Python's logbook and the Rust core's generated
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 KEY = "logs.view"
 ENGLISH = "View logs..."
 WORDS = "power action"
-RUST_LOCALES = ROOT / "rust" / "crates" / "car-words" / "locales"
+RUST_LOCALES = ROOT / "src" / "rust" / "crates" / "car-words" / "locales"
 # The power action's lines that name it otherwise: the countdown's start ("every usage-limit recovery has ended; ...") and
 # a power-action.json that cannot be read - the countdown's end and every other line say "power action".
 NOT_SAYING_IT = {"power_countdown", "power_file_invalid"}
@@ -38,7 +38,7 @@ def python_power_lines() -> dict:
 
 
 def rust_power_lines() -> dict:
-    text = (ROOT / "rust" / "crates" / "car-config" / "src" / "logbook_gen.rs").read_text(encoding="utf-8")
+    text = (ROOT / "src" / "rust" / "crates" / "car-config" / "src" / "logbook_gen.rs").read_text(encoding="utf-8")
     return {name: line for name, line in re.findall(r'\("(power_[a-z_]+)", None, "([^"]*)"\)', text)}
 
 

@@ -5,7 +5,7 @@ Until v0.6.17 the window set every language in Windows' UI font unless that lack
 (v0.6.11, win/typeface.py face_for): on an English Windows Japanese was set in Segoe UI, every kana and kanji borrowed
 through a font link - in the linked face's shape - and measured that way, 10 to 45 ms a wrapped line, so a click on the
 Advanced page waited seconds. Now win/typeface.py (SCRIPT_FACES, language_face) and the window's Typeface
-(gui/SoftTheme.cs: ScriptFaces, ForLanguage) set those four languages in their own face where this
+(src/gui/SoftTheme.cs: ScriptFaces, ForLanguage) set those four languages in their own face where this
 machine has it, and as before where it has not; the popup and the card take the same table (ui/popup/fonts.py) and the
 panel names each face first for its language (mcp/assets/panel.css). Every other language is set as before.
 

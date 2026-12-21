@@ -1,7 +1,7 @@
 """v0.6.23 (second round, F4): the icon's right-click menu and the popup's row menus fade and rise in, and fade out.
 
 The window's menu of the same material has opened with a fade and a SPACING xs rise and closed with a press-time fade-out
-since the first round (gui/SoftMenu.cs SoftMenuLayer, SoftLayerFade). The drawn menu (ui/popup/menuwindow.py) pushed alpha
+since the first round (src/gui/SoftMenu.cs SoftMenuLayer, SoftLayerFade). The drawn menu (ui/popup/menuwindow.py) pushed alpha
 255 once and was simply there and gone. Now a frame timer of its own lays the one picture down again at each step of the
 fade (UpdateLayeredWindow with a constant alpha and a moved origin) - nothing is drawn again for a frame - and stops on
 arrival; while it fades out nothing can touch it. Immediate with motion reduced and in High Contrast.

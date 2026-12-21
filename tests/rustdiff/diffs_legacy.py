@@ -1,6 +1,6 @@
 """Every published command line end to end (seat S5.2): car-legacy's `runtime\\python.exe` / `pythonw.exe`, handed the
 exact words a published updater, registration, skill, launcher or window runs
-(`rust/crates/car-legacy/tests/data/published.txt`, 211 shapes, `rust/tools/legacy_lines.py`), hands them to `app\\bin\\codex-auto-resume.exe` - here car-harness's
+(`src/rust/crates/car-legacy/tests/data/published.txt`, 211 shapes, `src/rust/tools/legacy_lines.py`), hands them to `app\\bin\\codex-auto-resume.exe` - here car-harness's
 `car-core-world`, car-bin's dispatcher over a world - and the answer and the exit code are the reference's for the
 same words in the same world (`cliworld`: the tag's `plugin_setup.main`, `cli.main` or `mcpserver`), and what an old
 updater reads of each (S8.1/S8.2: `setup` 0 or 2, `watcher-running` 0 or 2, `downgrade-state` one closed line,
@@ -33,7 +33,7 @@ from rustdiff.diffs_cli import CliBase
 import wiregolden as wg
 
 ROOT = core.ROOT
-PUBLISHED = ROOT / "rust" / "crates" / "car-legacy" / "tests" / "data" / "published.txt"
+PUBLISHED = ROOT / "src" / "rust" / "crates" / "car-legacy" / "tests" / "data" / "published.txt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 VALUES = {"cancel": wg.T1, "-n": "5", "--lines": "7"}
 # The window's bridges' code (car-legacy's BRIDGE_CODE), and what the long-lived bridge is asked on stdin.
@@ -61,7 +61,7 @@ def ensure_built():
     if missing:
         environment = dict(os.environ)
         environment.setdefault("CARGO_BUILD_JOBS", "4")
-        subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path", str(ROOT / "rust" / "Cargo.toml"),
+        subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path", str(ROOT / "src" / "rust" / "Cargo.toml"),
                         "-p", "car-legacy", "-p", "car-harness"], env=environment, check=True,
                        creationflags=NO_WINDOW, timeout=3600)
 

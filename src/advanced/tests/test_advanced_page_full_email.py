@@ -2,14 +2,14 @@
 
 The switch is account_auto_switch's option `full_email` (registry SWITCH: 1 on, 2 off), the one stored value. It is drawn
 on that capability's column with its choices and - since seat fullemail2 - on account_switch's column too, wherever that
-column shows the saved accounts (advanced/gui/AdvancedAccounts.cs BuildSharedFullEmail): the same switch, the same note,
+column shows the saved accounts (src/advanced/gui/AdvancedAccounts.cs BuildSharedFullEmail): the same switch, the same note,
 and a press there sends the automatic switch's option, so the page read again draws the one value in both. Hidden where no
 saved account is kept, in both. The window is driven as a person would (pagecase.PageCase); the listing is the real
 bridge's with the option laid on as the Rust build lists it (the Python reference has no `full_email`).
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests -p test_advanced_page_full_email.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests -p test_advanced_page_full_email.py
 """
 from __future__ import annotations
 

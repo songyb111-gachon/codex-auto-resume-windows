@@ -10,7 +10,7 @@ modules drive it (pagecase.py), against the real bridge's listing of a home of i
 
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh, one module at a time).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest advanced/tests/test_advanced_page_feed_refresh.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest src/advanced/tests/test_advanced_page_feed_refresh.py
 """
 from __future__ import annotations
 
@@ -64,15 +64,15 @@ class PageTests(PageCase):
 
 class SourceTests(unittest.TestCase):
     def test_only_the_listing_hook_sends_it_and_a_failure_says_nothing(self):
-        courier = (ROOT / "advanced" / "gui" / "AdvancedCourier.cs").read_text(encoding="utf-8")
+        courier = (ROOT / "src" / "advanced" / "gui" / "AdvancedCourier.cs").read_text(encoding="utf-8")
         hook = guiscan._block(courier, courier.index("private void FeedListingApplied"))
         self.assertIn('Str(item, "state") != StateArmed', hook)
         self.assertIn("if (feedAsked || advancedListing == null) return;", hook)
         self.assertIn('AdvancedCall("advanced-feed-refresh", "{}", false, delegate(Dictionary<string, object> reply) { });', hook)
-        sources = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "advanced" / "gui").glob("*.cs"))
-        sources += "".join(path.read_text(encoding="utf-8") for path in (ROOT / "gui").glob("*.cs"))
+        sources = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "src" / "advanced" / "gui").glob("*.cs"))
+        sources += "".join(path.read_text(encoding="utf-8") for path in (ROOT / "src" / "gui").glob("*.cs"))
         self.assertEqual(sources.count('"advanced-feed-refresh"'), 1)
-        page = (ROOT / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
+        page = (ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
         self.assertIn("FeedListingApplied();", guiscan._block(page, page.index("private void ShowAdvancedList")))
 
 

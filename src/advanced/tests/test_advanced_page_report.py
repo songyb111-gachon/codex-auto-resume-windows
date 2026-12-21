@@ -11,7 +11,7 @@ shows a send it cannot account for as lost, and keeps the last ending once it is
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_page_report.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_page_report.py
 """
 from __future__ import annotations
 

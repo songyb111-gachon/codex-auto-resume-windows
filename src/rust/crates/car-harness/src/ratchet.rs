@@ -127,7 +127,7 @@ pub fn scan(root: &Path) -> std::io::Result<Workspace> {
     Ok(found)
 }
 
-/// The workspaces beside the repository's `rust/` folder: (label, counts), the standard first. A workspace whose folder is
+/// The workspaces beside the repository's `src/rust/` folder: (label, counts), the standard first. A workspace whose folder is
 /// not there is left out.
 pub fn scan_repository(rust: &Path) -> std::io::Result<Vec<(String, Workspace)>> {
     let mut found = vec![("standard".to_owned(), scan(rust)?)];
@@ -279,7 +279,7 @@ pub fn baseline_path(manifest_dir: &Path) -> PathBuf {
 }
 
 /// The standard workspace's folder: the first folder from `start` upward that holds `crates/car-harness`, or the repository
-/// root's own `rust/`. Taken from where the program runs, never from the build: a binary that named its own checkout
+/// root's own `src/rust/`. Taken from where the program runs, never from the build: a binary that named its own checkout
 /// (`env!("CARGO_MANIFEST_DIR")`) would carry that folder's path, and the rebuild check's profile scan would find it.
 pub fn find_workspace(start: &Path) -> Option<PathBuf> {
     let holds = |folder: &Path| {
@@ -294,6 +294,8 @@ pub fn find_workspace(start: &Path) -> Option<PathBuf> {
             Some(folder.to_path_buf())
         } else if holds(&folder.join("rust")) {
             Some(folder.join("rust"))
+        } else if holds(&folder.join("src").join("rust")) {
+            Some(folder.join("src").join("rust"))
         } else {
             None
         }
@@ -309,7 +311,7 @@ pub fn run(arguments: &[String]) -> i32 {
             .ok()
             .and_then(|here| find_workspace(&here))
     }) else {
-        eprintln!("ratchet: run it inside the checkout (or name --root <the rust/ folder>)");
+        eprintln!("ratchet: run it inside the checkout (or name --root <the src/rust/ folder>)");
         return 2;
     };
     let manifest = rust.join("crates").join("car-harness");

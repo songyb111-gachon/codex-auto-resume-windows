@@ -143,7 +143,7 @@ class Fixture(TagFixture):
     def stand_in(self, case):
         import shutil
         if not FAKE_ENGINE.is_file():
-            raise AssertionError("not built: car-fake-codex (the Rust lane's release build of rust/)")
+            raise AssertionError("not built: car-fake-codex (the Rust lane's release build of src/rust/)")
         shutil.copyfile(FAKE_ENGINE, self.exe)
         folder = self.exe.parent
         (folder / "fake.json").write_text(json.dumps({
@@ -827,7 +827,7 @@ class ReleaseTests(unittest.TestCase):
         for name in self.builder.REQUIRED_APP_FILES:
             self.assertTrue(self.builder._wanted(Path(name)), name)
             self.assertTrue((ROOT / name).is_file(), name)
-            self.assertIn(Path(name).parts[0], self.builder.APP_TREES)
+            self.assertTrue(any(Path(name).is_relative_to(tree) for tree in self.builder.APP_TREES), name)
 
     def test_a_payload_without_valid_data_stops_the_build(self):
         data = "src/codex_auto_resume/data/codex_compat.json"

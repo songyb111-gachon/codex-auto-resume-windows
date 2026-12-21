@@ -5,7 +5,7 @@ Stop hook on and trusted), the hook/started and hook/completed notifications for
 measurement-only Stop hook writes (when it ran, its input's key names, the turn's status in the history then). Driven
 here through fakes alone: a fake session, fake hands and a patched holder count.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

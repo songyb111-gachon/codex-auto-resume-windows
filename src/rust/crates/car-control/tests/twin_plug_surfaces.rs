@@ -1,5 +1,5 @@
 //! Rust twin of tests/test_plug_points.py SurfaceTests `test_a_bridge_command_of_the_plugs_own_is_answered_by_it_and_
-//! by_nothing_else` and `test_the_diagnostics_bundle_redacts_what_a_plug_adds` (rust/LEDGER-DIFFS-REVIEW.md E7, E8),
+//! by_nothing_else` and `test_the_diagnostics_bundle_redacts_what_a_plug_adds` (docs/rust/LEDGER-DIFFS-REVIEW.md E7, E8),
 //! which the core proxy cannot carry: their Control holds a plug that answers in Python. Here car-control's own bridge
 //! (`serve`, one request a line) and diagnostics bundle run over a scratch installation (twin_common) with a plug of this
 //! file's: a command the bridge has none of its own for is put to the plug as `Surface::Bridge` and answered only with

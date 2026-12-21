@@ -2,7 +2,7 @@ r"""History's date filter takes a period the person chooses, in a pop-up (the ma
 
 The maintainer asked for a value of the person's own beside All time, Last 24 hours, Last 7 days and Last 30 days, and,
 shown its inputs in the filter row, for a pop-up instead ("저렇게 하지 말고 사용자 지정을 할 수 있는 팝업이 뜨게 해"). The date
-drop-down (gui/DashboardData.cs BuildHistoryFilters) ends with Custom..., which opens the Custom period dialog
+drop-down (src/gui/DashboardData.cs BuildHistoryFilters) ends with Custom..., which opens the Custom period dialog
 (BuildHistoryPeriod): two choices, one under the other, each with its inputs on its line -
 
 * Last - a number (the window's own number field, SoftNumber, 1 to 999) and a unit (hours or days), back from now;
@@ -500,7 +500,7 @@ class SourceTests(unittest.TestCase):
         for name in locales:
             locale = Path(name).stem
             catalog = json.loads((ROOT / name).read_text(encoding="utf-8"))
-            copy = json.loads((ROOT / "rust" / "crates" / "car-words" / "locales" / (locale + ".json")).read_text(encoding="utf-8"))
+            copy = json.loads((ROOT / "src" / "rust" / "crates" / "car-words" / "locales" / (locale + ".json")).read_text(encoding="utf-8"))
             for key in KEYS:
                 with self.subTest(locale=locale, key=key):
                     self.assertTrue(catalog.get(key, "").strip())

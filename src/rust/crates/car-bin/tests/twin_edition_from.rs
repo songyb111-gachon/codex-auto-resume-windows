@@ -79,7 +79,7 @@ fn install(
 ) -> (i32, String, String) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
-        .nth(3)
+        .nth(4)
         .expect("the repository")
         .to_string_lossy()
         .into_owned();

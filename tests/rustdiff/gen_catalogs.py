@@ -2,7 +2,7 @@
 
     python -X utf8 tests/rustdiff/gen_catalogs.py --write | --check
 
-The Rust workspace builds from an archive of `rust/` alone (the edition rebuild check), so the catalogs it speaks
+The Rust workspace builds from an archive of `src/rust/` alone (the edition rebuild check), so the catalogs it speaks
 are copies of this checkout's `src/codex_auto_resume/locales/` (LF; the Python catalogs are the canonical ones, the
 words seat's text). They are the reference tag's catalogs except for `AMENDED`: the nine values the beta adds or
 extends (NU13's "Worked here", NU11's "Send route", the Compatible meaning's one sentence) and the four words the
@@ -23,7 +23,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGET = ROOT / "rust" / "crates" / "car-words" / "locales"
+TARGET = ROOT / "src" / "rust" / "crates" / "car-words" / "locales"
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 # The keys the beta adds to every catalog, and the one it extends (NU11-13-DESIGN 1.8 and 3.4).
 AMENDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning", "compat.route",

@@ -4,7 +4,7 @@ were left (v0.6.27-beta.6, seat setupfive; the beta.2 live acceptance's second r
 
 install.ps1 (both installers) keeps the advanced choices of a home with no program in it where config\advanced is there
 and the uninstall's note config\edition-left.txt says `advanced` (K2, amended 2026-10-18); otherwise every advanced
-feature starts off. build/setup/SetupWindow.cs FlowFor reads the same rule (gui/InstallerFlow.cs AdvancedChoicesLeftAt),
+feature starts off. build/setup/SetupWindow.cs FlowFor reads the same rule (src/gui/InstallerFlow.cs AdvancedChoicesLeftAt),
 and the Options page's "Advanced features" line follows it (InstallerWindow.WhatIsInstalled). Compiled into a setup
 program around a TEST archive and called through reflection, as tests/test_installer_window.py does: the window is built
 and never shown.
@@ -148,7 +148,7 @@ class SameRuleTests(unittest.TestCase):
                 self.assertIn("-and $advancedLeft -and $leftBy -cne 'advanced'", text)
 
     def test_the_window_reads_the_same_file_and_word(self):
-        flow = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+        flow = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
         self.assertIn('internal const string EditionLeftFile = "edition-left.txt";', flow)
         self.assertIn("string.Equals(File.ReadAllText(note.FullName).Trim(), Advanced, StringComparison.Ordinal)", flow)
         setup = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8")

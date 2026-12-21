@@ -4,7 +4,7 @@ The maintainer (2026-10-30): the pictures the same every time, whatever monitor 
 unplugged, the laptop's 200 % panel drew every window still at 2000x1386 where the committed set is 1500x1041. Now the
 window draws its stills itself, offscreen, at build/make_screenshots.py PINNED_DPI - and on the 200 % laptop all 23 stills
 so drawn were the committed 150 % captures byte for byte. v0.6.24: no window has Windows' title bar any more (its caption
-is its own, gui/SoftChrome.cs), so a still is the client area alone with its corners cut, and the title bar once kept
+is its own, src/gui/SoftChrome.cs), so a still is the client area alone with its corners cut, and the title bar once kept
 from a capture (build/window_frame.py, build/frame/) went. These hold the pieces that make that so:
 
 - the pin lives in the render mode only (a job's `scale`), and what it pins: the display scale, the text size, the
@@ -50,7 +50,7 @@ class PinTests(unittest.TestCase):
         self.assertEqual(recorded.get("window_dpi", recorded.get("system_dpi")), shots.PINNED_DPI)
         self.assertIsNone(shots.stills_dpi_problem(recorded))
         self.assertIn("200", shots.stills_dpi_problem({"window_dpi": 200}) or "")
-        opening = re.search(r"internal const int OpeningHeight = (\d+);", guiscan.read("gui/SettingsApp.cs"))
+        opening = re.search(r"internal const int OpeningHeight = (\d+);", guiscan.read("src/gui/SettingsApp.cs"))
         self.assertEqual(int(opening.group(1)), shots.OPENING_HEIGHT, "a still's client height")
 
     def test_the_render_mode_alone_pins_and_only_when_the_job_names_a_scale(self):
@@ -63,7 +63,7 @@ class PinTests(unittest.TestCase):
         self.assertIn("AdoptRenderScale(job)", guiscan.member_body("SettingsForm", "RenderFrames"))
         # Set nowhere else in the window: a window a person opens is never pinned.
         setters = [name for name in guiscan.manifest() if "RenderPinned = true" in guiscan.read(name)]
-        self.assertEqual(setters, ["gui/WindowRender.cs"])
+        self.assertEqual(setters, ["src/gui/WindowRender.cs"])
         self.assertIn("if (RenderPinned) return;", guiscan.member_body("SettingsForm", "KeepOnScreen"))
         self.assertIn("RenderPinned ? opened", guiscan.member_body("SettingsForm", "OpenForRender"))
         # Held by the list (v0.6.24-beta.2, test_pinned_header_held): a NativeWindow nothing refers to is collected.
@@ -123,12 +123,12 @@ class NoTitleBarTests(unittest.TestCase):
     def test_the_render_mode_frames_no_title_bar(self):
         framed = guiscan.member_body("SettingsForm", "FramedStill")
         self.assertIn("internal static Bitmap FramedStill(Bitmap client, int radius, int dpi)",
-                      guiscan.read("gui/WindowRender.cs"))
+                      guiscan.read("src/gui/WindowRender.cs"))
         self.assertNotIn("caption", framed)
         self.assertIn("Rounded(square, radius)", framed)
         frames = guiscan.member_body("SettingsForm", "RenderFrames")
         self.assertIn('FramedStill(picture, StillNumber(renderStill, "radius"), StillNumber(renderStill, "dpi"))', frames)
-        self.assertNotIn("LoadCaption", guiscan.read("gui/WindowRender.cs"))
+        self.assertNotIn("LoadCaption", guiscan.read("src/gui/WindowRender.cs"))
         self.assertNotIn("LoadCaption", SHIM.read_text(encoding="utf-8"))
 
     def test_the_kept_title_bars_are_gone_and_nothing_reads_them(self):

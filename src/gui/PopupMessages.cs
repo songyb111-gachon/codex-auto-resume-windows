@@ -1,7 +1,7 @@
 // Codex Auto Resume - the popup's messages: everything Windows says to it and what each one decides, its opening, a
 // button's face and the calls it makes (v0.6.27, S6.3d).
 //
-// ui/popup/messages.py's PopupMessages, ported call for call as the other half of PopupWindow (gui/PopupWindow.cs). Each
+// ui/popup/messages.py's PopupMessages, ported call for call as the other half of PopupWindow (src/gui/PopupWindow.cs). Each
 // handler reads and changes the window's own state and calls the window's own methods. A call runs on a worker thread and
 // comes back as WM_POPUP_RESULT; the popup's reads are the core's (each `snapshot` carries the view), so a read asked
 // here asks nothing.

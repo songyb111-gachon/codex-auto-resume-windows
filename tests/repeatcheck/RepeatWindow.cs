@@ -1,5 +1,5 @@
 // The fast check's actions on the Dashboard's side (tests/repeatcheck/RepeatCheck.cs; stage 2): the window as the pictures'
-// render mode builds it (gui/WindowRender.cs OpenForRender) - never a top-level window, a child of Windows' parking window,
+// render mode builds it (src/gui/WindowRender.cs OpenForRender) - never a top-level window, a child of Windows' parking window,
 // which is never on the screen - answered from canned replies in place of the bridge (PersistentBridge.Answers), so no
 // process is started and no installation read.
 //

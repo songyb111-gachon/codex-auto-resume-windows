@@ -336,7 +336,7 @@ class CardTests(unittest.TestCase):
 
     # ---------------------------------------------------------------- by construction
     def test_the_window_reads_the_two_lines_from_the_view_and_nothing_else_names_their_words(self):
-        compat_cs = (ROOT / "gui" / "DashboardCompat.cs").read_text(encoding="utf-8")
+        compat_cs = (ROOT / "src" / "gui" / "DashboardCompat.cs").read_text(encoding="utf-8")
         section = compat_cs[compat_cs.index("private TableLayoutPanel BuildCompatibility()"):]
         self.assertLess(section.index("compatReported = Fact("), section.index("compatLocal = Fact("))
         self.assertLess(section.index("compatLocal = Fact("), section.index("compatServer = Fact("))
@@ -352,7 +352,7 @@ class CardTests(unittest.TestCase):
         route = base.method(compat_cs, "internal static bool OnAppServer(")
         self.assertIn('Str(checks, "protocol_queue_add_method") == "PASS"', route)
         self.assertIn('Str(checks, "queue_flags") == "FAIL"', route)
-        for name in sorted((ROOT / "gui").glob("*.cs")) + sorted((ROOT / "advanced" / "gui").glob("*.cs")):
+        for name in sorted((ROOT / "src" / "gui").glob("*.cs")) + sorted((ROOT / "src" / "advanced" / "gui").glob("*.cs")):
             text = name.read_text(encoding="utf-8")
             for key in ("compat.local", "compat.route", "compatLocal", "compatRoute"):
                 if name.name == "DashboardCompat.cs":
@@ -361,7 +361,7 @@ class CardTests(unittest.TestCase):
                     self.assertNotIn(key, text, "nothing but the compatibility card says it")
 
     def test_neither_line_is_an_input_of_the_overall_word_or_a_notice(self):
-        compat_cs = (ROOT / "gui" / "DashboardCompat.cs").read_text(encoding="utf-8")
+        compat_cs = (ROOT / "src" / "gui" / "DashboardCompat.cs").read_text(encoding="utf-8")
         write = base.method(compat_cs, "private void WriteCompatibility()")
         overall = write[write.index("string overall = "):write.index("var engine = Map(view")]
         self.assertNotIn("local", overall)

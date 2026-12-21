@@ -669,7 +669,7 @@ class TokenTests(unittest.TestCase):
     def test_the_press_is_brands_one_shorter_time_for_the_window_and_the_panel_alike(self):
         self.assertEqual(brand.MOTION["press_ms"], 80)
         self.assertLess(brand.MOTION["press_ms"], brand.MOTION["transition_ms"])
-        self.assertIn("const int TransitionPressMs = 80;", guiscan.read("gui/Brand.cs"))
+        self.assertIn("const int TransitionPressMs = 80;", guiscan.read("src/gui/Brand.cs"))
         self.assertIn("--transition-press: 80ms;", brand_css.css_scale())
         panel = (ROOT / "src/codex_auto_resume/mcp/assets/panel.css").read_text(encoding="utf-8")
         self.assertEqual(len(re.findall(r"button[^{\n]*:active:not\(\[disabled\]\) \{[^}]*transition-duration: var\(--transition-press\);",
@@ -935,7 +935,7 @@ def plain_dialog_hosts(source: str) -> list[str]:
 class DesignSourceTests(unittest.TestCase):
     def test_every_dialog_with_a_field_or_a_well_puts_it_on_a_card(self):
         names = list(guiscan.window_sources()) + [
-            line.strip() for line in (ROOT / "advanced/gui/window.sources").read_text(encoding="utf-8").splitlines()
+            line.strip() for line in (ROOT / "src/advanced/gui/window.sources").read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.startswith(("#", "["))]
         hosts = []
         for name in names:
@@ -956,11 +956,11 @@ class DesignSourceTests(unittest.TestCase):
             self.assertIn(body, guiscan.member_body("SettingsForm", name))
 
     def test_nothing_in_the_installer_is_windows_own_link(self):
-        self.assertNotIn("LinkLabel", guiscan.read("gui/InstallerWindow.cs"))
-        self.assertEqual(guiscan.read("gui/InstallerWindow.cs").count("new SoftLink()"), 2)
+        self.assertNotIn("LinkLabel", guiscan.read("src/gui/InstallerWindow.cs"))
+        self.assertEqual(guiscan.read("src/gui/InstallerWindow.cs").count("new SoftLink()"), 2)
 
     def test_a_thumbnail_is_a_well(self):
-        editor = (ROOT / "advanced/gui/AdvancedEditor.cs").read_text(encoding="utf-8")
+        editor = (ROOT / "src/advanced/gui/AdvancedEditor.cs").read_text(encoding="utf-8")
         self.assertNotIn("new PictureBox", editor)
         self.assertIn("Soft.InsetWell(g, ClientRectangle, radius, false);", editor)
         self.assertIn("g.SetClip(path, CombineMode.Intersect);", editor)

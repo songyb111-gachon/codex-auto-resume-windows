@@ -2,7 +2,7 @@
 `continuations` made again with the meter's, the wrap-up's and the pause's words - a version-4 file brought to it with
 every row kept, and the way down the way every earlier version has it.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

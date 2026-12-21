@@ -23,7 +23,7 @@ name: release
 # `test` was the suite in parts, one job each (2026-09-28): the suite took about 80 minutes as one
 # step of `build`, and `build` started only once every part had passed. From the v0.6.27 first beta (maintainer, 2026-12-04,
 # DECISIONS.md "첫베타") the release's tests are the Rust core's: `rust` calls rust.yml, the same jobs dev runs, and `test`
-# keeps, in two parts, only the files of the old release lane that no Rust job runs (rust/RELEASE-TESTS.md). `build`
+# keeps, in two parts, only the files of the old release lane that no Rust job runs (docs/rust/RELEASE-TESTS.md). `build`
 # starts only once both have passed; neither runs repository code with more than a read-only token. `rustdiff` calls
 # rustdiff.yml, every diff family against v0.6.26, beside them; `publish` waits for it too (seat diffci).
 #
@@ -42,7 +42,7 @@ name: release
 # v0.6.26's - build/make_release.py, build/edition_audit.py and build/legacy_bootstraps.py - each run with --rust, which
 # hands the rest of its line to the rust_*.py module beside it (gate check 2: the tag's tests read these lines unedited):
 # the Rust core's binaries from
-# both workspaces' release builds (the toolchain rust/rust-toolchain.toml pins, --locked, tools/rustflags.sh release, as
+# both workspaces' release builds (the toolchain src/rust/rust-toolchain.toml pins, --locked, tools/rustflags.sh release, as
 # rust.yml's package job builds them), the C# window and watcher host from build/make_gui.ps1, and the plugin tree and
 # data at the paths every earlier version's updater requires. The edition audit is build/rust_edition_audit.py's, with
 # (e)'s rebuild and (h); every published bootstrap is held to them by build/rust_legacy_bootstraps.py; both archives are
@@ -103,7 +103,7 @@ jobs:
   # The release's tests are the Rust core's (maintainer, 2026-12-04, DECISIONS.md "첫베타"): rust.yml's jobs, called here, so dev
   # and the release run one definition of each check - cargo fmt, clippy, test and deny in both workspaces, the rebuild
   # without the advanced folder, the package proofs, and the suite on the Rust core in each edition's lane and through the
-  # advanced proxy (rust/RELEASE-TESTS.md lists which file each runs). Until v0.6.27-alpha this job ran the Python suite
+  # advanced proxy (docs/rust/RELEASE-TESTS.md lists which file each runs). Until v0.6.27-alpha this job ran the Python suite
   # on the Python core, which stays in the tree only as the diff reference and is not what the archives ship.
   #
   # On the tagged commit, with the tags: `ref` is what the build job checks out, and rust.yml's suite jobs fetch the
@@ -125,7 +125,7 @@ jobs:
   # What the Rust jobs do not run of the release lane the Python parts ran (`scripts/test_parts.py --lane release`):
   # the advanced tests that drive the C# Advanced page (window modules, which the proxy leaves to the GUI lock), and the
   # advanced files the proxy has not made GREEN. Run as the release lane ran them - the advanced lane's environment,
-  # the Python core - so nothing the release tested before goes untested (rust/RELEASE-TESTS.md: each file and why).
+  # the Python core - so nothing the release tested before goes untested (docs/rust/RELEASE-TESTS.md: each file and why).
   # tests/rustdiff/rust_lanes.py --release-rest computes the list from what the Rust jobs run, so a file the proxy
   # takes leaves it and a new one lands in it, with no list to keep.
   test:
@@ -281,8 +281,8 @@ jobs:
       - name: Install the pinned Rust toolchain
         shell: bash
         run: |
-          (cd rust && rustup toolchain install && rustc -Vv && cargo -V)
-          (cd advanced/rust && rustup toolchain install)
+          (cd src/rust && rustup toolchain install && rustc -Vv && cargo -V)
+          (cd src/advanced/rust && rustup toolchain install)
 
       # Both workspaces, as rust.yml's package job and build/rust_release.py --build build them: the release profile,
       # tools/rustflags.sh release (the path remaps, /Brepro, no PDB) and --locked. The standard workspace gives the
@@ -290,12 +290,12 @@ jobs:
       # three (D2). One step each, so a first build that fails is the step's result.
       - name: Build the standard Rust workspace
         shell: bash
-        working-directory: rust
+        working-directory: src/rust
         run: . tools/rustflags.sh release && cargo build --release --locked
 
       - name: Build the advanced Rust workspace
         shell: bash
-        working-directory: advanced/rust
+        working-directory: src/advanced/rust
         run: . tools/rustflags.sh release && cargo build --release --locked
 
       # Each edition has a settings window of its own - the advanced one is the standard sources
@@ -462,11 +462,11 @@ jobs:
             Write-Host "$edition archive verified: $actual"
           }
 
-      # The standard archive is built from a list of trees that does not name advanced/, so it
+      # The standard archive is built from a list of trees that does not name src/advanced/, so it
       # cannot hold the advanced code; this is the proof that does not take the build script's
       # word for it. Eight findings, (a) to (h) in build/edition_audit.py, read with --rust by build/rust_edition_audit.py from the two
       # archives' and the two setup programs' bytes - (d) in every executable of ours, the Rust ones too - and (e)
-      # builds the standard archive again from `git archive HEAD` with advanced/ deleted (its Rust workspace, window
+      # builds the standard archive again from `git archive HEAD` with src/advanced/ deleted (its Rust workspace, window
       # and host) and wants the same file, and (h) the standard setup program around it. It runs before anything is
       # kept, so a file it refuses never reaches the publish job.
       - name: Prove the standard archive holds none of the advanced edition

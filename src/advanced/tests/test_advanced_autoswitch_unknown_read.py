@@ -9,7 +9,7 @@ answer is read again, and still unknown it is UNVERIFIED, the intent kept for th
 Every home is a temporary folder and every sign-in file a fixture of no one's; the app, its restart and every read are
 fakes (test_advanced_autoswitch_swap.SwapCase).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

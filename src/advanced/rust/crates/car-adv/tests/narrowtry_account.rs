@@ -8,7 +8,7 @@
 //! The runtime is car-adv's real one over a scratch home; the cards' world is the test's (no Codex is asked: the
 //! account reads, the switch and the restart are scripted), installed once for this process.
 //!
-//! Run: `cargo test --locked -p car-adv --test narrowtry_account` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test narrowtry_account` (in src/advanced/rust).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};

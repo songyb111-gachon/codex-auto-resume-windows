@@ -2,7 +2,7 @@
 5 MB were design-time bounds no measurement stood behind; the total the product keeps for the messages still to go; and
 MIMG's probe sending exactly those bounds, so the measurement proves what the product allows.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p "test_advanced_prompt_images_v022.py"
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p "test_advanced_prompt_images_v022.py"
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import advancedcase  # noqa: E402,F401  (puts src, advanced/src and tests on the path)
+import advancedcase  # noqa: E402,F401  (puts src, src/advanced/src and tests on the path)
 from codex_auto_resume_advanced import images, measure  # noqa: E402
 
 PNG = base64.b64decode(measure._MIMG_PNG_BASE64)

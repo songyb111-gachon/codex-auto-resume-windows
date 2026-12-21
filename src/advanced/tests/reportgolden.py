@@ -1,8 +1,8 @@
-"""Writes advanced/tests/golden/report/: what codex-compat-reporter's own `build` writes of each of
+"""Writes src/advanced/tests/golden/report/: what codex-compat-reporter's own `build` writes of each of
 reportfixtures.SCENARIOS - the report's body, what it left out and why, and the envelope around the
 body that does not name who wrote it (its keys in order, the format, the attribution, the note).
 
-    python advanced/tests/reportgolden.py --reporter <its codex_compat_report.py, at 1.5.0> [--write]
+    python src/advanced/tests/reportgolden.py --reporter <its codex_compat_report.py, at 1.5.0> [--write]
 
 Without --write it only compares, and exits 1 on any difference. The reporter is loaded from the
 file given, for this run only - nothing of it is kept here, and no bytecode is written beside it -

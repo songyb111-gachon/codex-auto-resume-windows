@@ -143,8 +143,8 @@ class DashboardAfterUpdateTests(unittest.TestCase):
 
     def setUp(self):
         self.text = INSTALL.read_text(encoding="utf-8")
-        self.window = (ROOT / "gui" / "WindowReopen.cs").read_text(encoding="utf-8")
-        self.update = (ROOT / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
+        self.window = (ROOT / "src" / "gui" / "WindowReopen.cs").read_text(encoding="utf-8")
+        self.update = (ROOT / "src" / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
 
     def block(self, start, end):
         return self.text[self.text.index(start):self.text.index(end, self.text.index(start))]
@@ -184,13 +184,13 @@ class DashboardAfterUpdateTests(unittest.TestCase):
         ParseArguments does not take - the window's own --uninstall among them. It now takes exactly the words
         ParseArguments does, read here from the window's own lists so the two cannot part."""
         def names(source, field):
-            text = (ROOT / "gui" / source).read_text(encoding="utf-8")
+            text = (ROOT / "src" / "gui" / source).read_text(encoding="utf-8")
             found = re.search(r"%s = \{([^}]*)\}" % field, text)
             return re.findall(r'"([a-z]+)"', found.group(1))
         pages, sections = names("Dashboard.cs", "PageOrder"), names("SettingsApp.cs", "SectionOrder")
         self.assertIn("history", pages)
         self.assertIn("appearance", sections)
-        brand = (ROOT / "gui" / "Brand.cs").read_text(encoding="utf-8")
+        brand = (ROOT / "src" / "gui" / "Brand.cs").read_text(encoding="utf-8")
         designs = re.findall(r'text == "([a-z]+)"', brand[brand.index("internal static string DesignOf("):][:400])
         self.assertEqual(sorted(designs), ["classic", "plain", "soft"])
         accepted = (["--page=" + page for page in pages] + ["--section=" + section for section in sections] +
@@ -588,7 +588,7 @@ class DashboardAfterUpdateTests(unittest.TestCase):
         self.assertLess(body.index("Dirty()"), body.index("File.WriteAllText("))
         self.assertTrue(body.rstrip().rstrip("}").rstrip().endswith("Close();"), "its own close, last")
         self.assertIn("updatingHere = true;", self.update)
-        self.assertIn("WatchForUpdate();", (ROOT / "gui" / "SettingsApp.cs").read_text(encoding="utf-8"))
+        self.assertIn("WatchForUpdate();", (ROOT / "src" / "gui" / "SettingsApp.cs").read_text(encoding="utf-8"))
 
     def test_a_request_the_window_does_not_answer_leaves_it_listening_for_the_next(self):
         """The wait is registered to run once (executeOnlyOnce), so a CloseForUpdate that returned early - unsaved

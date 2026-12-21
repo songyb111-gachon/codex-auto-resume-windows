@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity version="1.0.0.0" name="CodexAutoResume.Setup" />
-  <!-- Per-monitor DPI, as the settings window's own manifest says it (gui/app.manifest): its window is sharp at
+  <!-- Per-monitor DPI, as the settings window's own manifest says it (src/gui/app.manifest): its window is sharp at
        every scaling, and drawn at the size the window's controls measure themselves in. -->
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>

@@ -534,7 +534,7 @@ class DashboardProportionsTests(unittest.TestCase):
         exe = work / "DashboardProportions.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
                                 "/main:CodexAutoResume.DashboardProportionsProbe",
-                                "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)
@@ -850,7 +850,7 @@ class DashboardProportionsTests(unittest.TestCase):
 
 class DashboardProportionsSourceTests(unittest.TestCase):
     def test_the_numbers(self):
-        window = guiscan.read("gui/SettingsApp.cs")
+        window = guiscan.read("src/gui/SettingsApp.cs")
         self.assertIn("internal const int OpeningHeight = 618;", window)
         self.assertIn("internal const int HeroHeight = 76;", window)
         self.assertNotIn("closeButton", guiscan.window())

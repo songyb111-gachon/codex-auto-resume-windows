@@ -8,7 +8,7 @@ Python core's lanes ran until then.
 
     python -X utf8 tests/rustdiff/rust_lanes.py --lane standard --part 2/6 -v --annotate --outcomes F --seconds F
     python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --part 2/6 ...   # tests/ with the advanced package beside core
-    python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --files advanced/tests/test_advanced_page_standard.py
+    python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --files src/advanced/tests/test_advanced_page_standard.py
     python -X utf8 tests/rustdiff/rust_lanes.py --proxy [--part K/N] --report F --seconds F  # the advanced proxy's GREEN files
     python -X utf8 tests/rustdiff/rust_lanes.py --plan [--parts standard=7,advanced=7,proxy=4] [--before]   # the deal, dry
     python -X utf8 tests/rustdiff/rust_lanes.py --refresh-seconds DIR --parts standard=7,advanced=7,proxy=4  # the table
@@ -20,7 +20,7 @@ Python core's lanes ran until then.
   that table lacks, by the Python lane's: tests/rustdiff/rust_deal.py), with CODEX_AR_CORE=rust
   in every worker's environment, so the shim (tests/rustdiff/shim.py) sends the entry points, the engine, the popup's halves
   and the advanced package to the Rust builds. The advanced lane is test_parts' advanced lane without its second suite: the
-  advanced half is the proxy's (`--proxy`), file by file against the reference, which a whole advanced/tests run on Rust would
+  advanced half is the proxy's (`--proxy`), file by file against the reference, which a whole src/advanced/tests run on Rust would
   not be (most of its files drive Python internals, P7-DESIGN 3.1).
 * `--files` - the named files alone, through the same workers (a file the proxy does not cover but whose Rust half must be
   seen: test_advanced_page_standard's real-launcher check).
@@ -47,7 +47,7 @@ Python core's lanes ran until then.
   lane's rest, as scripts/test_parts.py --seconds files for the standard and advanced lanes' Python tables
   (rust_deal.python_share). A file that reached Rust is never handed on: its Rust seconds stay in rust_durations.json alone.
 * `--inventory [--markdown]` - every file of that lane and the Rust job that runs it, or why none does
-  (rust/RELEASE-TESTS.md is its --markdown, written at a commit).
+  (docs/rust/RELEASE-TESTS.md is its --markdown, written at a commit).
 * `--reach FILE` (with `--lane`, `--files` or `--proxy`; rust.yml names it by CODEX_AR_REACH in each step's environment) -
   Stage 0 of the Rust-centred tests (tests/rustdiff/reach.py): every worker runs under the reach recorder, and FILE gets
   what each test id of the run reached - the Rust core's calls, the product's Python functions - and its class (RUST, MIXED,
@@ -82,8 +82,8 @@ ENVIRONMENT = {"CODEX_AR_CORE": "rust", "CAR_NO_REAL_ENGINE": "1", "CAR_NO_POWER
 # The files whose tests skip, or whose check is left out, only where no cargo build is (rust.yml passes them to
 # --must-run), and the build each reads: test_hook_launcher's BuiltTests skip without the hook launcher, and
 # test_advanced_page_standard reads the real MCP launcher only when it is there (a test that passes without it).
-MUST_RUN = {"tests/test_hook_launcher.py": "advanced/rust/target/release/codex-auto-resume-hook.exe",
-            "advanced/tests/test_advanced_page_standard.py": "rust/target/release/codex-auto-resume-mcp.exe"}
+MUST_RUN = {"tests/test_hook_launcher.py": "src/advanced/rust/target/release/codex-auto-resume-hook.exe",
+            "src/advanced/tests/test_advanced_page_standard.py": "src/rust/target/release/codex-auto-resume-mcp.exe"}
 
 
 def _load(name: str, path: Path):
@@ -249,12 +249,12 @@ def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must:
     `reach`, each worker under the reach recorder and the run's reach written there."""
     parts = parts_module()
     os.environ.update(ENVIRONMENT)
-    environment = {"tests": parts.STANDARD if lane == "standard" else parts.ADVANCED, "advanced/tests": parts.ADVANCED}
+    environment = {"tests": parts.STANDARD if lane == "standard" else parts.ADVANCED, "src/advanced/tests": parts.ADVANCED}
     merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "files": list(names)}
     scratch = tempfile.TemporaryDirectory(prefix="car-rust-files-") if reach else None
     kept = []
     worker = reach_worker(parts, Path(scratch.name), kept) if reach else parts.run_worker
-    for suite in ("tests", "advanced/tests"):
+    for suite in ("tests", "src/advanced/tests"):
         mine = [name.split("/")[-1] for name in names if name.rsplit("/", 1)[0] == suite]
         if not mine:
             continue
@@ -287,7 +287,7 @@ def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must:
 
 # The files rust.yml's proxy job runs besides the GREEN ones: its step "The advanced window test that reads the real MCP
 # launcher" (`--lane advanced --files ...`), in its last part. tests/test_rust_lanes.py holds the step to this.
-FILES_STEP = ("advanced/tests/test_advanced_page_standard.py",)
+FILES_STEP = ("src/advanced/tests/test_advanced_page_standard.py",)
 # Of the release lane's files no Rust job runs, those that test only the Python reference, each with what it tests. Every
 # one still runs in release.yml's `test` job (a file may leave only when the main session decides it; when unsure it
 # stays): this says only which of them a later decision could take out. A file not named is core-independent - the C#
@@ -305,7 +305,7 @@ REFERENCE_ONLY = {
 # maintainer's answer of 2026-12-14 ~00:55 KST, "메모리 수정과 제품 코드를 안 바꾸는 항목만 넣자"): file -> its dated entry, the
 # date, the decision and the reason. Only a file whose subject the shipped Rust product does not have leaves: the file stays
 # in the tree unedited and still runs in python-lanes.yml's weekly advanced lane on the Python reference (src/ and
-# advanced/src stay the reference, T9); release.yml's `test` and test.yml's `rest` (dev's tree and main's) no longer run
+# src/advanced/src stay the reference, T9); release.yml's `test` and test.yml's `rest` (dev's tree and main's) no longer run
 # it, and tests/held_ledger.json holds each of its test ids as RETIRED with the same word. Of T8's eight, test_advanced_keep_on
 # and the two usagestop legacy files left REFERENCE_ONLY earlier for the Rust lanes (seats keep_on, inthost's H3a), and
 # capability_pairs, manual_switch and report_github stay: each still covers what car-adv ships (the maintainer's to decide).
@@ -329,7 +329,7 @@ RELEASE_REST_PARTS = 2
 
 
 def release_files() -> list:
-    """Every file of the Python release lane, `<suite>/<name>`: tests/ as the standard edition, advanced/tests as the
+    """Every file of the Python release lane, `<suite>/<name>`: tests/ as the standard edition, src/advanced/tests as the
     advanced one (scripts/test_parts.py LANES["release"])."""
     return parts_module().lane_files("release")
 
@@ -393,7 +393,7 @@ def inventory_lines(markdown: bool) -> list:
     rest = [row for row in rows if row[1].startswith("release.yml")]
     retired = [row for row in rows if row[3] == "retired"]
     count = lambda word: sum(1 for row in rows if word in row[1].split(", "))  # noqa: E731
-    lines = ["release lane (scripts/test_parts.py --lane release): %d files, %d of tests/ and %d of advanced/tests" % (
+    lines = ["release lane (scripts/test_parts.py --lane release): %d files, %d of tests/ and %d of src/advanced/tests" % (
                  len(rows), sum(row[0].startswith("tests/") for row in rows),
                  sum(row[0].startswith(deal.PROXY_PREFIX) for row in rows)),
              "run by rust-core standard: %d; by rust-core advanced: %d; by rust-proxy: %d (and %d by its real-launcher "
@@ -631,7 +631,7 @@ def main(argv=None) -> int:
                             "(with --rest and --out; durations.yml)")
     which.add_argument("--inventory", action="store_true",
                        help="every file of the release lane and the Rust job that runs it; run nothing")
-    parser.add_argument("--markdown", action="store_true", help="with --inventory: as rust/RELEASE-TESTS.md's table")
+    parser.add_argument("--markdown", action="store_true", help="with --inventory: as docs/rust/RELEASE-TESTS.md's table")
     parser.add_argument("--rest", nargs="*", default=[], metavar="DIR",
                         help="with --python-share: the run's seconds-release-rest-* folders (the Python core)")
     parser.add_argument("--out", metavar="DIR", help="with --python-share: where its --seconds files go")

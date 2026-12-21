@@ -129,7 +129,7 @@ def process_context() -> dict:
 
 
 # ------------------------------------------------------------------ inside another app (v0.6.17)
-# gui/HostApp.cs's walk, asked of a process by Diagnostics: whether it descends from a live MSIX app - the Codex app
+# src/gui/HostApp.cs's walk, asked of a process by Diagnostics: whether it descends from a live MSIX app - the Codex app
 # (OpenAI.Codex), Claude desktop - whose private view of Windows takes what it registers (HKCU, %APPDATA%), and whose
 # closing may end it. The same guards as HostApp.Decide, held to the same answers by the tests: each parent from one
 # Toolhelp snapshot; a parent created after its child is not its parent (its id was reused); a parent that cannot be

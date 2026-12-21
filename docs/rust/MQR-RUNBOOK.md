@@ -9,7 +9,7 @@ NU11-13-DESIGN 1.6 says to add there: the main session copies it into that file;
 MQR answers one question, once, as release evidence: does **core's own** App Server send (`Backend::send_within` on the
 second route) and core's own `delete_queue` do what the route's design rests on, on the Codex in force. It is **not** a
 runtime switch: nothing reads its record at run time, no capability rests on it, and no UNMEASURED or MEASUREMENT_FAILED
-warning can come of it (the statement test in `advanced/rust/crates/car-adv/tests/nu11p_mqr.rs` holds that). A PASS lets the
+warning can come of it (the statement test in `src/advanced/rust/crates/car-adv/tests/nu11p_mqr.rs` holds that). A PASS lets the
 later seat nu11e apply NU11's STANDARDS amendment; a FAIL keeps the second route off (`SECOND_ROUTE`, compiled OFF in
 beta.3) and goes to the maintainer. Agents never run this; the measurement session does.
 

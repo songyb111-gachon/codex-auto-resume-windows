@@ -510,7 +510,7 @@ class ManagedStringsTests(unittest.TestCase):
         for key in ("settings.managed", "overview.off_managed", "overview.managed", "diag.update_managed",
                     "error.managed_by_policy"):
             self.assertIn(key, english)
-        window = "".join(path.read_text(encoding="utf-8") for path in (root / "gui").glob("*.cs"))
+        window = "".join(path.read_text(encoding="utf-8") for path in (root / "src" / "gui").glob("*.cs"))
         panel = (root / "src" / "codex_auto_resume" / "mcp" / "assets" / "panel.js").read_text(encoding="utf-8")
         for key in ("settings.managed", "overview.off_managed", "overview.managed", "diag.update_managed"):
             self.assertIn('S("%s", "%s"' % (key, english[key]), window)

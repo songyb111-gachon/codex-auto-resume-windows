@@ -25,7 +25,7 @@ on a clear ground; the logos the icon's own watching motion.
 A plan (build/motion_plan.py, build/motion/*.json) says what a person does, scene by scene, on one clock. Each frame
 is then drawn:
 
-- the window's client area by the window itself, in its render mode (gui/WindowRender.cs, build/motion_window.py):
+- the window's client area by the window itself, in its render mode (src/gui/WindowRender.cs, build/motion_window.py):
   a compiled copy of the working tree's window, never on the screen, answered from the generator's pinned scratch
   installation, put in the frame's page, section, scroll, hover or pressed face, drop-down value or open list, its
   lights at the frame's moment;
@@ -424,7 +424,7 @@ def draw_one(plan: dict, exe: Path | None, work: Path) -> dict:
         plan_forms = {locale: {"answers": motion_window.answers(locale, stored)}
                       for locale, stored in plan.get("forms", {}).items()}
         # Another state of the installation each language's frames may be in (`variant`): the replies of a
-        # paused one, under "<locale>-paused" (gui/WindowRender.cs opens the window on them).
+        # paused one, under "<locale>-paused" (src/gui/WindowRender.cs opens the window on them).
         for variant in plan.get("variants", ()):
             for locale, stored in plan.get("forms", {}).items():
                 plan_forms["%s-%s" % (locale, variant)] = {"answers": motion_window.answers(

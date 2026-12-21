@@ -5,7 +5,7 @@ console window, and closing what was turned off. Nothing is started while off: n
 A process is never started and no real port is taken but where a test says so (a real socket on a port the system picks,
 and a real named mutex under the test's own temporary home).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -328,9 +328,9 @@ class NothingWhileOffTests(ResidentCase):
                 "bad = [m for m in ('http.server', 'socketserver', 'codex_auto_resume_advanced.courier.api',\n"
                 "                   'codex_auto_resume_advanced.courier.page') if m in sys.modules]\n"
                 "sys.exit(repr(bad) if bad else 0)\n")
-        root = Path(__file__).resolve().parents[2]
+        root = Path(__file__).resolve().parents[3]
         found = subprocess.run([sys.executable, "-c", code], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
-                               env=dict(_environment(), PYTHONPATH="%s;%s" % (root / "src", root / "advanced" / "src")),
+                               env=dict(_environment(), PYTHONPATH="%s;%s" % (root / "src", root / "src" / "advanced" / "src")),
                                creationflags=NO_WINDOW)
         self.assertEqual((found.returncode, found.stderr), (0, ""))
 

@@ -1,5 +1,5 @@
 """The Tokens card's sentence names the route its lifetime totals came from (v0.6.27 beta.6, seat ntc; NARROW-TRY-DESIGN
-2.6 "the narrower route, decided at runtime", advanced/gui/AdvancedAnalytics.cs).
+2.6 "the narrower route, decided at runtime", src/advanced/gui/AdvancedAnalytics.cs).
 
 Where the bridge answers `route` "lifetime" with `route_by` "check" - this PC's own check of the counts did not hold up
 twice in a row on a Codex MTOK has not settled - the card says so (`page.analytics.lifetime_checked`), not that the
@@ -9,7 +9,7 @@ drive it (pagecase.py); the analytics' answers are scripted, so nothing here rea
 
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests -p test_advanced_page_analytics_route.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests -p test_advanced_page_analytics_route.py
 """
 from __future__ import annotations
 

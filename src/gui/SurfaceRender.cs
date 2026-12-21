@@ -66,7 +66,7 @@ namespace CodexAutoResume
             }
             if (Equals(Field(job, "serve"), true))
             {
-                // The picture maker's calls, one per line, until the input ends (gui/SurfaceRenderServe.cs).
+                // The picture maker's calls, one per line, until the input ends (src/gui/SurfaceRenderServe.cs).
                 var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
                 var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
                 int served = Serve(job, input, output);

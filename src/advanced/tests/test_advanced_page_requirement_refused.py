@@ -8,7 +8,7 @@ last round tells that sentence (AdvancedPage.AdvancedRefusal).
 The refusal is the real bridge's own answer to a request without what it needs (`also`); the window is compiled once and
 driven as a person would (pagecase.PageCase). GUI test module: compiles real executables, so it runs on its own.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_page_requirement_refused.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_page_requirement_refused.py
 """
 from __future__ import annotations
 

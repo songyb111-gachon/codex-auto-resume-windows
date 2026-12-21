@@ -12,7 +12,7 @@
 //! * CliTests `test_logs_command_and_rotation_setup`, `test_the_watcher_loop_reads_only_this_tests_codex_home`,
 //!   `test_a_power_stop_from_a_toast_writes_the_stop_and_raises_the_stopped_toast`.
 //!
-//! Not twinned, as they are not the patch's alone (rust/GROUNDWORK.md "Seat amend" -> "Round 5"): CliTests
+//! Not twinned, as they are not the patch's alone (docs/rust/GROUNDWORK.md "Seat amend" -> "Round 5"): CliTests
 //! `test_switching_a_conversation_off_...` and UninstallSafetyTests `test_an_uninstall_that_keeps_the_state_says_which_
 //! edition_it_took_away` [advanced] are port gaps, DiscoveryTests reads the seats' own CODEX_AUTO_RESUME_CODEX_EXE.
 

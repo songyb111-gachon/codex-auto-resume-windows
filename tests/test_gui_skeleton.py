@@ -3,7 +3,7 @@ r"""Where the window waits for data, a quiet skeleton - and only when the wait i
 The maintainer, 2026-12-07: loading should not show ("로딩 되는 게 티 나지 않아보이게"). Every place the Dashboard waits for its
 data - the Overview's, Pending's, History's and Diagnostics' facts and lists until the first snapshot, Statistics until its
 numbers, the compatibility card until its view - showed "-" or "Loading..." or "Nothing yet" in their places. Now each shows
-a skeleton (gui/SoftSkeleton.cs): flat bars in a tone one step from the ground (the palette's well, Palette.Inset), with
+a skeleton (src/gui/SoftSkeleton.cs): flat bars in a tone one step from the ground (the palette's well, Palette.Inset), with
 the design's small corner, no lift and no shadow; a list's are rows as tall as its own, a bar in each column inset as
 DrawCell insets its words, as many as fill what shows. One soft band sweeps across them, eased, a pass every 1.4 s, the
 other way in a mirrored window. A wait answered within BusyHold.Milliseconds (150 ms) shows nothing; a skeleton shown fades
@@ -39,8 +39,8 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def declared(source: str, declaration: str) -> str:
-    """The method declared by `declaration` in gui/`source`, by its braces (a call of the same name is never it)."""
-    text = (ROOT / "gui" / source).read_text(encoding="utf-8")
+    """The method declared by `declaration` in src/gui/`source`, by its braces (a call of the same name is never it)."""
+    text = (ROOT / "src" / "gui" / source).read_text(encoding="utf-8")
     return guiscan._block(text, text.index(declaration))
 
 
@@ -68,9 +68,9 @@ class SourceTests(unittest.TestCase):
 
     def test_the_waiting_words_stay_what_a_screen_reader_says(self):
         # The bars are paint: the "Loading..." lines keep their words (status.loading), no new catalog key.
-        pages = (ROOT / "gui" / "DashboardPages.cs").read_text(encoding="utf-8")
+        pages = (ROOT / "src" / "gui" / "DashboardPages.cs").read_text(encoding="utf-8")
         self.assertGreaterEqual(pages.count('"status.loading"'), 3)
-        skeleton = (ROOT / "gui" / "SoftSkeleton.cs").read_text(encoding="utf-8")
+        skeleton = (ROOT / "src" / "gui" / "SoftSkeleton.cs").read_text(encoding="utf-8")
         self.assertNotIn("S(\"", skeleton)
         for forbidden in ("PrintWindow", "BitBlt", "CopyFromScreen", "DrawToBitmap"):
             self.assertNotIn(forbidden, skeleton)
@@ -503,7 +503,7 @@ class SkeletonProbeTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "SkeletonProbe.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.SkeletonProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.SkeletonProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

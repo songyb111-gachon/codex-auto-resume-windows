@@ -24,7 +24,7 @@ build on another machine, or with another compiler build, has not been compared.
 archive published up to v0.5.7 was built before this and is not reproducible.
 
 Two editions, one build. `--edition standard` - the default - is the build as it always was,
-and reads nothing of the repository's `advanced/` tree: APP_TREES does not name it, and nothing
+and reads nothing of the repository's `src/advanced/` tree: APP_TREES does not name it, and nothing
 is filtered out, so there is no exclusion anyone could forget. `--edition advanced` is that same
 build with ADVANCED_TREES added, its own settings window, and one display name changed in the
 payload manifest. Each edition is staged in a directory of its own under build/stage/, so
@@ -71,7 +71,7 @@ PYTHON_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea415
 
 # Everything the installed product needs, and nothing else. Listed explicitly rather
 # than filtered, so a stray file in the working tree cannot reach a release.
-APP_TREES = ("src", "scripts", "skills", ".codex-plugin", ".agents", "assets")
+APP_TREES = ("src/codex_auto_resume", "src/auto_resume.py", "scripts", "skills", ".codex-plugin", ".agents", "assets")
 # Of those trees, the two that hold things for the repository as well as for the product: what ships from them is
 # named here, file by file, and a new picture or a new script stays out until someone names the program that reads it
 # (tests/test_release_size.py holds both). The assets are the icon (the tray, the installer and the payload's root) and
@@ -105,14 +105,14 @@ GUI_EXE = "CodexAutoResumeSettings.exe"
 MCP_EXE = "codex-auto-resume-mcp.exe"
 # v0.6.27: the launcher is car-bin's Rust one (D18), built by cargo in the standard workspace with the core it starts,
 # where it was gui/McpLauncher.cs built by make_gui.ps1. One file in both editions, as before.
-RUST_BUILT = ROOT / "rust" / "target" / "release"
+RUST_BUILT = ROOT / "src" / "rust" / "target" / "release"
 # Every top-level document the shipped README links to, so the installed copy does not
 # promise a privacy policy that is not beside it. Asserted by tests/test_plugin.py.
 #
 # English only: a release is built from a tag on main, and main holds no Korean document
 # (they are written on dev and read on the generated ko branch). The three Korean ones this
 # used to ship left with them; no published bootstrap requires any of them.
-APP_FILES = ("LICENSE", "README.md", "docs/PRIVACY.md", "docs/SECURITY.md", "docs/SUPPORT.md",
+APP_FILES = ("src/auto_resume.py", "LICENSE", "README.md", "docs/PRIVACY.md", "docs/SECURITY.md", "docs/SUPPORT.md",
              "docs/CONTRIBUTING.md", "docs/CONTRIBUTORS.md", "docs/CHANGELOG.md", ".mcp.json")
 # Where an APP_FILES entry comes from when it is not at its own path in the repository. The
 # payload keeps `.mcp.json` at its root - every published bootstrap requires
@@ -150,17 +150,17 @@ EDITIONS = ("standard", "advanced")
 ADVANCED_PACKAGE = "codex_auto_resume_advanced"
 ADVANCED_SKILL = "codex-auto-resume-advanced"
 # What the advanced build adds, from where in the repository to where under payload/app. In the
-# repository both live under `advanced/`, outside every tree above: a plugin added from GitHub
+# repository both live under `src/advanced/`, outside every tree above: a plugin added from GitHub
 # never loads the skill (.codex-plugin/plugin.json reads ./skills/), and the standard build has
 # no path that reaches either.
-ADVANCED_TREES = (("advanced/src/" + ADVANCED_PACKAGE, "src/" + ADVANCED_PACKAGE),
-                  ("advanced/skills/" + ADVANCED_SKILL, "skills/" + ADVANCED_SKILL))
+ADVANCED_TREES = (("src/advanced/src/" + ADVANCED_PACKAGE, "src/" + ADVANCED_PACKAGE),
+                  ("src/advanced/skills/" + ADVANCED_SKILL, "skills/" + ADVANCED_SKILL))
 # Without the package the archive is the standard edition under the advanced name, and without
 # its plug an installation of it runs as the standard edition with a badge that says so.
 REQUIRED_ADVANCED_FILES = ("src/%s/__init__.py" % ADVANCED_PACKAGE,
                            "src/%s/plug.py" % ADVANCED_PACKAGE)
 # The word the advanced edition adds to the name Codex shows for the plugin: the badge its plug
-# carries (advanced/src/codex_auto_resume_advanced/plug.py).
+# carries (src/advanced/src/codex_auto_resume_advanced/plug.py).
 ADVANCED_WORD = "Advanced"
 
 EXCLUDE_DIRS = {"__pycache__", ".git", ".github", "node_modules", ".pytest_cache",
@@ -372,9 +372,14 @@ def collect_app(stage: Path) -> int:
     app = stage / "payload" / "app"
     copied = 0
     for tree in APP_TREES:
+        # The entry script is also a declared root of the shipped-code audit.
+        if tree in APP_FILES:
+            if not (ROOT / tree).is_file():
+                raise SystemExit("missing required application file: %s" % tree)
+            continue
         source = ROOT / tree
         if not source.is_dir():
-            continue
+            raise SystemExit("missing required application tree: %s" % tree)
         listed = LISTED_TREES.get(tree)
         for name in listed or ():
             if not (source / name).is_file():
@@ -516,7 +521,7 @@ def check_built_for_this_tree(executable: Path, edition: str, kind: str) -> None
 def collect_gui(stage: Path, edition: str = "standard") -> int:
     r"""Place the settings window beside the core it drives.
 
-    It resolves ``app\bin\codex-auto-resume.exe`` (v0.6.27, gui/CoreExe.cs) relative to its own directory,
+    It resolves ``app\bin\codex-auto-resume.exe`` (v0.6.27, src/gui/CoreExe.cs) relative to its own directory,
     so it must sit at the root of the installed home - which is where the installer
     copies the whole payload folder.
 
@@ -544,7 +549,7 @@ def collect_gui(stage: Path, edition: str = "standard") -> int:
     launcher = RUST_BUILT / MCP_EXE
     if not launcher.is_file():
         raise SystemExit("missing %s - build the standard Rust workspace first "
-                         "(rust/: . tools/rustflags.sh release && cargo build --release --locked)" % launcher)
+                         "(src/rust/: . tools/rustflags.sh release && cargo build --release --locked)" % launcher)
     destination = stage / "payload" / "app" / "mcp" / MCP_EXE
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(launcher, destination)

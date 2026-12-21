@@ -212,7 +212,7 @@ namespace CodexAutoResume
             head.Controls.Add(title);
             head.Controls.Add(version);
             head.Layout += delegate { ArrangeHeader(head); };
-            // v0.6.24: the window's caption buttons in the header card's top outer corner (gui/SoftChrome.cs); the ground,
+            // v0.6.24: the window's caption buttons in the header card's top outer corner (src/gui/SoftChrome.cs); the ground,
             // the card, its light and its two lines drag the window.
             chrome = ChromeHost.Install(this, header, ground);
             // v0.6.24-beta.2: and the Dashboard's own outer corner (the maintainer, 2026-11-16), through the same call - only where
@@ -1330,7 +1330,7 @@ namespace CodexAutoResume
 
         // ------------------------------------------------------------------ one window for one installation
         // v0.6.28's live check (the maintainer, 2026-12-21): two windows stood side by side for as long as an update took. A
-        // release's setup program shows its steps in a window of its own (gui/SetupHandover.cs), and this one, the Dashboard's,
+        // release's setup program shows its steps in a window of its own (src/gui/SetupHandover.cs), and this one, the Dashboard's,
         // stayed up behind it with nothing more to say, still at the download's check, and came forward again as it closed.
         /// How often that program's window is looked for, and how long this one stays away once it is gone and the run goes
         /// on - a run that ended well closes this window within a second or two of it - in ms.
@@ -1445,7 +1445,7 @@ namespace CodexAutoResume
         /// stays where it is instead - and, shown modally over the Dashboard, on its finished page too.
         protected override void WndProc(ref Message m)
         {
-            // v0.6.24: the window's own caption first (gui/SoftChrome.cs): its frame, what the pointer is over, its buttons.
+            // v0.6.24: the window's own caption first (src/gui/SoftChrome.cs): its frame, what the pointer is over, its buttons.
             if (chrome != null && chrome.Intercept(ref m, PassOn)) return;
             // Stepping aside, or back (Step): Windows' alone to know.
             if (m.Msg == WM_SHOWWINDOW && stepping)
@@ -1721,7 +1721,7 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------------ the window's own caption (v0.6.24)
-        // No Windows title bar (gui/SoftChrome.cs): the caption buttons stand in the header card, the frame has no caption
+        // No Windows title bar (src/gui/SoftChrome.cs): the caption buttons stand in the header card, the frame has no caption
         // and no top frame, and ClientSize means what it says - a Form works its window out from its styles, which still
         // count WS_CAPTION.
         private ChromeHost chrome;
@@ -1736,7 +1736,7 @@ namespace CodexAutoResume
 
         private Padding OwnFrame()
         {
-            // v0.6.24-beta.2: no frame at all while the window's outer corner is its own (gui/SoftWindowShape.cs).
+            // v0.6.24-beta.2: no frame at all while the window's outer corner is its own (src/gui/SoftWindowShape.cs).
             if (chrome != null && chrome.Frameless) return Padding.Empty;
             CreateParams created = CreateParams;
             return Chrome.Frame(created.Style, created.ExStyle);

@@ -113,7 +113,7 @@ def wanted() -> bool:
 def executable() -> Path:
     """The binary the entry points become: CODEX_AR_CORE_EXE, else the harness crate's release build - or, in the
     advanced lane (CODEX_AR_EDITION=advanced, test_parts' ADVANCED), the advanced workspace's stub of the same body with
-    the advanced edition's plug (seat coreharness: advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs), as the
+    the advanced edition's plug (seat coreharness: src/advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs), as the
     advanced edition's codex-auto-resume.exe hands car-bin car-adv's factory where the standard one hands NULL."""
     named = os.environ.get("CODEX_AR_CORE_EXE")
     if named:

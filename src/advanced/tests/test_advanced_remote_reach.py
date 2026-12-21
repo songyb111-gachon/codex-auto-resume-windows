@@ -6,7 +6,7 @@ journal - so an hour on it said "running" and Copy address handed the address wi
 program serves. The resident now stamps where its server stands; the card says running, and offers the address or the
 token, on the stamp that it bound the port alone. Each test says which fix it fails without.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_remote_reach
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_remote_reach
 """
 from __future__ import annotations
 

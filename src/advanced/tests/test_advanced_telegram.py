@@ -6,7 +6,7 @@ conversation, refuses a stale `task N` with "list again", and five wrong codes d
 
 Telegram is a stand-in: no test reaches the network. Credential Manager is a fake, the home a temporary folder.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

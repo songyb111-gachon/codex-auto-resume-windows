@@ -3,7 +3,7 @@ nothing yet.
 
 Run from the repository root, with the core on the path:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 
 The package is put on the path here as a directory of its own, which is enough to import it and,
 on purpose, not enough for core to take it: core takes it only from beside itself
@@ -20,8 +20,8 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
-for entry in (ROOT / "tests", ROOT / "advanced" / "src", ROOT / "src"):
+ROOT = Path(__file__).resolve().parents[3]
+for entry in (ROOT / "tests", ROOT / "src" / "advanced" / "src", ROOT / "src"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
@@ -122,7 +122,7 @@ class NeutralTests(unittest.TestCase):
         self.assertEqual(naming, ["report/github.py"])
 
     def test_entering_the_edition_where_nothing_was_ever_on_writes_nothing(self):
-        """Every capability is turned off on entry (advanced/tests/test_advanced_arming.py); where
+        """Every capability is turned off on entry (src/advanced/tests/test_advanced_arming.py); where
         no advanced state was ever written, there is nothing to turn off."""
         with tempfile.TemporaryDirectory() as home:
             made = advanced.create(config.Paths(home))
@@ -132,7 +132,7 @@ class NeutralTests(unittest.TestCase):
 
 
 class ShippedFileTests(unittest.TestCase):
-    """Every file under advanced/ that ships says so at the top, for the audit of the standard
+    """Every file under src/advanced/ that ships says so at the top, for the audit of the standard
     archive to look for; the package's modules are tracked, and import only the standard library,
     core and themselves."""
 
@@ -147,7 +147,7 @@ class ShippedFileTests(unittest.TestCase):
         on_disk = {path.relative_to(ROOT).as_posix() for path in PACKAGE_DIR.rglob("*.py")
                    if "__pycache__" not in path.parts}
         self.assertEqual(on_disk - tracked, set(), "untracked, so the audit's listing misses it")
-        self.assertIn("advanced/src/%s/plug.py" % editions.PACKAGE, tracked)
+        self.assertIn("src/advanced/src/%s/plug.py" % editions.PACKAGE, tracked)
 
     def test_the_package_imports_the_standard_library_core_and_itself(self):
         allowed = set(sys.stdlib_module_names) | {"codex_auto_resume", editions.PACKAGE}
@@ -192,7 +192,7 @@ class WindowOverlayTests(unittest.TestCase):
         """A type the overlay declares is named by no standard source. The window the overlay adds a page to is the
         standard one's (`partial class SettingsForm`): the standard's own type, and nothing the overlay brings - its
         part holds the bodies of the standard window's `partial void` points and what they use."""
-        standard = "\n".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "gui").glob("*.cs")))
+        standard = "\n".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "src" / "gui").glob("*.cs")))
         standard_types = set(re.findall(r"\b(?:class|struct|enum|interface)\s+(\w+)", standard))
         declared, extended = set(), set()
         for name in self.groups()["advanced"]:
@@ -203,7 +203,7 @@ class WindowOverlayTests(unittest.TestCase):
         self.assertLessEqual(extended, standard_types)
         self.assertIn("SettingsForm", extended, "the overlay's page is a part of the standard window")
         declared -= extended
-        for path in sorted((ROOT / "gui").glob("*.cs")):
+        for path in sorted((ROOT / "src" / "gui").glob("*.cs")):
             text = path.read_text(encoding="utf-8")
             for name in sorted(declared):
                 with self.subTest(source=path.name, type=name):

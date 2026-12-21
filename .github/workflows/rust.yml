@@ -6,7 +6,7 @@ name: rust
 # Rust, and test_rust_install's proofs skip there. main takes only commits dev proved. Nothing here publishes anything.
 # From the first beta (maintainer, 2026-12-04, DECISIONS.md "첫베타") release.yml calls this file (`workflow_call`) as its test
 # gate: one definition of each Rust check, run on dev's pushes and on the tagged commit before anything is built to publish
-# (rust/RELEASE-TESTS.md: which test files each job runs, and the Python job the release keeps for the rest).
+# (docs/rust/RELEASE-TESTS.md: which test files each job runs, and the Python job the release keeps for the rest).
 # From v0.6.27-beta.3 test.yml calls it too (seat gate; the maintainer's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred"):
 # dev, main and pull requests run it as the badge's run, so its own push trigger no longer names dev (a dev push would run
 # every Rust job twice); the Rust work branches keep it, for a seat's push before any test.yml run.
@@ -81,7 +81,7 @@ jobs:
       fail-fast: false
       matrix:
         # The two workspaces of PLAN.md 1.1. Each folder holds its own rust-toolchain.toml, .cargo/config.toml and deny.toml.
-        workspace: [rust, advanced/rust]
+        workspace: [src/rust, src/advanced/rust]
     defaults:
       run:
         shell: bash
@@ -112,7 +112,7 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/bin/cargo-deny.exe
             ${{ matrix.workspace }}/target
-          key: rust-${{ matrix.workspace }}-${{ hashFiles('rust/Cargo.lock', 'advanced/rust/Cargo.lock', 'rust/rust-toolchain.toml') }}-deny${{ env.CARGO_DENY_VERSION }}
+          key: rust-${{ matrix.workspace }}-${{ hashFiles('src/rust/Cargo.lock', 'src/advanced/rust/Cargo.lock', 'src/rust/rust-toolchain.toml') }}-deny${{ env.CARGO_DENY_VERSION }}
 
       - name: Install cargo-deny
         run: |
@@ -143,7 +143,7 @@ jobs:
       - name: The groundwork holds (shared files, flags, crate graph, locks)
         if: matrix.workspace == 'rust'
         working-directory: .
-        run: python rust/tools/check_groundwork.py
+        run: python src/rust/tools/check_groundwork.py
 
       - name: Save the registry, the target folder and cargo-deny
         if: github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
@@ -169,7 +169,7 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Install the pinned toolchain
-        working-directory: rust
+        working-directory: src/rust
         shell: bash
         run: rustup toolchain install
       - name: Rebuild with and without the advanced folder
@@ -178,7 +178,7 @@ jobs:
         # (seat reprofix; the main session's decision 2026-11-30)
         env:
           CAR_REBUILD_ADVANCED_ELSEWHERE: '1'
-        run: bash advanced/rust/tools/check_rebuild.sh HEAD
+        run: bash src/advanced/rust/tools/check_rebuild.sh HEAD
 
   package:
     if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
@@ -200,15 +200,15 @@ jobs:
         with:
           python-version: "3.14.10"
       - name: Install the pinned toolchain
-        working-directory: rust
+        working-directory: src/rust
         shell: bash
         run: rustup toolchain install
       - name: Build both workspaces (release, the checked flags)
         shell: bash
         run: |
-          (cd rust && . tools/rustflags.sh release && cargo build --release --locked)
-          (cd rust && . tools/rustflags.sh release && cargo build --release --locked -p car-platform --example probe)
-          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
+          (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
+          (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-platform --example probe)
+          (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
       - name: Build each edition's settings window and the MCP launcher
         shell: pwsh
         run: |
@@ -254,7 +254,7 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Install the pinned toolchain
-        working-directory: rust
+        working-directory: src/rust
         shell: bash
         run: rustup toolchain install
       - name: Build both workspaces (release, the checked flags) and the advanced proxy's server
@@ -262,21 +262,21 @@ jobs:
         # the advanced lane's car-core-stub (car-adv-bin's example: the stub with the advanced edition's plug).
         shell: bash
         run: |
-          (cd rust && . tools/rustflags.sh release && cargo build --release --locked)
-          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
-          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv --example advserve)
-          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin --example car-core-stub)
+          (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
+          (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
+          (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv --example advserve)
+          (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin --example car-core-stub)
       - name: Keep the binaries for the lanes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-release-build
           path: |
-            rust/target/release/*.exe
-            rust/target/release/*.dll
-            advanced/rust/target/release/*.exe
-            advanced/rust/target/release/*.dll
-            advanced/rust/target/release/examples/advserve.exe
-            advanced/rust/target/release/examples/car-core-stub.exe
+            src/rust/target/release/*.exe
+            src/rust/target/release/*.dll
+            src/advanced/rust/target/release/*.exe
+            src/advanced/rust/target/release/*.dll
+            src/advanced/rust/target/release/examples/advserve.exe
+            src/advanced/rust/target/release/examples/car-core-stub.exe
           retention-days: 7
           if-no-files-found: error
 
@@ -340,7 +340,7 @@ jobs:
         if: matrix.part == 1
         shell: pwsh
         env:
-          CLI: ${{ matrix.edition == 'advanced' && 'advanced\rust\target\release\codex-auto-resume.exe' || 'rust\target\release\codex-auto-resume.exe' }}
+          CLI: ${{ matrix.edition == 'advanced' && 'src\advanced\rust\target\release\codex-auto-resume.exe' || 'src\rust\target\release\codex-auto-resume.exe' }}
           CAR_NO_REAL_REGISTRY: ${{ runner.temp }}\smoke-registry
           CAR_NO_REAL_ENGINE: "1"
           CAR_NO_POWER_ACTION: "1"
@@ -411,21 +411,21 @@ jobs:
           # The reach of the proxy's Rust lane, test by test (tests/rustdiff/reach.py; rust_lanes.py's --reach).
           CODEX_AR_REACH: ${{ runner.temp }}/reach-proxy.json
           # What test.yml's advanced lane opted its suite into (seat gate): the app-server schema the refusal table is held
-          # to (advanced/tests/test_advanced_measure.py), so it runs here, on both lanes, rather than skip. Not its live
+          # to (src/advanced/tests/test_advanced_measure.py), so it runs here, on both lanes, rather than skip. Not its live
           # WMI test (CODEX_AR_LIVE_WMI): the proxy forwards wmi_escape.probe to car-adv, which makes no job or process
           # there (tests/rustdiff/advproxy/proxy5d_wmi.py), so on Rust it can only fail (run 47680504022). It skips on
           # both lanes, as before; tests/held_ledger.json names what holds it.
-          CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema
+          CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/src/advanced/tests/data/app-server-schema
         run: python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" --reference-python bundled --report "$env:RUNNER_TEMP\proxy-report.txt" --seconds "$env:RUNNER_TEMP\seconds.json" --outcomes "$env:RUNNER_TEMP\proxy-outcomes.json"
       - name: The advanced window test that reads the real MCP launcher
-        # advanced/tests/test_advanced_page_standard.py holds car-bin's launcher to the Rust audit's (d) only where it is
+        # src/advanced/tests/test_advanced_page_standard.py holds car-bin's launcher to the Rust audit's (d) only where it is
         # built; --must-run refuses to run it without the build, and fails where its tests skip. In the last part only: once
         # in the run, 21 seconds (the plan of tests/rustdiff/rust_deal.py counts them there).
         if: always() && matrix.part == 4
         shell: pwsh
         env:
           CODEX_AR_REACH: ${{ runner.temp }}/reach-page-standard.json
-        run: python tests/rustdiff/rust_lanes.py --lane advanced --files advanced/tests/test_advanced_page_standard.py -v --outcomes "$env:RUNNER_TEMP\page-standard.json" --must-run advanced/tests/test_advanced_page_standard.py
+        run: python tests/rustdiff/rust_lanes.py --lane advanced --files src/advanced/tests/test_advanced_page_standard.py -v --outcomes "$env:RUNNER_TEMP\page-standard.json" --must-run src/advanced/tests/test_advanced_page_standard.py
       - name: Keep this part's report and seconds
         # What each file took on both lanes is what the next run deals by (rust-durations.yml); named rust-*, so
         # durations.yml's `seconds-*` never merges it into the Python tables.
@@ -539,14 +539,14 @@ jobs:
           CODEX_AR_TREE: main
           PART: ${{ matrix.part }}
           PARTS: "4"
-          CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema
+          CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/src/advanced/tests/data/app-server-schema
         run: python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" --reference-python bundled --report "$env:RUNNER_TEMP\proxy-report.txt" --outcomes "$env:RUNNER_TEMP\proxy-outcomes.json"
       - name: The advanced window test that reads the real MCP launcher, on main's tree
         if: always() && matrix.part == 4
         shell: pwsh
         env:
           CODEX_AR_TREE: main
-        run: python tests/rustdiff/rust_lanes.py --lane advanced --files advanced/tests/test_advanced_page_standard.py -v --outcomes "$env:RUNNER_TEMP\page-standard.json" --must-run advanced/tests/test_advanced_page_standard.py
+        run: python tests/rustdiff/rust_lanes.py --lane advanced --files src/advanced/tests/test_advanced_page_standard.py -v --outcomes "$env:RUNNER_TEMP\page-standard.json" --must-run src/advanced/tests/test_advanced_page_standard.py
       - name: Keep this part's report and outcomes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -579,7 +579,7 @@ jobs:
         with:
           python-version: "3.14.10"
       - name: Install the pinned toolchain
-        working-directory: rust
+        working-directory: src/rust
         shell: bash
         run: rustup toolchain install
       - name: The fast check, both editions

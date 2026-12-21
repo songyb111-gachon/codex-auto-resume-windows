@@ -2,7 +2,7 @@
 //! locked.
 //!
 //! The same files codex-compat-reporter 1.5.0 reads, read the same way, so that the two write the same report of the
-//! same records (`advanced/tests/test_advanced_report_records.py` holds them to what 1.5.0 wrote, through the six
+//! same records (`src/advanced/tests/test_advanced_report_records.py` holds them to what 1.5.0 wrote, through the six
 //! goldens): the state (`reading::state`), the spend ledger's `interruption_id` and `at`, its count, its oldest unit
 //! and how many units SQLite ever gave it, the logs, the watcher's own report (a seam, [`WatcherView`]) and Codex's
 //! history, for counts alone.

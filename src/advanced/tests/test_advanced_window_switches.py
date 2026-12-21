@@ -2,7 +2,7 @@
 each capability's own pair, rows of `options` the file has admitted since version 6 - no new version - and the one
 carry-over from beta.4, where the usage meter's pair decided for all three.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

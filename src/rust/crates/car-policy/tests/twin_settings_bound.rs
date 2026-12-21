@@ -1,9 +1,9 @@
 //! Rust twin of tests/test_settings_size.py BoundTests `test_a_save_past_the_bound_is_refused_and_writes_nothing`
-//! (rust/LEDGER-DIFFS-REVIEW.md C10), which the core proxy cannot carry: it patches `settings.MAX_SETTINGS_BYTES` down
+//! (docs/rust/LEDGER-DIFFS-REVIEW.md C10), which the core proxy cannot carry: it patches `settings.MAX_SETTINGS_BYTES` down
 //! to 4096, a Python constant car-policy's bound never meets. No value `coerce` keeps reaches 4 MiB (every field is
 //! bounded: 50 conversations of 2,000 characters are about 300 KB), and car-policy has no test hook for its bound, so
 //! the refusal cannot be reached from outside. Held here instead on what makes it the reference's: the bound is 4 MiB,
-//! the window reads under the same one (gui/SoftTheme.cs `MaxSettingsBytes`), and `save` refuses past it, in the
+//! the window reads under the same one (src/gui/SoftTheme.cs `MaxSettingsBytes`), and `save` refuses past it, in the
 //! reference's words, before it makes the temporary file - so a refused save writes nothing and leaves no `.tmp`.
 
 use car_policy::settings::MAX_SETTINGS_BYTES;

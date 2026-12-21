@@ -47,7 +47,7 @@ def motion_ms() -> int:
 
 
 def transition_ms() -> int:
-    return constant(guiscan.read("gui/Brand.cs"), r"const int TransitionMs = (\d+);")
+    return constant(guiscan.read("src/gui/Brand.cs"), r"const int TransitionMs = (\d+);")
 
 
 def steps(plan, key):

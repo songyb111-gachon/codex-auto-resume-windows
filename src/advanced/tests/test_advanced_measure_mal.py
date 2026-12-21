@@ -9,7 +9,7 @@ session, as the account card's read does (codex/account.read), and the window is
 Every session is a fake whose account is read from a fake "disk" when it opens - as a real app-server's is - and no
 Codex runs.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

@@ -10,7 +10,7 @@ probe-record name into `iconNames`, and nothing took it out again: one dictionar
 frame, about 70 bytes, 49,000 frames an hour - the dictionary's arrays doubling on the large object heap, the strings
 in gen 2. DestroyIcon now forgets the name of the icon it destroys.
 
-The test compiles the host's sources (gui/host.sources, as make_gui.ps1 does) with a console entry of its own, makes a
+The test compiles the host's sources (src/gui/host.sources, as make_gui.ps1 does) with a console entry of its own, makes a
 TrayIcon that is never created (no window, no notification-area icon, no shell call) and drives its own FrameFor and
 DestroyIcon as the frame timer does, through simulated hours, with real icon handles (CreateIconIndirect, offscreen).
 After a forced collection it prints the managed bytes (with --counters also the large object heap and gen 2, the

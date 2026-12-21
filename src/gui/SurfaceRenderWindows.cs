@@ -1,6 +1,6 @@
 // Codex Auto Resume - the render mode's cases for the surfaces' windows and their words (v0.6.27, S6.3c).
 //
-// The other half of SurfaceRender (gui/SurfaceRender.cs): cases that hold what the windows decide - the icon's words,
+// The other half of SurfaceRender (src/gui/SurfaceRender.cs): cases that hold what the windows decide - the icon's words,
 // where Windows keeps the icon - against the reference, as comparison A holds the plans. Nothing here makes a window
 // anybody sees, posts an action or writes anything but the answer.
 using System;

@@ -2,7 +2,7 @@
 first heartbeat, on a scratch home, N times, for the Rust host (the C# `CodexAutoResume.exe` over `car_core.dll`) or for
 v0.6.26's Python watcher on the bundled 3.14.10.
 
-    python -X utf8 tests/rustdiff/baseline_host.py --engine rust   --runs 20 --core-dir rust/target/release --json OUT.json
+    python -X utf8 tests/rustdiff/baseline_host.py --engine rust   --runs 20 --core-dir src/rust/target/release --json OUT.json
     python -X utf8 tests/rustdiff/baseline_host.py --engine python --runs 20 --reference v0.6.26
 
 One scratch tree (soak.py's `World`: profile, local app data, a Codex home with the real tables, the stand-in app and
@@ -65,7 +65,7 @@ def make_world(engine: str, core_dir: Path, reference: str | None, work: Path | 
         source = released.package(common.reference_tag(reference))
     elif not (Path(core_dir) / "car_core.dll").is_file():
         shutil.rmtree(base, ignore_errors=True)
-        raise SystemExit("no car_core.dll in %s: build it with `cargo build --release --locked` in rust/ (or name --core-dir)"
+        raise SystemExit("no car_core.dll in %s: build it with `cargo build --release --locked` in src/rust/ (or name --core-dir)"
                          % core_dir)
     world = GuardedWorld(base, engine, Path(core_dir), source)
     world.install_stand_ins(soak.compile_world(tools))
@@ -170,7 +170,7 @@ def main(argv=None) -> int:
     parser.add_argument("--engine", choices=("rust", "python"), required=True)
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--warmup", type=int, default=2)
-    parser.add_argument("--core-dir", default=str(ROOT / "rust" / "target" / "release"))
+    parser.add_argument("--core-dir", default=str(ROOT / "src" / "rust" / "target" / "release"))
     parser.add_argument("--reference", default=None, help="the tag of the Python watcher (default v0.6.26)")
     parser.add_argument("--work", default=None, help="where the scratch tree is made (default: the temp folder)")
     parser.add_argument("--json", default=None)

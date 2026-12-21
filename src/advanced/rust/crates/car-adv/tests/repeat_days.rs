@@ -1,5 +1,5 @@
 //! Whole simulated days of the watcher, advanced edition (v0.6.28): the standard edition's
-//! (rust/crates/car-harness/tests/repeat/days.rs) over this edition's plug, with the soak's capabilities on.
+//! (src/rust/crates/car-harness/tests/repeat/days.rs) over this edition's plug, with the soak's capabilities on.
 
 mod armed;
 #[path = "../../../../../rust/crates/car-harness/tests/repeat/days.rs"]

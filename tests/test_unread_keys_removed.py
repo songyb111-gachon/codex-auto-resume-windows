@@ -48,7 +48,7 @@ class UnreadKeysTests(unittest.TestCase):
     def test_nothing_in_a_shipped_source_names_one(self):
         quoted = re.compile(r"""["'](?:%s)["']""" % "|".join(re.escape(key) for key in GONE))
         files = srcscan.text_files()
-        for folder in ("gui", "scripts", "advanced/src", "advanced/gui"):
+        for folder in ("gui", "scripts", "src/advanced/src", "src/advanced/gui"):
             files += [path for path in sorted((ROOT / folder).rglob("*"))
                       if path.suffix in (".py", ".cs", ".js", ".ps1") and "__pycache__" not in path.parts]
         for path in files:

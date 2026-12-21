@@ -4,7 +4,7 @@ through fakes alone: a fake session, a synthetic Codex home, and fake hands for 
 timer and the engine on a scratch home - nothing opens a real Codex, a link, a timer or a process. Each record is
 written through evidence.build, so each observation is content-free or the run fails.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

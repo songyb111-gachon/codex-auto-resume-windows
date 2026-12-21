@@ -3,7 +3,7 @@
 build/setup/SetupWindow.cs drew the setup program's window at the scale Windows had at sign-in (GetDpiForSystem) on
 every monitor. Its manifest says per-monitor v2, so Windows never stretches its pixels: on a 100% monitor beside a 200%
 laptop it was twice too big, half size the other way, and too small on a screen whose scaling was raised without
-signing out. It now adopts the opening monitor's scale as the uninstall window does (gui/SettingsRemove.cs Look): every
+signing out. It now adopts the opening monitor's scale as the uninstall window does (src/gui/SettingsRemove.cs Look): every
 size at that scale, the fonts in points that much larger than Windows makes them (FontFactor).
 
 What is held, on the setup program built and the window built and never shown (tests/test_gui_v0624_setup_600.py's

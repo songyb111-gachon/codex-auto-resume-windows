@@ -23,7 +23,7 @@ already did is loosened (0.2). Among what it keeps:
   does not hold (0.5, A14).
 
 It holds none of the advanced edition's code. Its archive and its setup program are built from
-trees that do not include `advanced/`, and `build/edition_audit.py` proves from their own bytes, in
+trees that do not include `src/advanced/`, and `build/edition_audit.py` proves from their own bytes, in
 every release build, that nothing of the advanced edition is in them ([K1](STANDARDS.md#k-the-advanced-editions-own-rules)).
 Everything the [guide](GUIDE.md) describes is the standard edition, and the plugin added to Codex
 from GitHub installs it.

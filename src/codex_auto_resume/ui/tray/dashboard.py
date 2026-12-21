@@ -19,7 +19,7 @@ PAGES = machine.PAGES
 
 # v0.6.23 (the maintainer, 2026-11-11): the Dashboard's own dialogs a row of the popup's menu can open it on - Message for this
 # conversation... and Add (or Change) words for this time... - by the names its `--dialog=` argument takes
-# (gui/WindowReopen.cs RowDialogs). Like the page, nothing else may ever reach its command line.
+# (src/gui/WindowReopen.cs RowDialogs). Like the page, nothing else may ever reach its command line.
 ROW_DIALOGS = ("message", "once_words")
 
 
@@ -81,7 +81,7 @@ def open_dashboard(home: Path, page: str = None, row=None) -> bool:
 def open_chat(home: Path, thread_id: str) -> bool:
     """Start the settings window at the advanced edition's chat with one conversation (v0.6.19): a click on a notice
     goes there while the chat is on (notifier.click_uri). Only a UUID in its canonical text is put on the command line;
-    the advanced window reads `--chat=` (advanced/gui/AdvancedChat.cs) and the standard one ignores all three."""
+    the advanced window reads `--chat=` (src/advanced/gui/AdvancedChat.cs) and the standard one ignores all three."""
     # A UUID's canonical text, the only thing put on its command line - the one check notify.chat_uri makes too
     # (domain/ids.py, through machine as the UI reads the domain), made again here because the value is spliced in.
     if not machine.is_uuid(thread_id):

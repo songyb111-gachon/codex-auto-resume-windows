@@ -1,11 +1,11 @@
 """The watcher host's contracts with car_core.dll (v0.6.27, P6 step 0): the C# half of the done-check.
 
-rust/crates/car-host/src/abi.rs makes the six exports (export_core!) and holds the closed event and action tables;
-gui/HostCore.cs imports the six and gui/ISurfaces.cs names the tables for the surfaces. This module holds the C# to
+src/rust/crates/car-host/src/abi.rs makes the six exports (export_core!) and holds the closed event and action tables;
+src/gui/HostCore.cs imports the six and src/gui/ISurfaces.cs names the tables for the surfaces. This module holds the C# to
 the Rust, read from the sources: HostCore.cs imports exactly the six, each with the C# type of abi.rs's Rust type;
 no other C# file imports car_core.dll; ISurfaces.cs's names are abi.rs's, word for word and in order, and the popup's
-calls are CONTROL_CALLS. The two files compile alone with the in-box csc (they are not on gui/window.sources, so
-nothing else compiles them until gui/host.sources, S6.2b). Nothing here loads the DLL or shows a window.
+calls are CONTROL_CALLS. The two files compile alone with the in-box csc (they are not on src/gui/window.sources, so
+nothing else compiles them until src/gui/host.sources, S6.2b). Nothing here loads the DLL or shows a window.
 car-host's tests/abi_exports.rs is the Rust half: the built DLL's PE export table and the six's types.
 """
 from __future__ import annotations
@@ -21,9 +21,9 @@ import unittest
 import guiscan
 
 ROOT = Path(__file__).resolve().parents[1]
-ABI = ROOT / "rust" / "crates" / "car-host" / "src" / "abi.rs"
-HOST_CORE = ROOT / "gui" / "HostCore.cs"
-SURFACES = ROOT / "gui" / "ISurfaces.cs"
+ABI = ROOT / "src" / "rust" / "crates" / "car-host" / "src" / "abi.rs"
+HOST_CORE = ROOT / "src" / "gui" / "HostCore.cs"
+SURFACES = ROOT / "src" / "gui" / "ISurfaces.cs"
 MODEL = ROOT / "src" / "codex_auto_resume" / "ui" / "popup" / "model.py"
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 
@@ -135,7 +135,7 @@ class ExportTests(unittest.TestCase):
 
     def test_no_other_csharp_file_imports_the_core(self):
         named = []
-        for folder in (ROOT / "gui", ROOT / "advanced" / "gui", ROOT / "build" / "setup"):
+        for folder in (ROOT / "src" / "gui", ROOT / "src" / "advanced" / "gui", ROOT / "build" / "setup"):
             for path in sorted(folder.glob("*.cs")):
                 if path != HOST_CORE and "car_core" in read(path):
                     named.append(path.relative_to(ROOT).as_posix())
@@ -200,9 +200,9 @@ class SurfaceTests(unittest.TestCase):
 
 class BuildTests(unittest.TestCase):
     def test_they_are_on_host_sources_not_on_window_sources(self):
-        # S6.2b: the host's own list builds them (gui/host.sources, [host] and [contract]); the window's never does,
+        # S6.2b: the host's own list builds them (src/gui/host.sources, [host] and [contract]); the window's never does,
         # and make_gui.ps1 names the list, not the files.
-        for name in ("gui/HostCore.cs", "gui/ISurfaces.cs"):
+        for name in ("src/gui/HostCore.cs", "src/gui/ISurfaces.cs"):
             with self.subTest(name):
                 self.assertNotIn(name, guiscan.manifest())
                 self.assertIn(name, guiscan.HOST)

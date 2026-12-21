@@ -1,9 +1,9 @@
 // Codex Auto Resume - the one program every start of the window's runs (v0.6.27-alpha, the Rust core).
 //
 // The window starts four things, and all four are this installation's console core, app\bin\codex-auto-resume.exe:
-// the one-shot bridge (`bridge <command> [-]`, Bridge.Call in gui/SettingsApp.cs), the Dashboard's long-lived one
-// (`bridge serve`, PersistentBridge in gui/Dashboard.cs), Repair (`setup --keep-state`, gui/DashboardMaintenance.cs)
-// and the Desktop shortcut (`desktop-shortcut make|remove`, DesktopShortcut.Change in gui/InstallerFlow.cs). The core
+// the one-shot bridge (`bridge <command> [-]`, Bridge.Call in src/gui/SettingsApp.cs), the Dashboard's long-lived one
+// (`bridge serve`, PersistentBridge in src/gui/Dashboard.cs), Repair (`setup --keep-state`, src/gui/DashboardMaintenance.cs)
+// and the Desktop shortcut (`desktop-shortcut make|remove`, DesktopShortcut.Change in src/gui/InstallerFlow.cs). The core
 // answers each with the words, codes and bytes the Python programs it replaces answered with (the wire is unchanged),
 // so the window reads them as it always did.
 //

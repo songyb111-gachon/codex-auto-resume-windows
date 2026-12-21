@@ -1,4 +1,4 @@
-r"""v0.6.24 (stage 1, surface A): the window's own caption on top-level windows, made and never shown (gui/SoftChrome.cs).
+r"""v0.6.24 (stage 1, surface A): the window's own caption on top-level windows, made and never shown (src/gui/SoftChrome.cs).
 
 The layout audit and test_gui_chrome_window build their windows TopLevel = false: what only a top-level window meets was
 never asked there. A probe compiled with the window makes the Dashboard and the dialogs as real top-level windows that are
@@ -456,7 +456,7 @@ class TopLevelChromeTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "ChromeTopLevel.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.ChromeTopLevelProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.ChromeTopLevelProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

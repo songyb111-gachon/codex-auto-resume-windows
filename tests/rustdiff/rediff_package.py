@@ -3,7 +3,7 @@
     python -X utf8 tests/rustdiff/rediff_package.py --reference v0.6.26
 
 build/rust_install/install.ps1 is v0.6.26's build/install/install.ps1 with the core's program where that one ran
-plugin_setup.py and the migration added (rust/GROUNDWORK.md, S8.2); the bootstrap's PLAN 6.10 step is in
+plugin_setup.py and the migration added (docs/rust/GROUNDWORK.md, S8.2); the bootstrap's PLAN 6.10 step is in
 scripts/bootstrap.ps1. This says, in order: which of the files the installer follows differ between v0.6.26 and the
 tag (`git diff --stat`) - a change there is one to carry into the Rust installer by hand; whether the tag's
 install.ps1 is still the one the Rust installer was derived from (its SHA-256, LF); then runs the installer's proofs
@@ -66,7 +66,7 @@ def main(argv=None) -> int:
         "derivation": 0 if derived else 1,
         "installer proofs": run("-m", "unittest", "test_rust_install", "test_rust_release", env=tests),
         "entry lines": run(ROOT / "build" / "rust_legacy_bootstraps.py", "--entry-from",
-                           ROOT / "rust" / "target" / "release", "--version", "0.6.27-alpha"),
+                           ROOT / "src" / "rust" / "target" / "release", "--version", "0.6.27-alpha"),
     }
     print("rediff against %s: %s" % (tag, ", ".join("%s %s" % (name, "clean" if code == 0 else "DIFFERS")
                                                     for name, code in answers.items())))

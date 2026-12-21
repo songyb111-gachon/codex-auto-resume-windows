@@ -1,12 +1,12 @@
 """What Pending and History say beside a row the advanced edition had a hand in (v0.6.16-beta.4, design-4 G4).
 
 The status's P10 part carries it, keyed by interruption id (surfaces.rows): the kind of a terminal's or VS Code's
-conversation (other_sessions). The window joins each word to a cell's own line (CellsWritten, advanced/gui/
+conversation (other_sessions). The window joins each word to a cell's own line (CellsWritten, src/advanced/gui/
 AdvancedRuns.cs, at the standard window's point in Cells) - no cell, column or element of its own, as a second Codex
 home's alias joins the label line. Held against core's own engine, store and simulated Codex home, and against the
 window's sources as text (the window itself is driven by the GUI set).
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from test_session_kinds import CLI, IDE  # noqa: E402
 import guiscan  # noqa: E402
 
 T3 = "0a1b2c3d-0001-7000-8000-000000000003"
-RUNS = ROOT / "advanced" / "gui" / "AdvancedRuns.cs"
+RUNS = ROOT / "src" / "advanced" / "gui" / "AdvancedRuns.cs"
 
 
 def written(source: Path) -> str:
@@ -221,7 +221,7 @@ class OneStopTests(unittest.TestCase):
                 self.assertNotIn("Pending", statement.CATALOGS.catalog("en")["statement.headless_run.stop"])
 
     def test_only_the_runs_card_sends_a_stop(self):
-        sending = sorted(path.name for path in (ROOT / "advanced" / "gui").glob("*.cs")
+        sending = sorted(path.name for path in (ROOT / "src" / "advanced" / "gui").glob("*.cs")
                          if '"advanced-headless-stop"' in path.read_text(encoding="utf-8"))
         self.assertEqual(sending, [RUNS.name])
 

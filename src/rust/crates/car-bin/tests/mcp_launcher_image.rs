@@ -213,7 +213,7 @@ fn version_of(data: &[u8]) -> Option<Version> {
 fn manifest() -> (String, String, String) {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../.codex-plugin/plugin.json"
+        "/../../../../.codex-plugin/plugin.json"
     );
     let manifest: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).expect("plugin.json")).expect("JSON");

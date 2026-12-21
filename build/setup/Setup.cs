@@ -20,7 +20,7 @@
 //      on, and with no window of its own (CREATE_NO_WINDOW): what it prints is passed on to this program's own
 //      output, byte for byte, or read line by line by the window below;
 //   7. removes the folder, and ends with Install.cmd's exit code.
-// Double-clicked it is a window (v0.6.16, SetupWindow, gui/InstallerWindow.cs): the product's own installer
+// Double-clicked it is a window (v0.6.16, SetupWindow, src/gui/InstallerWindow.cs): the product's own installer
 // window, which says what it installs, asks what Install.cmd would ask - and only that - and shows how far
 // install.ps1 is from the lines it prints, then whether it finished and with which code, and its log. It is a
 // Windows program, so no console window opens at all; the window answers for Install.cmd, which it runs with
@@ -223,7 +223,7 @@ namespace CodexAutoResumeSetup
 
         // v0.6.27-beta.6 (the beta.2 live acceptance's second round, note 2): the window's run - an installation, a Repair,
         // an uninstall - is kept in %TEMP%\CodexAutoResume-Setup.log as the setup program's handover keeps its own
-        // (rust/crates/car-bin SETUP_LOG), where until then its log lived only on the window's pages. A console run
+        // (src/rust/crates/car-bin SETUP_LOG), where until then its log lived only on the window's pages. A console run
         // (-Silent) passes every byte to its caller, who keeps it, and leaves the temporary folder as it found it.
         static int Logged(byte[] archive, IList<string> switches, Action<string> heard, Action<double> unpacked)
         {
@@ -876,7 +876,7 @@ namespace CodexAutoResumeSetup
     // functions and CreateDirectory keep for an ordinary one. The path it is given is already full and normalized
     // (GetTempPath, then GetFullPath), which is what such a name has to be: Windows takes it as it is.
     // The setup window's log (v0.6.27-beta.6): %TEMP%\CodexAutoResume-Setup.log, made new for each run, as the setup
-    // program's handover makes it (rust/crates/car-bin SETUP_LOG). Each line the window hears but the installer's counts,
+    // program's handover makes it (src/rust/crates/car-bin SETUP_LOG). Each line the window hears but the installer's counts,
     // which only move its bar (InstallerProgress.IsProgress), as they arrive; then the code it ended with. Where the file
     // cannot be made or written, the run goes on without it.
     internal sealed class SetupLog : IDisposable

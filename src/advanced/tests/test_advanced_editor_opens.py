@@ -23,7 +23,7 @@ after, the medians of a round were 1.1 to 1.8 s; before, 2.8 to 4.3 s.
 GUI test module: compiles real executables and shows a window off the screen, so it runs on its own (gui_lock.sh, one
 module at a time).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_editor_opens.py
+    CODEX_AR_EDITION=advanced PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_editor_opens.py
 """
 from __future__ import annotations
 

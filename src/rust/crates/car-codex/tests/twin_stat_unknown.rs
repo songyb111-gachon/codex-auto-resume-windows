@@ -1,5 +1,5 @@
 //! Rust twin of tests/test_source.py LocalSourceTests `test_a_deleted_file_is_nothing_to_project_and_one_that_cannot_
-//! be_stated_is_unknown` (rust/LEDGER-DIFFS-REVIEW.md D1), which the core proxy cannot carry: it patches `Path.stat` to
+//! be_stated_is_unknown` (docs/rust/LEDGER-DIFFS-REVIEW.md D1), which the core proxy cannot carry: it patches `Path.stat` to
 //! raise PermissionError for the rollout, and car-codex states the file with std::fs, which no patch reaches. Nor can a
 //! file on this PC stand in: std's `metadata` opens with no access asked (an ACL that denies reading the attributes
 //! does not stop it) and lists the folder on a sharing violation, and car-codex has no seam before it. Held here on

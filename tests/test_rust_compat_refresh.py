@@ -5,14 +5,14 @@ v0.6.26 refreshes the data at exactly two moments (scripts/bootstrap.ps1, "Refre
 * an update check that reached github.com - the window's Check for updates and the advanced edition's weekly check run
   the installation's own `bootstrap.ps1 -CheckOnly`, whose Update-CompatibilityData downloads the document and hands it
   to the installation's validator;
-* the Diagnostics page's refresh button - the bridge's `compat-refresh` (gui/DashboardCompat.cs), which runs the same
+* the Diagnostics page's refresh button - the bridge's `compat-refresh` (src/gui/DashboardCompat.cs), which runs the same
   bootstrap with `-Compatibility` (`compatio.run_refresh`) and reads back its `compatibility:` line.
 
 On the first beta's candidate (a8d06fd60) a Rust installation took neither: Update-CompatibilityData asked for
 `app\src\codex_auto_resume\controlcli.py`, which a Rust archive never carries (and its runtime\python.exe is car-legacy's
 stand-in, which refuses the compat-import line), so it answered `unavailable` without asking; and the core's host answered
 `compat-refresh` with NotImplementedError, so the button never reached the bootstrap at all. These tests run the BUILT
-Rust core (rust/target/release, advanced/rust/target/release) in a scratch home staged as build/rust_release.py stages the
+Rust core (src/rust/target/release, src/advanced/rust/target/release) in a scratch home staged as build/rust_release.py stages the
 archive, with the network stubbed as tests/test_compat_bootstrap.py stubs it: the download is a stand-in that copies a
 document the test wrote (and the copies' addresses point at a port nothing listens on), so no request leaves this PC.
 Every core process gets the Rust lane's real-world guards and a Codex where nothing is.
@@ -43,7 +43,7 @@ import rust_release  # noqa: E402
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"
-RELEASE = {"standard": ROOT / "rust" / "target" / "release", "advanced": ROOT / "advanced" / "rust" / "target" / "release"}
+RELEASE = {"standard": ROOT / "src" / "rust" / "target" / "release", "advanced": ROOT / "src" / "advanced" / "rust" / "target" / "release"}
 VERSION = "0.6.27-beta"
 RAW = "https://raw.githubusercontent.com/songyb111-gachon/codex-auto-resume-windows/main/src/codex_auto_resume/data/codex_compat.json"
 RAW_ADVANCED = ("https://raw.githubusercontent.com/songyb111-gachon/codex-auto-resume-windows/main/advanced/compat/"
@@ -118,7 +118,7 @@ def missing(edition: str) -> str | None:
             return "not built: %s (cargo build --release in the edition's workspace)" % (RELEASE[edition] / name)
     for name in ("python.exe", "pythonw.exe", "codex-auto-resume-link.exe"):
         if not (RELEASE["standard"] / name).is_file():
-            return "not built: %s (cargo build --release in rust/)" % (RELEASE["standard"] / name)
+            return "not built: %s (cargo build --release in src/rust/)" % (RELEASE["standard"] / name)
     return None
 
 

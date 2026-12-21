@@ -3,7 +3,7 @@
 The Codex app, its restart and every session are fakes; every home is a temporary folder and every sign-in file a
 fixture of no one's. Who is signed in is decided by which fixture is in the folder's auth.json, as Codex would read it.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

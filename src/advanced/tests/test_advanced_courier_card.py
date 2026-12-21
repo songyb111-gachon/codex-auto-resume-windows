@@ -6,7 +6,7 @@ file, the journal or an answer.
 
 No courier is started and Windows' Credential Manager is never touched: both are fakes.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

@@ -10,7 +10,7 @@ is made of, and each difference is the same allowance the Python audit already m
     RUST_EXECUTABLE_ALLOWED lets three of them spell the package's name and nothing else:
       - codex-auto-resume.exe and car_core.dll link car-policy's edition look (plug/edition.rs), which tells an
         installation's edition by whether the package's folder is beside the core, as edition.py does: the allowance
-        ALLOWED gives edition.py itself (rust/tools/check_groundwork.py allows the same line in the source);
+        ALLOWED gives edition.py itself (src/rust/tools/check_groundwork.py allows the same line in the source);
       - codex-auto-resume-setup.exe refuses an edition change without -AllowEditionChange (BRIDGE.md section 4) and
         so tells which edition is installed by the package's folder, as install.ps1 and the installer window do: the
         allowance EXECUTABLE_ALLOWED gives the window and SETUP_ALLOWED the C# setup program.
@@ -35,7 +35,7 @@ is made of, and each difference is the same allowance the Python audit already m
     The advanced archive adds only in its own places, and has the package's __init__.py, which is all an old
     Test-Archive and edition reader look for (the Rust core has no plug.py to require).
   * (g) and (c) read every other entry as they always do. The stubs of D9 are text and spell no advanced name.
-  * (e) builds the standard archive again from `git archive HEAD` with advanced/ deleted - the Rust workspace, the C#
+  * (e) builds the standard archive again from `git archive HEAD` with src/advanced/ deleted - the Rust workspace, the C#
     window and this archive - in another folder, and needs the same bytes (`--rebuild`; slow). That is also the
     reproducibility proof: two builds, two folders, one archive.
   * (h) reads the one-file Setup exes around the two archives where they are in the dist folder (S8.2's choice:
@@ -104,9 +104,9 @@ plain_word = audit.plain_word
 # MCP_LAUNCHER): car-bin builds codex-auto-resume.exe, its setup program, the link handler's program and the MCP launcher,
 # car-host car_core.dll, car-legacy the runtime's two.
 SHIPPED_CRATES = ("car-bin", "car-host", "car-legacy")
-STANDARD_WORKSPACE = "rust"
+STANDARD_WORKSPACE = "src/rust"
 # The C# executables of ours and the compile list each is made from (build/make_gui.ps1).
-CSHARP_SOURCES = {audit.WINDOW: "gui/window.sources", rust_release.HOST: "gui/host.sources"}
+CSHARP_SOURCES = {audit.WINDOW: "src/gui/window.sources", rust_release.HOST: "src/gui/host.sources"}
 _RAW = re.compile(r'[bc]?r(#*)"')
 _CHAR = re.compile(r"b?'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F_]{1,8}\}|.)|[^'\\\n])'")
 _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -479,18 +479,21 @@ def check_advanced_only(standard: dict, advanced: dict) -> list:
 
 
 def rebuild_standard(root: Path, work: Path, release: str, setup: bool = False) -> Path:
-    """(e): the standard Rust-shaped archive built again from `git archive HEAD` with advanced/ deleted first, in
+    """(e): the standard Rust-shaped archive built again from `git archive HEAD` with src/advanced/ deleted first, in
     another folder: its Rust workspace, its window, its archive."""
     tree = work / "tree"
     with tarfile.open(fileobj=io.BytesIO(audit._git(root, "archive", "--format=tar", "HEAD"))) as exported:
         exported.extractall(tree, filter="data")
-    shutil.rmtree(tree / "advanced", ignore_errors=True)
-    if (tree / "advanced").exists():
-        raise SystemExit("(e) advanced/ could not be deleted from the exported tree")
+    shutil.rmtree(tree / "src" / "advanced")
+    legacy = tree / "advanced"
+    if legacy.exists():
+        shutil.rmtree(legacy)
+    if (tree / "src" / "advanced").exists():
+        raise SystemExit("(e) src/advanced/ could not be deleted from the exported tree")
     bash = shutil.which("bash")
     environment = dict(os.environ, CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "2"))
     steps = (("cargo build", [bash, "-c", ". tools/rustflags.sh release && cargo build --release --locked"],
-              tree / "rust"),
+              tree / "src" / "rust"),
              ("make_gui.ps1", [audit._powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                                "-File", str(tree / "build" / "make_gui.ps1"), "-Root", str(tree)], tree),
              ("rust_release.py", [sys.executable, str(tree / "build" / "rust_release.py"), "--edition", "standard",
@@ -535,7 +538,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="The edition audit over the Rust-shaped archives.")
     parser.add_argument("--dist", default=str(rust_release.OUT))
     parser.add_argument("--version", default=None)
-    parser.add_argument("--rebuild", action="store_true", help="(e): build the standard archive again without advanced/")
+    parser.add_argument("--rebuild", action="store_true", help="(e): build the standard archive again without src/advanced/")
     parser.add_argument("--setups", action="store_true", help="(h): the two one-file Setup exes must be there")
     args = parser.parse_args(argv)
     release = args.version or rust_release.version()

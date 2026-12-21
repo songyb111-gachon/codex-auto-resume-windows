@@ -557,7 +557,7 @@ class PageFillTests(unittest.TestCase):
         self.assertIn("logArea.Box.AppendText(", guiscan.member_body("InstallerWindow", "Heard"))
 
     def test_what_a_person_hid_is_not_remembered_between_runs(self):
-        window = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+        window = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
         self.assertIn("private bool logShown = true;", window)
         for forbidden in ("Settings", "Registry", "File.", "Properties."):
             self.assertNotIn(forbidden, guiscan.member_body("InstallerWindow", "LogToggle"))
@@ -573,7 +573,7 @@ class PageFillTests(unittest.TestCase):
         listing = guiscan.member_body("InstallerWindow", "ListSteps")
         self.assertNotIn("Timer", listing)
         self.assertIn("InstallerProgress.Listed(flow.Mode, flow.Upgrade, flow.Unpacks, step, under)", listing)
-        window = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+        window = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
         self.assertEqual(window.count("ListSteps(true)"), 1)
         self.assertIn("ListSteps(true)", guiscan.member_body("InstallerWindow", "ShowStep"))
         self.assertEqual(sorted(name for name in ("Heard", "Unpacking", "Ended", "Start", "Fit", "ShowPage")
@@ -583,7 +583,7 @@ class PageFillTests(unittest.TestCase):
             self.assertNotIn(clock, listed)
 
     def test_every_listed_step_has_its_words_in_every_catalog(self):
-        table = guiscan.type_body("InstallerWords", (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8"))
+        table = guiscan.type_body("InstallerWords", (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8"))
         table = table[table.index("StepNames ="):]
         pairs = re.findall(r'"([a-z_]+)", "([^"]+)"', table[:table.index("};")])
         self.assertEqual({key for run in RUNS for key in run["listed"]}, {key for key, _ in pairs})
@@ -686,7 +686,7 @@ class PageFillTests(unittest.TestCase):
                     self.assertEqual(max(needs), snap["height"], "as tall as its tallest page needs")
 
     def test_the_step_list_gives_the_room_evenly_as_little_as_needed_and_never_below_its_floor(self):
-        source = (ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
         floor = int(re.search(r"private const int StepRowFloor = (\d+);", source).group(1))
         gap = int(re.search(r"private const int StepGapFloor = (\d+);", source).group(1))
         self.assertEqual([floor, gap], [17, 6])

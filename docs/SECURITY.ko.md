@@ -133,7 +133,7 @@ write-ahead log를 쓰는 경우, 읽는 동안에도 SQLite가 그 옆의 공�
   트리의 HTTPS·TLS 코드(car-platform의 `winhttp`와 `tls` 모듈)는 고급판의 쿠리어만 부르고, 표준판 코어는 네트워크
   라이브러리(`winhttp.dll`, `ws2_32.dll`)를 하나도 가져오지 않으므로 워처는 스스로 연결을 열지 않습니다. 코어가 대신하는
   `src/`의 Python 소스는 테스트가 코어와 견주는 기준으로 트리에 남아 있으며, 그것도 - 고급판에서는 쿠리어를 뺀 그 패키지의
-  `advanced/src/`도 - 네트워킹 모듈을 import하지 않고, 그런 import가 생기면 테스트가 실패합니다. 이것은 코드의 속성이지
+  `src/advanced/src/`도 - 네트워킹 모듈을 import하지 않고, 그런 import가 생기면 테스트가 실패합니다. 이것은 코드의 속성이지
   샌드박스가 아닙니다. 고급판에서는 v0.6.20부터 쿠리어(패키지의
   `courier/`)가 유일한 예외이며, 푸시 알림, 상태 피드, 상태 서버, Telegram 명령이 켜져 있을 때만 그렇습니다(뒤의 둘은 127.0.0.1에서 기다리거나 연결한 Telegram 봇을 읽는 상주 프로세스입니다). 사용자가 입력한 서비스로 보내고
   status.openai.com을 읽는, 잠깐만 도는 자체 프로세스입니다([고급판](#고급판)의 *쿠리어*). 고급판의 호환성
@@ -361,7 +361,7 @@ write-ahead log를 쓰는 경우, 읽는 동안에도 SQLite가 그 옆의 공�
   `set_auto_recovery`, `reset_recovery_budget`, `start_watcher`, 그리고 그 릴리스에서는 엔진 경로도
   제시하는 `update_settings`에는 승인을 요청하는 destructive 주석이 없습니다. 또 그 릴리스에서는 일시
   정지로 회수된 복구가 그대로 취소됩니다. 고급판은 도구 세 개를 더합니다. 기능 목록을 보여 주거나 기능을 끌 뿐이라
-  destructive 주석을 달지 않으며, 기능을 켜는 도구는 없습니다(`advanced/tests/test_advanced_surfaces.py`).
+  destructive 주석을 달지 않으며, 기능을 켜는 도구는 없습니다(`src/advanced/tests/test_advanced_surfaces.py`).
 - **직접 입력 메시지는 대시보드에서만 씁니다.** 이 항목은 v0.6.3에서 새로 생겼습니다. 직접 입력
   메시지는 사람이 쓴 문장 가운데, 이 제품이 그 사람의 대화에 스스로, 자신이 다루는 모든 중단마다, 아무도
   지켜보지 않을 때 보내는 유일한 문장입니다. 그래서 이 문장은 대시보드가 쓰는 로컬 제어 계층을
@@ -517,10 +517,10 @@ Codex의 로그인 파일 `auth.json`을 읽고, 저장한 계정마다 그 파�
 
 **두 판을 떼어 두는 방법.**
 
-- **표준판 압축 파일에는 고급판 코드가 하나도 없습니다.** 표준판 압축 파일은 `advanced/`를 올리지 않은 트리
+- **표준판 압축 파일에는 고급판 코드가 하나도 없습니다.** 표준판 압축 파일은 `src/advanced/`를 올리지 않은 트리
   목록으로 만들어지고, 나머지는 `build/edition_audit.py`가 릴리스를 빌드할 때마다, 무엇이든 남기기 전에 두 압축
   파일과 두 설치 마법사의 바이트를 직접 읽어 증명합니다. 표준판 쪽 어느 항목에도 고급판의 경로, 파일, 이름,
-  표시가 없고, `advanced/`를 지운 `git archive`로 다시 만든 표준판 압축 파일이 같은 파일이며, 표준판의 모든
+  표시가 없고, `src/advanced/`를 지운 `git archive`로 다시 만든 표준판 압축 파일이 같은 파일이며, 표준판의 모든
   항목이 고급판 압축 파일에 바뀌지 않은 채 들어 있다는 것입니다(`tests/test_edition_audit.py`,
   `tests/test_edition_build.py`).
 - **설치본은 같은 판 안에서만 업데이트됩니다.** 업데이트도, 업데이트 확인이 권하는 사전 릴리스도 설치된 판의
@@ -539,9 +539,9 @@ Codex의 로그인 파일 `auth.json`을 읽고, 저장한 계정마다 그 파�
   요청으로만 되며, 그 요청은 사람이 방금 본 것을 여전히 지니고 있어야 합니다. 사람이 읽은 설명의 개정 번호,
   목록을 읽은 세대 - 그 뒤에 꺼진 것을, 그것을 보지 못한 요청이 되살리지 않도록 - , 보여 준 경고, 그리고 켤
   때는 보여 준 Codex 버전입니다. 다른 화면은 기능을 끌 수만 있고, 클라이언트가 무엇을 보내든 기능을 켜는 MCP
-  도구는 없습니다 (`advanced/tests/test_advanced_arming.py`, `advanced/tests/test_advanced_surfaces.py`). 그
+  도구는 없습니다 (`src/advanced/tests/test_advanced_arming.py`, `src/advanced/tests/test_advanced_surfaces.py`). 그
   요청을 하는 것은 대시보드의 **고급 기능** 페이지이며, 보여 준 것을 그대로 보냅니다
-  (`advanced/tests/test_advanced_page_arming.py`). 그 브리지의 다른 요청과 마찬가지로, 사용자 권한으로
+  (`src/advanced/tests/test_advanced_page_arming.py`). 그 브리지의 다른 요청과 마찬가지로, 사용자 권한으로
   도는 것이면 무엇이든 이 요청을 할 수 있습니다. 할 수 없는 것은 플러그인의 MCP 도구를 쓰는 모델입니다. 먼저
   지켜보는 기능은 무엇을 했을지 기록만 하고 아무것도 하지 않으며, 지켜보기에서 켜짐으로 옮기는 것은 이런
   요청뿐입니다.
@@ -601,7 +601,7 @@ Codex의 로그인 파일 `auth.json`을 읽고, 저장한 계정마다 그 파�
   보내기가 프로세스를 가로질러 한 번에 하나만, 사용자의 이름 붙은 뮤텍스 아래에서 돕니다. 중간에 끝난 보내기는
   다음 확인이 GitHub에 있는 것으로 알립니다. 열린 풀 리퀘스트 없이 포크에 남은 보고서 브랜치가 그 흔적입니다.
   어떤 MCP 도구도 이것에 닿지 않습니다
-  (`advanced/tests/test_advanced_report.py`, `advanced/tests/test_advanced_report_github.py`).
+  (`src/advanced/tests/test_advanced_report.py`, `src/advanced/tests/test_advanced_report_github.py`).
 - **목표 이어서 하기.** 0.5(목표의 상태는 바꾸지 않는다), A2, A11(앱이 열어 두지 않은 대화에는 아무것도 하지
   않는다), B3, B4에서 벗어납니다. 사용량 한도에만 해당합니다. 앱이 대화를 열어 두지 않았고 한도 때문에 그 대화의
   목표가 멈췄으면, 이미 있는 그 목표를 `thread/goal/set`으로 다시 활성으로 돌립니다. 보내는 것은 스레드와
@@ -809,8 +809,8 @@ v0.5.0부터 v0.5.7까지의 압축 파일은 예전의 단일 작업 워크플�
 - **재현 가능한 Rust 바이너리.** v0.6.26 이후의 릴리스에 적용됩니다. 두 Rust 작업 공간은 각자 고정한 도구
   모음(`rust-toolchain.toml`, Rust 1.100.0)으로 `--locked`, 링커의 `/Brepro`, 빌드 폴더·cargo·rustup 경로의 다시 매기기,
   PDB 없음(`tools/rustflags.sh release`)으로 빌드하므로, 빌드한 사람의 경로나 시각이 바이트에 들어가지 않습니다. 릴리스
-  빌드의 판 감사는 표준판 압축 파일을 태그의 `git archive`에서 `advanced/`를 지운 채 다른 폴더에서 한 번 더 빌드해, 같은
-  파일이 아니면 공개를 거부합니다. 푸시마다 rust.yml은 표준판 바이너리를 두 폴더에서, `advanced/`가 있을 때와 없을 때
+  빌드의 판 감사는 표준판 압축 파일을 태그의 `git archive`에서 `src/advanced/`를 지운 채 다른 폴더에서 한 번 더 빌드해, 같은
+  파일이 아니면 공개를 거부합니다. 푸시마다 rust.yml은 표준판 바이너리를 두 폴더에서, `src/advanced/`가 있을 때와 없을 때
   두 번 빌드해 바이트 단위로 비교합니다. 서로 다른 MSVC 링커 빌드가 같은 바이트를 낸다고 기대할 수는 없으니, 태그의
   실행이 쓴 것으로 다시 빌드하세요.
 - **재현 가능한 실행 파일.** v0.6.0부터 적용됩니다.

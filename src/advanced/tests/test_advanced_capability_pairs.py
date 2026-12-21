@@ -6,7 +6,7 @@ and simulated Codex home (takingcase.py, test_advanced_goal.py), or against the 
 asserts what a person who turned both on would expect. Each fails today, so each is marked expectedFailure with the
 finding it shows; the fix that makes one pass removes its marker (an unexpected success fails the run).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

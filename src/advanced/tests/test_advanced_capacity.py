@@ -8,7 +8,7 @@ and then the standard edition's handling again; watched, it only journals; the u
 the send; past its ceilings the standard edition handles the error; a send it cannot prove turns it
 off; a policy refuses or reads it down; and MCP neither arms it nor writes its choice.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

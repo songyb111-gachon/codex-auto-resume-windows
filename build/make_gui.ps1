@@ -12,7 +12,7 @@
 
     -Edition advanced builds the advanced edition's settings window instead, into
     build\advanced\ beside the standard one: the same sources, then the ones
-    advanced\gui\window.sources lists. The standard build never reads that file.
+    src\advanced\gui\window.sources lists. The standard build never reads that file.
 
     v0.6.27: the C# MCP launcher this script also built is car-bin's Rust one now, built
     by cargo with the core it starts (D18). This script compiles no launcher: the standard run
@@ -102,7 +102,7 @@ function Get-VersionInfoSource([string]$Description) {
 New-Item -ItemType Directory -Force $Out | Out-Null
 
 $icon     = Join-Path $Root 'assets\codex-auto-resume.ico'
-$manifest = Join-Path $Root 'gui\app.manifest'
+$manifest = Join-Path $Root 'src\gui\app.manifest'
 # Both are fixed files of the repository. Without the icon every executable compiles with none, and
 # without the manifest the window is not per-monitor DPI aware (blurry at 150%), and either one would
 # still build, normalise and reproduce: so a missing one stops the build here.
@@ -165,7 +165,7 @@ function Build {
     Write-Host ('built ' + $exe + ' (' + (Get-Item -LiteralPath $exe).Length + ' bytes, sha256 ' + $digest + ')')
 }
 
-# The compile list is gui/window.sources, and only there. It used to be written out here and
+# The compile list is src/gui/window.sources, and only there. It used to be written out here and
 # in sixteen tests, so a file added to the window was a file added seventeen times - and a
 # test that missed the edit went on compiling a window that was not the one being shipped,
 # while passing. The order is in that file too, because csc takes its sources in the order
@@ -185,16 +185,16 @@ function Read-SourceList([string]$List) {
             ForEach-Object { Join-Path $Root ($_ -replace '/', '\') }
     )
 }
-$WindowSources = @(Read-SourceList 'gui\window.sources')
-if ($WindowSources.Count -lt 1) { throw 'gui/window.sources names no source' }
+$WindowSources = @(Read-SourceList 'src\gui\window.sources')
+if ($WindowSources.Count -lt 1) { throw 'src/gui/window.sources names no source' }
 
 # The advanced window is the standard one with the overlay's sources compiled after it. They
 # give bodies to the `partial void` methods the standard sources declare on SettingsForm
-# (gui/Dashboard.cs); a declaration with no body is removed by the compiler, calls and all, so
+# (src/gui/Dashboard.cs); a declaration with no body is removed by the compiler, calls and all, so
 # the standard window carries nothing of these - not even a call that does nothing. The overlay
 # may list no source at all, and then the two windows differ only in their version resource.
 if ($Edition -eq 'advanced') {
-    $WindowSources += @(Read-SourceList 'advanced\gui\window.sources')
+    $WindowSources += @(Read-SourceList 'src\advanced\gui\window.sources')
 }
 
 # The window says which edition it is in its version resource, where Explorer's Properties and
@@ -207,13 +207,13 @@ Build -Name 'CodexAutoResumeSettings.exe' -Target 'winexe' -Kind 'window' -WithM
 
 # v0.6.27 (P6-DESIGN 1.7, Q3): the watcher host, CodexAutoResume.exe - one file for both editions (what differs is each
 # edition's car_core.dll), so only the standard run builds it. A GUI-subsystem program
-# (/target:winexe) with its own manifest, which declares no DPI awareness (gui/host.manifest); its sources are
-# gui/host.sources; System.dll and System.Drawing.dll only. Normalised and stamped like every executable here.
+# (/target:winexe) with its own manifest, which declares no DPI awareness (src/gui/host.manifest); its sources are
+# src/gui/host.sources; System.dll and System.Drawing.dll only. Normalised and stamped like every executable here.
 if ($Edition -eq 'standard') {
-    $hostManifest = Join-Path $Root 'gui\host.manifest'
+    $hostManifest = Join-Path $Root 'src\gui\host.manifest'
     if (-not (Test-Path -LiteralPath $hostManifest -PathType Leaf)) { throw ($hostManifest + ' is missing; the host is not built without it.') }
-    $HostSources = @(Read-SourceList 'gui\host.sources')
-    if ($HostSources.Count -lt 1) { throw 'gui/host.sources names no source' }
+    $HostSources = @(Read-SourceList 'src\gui\host.sources')
+    if ($HostSources.Count -lt 1) { throw 'src/gui/host.sources names no source' }
     Build -Name 'CodexAutoResume.exe' -Target 'winexe' -Kind 'host' -WithManifest -ManifestPath $hostManifest `
           -Description 'Codex Auto Resume watcher host' `
           -Sources $HostSources `
@@ -227,7 +227,7 @@ if ($Edition -eq 'standard') {
 if ($Edition -eq 'standard') {
     $workspace = $RustWorkspace
     if (-not $workspace) {
-        foreach ($candidate in @((Join-Path $Root 'rust'), (Join-Path (Get-Location).Path 'rust'))) {
+        foreach ($candidate in @((Join-Path $Root 'src/rust'), (Join-Path (Get-Location).Path 'src/rust'))) {
             if (Test-Path -LiteralPath (Join-Path $candidate 'crates\car-bin\Cargo.toml') -PathType Leaf) {
                 $workspace = $candidate
                 break

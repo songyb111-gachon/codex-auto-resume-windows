@@ -9,7 +9,7 @@ refuse (not JSON, a foreign format, expiry not after publication, a missing key,
 requires it to fail, and hands it a file that expired long ago and requires it to pass. Run beside the clock: it reads
 no date but the ones it writes.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest test_advanced_compat_data_dated
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest test_advanced_compat_data_dated
 """
 from __future__ import annotations
 

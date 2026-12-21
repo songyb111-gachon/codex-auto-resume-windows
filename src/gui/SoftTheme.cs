@@ -1,6 +1,6 @@
 // Codex Auto Resume - the window's vocabulary: its theme, its colours, its sizes and its motion.
 //
-// Everything below is read from gui/Brand.cs, which is generated from the Python palette, so
+// Everything below is read from src/gui/Brand.cs, which is generated from the Python palette, so
 // this window, the panel in Codex and the notification-area popup cannot end up different
 // colours or different speeds. Nothing here paints; it says what painting is allowed to use.
 
@@ -859,7 +859,7 @@ namespace CodexAutoResume
         // DWMWA_WINDOW_CORNER_PREFERENCE and DWMWCP_ROUND (Windows 11): the corners Windows rounds a window with.
         internal const int CornerPreferenceAttribute = 33, CornerRound = 2;
 
-        /// A top-level window's frame as Windows draws it round a window whose caption is ours (v0.6.24, gui/SoftChrome.cs):
+        /// A top-level window's frame as Windows draws it round a window whose caption is ours (v0.6.24, src/gui/SoftChrome.cs):
         /// asked for round corners in every theme - a window with no caption strip may otherwise lose them (Windows 11; a
         /// Windows that knows no such attribute keeps its square ones) - and in the dark theme Windows' dark border, as it
         /// draws its own dark apps'. A Windows that knows neither dark attribute keeps its light border.
@@ -1650,7 +1650,7 @@ namespace CodexAutoResume
 
         /// v0.6.26 (audit-apng M6): the clock every transition runs on. Live (-1) - what every window a person opens has, and
         /// never set by the product itself - is the wall clock: each glide its own Stopwatch and timer, as ever. Only a
-        /// picture's frames set it (gui/WindowRender.cs, build/motion/InstallerRender.cs), as HaloDot.StillSweepMs is set for
+        /// picture's frames set it (src/gui/WindowRender.cs, build/motion/InstallerRender.cs), as HaloDot.StillSweepMs is set for
         /// the sweep: the frame's moment on the picture's clock, in ms, so a glide begun at one frame's moment is drawn at
         /// each later frame's, from where it was to where it goes on brand's curve - no timer, nothing counted as Moving, the
         /// same picture on any machine. Arrived (-2): a frame being set up as it already stands (a window opened again for

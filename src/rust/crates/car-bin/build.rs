@@ -18,7 +18,7 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=version_resource.rs");
     let here = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
-    let fields = manifest_fields(&here.join("../../../.codex-plugin/plugin.json"));
+    let fields = manifest_fields(&here.join("../../../../.codex-plugin/plugin.json"));
     for (program, description) in PROGRAMS {
         link_version(&fields, Program::Bin(program), description);
     }

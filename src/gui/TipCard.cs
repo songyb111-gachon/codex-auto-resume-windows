@@ -2,7 +2,7 @@
 // (v0.6.27, S6.3c).
 //
 // ui/tray/tipcard.py's window half, ported call for call (its drawing is SurfaceRenderer.TipLayout/DrawTip/DrawTipLight,
-// gui/SurfaceDrawn.cs): one layered window that never takes the focus or a click (WS_EX_NOACTIVATE | WS_EX_TRANSPARENT),
+// src/gui/SurfaceDrawn.cs): one layered window that never takes the focus or a click (WS_EX_NOACTIVATE | WS_EX_TRANSPARENT),
 // made on the first hover, kept, hidden between hovers; redrawn each second for the countdown and its light's band per
 // frame while it breathes; faded in and out as the menus fade; hidden by the backstop when the shell's NIN_POPUPCLOSE never
 // comes, on a display or DPI change and on a suspend or a resume. It runs on the host's UI thread, which owns every window
@@ -10,7 +10,7 @@
 //
 // Its clocks (`Monotonic`, `Now`) and the pointer (`Pointer`) are fields, so the probe mode can drive it with a window that
 // is never shown; the live icon leaves them as they are. Every call by which it reaches the screen - ShowWindow, SetWindowPos,
-// UpdateLayeredWindow, its timers and what a screen reader is told (NotifyWinEvent) - goes through gui/SurfaceScreen.cs, so
+// UpdateLayeredWindow, its timers and what a screen reader is told (NotifyWinEvent) - goes through src/gui/SurfaceScreen.cs, so
 // with SurfaceScreen.Probe set they are records in the reference's words and none is made (S6.3e).
 using System;
 using System.Collections.Generic;

@@ -6,7 +6,7 @@ between two readings - while the turns the switch freed run on account B, with r
 them to wrap up and stop. A-R4 had given the pause alone the rule "a reading made at or before the switch is the old
 account's"; now every stage asks one helper (usage.of_account), and the meter reads again at once after a change.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

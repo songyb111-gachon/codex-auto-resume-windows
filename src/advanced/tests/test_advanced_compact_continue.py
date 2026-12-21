@@ -182,7 +182,7 @@ class NoSlashTextTests(unittest.TestCase):
 
     @staticmethod
     def sources():
-        for root in (ROOT / "src", ROOT / "advanced" / "src"):
+        for root in (ROOT / "src", ROOT / "src" / "advanced" / "src"):
             for path in sorted(root.rglob("*.py")):
                 yield path.relative_to(root).as_posix(), path
 
@@ -212,7 +212,7 @@ class NoSlashTextTests(unittest.TestCase):
 
     def test_no_template_of_a_continuation_or_a_message_begins_with_a_slash(self):
         catalogs = [(ROOT / "src" / "codex_auto_resume" / "locales", ("continuation.",)),
-                    (ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales", ("continue.",))]
+                    (ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales", ("continue.",))]
         checked = 0
         for folder, prefixes in catalogs:
             for path in sorted(folder.glob("*.json")):

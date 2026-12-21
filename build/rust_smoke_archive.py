@@ -29,7 +29,7 @@ What it proves is what v0.6.26's smoke proved for the Python archive, the Rust w
 
 What it does NOT run: `install`, `uninstall`, `setup` or `activate`. In a Rust archive they write the user-wide
 registrations (the Run value, the notification identity, the link handler, the Apps entry) through car-platform over
-the real HKEY_CURRENT_USER, and a scratch home does not redirect that (rust/crates/car-bin/src/lib.rs: the installer
+the real HKEY_CURRENT_USER, and a scratch home does not redirect that (src/rust/crates/car-bin/src/lib.rs: the installer
 proofs use the stub core for this reason). smoke_archive.py could remap HKEY_CURRENT_USER because the archive's own
 interpreter ran its bootstrap in-process; a Rust program cannot be remapped from outside, and the product's entry
 points never call car-platform's CAR_NO_REAL_REGISTRY private hive (only the test stub does). Those writers are proved

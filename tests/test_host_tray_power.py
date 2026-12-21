@@ -1,14 +1,14 @@
 """The icon's menu offers to turn the armed power action off, on the C# host (S6.4d4, P6-DESIGN 3.4 "window").
 
 Twins of tests/test_tray.py PowerMenuTests: the originals' bodies through `super()`, with `tray.Tray` tests/rustdiff/hosticon.py's
-HostTray (each member a step of gui/TrayIcon.cs / gui/TrayMenu.cs in the host's probe, HostProbe.cs `icon_steps`) and the
+HostTray (each member a step of src/gui/TrayIcon.cs / src/gui/TrayMenu.cs in the host's probe, HostProbe.cs `icon_steps`) and the
 MENU_* numbers the host's. Windows' own menu is the host's TrayMenu.NativeMenu, its calls handed to the test's patched
 user32 (`_Menu`, which answers the choice); the choice is posted (`disarm_power`) and handed to the control layer the
 reference called (`disarm_power_action(actor="tray")`); `_power_armed` is the host's TrayMenu.Armed.
 
 What the core sends the icon is stood in for from the test's own store, as the core reads it: the armed action rides the
 snapshot (`power_armed`, from the control layer's power_view - HostTray's `_core_snapshot`), and the strings are the catalog
-of the stored Interface language (the host takes them from the core's "surfaces" and "strings" events, gui/HostSurfaces.cs,
+of the stored Interface language (the host takes them from the core's "surfaces" and "strings" events, src/gui/HostSurfaces.cs,
 where the reference's icon read the settings itself: ui/tray/stored.py `_adopt_settings`) - PowerHostTray.
 
 Not here: LiveIconTests starts the reference's real notification-area icon and its thread (a shell icon on the owner's

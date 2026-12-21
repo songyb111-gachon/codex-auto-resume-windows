@@ -1,4 +1,4 @@
-"""v0.6.17: a WrapLabel remembers Label's measurement of text without Korean for the whole window (gui/SoftList.cs).
+"""v0.6.17: a WrapLabel remembers Label's measurement of text without Korean for the whole window (src/gui/SoftList.cs).
 
 Label keeps what it measured only for itself, and the Advanced page builds its cards anew each time a capability is
 opened or a read comes back: one layout audit asked Label about 235,000 times for some 3,000 different answers, and in
@@ -16,7 +16,7 @@ Windows. WrapLabel now answers a question it has been asked before, by any label
 * AskedOnceTests - the same question from a second label does not reach Label again (WrapLabel.LabelMeasures), a
   different one does, and the remembered answers stay within WrapLabel.RememberedMost.
 
-The window is compiled from gui/window.sources and its WrapLabel made through reflection in a PowerShell; no window is
+The window is compiled from src/gui/window.sources and its WrapLabel made through reflection in a PowerShell; no window is
 created or shown, and nothing is read from or written to this machine's installation.
 
 GUI test module: compiles the window with the in-box C# compiler (csc.exe), so it runs on its own.

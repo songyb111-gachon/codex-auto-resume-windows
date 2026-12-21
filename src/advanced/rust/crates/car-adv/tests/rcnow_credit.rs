@@ -9,7 +9,7 @@
 //! The world is the advusage probe's scripted one (nt-b's `narrowtry_credit` harness) over scratch homes under %TEMP%;
 //! nothing is started, no real Codex is asked, no credit is spent.
 //!
-//! Run: `cargo test --locked -p car-adv --test rcnow_credit` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test rcnow_credit` (in src/advanced/rust).
 
 #[path = "../examples/advusage/world.rs"]
 #[allow(dead_code)]

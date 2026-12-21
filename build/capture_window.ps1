@@ -207,7 +207,7 @@ try {
     $dpi = [CaptureNative.Win]::GetDpiForWindow($handle)
     if ($dpi -le 0) { $dpi = 96 }
     $radius = [int][Math]::Round(8.0 * $dpi / 96.0)
-    # v0.6.24 (W5): a window that cuts its own corner (gui/SoftWindowShape.cs, while Brand.WindowSquircle is on) has a
+    # v0.6.24 (W5): a window that cuts its own corner (src/gui/SoftWindowShape.cs, while Brand.WindowSquircle is on) has a
     # window region instead, and no corner of DWM's: the picture is cut by that region, moved as the crop moved it. Only
     # the window's own pixels - the anti-aliased edge and the shadow round it are its companion's, another window that
     # PrintWindow does not draw; a still drawn offscreen adds the edge (WindowRender CornerStill).

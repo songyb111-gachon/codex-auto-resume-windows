@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FOLLOWED = ("scripts/bootstrap.ps1", "build/install/install.ps1", "src/codex_auto_resume/store/schema.py",
             "src/codex_auto_resume/store/downgrade.py", "src/codex_auto_resume/store/session.py",
-            "advanced/src/codex_auto_resume_advanced/state/schema.py")
+            "src/advanced/src/codex_auto_resume_advanced/state/schema.py")
 BASE = "v0.6.26"
 DIFFS = ("DowngradeDiff",)
 PROOFS = ("test_rust_install_undo_state", "test_review9_install", "test_rust_install")

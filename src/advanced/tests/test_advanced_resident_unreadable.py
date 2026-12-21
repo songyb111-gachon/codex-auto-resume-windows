@@ -6,7 +6,7 @@ on 2026-11-19, during the slow state reads, the local API was down for the hour 
 the read is tried again every CHECK seconds; a run of failed reads is journalled once ("unreadable"), so it can be told
 from a person turning it off, and only UNREADABLE_FOR of them in a row end it.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_resident_unreadable
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_resident_unreadable
 """
 from __future__ import annotations
 

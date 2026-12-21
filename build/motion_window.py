@@ -1,6 +1,6 @@
 """The Dashboard in a motion picture: frames drawn by the window itself, offscreen, from canned answers.
 
-The window has a render mode (gui/WindowRender.cs). Given a job - the replies its reads get, and a list of frames,
+The window has a render mode (src/gui/WindowRender.cs). Given a job - the replies its reads get, and a list of frames,
 each a state (page, Settings section, scroll, a control's hover or pressed face, a drop-down's unsaved value, its
 open list) and the moment of the lights - it builds itself as the layout audit builds it, never shown and not a
 top-level window, puts itself in each state, waits until it holds still as a capture waits, and draws itself into a
@@ -15,7 +15,7 @@ something - is refused, so the render mode can neither write nor start anything.
 what the pinned installation answers to Retry now on each waiting task, asked of it after every read, so a frame that
 says the answer came (`answered`) shows the note the window writes for that answer; the render only reads it.
 
-This compiles its own copy of the window (gui/window.sources, gui/app.manifest) into a scratch folder, and runs it
+This compiles its own copy of the window (src/gui/window.sources, src/gui/app.manifest) into a scratch folder, and runs it
 there with CREATE_NO_WINDOW. Every job is drawn at the stills' pinned scale (make_screenshots.PINNED_SCALE, 150 %), not
 at this machine's: the window's render mode takes the job's `scale` (v0.6.20). Nothing is shown on the screen and
 nothing of the real installation is read.
@@ -69,7 +69,7 @@ def compile_window(folder: Path) -> Path:
     exe = Path(folder) / "CodexAutoResumeSettings.exe"
     icon = ROOT / "assets" / ICON_NAME
     arguments = [str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:" + str(exe),
-                 "/win32manifest:" + str(ROOT / "gui" / "app.manifest"), "/win32icon:" + str(icon),
+                 "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"), "/win32icon:" + str(icon),
                  "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll"]
     arguments += [str(ROOT / name) for name in make_screenshots.window_sources()]
     done = subprocess.run(arguments, capture_output=True, timeout=600, creationflags=NO_WINDOW)
@@ -186,7 +186,7 @@ def chrome(plan: dict) -> dict:
 
 
 def frame_edge() -> dict:
-    """What a render job adds so its frames carry the window's own outer edge (gui/WindowRender.cs CornerStill): while
+    """What a render job adds so its frames carry the window's own outer edge (src/gui/WindowRender.cs CornerStill): while
     the Dashboard cuts its own squircle corner (brand.WINDOW_SQUIRCLE, v0.6.24), the stills are cut with its corner and
     hairline (make_screenshots.still_job), so every frame drawn to be held to them, or laid in their chrome, is cut the
     same way at the stills' pinned resolution. Otherwise nothing: the frames are the bare client area, as before."""

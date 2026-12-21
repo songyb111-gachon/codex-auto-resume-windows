@@ -8,7 +8,7 @@ window's own AdvancedCall, held in flight by the stand-in `python.exe` of tests/
 
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh, one module at a time).
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_busy_light.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_busy_light.py
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import tempfile
 import unittest
 
 # This folder for pagecase, and tests/ for busycase - the release lane's path has neither (advancedcase.py does the same).
-for entry in (Path(__file__).resolve().parents[2] / "tests", Path(__file__).resolve().parent):
+for entry in (Path(__file__).resolve().parents[3] / "tests", Path(__file__).resolve().parent):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 

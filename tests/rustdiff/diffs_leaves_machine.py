@@ -50,7 +50,7 @@ class VocabParity(Leaves):
         gen = generator("gen_vocab")
         files = gen.generate(gen.vocabulary(reference.TAG))
         for crate, text in files.items():
-            path = ROOT / "rust" / "crates" / crate / "src" / "vocab_gen.rs"
+            path = ROOT / "src" / "rust" / "crates" / crate / "src" / "vocab_gen.rs"
             self.assertEqual(path.read_bytes().decode("utf-8"), text, "%s is stale: gen_vocab.py --write" % path.name)
 
 

@@ -2,7 +2,7 @@
 a failed turn in a conversation with a label the standard edition does not know is taken up while the capability is
 on - and only then - and Codex's own kinds never are.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

@@ -28,19 +28,19 @@ import make_install_motion as motion  # noqa: E402
 import make_setup  # noqa: E402
 import motion_plan  # noqa: E402
 
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 # The installer a release ships from v0.6.27: the Rust one, whose setup and health check are the core's (car-bin).
 INSTALL_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8")
 SETUP_CS = (ROOT / "build" / "setup" / "Setup.cs").read_text(encoding="utf-8")
 # The one line the setup program prints itself, before install.ps1 runs (Setup.cs, InstallFrom).
 SETUP_LINE = "Codex Auto Resume setup: unpacking "
 # The setup window's progress lines, `progress: <step> <done>/<total>`: real counts the installer prints inside a step
-# when the window asks (gui/InstallerFlow.cs, InstallerProgress). Each step's printer, the milestone line it follows,
+# when the window asks (src/gui/InstallerFlow.cs, InstallerProgress). Each step's printer, the milestone line it follows,
 # the indent the window receives it with (install.ps1 prints its own with two spaces; Invoke-Setup indents what the
 # setup step and the health check print by four), and its fixed total where the source fixes one.
 PROGRESS = re.compile(r"progress: (\w+) (\d+)/(\d+)\Z")
-SETUP_RS = (ROOT / "rust" / "crates" / "car-bin" / "src" / "setup.rs").read_text(encoding="utf-8")
-CLI_RS = (ROOT / "rust" / "crates" / "car-bin" / "src" / "cli.rs").read_text(encoding="utf-8")
+SETUP_RS = (ROOT / "src" / "rust" / "crates" / "car-bin" / "src" / "setup.rs").read_text(encoding="utf-8")
+CLI_RS = (ROOT / "src" / "rust" / "crates" / "car-bin" / "src" / "cli.rs").read_text(encoding="utf-8")
 COUNTED = {
     "files": (INSTALL_PS1, "Progress 'files' ", "Copying the program files into place", "  ", None),
     "plugin": (INSTALL_PS1, "Progress 'plugin' ", "Registering the Codex plugin", "  ", 3),
@@ -393,7 +393,7 @@ class ShippedTests(unittest.TestCase):
         self.assertTrue((ROOT / motion.SHIM).is_file())
         self.assertNotIn(motion.SHIM, guiscan.window_sources())
         self.assertNotIn(motion.SHIM, guiscan.manifest())
-        self.assertNotIn("InstallerRender", (ROOT / "gui" / "window.sources").read_text(encoding="utf-8"))
+        self.assertNotIn("InstallerRender", (ROOT / "src" / "gui" / "window.sources").read_text(encoding="utf-8"))
         self.assertNotIn(motion.SHIM, make_setup.window_sources())
         self.assertNotIn(motion.SHIM, (make_setup.SOURCE, make_setup.WINDOW))
         for name in ("build/make_setup.py", "build/make_gui.ps1", "build/make_release.py"):
@@ -420,7 +420,7 @@ class ShippedTests(unittest.TestCase):
         self.assertNotIn(Path(motion.SHIM).name, sources)
 
     def test_the_shim_is_not_a_gui_source_and_is_compiled_only_by_the_generator(self):
-        self.assertFalse((ROOT / "gui" / Path(motion.SHIM).name).exists())
+        self.assertFalse((ROOT / "src" / "gui" / Path(motion.SHIM).name).exists())
         users = [path.name for path in list((ROOT / "build").glob("*.py")) + list((ROOT / "build").glob("*.ps1"))
                  + list((ROOT / "scripts").glob("*.py")) if "InstallerRender" in path.read_text(encoding="utf-8")]
         self.assertEqual(users, ["make_install_motion.py"])
@@ -495,7 +495,7 @@ class MadeTests(unittest.TestCase):
         moved["scenes"][0]["steps"][0]["hold"] += 100
         self.assertNotEqual(motion.render_input(moved), before)
         real = shots.input_digest
-        for path in ("gui/InstallerWindow.cs", "build/setup/SetupWindow.cs", "src/codex_auto_resume/locales/en.json",
+        for path in ("src/gui/InstallerWindow.cs", "build/setup/SetupWindow.cs", "src/codex_auto_resume/locales/en.json",
                      motion.SHIM, "build/motion_compose.py"):
             with self.subTest(path), mock.patch.object(
                     shots, "input_digest", side_effect=lambda p, path=path: "moved" if Path(p) == ROOT / path else real(p)):

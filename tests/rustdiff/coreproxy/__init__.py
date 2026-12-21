@@ -1,7 +1,7 @@
 """CODEX_AR_CORE=rust for the core's own modules (seat coreproxy-store, TESTS-RUST-DESIGN sections 3.2, 5 Stage 2, 8 rows
 3a-3d; maintainer 2026-12-06 "테스트도 러스트 위주로", T3/T4): the Python-only tests reach the Rust core UNEDITED. As a module
 table.py names loads, each name its row forwards is replaced by this package's forwarder, which answers through one
-`car-harness serve` (rust/crates/car-harness/src/lib.rs `coreproxy`) - the advanced proxy's way (advproxy/), for core.
+`car-harness serve` (src/rust/crates/car-harness/src/lib.rs `coreproxy`) - the advanced proxy's way (advproxy/), for core.
 
 `tests/rustdiff/shim.py` hands every module of `table.MODULES` this package's `patch` as it loads (ONE hook there).
 Loaded by path (`rustdiff_coreproxy`), stdlib only at import: the product's modules are imported where used.
@@ -66,7 +66,7 @@ def harness() -> Path:
     named = os.environ.get("CODEX_AR_HARNESS_EXE")
     if named:
         return Path(named)
-    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
+    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "src" / "rust" / "target"
     return target / "release" / "car-harness.exe"
 
 

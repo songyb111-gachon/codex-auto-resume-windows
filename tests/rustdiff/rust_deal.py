@@ -7,7 +7,7 @@ tests/data/durations.json left the advanced lane's parts at 22 to 59 minutes (ru
 tests/data/rust_durations.json, which holds only Rust seconds, in three tables:
 
 * `standard` and `advanced` - tests/<file> in that edition's lane, as scripts/test_parts.py's --seconds writes them.
-* `proxy` - advanced/tests/<file>: both lanes of one file (the reference on the bundled Python, then Rust), as
+* `proxy` - src/advanced/tests/<file>: both lanes of one file (the reference on the bundled Python, then Rust), as
   `rust_lanes.py --proxy --seconds` writes them.
 
 Never merged into the Python tables: tests/data/durations.json is the Python core's, and the two do not mean the same thing.
@@ -44,7 +44,7 @@ TABLE = ROOT / "tests" / "data" / "rust_durations.json"
 CORE_LANES = ("standard", "advanced")
 LANES = CORE_LANES + ("proxy",)
 # What the proxy's files are keyed by, as the advanced lane's Python table keys them.
-PROXY_PREFIX = "advanced/tests/"
+PROXY_PREFIX = "src/advanced/tests/"
 # Seconds a proxy file costs beyond its tests' own, on both lanes together: two worker interpreters, and the Rust lane's
 # advserve started and stopped. 218 files took 5160 s in run 47100024302 against 2037 s of tests a lane on Python:
 # (5160 - 2 * 2037) / 218 = 5.
@@ -121,7 +121,7 @@ def green() -> list:
 
 def lane_files(lane: str) -> list:
     """The lane's files as its table keys them, in the order the deal takes them: tests/<file> for a core lane (the advanced
-    lane's own advanced/tests are the proxy's), advanced/tests/<file> for the proxy."""
+    lane's own src/advanced/tests are the proxy's), src/advanced/tests/<file> for the proxy."""
     if lane == "proxy":
         return [PROXY_PREFIX + name for name in green()]
     return [name for name in parts_module().lane_files(lane) if name.startswith("tests/")]
@@ -260,7 +260,7 @@ def write_table(measured: dict, how: str, path: Path | None = None) -> None:
     document = {
         "about": "Seconds each file took on the Rust core, for tests/rustdiff/rust_lanes.py to deal rust.yml's parts by "
                  "(tests/rustdiff/rust_deal.py): `standard` and `advanced` are the two editions' lanes over tests/, "
-                 "`proxy` the advanced proxy's GREEN files (both of a file's lanes together, keyed advanced/tests/<file>). "
+                 "`proxy` the advanced proxy's GREEN files (both of a file's lanes together, keyed src/advanced/tests/<file>). "
                  "Never the Python lanes' figures (tests/data/durations.json is test.yml's). The %s last written %s; the "
                  "rest are kept from before." % (", ".join(named) + (" table was" if len(named) == 1 else " tables were"), how),
         "lanes": {lane: {key: lanes[lane][key] for key in sorted(lanes[lane]) if key in kept[lane]} for lane in LANES},
@@ -385,8 +385,8 @@ def refresh_seconds(paths, counts: dict, path: Path | None = None) -> tuple:
 REACH_FILE = "reach.json"
 # The reach classes of a test that ran no Rust: its file's seconds on a rust-core job are what it takes on the Python core.
 PYTHON_ONLY = frozenset({"PYTHON", "CORE-INDEPENDENT"})
-# The release lane runs tests/ as the standard edition and advanced/tests as the advanced one (scripts/test_parts.py LANES).
-REST_LANES = (("advanced/tests/", "advanced"), ("tests/", "standard"))
+# The release lane runs tests/ as the standard edition and src/advanced/tests as the advanced one (scripts/test_parts.py LANES).
+REST_LANES = (("src/advanced/tests/", "advanced"), ("tests/", "standard"))
 
 
 def _stem(name: str) -> str:
@@ -398,7 +398,7 @@ def python_share(rust_paths, rest_paths=()) -> tuple:
     lines). From `rust_paths` (the run's `rust-outcomes-*` folders), each core part's `seconds.json` beside its `reach.json`:
     a file is taken only when the reach holds at least one test of it and every one is PYTHON or CORE-INDEPENDENT; a part
     without its reach gives nothing. From `rest_paths` (the `seconds-release-rest-*` folders), the release lane's rest, all
-    on the Python core: advanced/tests files to the advanced lane, tests/ files to the standard. Where several parts timed
+    on the Python core: src/advanced/tests files to the advanced lane, tests/ files to the standard. Where several parts timed
     one file in one lane, their median. The proxy's seconds are never read (both of a file's lanes, one of them Rust)."""
     parts = parts_module()
     timed, lines, runs = {}, [], set()

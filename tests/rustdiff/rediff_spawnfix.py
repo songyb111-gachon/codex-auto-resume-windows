@@ -27,13 +27,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FOLLOWED = ("src/codex_auto_resume/codex/transport.py", "src/codex_auto_resume/codex/appserver.py",
             "scripts/plugin_setup.py", "scripts/watcher_launcher.py", "gui/McpLauncher.cs", "gui/HookLauncher.cs",
-            "advanced/src/codex_auto_resume_advanced/courier/launch.py",
-            "advanced/src/codex_auto_resume_advanced/engine/updatecheck.py",
-            "advanced/src/codex_auto_resume_advanced/autocheck.py",
-            "advanced/src/codex_auto_resume_advanced/engine/anchor.py",
-            "advanced/src/codex_auto_resume_advanced/codex/sessions.py",
-            "advanced/src/codex_auto_resume_advanced/report/github.py",
-            "advanced/src/codex_auto_resume_advanced/measure.py")
+            "src/advanced/src/codex_auto_resume_advanced/courier/launch.py",
+            "src/advanced/src/codex_auto_resume_advanced/engine/updatecheck.py",
+            "src/advanced/src/codex_auto_resume_advanced/autocheck.py",
+            "src/advanced/src/codex_auto_resume_advanced/engine/anchor.py",
+            "src/advanced/src/codex_auto_resume_advanced/codex/sessions.py",
+            "src/advanced/src/codex_auto_resume_advanced/report/github.py",
+            "src/advanced/src/codex_auto_resume_advanced/measure.py")
 BASE = "v0.6.26"
 DIFFS = ("platform_live_diffs", "platform_diffs", "diffs_codex_appserver", "diffs_stdfix_launcher",
          "diffs_watcher_launcher", "diffs_advhook", "diffs_advtime_update", "diffs_advcourier",
@@ -78,8 +78,8 @@ def main(argv=None) -> int:
                                         "inherit", "--test", "golden"]),
             ("launcher table", "rust", ["-p", "car-bin", "--test", "table", "--test", "relay_handles"]),
             ("car-codex", "rust", ["-p", "car-codex"]),
-            ("car-adv", "advanced/rust", ["-p", "car-adv", "-p", "car-adv-bin"]),
-            ("hook relay", "advanced/rust", ["-p", "car-adv-bin", "--bin", "codex-auto-resume-hook"])):
+            ("car-adv", "src/advanced/rust", ["-p", "car-adv", "-p", "car-adv-bin"]),
+            ("hook relay", "src/advanced/rust", ["-p", "car-adv-bin", "--bin", "codex-auto-resume-hook"])):
         results[name] = run(["cargo", "test", "--locked", *command], cwd=ROOT / folder, env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))

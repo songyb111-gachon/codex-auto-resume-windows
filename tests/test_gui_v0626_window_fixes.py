@@ -408,7 +408,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("if (!waited) ChromeHost.PointerBack();", give)
         rows = guiscan.member_body("SettingsForm", "ShowVersionRows")
         self.assertLess(rows.index("dialog.UseWaitCursor = false;"), rows.index("ChromeHost.PointerBack();"))
-        editor = (guiscan.ROOT / "advanced" / "gui" / "AdvancedEditor.cs").read_text(encoding="utf-8")
+        editor = (guiscan.ROOT / "src" / "advanced" / "gui" / "AdvancedEditor.cs").read_text(encoding="utf-8")
         self.assertNotIn("void GivePointerBack(", editor, "one way to give the pointer back: the window's")
         self.assertIn("GivePointerBack(waited);", editor)
 

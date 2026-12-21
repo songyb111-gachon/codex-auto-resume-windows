@@ -945,7 +945,7 @@ class DocsTests(unittest.TestCase):
         """The window offers the pre-release only where the answer is current or newer-local: where a release is
         available it offers that, and a release declined offers nothing more. The guide said so; the privacy and
         security pages said the window asks whenever the list holds one."""
-        window = (ROOT / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
+        window = (ROOT / "src" / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
         self.assertIn('if (answer == "available") OfferUpdate(root, script, current, latest);', window)
         self.assertIn('else if ((answer == "current" || answer == "newer-local") && prerelease != null)', window)
         english, korean = "no release to offer first", "먼저 제안할 릴리스가 없"

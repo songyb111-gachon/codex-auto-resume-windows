@@ -1,4 +1,4 @@
-"""What the watcher host hands over for the watcher's number line (v0.6.28, seat line; gui/HostMain.cs HostNumbers).
+"""What the watcher host hands over for the watcher's number line (v0.6.28, seat line; src/gui/HostMain.cs HostNumbers).
 
 Once a minute the host posts the `numbers` action: its managed heap, its full collections and the popup's openings, three
 whole numbers and nothing else. The core writes them into logs\\numbers.log (car-watcher numbers.rs, whose tests hold the

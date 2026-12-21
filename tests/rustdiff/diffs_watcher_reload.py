@@ -5,7 +5,7 @@ handler of the script's own) on a scratch home whose state the tag's Store made,
 scenario's (`_read_managed`), the default home's engine a recorder holding the tag's Store at the state folder
 (`engine.store`), and `_homes` the tag's own `Homes` with a `HomeRun` per other home, each one's engine a recorder
 that raises while the scenario says it refuses. The same scenario goes to car-watcher's App through car-harness
-(`app.new {homes, store}`, `app.refresh {engine, store, homes, refuse}`, rust/crates/car-harness/src/watcherapp.rs), on a
+(`app.new {homes, store}`, `app.refresh {engine, store, homes, refuse}`, src/rust/crates/car-harness/src/watcherapp.rs), on a
 second scratch home made the same way, the settings file written with the same bytes and the same stamp.
 
 Equal at every step: whether the reload ended in a refusal, whether it adopted (the reference's answer; car-watcher's

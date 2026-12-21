@@ -3,7 +3,7 @@ v0.6.26 tag by the same scenario on both sides (outputs/plans/v0627-rust/REVIEW-
 :178, :224).
 
 The reference runs under the tag's own advanced edition (`advref.run`, on the bundled 3.14.10), the Rust side is car-adv's
-example `advportfix` (advanced/rust/crates/car-adv/examples/advportfix); every home is a scratch folder, no window is
+example `advportfix` (src/advanced/rust/crates/car-adv/examples/advportfix); every home is a scratch folder, no window is
 shown, and nothing reaches the network but a test's own loopback.
 
     python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 --reference-python bundled -k PortFixA

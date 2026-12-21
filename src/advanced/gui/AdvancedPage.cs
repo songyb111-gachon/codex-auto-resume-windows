@@ -4,7 +4,7 @@
 //
 // Every capability of this edition starts off, and stays off until a person turns it on - or has it
 // watched first - one at a time, here and nowhere else, after reading its statement (the maintainer's rules of
-// 2026-09-26). The bridge refuses every other actor (advanced/src/codex_auto_resume_advanced/arming.py);
+// 2026-09-26). The bridge refuses every other actor (src/advanced/src/codex_auto_resume_advanced/arming.py);
 // this page is the Dashboard that rule names. It lists every capability in the order advanced-list answers
 // (registry.SHOWN_ORDER, the maintainer's of 2026-10-10: the compatibility report first), one flat row each - its
 // name and its state in the registry's words - and the one that is open shows its statement
@@ -14,10 +14,10 @@
 // for Codex's error codes, each with what it did in 30 days, removed or added here (advanced-rules, advanced-rule-add,
 // advanced-rule-remove); and the samples of failures nothing classified, codes and numbers only (advanced-samples).
 // Each is written against the generation the page read, and a refusal is told in words. And (v0.6.14) a Keep it on
-// card for one that is on or watched, and Send now's waiting recoveries (advanced/gui/AdvancedKeepOn.cs); and last,
-// what one watched would have done, counted (advanced-watch-log, advanced/gui/AdvancedWatch.cs).
+// card for one that is on or watched, and Send now's waiting recoveries (src/advanced/gui/AdvancedKeepOn.cs); and last,
+// what one watched would have done, counted (advanced-watch-log, src/advanced/gui/AdvancedWatch.cs).
 //
-// Its place is after Settings, the last tab. The Dashboard's pages are gui/Dashboard.cs's PageOrder, and the
+// Its place is after Settings, the last tab. The Dashboard's pages are src/gui/Dashboard.cs's PageOrder, and the
 // window's navigation is that one strip of tabs: nothing in it is a place for an edition's page, and a Settings
 // section would not do - the Settings page is saved with its Save button and is never read again under a person
 // editing it, where this page acts at once and follows every read. A tab after the last moves none of the
@@ -42,9 +42,9 @@
 // person who said yes why nothing was turned on (ArmHeld). Turning off asks nothing: it only ever does less.
 //
 // A capability that is an action - the compatibility report - has a card of its own under its statement
-// (advanced/gui/AdvancedReport.cs), and its limits say it sends nothing to Codex.
+// (src/advanced/gui/AdvancedReport.cs), and its limits say it sends nothing to Codex.
 //
-// advanced/gui/AdvancedPageAudit.cs is this page's audit, and the hooks its tests drive it through.
+// src/advanced/gui/AdvancedPageAudit.cs is this page's audit, and the hooks its tests drive it through.
 //
 // C# 5 (the in-box compiler), as the rest of the window.
 

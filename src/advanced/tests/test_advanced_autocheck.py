@@ -4,7 +4,7 @@
 No test runs a real codex.exe. `subprocess.run` is a stand-in that writes the schema's file where a real engine would, and
 the schema is data/autocheck_schema.json: codex-cli 0.166.0-alpha.5.1's own document, cut down to what the check reads.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_autocheck.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_autocheck.py
 """
 from __future__ import annotations
 

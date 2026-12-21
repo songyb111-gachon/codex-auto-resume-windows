@@ -2,7 +2,7 @@
 sequence the repository holds and documents made from them that break one rule each.
 
 The documents: `advanced/compat/codex_compat_advanced.json` at every commit that changed it, the shapes
-advanced/tests/test_advanced_compat_data.py builds (`ValidationTests`, `TrustTests`, `InForceTests`), and mutants of each
+src/advanced/tests/test_advanced_compat_data.py builds (`ValidationTests`, `TrustTests`, `InForceTests`), and mutants of each
 (every top key, the sequence's bounds and types, times in every form `strptime` and the patterns judge - Unicode digits, a
 lower-case T, February 30, year 0, second 61 -, the product's bounds, engines and measurements past their caps, every
 version, id, entry, verdict and evidence rule, the edition line, bytes that are no JSON, too many and too deep). Each is

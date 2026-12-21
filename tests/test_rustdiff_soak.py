@@ -1,4 +1,4 @@
-"""The 24-hour soak's runner (tests/rustdiff/soak.py, gate check 6; rust/GROUNDWORK.md "Soak").
+"""The 24-hour soak's runner (tests/rustdiff/soak.py, gate check 6; docs/rust/GROUNDWORK.md "Soak").
 
 * the pure parts: the scripted day and its compact form, the memory rule (flat, a leak, handles, threads, too few samples),
   the verdict (a crash, an unanswered event, a duplicate send, everything right);
@@ -37,7 +37,7 @@ import soak  # noqa: E402
 import soak_advanced  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-CORE = ROOT / "rust" / "target" / "release"
+CORE = ROOT / "src" / "rust" / "target" / "release"
 
 
 def samples(minutes: int, private=lambda m: 20 << 20, handles=lambda m: 200, threads=lambda m: 8) -> list:
@@ -887,7 +887,7 @@ class AdvancedTests(unittest.TestCase):
         return report
 
     def test_every_capability_of_both_registries_is_armed_or_left_out_with_a_reason(self):
-        rust = (ROOT / "advanced" / "rust" / "crates" / "car-adv" / "src" / "registry_gen.rs").read_text(encoding="utf-8")
+        rust = (ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src" / "registry_gen.rs").read_text(encoding="utf-8")
         ids = set(re.findall(r'\bid: "([a-z_]+)"', rust))
         self.assertGreater(len(ids), 50)
         armed, left = soak_advanced.armed_ids(), soak_advanced.LEFT_OUT
@@ -1202,7 +1202,7 @@ class StandInTests(unittest.TestCase):
 
 
 @unittest.skipUnless(soak.CSC.is_file(), "needs the in-box C# compiler")
-@unittest.skipUnless((CORE / "car_core.dll").is_file(), "needs a built car_core.dll (cargo build --release -p car-host in rust/)")
+@unittest.skipUnless((CORE / "car_core.dll").is_file(), "needs a built car_core.dll (cargo build --release -p car-host in src/rust/)")
 @unittest.skipIf(os.environ.get("CAR_SOAK_SELFCHECK") == "0", "CAR_SOAK_SELFCHECK=0")
 class SelfCheckTests(unittest.TestCase):
     def test_the_five_minute_self_check_passes_on_the_rust_watcher(self):
