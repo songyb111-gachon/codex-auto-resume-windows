@@ -262,6 +262,10 @@ fn every_thread_gives_back_what_it_takes() {
             std::env::temp_dir().join(format!("car-repeat-hives-{}", std::process::id())),
         );
     }
+    // Winsock reads which providers there are from HKEY_LOCAL_MACHINE at a process's first socket and keeps them. The
+    // private registry below is empty, so a first socket after it is refused (WSAESOCKTNOSUPPORT, 10044; CI run
+    // 50747828229, thread-api-request): this one comes before it.
+    drop(std::net::TcpListener::bind("127.0.0.1:0").expect("this machine gives a socket"));
     assert_eq!(
         car_platform::registry::private_for_this_process(),
         Ok(true),
@@ -273,15 +277,6 @@ fn every_thread_gives_back_what_it_takes() {
     let mut wrong = Vec::new();
     for (name, made) in THREADS {
         if !meter::wanted(name) {
-            continue;
-        }
-        // A sandbox that gives this program no socket (WSAESOCKTNOSUPPORT, 10044, here) leaves the local API unjudged,
-        // and says so; on CI it is judged.
-        if name == "thread-api-request"
-            && std::env::var_os("CI").is_none()
-            && let Err(refused) = std::net::TcpListener::bind("127.0.0.1:0")
-        {
-            println!("{name}: not judged here: no socket ({refused})");
             continue;
         }
         let mut act = made();

@@ -165,8 +165,10 @@ SHORT_SLOT_SECONDS = 35.0
 SHORT_SECONDS = 20.0 + 23 * SHORT_SLOT_SECONDS + ANSWER_SECONDS
 SHORT_SAMPLE_SECONDS = 10.0
 # The most the last third's median (bytes) or maximum (counts) may stand over the first third's after the warm-up.
-# The first CI run (50747828229) held 4,337,664 then 4,454,400 committed bytes in standard, a rise of 116,736.
-SHORT_RISE = {"committed": 512 << 10, "rust_live": 512 << 10, "managed": 512 << 10, "gdi": 2, "user": 2, "handles": 25, "threads": 8}
+# The first CI run (50747828229) committed 4,337,664 then 4,454,400 bytes in standard and 15,718,400 then 13,938,688 in advanced,
+# whose heaps stood anywhere from 11.7 to 15.9 MB from one tenth of the run to the next: a tighter `committed` would judge that
+# movement. What keeps pages for days is the simulated days' to find.
+SHORT_RISE = {"committed": 2 << 20, "rust_live": 512 << 10, "managed": 512 << 10, "gdi": 2, "user": 2, "handles": 25, "threads": 8}
 
 RECOVERIES = {"usage_limit", "transient", "settings", "app_cycle"}
 SILENCES = {"new_conversation", "unauthorized", "bad_request", "other_error"}

@@ -312,12 +312,16 @@ def judge(found: dict, table: dict | None = None, musts: tuple | None = None, bo
         grew = int(found["growth"][name][1])
         held = HELD.get(found["action"], {}).get(name, 0)
         most = quantum(found, name) + reps * held
+        if name == "committed" and known and "heaps" in known["numbers"]:
+            # Pages hold the blocks: what the known growth adds to the blocks is not growth of the pages a second time.
+            most += max(0, int(found["growth"]["heaps"][1]))
         if grew > most and not (known and name in known["numbers"]):
             more = found.get("again", {}).get("growth", {}).get(name)
             if more and not lasting(grew, more, most):
                 found.setdefault("once", []).append("%s rose once, by %d, and then by %d and %d over %d repetitions each" % (name, grew, *more, 2 * reps))
                 continue
-            wrong.append("%s grew by %d over %d repetitions (%.1f each; quantum %d)" % (name, grew, reps, grew / reps, most))
+            wrong.append("%s grew by %d over %d repetitions (%.1f each; quantum %d)" % (name, grew, reps, grew / reps, most)
+                         + (" and then by %d and %d over %d each" % (*more, 2 * reps) if more else ""))
     named = []
     for one in sorted(found["rising"], key=lambda each: (len(each["path"]), each["path"])):
         # What a collection named here holds rises with it: the one leak is named once.
