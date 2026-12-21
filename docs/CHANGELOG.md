@@ -2,7 +2,7 @@
 
 ## v0.6.28-beta.2 — Setup and updates that start our programs without PowerShell, and a watcher that pairs the right Codex engine
 
-> **No PowerShell between you and the new version.** The setup program checks the new version's core itself, the Dashboard starts the new version's setup program itself, and the shortcuts are made without PowerShell
+> **No PowerShell between you and the new version.** The setup program checks the new version's core itself, the Dashboard starts the new version's setup program itself, and the shortcuts are made without PowerShell.
 
 **Kind:** Feature changes · Bug fixes · Under the hood
 
