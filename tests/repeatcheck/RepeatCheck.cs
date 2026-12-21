@@ -105,6 +105,8 @@ namespace CodexAutoResume
         internal abstract void Once(int i);
         /// Before a reading: nothing left half way.
         internal virtual void Settle() { }
+        /// Before every reading, the first of a stretch too: what comes and goes with time in the state it has at every other.
+        internal virtual void Ready() { }
         protected virtual void End() { }
 
         protected void Log(string line) { Said.Add(line); }
@@ -252,6 +254,7 @@ namespace CodexAutoResume
                 int done = 0;
                 for (int i = 0; i < 3 || (more && i < 5 && (found.again = found.again || found.Rose())); i++)
                 {
+                    action.Ready();
                     found.before[i] = RepeatReading.Now();
                     for (int upto = i < 3 ? times << i : times * 2 * i; done < upto; done++)
                     {
@@ -259,6 +262,7 @@ namespace CodexAutoResume
                         action.Between();
                     }
                     action.Settle();
+                    action.Ready();
                     found.after[i] = RepeatReading.Now();
                     found.graphs[i] = RepeatGraph.Walk(action);
                 }
