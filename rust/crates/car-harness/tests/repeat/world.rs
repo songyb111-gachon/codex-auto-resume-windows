@@ -281,7 +281,12 @@ impl CodexHome {
     }
 
     pub fn fail_with(&mut self, thread: &str, at: f64, code: &str) {
-        let error = format!("{{\"codexErrorInfo\": \"{code}\"}}");
+        self.fail_saying(thread, at, &format!("\"{code}\""));
+    }
+
+    /// A failed turn whose `codexErrorInfo` is this JSON.
+    pub fn fail_saying(&mut self, thread: &str, at: f64, info: &str) {
+        let error = format!("{{\"codexErrorInfo\": {info}}}");
         self.turn(
             thread,
             "failed",
@@ -341,7 +346,14 @@ impl CodexHome {
     }
 
     /// The app takes the head of `thread`'s queue and runs a turn with it, which ends as `status`.
-    fn dispatch(&mut self, thread: &str, at: f64, status: &str) -> bool {
+    fn dispatch(
+        &mut self,
+        thread: &str,
+        at: f64,
+        status: &str,
+        worked: bool,
+        joined: bool,
+    ) -> bool {
         let found: Option<(String, String)> = self
             .db("queue_1.sqlite")
             .query_row(
@@ -358,7 +370,7 @@ impl CodexHome {
         let input = &payload["UserInput"];
         let words = input["content"][0]["text"].as_str().unwrap_or_default();
         let error = (status == "failed").then_some("{\"codexErrorInfo\": \"serverOverloaded\"}");
-        self.turn(
+        let turn = self.turn(
             thread,
             status,
             at,
@@ -366,8 +378,26 @@ impl CodexHome {
             "",
             words,
             input["client_id"].as_str(),
-            status == "completed",
+            worked,
         );
+        if joined {
+            let item = self.new_id();
+            self.db("thread_history_1.sqlite")
+                .execute(
+                    "INSERT INTO thread_items (thread_id, turn_id, item_id, rollout_ordinal, item_json, item_type)
+                     VALUES (?1,?2,?3,(SELECT max(rollout_ordinal) FROM thread_items WHERE thread_id=?1),?4,'userMessage')",
+                    params![
+                        thread,
+                        turn,
+                        item,
+                        format!(
+                            "{{\"type\": \"userMessage\", \"id\": \"{item}\", \"clientId\": null, \"content\": \
+                             [{{\"type\": \"text\", \"text\": \"a message from the user\"}}]}}"
+                        )
+                    ],
+                )
+                .expect("item");
+        }
         true
     }
 }
@@ -379,6 +409,14 @@ pub const NOT_STARTED: u8 = 2;
 pub const UNKNOWN: u8 = 3;
 pub const RAISED: u8 = 4;
 pub const TURN_FAILS: u8 = 5;
+/// The continuation's turn ends with nothing done, is stopped by the person, or goes on and never says it ended.
+pub const NO_PROGRESS: u8 = 6;
+pub const STOPPED: u8 = 7;
+pub const RUNS_ON: u8 = 8;
+/// The person's own message joins the continuation's turn before it did anything.
+pub const JOINED: u8 = 9;
+/// The continuation's turn does some work and then fails.
+pub const FAILS_LATE: u8 = 10;
 
 /// `SimBackend`: every conversation loaded while the app is open.
 #[derive(Clone)]
@@ -422,7 +460,7 @@ impl Sim {
         ])
     }
 
-    fn home(&self) -> std::sync::MutexGuard<'_, CodexHome> {
+    pub fn home(&self) -> std::sync::MutexGuard<'_, CodexHome> {
         self.home
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -451,7 +489,7 @@ impl Backend for Sim {
             ("available", Value::Bool(!out)),
             (
                 "reset_at",
-                if out {
+                if self.usage_out.load(Ordering::SeqCst) == 1 {
                     Value::from(self.clock.now() + 1800.0)
                 } else {
                     Value::Null
@@ -495,12 +533,19 @@ impl Backend for Sim {
         let mut home = self.home();
         let queue = home.enqueue(thread, prompt.as_str().unwrap_or_default());
         if wanted != QUEUED {
-            let status = if wanted == TURN_FAILS {
-                "failed"
-            } else {
-                "completed"
+            let status = match wanted {
+                TURN_FAILS | FAILS_LATE => "failed",
+                STOPPED => "interrupted",
+                RUNS_ON | JOINED => "inProgress",
+                _ => "completed",
             };
-            home.dispatch(thread, self.clock.now(), status);
+            home.dispatch(
+                thread,
+                self.clock.now(),
+                status,
+                matches!(wanted, ACCEPTED | FAILS_LATE),
+                wanted == JOINED,
+            );
         }
         Ok(object([
             ("outcome", Value::from("accepted")),
@@ -511,6 +556,103 @@ impl Backend for Sim {
     fn delete_queue(&self, _thread: &str, queue: &str) -> Py<Value> {
         passed("backend.delete_queue");
         Ok(Value::Bool(self.home().unqueue(queue)))
+    }
+}
+
+/// Codex's side of a world, and the clock both sides read: its files, the app, the conversations that were there.
+pub struct Side {
+    pub base: PathBuf,
+    pub clock: Clock,
+    pub sim: Sim,
+    own: Vec<String>,
+}
+
+impl Side {
+    pub fn at(base: &Path, start: f64) -> Side {
+        let mut home = CodexHome::new(&base.join("codex"));
+        let clock = Clock::at(start);
+        let own: Vec<String> = (0..CONVERSATIONS).map(|_| home.new_id()).collect();
+        for thread in &own {
+            home.complete(thread, start - 60.0);
+        }
+        Side {
+            base: base.to_path_buf(),
+            sim: Sim {
+                clock: clock.clone(),
+                home: Arc::new(Mutex::new(home)),
+                app: Arc::new(AtomicU64::new(10)),
+                outcome: Arc::new(AtomicU8::new(ACCEPTED)),
+                usage_out: Arc::new(AtomicU8::new(0)),
+                sends: Arc::new(AtomicU64::new(0)),
+                unloaded: Arc::default(),
+            },
+            clock,
+            own,
+        }
+    }
+
+    pub fn codex(&self) -> PathBuf {
+        self.base.join("codex")
+    }
+
+    /// The product's engine over this side, on its clock.
+    pub fn engine(
+        &self,
+        store: &Rc<Store>,
+        plug: Arc<Guarded>,
+        log: car_engine::Log,
+        notify: car_engine::Notify,
+    ) -> Engine {
+        let source = car_codex::source::LocalSource::new(
+            Arc::new(car_control::host::PlatformOs),
+            &self.codex().to_string_lossy(),
+            None,
+        )
+        .unwrap_or_else(|why| panic!("the source: {}", why.class()));
+        let mut set = Map::new();
+        for (key, value) in [
+            ("reset_grace_seconds", Value::from(60)),
+            ("state_poll_seconds", Value::from(60)),
+            ("conservative_poll_seconds", Value::from(900)),
+            // A limit that names no reset is given up on after this long, not a week: five looks (event-limit-without-a-reset).
+            ("usage_never_available_seconds", Value::from(5400)),
+            ("delivery_timeout_seconds", Value::from(180)),
+        ] {
+            set.insert(Str::from(key), value);
+        }
+        let ticking = self.clock.clone();
+        let given = Given {
+            dispatch_lock: None,
+            clock: Box::new(move || ticking.now()),
+            log: Some(log),
+            options: set,
+            notify: Some(notify),
+            language: None,
+            home_lock: Some(Box::new(|| {
+                passed("home_lock");
+                Ok(true)
+            })),
+            engine_state: Some(Box::new(|| Ok(Value::from("verified")))),
+            plug,
+            connectivity: Some(Box::new(|| {
+                passed("connectivity");
+                Ok(Value::Null)
+            })),
+            home_key: String::new(),
+            open_store: false,
+            once_words: None,
+            draw: Box::new(|| 0.0),
+            local: Box::new(car_control::localclock::UtcClock),
+            environ: Box::new(|_name| None),
+            windows_languages: Box::new(Vec::new),
+            os: Arc::new(car_control::host::PlatformOs),
+        };
+        Engine::new(
+            Box::new(car_watcher::join::store::EngineStore(store.clone(), None)),
+            Box::new(CodexSource(source)),
+            Box::new(self.sim.clone()),
+            given,
+        )
     }
 }
 
@@ -556,27 +698,11 @@ impl World {
         start: f64,
         plug: &dyn Fn(&Path, &Path, Clock) -> Arc<Guarded>,
     ) -> World {
-        let base = base.to_path_buf();
-        let codex = base.join("codex");
-        let mut home = CodexHome::new(&codex);
-        let clock = Clock::at(start);
-        let own: Vec<String> = (0..CONVERSATIONS).map(|_| home.new_id()).collect();
-        for thread in &own {
-            home.complete(thread, start - 60.0);
-        }
-        let sim = Sim {
-            clock: clock.clone(),
-            home: Arc::new(Mutex::new(home)),
-            app: Arc::new(AtomicU64::new(10)),
-            outcome: Arc::new(AtomicU8::new(ACCEPTED)),
-            usage_out: Arc::new(AtomicU8::new(0)),
-            sends: Arc::new(AtomicU64::new(0)),
-            unloaded: Arc::default(),
-        };
-        let ticking = clock.clone();
+        let side = Side::at(base, start);
+        let ticking = side.clock.clone();
         let store = Rc::new(
             Store::open_with(
-                &base.join("home").join("config"),
+                &side.base.join("home").join("config"),
                 car_store::Options {
                     migrate: true,
                     check: true,
@@ -589,66 +715,25 @@ impl World {
         store
             .set_enabled(true, start)
             .unwrap_or_else(|why| panic!("{}", why.message()));
-        let source = car_codex::source::LocalSource::new(
-            Arc::new(car_control::host::PlatformOs),
-            &codex.to_string_lossy(),
-            None,
-        )
-        .unwrap_or_else(|why| panic!("the source: {}", why.class()));
-        let mut set = Map::new();
-        for (key, value) in [
-            ("reset_grace_seconds", Value::from(60)),
-            ("state_poll_seconds", Value::from(60)),
-            ("conservative_poll_seconds", Value::from(900)),
-            ("delivery_timeout_seconds", Value::from(180)),
-        ] {
-            set.insert(Str::from(key), value);
-        }
-        let ticking = clock.clone();
-        let given = Given {
-            dispatch_lock: None,
-            clock: Box::new(move || ticking.now()),
-            log: Some(Box::new(|_thread, _event, _detail| passed("log"))),
-            options: set,
-            notify: Some(Box::new(|_event, _payload| {
+        let plug = plug(&side.base, &side.codex(), side.clock.clone());
+        let engine = side.engine(
+            &store,
+            plug,
+            Box::new(|_thread, _event, _detail| passed("log")),
+            Box::new(|_event, _payload| {
                 passed("notify");
                 Ok(())
-            })),
-            language: None,
-            home_lock: Some(Box::new(|| {
-                passed("home_lock");
-                Ok(true)
-            })),
-            engine_state: Some(Box::new(|| Ok(Value::from("verified")))),
-            plug: plug(&base, &codex, clock.clone()),
-            connectivity: Some(Box::new(|| {
-                passed("connectivity");
-                Ok(Value::Null)
-            })),
-            home_key: String::new(),
-            open_store: false,
-            once_words: None,
-            draw: Box::new(|| 0.0),
-            local: Box::new(car_control::localclock::UtcClock),
-            environ: Box::new(|_name| None),
-            windows_languages: Box::new(Vec::new),
-            os: Arc::new(car_control::host::PlatformOs),
-        };
-        let engine = Engine::new(
-            Box::new(car_watcher::join::store::EngineStore(store.clone(), None)),
-            Box::new(CodexSource(source)),
-            Box::new(sim.clone()),
-            given,
+            }),
         );
         World {
             met: std::collections::BTreeSet::new(),
             engine,
             store,
-            clock,
-            sim,
-            base,
+            clock: side.clock,
+            sim: side.sim,
+            base: side.base,
             owned: false,
-            conversations: own,
+            conversations: side.own,
             turn: 0,
         }
     }
@@ -685,8 +770,14 @@ impl World {
                     Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
                     _ => String::new(),
                 };
-                self.met.insert(format!("state {}", word("state")));
                 self.met.insert(format!("failure {}", word("category")));
+            }
+            // Each state as the journal wrote it, so that one passed through inside a tick is there too.
+            for row in self.store.events(None, None, 200).unwrap_or_default() {
+                if let Some(Value::Str(state)) = row.get("to_state") {
+                    self.met
+                        .insert(format!("state {}", state.as_str().unwrap_or_default()));
+                }
             }
         }
     }

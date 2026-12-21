@@ -82,3 +82,10 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 name = "repeat_host"
 path = "tests/repeat_host.rs"
 harness = false
+
+# The simulated days (v0.6.28's fast check): minutes long and judged optimized, so a plain `cargo test` leaves them to
+# tests/fastcheck.py, which rust.yml's fast-check job runs (`--test repeat_days`).
+[[test]]
+name = "repeat_days"
+path = "tests/repeat_days.rs"
+test = false

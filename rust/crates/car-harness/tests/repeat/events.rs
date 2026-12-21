@@ -85,7 +85,24 @@ fn sends(world: &mut World, outcome: u8) {
     usage_limit(world, &thread, outcome);
 }
 
-pub const EVENTS: [Event; 21] = [
+/// One task failing again after each continuation: the turns of one conversation, each a try of the same work.
+fn again_and_again(world: &mut World, outcome: u8) {
+    let thread = world.new_conversation();
+    let now = world.clock.now();
+    world.sim.outcome.store(outcome, Ordering::SeqCst);
+    world.codex(|codex| codex.fail_usage(&thread, now, now + 60.0));
+    for _ in 0..24 {
+        world.tick(700.0);
+        let (state, _) = world.state(&thread);
+        if state.ends_with("_exhausted") {
+            break;
+        }
+    }
+    world.sim.outcome.store(world::ACCEPTED, Ordering::SeqCst);
+    world.codex(|codex| codex.archive(&thread));
+}
+
+pub const EVENTS: [Event; 30] = [
     Event {
         name: "event-tick",
         seam: "tick",
@@ -218,6 +235,103 @@ pub const EVENTS: [Event; 21] = [
         // Not backend.send: the advanced edition's daily limit on sends lets only some rounds reach it.
         seam: "log",
         round: |world| sends(world, world::TURN_FAILS),
+    },
+    Event {
+        name: "event-turn-does-nothing",
+        seam: "backend.send",
+        round: |world| sends(world, world::NO_PROGRESS),
+    },
+    Event {
+        name: "event-turn-stopped",
+        seam: "backend.send",
+        round: |world| sends(world, world::STOPPED),
+    },
+    Event {
+        name: "event-turn-joined",
+        seam: "backend.send",
+        round: |world| sends(world, world::JOINED),
+    },
+    Event {
+        // It never says it ended: a day later its outcome is called unknown.
+        name: "event-turn-never-ends",
+        seam: "backend.send",
+        round: |world| {
+            let thread = world.new_conversation();
+            let now = world.clock.now();
+            world.sim.outcome.store(world::RUNS_ON, Ordering::SeqCst);
+            world.codex(|codex| codex.fail_usage(&thread, now, now + 60.0));
+            world.tick(1.0);
+            world.tick(200.0);
+            world.tick(65.0);
+            world.tick(90_000.0);
+            world.sim.outcome.store(world::ACCEPTED, Ordering::SeqCst);
+            settle(world, &thread, 2);
+            world.codex(|codex| codex.archive(&thread));
+        },
+    },
+    Event {
+        // Each continuation does some work and fails again, until the limit on tries ends the task.
+        name: "event-tries-used-up",
+        seam: "backend.send",
+        round: |world| again_and_again(world, world::FAILS_LATE),
+    },
+    Event {
+        // Each one fails with nothing done, until the limit on those ends it sooner.
+        name: "event-nothing-done-again-and-again",
+        seam: "backend.send",
+        round: |world| again_and_again(world, world::TURN_FAILS),
+    },
+    Event {
+        // A limit that names no reset is asked about every quarter of an hour, and given up on after
+        // usage_never_available_seconds (a week; the world's 5400 s).
+        name: "event-limit-without-a-reset",
+        seam: "backend.usage",
+        round: |world| {
+            let thread = world.new_conversation();
+            let now = world.clock.now();
+            world.sim.usage_out.store(2, Ordering::SeqCst);
+            world.codex(|codex| codex.fail_with(&thread, now, "usageLimitExceeded"));
+            world.tick(1.0);
+            // A look a little under its gap (1.5 times the conservative poll) apart, until it is given up on.
+            for _ in 0..8 {
+                world.tick(1300.0);
+                if world.state(&thread).0 == "terminal_failure" {
+                    break;
+                }
+            }
+            world.sim.usage_out.store(0, Ordering::SeqCst);
+            world.codex(|codex| codex.archive(&thread));
+        },
+    },
+    Event {
+        name: "event-timeout",
+        seam: "log",
+        round: |world| {
+            let thread = world.conversation();
+            let now = world.clock.now();
+            world.codex(|codex| {
+                codex.fail_saying(
+                    &thread,
+                    now,
+                    "{\"requestEnded\": {\"httpStatusCode\": 408}}",
+                )
+            });
+            world.tick(1.0);
+            settle(world, &thread, 6);
+            end(world, &thread);
+        },
+    },
+    Event {
+        // The app-server says lines longer than are read and lines nobody asked for (car-codex appserver `said`).
+        name: "event-app-server-says",
+        seam: "app-server line",
+        round: |_| {
+            let long = format!("{{\"method\": \"{}\"}}", "m".repeat(300));
+            for _ in 0..80 {
+                car_codex::appserver::said(&long);
+            }
+            meter::passed("app-server line");
+        },
     },
     Event {
         name: "event-user-writes-first",
