@@ -232,6 +232,19 @@ namespace CodexAutoResume
             SetWindowPos(window, HwndNoTopMost, 0, 0, 0, 0, keep);
         }
 
+        /// `window` hidden, or shown where it was - never activated, the keyboard where it is (InstallerWindow.Step).
+        internal static void Show(IntPtr window, bool shown)
+        {
+            ShowWindow(window, shown ? SwShowNoActivate : SwHide);
+        }
+
+        /// The foreground handed on: `next` comes forward where `window` is in front now, which Windows allows the program
+        /// in front to do; where another program is, nothing moves.
+        internal static void HandFront(IntPtr window, IntPtr next)
+        {
+            if (GetForegroundWindow() == window) SetForegroundWindow(next);
+        }
+
         /// v0.6.24 final's live acceptance (J10): the Dashboard the setup opened again after a Repair came up over the
         /// setup window's Finish page and hid it whole. `window` is put directly behind `front` in the order of windows,
         /// never activated, the keyboard where it was: true once it is. Only behind a window a person can see and that
@@ -422,7 +435,7 @@ namespace CodexAutoResume
         private const uint ProcessQueryLimitedInformation = 0x1000;
         private static readonly IntPtr InvalidHandle = new IntPtr(-1);
         private const int AsfwAny = -1;
-        private const int SwRestore = 9;
+        private const int SwHide = 0, SwShowNoActivate = 8, SwRestore = 9;
         private const int SwShowNormal = 1;
         private const int CsidlDesktop = 0;
         private const int SwcDesktop = 8;
@@ -618,6 +631,11 @@ namespace CodexAutoResume
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetClassName(IntPtr window, StringBuilder name, int size);
 
+        private const int DwmwaCloaked = 14;
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+
         [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
         private static extern IntPtr SendOpenRequest(IntPtr window, int message, IntPtr wParam, ref CopyData data, int flags,
                                                      int milliseconds, out IntPtr answer);
@@ -718,6 +736,50 @@ namespace CodexAutoResume
             }
             catch (Exception) { /* none found */ }
             return false;
+        }
+
+        /// Whether `window` is on the screen now: shown, and not held back by DWM until it has painted (WindowCorner.Cloak).
+        internal static bool OnScreen(IntPtr window)
+        {
+            int cloaked;
+            return IsWindowVisible(window) &&
+                   !(DwmGetWindowAttribute(window, DwmwaCloaked, out cloaked, sizeof(int)) == 0 && cloaked != 0);
+        }
+
+        /// The window on the screen of a program called `name` anywhere under `folder`, in another process - the setup
+        /// program's own, unpacked there (InstallerWindow.Follow) - or IntPtr.Zero. Only top-level, unowned Windows Forms
+        /// windows are looked at, as in To. Nothing here throws, and nothing is asked of the window.
+        internal static IntPtr ShownFrom(string folder, string name)
+        {
+            IntPtr found = IntPtr.Zero;
+            try
+            {
+                string inside = SameFile(folder) + "\\";
+                int own = OwnProcess.Id;
+                EachWindow each = delegate(IntPtr window, IntPtr data)
+                {
+                    try
+                    {
+                        if (GetWindow(window, GwOwner) != IntPtr.Zero || !OnScreen(window)) return true;
+                        int process;
+                        GetWindowThreadProcessId(window, out process);
+                        if (process == 0 || process == own) return true;
+                        var kind = new StringBuilder(256);
+                        if (GetClassName(window, kind, kind.Capacity) == 0 ||
+                            !kind.ToString().StartsWith(FormsClass, StringComparison.Ordinal)) return true;
+                        string program = SameFile(ProgramOf(process));
+                        if (program == null || !program.StartsWith(inside, StringComparison.OrdinalIgnoreCase) ||
+                            !program.EndsWith("\\" + name, StringComparison.OrdinalIgnoreCase)) return true;
+                        found = window;
+                        return false;
+                    }
+                    catch (Exception) { return true; /* a window Windows cannot tell about is not it */ }
+                };
+                EnumWindows(each, IntPtr.Zero);
+                GC.KeepAlive(each);
+            }
+            catch (Exception) { /* none found */ }
+            return found;
         }
 
         /// The program process `process` runs, by its full path, or null.
