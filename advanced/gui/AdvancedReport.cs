@@ -108,7 +108,7 @@ namespace CodexAutoResume
                 card.Controls.Add(Caption(Word("page.report.sha256", "SHA-256")));
                 card.Controls.Add(ReadOnlyLine(Str(reportBuilt, "sha256"), Word("page.report.sha256", "SHA-256")));
                 card.Controls.Add(HelpText(Word("page.report.left_out",
-                    "Left out, as codex-compat-reporter leaves them out: records hidden with Clear history, on another Codex version or not placed on one, carried by an advanced feature's own route, or claimed before its spend ledger reaches back.")));
+                    "Left out, as codex-compat-reporter leaves them out: records hidden with Clear history, on another Codex version or not placed on one, carried by an advanced feature's own route, or claimed earlier than that feature's spend ledger goes back.")));
                 card.Controls.Add(Caption(Word("page.report.file", "The whole file, exactly as it would be sent")));
                 reportFile = new SoftTextArea();
                 reportFile.Dock = DockStyle.Fill;

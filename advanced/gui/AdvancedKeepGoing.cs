@@ -142,7 +142,7 @@ namespace CodexAutoResume
             AdvancedCall("advanced-keep-going-set", argument, true, delegate(Dictionary<string, object> reply)
             {
                 Dictionary<string, object> result = AdvancedResult(reply);
-                if (AdvancedDone(result)) ResetNote(Word("page.done.keep_going", "It keeps going from its next finished turn."));
+                if (AdvancedDone(result)) ResetNote(Word("page.done.keep_going", "It is continued once its latest turn has ended well and it has been idle for a minute - at once, if that is so now."));
                 ReadAdvanced(null);
                 if (!AdvancedDone(result)) TellAdvanced(KeepGoingRefusal(Str(result, "refusal")));
             });

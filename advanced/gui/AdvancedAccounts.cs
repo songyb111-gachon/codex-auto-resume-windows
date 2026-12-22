@@ -470,7 +470,7 @@ namespace CodexAutoResume
             if (!all && picked.Count == 0) return;
             string question = all
                 ? Word("page.confirm.accounts_delete_all", "Delete every saved account? Their copies are removed from this PC.")
-                : Word("page.confirm.accounts_delete", "Delete {n} saved accounts? Their copies are removed from this PC.",
+                : Word("page.confirm.accounts_delete", "Delete the chosen saved accounts ({n})? Their copies are removed from this PC.",
                        "n", Mirror.Embed(picked.Count.ToString(CultureInfo.CurrentCulture)));
             if (!AskAdvanced(question, Affirm(Word(all ? "page.accounts.delete_all" : "page.accounts.delete",
                                                    all ? "Delete all" : "Delete")))) return;

@@ -500,7 +500,7 @@ namespace CodexAutoResume
             var counts = Map(turn, "counts");
             int commands = Whole(Get(counts, "commands")), files = Whole(Get(counts, "files"));
             if (commands > 0 || files > 0)
-                card.Controls.Add(HelpText(Word("page.chat.counts", "Ran {commands} commands, changed {files} files",
+                card.Controls.Add(HelpText(Word("page.chat.counts", "Commands run: {commands}, files changed: {files}",
                     "commands", commands.ToString(CultureInfo.InvariantCulture))
                     .Replace("{files}", Mirror.Embed(files.ToString(CultureInfo.InvariantCulture)))));
             if (Str(turn, "status") == "inProgress")
