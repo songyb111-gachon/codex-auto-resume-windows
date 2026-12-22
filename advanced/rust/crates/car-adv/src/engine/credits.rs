@@ -33,6 +33,9 @@ use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::credits;
 use crate::codex::session::{Channel, SessionError};
 
+mod seen;
+use seen::{Seen2, read_after, spend_seen};
+
 pub const CAPABILITY: &str = "reset_credit";
 /// One spend for each filling of a window, two in a day, seven in a week.
 pub const DAILY: usize = 2;
@@ -666,15 +669,7 @@ impl Inner {
         // narrowing (every world but the product's).
         let mut attempt: Option<String> = None;
         // The reading above can take long. The rule may have been cancelled during it, and the last recovery it was for.
-        let stands = handle.reset_rule(&rule_id).map_err(failed)?;
-        let off = handle.turned_off().map_err(failed)?;
-        if off
-            || !stands.is_some_and(|rule| {
-                crate::state::resets::PENDING
-                    .iter()
-                    .any(|word| is_word(get(&rule, "state"), word))
-            })
-        {
+        if !handle.stands(&rule_id).map_err(failed)? {
             return Ok(None);
         }
         if !awaits_usage(view)? {
@@ -729,13 +724,15 @@ impl Inner {
             self.settle(seen.as_ref(), Outcome::Void, now);
             return Ok(None);
         };
+        let spend = Value::from(spend);
+        let _ = handle.mark_unasked(&spend); // where it cannot be, the spend counts as asked for
         let asked = self.ask(
             rule,
             row,
             handle,
             session,
             guards,
-            &Value::from(spend),
+            &spend,
             &key,
             false,
             seen.as_ref(),
@@ -790,7 +787,12 @@ impl Inner {
             let mut params = Map::new();
             params.insert("idempotencyKey".into(), Value::from(key));
             let guarded = guards(&mut |permitted| {
-                if permitted {
+                // Asked last here: a rule cancelled before this moment spends nothing. Marked as asked just before it is:
+                // a spend no watcher ever asked for is told from one whose answer was not seen.
+                if permitted
+                    && matches!(handle.stands(get(rule, "rule_id")), Ok(true))
+                    && handle.mark_asked(spend).is_ok()
+                {
                     written = true;
                     submitted =
                         Some(channel.submit(credits::CONSUME, Some(Value::Object(params.clone()))));
@@ -810,6 +812,7 @@ impl Inner {
         let (Some(sequence), Some(channel)) = (sequence, opened) else {
             if !retry && !written {
                 handle.drop_credit_spend(spend).map_err(failed)?;
+                let _ = handle.mark_asked(spend);
                 self.settle(seen, Outcome::Void, handle.now());
             }
             return Ok(None);
@@ -908,9 +911,25 @@ impl Inner {
             if now - num(get(&spend, "created_at"))? < UNKNOWN_AFTER * tries {
                 continue;
             }
+            if tries == 1.0
+                && handle.never_asked(get(&spend, "spend_id"))
+                && handle
+                    .drop_credit_spend(get(&spend, "spend_id"))
+                    .map_err(failed)?
+            {
+                let _ = handle.mark_asked(get(&spend, "spend_id"));
+                // The watcher ended between writing the spend down and asking for it: nothing was spent, and the rule, if
+                // it still waits, is looked at like any other.
+                if let Some(narrowing) = &self.narrowing {
+                    let key = car_machine::pytext::py_str(get(&spend, "attempt_id"));
+                    narrowing.proof.settle(&key, Outcome::Void, now);
+                }
+                continue;
+            }
             let rule = handle.reset_rule(get(&spend, "rule_id")).map_err(failed)?;
             if tries == 1.0
                 && self.measured("mr", true)
+                && handle.stands(get(&spend, "rule_id")).map_err(failed)?
                 && let Some(rule) = &rule
             {
                 let retried = handle
@@ -964,57 +983,6 @@ impl Inner {
             return Ok(Some("submission_unknown"));
         }
         Ok(None)
-    }
-}
-
-/// One fresh detailed reading after a `reset` (nothing where it fails or shows no window).
-fn read_after(channel: &mut dyn Channel) -> Option<Value> {
-    channel
-        .call(credits::READ, Some(credits::detailed()))
-        .ok()
-        .and_then(|reply| credits::parse(&reply).ok())
-        .filter(|parsed| !matches!(field(parsed, "windows"), Value::Null))
-}
-
-/// What one reading after a `reset` showed (seat rcnow): an outcome, or everything but the window's move (read again).
-enum Seen2 {
-    Judged(Outcome),
-    Unmoved,
-}
-
-/// Seat nt-b (RC; NARROW-TRY-DESIGN 2.1): whether the reading `after` a `reset` shows what MR's automatic half shows -
-/// the count down by exactly one, the rule's window moved (under 100 % or a new reset time) and ordinary usage allowed:
-/// `Verified`; `Contradicted` where it shows otherwise; `Unknown` where it cannot tell (no reading, no count, no window).
-/// Seat rcnow: the count and ordinary usage right but the window not moved yet is `Unmoved` - the caller reads once more.
-fn spend_seen(seen: &Seen, after: Option<&Value>, family: &Family) -> Seen2 {
-    let Some(after) = after else {
-        return Seen2::Judged(Outcome::Unknown);
-    };
-    let (Value::Int(was), Value::Int(now)) = (&seen.count, field(after, "credits")) else {
-        return Seen2::Judged(Outcome::Unknown);
-    };
-    let (Some(was), Some(now)) = (was.as_i64(), now.as_i64()) else {
-        return Seen2::Judged(Outcome::Unknown);
-    };
-    if was.checked_sub(1) != Some(now) {
-        return Seen2::Judged(Outcome::Contradicted);
-    }
-    match field(after, "ordinary_usage_allowed") {
-        Value::Bool(true) => {}
-        Value::Bool(false) => return Seen2::Judged(Outcome::Contradicted),
-        _ => return Seen2::Judged(Outcome::Unknown),
-    }
-    let Ok(Some(window)) = resetwatch::family_window(field(after, "windows"), family) else {
-        return Seen2::Judged(Outcome::Unknown);
-    };
-    let under = num(field(&window, "used_percent")).is_ok_and(|used| used < 100.0);
-    let reset_at = field(&window, "reset_at");
-    let moved =
-        !matches!(reset_at, Value::Null) && !car_machine::pyval::eq(reset_at, &seen.reset_at);
-    if under || moved {
-        Seen2::Judged(Outcome::Verified)
-    } else {
-        Seen2::Unmoved
     }
 }
 
