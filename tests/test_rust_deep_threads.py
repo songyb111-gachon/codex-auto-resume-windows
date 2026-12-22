@@ -6,7 +6,8 @@ so such a value aborts a thread of the ordinary 2 MB (where Python's own json.lo
 reads files, Codex's lines, a caller's text or a network answer is therefore made by `car_machine::stack` (`spawn_deep`,
 `try_spawn_deep`, `run_deep`, 64 MiB reserved, a page committed only when touched).
 
-This scans the product's sources of both workspaces (not car-harness, examples, tests, or a file's `#[cfg(test)] mod`):
+This scans the product's sources of both workspaces (not car-harness, examples, tests, a file's `#[cfg(test)] mod`, or
+the file such a `mod x;` names - told by that declaration, tests/rustscan.py `test_files`):
 every `std::thread::spawn(` and `std::thread::Builder::new()` left is one of the threads named below, each of which moves
 bytes or waits and never holds a document. A new thread fails here until it is made deep or named with its reason.
 """
@@ -15,7 +16,14 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 import re
+import sys
 import unittest
+
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)        # rustscan lives next to this file
+
+from rustscan import Tree  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACES = (ROOT / "rust" / "crates", ROOT / "advanced" / "rust" / "crates")
@@ -40,31 +48,36 @@ ORDINARY = {
     "advanced/rust/crates/car-adv/src/courier/api.rs": (1, "the connection's deadline: a timer that shuts the socket"),
     "advanced/rust/crates/car-adv/src/engine/anchor.rs": (1, "a timed-out child waited for and its pipes closed"),
     "advanced/rust/crates/car-adv/src/engine/updatecheck.rs": (2, "a child's pipes read as bytes; a late child waited for"),
-    "advanced/rust/crates/car-adv/src/report/github.rs": (1, "`drained`: gh's standard output or error read to its end as "
-                                                          "bytes (portfixa a2 writes the input on the calling thread)"),
+    "advanced/rust/crates/car-adv/src/courier/channels/smtp.rs": (1, "`resolved`: a mail server's name asked of Windows, "
+                                                                 "its addresses back"),
+    "advanced/rust/crates/car-adv/src/report/github.rs": (2, "`drained`: gh's standard output or error read to its end as "
+                                                          "bytes; `fed`: gh's input written as bytes"),
     "advanced/rust/crates/car-adv-bin/src/hook_launcher.rs": (2, "the hook launcher's relays (one start, relay_thread) "
                                                                "and its input's writer: bytes"),
 }
 
 
 def product_part(text: str) -> str:
-    """The file up to its `#[cfg(test)] mod ...` (a test module is the file's last item)."""
+    """The file up to its `#[cfg(test)] mod x {` (a test module is the file's last item); a `mod x;` ends nothing."""
     lines = text.splitlines()
     for index, line in enumerate(lines):
         if line.strip() == "#[cfg(test)]":
             following = next((each.strip() for each in lines[index + 1:] if each.strip()), "")
-            if following.startswith(("mod ", "pub mod ", "pub(crate) mod ")):
+            if following.startswith(("mod ", "pub mod ", "pub(crate) mod ")) and not following.endswith(";"):
                 return "\n".join(lines[:index])
     return text
 
 
 def starts() -> Counter:
-    found = Counter()
+    found, tree = Counter(), Tree(ROOT)
     for workspace in WORKSPACES:
         for crate in sorted(workspace.iterdir()):
             if crate.name in SKIPPED_CRATES or not (crate / "src").is_dir():
                 continue
+            tests = tree.test_files(crate.relative_to(ROOT).as_posix())
             for source in sorted((crate / "src").rglob("*.rs")):
+                if source.relative_to(ROOT).as_posix() in tests:
+                    continue
                 code = "\n".join(line.split("//", 1)[0] for line in product_part(
                     source.read_text(encoding="utf-8")).splitlines())
                 count = len(STARTS.findall(code))
@@ -87,6 +100,7 @@ class DeepThreadsTests(unittest.TestCase):
         self.assertEqual(len(STARTS.findall("let t = std::thread::spawn(move || {});")), 1)
         self.assertEqual(product_part("a\n#[cfg(test)]\nmod tests {\nstd::thread::spawn(\n}"), "a")
         self.assertIn("std::thread", product_part("#[cfg(test)]\nfn x() {}\nstd::thread::spawn(|| {});"))
+        self.assertIn("std::thread", product_part("#[cfg(test)]\nmod tests;\nstd::thread::spawn(|| {});"))
 
 
 if __name__ == "__main__":
