@@ -42,9 +42,10 @@ pub fn awake_seconds() -> Option<f64> {
     Some(value as f64 / 10_000_000.0) // in units of 100 nanoseconds
 }
 
-/// Seconds since this PC started, sleep and hibernation counted.
-pub fn elapsed_seconds() -> f64 {
-    crate::win::interrupt_time() as f64 / 10_000_000.0
+/// Seconds since this PC started: (sleep and hibernation counted, not counted), or None.
+pub fn counts() -> Option<(f64, f64)> {
+    let (elapsed, awake) = crate::win::interrupt_times()?;
+    Some((elapsed as f64 / 10_000_000.0, awake as f64 / 10_000_000.0))
 }
 
 /// True on mains power, false on battery, None when Windows cannot say.
@@ -161,7 +162,7 @@ mod tests {
     /// The time asleep is what one count has more than the other: never less, and the same while the PC stays awake.
     #[test]
     fn the_two_counts_differ_by_the_time_asleep() {
-        let read = || (elapsed_seconds(), awake_seconds().expect("the awake time"));
+        let read = || counts().expect("the two counts");
         let before = read();
         std::thread::sleep(std::time::Duration::from_millis(200));
         let after = read();

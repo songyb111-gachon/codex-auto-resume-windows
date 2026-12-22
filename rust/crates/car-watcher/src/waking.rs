@@ -54,10 +54,7 @@ impl Listener for Windows {
 
 impl PowerPort for ThisPower {
     fn counts(&self) -> Counts {
-        Arc::new(|| {
-            car_platform::power::awake_seconds()
-                .map(|awake| (car_platform::power::elapsed_seconds(), awake))
-        })
+        Arc::new(car_platform::power::counts)
     }
     fn listener(&self, heard: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Listener> {
         Box::new(Windows(car_platform::power::WakeListener::new(move || {

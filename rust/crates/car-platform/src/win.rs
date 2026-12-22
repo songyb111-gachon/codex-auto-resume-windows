@@ -349,18 +349,20 @@ pub fn cancel_timer(timer: HANDLE) -> windows::core::Result<()> {
 
 /// `QueryUnbiasedInterruptTime`, in 100 ns steps (it stands still while the PC sleeps): None where it answered FALSE.
 pub fn unbiased_interrupt_time() -> Option<u64> {
-    let mut value = 0u64;
-    // SAFETY: a u64 of this frame.
-    unsafe { windows::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTime(&mut value) }
-        .as_bool()
-        .then_some(value)
+    interrupt_times().map(|(_, awake)| awake)
 }
 
-/// `QueryInterruptTime`, in 100 ns steps: since this PC started, the time it slept counted. No clock a person or a time
-/// server sets is in it.
-pub fn interrupt_time() -> u64 {
-    // SAFETY: no memory is passed.
-    unsafe { windows::Win32::System::WindowsProgramming::QueryInterruptTime() }
+/// `QueryInterruptTime` and `QueryUnbiasedInterruptTime`, in 100 ns steps since this PC started: the first counts the
+/// time it slept, the second does not. No clock a person or a time server sets is in either.
+pub fn interrupt_times() -> Option<(u64, u64)> {
+    use windows::Win32::System::WindowsProgramming as counts;
+    let mut awake = 0u64;
+    // SAFETY: a u64 of this frame.
+    let (elapsed, told) = unsafe {
+        let told = counts::QueryUnbiasedInterruptTime(&mut awake);
+        (counts::QueryInterruptTime(), told)
+    };
+    told.as_bool().then_some((elapsed, awake))
 }
 
 /// `GetPwrCapabilities`: None where Windows would not say.
