@@ -564,8 +564,8 @@ impl Drop for Held {
 /// while another program or thread holds it, and is refused as a save that cannot be written once that has lasted
 /// [`SAVE_WAIT`]: nothing is changed, and the person is told their setting was not saved. The hold is an open file
 /// beside the settings, `settings.json.lock`, which no one else can open and which Windows deletes as it is closed - so
-/// a program that ends in the middle holds nothing. Where the file cannot be made for another reason (no folder yet, one
-/// that is not writable) the edit goes on, and its save says what is wrong.
+/// a program that ends in the middle holds nothing. One left there read-only is made writable and held. Where the file
+/// cannot be made at all (no folder yet, one that is not writable) no one holds it, and the save says what is wrong.
 pub fn hold(path: &Path) -> Result<Held, SettingsError> {
     let mut held = Held {
         file: None,
@@ -577,26 +577,59 @@ pub fn hold(path: &Path) -> Result<Held, SettingsError> {
     }
     let mut name = path.as_os_str().to_os_string();
     name.push(".lock");
+    let name = Path::new(&name);
     let since = std::time::Instant::now();
     loop {
-        match car_machine::pyfile::sole(Path::new(&name)) {
+        match car_machine::pyfile::sole(name) {
             Ok(file) => {
                 held.file = Some(file);
                 HOLDING.with_borrow_mut(|holding| holding.push(held.path.clone()));
                 return Ok(held);
             }
-            Err(error) => match error.raw_os_error() {
-                Some(car_machine::pyfile::IN_USE) if since.elapsed() >= SAVE_WAIT => {
-                    return Err(SettingsError::refused("cannot save settings"));
+            Err(error) => {
+                let waited = since.elapsed();
+                let most = match error.raw_os_error() {
+                    Some(car_machine::pyfile::IN_USE) => SAVE_WAIT,
+                    // One just let go of, still on its way out, answers so for a moment too.
+                    Some(car_machine::pyfile::DENIED) => SAVE_WAIT / 10,
+                    _ => std::time::Duration::ZERO,
+                };
+                let there = std::fs::symlink_metadata(name);
+                if waited >= most {
+                    return match there {
+                        Err(gone) if gone.kind() == std::io::ErrorKind::NotFound => Ok(held),
+                        _ => Err(SettingsError::refused("cannot save settings")),
+                    };
                 }
-                Some(car_machine::pyfile::IN_USE) => {}
-                // One just let go of, still on its way out, answers so for a moment too.
-                Some(car_machine::pyfile::DENIED) if since.elapsed() < SAVE_WAIT / 10 => {}
-                _ => return Ok(held),
-            },
+                if let Ok(there) = there
+                    && there.is_file()
+                    && there.permissions().readonly()
+                {
+                    let mut access = there.permissions();
+                    #[allow(clippy::permissions_set_readonly_false)]
+                    access.set_readonly(false);
+                    let _ = std::fs::set_permissions(name, access);
+                }
+            }
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
+}
+
+/// Observe only as the settings file at `path` says it now, under `policy`'s keys, given to `write` with the file held:
+/// no save comes between the reading and the writing, so the file and the state end up saying the same. `known`, what was
+/// read before, answers for a file that cannot be read now.
+pub fn observed<T>(
+    os: &dyn Os,
+    path: &Path,
+    policy: &managed::Managed,
+    known: &Map,
+    write: impl FnOnce(bool) -> T,
+) -> T {
+    let _held = hold(path);
+    let now = read(os, path).map(|stored| managed::clamp(&stored, policy));
+    let values = now.as_ref().unwrap_or(known);
+    write(values.get("observe_only").is_some_and(pyval::truthy))
 }
 
 /// `save(path, values)`: persist a complete settings dict atomically; what was written.

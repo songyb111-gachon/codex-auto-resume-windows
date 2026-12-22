@@ -150,8 +150,9 @@ impl Control {
                 other(error)
             }
         };
-        // What is refused or merged below follows from the file as it is, up to the save (PLAT-5).
-        let whole = settings::hold(&path).map_err(refused)?;
+        // What is refused or merged below follows from the file as it is, up to the save (PLAT-5), and Observe only is
+        // in the state as it is in the file before another edit is let in.
+        let _whole = settings::hold(&path).map_err(refused)?;
         if held.active() {
             // Checked as ever first, so a wrong value is refused in the validator's own words; then a setting a
             // key decides keeps what the key says (managed.admit).
@@ -173,7 +174,6 @@ impl Control {
         self.strict_homes(&changes).map_err(refused)?;
         let changes = self.keep_unlisted_kinds(changes).map_err(refused)?;
         let saved = settings::update(&*os, &path, &changes).map_err(refused)?;
-        drop(whole);
         let saved = managed::clamp(&saved, &held);
         let named = matches!(&changes, Value::Object(map) if map.contains_key("observe_only"));
         if named || held.force_observe_only {
@@ -333,7 +333,7 @@ impl Control {
                 other(error)
             }
         };
-        let whole = settings::hold(&path).map_err(refused)?;
+        let _whole = settings::hold(&path).map_err(refused)?;
         // The Codex homes are where to watch, not a preference: Restore defaults keeps them.
         let kept = match settings::kept(&*os, &path) {
             Ok(found) => {
@@ -366,7 +366,6 @@ impl Control {
             values.insert(name, value);
         }
         let saved = settings::save(&*os, &path, &Value::Object(values)).map_err(refused)?;
-        drop(whole);
         let saved = managed::clamp(&saved, &self.managed());
         self.observe_only(&saved)?;
         Ok(saved)
