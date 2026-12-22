@@ -55,6 +55,15 @@
     "A": "additive only"
   },
   "amended": {
+    "tests/test_conversation_message.py": {
+      "class": "W-i",
+      "decision": "words0629",
+      "commits": [
+        "a14526500"
+      ],
+      "sha256": "f3f0505df0dd6faa1044b92c57a231e4c347b061d9e8401b5702e27b5ae8605c",
+      "keeps": "every test and assertion is the tag's, and BUILT, the digest of every message the styles send, is unchanged; the eighteen catalogs' pinned digests of the styles' words are renewed for one of their 21 keys, help.style.custom, the window's description of Custom, which now says that the placeholders are filled in and is never sent"
+    },
     "advanced/tests/test_advanced_page_resets.py": {
       "class": "W-d",
       "decision": "D8",
