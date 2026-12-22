@@ -191,9 +191,7 @@ pub fn save(
                     Value::Str(text) if text.is_empty() => None,
                     other => Some(address::checked_token(other, Shape::Printable)?),
                 };
-                // one thing: no failure on the way leaves this address beside the old one's token
-                let own = [("webhook_token", token.as_deref())];
-                keep::change(secrets, ("webhook_url", &url), &own)?;
+                keep::change_webhook(runtime.state(), secrets, &url, token.as_deref())?;
             }
             "telegram" if matches!(get("pair"), Value::Bool(true)) => {
                 return Ok(Some(begin_pair(runtime, secrets, seams.code, seams.start)));
@@ -296,10 +294,8 @@ pub fn forget(runtime: &dyn Runtime, channel: &Value, secrets: &Secrets<'_>) -> 
     let Some(channel) = channel.filter(|_| runtime.registry().get(PUSH).is_some()) else {
         return refused(Refusal::InvalidRequest);
     };
-    for name in keep::channel_secrets(channel) {
-        if secrets.delete(PUSH, &string(name)).is_err() {
-            return refused(Refusal::SecretUnavailable);
-        }
+    if keep::forget(runtime.state(), secrets, channel).is_err() {
+        return refused(Refusal::SecretUnavailable);
     }
     object([("done", Value::Bool(true)), ("refusal", Value::Null)])
 }
