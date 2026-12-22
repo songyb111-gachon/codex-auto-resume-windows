@@ -8,7 +8,6 @@
 
 use car_platform::spawn::Child;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::process::ChildStdin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
@@ -25,10 +24,12 @@ use crate::transport::Backend;
 use crate::usage::parse_usage;
 
 mod helper;
+mod input;
 mod oversize;
 mod reader;
 mod wire;
 pub use helper::*;
+use input::Input;
 pub use oversize::*;
 pub use reader::*;
 
@@ -178,9 +179,6 @@ pub fn last_result(method: &str, results: Option<&Results>) -> Option<String> {
 }
 
 // ------------------------------------------------------------------------------------------------ the helper
-/// What a protocol session writes to: the helper's input, shared by the caller and the reader.
-type Input = Arc<Mutex<Option<ChildStdin>>>;
-
 /// What a text-mode pipe opened with `errors="replace"` writes of a value's texts: each lone surrogate as `?`.
 fn replaced(value: &Value) -> Value {
     let text = |text: &Str| {
@@ -204,28 +202,6 @@ fn replaced(value: &Value) -> Value {
         ),
         other => other.clone(),
     }
-}
-
-/// `_write(payload)`: `json.dumps(payload, ensure_ascii=False, allow_nan=False)` and a new line, through the
-/// helper's text-mode input (UTF-8, `errors="replace"`): a lone surrogate - an echoed request id can hold one - is
-/// written as `?`, never refused.
-fn write_line(input: &Input, payload: &Value) -> Result<()> {
-    let text = match to_string(payload, &Options::wire()) {
-        Ok(text) => text,
-        Err(car_machine::json::Error::Surrogate) => to_string(&replaced(payload), &Options::wire())
-            .map_err(|_| Error::Python("ValueError"))?,
-        Err(_) => return Err(Error::Python("ValueError")),
-    };
-    let mut held = input
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let stream = held.as_mut().ok_or(Error::Os)?;
-    // A text-mode pipe on Windows writes "\n" as "\r\n".
-    let bytes = text.replace('\n', "\r\n").into_bytes();
-    stream.write_all(&bytes)?;
-    stream.write_all(b"\r\n")?;
-    stream.flush()?;
-    Ok(())
 }
 
 /// Where the reader's lines are written (the reference's `logging.getLogger(__name__).info`, a child of the product's
@@ -264,7 +240,7 @@ pub fn said(line: &str) {
 pub struct Protocol<'a> {
     pub backend: &'a mut Backend,
     process: Option<Child>,
-    input: Input,
+    input: Arc<Input>,
     answers: Option<Receiver<Map>>,
     reader: Option<Reader>,
     /// `process.stdout.close()`, as the reader sees it.
@@ -281,7 +257,7 @@ impl<'a> Protocol<'a> {
         let mut session = Protocol {
             backend,
             process: None,
-            input: Arc::new(Mutex::new(None)),
+            input: Arc::default(),
             answers: None,
             reader: None,
             closed: Arc::new(AtomicBool::new(false)),
@@ -318,7 +294,9 @@ impl<'a> Protocol<'a> {
             .start_listed_guarded(&spawn, cfg!(test))
             .map_err(|_| Error::Os)?;
         let stdout = child.stdout.take();
-        *self.input.lock().unwrap_or_else(|p| p.into_inner()) = child.stdin.take();
+        if let Some(stdin) = child.stdin.take() {
+            self.input.serve(stdin);
+        }
         self.process = Some(child);
         let (send, receive) = sync_channel(RESPONSES);
         self.answers = Some(receive);
@@ -347,6 +325,10 @@ impl<'a> Protocol<'a> {
         let response = self.call("initialize", Some(params))?;
         let reply = wire::InitializeReply::decode(&response)?;
         let home = reply.home()?;
+        // A server that does not say its home names no home, whatever folder this process was started in.
+        if home.is_empty() || home == "." {
+            return Err(Error::Adapter("protocol_home_mismatch"));
+        }
         let resolved = self
             .backend
             .system
@@ -360,9 +342,9 @@ impl<'a> Protocol<'a> {
         if !reply.windows() {
             return Err(Error::Adapter("protocol_platform_mismatch"));
         }
-        write_line(
-            &self.input,
+        self.input.write_line(
             &object(vec![("method", Value::lit("initialized"))]),
+            Some(Instant::now() + Duration::from_secs_f64(CALL_SECONDS)),
         )?;
         note(self.backend, "initialize", "ok");
         Ok(())
@@ -426,10 +408,12 @@ impl<'a> Protocol<'a> {
             request.insert(Str::lit("params"), params);
         }
         let unavailable = Error::Adapter("protocol_unavailable");
-        if write_line(&self.input, &Value::Object(request)).is_err() {
+        let deadline = Instant::now() + Duration::from_secs_f64(CALL_SECONDS);
+        self.input.asks(self.sequence);
+        let request = Value::Object(request);
+        if self.input.write_line(&request, Some(deadline)).is_err() {
             return Err(unavailable);
         }
-        let deadline = Instant::now() + Duration::from_secs_f64(CALL_SECONDS);
         let Some(answers) = &self.answers else {
             return Err(unavailable);
         };
@@ -465,6 +449,7 @@ impl<'a> Protocol<'a> {
     /// `__exit__`: close the helper's input, give it EXIT_SECONDS to end, end it, give the reader JOIN_SECONDS, then
     /// close its stdout: the close waits for the read in progress (a process the helper started can hold the pipe
     /// open after the helper ended), the next read fails, and the reader thread is joined - none is left running.
+    /// v0.6.29: a line the helper does not read holds none of these steps up (`input.rs`).
     pub fn close(&mut self) {
         shut(
             &mut self.process,
@@ -487,16 +472,12 @@ fn shut(
     let Some(mut process) = process.take() else {
         return;
     };
-    drop(
-        input
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take(),
-    );
+    input.close();
     if !wait(&mut process, EXIT_SECONDS) {
         let _ = process.kill(); // only our own finite helper
         wait(&mut process, EXIT_SECONDS);
     }
+    input.finish(JOIN_SECONDS);
     if let Some(reader) = reader.take() {
         let _ = reader
             .done
@@ -534,7 +515,7 @@ mod tests {
             }
         }
         let (send, receive) = sync_channel(RESPONSES);
-        let reader = spawn_reader(Panicking, Arc::new(Mutex::new(None)), send);
+        let reader = spawn_reader(Panicking, Arc::default(), send);
         assert!(matches!(
             receive.recv_timeout(Duration::from_secs(10)),
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
@@ -564,10 +545,12 @@ mod tests {
             .expect("a helper that reads and never answers");
         let (ended, answers) = sync_channel::<Map>(1);
         drop(ended);
+        let input = Arc::<Input>::default();
+        input.serve(helper.stdin.take().expect("its input"));
         let mut session = Protocol {
             backend: &mut backend,
             process: None,
-            input: Arc::new(Mutex::new(helper.stdin.take())),
+            input,
             answers: Some(answers),
             reader: None,
             closed: Arc::new(AtomicBool::new(false)),
@@ -629,7 +612,7 @@ mod tests {
         let (send, _receive) = sync_channel(RESPONSES);
         let reader = spawn_reader(
             std::io::Cursor::new(stream.into_bytes()),
-            Arc::new(Mutex::new(None)),
+            Arc::default(),
             send,
         );
         // A guard against a hang, no more: a debug build reads these megabytes in 7 to 10 s on a loaded PC.
