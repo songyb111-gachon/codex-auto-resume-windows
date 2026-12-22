@@ -344,15 +344,7 @@ impl Handle<'_> {
     /// read, and an errand can run for minutes after it: asked right before an errand acts. What it did is still
     /// written down as before, by `is_on`.
     pub fn turned_off(&self) -> Result<bool> {
-        let arming = self.state.arming()?;
-        Ok(py::text(self.capability)
-            .and_then(|capability| arming.get(capability))
-            .is_some_and(|row| match row {
-                Value::Object(row) => {
-                    !py::is_word(sql::get(row, "state"), &[ArmingState::Armed.as_str()])
-                }
-                _ => true,
-            }))
+        self.state.turned_off_now(self.capability)
     }
 
     /// `writing(call)`: refused unless on.

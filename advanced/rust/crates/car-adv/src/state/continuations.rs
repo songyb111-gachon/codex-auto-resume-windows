@@ -43,7 +43,7 @@ fn ends(movement: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// `_capability(value)`: one of the continuation capabilities, or `StateError("invalid capability")`.
-fn capability_of(value: &Value) -> Result<Value> {
+pub(super) fn capability_of(value: &Value) -> Result<Value> {
     if !py::is_word(value, CONTINUATION_CAPABILITIES) {
         return Err(Error::state("invalid capability"));
     }
@@ -364,32 +364,6 @@ impl AdvancedState {
                 connection,
                 "UPDATE continuations SET words=NULL WHERE answer_id=? AND capability=? AND finished_at IS NULL",
                 &[answer_id.clone(), capability_of(capability)?],
-            )? == 1),
-        })
-    }
-
-    /// The app is about to be asked for this continuation's turn: `launching_at` is now, its words kept, so a watcher
-    /// started before the answer is known does not ask again at once (bug hunt ADVE-6). v0.6.26 reads the same mark as
-    /// a start in doubt and never sends it again.
-    pub fn launch_continuation(&self, answer_id: &Value, capability: &Value) -> Result<bool> {
-        let now = self.now(&Value::Null)?;
-        self.launching(answer_id, capability, float(now))
-    }
-
-    /// The app said it did not start that turn: the mark is taken back.
-    pub fn unlaunch_continuation(&self, answer_id: &Value, capability: &Value) -> Result<bool> {
-        self.launching(answer_id, capability, Value::Null)
-    }
-
-    fn launching(&self, answer_id: &Value, capability: &Value, at: Value) -> Result<bool> {
-        py::key(answer_id, "answer id")?;
-        self.transaction(false, |connection| match connection {
-            None => Ok(false),
-            Some(connection) => Ok(sql::exec(
-                connection,
-                "UPDATE continuations SET launching_at=? WHERE answer_id=? AND capability=? AND words IS NOT NULL \
-                 AND finished_at IS NULL",
-                &[at, answer_id.clone(), capability_of(capability)?],
             )? == 1),
         })
     }

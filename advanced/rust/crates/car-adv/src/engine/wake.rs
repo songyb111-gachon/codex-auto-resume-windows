@@ -221,9 +221,13 @@ impl WakeForReset {
         let rules =
             bound.read(|scoped| scoped.state.reset_rules(&Value::Null, &Value::Bool(true)))?;
         // Only what still acts is a reason to wake: a rule stays while its capability only watches, and a window stays
-        // marked as held after Stop near a limit is turned off (bug hunt ADVE-4).
-        let acting =
-            |capability: &Value| bound.with(|scoped| scoped.armed(capability)) == Some(true);
+        // marked as held after Stop near a limit is turned off (bug hunt ADVE-4) - since the tick, too.
+        let acting = |capability: &Value| {
+            bound.with(|scoped| {
+                scoped.armed(capability)
+                    && matches!(scoped.state.turned_off_now(capability), Ok(false))
+            }) == Some(true)
+        };
         for rule in rules {
             if acting(sql::get(&rule, "capability")) {
                 found.push(positive(sql::get(&rule, "due_at")));
@@ -270,7 +274,9 @@ impl WakeForReset {
         // `try: ... except Exception: return None` - a panic too (D15).
         let first = catch(|| {
             bound.with(|scoped| -> Result<Option<Value>, Raised> {
-                if !scoped.armed(&anchor) {
+                if !scoped.armed(&anchor)
+                    || !matches!(scoped.state.turned_off_now(&anchor), Ok(false))
+                {
                     return Ok(None);
                 }
                 let read = |key: OptionKey| {

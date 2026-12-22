@@ -1,0 +1,87 @@
+//! What the capabilities' own code keeps across a restart of the watcher, beside their choices in `options` (v0.6.29),
+//! and what an errand asks again of the stored state.
+//!
+//! A mark's name is no choice and no stamp of any version, so every version since v0.6.26 passes over it and no surface
+//! shows it. The table refuses a value under 1: a mark that is over is taken away.
+
+use car_machine::json::Value;
+
+use super::continuations::capability_of;
+use super::errors::Result;
+use super::py;
+use super::session::AdvancedState;
+use super::sql::{self, int, string};
+use crate::vocabulary::ArmingState;
+
+impl AdvancedState {
+    /// Whether the stored state of `capability` says it is not on, read afresh; false where nothing is stored.
+    pub fn turned_off_now(&self, capability: &Value) -> Result<bool> {
+        let arming = self.arming()?;
+        Ok(py::text(capability)
+            .and_then(|capability| arming.get(capability))
+            .is_some_and(|row| match row {
+                Value::Object(row) => {
+                    !py::is_word(sql::get(row, "state"), &[ArmingState::Armed.as_str()])
+                }
+                _ => true,
+            }))
+    }
+
+    /// The mark `name` of `capability`, or None.
+    pub fn mark(&self, capability: &str, name: &str) -> Result<Option<i64>> {
+        self.read(|connection| match connection {
+            None => Ok(None),
+            Some(connection) => Ok(sql::one(
+                connection,
+                "SELECT value FROM options WHERE capability=? AND choice=?",
+                &[string(capability), string(name)],
+            )?
+            .and_then(|row| py::small(sql::get(&row, "value")))),
+        })
+    }
+
+    /// The mark `name` of `capability` is `value` from now on; None (or a value under 1): there is none.
+    pub fn set_mark(&self, capability: &str, name: &str, value: Option<i64>) -> Result<()> {
+        self.writing(|connection| {
+            let which = [string(capability), string(name)];
+            match value.filter(|value| *value >= 1) {
+                Some(value) => sql::exec(
+                    connection,
+                    "INSERT OR REPLACE INTO options (capability, choice, value) VALUES (?,?,?)",
+                    &[which[0].clone(), which[1].clone(), int(value)],
+                )?,
+                None => sql::exec(
+                    connection,
+                    "DELETE FROM options WHERE capability=? AND choice=?",
+                    &which,
+                )?,
+            };
+            Ok(())
+        })
+    }
+
+    /// The app is about to be asked for this continuation's turn: `launching_at` is `at`, its words kept, so a watcher
+    /// started before the answer is known does not ask again at once (bug hunt ADVE-6); None: the app said it did not
+    /// start that turn. v0.6.26 reads the same mark as a start in doubt and never sends it again.
+    pub fn launch_continuation(
+        &self,
+        answer_id: &Value,
+        capability: &Value,
+        at: Option<f64>,
+    ) -> Result<bool> {
+        py::key(answer_id, "answer id")?;
+        self.transaction(false, |connection| match connection {
+            None => Ok(false),
+            Some(connection) => Ok(sql::exec(
+                connection,
+                "UPDATE continuations SET launching_at=? WHERE answer_id=? AND capability=? AND words IS NOT NULL \
+                 AND finished_at IS NULL",
+                &[
+                    at.map_or(Value::Null, Value::Float),
+                    answer_id.clone(),
+                    capability_of(capability)?,
+                ],
+            )? == 1),
+        })
+    }
+}

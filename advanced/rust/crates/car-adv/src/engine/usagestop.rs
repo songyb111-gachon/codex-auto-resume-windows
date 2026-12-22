@@ -21,11 +21,18 @@ use super::continued::{answer_key, words_pass};
 use super::resetwatch::{self, Family, Resets, Row, num};
 use super::stopkept::{eq, find, forget, pop, put};
 use super::usage::{
-    AFTER_RESET_KEY, Bound, NOTICE_FOR, ON, PauseCore, Source, TurnSeen, WRAP_UP, World, cell,
-    codex_home, enabled_latest, is_time, is_word, meter_rows, reset_since, source_of, windows,
+    AFTER_RESET_KEY, Bound, ON, PauseCore, Source, TurnSeen, WRAP_UP, World, cell, codex_home,
+    enabled_latest, is_time, is_word, meter_rows, reset_since, source_of, windows,
 };
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
-use crate::codex::ipc::{Gate, GateRaised};
+use crate::codex::ipc::Gate;
+
+mod notices;
+mod owed;
+mod start;
+pub use notices::Notice;
+pub use owed::OWED_FOR;
+use start::{Given, Launch, guarded};
 
 /// (thread, its running turn) of each conversation to stop.
 pub type Targets = Vec<(String, TurnSeen)>;
@@ -36,8 +43,6 @@ pub const NOTICES_KEPT: usize = 16;
 /// A start after the reset that failed is asked again after this long, doubled at each failure up to BACKOFF_MOST.
 pub const BACKOFF_SECONDS: f64 = 300.0;
 pub const BACKOFF_MOST: f64 = 3600.0;
-/// How long a stop whose running turns cannot be told is tried again, each tick, before a notice says so.
-pub const OWED_FOR: f64 = 300.0;
 pub const RESET_MESSAGE: &str = "reset_message";
 pub const MESSAGE_INSTEAD: &str = "message_instead";
 pub const CARRY: &str = "carry";
@@ -93,68 +98,8 @@ impl Ipc for SystemIpc {
     }
 }
 
-/// A gate whose answer the guard already gave (the request runs inside the guard's body).
-struct Given(bool);
-
-impl Gate for Given {
-    fn enter(&mut self) -> Result<Value, GateRaised> {
-        Ok(Value::Bool(self.0))
-    }
-    fn exit(&mut self) -> Result<(), GateRaised> {
-        Ok(())
-    }
-}
-
-/// `launch()`: core's guard, then the launch written inside it, before the one request: a carried message's
-/// (`resets.carry_message`) or the continuation's own (`launch_continuation`).
-struct Launch<'a> {
-    permitted: bool,
-    write: &'a dyn Fn() -> bool,
-    launched: bool,
-}
-
-impl Gate for Launch<'_> {
-    fn enter(&mut self) -> Result<Value, GateRaised> {
-        let mut permitted = self.permitted;
-        if permitted {
-            permitted = (self.write)();
-            if permitted {
-                self.launched = true;
-            }
-        }
-        Ok(Value::Bool(permitted))
-    }
-    fn exit(&mut self) -> Result<(), GateRaised> {
-        Ok(())
-    }
-}
-
-/// `body(gate)` run inside core's guard, the guard's answer its gate; a guard that raised raises.
-fn guarded<R>(guards: &mut Guards<'_>, body: impl FnOnce(bool) -> R) -> Result<Option<R>, Raised> {
-    let mut body = Some(body);
-    let mut out = None;
-    guards(&mut |permitted| {
-        if let Some(body) = body.take() {
-            out = Some(body(permitted));
-        }
-        Value::Null
-    })
-    .map_err(|_| Raised::new("Exception"))?;
-    Ok(out)
-}
-
 fn record_key(row: &Row) -> Value {
     cell(row, "record_id").clone()
-}
-
-/// A notice for the icon (`_notices`): its key, kind, window and reset, and when.
-#[derive(Clone, Debug)]
-pub struct Notice {
-    pub key: String,
-    pub kind: String,
-    pub window_minutes: Value,
-    pub at: f64,
-    pub reset_at: Value,
 }
 
 /// What the stop keeps in this process.
@@ -166,15 +111,7 @@ pub struct StopInner {
     pub stopped: Vec<(Value, Value, Value)>,
     pub unsure: Vec<(Value, bool)>,
     pub missing: Vec<(Value, f64)>,
-    /// The stop of a window newly held whose running turns could not all be told yet.
-    owed: Option<Owed>,
-}
-
-/// A stop still owed: its window, since when, and the conversations asked already.
-struct Owed {
-    window: Row,
-    since: f64,
-    asked: Vec<String>,
+    owed: owed::Kept,
 }
 
 /// `UsageStop(paths)`: usage_pause's code - the pause's holding, the forced stop and its continuation after the reset.
@@ -276,7 +213,7 @@ impl UsageStop {
                 stopped: Vec::new(),
                 unsure: Vec::new(),
                 missing: Vec::new(),
-                owed: None,
+                owed: owed::Kept::default(),
             })),
         }
     }
@@ -383,40 +320,6 @@ impl StopInner {
         fresh
     }
 
-    /// The turns to stop now: those running as a window becomes held, and - where they could not all be told then - the
-    /// rest at a later tick while it is held, until OWED_FOR has passed and the person is told (bug hunt ADVE-8).
-    fn due(&mut self, view: &dyn View, newly: &[Row]) -> (Targets, Option<Row>) {
-        let now = self
-            .bound()
-            .map_or_else(crate::state::session::wall_clock, Bound::now);
-        if let Some(window) = newly.first() {
-            self.owed = Some(Owed {
-                window: window.clone(),
-                since: now,
-                asked: Vec::new(),
-            });
-        } else if self.owed.is_none() || matches!(self.core.holding(), Ok(false)) {
-            self.owed = None;
-            return (Vec::new(), None);
-        }
-        let Some(mut owed) = self.owed.take() else {
-            return (Vec::new(), None);
-        };
-        let window = Some(owed.window.clone());
-        let (mut found, all) = self.running(view).unwrap_or_default();
-        found.retain(|(thread, _)| !owed.asked.contains(thread));
-        if !all {
-            if (0.0..OWED_FOR).contains(&(now - owed.since)) {
-                owed.asked
-                    .extend(found.iter().map(|(thread, _)| thread.clone()));
-                self.owed = Some(owed);
-            } else {
-                self.not_stopped(&owed.window);
-            }
-        }
-        (found, window)
-    }
-
     /// `_running(view)`: (thread, turn) of each conversation switched on, of the kind core recovers, whose latest turn
     /// runs - and whether every one of them could be told.
     pub fn running(&self, view: &dyn View) -> Result<(Targets, bool), Raised> {
@@ -492,11 +395,6 @@ impl StopInner {
         self.bound().map_or(Ok(false), |bound| {
             bound.call(|scoped| scoped.handle().turned_off())
         })
-    }
-
-    fn not_stopped(&mut self, window: &Row) {
-        self.count("not_stopped");
-        self.notice("not_stopped", window);
     }
 
     /// `_continue_on()`: whether Continue after the reset (the wrap-up's choice) is on; off where it cannot be read.
@@ -632,9 +530,10 @@ impl StopInner {
         Ok(())
     }
 
-    fn backoff_after(&mut self, key: &Value, failures: i64, now: f64) {
+    fn backoff_after(&mut self, key: &Value, failures: i64, now: f64) -> f64 {
         let wait = (BACKOFF_SECONDS * 2f64.powi(failures.clamp(0, 62) as i32)).min(BACKOFF_MOST);
         put(&mut self.backoff, key, (failures + 1, now + wait));
+        now + wait
     }
 
     /// `after_reset(view, guard)`: each conversation it stopped whose window has reset, continued once by a turn the
@@ -750,8 +649,8 @@ impl StopInner {
             let (failures, again) = match find(&self.backoff, &record).copied() {
                 Some(kept) => kept,
                 None if is_time(&doubted) => {
-                    // Written by a watcher that has ended. A mark ahead of the clock counts from now.
-                    let kept = (1, num(&doubted)?.min(now) + BACKOFF_SECONDS);
+                    // Written by a watcher that has ended: from then, or as far ahead as a wait may be.
+                    let kept = (1, num(&doubted)?.min(now + BACKOFF_MOST) + BACKOFF_SECONDS);
                     put(&mut self.backoff, &record, kept);
                     kept
                 }
@@ -794,18 +693,17 @@ impl StopInner {
                 car_machine::pytext::py_str(words)
             ));
             let ipc = self.world().ipc.clone();
-            let mark = |launch: bool| {
+            let mark = |at: Option<f64>| {
                 bound.call(|scoped| {
                     scoped.handle().continuations_writing()?;
-                    let id = cell(&row, "answer_id");
-                    if launch {
-                        scoped.state.launch_continuation(id, &scoped.capability)
-                    } else {
-                        scoped.state.unlaunch_continuation(id, &scoped.capability)
-                    }
+                    scoped.state.launch_continuation(
+                        cell(&row, "answer_id"),
+                        &scoped.capability,
+                        at,
+                    )
                 })
             };
-            let write = || matches!(mark(true), Ok(true));
+            let write = || matches!(mark(Some(now)), Ok(true));
             let word = match guarded(guards, |permitted| {
                 let mut gate = Launch {
                     permitted,
@@ -822,10 +720,11 @@ impl StopInner {
                 continue;
             }
             if REFUSED_STARTS.contains(&word.as_str()) {
-                let _ = mark(false);
+                let _ = mark(None);
             }
             if word == UNCONFIRMED {
-                self.backoff_after(&record, failures, now);
+                let again = self.backoff_after(&record, failures, now);
+                let _ = mark(Some(again - BACKOFF_SECONDS)); // the same wait for a watcher started anew
                 continue;
             }
             if word == STARTED {
@@ -1053,52 +952,6 @@ impl StopInner {
         } else {
             Some((CONTINUE, None))
         })
-    }
-
-    /// `_notice(kind, window)`: a notice for the icon, once by its key - whether it is new.
-    pub fn notice(&mut self, kind: &str, window: &Row) -> bool {
-        let now = self
-            .bound()
-            .map_or_else(crate::state::session::wall_clock, Bound::now);
-        let minutes = cell(window, "minutes").clone();
-        let reset = cell(window, "reset_at").clone();
-        let tail = if car_machine::pyval::truthy(&reset) {
-            car_machine::pytext::py_str(&reset)
-        } else {
-            format!("{}", (now / NOTICE_FOR).floor() as i64)
-        };
-        let key = format!("{kind}:{}:{tail}", car_machine::pytext::py_str(&minutes));
-        if self.notices.iter().any(|notice| notice.key == key) {
-            return false;
-        }
-        self.notices.push(Notice {
-            key,
-            kind: kind.to_owned(),
-            window_minutes: minutes,
-            at: now,
-            reset_at: reset,
-        });
-        if self.notices.len() > NOTICES_KEPT {
-            let extra = self.notices.len() - NOTICES_KEPT;
-            self.notices.drain(..extra);
-        }
-        true
-    }
-
-    /// `notices(now)`: what the stop has to say to the icon now - the notices of the last NOTICE_FOR seconds.
-    pub fn notices(&self, now: f64) -> Vec<Value> {
-        self.notices
-            .iter()
-            .filter(|notice| (0.0..NOTICE_FOR).contains(&(now - notice.at)))
-            .map(|notice| {
-                let mut map = Map::new();
-                map.insert("key".into(), Value::from(notice.key.as_str()));
-                map.insert("kind".into(), Value::from(notice.kind.as_str()));
-                map.insert("window_minutes".into(), notice.window_minutes.clone());
-                map.insert("reset_at".into(), notice.reset_at.clone());
-                Value::Object(map)
-            })
-            .collect()
     }
 
     /// P8: the windows marked; an errand where turns are to be stopped or a continuation after a reset waits.
