@@ -83,6 +83,10 @@ ONLY = tuple(each for each in os.environ.get("CODEX_AR_COVCASES_ONLY", "").split
 # so the Rust side's driver (the checkout's src) holds it as the product does, and any difference it makes in a trace
 # is held to intended.json like every other.
 DECIDED = {
+    # Names, paths and addresses in the diagnostics file: no case of this family reads it (its own differences are held by
+    # the diagnostics families and intended.json).
+    "src/codex_auto_resume/diagnostics.py":
+        "redaction (maintainer, 2026-12-22, v0.6.29): the export removes whole paths, user names and addresses",
     "src/codex_auto_resume/store/claims.py": "issue #73 (maintainer, 2026-12-05): the claim's price read with its parent",
     "src/codex_auto_resume/store/validate.py": "issue #73 (maintainer, 2026-12-05): a usage limit after progress spends no "
                                                "link of its chain (progress_link)",
