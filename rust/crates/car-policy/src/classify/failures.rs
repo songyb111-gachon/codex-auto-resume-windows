@@ -222,6 +222,12 @@ fn classify_parts(
             .and_then(FailureCategory::parse)
         {
             return category;
+            // A refused sign-in is never retried (standard A14), whatever connection word carries it.
+            if TRANSIENT.contains(&category.as_str())
+                && let Some(refused @ FailureCategory::TerminalAuth) = status.map(status_category)
+            {
+                return refused;
+            }
         }
         return status.map_or(FailureCategory::Unknown, status_category);
     }

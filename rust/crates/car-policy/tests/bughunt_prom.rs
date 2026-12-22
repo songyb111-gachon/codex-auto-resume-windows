@@ -2,7 +2,6 @@ use car_machine::json::{Map, Str, Value};
 use car_policy::classify::{failures, ladder};
 
 #[test]
-#[ignore = "bug hunt: PROM-1"]
 fn an_http_auth_refusal_is_never_a_retryable_connection_failure() {
     // GUIDE 868-872 and STANDARDS A14. Codex can carry the HTTP status inside its variant.
     let mut retryable = Vec::new();
