@@ -407,7 +407,7 @@ impl Store {
                     .collect()
             })
             .unwrap_or_default();
-        match std::fs::remove_file(&entry) {
+        match car_machine::pyfile::unlink(&entry) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => return None,
             _ => {}
         }
@@ -461,7 +461,7 @@ impl Store {
     /// `early_check_taken()`.
     pub fn early_check_taken(&self) {
         if let Ok(folder) = self.usage_checks() {
-            let _ = std::fs::remove_file(folder.join(EARLY_CHECK));
+            let _ = car_machine::pyfile::unlink(folder.join(EARLY_CHECK));
         }
     }
 

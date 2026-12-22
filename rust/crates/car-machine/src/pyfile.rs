@@ -109,6 +109,15 @@ fn held(path: &Path) -> bool {
     }
 }
 
+/// `os.unlink(path)`: DeleteFileW, which refuses a read-only file (std's `remove_file` removes it all the same).
+pub fn unlink(path: impl AsRef<Path>) -> std::io::Result<()> {
+    let path = path.as_ref();
+    if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.permissions().readonly()) {
+        return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+    }
+    std::fs::remove_file(path)
+}
+
 /// `os.replace(from, to)` with std alone: a target another handle holds open is refused with PermissionError 5, as
 /// MoveFileExW(MOVEFILE_REPLACE_EXISTING) refuses it; otherwise std's rename, which then has no held target to retry
 /// over. The product's binaries hand car-platform's `files::replace` in instead.

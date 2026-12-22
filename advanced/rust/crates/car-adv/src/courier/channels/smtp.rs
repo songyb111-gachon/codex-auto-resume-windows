@@ -168,8 +168,10 @@ impl Session {
         };
         for each in text.split('\n').skip(1) {
             // OLDSTYLE_AUTH: `auth=(.*)`, any case.
-            if each.len() >= 5 && each[..5].eq_ignore_ascii_case("auth=") {
-                put("auth".into(), each[5..].to_owned(), true);
+            if let Some((head, value)) = each.split_at_checked(5)
+                && head.eq_ignore_ascii_case("auth=")
+            {
+                put("auth".into(), value.to_owned(), true);
                 continue;
             }
             // `(?P<feature>[A-Za-z0-9][A-Za-z0-9\-]*) ?`
@@ -885,5 +887,24 @@ mod tests {
         let (said, asked) = named_on("quit");
         assert_eq!(said.ok(), Some("2xx"));
         assert!(asked >= 1, "{asked}");
+    }
+
+    /// A feature line with a letter beyond ASCII inside its first five bytes is passed over as `smtplib` passes over it
+    /// (bug hunt CTL-04: it was a panic), and what follows is read.
+    #[test]
+    fn a_greeting_beyond_ascii_is_read_to_its_end() {
+        let mut data = b"ehlo example.test\r\n".to_vec(); // the command, written over this
+        data.extend_from_slice(b"250-mail.example.test\r\n250-X-A \xe9\r\n250-\xe9\xe9\xe9\r\n");
+        data.extend_from_slice(b"250-AUTH=LOGIN\r\n250-auth PLAIN\r\n250 SIZE 1000\r\n");
+        let mut session = Session {
+            stream: BufReader::new(Box::new(std::io::Cursor::new(data))),
+            local_hostname: "example.test".into(),
+            esmtp: None,
+            helo_done: false,
+            challenges: 0,
+        };
+        assert_eq!(session.ehlo(), Ok(250));
+        assert_eq!(session.has("size"), Some("1000"));
+        assert_eq!(session.has("auth"), Some(" LOGIN PLAIN"));
     }
 }
