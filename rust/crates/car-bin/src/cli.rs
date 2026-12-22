@@ -1555,26 +1555,10 @@ fn edition_changed(
     previous: &str,
     io: &mut Io,
 ) -> Result<(), CliError> {
-    let plug = machine.plugs.get(&app.paths);
-    let held = plug.held();
-    if let Some(reason) = held.damaged() {
-        return Err(CliError(format!(
-            "the advanced package could not be loaded ({}); the edition change was not completed",
-            reason.as_str()
-        )));
-    }
-    let edition = held.edition().as_str();
-    if edition == previous {
+    let (edition, changed) = crate::edition::tell(machine, &app.paths, previous)?;
+    if !changed {
         io.say(&format!("edition               : {edition} (unchanged)"));
         return Ok(());
-    }
-    let told = car_policy::plug::Edition::parse(previous).map(|from| {
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| held.edition_changed(from)))
-    });
-    if !matches!(told, Some(Ok(Ok(())))) {
-        return Err(CliError(format!(
-            "the {edition} edition could not be set up after the change"
-        )));
     }
     app.info(io, &format!("edition changed from {previous} to {edition}"));
     io.say(&format!(

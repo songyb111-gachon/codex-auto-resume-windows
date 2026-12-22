@@ -71,5 +71,65 @@ class SomebodysFolder(Installs):
                 theirs.parent.rmdir()
 
 
+class AdvancedEntered(Installs):
+    """REV-INST-2 and REV-INST-4: what an earlier advanced installation left armed is off before a file of the advanced
+    edition is in place, so nothing that starts it - the next sign-in, an uninstall and a reinstall - finds it on."""
+
+    def setUp(self):
+        super().setUp()
+        self.standard, self.advanced = self.stage("standard"), self.stage("advanced")
+        self.armed = self.scratch.home / "config" / "advanced" / "armed"
+
+    def arm(self):
+        self.armed.parent.mkdir(parents=True, exist_ok=True)
+        self.armed.write_text("on", encoding="ascii")
+
+    def test_a_restart_between_the_copy_and_setup_finds_every_feature_off(self):
+        self.ok(self.standard)
+        self.arm()
+        self.cut_after(self.advanced, COPIED, "-AllowEditionChange")
+        self.assertTrue(self.scratch.registered()["run"], "the sign-in value starts what is in app\\bin now")
+        self.assertFalse(self.armed.exists(), "the advanced watcher would run what was left armed")
+
+    def test_an_uninstall_after_that_restart_does_not_bring_them_back(self):
+        self.ok(self.standard)
+        self.arm()
+        self.cut_after(self.advanced, COPIED, "-AllowEditionChange")
+        self.ok(self.advanced, "-Uninstall")
+        self.assertEqual((self.scratch.home / "config/edition-left.txt").read_text(encoding="ascii").strip(), "advanced")
+        self.ok(self.advanced)
+        self.assertFalse(self.armed.exists())
+
+    def test_over_kept_data_of_the_standard_edition_too(self):
+        self.ok(self.standard)
+        self.arm()
+        self.ok(self.standard, "-Uninstall")
+        self.cut_after(self.advanced, COPIED)
+        self.assertFalse(self.armed.exists())
+
+    def test_where_they_cannot_be_turned_off_nothing_is_installed(self):
+        self.ok(self.standard)
+        self.arm()
+        before = self.scratch.snapshot()
+        done = self.scratch.install(self.advanced, "-Silent", "-AllowEditionChange", CAR_DOUBLE_FAIL="core:enter-edition")
+        self.assertEqual(done.returncode, 1, self.said(done))
+        self.assertIn("nothing was installed", done.stdout)
+        proofs.InstallerProofs.assert_rust_installed(self, "standard", self.standard)
+        self.assertEqual(self.scratch.snapshot(), before)
+        self.assertEqual(self.scratch.running_as(), "rust", "the watcher that was stopped runs again")
+        self.ok(self.advanced, "-AllowEditionChange")
+        self.assertFalse(self.armed.exists())
+
+    def test_the_same_edition_keeps_its_choices(self):
+        self.ok(self.advanced)
+        self.arm()
+        self.ok(self.advanced)
+        self.assertTrue(self.armed.exists(), "a repair")
+        self.ok(self.advanced, "-Uninstall")
+        self.ok(self.advanced)
+        self.assertTrue(self.armed.exists(), "the same edition coming back (K2)")
+        self.assertEqual(self.words("enter-edition"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

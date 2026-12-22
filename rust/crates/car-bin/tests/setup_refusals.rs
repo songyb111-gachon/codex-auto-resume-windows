@@ -6,9 +6,10 @@
 mod twin_machine;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use car_bin::cli::{Io, Machine};
+use car_policy::plug::{Edition, Guarded, HookFailed, Plug};
 use twin_machine::{Knobs, Recording, fresh, guards, machine, registry};
 
 fn held() -> std::sync::MutexGuard<'static, ()> {
@@ -118,4 +119,79 @@ fn a_switch_that_was_refused_is_not_said_to_be_made() {
     let (code, out, err) = asked(&here, &["disable"]);
     assert_eq!(code, 0, "{out}{err}");
     assert!(out.contains("Auto resume is off"), "{out}");
+}
+
+static TOLD: Mutex<Vec<Edition>> = Mutex::new(Vec::new());
+
+struct Entered {
+    fails: bool,
+}
+
+impl Plug for Entered {
+    fn edition(&self) -> Edition {
+        Edition::Advanced
+    }
+    fn badge(&self) -> &'static str {
+        "Advanced"
+    }
+    fn edition_changed(&self, previous: Edition) -> Result<(), HookFailed> {
+        if self.fails {
+            return Err(HookFailed);
+        }
+        TOLD.lock().unwrap().push(previous);
+        Ok(())
+    }
+}
+
+fn entered(_paths: &car_config::Paths) -> Guarded {
+    Guarded::new(Box::new(Entered { fails: false }))
+}
+
+fn failing(_paths: &car_config::Paths) -> Guarded {
+    Guarded::new(Box::new(Entered { fails: true }))
+}
+
+#[test]
+fn an_edition_that_could_not_be_entered_registers_and_starts_nothing() {
+    let _one = held();
+    let place = guards("refusals");
+    let registry = registry();
+    let _ = car_platform::startup::uninstall(&registry);
+    let host = Knobs::new();
+    let home = laid_out(&place, "not-entered");
+    let words = ["setup", "--edition-from", "standard"];
+    let (code, out, err) = asked(&on(&host, &home, failing), &words);
+    assert_eq!(code, 1, "{out}{err}");
+    assert!(err.contains("could not be set up"), "{err}");
+    assert!(
+        host.launched.lock().unwrap().is_empty(),
+        "the watcher would run the features left armed"
+    );
+    assert_eq!(
+        car_platform::startup::current_value(&registry).unwrap(),
+        None,
+        "and so would the next sign-in"
+    );
+}
+
+#[test]
+fn enter_edition_tells_the_plug_and_does_nothing_else() {
+    let _one = held();
+    let place = guards("refusals");
+    let host = Knobs::new();
+    let home = fresh(&place, "entering");
+    let words = ["enter-edition", "standard"];
+    // Not this program's folder: nothing there is touched.
+    let (code, _, err) = asked(&on(&host, &home, entered), &words);
+    assert_eq!(code, 1, "{err}");
+    assert!(TOLD.lock().unwrap().is_empty());
+    std::fs::write(home.join(".owned-by-codex-auto-resume"), b"").unwrap();
+    let (code, out, err) = asked(&on(&host, &home, entered), &words);
+    assert_eq!((code, out.as_str()), (0, "entered: advanced\n"), "{err}");
+    assert_eq!(*TOLD.lock().unwrap(), vec![Edition::Standard]);
+    let (code, _, err) = asked(&on(&host, &home, failing), &words);
+    assert_eq!(code, 1);
+    assert!(err.contains("could not be set up"), "{err}");
+    assert_eq!(asked(&on(&host, &home, entered), &["enter-edition"]).0, 2);
+    assert!(host.launched.lock().unwrap().is_empty());
 }

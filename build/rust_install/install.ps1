@@ -3085,6 +3085,25 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path $Payload $name))) { Fail ('Payload is incomplete: ' + $name); exit 1 }
     }
 
+    # Advanced settings an earlier advanced installation left here, entered again from the standard edition: every
+    # advanced feature goes off BEFORE any file of the advanced edition is in place, asked of the archive's own core.
+    # Setup is told the same below, but the start at sign-in names app\bin: a PC restarted between the copy and setup
+    # would start the advanced watcher with what was armed then. Where it cannot be done, nothing is installed.
+    $entersAdvanced = $edition -eq 'advanced' -and $advancedLeft -and
+                      ($editionChange -or (-not $upgrade -and $leftBy -cne 'advanced'))
+    if ($entersAdvanced) {
+        if ($fromPython) { $script:MigrationEditionFrom = $true; Save-AdvancedSettings }
+        if ((Invoke-Setup @('enter-edition', 'standard') -Program $PayloadCore) -ne 0) {
+            if ($fromPython) { Restore-AdvancedSettings }
+            $script:PutBackWhole = $upgrade -and -not $pending
+            Fail 'The advanced features left on by an earlier installation could not be turned off, so nothing was installed.'
+            Write-Host '       They would have run before you turned them on again. Close the Dashboard and run this again.'
+            Write-Host ('       If this is said again, delete ' + (Join-Path (Join-Path $OwnedHome 'config') 'advanced') + ':')
+            Write-Host '       it holds the advanced settings alone, not your other settings or pending recoveries.'
+            exit 1
+        }
+    }
+
     # Move everything aside first, copy second, and undo the whole thing on any failure -
     # including a failure during the copy. An upgrade that stops half way is worse than one
     # that does not happen: the first attempt at this rolled back a failed move but not a
@@ -3169,6 +3188,7 @@ try {
             Write-Host '       Close the ChatGPT/Codex app and run this installer again.'
             exit 1
         }
+        if ($fromPython) { Restore-AdvancedSettings }
         # What was put back is finished only where it was before this run: not the tree an earlier run left.
         $script:PutBackWhole = $upgrade -and -not $pending
         if ($upgrade) { Fail 'The existing installation was put back; nothing was changed.' }
@@ -3314,7 +3334,8 @@ try {
     }
 
     # The advanced settings as they are, before the new advanced setup may change them, for a put-back (Undo-Migration).
-    if ($fromPython -and $edition -eq 'advanced') { Save-AdvancedSettings }
+    # Where the edition is entered the copy is there already, from before its features went off (above).
+    if ($fromPython -and $edition -eq 'advanced' -and -not $entersAdvanced) { Save-AdvancedSettings }
     Step 'Setting up the watcher'
     # From here the new version's setup starts the watcher, and nothing else does.
     $script:WatcherStoppedForUpdate = $false

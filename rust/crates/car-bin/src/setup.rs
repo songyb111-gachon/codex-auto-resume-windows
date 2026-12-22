@@ -38,6 +38,8 @@ pub const EXIT_DESKTOP_TAKEN: i32 = 3;
 pub const EXIT_LEFT_STOPPED: i32 = 4;
 pub const EXIT_STARTED_AGAIN: i32 = 5;
 pub const SETUP_STEPS: i64 = 7;
+/// `--edition-from`'s word where the advanced edition is entered: its features have to be off before it runs.
+const FROM_STANDARD: &str = "standard";
 /// `WATCHER_WAIT` (`control.WATCHER_START_TIMEOUT`).
 pub const WATCHER_WAIT: f64 = car_control::lifecycle::WATCHER_START_TIMEOUT;
 /// The watcher host, beside this program (PLAN 1.7).
@@ -330,6 +332,13 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
         prepare.push(edition);
     }
     let mut incomplete = run_cli(machine, &home, &prepare, io, true) != cli::EXIT_OK;
+    if incomplete && edition_from.as_deref() == Some(FROM_STANDARD) {
+        // The advanced features kept from before may still be armed: nothing is registered, and no watcher started, to
+        // run them. The command has said why (REV-INST-3).
+        say(machine, io, "setup_incomplete");
+        io.say(&format!("state: {home}"));
+        return Ok(EXIT_ERROR);
+    }
     progress(machine, io, "setup", 2, SETUP_STEPS);
     let keep_state = args.get("keep_state").on();
     if !keep_state {
