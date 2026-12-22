@@ -47,6 +47,9 @@ STANDARD = {
     "car-engine": {"car-machine", "car-policy", "car-scheduler", "car-words"},
     # tray, popup and notifications are C#; what the watcher reads of them is car-surface (PLAN.md 1.5)
     "car-surface": {"car-brand", "car-machine", "car-platform", "car-policy", "car-words"},
+    # v0.6.29 (seat winbase, step W0b): the parts the Rust windows are drawn with. Colours, corners and shadows are car-brand's,
+    # drawing and measuring car-platform's `ui`, the languages and which of them are read from the right car-words'
+    "car-ui": {"car-brand", "car-platform", "car-words"},
     # C5 cut control -> watcher, C6 cut control -> tray; control -> notifications is control -> car-surface
     "car-control": {"car-brand", "car-codex", "car-config", "car-machine", "car-platform", "car-policy",
                     "car-store", "car-surface", "car-words"},
@@ -79,7 +82,8 @@ STANDARD = {
 }
 # The advanced workspace: its three crates, and for car-adv every library of the standard one, the superset the
 # alpha's single advanced crate may reach through the plug; the S7 seats trim it to what is used.
-LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness"}
+# car-ui is no library of theirs: the advanced programs open no window of their own yet, and it would link Direct2D.
+LIBS = {name for name, deps in STANDARD.items()} - {"car-bin", "car-host", "car-legacy", "car-harness", "car-ui"}
 ADVANCED = {
     "car-adv": set(LIBS),
     # S6.2a: the Stop hook launcher (codex-auto-resume-hook) starts the core through car-platform's one starter.
@@ -317,7 +321,9 @@ def c_math_only(source: Path, text: str, start: int) -> bool:
     return bool(linked) and linked <= allowed
 
 
-WINDOWS_DEPENDENCY = re.compile(r'^\s*(windows|windows-sys)\s*[=.]', re.M)
+# windows-core and windows-numerics are the `windows` crate's own parts, and accesskit_windows calls UI Automation: a window
+# crate that took one of them would call Windows as surely as with `windows` itself (seat winbase, step W0b).
+WINDOWS_DEPENDENCY = re.compile(r'^\s*(windows|windows-sys|windows-core|windows-numerics|accesskit_windows)\s*[=.]', re.M)
 
 
 def check_windows_calls_in_platform() -> None:

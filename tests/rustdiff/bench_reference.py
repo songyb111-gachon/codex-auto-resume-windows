@@ -131,7 +131,7 @@ class Backend:
 
 
 def thread(index):
-    return "%08x-0000-7000-8000-%012x" % (index + 1, index + 1)
+    return "0a1b2c3d-0000-7000-8000-%012x" % (index + 1)
 
 
 def engine_of(root, threads):

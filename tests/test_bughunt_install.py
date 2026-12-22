@@ -125,7 +125,8 @@ class Installs(unittest.TestCase):
             [str(proofs.POWERSHELL), "-NoProfile", "-NonInteractive", "-Command",
              "$f = [IO.File]::Open('%s', 'Open', 'Read', 'None'); [Console]::Out.WriteLine('held'); "
              "$null = [Console]::In.ReadLine(); $f.Close()" % str(held).replace("'", "''")],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, creationflags=proofs.NO_WINDOW)
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+            creationflags=proofs.NO_WINDOW)
         try:
             self.assertEqual(holder.stdout.readline().strip(), "held")
             first = self.scratch.install(stage, "-Silent")

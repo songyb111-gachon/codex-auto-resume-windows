@@ -38,7 +38,7 @@ trace = []
 failure = []
 applied = []
 events_before = len(store.events(limit=500))
-split_id = "0000000a-0000-7000-8000-00000000000a"
+split_id = "0a1b2c3d-0000-7000-8000-00000000000a"
 
 
 def sql(path, statement, params=()):

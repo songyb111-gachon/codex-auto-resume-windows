@@ -20,6 +20,7 @@
 //! | `wake` | the advanced edition's `win/waketimer.py` and `win/stopflag.py` calls, behind traits a test fills |
 //! | `dpapi`, `credman`, `random` | the advanced edition's `win/dpapi.py`, `credentials.py`'s Credential Manager, `secrets` (S7.2a) |
 //! | `restart`, `job`, `winhttp`, `tls` | the advanced edition's Restart Manager (S7.2b), the courier's job object, HTTPS and STARTTLS (S7.3b) |
+//! | `ui` (feature `ui`, off by default) | the drawing half of gui/*.cs: Direct2D, DirectWrite, WIC and the swap chain (v0.6.29's Rust windows) |
 //! | `network`, `ownprocess`, `power`, `powerdown`, `acl`, `authenticode`, `inventory`, `typeface`, `handover` | the module of the same name in `win/` |
 //!
 //! Not ported: `win/dll.py` (a cache of ctypes handles and the window-class declarations the C# surfaces use: Rust
@@ -71,6 +72,8 @@ pub mod startup;
 pub mod sync;
 pub mod tls;
 pub mod typeface;
+#[cfg(feature = "ui")]
+pub mod ui;
 pub mod wake;
 pub mod widepath;
 pub mod win;
