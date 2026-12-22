@@ -150,7 +150,7 @@ pub fn repr(text: &str) -> String {
                 out.push('\\');
                 out.push(c);
             }
-            c if !printable(c) => {
+            c if !car_platform::addremove::is_printable(c as u32) => {
                 let code = c as u32;
                 if code < 0x100 {
                     out.push_str(&format!("\\x{code:02x}"));
@@ -165,21 +165,6 @@ pub fn repr(text: &str) -> String {
     }
     out.push(quote);
     out
-}
-
-/// `str.isprintable()` for one character, as far as a command line can hold one: not a control, a format character,
-/// a separator other than the space, a surrogate or a private-use character.
-fn printable(c: char) -> bool {
-    if c == ' ' {
-        return true;
-    }
-    let code = c as u32;
-    !(c.is_control()
-        || (c.is_whitespace())
-        || (0xE000..=0xF8FF).contains(&code)
-        || (0xF0000..=0x10FFFF).contains(&code)
-        || matches!(code, 0xAD | 0x600..=0x605 | 0x61C | 0x6DD | 0x70F | 0x180E | 0x200B..=0x200F
-            | 0x202A..=0x202E | 0x2060..=0x2064 | 0x2066..=0x206F | 0xFEFF | 0xFFF9..=0xFFFB))
 }
 
 /// Which kind each argument is: an option (`O`), an argument (`A`), or the first `--` (`-`).
@@ -216,19 +201,12 @@ fn partition(text: &str) -> (String, Option<String>, Option<String>) {
     }
 }
 
-/// `_negative_number_matcher`: `^-\d+$|^-\d*\.\d+$` (`\d` any decimal digit).
+/// `_negative_number_matcher.match` of the bundled 3.14: `-\.?\d`, whatever follows (`\d` any decimal digit).
 fn negative_number(text: &str) -> bool {
-    let Some(rest) = text.strip_prefix('-') else {
-        return false;
-    };
-    let digits = |part: &str| part.chars().all(pytext::is_digit);
-    if !rest.is_empty() && digits(rest) {
-        return true;
-    }
-    match rest.split_once('.') {
-        Some((whole, fraction)) => digits(whole) && !fraction.is_empty() && digits(fraction),
-        None => false,
-    }
+    text.strip_prefix('-').is_some_and(|rest| {
+        let rest = rest.strip_prefix('.').unwrap_or(rest);
+        rest.chars().next().is_some_and(pytext::is_digit)
+    })
 }
 
 fn get_option_tuples(parser: &Parser, text: &str) -> Vec<Tuple> {
@@ -790,5 +768,35 @@ impl Run<'_> {
                 Ok(())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod counts {
+    use super::{Exit, Namespace, parse_args};
+    use crate::parsers_gen::{CLI, PARSERS};
+
+    fn logs(value: &str) -> Result<Namespace, Exit> {
+        parse_args(PARSERS, CLI, &["logs".into(), "-n".into(), value.into()])
+    }
+
+    fn refusal(value: &str) -> String {
+        match logs(value) {
+            Err(Exit::Error(message)) => message,
+            _ => panic!("{value:?} was not refused"),
+        }
+    }
+
+    /// What the bundled Python's `int` and argparse say of each (CTL-05 to CTL-08 of the bug hunt).
+    #[test]
+    fn a_count_is_read_and_refused_as_python_does() {
+        assert!(logs(&"1".repeat(4300)).is_ok());
+        assert!(refusal(&"1".repeat(4301)).contains("invalid int value"));
+        assert!(refusal("7\u{1e}").contains(r"invalid int value: '7\x1e'"));
+        assert_eq!(logs("-5\n").unwrap().get("lines").int(), Some(-5));
+        assert_eq!(logs("-1_0").unwrap().get("lines").int(), Some(-10));
+        assert!(refusal("-5x").contains("invalid int value: '-5x'"));
+        assert!(refusal("-x5").contains("expected one argument"));
+        assert!(refusal("5\u{e0061}").contains(r"'5\U000e0061'"));
     }
 }
