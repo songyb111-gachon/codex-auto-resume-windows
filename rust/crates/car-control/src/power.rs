@@ -28,6 +28,9 @@ pub const STOP_ACTORS: &[&str] = &["toast", "card", "dashboard"];
 pub const STOPPED: &str = "stopped";
 pub const IGNORED: &str = "ignored";
 pub const BUSY: &str = "the state is busy";
+/// What a turning-off is told while the file is held by another program (v0.6.29; v0.6.26 said it was already off).
+pub const UNREAD: &str =
+    "the power action could not be read, so it was not turned off; try again";
 pub const UNAVAILABLE: &str = "that power action is not available on this PC";
 pub const NO_TASKS: &str = "nothing here answers for tasks a person picked";
 pub const MANAGED: &str = "your administrator has set this";
@@ -285,12 +288,15 @@ impl Control {
         poweraction::view(&written.unwrap_or(Value::Null)).map_err(other)
     }
 
-    /// `disarm_power_action(actor)`: turned off, from anywhere; `{"changed": whether there was an arming}`.
+    /// `disarm_power_action(actor)`: turned off, from anywhere; `{"changed": whether there was an arming}`. A file
+    /// that is there and cannot be read now is refused (v0.6.29): the watcher keeps its arming, so it is not off.
     pub fn disarm_power_action(&self, actor: &str) -> Res<Value> {
         if !DISARM_ACTORS.contains(&actor) {
             return refuse(failed("an unknown actor"), "request_failed");
         }
+        let mut unread = false;
         let written = self.power_change(self.host.now(), |why, document| {
+            unread = why == poweraction::READ_UNREADABLE;
             if why != poweraction::READ_OK || matches!(field(document, "armed"), Value::Null) {
                 return None;
             }
@@ -299,13 +305,16 @@ impl Control {
                 vec![("armed", Value::Null), ("shown", Value::Null)],
             ))
         })?;
+        if unread {
+            return refuse(UNREAD, "state_busy");
+        }
         let mut out = Map::new();
         out.insert(key("changed"), Value::Bool(written.is_some()));
         Ok(Value::Object(out))
     }
 
     /// `stop_power_countdown(nonce, actor="toast")`: a notice's stop button - STOPPED for the armed batch's nonce,
-    /// IGNORED for any other.
+    /// IGNORED for any other, and a refusal where the file could not be read now: the countdown may still run.
     pub fn stop_power_countdown(&self, nonce: &Value, actor: &str) -> Res<&'static str> {
         if !STOP_ACTORS.contains(&actor) {
             return refuse(failed("an unknown actor"), "request_failed");
@@ -314,7 +323,9 @@ impl Control {
             return Ok(IGNORED);
         }
         let now = self.host.now();
+        let mut unread = false;
         let written = self.power_change(now, |why, document| {
+            unread = why == poweraction::READ_UNREADABLE;
             let armed = if why == poweraction::READ_OK {
                 field(document, "armed").clone()
             } else {
@@ -333,6 +344,9 @@ impl Control {
                 vec![("armed", with(&armed, vec![("stop_at", Value::Float(now))]))],
             ))
         })?;
+        if unread {
+            return refuse(UNREAD, "state_busy");
+        }
         Ok(if written.is_some() { STOPPED } else { IGNORED })
     }
 
