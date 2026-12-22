@@ -99,8 +99,12 @@ class AutoSwitchDiff(AdvAccountDiff):
         base = {"home": "st", "codex": "codex", "saved": saved(TGT, CUR)}
         cases = []
 
+        # Armed as the watcher has it (v0.6.29, seat fixadv): a home with no row of its own has no state file yet, and
+        # whether one is made before the first count is not what this is about.
+        armed = [["move", ["account_auto_switch", "armed"], {"actor": "dashboard", "at": 100.0}]]
+
         def look(seams, steps, *, spec=None, seen=None, seeds=()):
-            cases.append(["ec.look", "st", list(seeds), spec or base, seams, seen or view, steps, AUTO_WANTED])
+            cases.append(["ec.look", "st", armed + list(seeds), spec or base, seams, seen or view, steps, AUTO_WANTED])
         look(happy, [NOW])
         look(happy, [NOW], seen={"settings": [{"enabled": False}], "records": [waiting]})
         look(happy, [NOW], seen={"settings": [{"enabled": True, "observe_only": True}], "records": [waiting]})
