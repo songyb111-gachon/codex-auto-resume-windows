@@ -148,6 +148,10 @@ class AutoSwitchDiff(AdvAccountDiff):
                      ["schedule", NOW + 10, record, "x"]])
         look(happy, [["schedule", NOW, {"category": "usage_limit", "state": "waiting_for_usage"}, NOW + 5]],
              seeds=[["stamp", ["account_auto_switch", "auto_switched_at", int(NOW) - 100], {}]])
+        # Ten switches more than a day old: one more is made, and the times kept are the last ten whatever their age
+        # (v0.6.29: a clock that jumps a day ahead for a moment must not forget today's).
+        look(happy, [NOW], spec=dict(base, raw={"switch.times": {"hex": (b"SEALED:" + (
+            '{"times": [%s]}' % ", ".join(str(int(NOW) - 90000 - index) for index in range(10))).encode()).hex()}}))
         RECORD.append("autoswitch: %d cases" % len(cases))
 
         def setup(root):

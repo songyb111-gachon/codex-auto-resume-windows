@@ -441,6 +441,18 @@ RUN_INTENDED = {
     # code yet and holds it for the next look, and the test stops at that comparison. The file's other tests are equal.
     "test_advanced_window_anchor_retry.AFailedReadTests.test_a_reset_seen_long_ago_ends_at_once_with_one_line":
         "anchor-late-look",
+    # v0.6.29's account_auto_switch (seat fixadv, ADVE-10; found on rust-proxy part 1): the last ten switch times are kept
+    # whatever their age, so a clock that jumps a day ahead for a moment does not forget today's. The ceiling, the switch
+    # a day later and every counted word are the reference's; the test stops at its last line, where the file holds the
+    # nine older times beside the new one.
+    "test_advanced_autoswitch.WhenTests.test_at_most_ten_a_day":
+        "ADVE-10-times",
+    # v0.6.29 (seat fixadv; rust-proxy part 1): whether the switch is still wanted is read again right before the app is
+    # closed, and what cannot be read is no reason to close it. The test hands the look no view at all (None), which core
+    # never does: v0.6.26 asks its replaced swap and says engine_alive, Rust asks nothing and closes nothing. The file's
+    # other tests, with a view, are equal.
+    "test_advanced_autoswitch_security.AStoppedSwitchSaysSo.test_engine_alive_from_a_switch_asks_for_the_notice":
+        "ADVE-9",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with

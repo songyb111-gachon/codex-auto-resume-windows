@@ -901635,9 +901635,285 @@
     "rust": [
      "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
     ]
+   },
+   "autoswitch#c3cc53588b95": {
+    "reference": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#c3cc53588b95": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
    }
   },
   "summary": "The set of waits a switch was tried for is kept in the advanced state, and whether the switch is still wanted is read again before the app is closed."
+ },
+ {
+  "id": "ADVE-10-times",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixadv: account_auto_switch keeps the times of its last ten switches whatever their age, so a clock that jumps a day ahead for a moment does not forget today's; at most ten in 24 hours is counted as before (ADVE-10)."
+  },
+  "family": "diffs_advaccount_engines",
+  "test": "AutoSwitchDiff.test_the_look",
+  "cases": {
+   "autoswitch, st/accounts/switch.times left#c3cc53588b95": {
+    "reference": "5345414c45443a7b2274696d6573223a205b313736373232353630305d7d",
+    "rust": "5345414c45443a7b2274696d6573223a205b313736373133353539392c20313736373133353539382c20313736373133353539372c20313736373133353539362c20313736373133353539352c20313736373133353539342c20313736373133353539332c20313736373133353539322c20313736373133353539312c20313736373232353630305d7d"
+   }
+  },
+  "summary": "The last ten automatic account switches stay written down whatever their age; how many are allowed in 24 hours is unchanged."
  },
  {
   "id": "PROM-1-classify-failures",
