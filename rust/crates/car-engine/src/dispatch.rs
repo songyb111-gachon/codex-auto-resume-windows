@@ -19,9 +19,10 @@ use car_policy::classify::gates::{
 };
 use car_policy::plug::{Alternative, Answer, Point, QUEUED, Sender};
 
+use crate::launches::SubmissionGuard;
 use crate::options::{LimitsMap, limits_of};
 use crate::py::{self, field, get, s, text_of, truthy};
-use crate::seam::{Claim, LaunchGuard};
+use crate::seam::Claim;
 use crate::{Engine, Row, UNSENT};
 
 /// What the app said of a conversation it does not hold, and the reason a record waits with (else UNKNOWN).
@@ -82,26 +83,6 @@ fn reason_of(vector: &Vector, name: &str) -> String {
         .get(name)
         .map(|gate| gate.1.clone())
         .unwrap_or_default()
-}
-
-/// The launch guard of one record: `store.submission_guard(key)`, entered when the send enters it, and the last look at
-/// quiet hours inside it (`Engine::launch_now`).
-pub struct SubmissionGuard<'a> {
-    pub engine: &'a Engine,
-    pub key: String,
-}
-
-impl LaunchGuard for SubmissionGuard<'_> {
-    fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
-        self.engine
-            .store
-            .submission_guard(&self.key, &mut |permitted| {
-                body(self.engine.launch_now(permitted))
-            })
-    }
-    fn key(&self) -> Option<&str> {
-        Some(&self.key)
-    }
 }
 
 impl Engine {

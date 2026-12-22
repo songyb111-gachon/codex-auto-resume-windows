@@ -753,20 +753,16 @@ impl Control {
                 "project_unreadable",
             );
         }
-        let whole = self.hold_settings()?;
-        let stored = Value::Object(self.stored_settings()?);
-        let changes = match projects::rule(&stored, &project, always) {
-            Ok(changes) => changes,
-            Err("ValueError") => {
-                return refuse(
+        let saved =
+            self.edit_settings(|stored| match projects::rule(stored, &project, always) {
+                Ok(changes) => Ok(changes),
+                Err("ValueError") => refuse(
                     format!("at most {} projects can be listed", projects::MAX_KEYS),
                     "too_many_projects",
-                );
-            }
-            Err(class) => return Err(Failure::Other(class.to_owned())),
-        };
-        let saved = Value::Object(self.update_settings(&changes)?);
-        drop(whole);
+                ),
+                Err(class) => Err(Failure::Other(class.to_owned())),
+            })?;
+        let saved = Value::Object(saved);
         let allowed = projects::allows(&saved, &project);
         let mut held = Value::from(0);
         if !allowed {

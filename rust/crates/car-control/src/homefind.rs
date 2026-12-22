@@ -274,16 +274,15 @@ impl Control {
         let Some(named) = named else {
             return refuse("name the folder to set aside", "request_failed");
         };
-        let _whole = self.hold_settings()?;
-        let stored = self
-            .stored_settings()?
-            .get(DISMISSED)
-            .cloned()
-            .unwrap_or(Value::Null);
-        let os = self.host.os();
-        let mut changes = Map::new();
-        changes.insert(Str::from(DISMISSED), dismissed_with(&*os, &stored, &named));
-        self.update_settings(&Value::Object(changes))?;
+        self.edit_settings(|stored| {
+            let stored = car_machine::pyval::get(stored, DISMISSED).unwrap_or(&Value::Null);
+            let mut changes = Map::new();
+            changes.insert(
+                Str::from(DISMISSED),
+                dismissed_with(&*self.host.os(), stored, &named),
+            );
+            Ok(Value::Object(changes))
+        })?;
         self.home_suggestion()
     }
 }

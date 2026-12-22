@@ -130,6 +130,13 @@ impl Control {
             .map_err(|error| Failure::Control(ControlError::new(error.message(), "request_failed")))
     }
 
+    /// An edit made from what is stored, `changes` of it saved, with the settings held from the one to the other.
+    pub(crate) fn edit_settings(&self, changes: impl FnOnce(&Value) -> Res<Value>) -> Res<Map> {
+        let _whole = self.hold_settings()?;
+        let stored = Value::Object(self.stored_settings()?);
+        self.update_settings(&changes(&stored)?)
+    }
+
     /// `update_settings(changes)`.
     pub fn update_settings(&self, changes: &Value) -> Res<Map> {
         let held = self.managed();
