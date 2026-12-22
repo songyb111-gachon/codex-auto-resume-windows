@@ -370,7 +370,7 @@ namespace CodexAutoResume
                    // Its button waits for the MALR measurement: the card says so, and the example says what the card says.
                    Scene(Says(f => f.Word("page.account.signed_in", "Signed in: {account}", "account", "e•••@e•••.com")),
                          Says(f => f.Word("page.refused.switch_unmeasured",
-                                          "The button for it on this page works only while this is turned on and your version of Codex is known and has not failed the measurement. Switch in Codex instead.")))),
+                                          "The button for it on this page works only while this is turned on and your version of Codex is known and has not been measured to fail. Switch in Codex instead.")))),
                 Ex("steer_send",
                    Scene(Says(f => f.ExampleField("steer_send", "instead"))),
                    // With its warning: the line reaches the turn and cannot be taken back; the Codex app shows it as the person's own message.

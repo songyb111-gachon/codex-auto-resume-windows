@@ -138,7 +138,7 @@ namespace CodexAutoResume
                     "The sign-out and sign-in button is hidden because its measurement failed on this Codex. To switch, sign out in Codex (Settings > Account), then sign in there with the other account.")));
             else
                 card.Controls.Add(HelpText(Word("page.account.guidance",
-                    "To switch, sign out in Codex (Settings > Account), then sign in there with the other account. The button for it on this page works only while this is turned on and your version of Codex is known and has not failed the measurement.")));
+                    "To switch, sign out in Codex (Settings > Account), then sign in there with the other account. The button for it on this page works only while this is turned on and your version of Codex is known and has not been measured to fail.")));
         }
 
         /// The restart after a sign-in, where one is asked, put off, running or just ended: its lines and buttons, and true
@@ -260,7 +260,7 @@ namespace CodexAutoResume
         {
             if (refusal == "switch_unmeasured")
                 return Word("page.refused.switch_unmeasured",
-                    "The button for it on this page works only while this is turned on and your version of Codex is known and has not failed the measurement. Switch in Codex instead.");
+                    "The button for it on this page works only while this is turned on and your version of Codex is known and has not been measured to fail. Switch in Codex instead.");
             if (refusal == "switch_running")
                 return Word("page.refused.switch_running", "A sign-in is already waiting in your browser.");
             if (refusal == "restart_busy")
