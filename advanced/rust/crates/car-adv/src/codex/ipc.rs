@@ -227,11 +227,12 @@ impl Channel {
         })
     }
 
-    fn exactly(&mut self, size: usize, seconds: f64) -> Result<Vec<u8>, Fail> {
+    fn exactly(&mut self, size: usize, deadline: Instant) -> Result<Vec<u8>, Fail> {
         let mut found = Vec::with_capacity(size);
         while found.len() < size {
             let mut buffer = vec![0u8; size - found.len()];
-            let got = self.pipe.io(Way::Read, &mut buffer, seconds)?;
+            let left = deadline.saturating_duration_since(Instant::now());
+            let got = self.pipe.io(Way::Read, &mut buffer, left.as_secs_f64())?;
             if got == 0 {
                 return Err(Fail::Word(Stop::Broken));
             }
@@ -252,14 +253,15 @@ impl Channel {
         Ok(())
     }
 
-    /// `read(seconds)`: one frame, a JSON object.
+    /// `read(seconds)`: one frame, a JSON object, all of it within `seconds` however many parts it comes in.
     pub fn read(&mut self, seconds: f64) -> Result<Map, Fail> {
-        let head = self.exactly(4, seconds)?;
+        let deadline = deadline_after(seconds);
+        let head = self.exactly(4, deadline)?;
         let size = u32::from_le_bytes([head[0], head[1], head[2], head[3]]) as usize;
         if !(0 < size && size as i64 <= tuned().frame_limit) {
             return Err(Fail::Word(Stop::Broken));
         }
-        let body = self.exactly(size, seconds)?;
+        let body = self.exactly(size, deadline)?;
         let text = std::str::from_utf8(&body).map_err(|_| Fail::Word(Stop::Broken))?;
         match car_machine::compat::loads(text) {
             Ok(Value::Object(found)) => Ok(found),
