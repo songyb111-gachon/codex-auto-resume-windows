@@ -1607,7 +1607,8 @@ has none, and then nothing is different.
 
 Both places are read, and every restriction either one makes holds: a switch set in either is set, the
 lower ceiling is the ceiling, and quiet hours set in either place hold, beside any quiet hours of your
-own. A value of the wrong type, out of its range or not in its form is ignored, as if it were not there.
+own. A QWORD is taken where the table says DWORD. A value of any other type, out of its range or not in
+its form is ignored, as if it were not there.
 A value that is there and cannot be read - access is denied, say, to it or to the whole key - is never
 taken for one that is not there: it holds the most it could. A switch is set, the ceiling is 1, and quiet
 hours whose times cannot be read send nothing at any hour, as `ForceObserveOnly` does.
