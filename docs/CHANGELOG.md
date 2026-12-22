@@ -24,7 +24,7 @@ safer choice.
 - **A continuation that was taken back is not sent a second time.** When Codex's history was behind, a continuation taken back from
   its queue could be sent once more, for example by a watcher started again in between. It now ends as uncertain and is not sent again.
 - **Messages keep to your quiet hours, and to what you chose after a sleep.** A message whose quiet hours began just before it was sent
-  still went out; it now waits until they end, and quiet hours also hold on the days the clocks change. With *Ask me after a sleep longer
+  could still go out; it now waits until they end, and quiet hours also hold on the days the clocks change. With *Ask me after a sleep longer
   than*, everything that fell due during the sleep waits for you, in every Codex home, and nothing else does. Setting the PC's clock no
   longer counts as a sleep.
 - **Usage limits are waited out as Codex reports them.** A later reset that Codex names while a recovery waits is kept, and a wait it
@@ -43,8 +43,8 @@ safer choice.
 - **Settings and logs are kept in more cases.** Two settings changed at the same moment, in the window and in the tray for example, are
   both kept, and you are told when a change could not be saved. Settings, history and Codex's own data open in a folder with a very long
   path. A log that another program holds open costs at most the oldest log file.
-- **Every translation was read from start to end and corrected.** Sentences that said something other than the English now say the same,
-  in all the languages, and so do the Korean documents.
+- **Every translation was read from start to end and corrected.** Sentences that said something other than the English, or
+  other than what the app does, are put right in every language, and so are the documents.
 - **Under the hood.** The first part of a restructuring of the Rust core is in: how it reads Codex's data, keeps its own and handles
   settings and words. It is meant to change nothing you see.
 
