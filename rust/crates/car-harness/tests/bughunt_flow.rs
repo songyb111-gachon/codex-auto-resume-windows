@@ -103,7 +103,6 @@ fn busy_writer_does_not_erase_retry_feedback() {
 }
 
 #[test]
-#[ignore = "bug hunt: FLOW-3"]
 fn quiet_night_does_not_spend_the_after_reset_day() {
     let mut w = scratch("night");
     // BASE is 17:06:40 on the fixture's UTC clock. Reset at 18:00.
@@ -129,13 +128,54 @@ fn quiet_night_does_not_spend_the_after_reset_day() {
         "{:?}",
         w.state(&thread)
     );
+    // Ten more on the second day and four on the third make the day: then, and not before, it gives up.
+    let third = reset + 3.0 * 86400.0 - 10.0 * 3600.0;
+    w.tick(third + 4.0 * 3600.0 - 1.0 - w.clock.now());
+    assert_eq!(w.state(&thread).0, "waiting_for_usage");
+    w.tick(901.0);
+    assert_eq!(given_up(&w, &thread), "usage_not_restored_after_reset");
+}
+
+/// Why the last record of `thread` was given up.
+fn given_up(w: &World, thread: &str) -> String {
+    let row = w.store.get(&w.record(thread)).unwrap().unwrap();
+    assert_eq!(w.state(thread).0, "terminal_failure");
+    match row.get("last_error") {
+        Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
+        _ => String::new(),
+    }
+}
+
+/// The other half of the same deadline, a limit that names no reset: a quiet break between two readings is no time
+/// spent waiting either.
+#[test]
+fn a_quiet_break_between_two_readings_is_not_time_without_usage() {
+    let mut w = scratch("break");
+    let thread = limit(&mut w, BASE + 60.0);
+    let key = w.record(&thread);
+    quiet(&mut w, "17:20", "17:25");
+    let mut forget = car_machine::json::Map::new();
+    forget.insert(Str::from("reset_at"), Value::Null);
+    w.store
+        .update(&key, &forget, &car_store::records::Update::default())
+        .unwrap();
+    w.sim.usage_out.store(2, Ordering::SeqCst);
+    // 17:10 and 17:25: fifteen minutes, five of them quiet.
+    w.tick(BASE + 200.0 - w.clock.now());
+    w.tick(900.0);
+    let row = w.store.get(&key).unwrap().unwrap();
+    assert_eq!(
+        row.get("usage_unavailable_seconds"),
+        Some(&Value::Float(600.0)),
+        "{row:?}"
+    );
 }
 
 #[test]
 #[ignore = "bug hunt: FLOW-4"]
 fn clock_crossing_into_quiet_before_launch_stops_the_send() {
     let mut w = scratch("clock");
-    limit(&mut w, BASE + 60.0);
+    let thread = limit(&mut w, BASE + 60.0);
     quiet(&mut w, "17:10", "08:00");
     let clock = w.clock.clone();
     w.engine.log_sink = Box::new(move |_, event, _| {
@@ -190,6 +230,27 @@ fn both_occurrences_of_one_thirty_are_quiet() {
     assert_eq!(inside, [true; 4]);
 }
 
+/// The clock leaves out 02:00 through 02:59. Try both answers mktime may give for that hour: an hour on, an hour back.
+struct SpringAhead {
+    change: f64,
+    back: bool,
+}
+
+impl LocalClock for SpringAhead {
+    fn localtime(&self, t: f64) -> Py<Tm> {
+        UtcClock.localtime(if t < self.change { t } else { t + 3600.0 })
+    }
+
+    fn mktime(&self, y: i64, m: i64, d: i64, h: i64, min: i64, s: i64) -> Py<f64> {
+        let t = UtcClock.mktime(y, m, d, h, min, s)?;
+        let boundary = self.change + if self.back { 0.0 } else { 3600.0 };
+        Ok(if t < boundary { t } else { t - 3600.0 })
+    }
+}
+
+/// Every minute around both changes of the clock, in windows that start, end or lie in the hour concerned: a minute the
+/// clock reads as inside is quiet, the end named is ahead, and it is where the clock reads the end (or, where the clock
+/// never reads it, no more than the hour left out away). A minute far from the change is as it ever was.
 #[test]
 fn whatever_the_clock_reads_as_inside_is_quiet_across_both_changes() {
     use car_policy::classify::quiet::quiet_until;
@@ -316,6 +377,7 @@ fn a_later_live_reset_starts_its_own_after_reset_day() {
     let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
     assert_eq!(row.get("next_retry_at"), Some(&Value::Float(second + 60.0)));
     w.sim.usage_out.store(2, Ordering::SeqCst);
+    assert_eq!(row.get("reset_at"), Some(&Value::Float(second)));
     w.tick(second + 61.0 - w.clock.now());
     assert_eq!(
         w.state(&thread).0,
@@ -323,6 +385,20 @@ fn a_later_live_reset_starts_its_own_after_reset_day() {
         "{:?}",
         w.state(&thread)
     );
+    // The day runs from the second reset, and an older one read later does not set it back.
+    let mut older = car_machine::json::Map::new();
+    older.insert(Str::from("available"), Value::Bool(false));
+    older.insert(Str::from("reset_at"), Value::Float(first));
+    w.clock.turn(900.0);
+    w.engine
+        .set_usage_cache(Some((w.clock.now(), Value::Object(older))));
+    w.tick(0.0);
+    let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
+    assert_eq!(row.get("reset_at"), Some(&Value::Float(second)));
+    w.tick(second + 86399.0 - w.clock.now());
+    assert_eq!(w.state(&thread).0, "waiting_for_usage");
+    w.tick(901.0);
+    assert_eq!(given_up(&w, &thread), "usage_not_restored_after_reset");
 }
 
 #[cfg(windows)]

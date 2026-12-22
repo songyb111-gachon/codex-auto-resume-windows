@@ -367,6 +367,36 @@ impl Engine {
         Ok(ends.into_iter().reduce(f64::max))
     }
 
+    /// The seconds between `from` and `to` that lie outside quiet hours, as the quiet hours are set now, counted no
+    /// further than `most`. A window starts and ends on a minute, so the time outside one is walked a minute at a time
+    /// and the time inside one in a single step: a day outside is 1,440 looks at most, however long ago `from` is.
+    pub(crate) fn open_seconds(&self, from: f64, to: f64, most: f64) -> Py<f64> {
+        let sources: Vec<Value> = std::iter::once(self.values())
+            .chain(self.more_quiet.iter().cloned())
+            .filter(|source| quiet::window(source).is_some())
+            .collect();
+        if sources.is_empty() {
+            return Ok((to - from).clamp(0.0, most));
+        }
+        let (mut at, mut open) = (from, 0.0);
+        while at < to && open < most {
+            let mut quiet_to = None;
+            for source in &sources {
+                quiet_to = quiet::quiet_until(&Value::Float(at), source, self.local.as_ref())?
+                    .or(quiet_to);
+            }
+            match quiet_to {
+                Some(end) if end > at => at = end,
+                _ => {
+                    let next = ((at / 60.0).floor() * 60.0 + 60.0).min(to);
+                    open += next - at;
+                    at = next;
+                }
+            }
+        }
+        Ok(open.min(most))
+    }
+
     /// `errand_held()`: what holds back the one write of P8's errand beyond the store's guard.
     pub fn errand_held(&self) -> Py<bool> {
         Ok(self.managed.disable_auto_resume
