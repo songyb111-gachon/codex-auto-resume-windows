@@ -109,9 +109,11 @@ it, and turns off one whose route rests on it as any such warning does.
 
 **Tripwires.** A capability turns itself off when its statement gets a new revision; when a warning
 you did not confirm says that what it stands on went wrong; when one of its parts fails; when a send
-it made becomes one whose delivery cannot be proven; and, while it is on, when Codex is updated. The
-page says so under the capability's state, and why. You can turn it on again, with its statement as
-it then reads (K7). A continuation sent once more and then found twice turns off what sent it again:
+it made becomes one whose delivery cannot be proven. The page says so under the capability's state, and
+why. You can turn it on again, with its statement as it then reads (K7). Up to v0.6.26 a new version of
+Codex turned it off too. From v0.6.27 it waits, acting on nothing, until the automatic check above has looked at that
+version, and stays on, with a line on the page, unless the check finds a problem or cannot be made; then it
+turns itself off. A continuation sent once more and then found twice turns off what sent it again:
 Once more when unsure itself, or the *Also send again when unsure* of a capability kept on.
 
 **Keep it on.** Turning a capability on keeps it on unless you choose otherwise: the dialog **Turn on** opens
@@ -165,19 +167,20 @@ Manager, under names of their own, and never in its database, a settings file or
 *Run on another Python version*, which earlier versions offered an installed copy, is retired: the product is no
 longer a Python program, so there is no Python to choose ([below](#run-on-another-python-version)).
 
-Fifty: twenty-three that change how a recovery is made, which conversations are recovered or what
-follows a turn, two that tell you elsewhere - notices sent to your phone or inbox, and OpenAI's service status
-on the Overview (v0.6.20) - three that let a browser or a script of yours read how this PC stands, pause and cancel,
+Fifty: twenty-two that change how a recovery is made, which conversations are recovered or what
+follows a turn, three that tell you more - notices sent to your phone or inbox, OpenAI's service status
+on the Overview (v0.6.20), and how your other PCs stand (v0.6.22) - three that let a browser or a script of yours read how this PC stands, pause and cancel,
 and reach it from your network, and two that take commands from the Telegram chat you paired (v0.6.22) - one that shows where your usage and tokens go (v0.6.20), three that send at a time you
 pick - the two at a usage reset, and queued messages - one that adds a line to the turn running now (v0.6.20; the
 Codex app shows that line in the running turn as your own message, and History records it too) - three
 before a usage limit is reached - the usage meter, and the wrap-up and the forced stop that need it - one that
 starts the 5-hour window early when it is idle (v0.6.20), one that switches the Codex account (v0.6.20), one that switches to another saved account at a usage limit, one that opens a waiting conversation in Codex so that it can be sent to, one that
 checks for updates once a week, one that puts this PC to sleep or shuts it down after tasks you pick (v0.6.20), two that look after the watcher and the PC - restart the watcher if it stops unexpectedly,
-and wake this PC for a reset (v0.6.19) - and four actions: Longer messages, which only lets a message be longer, Open Codex on a notice, which only makes a click on a notice
+and wake this PC for a reset (v0.6.19) - and four more: Longer messages, which only lets a message be longer, Open Codex on a notice, which only makes a click on a notice
 show a conversation, chat with a conversation in the Dashboard (v0.6.19), which sends a message of yours, and the
-compatibility report, which only you start. Five rest on a measurement each that was made - the first three, queue for when a conversation
-is opened, and open a waiting conversation in Codex (MOPEN, on `codex-cli 0.165.0-alpha.1.2`). All five added in v0.6.16-beta.4 rest on measurements that were made - running a conversation
+compatibility report, which only you start. Five rest on a measurement each that was made - Start with Codex (MW), the marker-free continuation (M7), the
+goal continuation (M2, and M2b while the app has the conversation open), queue for when a conversation is opened (M1),
+and open a waiting conversation in Codex (MOPEN, first on `codex-cli 0.165.0-alpha.1.2`). All five added in v0.6.16-beta.4 rest on measurements that were made - running a conversation
 here, the other sessions, compacting a full conversation, another model at capacity and a continuation with
 no words - and four more (the banked reset, the reset message, the usage meter and the forced stop) rest on
 measurements made on `codex-cli 0.162.0-alpha.17.2` and, for the forced stop, again on the newer one. Six rest on
@@ -185,9 +188,13 @@ measurements made later - wake this PC for a reset, on MWAKE, and the usage and 
 switching the Codex account rests on MA, which passed, and its button on MALR - the sign-in, then the product's restart
 of Codex - which passed on `codex-cli 0.166.0-alpha.5.1` on 2026-11-02 (MAL, the sign-in alone, failed there on 2026-11-01) - the chat rests on M7, MC1 and MC2, which were made, as its own
 section below says, starting the 5-hour window early on MANCHOR, made on `codex-cli 0.165.0-alpha.1.2` on 2026-10-29, steering the running turn on MSTEER2,
-which failed on `codex-cli 0.165.0-alpha.1.2` the same day and passed on `codex-cli 0.167.0-alpha.3.2` on 2026-11-08, and the other seventeen on none. Each measurement made was made by hand, on the
-maintainer's machine, first on `codex-cli 0.158.0-alpha.2.1`, again on `codex-cli 0.162.0-alpha.17.2` and, for those this release's
-capabilities rest on, once more on `codex-cli 0.163.0-alpha.10.2` (2026-10-17) - and MQO, MQP and MQG, which decide how
+which failed on `codex-cli 0.165.0-alpha.1.2` the same day and passed on `codex-cli 0.167.0-alpha.3.2` on 2026-11-08. The switch
+to another saved account at a usage limit rests on two that were made and passed, MPROFILE and MSWAP. Six name a measurement not made
+yet, and their sections say what each does without it: continue a turn that ended with no reply (ME), tell a parent which of its subagents
+stopped (MS), keep a conversation going (MK), several conversations at once (MQ), and queued messages and the wrap-up near a limit (both MT). The other twenty-three
+rest on none. Each measurement made was made by hand, on the
+maintainer's machine, first on `codex-cli 0.158.0-alpha.2.1`, again on `codex-cli 0.162.0-alpha.17.2` and, for those the
+capabilities of v0.6.16-beta.4 rest on, once more on `codex-cli 0.163.0-alpha.10.2` (2026-10-17) - and MQO, MQP and MQG, which decide how
 the continuation with no marker, several conversations at once and the goal continuation sit beside the queue for
 when a conversation is opened, on the same version on 2026-10-20 - and, on 2026-11-08, the advanced re-measure made again on `codex-cli 0.167.0-alpha.3.2` every reading that could be made without a sign-in, a banked reset or typing into an IDE (the sections below name the version each was first measured on; the records name the newest);
 its record is in [`docs/evidence/live/`](evidence/live/). On any other version of Codex, and for a
@@ -218,7 +225,7 @@ and a route through WMI is not on it).
 
 **Ceilings.** None come into play: it sends nothing.
 
-**Measurement MW: passed.** A process started through WMI from inside a job built as Codex builds
+**Measurement MW: passed** on `codex-cli 0.167.0-alpha.3.2`. A process started through WMI from inside a job built as Codex builds
 its plugins' jobs landed outside that job and was still running after the job was closed. Nobody has
 yet watched a watcher started this way outlive Codex itself; [LIVE_ACCEPTANCE.md](LIVE_ACCEPTANCE.md)
 asks for that.
@@ -252,7 +259,9 @@ parent).
 
 **What it does.** When a usage limit, a banked reset rule or a message of your own waits for a reset, it sets a
 wake timer for that time, less the minutes you choose (**Minutes before the reset to wake it**: 1, 2 or 5; 2
-by default), so a PC asleep wakes and the watcher looks at once. It does so only where Windows' **Allow wake
+by default), so a PC asleep wakes and the watcher looks at once. While *Start the 5-hour window early* is on too, it
+also wakes the PC for that feature's next start time and, with **Start right after a reset** on, for the reset it waits
+for. It does so only where Windows' **Allow wake
 timers** already allows it for the power source in use (Control Panel > Power Options > Change plan settings >
 Change advanced power settings > Sleep > Allow wake timers); the product reads that setting and never changes
 it. The timer is moved when the time changes, and taken back when nothing waits, when recovery is paused,
@@ -293,7 +302,7 @@ serves the routes that go without words, it serves the sends that carry words.
 **When it helps.** When you would rather the continuation read as plain words in the conversation,
 without `[codex-auto-resume:…]` at the end.
 
-**What it risks.** It rests on one app-server request, measured on one version of Codex; another
+**What it risks.** It rests on one app-server request, measured by hand on some versions of Codex; another
 version may refuse it or stop keeping the id. When arrival cannot be proven - the app server
 refuses or does not answer, or the message never shows - the continuation is treated as uncertain,
 exactly as the standard edition treats one: it is never sent again, and the capability turns itself
@@ -308,9 +317,9 @@ only for usage and to withdraw a queued message).
 **Ceilings.** 48 a day, and 5 in any one conversation - the standard edition's own limit for a
 conversation.
 
-**Measurement M7: passed.** The app server accepted a message added with such an id, and delivered
+**Measurement M7: passed** on `codex-cli 0.167.0-alpha.3.2`. The app server accepted a message added with such an id, and delivered
 the words `/compact` as plain text rather than running them as a command. **MQO: passed** on
-`codex-cli 0.163.0-alpha.10.2`: such a message, queued for opening while nothing held the conversation, ran once
+`codex-cli 0.167.0-alpha.3.2` (first on `codex-cli 0.163.0-alpha.10.2`): such a message, queued for opening while nothing held the conversation, ran once
 when it was opened, as your own message, and was found by its id. **MQP: passed** there too: two added at once, each
 in a session of its own, each landed only in its own conversation. On any other version the queue carries its
 message with its marker and the sends go one at a time.
@@ -365,8 +374,11 @@ goal active again through Codex's own app server (`thread/goal/set`), so that Co
 on when the app next opens the conversation. It never creates a goal and never reads or changes what
 the goal says. While the app has the conversation open, the continuation goes through Codex's queue
 as in the standard edition, except where measurement M2b passed for your version of Codex - so far
-`codex-cli 0.167.0-alpha.3.2`: there it sets the paused goal active first and then adds the
-continuation to the conversation's queue, as M2b did. While a goal it set active carries the
+`codex-cli 0.167.0-alpha.3.2` and `codex-cli 0.171.0-alpha.13.2`: there it sets the paused goal active first and then adds the
+continuation to the conversation's queue, as M2b did. From v0.6.27 it also tries that where M2b was not made on your version, or
+failed only on another: it sets the goal active and queues the continuation, and if Codex has not taken it within 150
+seconds, takes it back out of the queue and, once that is confirmed, sends the ordinary continuation. Where M2b failed on
+your version, it is not tried. While a goal it set active carries the
 conversation on, the standard continuation waits, for up to ten minutes, so the two do not both run. A conversation
 another Codex session holds is not its to wake: that continuation goes to that session, as without it.
 
@@ -374,9 +386,14 @@ another Codex session holds is not its to wake: that continuation goes to that s
 conversation open: in the standard edition the goal stays paused until you resume it yourself.
 
 **What it risks.** Measurement M2 found that a goal set active this way is not taken up while the app
-has the conversation open, which is why, unless M2b passed for your version of Codex, it acts only
+has the conversation open, which is why, where M2b failed for your version of Codex, it acts only
 where the app does not; where M2b passed it acts there too, setting the goal active and then queueing
-the continuation. In the same measurement
+the continuation. Where it tries on a version M2b was not made on, the goal is set active before anything shows that this
+works there, and a continuation taken back leaves it active. A try that did not work is counted and nothing more: the next interruption
+is tried again, and each time the ordinary continuation comes about seven to eight minutes later than it would have.
+If taking it back cannot be confirmed, nothing is sent again, the interruption is shown as unknown and the capability turns itself
+off. What came of each try is kept on this PC only, for each version of Codex, shown on the capability's card and in Diagnostics,
+and never counts as a measurement. In the same measurement
 the goal was live again once the app loaded the conversation, as its statement says, though the
 record in [`docs/evidence/live/`](evidence/live/) keeps only the failing verdict; nobody has yet
 followed Codex carrying such a goal on by itself as the app opens the conversation. Another version
@@ -398,9 +415,10 @@ advanced feature and every recovery gate still hold, and a continuation that ans
 failed turn, or one with no reset time - counts toward the 5 as before.
 
 **Measurement M2: failed**, for a conversation the app holds (again on `codex-cli 0.167.0-alpha.3.2`: the goal read active in Codex's storage while the app kept showing it paused and ran no turn); its statement shows that as a warning.
-**Measurement M2b: passed** on `codex-cli 0.167.0-alpha.3.2` - a goal set active beside a queued turn
-carries on while the app holds the conversation - so on that version it acts there too; on any other,
-a conversation the app holds gets the standard continuation alone.
+**Measurement M2b: passed** on `codex-cli 0.167.0-alpha.3.2` and `codex-cli 0.171.0-alpha.13.2` - a goal set active beside a queued turn
+carries on while the app holds the conversation - so on those versions it acts there too; on any other it tries, as above, except
+on one where M2b failed. A try made on `codex-cli 0.174.0-alpha.17` (2026-12-08) was not taken in time: it was taken back, the
+withdrawal was confirmed and the ordinary continuation went and ran.
 
 Where the goal continuation and the marker-free continuation are both on and the goal applies, the
 goal continuation carries the send.
@@ -459,7 +477,7 @@ not recover).
 
 **Ceilings.** 12 a day, and 4 in any one conversation - the compaction's and its continuation's.
 **Measurement M7: made** (a queued `/compact` reaches Codex as plain text) and **MX: passed** on `codex-cli
-0.163.0-alpha.10.2`; **MXA: passed** on `codex-cli 0.162.0-alpha.17.2`. On any other version, a warning each.
+0.167.0-alpha.3.2` (first on `codex-cli 0.163.0-alpha.10.2`); **MXA: passed** there too (first on `codex-cli 0.162.0-alpha.17.2`). On any other version, a warning each.
 
 ### Use Codex's default model when one is at capacity
 
@@ -479,7 +497,7 @@ through `thread/settings/update`, and reading it back, was measured (MF).
 a turn of its own), A2, A11, B3, B4, E8 and F8 (as Run a conversation here while Codex is closed) and
 [B9](STANDARDS.md#b-what-it-reads-and-how) (it reads Codex's error code, not only a kind).
 
-**Ceilings.** 12 a day, and 4 in any one conversation. **Measurement MF: passed** on `codex-cli 0.163.0-alpha.10.2`; on any other version, a warning.
+**Ceilings.** 12 a day, and 4 in any one conversation. **Measurement MF: passed** on `codex-cli 0.167.0-alpha.3.2` (first on `codex-cli 0.163.0-alpha.10.2`); on any other version, a warning.
 
 ### Rules for Codex's error codes
 
@@ -647,8 +665,11 @@ budget stops a recovery) and [H2](STANDARDS.md#h-user-control) (nothing can forc
 
 **Ceilings.** 48 a day, and 5 in any one conversation.
 
-None of the eight rests on a measurement: what each sends is the continuation the standard edition sends.
-Each of the four that take up a failure the standard edition leaves for you takes up only failures
+None of the last eight - Short retries when Codex is at capacity, Rules for Codex's error codes, Retry failures it cannot
+name, Retry when Codex gave up, Retry a sign-in failure after proof, Notice a usage limit that lifts early, Once more
+when unsure and Send now - rests on a measurement: what each sends is the continuation the standard edition sends.
+Each of the four that take up a failure the standard edition leaves for you - the error-code rules, the failures it cannot
+name, Codex gave up and the sign-in failure - takes up only failures
 from the last six hours, and none from before it was turned on or set to watch; turning it off or setting
 it to watch only ends what it took up and has not sent, and the program ends such a recovery unsent a
 day on the clock after the failure in any case.
@@ -783,8 +804,8 @@ Every request but the page needs `Authorization: Bearer <token>`. The token is m
 kept in Windows Credential Manager, and **Copy address** copies an address that carries it after `#`, the part a browser
 never sends; the page reads it from there and puts it in a header.
 
-**When it helps.** A status bar, a Prometheus scrape or a phone on the same PC's browser that wants to know how recoveries
-stand without opening the Dashboard.
+**When it helps.** A status bar, a Prometheus scrape or a browser on this PC that wants to know how recoveries
+stand without opening the Dashboard. (A phone or another PC needs *Open the status server to your local network*, below.)
 
 **What it risks.** Any program on this PC holding the token can read how your recoveries stand, and the address carries
 it, so Windows' clipboard history and your browser's history keep it once you copy and open it: keep it out of
@@ -792,8 +813,8 @@ screenshots and shared notes. Copy address is offered only while the server runs
 server is one more process and one more port; a program already on that port keeps it from starting, and the card says so.
 
 **How it is held.** A request naming the server by any other host name is refused (421), so a web page cannot reach it
-by rebinding a name. The token is compared in constant time (401 otherwise); ten wrong in a minute close the server for
-five minutes (503). An unknown path is 404, another method 405, a body over 1 KiB 413. No answer carries a CORS header
+by rebinding a name. The token is compared in constant time (401 otherwise); ten wrong in a minute from one program or device
+close the server to it for five minutes (503). An unknown path is 404, another method 405, a body over 1 KiB 413. No answer carries a CORS header
 or a cookie, the page has a Content-Security-Policy that loads nothing and connects only to itself, a query string is
 never read, and nothing is logged. Nothing here can send to Codex, chat, change a setting or turn a feature on. The
 watcher restarts the server at most three times an hour; after that the card says it stopped. **New token...** makes the
@@ -989,7 +1010,7 @@ recover no failure), [C4](STANDARDS.md#c-network) (it sends at a time you chose)
 [H4](STANDARDS.md#h-user-control) (a Pause takes back a message Codex already holds and cancels it, rather
 than returning it to waiting; revision 2, from v0.6.16-beta, first published as v0.6.15-beta) and
 [H6](STANDARDS.md#h-user-control) (Cancel no longer reaches a message being sent). It keeps A27: a
-message is at most 2,000 characters, as the Custom message is, unless Longer reset messages is on.
+message is at most 2,000 characters, as the Custom message is, unless Longer messages is on.
 Switching its conversation off cancels it (H5).
 
 **Ceilings.** 20 a day, and 4 in any one conversation.
@@ -1040,7 +1061,7 @@ The sends of the continuation with no marker are pooled with the rest where MQP 
 has not, they go one at a time, and the journal says so.
 
 **Ceilings.** 96 a day, and core's 5 in any one conversation. **Measurement MQ: not made yet;
-MQP: passed** on `codex-cli 0.163.0-alpha.10.2`.
+MQP: passed** on `codex-cli 0.167.0-alpha.3.2` (first on `codex-cli 0.163.0-alpha.10.2`).
 MQ failing only holds it to 2 workers; it never turns it off.
 
 ### Queue for when a conversation is opened
@@ -1067,8 +1088,8 @@ is taken back, sent the ordinary way, and this turns itself off.
 **Departs from** [A11](STANDARDS.md#a-what-it-may-send-to-codex-and-when) (nothing is queued on the off
 chance that a conversation will be opened). It keeps A17, H4 and H6: every withdrawal still happens at once.
 
-**Ceilings.** 24 a day, and 5 in any one conversation. **Measurement M1: made** on `codex-cli
-0.163.0-alpha.10.2`; on any other version, a warning. **MQO and MQG: passed** there too (MQO is described
+**Ceilings.** 24 a day, and 5 in any one conversation. **Measurement M1: passed** on `codex-cli
+0.167.0-alpha.3.2` (first on `codex-cli 0.163.0-alpha.10.2`); on any other version, a warning. **MQO and MQG: passed** there too (MQO is described
 under Marker-free continuation).
 
 ### Open a waiting conversation in Codex
@@ -1099,7 +1120,7 @@ check finds the conversation loaded.
 
 **Ceilings.** Ten minutes between any two opens, an hour between two of one conversation, three for one message and
 24 a day - kept on disk, so they hold after a restart. **Measurement MOPEN: passed** on `codex-cli
-0.165.0-alpha.1.2` - a conversation the app did not hold, opened through its link, brought Codex to the front and
+0.167.0-alpha.3.2` (first on `codex-cli 0.165.0-alpha.1.2`) - a conversation the app did not hold, opened through its link, brought Codex to the front and
 was held by the app within ten seconds (thirty are allowed); on any other version, a warning.
 
 ### Run a conversation here while Codex is closed
@@ -1127,8 +1148,8 @@ its own), A2 (a way to Codex beside `codex queue`), [A11](STANDARDS.md#a-what-it
 lives for the turn, which this program ends). It keeps A4: the continuation carries its marker, and the
 marker proves its arrival.
 
-**Ceilings.** 24 a day, and 5 in any one conversation. **Measurement M6: made** on `codex-cli
-0.163.0-alpha.10.2`. **M6B: passed** there too; on any other version, a warning.
+**Ceilings.** 24 a day, and 5 in any one conversation. **Measurement M6: passed** on `codex-cli
+0.167.0-alpha.3.2` (first on `codex-cli 0.163.0-alpha.10.2`). **M6B: passed** there too; on any other version, a warning.
 
 ### Recover CLI, TUI and VS Code conversations
 
@@ -1192,21 +1213,25 @@ Custom message).
 **What it does.** When a subagent of one of your conversations stops on a failure, the parent is told in
 fixed words, one line for each subagent, five at most: "Subagent <its id> stopped: <why>. Resume or respawn
 it only if it is still needed." If the parent failed too, the lines are added to the continuation the program
-sends it anyway; if it finished normally, it is sent one continuation with the lines - only once MS passes
-on your Codex. Nothing is ever written to a subagent, and each stop is told once.
+sends it anyway; if it finished normally, it is sent one continuation with the lines: at the next look where MS passed
+on your Codex; where MS was not made there, only once the same stopped subagent has been read on two looks at least half
+a minute apart, with every subagent's status understood; never where MS failed on your version. Nothing is ever written to
+a subagent, and each stop is told once.
 
 **When it helps.** When a parent goes on without knowing that work it handed out stopped.
 
 **What it risks.** The parent may resume or respawn work you meant to drop. Only a subagent's id and a fixed
-word for why it stopped are told - never anything it said.
+word for why it stopped are told - never anything it said. Where MS was not made on your version, the follow-up rests on
+reading Codex's records of its subagents, which another version may keep differently; a reading that does not check out
+sends nothing. What was read is kept on this PC only and never counts as a measurement.
 
 **Departs from** [0.5](STANDARDS.md#0-the-edition-boundary), [A15](STANDARDS.md#a-what-it-may-send-to-codex-and-when)
 (subagent conversations are never detected or recovered) and
 [A26](STANDARDS.md#a-what-it-may-send-to-codex-and-when).
 
 **Ceilings.** 24 a day, and 5 in any one conversation. **Measurement MS: not made yet** - until it is, a
-parent that finished normally is told nothing,
-and MS failing does the same; it never turns it off.
+parent that finished normally is told only after the two looks above, and where MS fails, nothing;
+its failing never turns the capability off.
 
 ### Keep a conversation going
 
@@ -1216,20 +1241,24 @@ ended well and it has been idle for a minute, it sends one continuation of its o
 step of the plan." - up to the count you chose. It stops when a turn made no progress, when every step of
 the plan is completed, when a plan cannot be read, when a goal of Codex's own is keeping it going, when a
 turn failed or was interrupted, or when the count is used. It reads only the kinds of item a turn left and
-the status of each plan step, never their words. Until MK passes on your Codex, no more than 3 are sent.
+the status of each plan step, never their words. Where MK was not made on your Codex, no more than 3 are sent unless the
+conversation's plan is read with every step's status understood; a conversation with no plan gets the count you chose once
+three plans in a row have been read that way on that version. Where MK failed on your version, no more than 3 are sent.
 
 **When it helps.** When a long plan should go on step by step while you are away. Codex's own goals
 (`/goal`) are the first thing to try: they keep a conversation going within Codex's own limits.
 
 **What it risks.** Work goes on when you might have wanted it to stop: stop it on the page, or switch the
-conversation off. It is paced like every recovery.
+conversation off. It is paced like every recovery. Where MK was not made on your version, a plan read wrongly could keep a
+conversation going past a finished plan, up to the count you chose; each continuation still stops on no progress. What was
+read is kept on this PC only and never counts as a measurement.
 
 **Departs from** [A13](STANDARDS.md#a-what-it-may-send-to-codex-and-when) (only failures are recovered),
 [A26](STANDARDS.md#a-what-it-may-send-to-codex-and-when) and [B9](STANDARDS.md#b-what-it-reads-and-how) (nothing is
 read from the content of a conversation's items).
 
 **Ceilings.** 48 a day, and core's 5 in any one conversation. **Measurement MK: not made yet.**
-Until it passes, or where it fails, no more than 3 are sent; its failing never turns it off.
+Until it is made, the count is held as above; where it fails, no more than 3 are sent, and its failing never turns the capability off.
 
 ### Queue messages for later
 
@@ -1292,9 +1321,10 @@ is on), [C4](STANDARDS.md#c-network), [D2](STANDARDS.md#d-privacy-and-the-data-i
 on or cancel) and [H6](STANDARDS.md#h-user-control) (Cancel no longer reaches a message being sent). It keeps
 A20.
 
-**Ceilings.** 60 a day, and core's 5 in any one conversation. **Measurement MT: not made yet** - "after this
-turn" says it is unproven until it is, and where it fails that choice says so; its failing never turns the capability
-off. Its statement is at revision 2 since the send mode (v0.6.19): if it was on,
+**Ceilings.** 60 a day, and core's 5 in any one conversation. **Measurement MT: not made yet** - until it
+is, the editor says that "After this turn" is unproven on your Codex or, once such a message has ended there, how many
+were delivered on this PC and how many could not be confirmed, and where it fails the editor says so; its failing never turns the capability
+off. Its statement is at revision 3 - the send mode (v0.6.19) made it 2, and pictures 3: if it was on before,
 you read the new statement once and turn it on again.
 
 ### Steer the running turn
@@ -1377,17 +1407,17 @@ server's queue), [B7](STANDARDS.md#b-what-it-reads-and-how) (it reads messages a
 
 **Ceilings.** 60 a day, 30 in one conversation, one in flight in a conversation at a time - its own pace, not
 core's fifteen minutes and five a day. **Measurements M7, MC1 and MC2.** MC1 (a message shows as your own and
-starts a turn) passed on `codex-cli 0.162.0-alpha.17.2`; MC2 (where a turn's progress is read) found that the
+starts a turn) passed on `codex-cli 0.167.0-alpha.3.2` (first on `codex-cli 0.162.0-alpha.17.2`), and so did M7; MC2 (where a turn's progress is read) found that the
 history says first that a turn started and ended but shows no wait for an approval, so the chat says only "in
 progress" - recorded as a fail, which is the warning its statement carries on every Codex; on any other
-version MC1 is unmeasured too.
+version M7 and MC1 are unmeasured too.
 
 ### Recover every conversation but Codex's own
 
 **What it does.** Takes up a failed turn in every conversation of the Codex app except the ones Codex makes
 for itself: subagents (Tell a parent which of its subagents stopped handles those), reviews
 (`guardian_review`), memory passes (`memory_consolidation`) and conversations an agent created
-(`agent_created_thread`) - except a failed turn in one of those that the person started from the input box,
+(`agent_created_thread`) - except a failed turn in a conversation an agent created that the person started from the input box,
 which is theirs and is taken up in both editions, whatever this switch says (a turn Codex queued, a goal's
 turn, or one whose start Codex did not record is not). A conversation with a label Codex adds later is taken
 up too, instead of left alone. A conversation the Codex app records as its own is taken up whichever program its
@@ -1506,7 +1536,7 @@ reading) and [H6](STANDARDS.md#h-user-control) (a running turn is stopped).
 
 **Ceilings.** One stop and one continuation a conversation a window. **Measurement MIPC: passed** (codex-cli
 0.162.0-alpha.17.2, app 26.1007.9446.0; again on 0.163.0-alpha.10.2, app 26.1013.3656.0, with the stop that
-names its turn - f16c9ca2 on measure-20261017); **MU: passed** (codex-cli 0.162.0-alpha.17.2, 2026-10-10).
+names its turn - f16c9ca2 on measure-20261017 - and on 0.167.0-alpha.3.2); **MU: passed** (codex-cli 0.162.0-alpha.17.2, 2026-10-10).
 
 ### Usage and token analytics
 
@@ -1523,7 +1553,9 @@ project's conversations on demand; a project is named as Codex names it, else by
 page is shown and never kept. **Save as CSV...** writes the numbers - day, project, the five counts, and lifetime
 totals where only those are known - to a file you choose in the save dialog. A conversation the rollout files gave
 nothing for shows its lifetime total, as Codex keeps it. Where these counts failed their measurement (MTOK) on your
-Codex, no rollout file is read at all and the list shows each conversation's lifetime total instead.
+Codex, no rollout file is read at all and the list shows each conversation's lifetime total instead. Where they were not
+measured on your version, or failed only on another, each look checks the counts it reads; after two looks in a row whose
+counts do not hold up the list shows lifetime totals, until a look reads them cleanly again.
 
 **When it helps.** When you want to see which projects use your tokens, and how soon a window fills at the
 current pace.
@@ -1542,7 +1574,7 @@ product's own folders: the CSV goes where you choose).
 
 **Ceilings.** None come into play: it sends nothing to Codex. **Measurement MTOK: passed** on `codex-cli 0.167.0-alpha.3.2`
 (2026-11-08; its first record, read-only: a conversation's rollout and Codex's own columns agree on its token counts);
-on any other Codex the statement carries the warning that it was not measured there, and where it fails, the
+on any other Codex the statement carries the warning that it was not measured there, and each look is checked as above; where it fails, the
 narrower route above - its failing never turns it off. **MU: passed** (codex-cli 0.162.0-alpha.17.2, 2026-10-10) for the
 meter's readings.
 
@@ -1638,7 +1670,7 @@ and the page notes it; the next continuation still carries words.
 **Departs from** [A4](STANDARDS.md#a-what-it-may-send-to-codex-and-when) (no marker: the turn is proven by
 its id) and A26 (no words at all).
 
-**Ceilings.** 48 a day, and 5 in any one conversation. **Measurement M3B: passed** on `codex-cli 0.163.0-alpha.10.2`; on any other version, a warning.
+**Ceilings.** 48 a day, and 5 in any one conversation. **Measurement M3B: passed** on `codex-cli 0.167.0-alpha.3.2` (first on `codex-cli 0.163.0-alpha.10.2`); on any other version, a warning.
 
 ### Check for updates once a week
 
@@ -1702,10 +1734,11 @@ The terms of your ChatGPT plan apply to the accounts you use. MAL failed on `cod
 (2026-11-01): a sign-out made with `codex logout` reached the running app, but the `codex login` after it did not,
 and only a full restart of the app brought it up signed in - hence the restart. Restart closes the Codex app, and if
 Windows' request is not enough its process is ended as Task Manager would end it: anything unsaved in Codex's window,
-such as a message you were typing, may be lost. Until MALR - that sign-in, then this restart, brings Codex up with the
-new account - has passed on the Codex in force, the card offers no button: it says to sign out in Codex (Settings >
-Account) and sign in there with the other account, and a change is held for you all the same. Turned off, the digest and its key are deleted the next time the
-watcher runs.
+such as a message you were typing, may be lost. Where MALR - that sign-in, then this restart, brings Codex up with the
+new account - was not made on your version of Codex, the card says so above the button, and after the restart it reads the account
+again and says if Codex did not take up the new one. Where MALR failed on your version, the card offers no button: it says to sign out in
+Codex (Settings > Account) and sign in there with the other account. A change is held for you all the same. Turned off, the digest and its
+key are deleted the next time the watcher runs.
 
 **Departs from** [B2](STANDARDS.md#b-what-it-reads-and-how) and [B3](STANDARDS.md#b-what-it-reads-and-how)
 (Switch to this account writes Codex's sign-in file), [B4](STANDARDS.md#b-what-it-reads-and-how) (`account/read`
@@ -1724,13 +1757,13 @@ if Windows' request to close it was not enough),
 `codex-cli 0.162.0-alpha.17.2`; **MAL: failed** on `codex-cli 0.166.0-alpha.5.1` (2026-11-01, partial: the
 sign-out reached the running app, the sign-in did not), kept as the record of the plain route; **MALR: passed** on
 `codex-cli 0.166.0-alpha.5.1` (2026-11-02: after the same sign-out and sign-in, Windows asked Codex to quit, it did, and
-it came back signed in). MA without a pass on the version in force is a warning; MALR without one only hides the button - and, failed,
-it is hidden because its measurement failed - and never turns the switch off.
+it came back signed in). MA without a pass on the version in force is a warning; MALR not made there is a note above the
+button, and MALR failed there hides the button, because its measurement failed; neither turns the switch off.
 
 ### Switch to another saved account at a usage limit
 
 **Offered, off until you turn it on.** It was hidden until MPROFILE and MSWAP passed; both did on `codex-cli
-0.166.0-alpha.6` (2026-11-06). On any other Codex it shows the unmeasured warning. It needs Switch the Codex account on.
+0.166.0-alpha.6` (2026-11-06) and again on `codex-cli 0.167.0-alpha.3.2`. On any other Codex it shows the unmeasured warning. It needs Switch the Codex account on.
 
 **What it does.** You save your own other Codex accounts on its card: **Add an account...** runs Codex's own
 `codex login` in a private folder under the product's home, and you sign in in your browser on OpenAI's page - the
@@ -1770,8 +1803,9 @@ does; nothing asks Codex for a token), C4 (it acts on its own), C9 (usage of acc
 (encrypted sign-in copies are kept), E8 (it ends the Codex app's process if Windows' request is not enough) and F6
 (`codex login` is not a listed process).
 
-**Ceilings.** Those of the early look at P7 (24 a day, 5 in one conversation), beside its own 10 switches a day.
-**Measurements MPROFILE and MSWAP: passed** on `codex-cli 0.166.0-alpha.6` (2026-11-06) - a second saved account read
+**Ceilings.** The early looks at waiting recoveries it makes after a switch, 24 a day and 5 in any one conversation, and 10
+switches a day of its own.
+**Measurements MPROFILE and MSWAP: passed** on `codex-cli 0.167.0-alpha.3.2` (first on `codex-cli 0.166.0-alpha.6`, 2026-11-06) - a second saved account read
 on a scratch home left the real sign-in, the app and its account as they were (MPROFILE); the app came up as the other
 saved account and back, each with no sign-in page and no other Codex engine running (MSWAP, completed by the maintainer).
 
@@ -1913,20 +1947,21 @@ headings as the last four bullets below.
   Codex's app server; CLI, TUI and IDE sessions; a full context compacted, then continued; another
   model at capacity; a continuation with no words - all built in v0.6.16-beta.4, described
   [above](#todays-capabilities); and a continuation inside the turn through a Codex Stop hook, built in v0.6.20 and
-  hidden because its measurement M4 failed (`codex-cli 0.162.0-alpha.17.2`, 2026-10-10, and `codex-cli 0.166.0-alpha.5.1`,
-  2026-10-31: Codex does not run the hook after a failed turn). (Codex's own retry settings stay in the product, hidden.
+  hidden because its measurement M4 failed (`codex-cli 0.162.0-alpha.17.2`, 2026-10-10, `codex-cli 0.166.0-alpha.5.1`,
+  2026-10-31, and `codex-cli 0.167.0-alpha.3.2`, 2026-11-07: Codex does not run the hook after a failed turn). (Codex's own retry settings stay in the product, hidden.
   Their first route failed its measurement MB: Codex refuses the write under `model_providers.openai`
   (`config/value/write`, -32600) on `codex-cli 0.162.0-alpha.17.2` (2026-10-16) and again on `codex-cli
   0.166.0-alpha.5.1` (2026-10-31), by design - its built-in provider cannot be overridden. Their new route copies that
   provider, with the retries set, into a provider of the product's own, given only to the Codex server the product
   starts for its own turns and written nowhere in Codex's configuration; it is offered only once a Codex passes its
-  measurement MB2, which failed on `codex-cli 0.166.0-alpha.6` (2026-11-06): Codex refuses to resume (`thread/resume`,
+  measurement MB2, which failed on `codex-cli 0.166.0-alpha.6` (2026-11-06) and, as MB did, again on `codex-cli
+0.167.0-alpha.3.2`: Codex refuses to resume (`thread/resume`,
   -32600) a conversation made under its built-in provider under a provider of the product's own
   (`modelProviderMismatch`), so they stay hidden because their measurement failed.)
 - **Around recovery** - usage analytics (the live usage meter and the wrap-up near a limit are built,
   described [above](#todays-capabilities)); a provider status feed and push notifications through one courier process, the advanced edition's only
   outbound network code; a local API and web view, remote control over Telegram and a read-only view
-  of other PCs; switching the Codex account on your command. *Open Codex* on a notice and a weekly update check while idle are
+  of other PCs; switching the Codex account on your command - all built in v0.6.20 and v0.6.22 and described there too. *Open Codex* on a notice and a weekly update check while idle are
   built in v0.6.18, and crash supervision and a wake timer for a reset in v0.6.19-beta, described
   [above](#todays-capabilities).
 - **The chat inside the Dashboard** - chatting with a Codex conversation inside the Dashboard, reading it and

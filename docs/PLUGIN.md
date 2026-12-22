@@ -55,7 +55,7 @@ a string in a build script.
 The server exists so the product can be managed from inside Codex - status, pending
 recoveries, settings, pause and resume, cancel - and so those actions mean the same thing they
 mean everywhere else, because every one of them goes through the same control layer
-(`control.py`) the settings window's bridge uses. The ones the command line also offers -
+(the core's `car-control`; up to v0.6.26, `control.py`) the settings window's bridge uses. The ones the command line also offers -
 pausing, resuming, cancelling, the status and the pending list - end in the same store
 operations it uses.
 
@@ -103,7 +103,7 @@ the installation directory. The last two are described below the table.
 | Tool | What it does | Marked destructive |
 | --- | --- | --- |
 | `open_settings` | Shows the settings panel. Opening it changes nothing. | no |
-| `get_status` | Whether recovery is on, whether the watcher is running, counts by state, the version (from v0.6.11 with the edition installed, as a code) and the current settings, from v0.6.11 Codex's usage as the watcher last read it - numbers and times only - and the Codex compatibility summary the Dashboard's Diagnostics page shows, as codes only - no Codex version string, no path, no free text, and not what other people report about that version. From v0.6.12, while the power action has its file, also its state, as closed words and times. From v0.6.26 also the watcher's self-check, `watcher.self_check`: where Codex changed and recovery or detection cannot work here, its closed word (`blocked`), the newest error code Codex reported that this version does not know with its count in the last day, Codex's version where it runs in a layout this version was not tested on, and the version of this product it was updated from while no look since has paired the app's server - or null while it says none of these or no watcher runs. | no |
+| `get_status` | Whether recovery is on, whether the watcher is running, counts by state, the version (from v0.6.11 with the edition installed, as a code) and the current settings, from v0.6.11 Codex's usage as the watcher last read it - numbers and times only - and the Codex compatibility summary the Dashboard's Diagnostics page shows, as codes only - no Codex version string, no path, no free text, and not what other people report about that version. From v0.6.12, while the power action has its file, also its state, as closed words and times. From v0.6.26 also the watcher's self-check, `watcher.self_check`: where Codex changed and recovery or detection cannot work here, its closed word (`blocked`), the newest error code Codex reported that this version does not know with its count in the last day, Codex's version where it runs in a layout this version was not tested on, and the version of this product it was updated from while no look since has paired the app's server, and from v0.6.27 the newest label of Codex's this version does not know on a conversation it left alone (`unknown_label`: its kind, its word, how many conversations, Codex's version, and a sentence that says it) - or null while it says none of these or no watcher runs. | no |
 | `list_pending` | Pending recoveries with their interruption ids, conversation ids, stored state, public code, reason, overlays and attempt counts. With `include_finished: true`, the recoveries that have already finished as well. | no |
 | `get_recovery_statistics` | How many interruptions were detected, how many continuations were sent, how they ended, and the median waits, over the last `days` days or all of it. Counts only; no ids. | no |
 | `get_recovery_timeline` | One interruption and everything that continued it, as codes and times. | no |
@@ -125,7 +125,7 @@ the installation directory. The last two are described below the table.
 
 "Marked destructive" is MCP's `destructiveHint` annotation, which the server declares for
 each tool. It requests approval; Codex and your approval settings decide whether to ask.
-Actual Codex approval behavior has not been observed for this release; the tests check the
+Actual Codex approval behavior has not been observed; the tests check the
 annotations only. A tool that can add automation is marked.
 Turning recovery back on - globally, or for one conversation - re-arming a record that had
 stopped, changing or restoring settings (either can switch a recovery category back on),
