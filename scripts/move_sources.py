@@ -11,6 +11,7 @@ computed paths need review; --step proof checks the frozen bytes independently.
 from __future__ import annotations
 
 import argparse
+import ast
 from collections import Counter
 import hashlib
 import json
@@ -19,6 +20,8 @@ from pathlib import Path, PurePosixPath
 import posixpath
 import re
 import subprocess
+import sys
+import tempfile
 
 
 TREES = ("advanced", "gui", "rust")
@@ -33,6 +36,22 @@ HISTORICAL = {"tests/rustdiff/advledger_s72a.py", "tests/rustdiff/advledger_s72d
               "tests/rustdiff/advledger_s72e1.py", "tests/rustdiff/advledger_s72e2.py",
               "tests/rustdiff/diffs_stdfix_launcher.py"}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+DECISION = "2026-12-22: the folder move: reads the same files (maintainer)"
+STANDARDS = ("docs/STANDARDS.md", "docs/STANDARDS.ko.md")
+READ_CASES = {
+    "tests/srcscan.py": "test_srcscan.ListingTests",
+    "tests/test_repo_hygiene.py": "test_repo_hygiene.NamedTestFileTests",
+    "tests/test_compat_surfaces.py": "test_compat_surfaces.ReleaseTests",
+    "tests/test_privacy_bare_hosts.py": "test_privacy_bare_hosts.BareHostTests",
+    "tests/test_remote_debug_off.py": "test_remote_debug_off.StaticTests",
+    "tests/test_release_list_bound.py": "test_release_list_bound.BoundTests",
+    "tests/test_gui_v0623_days.py": "test_gui_v0623_days.TrayGateTests",
+    "tests/test_source.py": "test_source.StaticQueryTests",
+    "advanced/tests/test_advanced_schema_v8.py": "test_advanced_schema_v8.OlderReleaseTests",
+    "tests/test_version_picker.py": ("test_version_picker.AdvancedStateSinceTests",
+                                     "test_version_picker.ListingTests.test_the_versions_it_is_judged_by"),
+}
+RELEASED_GATE = "tests/test_released_calls.py"
 
 
 def git(root, *args, data=None):
@@ -215,6 +234,8 @@ def path_rewrite(text, file, compat, inventory):
         text = text.replace('self.assertNotIn("advanced", builder.APP_TREES)', 'self.assertNotIn("src/advanced", builder.APP_TREES)')
     if file == "tests/test_privacy_bare_hosts.py":
         text = text.replace('"build/install", "gui",', '"build/install", "src/gui",')
+    if file == "tests/test_compat_surfaces.py":
+        text = text.replace("the Rust lane's release build of src/rust/", "the Rust lane's release build of rust/")
     if file in ("tests/test_rust_install.py", "advanced/tests/test_advanced_state_options.py"):
         # These extract fixed pre-move releases. Keep the path in those trees.
         text = text.replace('"src/advanced/src/codex_auto_resume_advanced"],',
@@ -347,7 +368,7 @@ def semantic_rewrite(text, file):
         replace('if "__pycache__" not in path.parts)', 'if "__pycache__" not in path.parts\n                  and path.relative_to(SRC).parts[0] not in ("advanced", "rust", "gui"))')
     elif file == "tests/test_compat_surfaces.py":
         replace('self.assertIn(Path(name).parts[0], self.builder.APP_TREES)',
-                'self.assertTrue(any(Path(name).is_relative_to(tree) for tree in self.builder.APP_TREES), name)')
+                'self.assertIn(next((tree for tree in self.builder.APP_TREES if Path(name).is_relative_to(tree)), Path(name).parts[0]), self.builder.APP_TREES)')
     elif file == "tests/test_privacy_bare_hosts.py":
         replace('patterns.append(tree + "/*")',
                 'patterns.append(tree if tree in make_release.APP_FILES else tree + "/*")')
@@ -578,6 +599,183 @@ def authenticated(path, tagged, ledger, original):
     return None, "baseline differs from tag and has no matching approved digest"
 
 
+def read_digest(paths):
+    return digest(json.dumps(sorted(set(paths)), ensure_ascii=False).encode("utf-8"))
+
+
+def same_reads_ast(original, moved, path, compat, inventory):
+    """Only the anchored, reviewed path computations can normalize an AST.
+
+    Authenticate the input separately. Comparing the entire expected AST avoids
+    wildcarding constants, calls or assertion arguments. The byte check also
+    protects comments and messages outside the syntax tree.
+    """
+    if path not in READ_CASES:
+        return False
+    try:
+        text = normalize(original).decode("utf-8")
+        paths_only = path_rewrite(text, path, compat, inventory)
+        expected = semantic_rewrite(paths_only, path)
+        actual = normalize(moved).decode("utf-8")
+        # In addition to the full AST comparison, hold assertion expressions
+        # and test names across the semantic rule itself. Only the first
+        # operand of the packaging membership assertion computes a new path.
+        def protected(source):
+            tree = ast.parse(source)
+            names = [node.name for node in ast.walk(tree)
+                     if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")]
+            assertions = []
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Assert):
+                    assertions.append(ast.dump(node))
+                elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                      and (node.func.attr.startswith("assert") or node.func.attr == "fail")):
+                    if (path == "tests/test_compat_surfaces.py" and node.func.attr == "assertIn"
+                            and len(node.args) == 2 and ast.unparse(node.args[1]) == "self.builder.APP_TREES"):
+                        node.args[0] = ast.Constant("repository path")
+                    assertions.append(ast.dump(node))
+            return names, assertions
+
+        return (expected == actual and protected(paths_only) == protected(actual)
+                and ast.dump(ast.parse(expected)) == ast.dump(ast.parse(actual)))
+    except (ValueError, SyntaxError, UnicodeError):
+        return False
+
+
+def read_set_matches(entry, paths):
+    return entry["files"] == sorted(set(paths)) and entry["sha256"] == read_digest(paths)
+
+
+def repository_enumeration(target, inventory):
+    return target in inventory or (any(mark in target for mark in "*?[")
+                                   and str(PurePosixPath(target).parent) in inventory)
+
+
+def audit_case(root, path):
+    """Run the source-reading cases in an isolated process and trace explicit reads."""
+    import io
+    import tarfile
+    import unittest
+
+    tracked = set(names(root))
+    inventory = path_inventory(tracked)
+    reads, events, enumerations = set(), Counter(), set()
+    advanced = path.startswith("advanced/")
+    source = root / ("src/advanced" if (root / "src/advanced").is_dir() else "advanced")
+    sys.path[:0] = [str(root / "src"), str(root / "tests")]
+    if advanced:
+        sys.path[:0] = [str(source / "src"), str(source / "tests")]
+
+    def audit(event, args):
+        if event in ("os.scandir", "os.listdir", "glob.glob", "glob.glob/2", "pathlib.Path.glob", "pathlib.Path.rglob"):
+            events[event] += 1
+            # Directory walks may legitimately take another route through the
+            # relocated tree. Record their targets as well as their counts;
+            # the verdict compares the files actually opened or archived.
+            if args and isinstance(args[0], (str, bytes, os.PathLike)):
+                try:
+                    target = Path(os.fsdecode(args[0])).absolute().relative_to(root).as_posix()
+                except ValueError:
+                    pass
+                else:
+                    if not repository_enumeration(target, inventory):
+                        return
+                    enumerations.add((event, target))
+        if event != "open" or not isinstance(args[0], (str, bytes, os.PathLike)):
+            return
+        if args[2] & (os.O_WRONLY | os.O_RDWR):
+            return
+        # Python's import machinery loads code, rather than the test reading
+        # repository inputs. Exclude that implementation-dependent bytecode I/O.
+        frame = sys._getframe(1)
+        if frame.f_globals.get("__name__", "").startswith(("_frozen_importlib", "importlib.")):
+            return
+        try:
+            relative = Path(os.fsdecode(args[0])).absolute().relative_to(root).as_posix()
+        except ValueError:
+            return
+        if relative in tracked:
+            reads.add(relative)
+
+    sys.addaudithook(audit)
+    # Git opens its object store in another process, outside Python's open
+    # audit. Account for the actual archive members and successful blob reads
+    # as revision-qualified inputs, rather than treating an archive as empty.
+    run_git = subprocess.run
+
+    def record_git(argv, *args, **kwargs):
+        result = run_git(argv, *args, **kwargs)
+        if not isinstance(argv, (list, tuple)) or not argv or Path(argv[0]).stem != "git" or result.returncode:
+            return result
+        if "archive" in argv and isinstance(result.stdout, bytes):
+            command = argv.index("archive")
+            ref = next(item for item in argv[command + 1:] if not item.startswith("-"))
+            with tarfile.open(fileobj=io.BytesIO(result.stdout)) as archive:
+                reads.update(ref + ":" + member.name for member in archive if member.isfile())
+        elif "show" in argv:
+            for item in argv[argv.index("show") + 1:]:
+                if ":" in item and not item.startswith("-"):
+                    reads.add(item)
+        return result
+
+    subprocess.run = record_git
+    cases = READ_CASES[path]
+    suite = unittest.defaultTestLoader.loadTestsFromNames((cases,) if isinstance(cases, str) else cases)
+    result = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
+    if result.errors or result.testsRun == len(result.skipped):
+        raise SystemExit("read audit did not pass: " + path)
+    print(json.dumps({"files": sorted(reads), "events": dict(events), "enumerations": sorted(enumerations), "tests": result.testsRun,
+                      "skipped": len(result.skipped), "failures": sorted(test.id() for test, _ in result.failures)}))
+
+
+def measure_reads(root, compat, moved, paths=READ_CASES):
+    """Collect per-case input sets, mapping physical moved paths back to old names."""
+    folder = root / "build/cache"
+    folder.mkdir(parents=True, exist_ok=True)
+    evidence = {}
+    for path in paths:
+        with tempfile.TemporaryDirectory(prefix="move-reads-", dir=folder) as home:
+            env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH="",
+                       TEMP=home, TMP=home, LOCALAPPDATA=home, APPDATA=home, CODEX_HOME=home,
+                       CODEX_AUTO_RESUME_HOME=home, USERPROFILE=home, HOME=home)
+            env.pop("CODEX_AR_EDITION", None)
+            env.pop("CODEX_AR_CORE", None)
+            if path.startswith("advanced/"):
+                env["CODEX_AR_EDITION"] = "advanced"
+            run = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--checkout", str(root),
+                                  "--audit-case", path], cwd=root, env=env, capture_output=True,
+                                 encoding="utf-8", errors="replace", timeout=900, creationflags=NO_WINDOW)
+        if run.returncode:
+            evidence[path] = {"error": run.stderr + "\n" + run.stdout, "files": []}
+            print("READ AUDIT ERROR", path, evidence[path]["error"], flush=True)
+            continue
+        result = json.loads(run.stdout.splitlines()[-1])
+        def original(name):
+            ref, separator, location = name.partition(":")
+            return ref + separator + old_path(location) if separator else old_path(name)
+
+        files = sorted(set(original(name) if moved else name for name in result["files"]))
+        evidence[path] = {"files": files, "sha256": read_digest(files), "events": result["events"],
+                          "enumerations": result["enumerations"],
+                          "tests": result["tests"], "skipped": result["skipped"], "failures": result["failures"]}
+        print("READS", path, len(files), "assertion failures", result["failures"], flush=True)
+    return evidence
+
+
+def released_gate_source(source, scan):
+    ending = "\r\n" if "\r\n" in source else "\n"
+    before = 'AMENDED_MODULES = {'
+    after = before + ending + '    "srcscan": ("2026-12-22", "the folder move: reads the same files (maintainer)",' + ending + '                "' + digest(scan) + '"),'
+    assert source.count(before) == 1
+    source = source.replace(before, after)
+    before = 'self.assertTrue(unchanged(name), "tests/%s.py is not the file %s has" % (name, TAG))'
+    assert source.count(before) == 1
+    source = source.replace(before, 'self.assertTrue(unchanged(name) or module_amended(name), "tests/%s.py is not the file %s has" % (name, TAG))')
+    before = 'self.assertIn(name, neutral.MODULES)'
+    assert source.count(before) == 1
+    return source.replace(before, 'self.assertIn(name, (*neutral.MODULES, *HELPERS))')
+
+
 def layout_rules(files, compat):
     """Compact path table; exact entries override the containing tree."""
     result = {tree + "/": "src/" + tree + "/" for tree in TREES}
@@ -635,7 +833,7 @@ def judge_layout(listing, tagged, baseline, current, files):
     return problems, recovered
 
 
-def gate_inputs(root, listing):
+def gate_inputs(root, listing, *, audit=True):
     layout = listing["path_only"]
     baseline = layout["baseline"]
     if not re.fullmatch(r"[0-9a-f]{40}", baseline):
@@ -652,10 +850,81 @@ def gate_inputs(root, listing):
         if path != destination and (root / path).exists():
             problems.append(f"{path}: old frozen path still exists")
     found, recovered = judge_layout(listing, tagged, old, current, names(root, baseline))
+    inventory = path_inventory(names(root, baseline))
+    # The published main and generated Korean views intentionally have one
+    # language. Ask the repository's shared language check, which also refuses
+    # a partially deleted set of translations.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("migration_languages", root / "tests/languages.py")
+    languages = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(languages)
+    korean = languages.generated_ko_branch()
+    both = languages.both_languages()
+
+    def projected_files(paths):
+        return sorted(set(path for path in paths if both or ":" in path or not path.endswith(".ko.md")))
+    same = listing.get("same_reads", {})
+    if not same:
+        found.append("same-reads decision is missing")
+    else:
+        entries = same["entries"]
+        valid_decision = same["decision"] == DECISION and set(entries) == set(READ_CASES)
+        if not valid_decision:
+            found.append("same-reads decision or file set differs")
+        valid = {}
+        for path in sorted(set(entries) & set(READ_CASES)):
+            entry = entries[path]
+            original, reason = authenticated(path, tagged[path], listing, old[path])
+            if (original is None or current[path] is None or path in recovered
+                    or not same_reads_ast(original, current[path], path, layout["compat"], inventory)):
+                found.append(f"{path}: same-reads AST differs ({reason})")
+            elif not read_set_matches(entry, entry["files"]):
+                found.append(f"{path}: same-reads recorded digest or file set differs")
+            else:
+                valid[path] = original
+        # Do not execute an unapproved changed test (or an unapproved helper
+        # that another test may import). Authenticate all ten ASTs first.
+        if audit and valid_decision and set(valid) == set(READ_CASES):
+            measured = measure_reads(root, layout["compat"], True)
+            for path, original in valid.items():
+                entry = entries[path]
+                projection = projected_files(entry["files"])
+                projected = {"files": projection, "sha256": read_digest(projection)}
+                if ("error" in measured[path] or not read_set_matches(projected, measured[path]["files"])
+                        or any(entry[key] != measured[path][key] for key in ("tests", "skipped", "failures"))):
+                    missing = sorted(set(projection) - set(measured[path]["files"]))
+                    extra = sorted(set(measured[path]["files"]) - set(projection))
+                    found.append(f"{path}: same-reads audit differs; missing={missing}, extra={extra}")
+                else:
+                    recovered[path] = original
+        else:
+            found.append("same-reads audit requires all ten authenticated ASTs and recorded digests")
+        original, reason = authenticated(RELEASED_GATE, tagged[RELEASED_GATE], listing, old[RELEASED_GATE])
+        expected = released_gate_source(original.decode("utf-8"), current["tests/srcscan.py"]) if original else ""
+        if (same.get("released_helper") != digest(expected.encode("utf-8"))
+                or normalize(current[RELEASED_GATE]) != normalize(expected.encode("utf-8"))):
+            found.append("v0.6.10 helper amendment gate differs")
+        else:
+            recovered[RELEASED_GATE] = original
+    standards = listing.get("standards_paths", {})
+    if not standards:
+        found.append("standards path exception is missing")
+    else:
+        originals = blobs(root, baseline, STANDARDS)
+        if set(standards) != set(STANDARDS):
+            found.append("standards path exception has the wrong file set")
+        for path in STANDARDS:
+            if standards.get(path) != digest(originals[path]):
+                found.append(f"{path}: standards baseline digest differs")
+            if not both and path != STANDARDS[int(korean)]:
+                continue
+            destination = STANDARDS[0] if korean else path
+            if not path_only(originals[path], (root / destination).read_bytes(), path, layout["compat"], inventory):
+                found.append(f"{path}: standards text differs beyond paths")
     return locations, problems + found, recovered
 
 
-def generate_gate(root, baseline, compat, inventory, indexed, changes):
+def generate_gate(root, baseline, compat, inventory, indexed, changes, reads):
     """Generate the gate and its additive ledger section from the real patch."""
     from migration_gate import gate_source
 
@@ -666,9 +935,24 @@ def generate_gate(root, baseline, compat, inventory, indexed, changes):
     ledger = json.loads(indexed[LEDGER])
     if "path_only" in ledger:
         raise ValueError("path-only section already exists")
+
+    def index_text(path):
+        # The move's index is the original source, even if the generated
+        # gate is being reproduced for a rehearsal. Keep checkout newlines.
+        text = normalize(indexed[path]).decode("utf-8")
+        return text.replace("\n", "\r\n") if b"\r\n" in (root / path).read_bytes() else text
     changed = {path.relative_to(root).as_posix(): data for path, data in changes}
     current = {path: changed.get(new_path(path, compat), indexed.get(new_path(path, compat))) for path in paths}
+    if reads["baseline"] != baseline or set(reads["entries"]) != set(READ_CASES):
+        raise ValueError("read audit is not for this baseline and exact decision")
+    original, reason = authenticated(RELEASED_GATE, tagged[RELEASED_GATE], ledger, old[RELEASED_GATE])
+    if original is None:
+        raise ValueError("released helper gate baseline: " + reason)
+    helper = released_gate_source(index_text(RELEASED_GATE), current["tests/srcscan.py"]).encode("utf-8")
+    current[RELEASED_GATE] = helper
+    changes.append((root / RELEASED_GATE, helper))
     accepted, failures = [], []
+    same = {}
     unchanged = absent = quiet = 0
     for path in paths:
         if path in ledger["no_verdict"]:
@@ -681,26 +965,49 @@ def generate_gate(root, baseline, compat, inventory, indexed, changes):
             authorized, reason = authenticated(path, tagged[path], ledger, old[path])
             if authorized is not None and current[path] is not None and path_only(authorized, current[path], path, compat, inventory):
                 accepted.append(path)
+            elif (path in READ_CASES and authorized is not None and current[path] is not None
+                  and same_reads_ast(authorized, current[path], path, compat, inventory)):
+                entry = reads["entries"][path]
+                if entry["sha256"] != read_digest(entry["files"]) or not entry["tests"]:
+                    raise ValueError("invalid baseline read evidence: " + path)
+                # Only repository traversal targets belong in the permanent
+                # ledger. Audit workers also enumerate their temporary homes.
+                same[path] = dict(entry, enumerations=[event for event in entry["enumerations"]
+                                                       if repository_enumeration(event[1], inventory)])
+            elif path == RELEASED_GATE:
+                pass
             else:
                 failures.append(path)
                 print("NEEDS THE MAINTAINER", path, reason if authorized is None else "more than paths")
     layout = {"baseline": baseline, "compat": compat, "moves": layout_rules(original_files, compat),
               "files": sorted(accepted)}
     ledger["path_only"] = layout
+    if set(same) != set(READ_CASES):
+        raise ValueError("same-reads rule did not produce the ten approved files: " + repr(set(READ_CASES) - set(same)))
+    ledger["same_reads"] = {"decision": DECISION, "entries": same, "released_helper": digest(helper)}
+    originals = blobs(root, baseline, STANDARDS)
+    for path in STANDARDS:
+        if not path_only(originals[path], changed.get(path, indexed[path]), path, compat, inventory):
+            raise ValueError("standards change beyond paths: " + path)
+    ledger["standards_paths"] = {path: digest(data) for path, data in originals.items()}
     problems, recovered = judge_layout(ledger, tagged, old, current, original_files)
     if problems or set(recovered) != set(accepted):
         raise ValueError("generated path-only ledger failed its own judge: " + repr(problems))
     print("Frozen proof:", len(paths), "unchanged", unchanged, "path-only", len(accepted),
+          "same-reads (pending audit)", len(same), "released-helper", 1,
           "failed", len(failures), "absent", absent, "no verdict", quiet)
     # Append the table; leave all previous entries and digests byte-for-byte.
-    ledger_text = (root / LEDGER).read_bytes().decode("utf-8")
+    ledger_text = index_text(LEDGER)
     ending = "\r\n" if "\r\n" in ledger_text else "\n"
     end = ledger_text.rfind("}")
     prefix = ledger_text[:end].rstrip()
-    table = json.dumps(layout, indent=2, ensure_ascii=False).replace("\n", ending + "  ")
-    result = prefix + "," + ending + '  "path_only": ' + table + ending + ledger_text[end:]
+    result = prefix
+    for key in ("path_only", "same_reads", "standards_paths"):
+        table = json.dumps(ledger[key], indent=2, ensure_ascii=False).replace("\n", ending + "  ")
+        result += "," + ending + '  "' + key + '": ' + table
+    result += ending + ledger_text[end:]
     assert json.loads(result) == ledger
-    source = gate_source((root / GATE).read_bytes().decode("utf-8"))
+    source = gate_source(index_text(GATE))
     print("GENERATE", GATE, LEDGER)
     return [(root / GATE, source.encode("utf-8")), (root / LEDGER, result.encode("utf-8"))]
 
@@ -721,7 +1028,8 @@ def proof(root, compat, baseline, dry_run=False):
         elif old[path] is None and now is None:
             counts["absent"] += 1
         elif path in recovered:
-            counts["path-only"] += 1
+            kind = "same-reads" if path in listing.get("same_reads", {}).get("entries", {}) else "released-helper" if path == RELEASED_GATE else "path-only"
+            counts[kind] += 1
         elif now is not None and old[path] is not None and normalize(now) == normalize(old[path]):
             counts["unchanged"] += 1
         else:
@@ -729,6 +1037,9 @@ def proof(root, compat, baseline, dry_run=False):
             print("NEEDS THE MAINTAINER", path, "non-path difference")
     for problem in problems:
         print("FAIL", problem)
+    if not any("standards" in problem.lower() for problem in problems):
+        print("Standards path-only:", sum((root / path).is_file() for path in STANDARDS))
+    counts.setdefault("fail", 0)
     print("Frozen:", len(locations), dict(counts), "path judge problems", len(problems))
     counts["fail"] += len(problems)
     return counts
@@ -773,7 +1084,7 @@ def format_workspaces(root):
         subprocess.run(["cargo", "fmt"], cwd=workspace, check=True, creationflags=NO_WINDOW)
 
 
-def rewrite(root, compat, dry_run, baseline):
+def rewrite(root, compat, dry_run, baseline, reads):
     files = names(root)
     if any(not (root / "src" / tree).is_dir() for tree in TREES):
         raise SystemExit("run the move step first")
@@ -819,7 +1130,7 @@ def rewrite(root, compat, dry_run, baseline):
             counts[original.split("/")[0]] += 1
             print("REWRITE", name)
             changes.append((path, result.encode("utf-8")))
-    changes.extend(generate_gate(root, baseline, compat, inventory, indexed, changes))
+    changes.extend(generate_gate(root, baseline, compat, inventory, indexed, changes, reads))
     if not dry_run:
         for path, data in changes:
             path.write_bytes(data)
@@ -841,20 +1152,38 @@ def rewrite(root, compat, dry_run, baseline):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
-    parser.add_argument("--compat", required=True, choices=("keep", "move"))
-    parser.add_argument("--step", required=True, choices=("move", "rewrite", "proof"))
+    parser.add_argument("--compat", choices=("keep", "move"))
+    parser.add_argument("--step", choices=("move", "rewrite", "proof", "measure"))
+    parser.add_argument("--read-evidence", type=Path, help="baseline read-audit JSON (measure writes it, rewrite reads it)")
+    parser.add_argument("--audit-case", choices=READ_CASES, help=argparse.SUPPRESS)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--baseline", help="pre-move revision for rewrite and frozen proof")
     args = parser.parse_args()
     root = args.checkout.resolve()
     if Path(os.fsdecode(git(root, "rev-parse", "--show-toplevel").strip())).resolve() != root:
         parser.error("checkout must be the repository root")
+    if args.audit_case:
+        audit_case(root, args.audit_case)
+        return 0
+    if not args.step or not args.compat:
+        parser.error("--step and --compat are required")
+    if args.step == "measure":
+        if not args.read_evidence or (root / "src/advanced").exists():
+            parser.error("measure requires the pre-move checkout and --read-evidence")
+        if git(root, "diff", "--name-only", "-z") or git(root, "diff", "--cached", "--name-only", "-z"):
+            parser.error("measure requires a clean tracked pre-move checkout")
+        baseline = git(root, "rev-parse", "HEAD").decode().strip()
+        entries = measure_reads(root, args.compat, False)
+        if any("error" in entry for entry in entries.values()):
+            raise SystemExit("pre-move read audit failed; no evidence was written")
+        args.read_evidence.write_text(json.dumps({"baseline": baseline, "entries": entries}, indent=2), encoding="utf-8")
+        return 0
     if args.step == "move":
         move(root, args.compat, args.dry_run)
     elif args.step == "rewrite":
-        if not args.baseline:
-            parser.error("rewrite requires --baseline (the pre-move revision)")
-        rewrite(root, args.compat, args.dry_run, args.baseline)
+        if not args.baseline or not args.read_evidence:
+            parser.error("rewrite requires --baseline and --read-evidence from measure")
+        rewrite(root, args.compat, args.dry_run, args.baseline, json.loads(args.read_evidence.read_bytes()))
     else:
         if not args.baseline:
             parser.error("proof requires --baseline (the pre-move revision)")

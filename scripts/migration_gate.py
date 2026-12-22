@@ -45,6 +45,30 @@ PLANTS = '''
         now = b'ROOT / "src" / "gui" / "Window.cs"\\n'
         self.assertTrue(self.path_case(old, now, extra_paths=("src/gui/Window.cs",))[0])
 
+    def test_same_reads_refuses_missing_or_extra_files(self):
+        files = ["gui/Window.cs", "gui/Other.cs"]
+        entry = {"files": sorted(files), "sha256": read_digest(files)}
+        self.assertTrue(read_set_matches(entry, files))
+        self.assertFalse(read_set_matches(entry, files[:1]))
+        self.assertFalse(read_set_matches(entry, files + ["gui/Extra.cs"]))
+
+    def test_same_reads_refuses_a_changed_assertion_or_expected_value(self):
+        path = "tests/test_release_list_bound.py"
+        old = b'files = [*sorted((ROOT / "src").rglob("*.py"))]\\nself.assertEqual(count, 1)\\n'
+        inventory = {path, "src", "src/auto_resume.py", "src/codex_auto_resume"}
+        moved = rewrite_text(old.decode(), path, "keep", inventory).encode()
+        self.assertTrue(same_reads_ast(old, moved, path, "keep", inventory))
+        self.assertFalse(same_reads_ast(old, moved.replace(b"assertEqual", b"assertNotEqual"), path, "keep", inventory))
+        self.assertFalse(same_reads_ast(old, moved.replace(b"count, 1", b"count, 2"), path, "keep", inventory))
+
+    def test_standards_paths_refuse_a_changed_word(self):
+        path = "docs/STANDARDS.md"
+        old = b'Only gui/Window.cs reads this.\\n'
+        moved = b'Only src/gui/Window.cs reads this.\\n'
+        inventory = {path, "gui", "gui/Window.cs"}
+        self.assertTrue(path_only(old, moved, path, "keep", inventory))
+        self.assertFalse(path_only(old, moved.replace(b"Only", b"Also"), path, "keep", inventory))
+
 '''
 
 
@@ -62,7 +86,8 @@ def gate_source(source):
     edit('ROOT = Path(__file__).resolve().parents[1]',
          'ROOT = Path(__file__).resolve().parents[1]\n'
          'sys.path.insert(0, str(ROOT / "scripts"))\n'
-         'from move_sources import gate_inputs, judge_layout, layout_rules, new_path, old_path, revision_path')
+         'from move_sources import (gate_inputs, judge_layout, layout_rules, new_path, old_path, revision_path,\n'
+         '                          read_digest, read_set_matches, same_reads_ast, path_only, rewrite_text)')
     edit('(ROOT / twin).is_file()', '(ROOT / new_path(twin, self.listing["path_only"]["compat"])).is_file()')
     edit('class BranchTests(unittest.TestCase):', PLANTS + 'class BranchTests(unittest.TestCase):')
     edit('        cls.here = here_blobs(cls.tagged)\n'

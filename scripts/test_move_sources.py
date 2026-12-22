@@ -1,13 +1,84 @@
 """Isolated tests for the migration's path-only proof and path rules."""
 import unittest
+import json
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 from unittest import mock
 
 from move_sources import (COMPAT, authenticated, digest, new_path, old_path,
-                          path_inventory, path_only, path_rewrite, rewrite_text, revision_path, format_workspaces)
+                          path_inventory, path_only, path_rewrite, rewrite_text, revision_path, format_workspaces,
+                          read_digest, read_set_matches, same_reads_ast, released_gate_source, repository_enumeration)
 
 
 class MoveTests(unittest.TestCase):
+    def test_only_repository_enumeration_targets_are_recorded(self):
+        inventory = path_inventory(["src/core.py", "build/tool.py"])
+        self.assertTrue(repository_enumeration("src", inventory))
+        self.assertTrue(repository_enumeration("src/*.py", inventory))
+        self.assertFalse(repository_enumeration("build/cache/scratch/home/config", inventory))
+
+    def test_read_audit_detects_an_added_or_removed_open(self):
+        # Each audit hook lives in its own interpreter, as it does during the
+        # migration. The fixture's tracked input names stand in for ls-files.
+        scripts = Path(__file__).resolve().parent
+        cache = scripts.parent / "build" / "cache"
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=cache) as folder:
+            root = Path(folder)
+            (root / "tests").mkdir()
+            files = ["input-a.txt", "input-b.txt", "input-c.txt"]
+            for name in files:
+                (root / name).write_text(name, encoding="utf-8")
+            program = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                       "import move_sources as m; m.names = lambda root: sys.argv[3:]; "
+                       "m.READ_CASES['fixture.py'] = 'test_fixture'; m.audit_case(Path(sys.argv[2]), 'fixture.py')")
+
+            def traced(wanted):
+                source = ('import unittest\nfrom pathlib import Path\nclass Fixture(unittest.TestCase):\n'
+                          '    def test_read(self):\n        root = Path(__file__).resolve().parents[1]\n'
+                          '        for name in ' + repr(wanted) + ':\n            (root / name).read_bytes()\n')
+                (root / "tests" / "test_fixture.py").write_text(source, encoding="utf-8")
+                run = subprocess.run([sys.executable, "-B", "-c", program, str(scripts), str(root), *files],
+                                     capture_output=True, check=True, encoding="utf-8",
+                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                return json.loads(run.stdout)["files"]
+
+            before = traced(files[:2])
+            self.assertEqual(before, files[:2])
+            entry = {"files": before, "sha256": read_digest(before)}
+            self.assertTrue(read_set_matches(entry, traced(files[:2])))
+            self.assertFalse(read_set_matches(entry, traced(files[:1])))
+            self.assertFalse(read_set_matches(entry, traced(files)))
+
+    def test_same_reads_plants(self):
+        files = ["gui/Window.cs", "gui/Other.cs"]
+        entry = {"files": sorted(files), "sha256": read_digest(files)}
+        self.assertTrue(read_set_matches(entry, files))
+        self.assertFalse(read_set_matches(entry, files[:1]))
+        self.assertFalse(read_set_matches(entry, files + ["gui/Extra.cs"]))
+        path = "tests/test_release_list_bound.py"
+        old = b'files = [*sorted((ROOT / "src").rglob("*.py"))]\nself.assertEqual(count, 1)\n'
+        inventory = {path, "src", "src/auto_resume.py", "src/codex_auto_resume"}
+        moved = rewrite_text(old.decode(), path, "keep", inventory).encode()
+        self.assertTrue(same_reads_ast(old, moved, path, "keep", inventory))
+        self.assertFalse(same_reads_ast(old, moved.replace(b"assertEqual", b"assertNotEqual"), path, "keep", inventory))
+        self.assertFalse(same_reads_ast(old, moved.replace(b"count, 1", b"count, 2"), path, "keep", inventory))
+
+    def test_standards_and_released_helper_are_exact(self):
+        inventory = {"gui", "gui/Window.cs", "docs/STANDARDS.md"}
+        old = b'Only gui/Window.cs reads this.\n'
+        moved = b'Only src/gui/Window.cs reads this.\n'
+        self.assertTrue(path_only(old, moved, "docs/STANDARDS.md", "keep", inventory))
+        self.assertFalse(path_only(old, moved.replace(b"Only", b"Also"), "docs/STANDARDS.md", "keep", inventory))
+        source = ('AMENDED_MODULES = {\n}\n'
+                  'self.assertTrue(unchanged(name), "tests/%s.py is not the file %s has" % (name, TAG))\n'
+                  'self.assertIn(name, neutral.MODULES)\n')
+        amended = released_gate_source(source, b"scan")
+        self.assertIn(digest(b"scan"), amended)
+        self.assertIn('"2026-12-22", "the folder move: reads the same files (maintainer)"', amended)
+
     inventory = path_inventory(["gui/Window.cs", "advanced/gui/Window.cs", COMPAT,
                                 "rust/GROUNDWORK.md", "rust/crates/core/Cargo.toml",
                                 "advanced/rust/crates/adv/Cargo.toml", "fixture/test_a.py"])

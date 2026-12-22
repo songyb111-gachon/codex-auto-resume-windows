@@ -1,5 +1,59 @@
 # Source folder migration rehearsal — v0.6.28 candidate
 
+## Maintainer decisions of 2026-12-22 (published v0.6.28)
+
+The maintainer accepted the recommended scope changes for the ten files listed in the prior report, and path spelling changes in both standards documents. The old v0.6.26 amendment digests stay intact. Eight of the ten files already have substantive, authenticated amendments, so the comparison begins with their approved pre-move bytes; two begin with the tag bytes. The new same-reads kind derives the expected syntax tree from the exact anchored path-computation rules and compares every resulting byte and AST node. The v0.6.10 helper gate adds a dated module amendment for `srcscan` with the generated digest. The existing scenario amendments still apply. The standards exception authenticates both original document digests, then applies the same reversible path-only judge on the actual text. No marker is added to either document.
+
+Run from the real release-tip checkout containing the migration tool, with Python 3.14 and Cargo available. Keep the evidence file outside the tracked tree, in the ignored build cache.
+
+```powershell
+$baseline = git rev-parse HEAD
+$evidence = Join-Path (Get-Location) 'build/cache/move-read-evidence.json'
+New-Item -ItemType Directory -Force (Split-Path $evidence) | Out-Null
+python scripts/move_sources.py --compat keep --step measure --read-evidence $evidence
+python scripts/move_sources.py --compat keep --step move --dry-run
+python scripts/move_sources.py --compat keep --step move
+git diff --cached --stat
+git commit -m "Move source trees under src"
+python scripts/move_sources.py --compat keep --step rewrite --baseline $baseline --read-evidence $evidence --dry-run
+python scripts/move_sources.py --compat keep --step rewrite --baseline $baseline --read-evidence $evidence
+python scripts/ko_sync.py --reviewed docs/BRAND.md docs/CHANGELOG.md docs/COMPARISON.md docs/CONTRIBUTING.md docs/EDITIONS.md docs/FEATURE_MATRIX.md docs/GUIDE.md docs/ROADMAP.md docs/SECURITY.md docs/STANDARDS.md docs/VERIFY.md
+python scripts/move_sources.py --compat keep --step proof --baseline $baseline
+git diff --check
+git add -A
+git commit -m "Update source paths and prove the frozen amendments"
+```
+
+Measure must run on the clean original checkout. Each `READS` line gives the number of distinct tracked repository inputs for the selected source-reading test class and its assertion failures. The baseline JSON includes the revision, case counts, skip counts, enumeration audit event counts and targets, file names and SHA-256 digests. Rewrite checks the decision's exact ten-file set and prints provisional same-reads entries, the generated gate and ledger, both FORMAT operations, and the translation command. Use its actual translation list if the tip has changed. Proof independently runs the cases on the moved tree and compares the canonical file sets, their digests and case outcomes; a missing or added input fails. The gate runs the same comparison. The audit traces explicit read opens of tracked repository files and accounts for Git archive members and successful tagged blob reads. Enumeration targets are diagnostic evidence, since a narrowed walk may traverse a different set of directories to open the same files. Python import machinery and temporary homes are outside the explicit source-read set. The source-reading classes are selected to exercise the actual changed path computations without opening a window or starting an installed product. The version-picker cases cover the released revisions and the current checkout. Full-module checks remain separate. The unit plants exercise the comparator with both fewer and extra actual file opens in separate worker interpreters.
+
+`tests/data/durations.json` retains its existing no-verdict classification: elapsed-time estimates deal CI parts and are not test expectations. Reclassifying the dealing file would require a different decision. The earlier report below describes the unapproved rehearsal and its historical counts; these dated decisions supersede its pending approvals.
+
+### Fresh rehearsal after the reboot
+
+Both local clone attempts were refused (`Could not read from remote repository`). A fresh detached checkout of the existing scratch clone's object store was created at exactly `0bce2d6d1` with clean status, without reusing the partially moved checkout or its audit JSON. The baseline audit ran 35 cases with zero skips. The distinct input counts, in the decision's order, were 251, 575, 255, 600, 522, 517, 293, 277, 1,035 (including revision-qualified archive members), and 61 (including both current and tagged schema reads). The bare-host assertion already failed on the baseline, because the migration tool's source names Rust files and code identifiers that its scanner treats as host names. All other baseline audit cases passed.
+
+The fresh move and rewrite completed, including rustfmt in both workspaces and the printed Korean review command for 11 document pairs. The provisional counts were 984 frozen files, 531 unchanged, 435 path-only, ten same-reads pending the moved audit, one released-helper gate, six absent retired files, one no-verdict dealing file, zero unclassified differences. Direct JSON comparison confirmed all old ledger sections unchanged, including the 322 amendment digests. Both `cargo metadata --locked --offline` commands succeeded. The initial 20 tool unit tests passed on Python 3.14.7, including the real file-open plants, assertion and expected-value plants, and the changed standards word. The source-read guard authenticates all ten ASTs and recorded input digests before replaying any case.
+
+The first structural run (152 tests, one failure, one local branch-name skip) found a hygiene problem in the new enumeration metadata: an advanced fixture's temporary `home/config` paths under the ignored build cache were written into the generated ledger. The rule now records only traversal targets in the tracked path inventory, plus glob patterns rooted there. Gate generation also filters previously recorded enumeration metadata with that same rule. This preserves the source-read sets and their digests, while keeping temporary paths out of the repository. A plant holds that filter; all 21 tool tests passed after the change. The 24 generated gate shape and judge cases passed, including the new plants. The advanced lane's complete schema-v8 module passed all 15 tests.
+
+The independent moved-tree proof completed with all ten read sets equal to their baseline sets, identical case and skip counts and identical assertion-failure identities. Both documents passed. Its final line was `Frozen: 984 {'path-only': 435, 'unchanged': 531, 'absent': 6, 'same-reads': 10, 'no verdict': 1, 'released-helper': 1, 'fail': 0} path judge problems 0`. The bare-host failure was present in both measurements; the source reader still covered 600 inputs.
+
+The enumeration fix was regenerated from the original moved index and the same measured evidence, using `generate_gate` itself. The generated helper and tag-gate bytes compared identical, all original ledger sections compared identical, and only the new ledger metadata needed rewriting. Every recorded enumeration target then belonged to the repository inventory; the ten read-set digests stayed the same.
+
+Direct diff inspection of the ten files found only the package-root computation in the `assertIn` call and relocated source-path literals in the privacy and remote-debug assertions. No assertion method, other expected value, failure wording or test name changed. The English and Korean standards have thirteen and ten changed lines respectively; the reversible path-only proof passed both.
+
+The structural group ran `test_korean`, `test_repo_hygiene`, `test_srcscan`, `test_layers`, `test_sizes`, `test_names`, `test_ports`, `test_stack`, and `test_rust_structure`. After the metadata fix, the entire hygiene module and the initially skipped Korean branch-language case were rerun with `CODEX_AR_TREE=dev`: all eight passed. The other 150 cases of the initial structural run had passed already.
+
+Six installer-driving version-picker cases failed in the moved checkout, and all six reproduced on a separate clean `0bce2d6d1` baseline checkout. The fixture's mocked archive was verified, then the bootstrap returned 1 with `Access to a CIM resource was not available to the client`, before the installer could run. These are `test_a_newer_release_is_installed_checked_against_its_pin`, `test_a_state_already_old_enough_is_not_said_to_be_converted`, `test_an_edition_change_tells_the_installer_it_was_asked_for`, `test_an_installer_that_fails_says_no_installed_line`, `test_an_older_version_is_installed_after_the_state_is_converted`, and `test_the_checks_own_pre_release_is_checked_against_its_published_checksum`. The bootstrap diff is source-path comments only. The sandbox's CIM access is the blocker; the assertions and actual installer-driving tests stay as they were.
+
+The complete standard behavioral group (`test_compat_surfaces`, `test_privacy_bare_hosts`, `test_remote_debug_off`, `test_release_list_bound`, `test_source`, `test_gui_v0623_days`, `test_version_picker`, `test_released_calls`) ran 251 tests with seven failures and no skips. The six CIM failures above and the baseline `test_no_shipped_file_names_a_host_the_product_has_no_reason_to` account for all seven. The latter reported exactly the same six tokens before and after: `car-core-stub.rs`, `mod.rs`, `parent.parts`, `ratchet.rs`, `build.rs`, `check.rs` in the migration scripts. All remaining 244 cases passed, including all four released-call checks and the complete version-picker source/selection/read cases. The GUI-days module uses offscreen and fake-window objects for its checks; no desktop window or capture was used.
+
+The full final `test_tag_amendments` run replayed all ten audited read sets on the regenerated ledger. Twenty-seven of 28 cases passed, including `test_every_tag_file_is_the_tags_devs_or_on_the_list`. The sole error was the history walk's existing 300-second `git log --diff-merges=remerge` timeout. Its exact test method was rerun alone with the same ledger and tag, without repeating the completed source-read setup, and passed in 185.703 seconds. Every gate check has therefore passed. The check and its timeout are unchanged.
+
+The rehearsal checks the bilingual source tree on Windows with Python 3.14.7 and the pinned Rust toolchain. The generated main/ko views, installer execution in the restricted CIM environment, release builds, GUI acceptance and Bash-only checks still require verification. The live read-set replay is tied to the migration's source inventory; additions to that inventory in later development can change the recorded sets. The audit covers the selected source-reading cases, while native child process I/O and Python import machinery remain outside its scope.
+
+Both fresh detached worktrees and the two interrupted pre-reboot decision worktrees were removed. The automatic approval review refused removal of the remaining `decision-*` logs, evidence and temporary directories under the ignored scratch cache's `.proof` directory. The pre-existing scratch clone remains.
+
 ## Trial CI 50897580064 follow-up
 
 The trial moved c161a6872 in d3246f983 and rewrote it in 2357b3f2f. The 31 failed jobs were inspected from the available saved logs under `build/cache/ci-50897580064/`. The fixes remain rules in the migration tool. The trial worktree was read only.
