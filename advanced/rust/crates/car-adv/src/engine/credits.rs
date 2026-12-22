@@ -443,7 +443,7 @@ impl Inner {
                 self.ready(handle, rule, "nothing_waiting")?;
                 return Ok(None);
             }
-            return self.spend(rule, &row, handle, session, guards, detailed, true);
+            return self.spend(rule, &row, handle, session, guards, view, detailed, true);
         }
         let mut rule = rule.clone();
         if is_word(get(&rule, "state"), "counting") {
@@ -481,7 +481,7 @@ impl Inner {
             self.ready(handle, &rule, "nothing_waiting")?;
             return Ok(None);
         }
-        self.spend(&rule, &row, handle, session, guards, detailed, false)
+        self.spend(&rule, &row, handle, session, guards, view, detailed, false)
     }
 
     fn ready(&self, handle: &Resets, rule: &Row, reason: &str) -> Result<(), Raised> {
@@ -563,6 +563,7 @@ impl Inner {
         handle: &Resets,
         session: &mut Lazy<'_>,
         guards: &mut Guards<'_>,
+        view: &dyn View,
         detailed: &mut Option<Option<Value>>,
         clicked: bool,
     ) -> Result<Option<&'static str>, Raised> {
@@ -664,6 +665,22 @@ impl Inner {
         // evidence before the spend; a person's Use now there is evidence too. Everything is the tag's where there is no
         // narrowing (every world but the product's).
         let mut attempt: Option<String> = None;
+        // The reading above can take long. The rule may have been cancelled during it, and the last recovery it was for.
+        let stands = handle.reset_rule(&rule_id).map_err(failed)?;
+        let off = handle.turned_off().map_err(failed)?;
+        if off
+            || !stands.is_some_and(|rule| {
+                crate::state::resets::PENDING
+                    .iter()
+                    .any(|word| is_word(get(&rule, "state"), word))
+            })
+        {
+            return Ok(None);
+        }
+        if !awaits_usage(view)? {
+            self.ready(handle, rule, "nothing_waiting")?;
+            return Ok(None);
+        }
         if !clicked {
             let ask_first = car_machine::pyval::truthy(get(rule, "ask_first"));
             if ask_first || !self.measured("mr", true) {

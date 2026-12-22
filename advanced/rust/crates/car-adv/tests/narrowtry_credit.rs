@@ -640,3 +640,63 @@ fn rf5_an_attempt_a_restart_left_closes_the_route() {
     due_rule(&home, Some(after), false);
     assert!(home.spends().is_empty(), "the route closed");
 }
+
+/// Core's view of the one waiting recovery, `after` called at each read of it with how many there were before.
+struct Going<'a> {
+    asked: std::cell::Cell<usize>,
+    gone_at: usize,
+    after: &'a dyn Fn(usize),
+}
+
+impl car_policy::plug::View for Going<'_> {
+    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, car_policy::plug::ReadFailed> {
+        let nth = self.asked.replace(self.asked.get() + 1);
+        (self.after)(nth);
+        Ok(if nth >= self.gone_at {
+            Vec::new()
+        } else {
+            vec![json(&format!(
+                r#"{{"category": "usage_limit", "state": "waiting_reset", "detected_at": {}}}"#,
+                1_764_000_000 - 50
+            ))]
+        })
+    }
+}
+
+/// v0.6.29 (the bug hunt's suspected item): the detailed reading before a spend can take long. A credit is not spent when
+/// the last recovery it was for, or the rule itself, went during it; nothing gone, it is spent as before.
+#[test]
+fn no_credit_is_spent_for_a_recovery_or_a_rule_that_went_during_the_reading() {
+    let run = |name: &str, gone_at: usize, cancel: bool| {
+        let home = home(name);
+        home.rule(0, false);
+        let shared = world(&[
+            reply(100, RESET5, 2, false),
+            reply(100, RESET5, 2, false),
+            r#"{"reply": {"outcome": "reset"}}"#.to_owned(),
+        ]);
+        let code = code(&home, &shared, None);
+        let after = |nth: usize| {
+            if cancel && nth == 1 {
+                home.call("cancel_reset_rule", vec![Value::from(1)], Map::new());
+            }
+        };
+        let view = Going {
+            asked: std::cell::Cell::new(0),
+            gone_at,
+            after: &after,
+        };
+        code.look(&view, &mut shared.guards()).expect("the look");
+        let Value::Array(log) = shared.take_log() else {
+            panic!("the log");
+        };
+        log.iter()
+            .filter(|entry| {
+                matches!(entry, Value::Array(entry) if entry[0] == Value::from("session.submit"))
+            })
+            .count()
+    };
+    assert_eq!(run("going-stays", usize::MAX, false), 1);
+    assert_eq!(run("going-went", 2, false), 0);
+    assert_eq!(run("going-rule", usize::MAX, true), 0);
+}

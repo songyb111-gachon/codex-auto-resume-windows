@@ -342,6 +342,11 @@ impl Resets {
             .unwrap_or(false)
     }
 
+    /// Whether it was turned off since the tick: see [`crate::state::scoped::Handle::turned_off`].
+    pub fn turned_off(&self) -> Result<bool, Failed> {
+        self.call(|scoped| scoped.handle().turned_off())
+    }
+
     pub fn now(&self) -> f64 {
         self.bound
             .with(|scoped| scoped.now())
