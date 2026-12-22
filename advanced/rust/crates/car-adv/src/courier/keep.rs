@@ -136,6 +136,205 @@ pub fn keep_chat_name(secrets: &Secrets<'_>, chat: &Value) -> bool {
     }
 }
 
+/// What a channel's entries held before a change, to put back where it cannot be finished.
+pub struct Before {
+    main: (&'static str, Option<String>),
+    own: Vec<(&'static str, Option<String>)>,
+}
+
+impl Before {
+    /// The entries as they were - the main one out first and in last, as in every change: where one of its own cannot
+    /// be put back the channel reads as not saved, and never sends to an address without the token it was saved with.
+    pub fn put_back(&self, secrets: &Secrets<'_>) {
+        if secrets.delete(CAPABILITY, &string(self.main.0)).is_err() {
+            return;
+        }
+        for (name, value) in self.own.iter().chain([&self.main]) {
+            let done = match value {
+                Some(_) => written(secrets, name, value),
+                None => secrets.delete(CAPABILITY, &string(name)).map(|_| ()),
+            };
+            if done.is_err() && *name != CHAT_NAME {
+                return;
+            }
+        }
+    }
+}
+
+/// `value` written as `name`; nothing where there is none.
+fn written(
+    secrets: &Secrets<'_>,
+    name: &str,
+    value: &Option<String>,
+) -> std::result::Result<(), SecretError> {
+    match value {
+        Some(value) => secrets.write(CAPABILITY, &string(name), &Value::from(value.as_str())),
+        None => Ok(()),
+    }
+}
+
+/// A channel's main entry and the entries that belong to it alone taken out, the main one first; answers what they
+/// held. What is kept is written over itself before: a Credential Manager that takes no writes is met while everything
+/// is still there, not when there is nothing left to put back.
+fn taken_out(
+    secrets: &Secrets<'_>,
+    main: &'static str,
+    own: impl Iterator<Item = &'static str>,
+) -> std::result::Result<Before, SecretError> {
+    // an entry that cannot be read is not put back; the change itself says whether it can be written
+    let kept = |name| (name, read(secrets, name).unwrap_or(None));
+    let before = Before {
+        main: kept(main),
+        own: own.map(kept).collect(),
+    };
+    for (name, value) in before.own.iter().chain([&before.main]) {
+        // a chat's name is shown and nothing else: no change waits for it
+        if *name != CHAT_NAME {
+            written(secrets, name, value)?;
+        }
+    }
+    let out = [&before.main].into_iter().chain(&before.own);
+    match out
+        .map(|(name, _)| secrets.delete(CAPABILITY, &string(name)))
+        .collect::<std::result::Result<Vec<_>, _>>()
+    {
+        Ok(_) => Ok(before),
+        Err(error) => {
+            before.put_back(secrets);
+            Err(error)
+        }
+    }
+}
+
+/// A channel's main entry (its address, its bot's token, its chat) changed together with the entries that belong to it
+/// alone (`own`: the address's bearer token, the bot's chat, the chat's name; None takes one out). The main entry is
+/// out before anything else changes and in after everything else has, so wherever this stops the channel is not saved,
+/// or saved whole; and what was kept before is put back. Answers what that was, for a caller whose own next step may
+/// fail. Two of these at once are held apart by the state's one writer ([`change_webhook`], [`change_bot`]).
+pub fn change(
+    secrets: &Secrets<'_>,
+    main: (&'static str, &str),
+    own: &[(&'static str, Option<&str>)],
+) -> std::result::Result<Before, SecretError> {
+    let before = taken_out(secrets, main.0, own.iter().map(|(name, _)| *name))?;
+    let entries = own.iter().copied().chain([(main.0, Some(main.1))]);
+    for (name, value) in entries {
+        if let Some(value) = value
+            && let Err(error) = secrets.write(CAPABILITY, &string(name), &Value::from(value))
+        {
+            before.put_back(secrets);
+            return Err(error);
+        }
+    }
+    Ok(before)
+}
+
+/// Why a channel could not be changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unchanged {
+    Secret,
+    State,
+}
+
+/// `make` run while no other process changes what is kept: Credential Manager has no lock, the advanced state one
+/// writer at a time.
+fn alone<T>(
+    state: &AdvancedState,
+    make: impl FnOnce() -> std::result::Result<T, SecretError>,
+) -> std::result::Result<T, Unchanged> {
+    let mut made = None;
+    let _ = state.writing(|_| {
+        made = Some(make());
+        Ok(())
+    });
+    match made {
+        Some(made) => made.map_err(|_| Unchanged::Secret),
+        None => Err(Unchanged::State),
+    }
+}
+
+/// The webhook's address and its token (None where it has none) kept, both or neither.
+pub fn change_webhook(
+    state: &AdvancedState,
+    secrets: &Secrets<'_>,
+    url: &str,
+    token: Option<&str>,
+) -> std::result::Result<(), Unchanged> {
+    let own = [("webhook_token", token)];
+    alone(state, || change(secrets, ("webhook_url", url), &own)).map(|_| ())
+}
+
+/// Another bot's `token` kept: the chat and its name were the old bot's, and so were the place in its messages
+/// (`update_offset`) and a pairing under way - all of them go with it, or none does. The old bot is out, and its place
+/// and pairing gone with it for good, before the new one is in: a Dashboard that ends between the two leaves no bot,
+/// never one beside another's place.
+pub fn change_bot(
+    state: &AdvancedState,
+    secrets: &Secrets<'_>,
+    token: &str,
+) -> std::result::Result<(), Unchanged> {
+    let mut row = None;
+    let mut out = None;
+    let reset = state.writing(|connection| {
+        row = pairing_in(connection)?;
+        sql::exec(
+            connection,
+            "UPDATE remote SET paired_at = NULL, bad_codes = 0, update_offset = NULL, code_digest = NULL, \
+             code_expires_at = NULL WHERE channel = 'telegram'",
+            &[],
+        )?;
+        let own = ["telegram_chat", CHAT_NAME];
+        let taken = taken_out(secrets, "telegram_token", own.into_iter());
+        let done = taken.is_ok();
+        out = Some(taken);
+        match done {
+            true => Ok(()),
+            false => Err(Error::state("the bot could not be taken out")),
+        }
+    });
+    let before = match (reset, out) {
+        (_, Some(Err(_))) => return Err(Unchanged::Secret),
+        (Ok(()), Some(Ok(before))) => before,
+        (_, out) => {
+            if let Some(Ok(before)) = out {
+                before.put_back(secrets);
+            }
+            return Err(Unchanged::State);
+        }
+    };
+    let name = string("telegram_token");
+    let written = alone(state, || {
+        secrets.write(CAPABILITY, &name, &Value::from(token))
+    });
+    if written.is_err() {
+        // the place first: the bot is not in again before it
+        if let Some(row) = &row {
+            let _ = state.writing(|connection| row_back(connection, row, "1", &[]));
+        }
+        before.put_back(secrets);
+    }
+    written
+}
+
+/// A channel's entries taken out of Credential Manager, in the turn of whoever else changes them - and where the state
+/// takes no writes all the same.
+pub fn forget(
+    state: &AdvancedState,
+    secrets: &Secrets<'_>,
+    channel: &str,
+) -> std::result::Result<(), SecretError> {
+    let out = || {
+        channel_secrets(channel).iter().try_for_each(|name| {
+            secrets.delete(CAPABILITY, &string(name))?;
+            Ok(())
+        })
+    };
+    match alone(state, out) {
+        Ok(()) => Ok(()),
+        Err(_) => out(),
+    }
+}
+
 /// `digest(code)`: the SHA-256 of the code's ASCII, in hex.
 pub fn digest(code: &str) -> String {
     car_machine::hash::hex(&car_machine::hash::sha256(code.as_bytes()))
@@ -167,10 +366,74 @@ pub fn begin_pairing(state: &AdvancedState, code: &Value, now: f64) -> Result<()
 pub fn pairing(state: &AdvancedState) -> Result<Option<Row>> {
     state.read(|connection| match connection {
         None => Ok(None),
-        Some(connection) => sql::one(
-            connection,
-            "SELECT * FROM remote WHERE channel = 'telegram'",
-            &[],
+        Some(connection) => pairing_in(connection),
+    })
+}
+
+/// Whether a one-time code is under way at `now`.
+pub fn pairing_now(state: &AdvancedState, now: f64) -> bool {
+    let row = pairing(state).ok().flatten().unwrap_or_default();
+    car_machine::pyval::truthy(sql::get(&row, "code_digest"))
+        && crate::state::py::as_f64(sql::get(&row, "code_expires_at")).unwrap_or(0.0) > now
+}
+
+/// [`pairing`] inside a transaction that goes on to change it.
+pub(crate) fn pairing_in(connection: &rusqlite::Connection) -> Result<Option<Row>> {
+    sql::one(
+        connection,
+        "SELECT * FROM remote WHERE channel = 'telegram'",
+        &[],
+    )
+}
+
+/// The telegram row as `row` had it, the place in the messages too, where `only` (SQL, with `also` for its places) holds.
+fn row_back(
+    connection: &rusqlite::Connection,
+    row: &Row,
+    only: &str,
+    also: &[Value],
+) -> Result<()> {
+    let names = [
+        "paired_at",
+        "bad_codes",
+        "update_offset",
+        "code_digest",
+        "code_expires_at",
+    ];
+    let mut values: Vec<Value> = names.map(|name| sql::get(row, name).clone()).to_vec();
+    values.extend_from_slice(also);
+    sql::exec(
+        connection,
+        &format!(
+            "UPDATE remote SET paired_at = ?, bad_codes = ?, update_offset = ?, code_digest = ?, code_expires_at = ? \
+             WHERE channel = 'telegram' AND {only}"
         ),
+        &values,
+    )?;
+    Ok(())
+}
+
+/// The pairing of `code` taken back - no courier listens for it - and what stood before it put back; nothing where
+/// another code took its place meanwhile.
+pub fn undo_pairing(state: &AdvancedState, code: &str, before: Option<&Row>) -> Result<()> {
+    let digest = string(&digest(code));
+    state.writing(|connection| match before {
+        Some(row) => {
+            // but not the place in the messages: that only ever goes on
+            let mut row = row.clone();
+            let now = pairing_in(connection)?.unwrap_or_default();
+            row.insert(
+                "update_offset".into(),
+                sql::get(&now, "update_offset").clone(),
+            );
+            row_back(connection, &row, "code_digest = ?", &[digest])
+        }
+        None => sql::exec(
+            connection,
+            "UPDATE remote SET code_digest = NULL, code_expires_at = NULL \
+             WHERE channel = 'telegram' AND code_digest = ?",
+            &[digest],
+        )
+        .map(|_| ()),
     })
 }

@@ -11,6 +11,8 @@
 
 #![allow(clippy::result_unit_err)]
 
+mod messages;
+
 use std::sync::{Arc, Condvar, Mutex};
 
 use car_machine::json::{Map, Str, Value};
@@ -27,6 +29,9 @@ use crate::credentials::Secrets;
 use crate::state::sql::{self, int, string};
 use crate::statement::Catalogs;
 use crate::vocabulary::ArmingState;
+
+use messages::py_split;
+pub use messages::{first_update_id, parse, readable};
 
 pub const TELEGRAM: &str = "telegram_remote";
 pub const TELEGRAM_CONTINUE: &str = "telegram_continue";
@@ -107,105 +112,6 @@ impl Stop {
     }
 }
 
-/// `str.split()` of a Python text: on runs of Unicode white space.
-fn py_split(text: &str) -> Vec<&str> {
-    text.split(car_machine::pytext::is_space)
-        .filter(|part| !part.is_empty())
-        .collect()
-}
-
-/// `parse(text)`: (command, `task N` or None) of a message's text, or (None, None) for anything that is not one.
-pub fn parse(text: &Value) -> (Option<&'static str>, Option<String>) {
-    let Value::Str(raw) = text else {
-        return (None, None);
-    };
-    if raw.code_points().count() > MAX_TEXT {
-        return (None, None);
-    }
-    let text = address::text_of(text).unwrap_or_default();
-    let words = py_split(car_machine::pytext::strip(&text));
-    let Some(first) = words.first() else {
-        return (None, None);
-    };
-    let command = first.split('@').next().unwrap_or("").to_lowercase();
-    let Some((name, _)) = COMMANDS.iter().find(|(name, _)| *name == command) else {
-        return (None, None);
-    };
-    let mut rest: Vec<&str> = words[1..].to_vec();
-    if !TAKES_TASK.contains(name) {
-        return if rest.is_empty() {
-            (Some(name), None)
-        } else {
-            (None, None)
-        };
-    }
-    if rest.len() == 2 && rest[0].to_lowercase() == "task" {
-        rest.remove(0);
-    }
-    if rest.len() == 1 {
-        let number = rest[0];
-        if number.is_ascii()
-            && !number.is_empty()
-            && number.bytes().all(|b| b.is_ascii_digit())
-            && !number.starts_with('0')
-            && number.len() <= 4
-        {
-            return (Some(name), Some(format!("task {number}")));
-        }
-    }
-    (None, None)
-}
-
-/// `readable(reply)`: the updates of a getUpdates reply, or None for a reply that cannot be read as one. `Err` is the
-/// RecursionError of a reply nested too deep.
-pub fn readable(reply: &[u8]) -> Result<Option<Vec<Map>>, ()> {
-    channels::readable(reply)
-}
-
-/// `UPDATE_ID.search(reply)`: the first `"update_id": N` after `{` or `,` (N of 1 to 19 digits), as a number.
-pub fn first_update_id(reply: &[u8]) -> Option<i64> {
-    let key = b"\"update_id\"";
-    let mut at = 0;
-    while at < reply.len() {
-        if reply[at] == b'{' || reply[at] == b',' {
-            let mut cursor = at + 1;
-            while cursor < reply.len() && is_regex_space(reply[cursor]) {
-                cursor += 1;
-            }
-            if reply[cursor..].starts_with(key) {
-                cursor += key.len();
-                while cursor < reply.len() && is_regex_space(reply[cursor]) {
-                    cursor += 1;
-                }
-                if reply.get(cursor) == Some(&b':') {
-                    cursor += 1;
-                    while cursor < reply.len() && is_regex_space(reply[cursor]) {
-                        cursor += 1;
-                    }
-                    let start = cursor;
-                    while cursor < reply.len()
-                        && reply[cursor].is_ascii_digit()
-                        && cursor - start < 19
-                    {
-                        cursor += 1;
-                    }
-                    if cursor > start {
-                        let digits = std::str::from_utf8(&reply[start..cursor]).ok()?;
-                        return digits.parse::<i64>().ok().or(Some(i64::MAX));
-                    }
-                }
-            }
-        }
-        at += 1;
-    }
-    None
-}
-
-/// `\s` of a bytes pattern: ASCII white space.
-fn is_regex_space(b: u8) -> bool {
-    matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c)
-}
-
 /// The words of answers: this edition's catalogs, core's (for a state code), the person's language and the local
 /// clock.
 pub struct Words {
@@ -214,6 +120,16 @@ pub struct Words {
     pub locale: Option<String>,
     pub current: Arc<dyn Fn() -> String + Send + Sync>,
     pub local: Arc<dyn LocalClock + Send + Sync>,
+}
+
+/// A list the paired chat was sent: by which bot, to which chat, of which recoveries, and how many of them it showed.
+/// `task N` means that list, in that chat, and none of the places it did not show.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Listed {
+    pub token: String,
+    pub chat: Value,
+    pub snapshot: String,
+    pub shown: usize,
 }
 
 /// `Poller(runtime, secrets=, opener=, layer=, clock=, locale=)`: one bot read at a time, and what the paired chat
@@ -225,11 +141,21 @@ pub struct Poller {
     pub layer: Arc<dyn Layer + Send + Sync>,
     pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
     pub words: Words,
-    pub listed: Option<String>,
-    pub offered: Option<String>,
+    pub listed: Option<Listed>,
+    /// The list an answer being made shows: its snapshot and how many recoveries it names. [`Listed`] once it was sent.
+    pub offered: Option<(String, usize)>,
     pub ignored_at: Option<f64>,
-    pub name: Option<String>,
+    /// The bot whose name was asked, by its token, and that name.
+    pub name: Option<(String, String)>,
     pub alone: bool,
+}
+
+/// The place in the bot's messages a `remote` row keeps.
+fn place(row: &Map) -> i64 {
+    match sql::get(row, "update_offset") {
+        Value::Int(found) => found.as_i64().filter(|found| *found >= 0).unwrap_or(0),
+        _ => 0,
+    }
 }
 
 impl Poller {
@@ -266,29 +192,56 @@ impl Poller {
     }
 
     fn pairing_now(&self) -> bool {
-        let row = self.pairing_row();
-        car_machine::pyval::truthy(sql::get(&row, "code_digest"))
-            && crate::state::py::as_f64(sql::get(&row, "code_expires_at")).unwrap_or(0.0)
-                > (self.clock)()
+        keep::pairing_now(self.runtime.state(), (self.clock)())
     }
 
     fn offset(&self) -> i64 {
-        match sql::get(&self.pairing_row(), "update_offset") {
-            Value::Int(found) => found.as_i64().filter(|found| *found >= 0).unwrap_or(0),
-            _ => 0,
-        }
+        place(&self.pairing_row())
     }
 
-    fn keep_offset(&self, offset: i64) -> Result<(), crate::state::Error> {
+    /// The place in the bot's messages moved on from `from`, where that read began; false, and nothing moved, where it
+    /// is no longer there, or no longer `kept`'s bot's and chat's: another one was kept, or a pairing read meanwhile.
+    fn keep_offset(
+        &self,
+        kept: (&str, &Value),
+        from: i64,
+        offset: i64,
+    ) -> Result<bool, crate::state::Error> {
         self.runtime.state().writing(|connection| {
+            if !self.ours(kept.0, kept.1)
+                || place(&keep::pairing_in(connection)?.unwrap_or_default()) != from
+            {
+                return Ok(false);
+            }
             sql::exec(
                 connection,
                 "INSERT INTO remote (channel, paired_at, bad_codes, update_offset) VALUES ('telegram', NULL, 0, ?) \
                  ON CONFLICT(channel) DO UPDATE SET update_offset = excluded.update_offset",
                 &[int(offset)],
             )?;
-            Ok(())
+            Ok(true)
         })
+    }
+
+    /// Whether what `token`'s bot brought from `chat` is still obeyed: they are the two kept now.
+    fn ours(&self, token: &str, chat: &Value) -> bool {
+        self.kept()
+            .is_some_and(|(kept, paired)| kept == token && sql::py_eq(&paired, chat))
+    }
+
+    /// Whether a command of `chat`'s is obeyed now: it and its bot are the ones kept, and no pairing is under way.
+    fn stands(&self, token: &str, chat: &Value) -> bool {
+        self.ours(token, chat) && !self.pairing_now()
+    }
+
+    /// `chat`'s name kept as `named` has it, while it is still the chat kept.
+    fn keep_name(&self, token: &str, chat: &Value, named: &Value) {
+        let _ = self.runtime.state().writing(|_| {
+            if self.ours(token, chat) {
+                keep::keep_chat_name(&self.secrets(), named);
+            }
+            Ok(())
+        });
     }
 
     /// `once(stop)`: one read of the bot and every message it brought, answered; the seconds to wait before the next.
@@ -327,6 +280,14 @@ impl Poller {
         if stop.is_some_and(Stop::is_set) {
             return Ok(0.0);
         }
+        // A read is held open for most of a minute: what it brought is the bot's and the chat's it was asked for.
+        // Forgotten, replaced or being paired again since, it is left where it is, for whoever reads next.
+        if !self.ours(&token, &chat) {
+            return Ok(0.0);
+        }
+        if self.pairing_now() {
+            return Ok(IDLE);
+        }
         let found = match readable(&reply) {
             Ok(Some(found)) => found,
             _ => {
@@ -334,7 +295,7 @@ impl Poller {
                     if let Some(first) = first_update_id(&reply)
                         && first >= offset
                     {
-                        self.keep_offset(first.saturating_add(1))?;
+                        self.keep_offset((&token, &chat), offset, first.saturating_add(1))?;
                     }
                 } else {
                     self.alone = true;
@@ -351,7 +312,9 @@ impl Poller {
                 offset = number.saturating_add(1);
             }
         }
-        self.keep_offset(offset)?;
+        if !self.keep_offset((&token, &chat), start, offset)? {
+            return Ok(0.0);
+        }
         let mut ignored = false;
         let now = (self.clock)();
         for update in &found {
@@ -380,18 +343,34 @@ impl Poller {
                 ignored = true;
                 continue;
             }
-            keep::keep_chat_name(&self.secrets(), message.get("chat").unwrap_or(&Value::Null));
+            if !self.stands(&token, &chat) {
+                break;
+            }
+            self.keep_name(&token, &chat, message.get("chat").unwrap_or(&Value::Null));
             let text = message.get("text").cloned().unwrap_or(Value::Null);
             if self.elsewhere(&token, &text) {
                 continue;
             }
+            // asking a bot its own name can take as long as any request does
+            if !self.stands(&token, &chat) {
+                break;
+            }
             self.offered = None;
+            self.listed = self
+                .listed
+                .take()
+                .filter(|listed| listed.token == token && sql::py_eq(&listed.chat, &chat));
             let said = self.answer(&text);
             if self.reply(&token, &chat, &said).is_err() {
                 continue;
             }
-            if self.offered.is_some() {
-                self.listed = self.offered.clone();
+            if let Some((snapshot, shown)) = self.offered.take() {
+                self.listed = Some(Listed {
+                    token: token.clone(),
+                    chat: chat.clone(),
+                    snapshot,
+                    shown,
+                });
             }
         }
         if ignored
@@ -409,9 +388,10 @@ impl Poller {
         })
     }
 
-    /// `own_name(token)`: this bot's name (getMe), lower case - asked once and kept - or None.
+    /// `own_name(token)`: this bot's name (getMe), lower case - asked once for a bot and kept - or None.
     pub fn own_name(&mut self, token: &str) -> Option<String> {
-        if self.name.is_none() {
+        if self.name.as_ref().is_none_or(|(bot, _)| bot != token) {
+            self.name = None;
             let reply = http::get(
                 &format!("{TELEGRAM_API}{token}/getMe"),
                 http::TIMEOUT as f64,
@@ -432,13 +412,12 @@ impl Poller {
                 None
             };
             self.name = match name {
-                Some(Value::Str(name)) if !name.is_empty() => {
-                    address::text_of(&Value::Str(name)).map(|name| name.to_lowercase())
-                }
+                Some(Value::Str(name)) if !name.is_empty() => address::text_of(&Value::Str(name))
+                    .map(|name| (token.to_owned(), name.to_lowercase())),
                 _ => None,
             };
         }
-        self.name.clone()
+        self.name.as_ref().map(|(_, name)| name.clone())
     }
 
     /// `elsewhere(token, text)`: a command addressed by name to another bot (or to a name this one cannot confirm).
@@ -586,7 +565,14 @@ impl Poller {
             .split_once(' ')
             .map_or("", |(_, number)| number)
             .to_owned();
-        let listed = self.listed.clone().map_or(Value::Null, Value::from);
+        let listed = self.listed.as_ref();
+        let shown = listed.map_or(0, |listed| listed.shown);
+        let listed = listed.map_or(Value::Null, |listed| Value::from(listed.snapshot.as_str()));
+        if remote_layer::alias_place(alias).is_some_and(|place| place > shown) {
+            // a place the list had and did not show: the same list again would not show it either
+            remote_layer::resolve(self.layer.as_ref(), &Value::from(alias), &listed)?;
+            return Err(Failed::Raised("NotShown".to_owned()));
+        }
         if command == "/cancel" {
             remote_layer::cancel(self.layer.as_ref(), &Value::from(alias), &listed)?;
             self.count_or_raise(TELEGRAM, "cancelled")?;
@@ -640,8 +626,11 @@ impl Poller {
             ),
             _ => (Value::Null, Vec::new()),
         };
-        self.offered = crate::state::py::text(&snapshot).map(str::to_owned);
+        let offered = |shown: usize| {
+            crate::state::py::text(&snapshot).map(|snapshot| (snapshot.to_owned(), shown))
+        };
         if rows.is_empty() {
+            self.offered = offered(0);
             return Ok(self.word("page.remote.answer.list_none", "Nothing waits.", &[]));
         }
         let mut lines = Vec::new();
@@ -672,6 +661,8 @@ impl Poller {
                 ],
             ));
         }
+        // only a list that is said is one a `task N` can mean
+        self.offered = offered(lines.len());
         Ok(lines.join("\n"))
     }
 

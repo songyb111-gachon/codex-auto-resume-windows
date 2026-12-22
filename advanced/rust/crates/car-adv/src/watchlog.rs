@@ -45,12 +45,43 @@ pub fn minute(at: &Value) -> Value {
     }
     match at {
         Value::Int(number) => match number.as_i64() {
-            Some(whole) => int(whole.div_euclid(60) * 60),
+            Some(whole) => sixty_times(&whole.div_euclid(60).to_string()),
             None => Value::Null,
         },
-        Value::Float(seconds) => int(py::floordiv(*seconds, 60.0) as i64 * 60),
+        Value::Float(seconds) => sixty_times(&format!("{:.0}", py::floordiv(*seconds, 60.0))),
         _ => Value::Null,
     }
+}
+
+/// Whether the whole number `a` is the smaller one, of any size.
+fn before(a: &Value, b: &Value) -> bool {
+    let of = |value: &Value| {
+        let text = car_machine::pytext::py_str(value);
+        let digits = text.trim_start_matches('-').to_owned();
+        (text.starts_with('-'), digits.len(), digits)
+    };
+    match (of(a), of(b)) {
+        ((true, a, x), (true, b, y)) => (b, y) < (a, x),
+        ((a, x, p), (b, y, q)) => (b, x, p) < (a, y, q),
+    }
+}
+
+/// Sixty times a whole number, both in decimal: a damaged time can be past any machine integer, as Python's is not.
+fn sixty_times(minutes: &str) -> Value {
+    let (sign, digits) = match minutes.strip_prefix('-') {
+        Some(digits) => ("-", digits),
+        None => ("", minutes),
+    };
+    let mut carry = 0;
+    let mut made = vec![b'0'];
+    for digit in digits.bytes().rev() {
+        let product = (digit - b'0') * 6 + carry;
+        made.push(b'0' + product % 10);
+        carry = product / 10;
+    }
+    made.push(b'0' + carry);
+    let made: String = made.iter().rev().map(|digit| char::from(*digit)).collect();
+    car_machine::json::Int::parse(&format!("{sign}{made}")).map_or(Value::Null, Value::Int)
 }
 
 /// `entries(lines)`: lines grouped by answer word, the most counted first.
@@ -95,9 +126,13 @@ pub fn entries(lines: &[Row]) -> Vec<Row> {
         }
         entry.count += 1;
         let at = minute(sql::get(line, "at"));
-        if let Some(at) = py::small(&at) {
-            entry.first = int(py::small(&entry.first).map_or(at, |first| first.min(at)));
-            entry.last = int(py::small(&entry.last).map_or(at, |last| last.max(at)));
+        if matches!(at, Value::Int(_)) {
+            if matches!(entry.first, Value::Null) || before(&at, &entry.first) {
+                entry.first = at.clone();
+            }
+            if matches!(entry.last, Value::Null) || before(&entry.last, &at) {
+                entry.last = at;
+            }
         }
     }
     let mut shown: Vec<Row> = grouped
