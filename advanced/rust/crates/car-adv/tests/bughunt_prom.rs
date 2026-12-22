@@ -182,7 +182,6 @@ fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
 }
 
 #[test]
-#[ignore = "bug hunt: PROM-7"]
 fn detection_with_no_recovery_due_does_not_read_usage_offline() {
     use car_machine::json::Str;
     use car_policy::plug::Guarded;
@@ -223,6 +222,10 @@ fn detection_with_no_recovery_due_does_not_read_usage_offline() {
     assert!(world.engine.usage_cached().is_none());
     world.engine.collect().unwrap();
     let asked = world.engine.usage_cached().is_some();
+    // Online again while the failure is still fresh: it was not given up, and usage is read now.
+    world.engine.connectivity = Box::new(|| Ok(Value::Bool(true)));
+    world.engine.collect().unwrap();
+    let asked_online = world.engine.usage_cached().is_some();
     let records = world.store.all_records().unwrap().len();
     drop(world);
     std::fs::remove_dir_all(base).unwrap();
@@ -230,5 +233,6 @@ fn detection_with_no_recovery_due_does_not_read_usage_offline() {
     assert!(
         !asked,
         "the simulated backend was asked for live usage during detection"
+    assert!(asked_online, "not looked at again when the PC was online");
     );
 }

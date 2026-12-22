@@ -406,7 +406,11 @@ impl Engine {
             && failures::snapshot_high(&snapshot)
             && now - completed <= failures::CORROBORATION_SECONDS
         {
-            // An unreadable reading is no evidence either way: looked at again at the next check, while still fresh.
+            // No reading is started while the wait for a connection holds (`usage_later`'s), and an unreadable one is no
+            // evidence either way: looked at again at the next check, while still fresh.
+            if self.offline() {
+                return Ok(None);
+            }
             let Ok(reading) = self.usage() else {
                 return Ok(None);
             };
