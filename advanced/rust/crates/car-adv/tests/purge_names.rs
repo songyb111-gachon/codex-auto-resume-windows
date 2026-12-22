@@ -34,6 +34,9 @@ fn a_purge_names_the_compatibility_data_of_this_edition() {
     let _ = std::fs::remove_dir_all(&scratch);
     for name in [ADOPTED, DOWNLOAD] {
         let tail = format!("\\{name}");
-        assert!(owned.iter().any(|path| path.ends_with(&tail)), "{name} is left behind by a purge");
+        assert!(
+            owned.iter().any(|path| path.ends_with(&tail)),
+            "{name} is left behind by a purge"
+        );
     }
 }

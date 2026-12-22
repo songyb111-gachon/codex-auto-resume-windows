@@ -185,6 +185,22 @@ fn saved_text(secrets: &Secrets<'_>, name: &str) -> Result<Option<String>, Failu
     keep::read(secrets, name).map_err(|_| Failure::raised("SecretError"))
 }
 
+/// The webhook's address and the token that belongs to it. The Dashboard may save another pair between the two reads
+/// (`keep::change` writes the address before its token), so the address is read again after the token: one that moved
+/// says the token may be the other's.
+fn webhook_saved(secrets: &Secrets<'_>) -> Result<(String, Option<String>), Failure> {
+    let mut url = saved_text(secrets, "webhook_url")?;
+    for _ in 0..3 {
+        let token = saved_text(secrets, "webhook_token")?;
+        let again = saved_text(secrets, "webhook_url")?;
+        if again == url {
+            return Ok((url.ok_or(Failure::NotSaved)?, token));
+        }
+        url = again;
+    }
+    Err(Failure::failed("timeout", None))
+}
+
 // ------------------------------------------------------------------------------------------ sending
 /// `send(channel, row, secrets, opener=, smtp=, locale=)`: "2xx", or Failed, NotSaved or AddressRefused.
 pub fn send(
@@ -217,9 +233,7 @@ pub fn send(
             )
         }
         "webhook" => {
-            let url = saved_text(secrets, "webhook_url")?;
-            let token = saved_text(secrets, "webhook_token")?;
-            let url = url.ok_or(Failure::NotSaved)?;
+            let (url, token) = webhook_saved(secrets)?;
             let mut headers: Vec<(&str, String)> =
                 vec![("Content-Type", "application/json".into())];
             if let Some(token) = &token {

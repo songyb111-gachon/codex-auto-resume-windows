@@ -106,6 +106,27 @@ impl Runtime for Home {
 struct Vault {
     values: Mutex<HashMap<String, String>>,
     fail_token: AtomicBool,
+    /// Changes still taken before one is refused (0: the next one), and whether every later one is refused too.
+    refuse: Mutex<Option<(usize, bool)>>,
+}
+impl Vault {
+    fn change(&self) -> Result<(), CredError> {
+        let mut refuse = self.refuse.lock().unwrap();
+        *refuse = match *refuse {
+            Some((0, true)) => return Err(CredError("unavailable")),
+            Some((0, false)) => {
+                *refuse = None;
+                return Err(CredError("unavailable"));
+            }
+            Some((left, on)) => Some((left - 1, on)),
+            None => None,
+        };
+        Ok(())
+    }
+    fn get(&self, name: &str) -> Option<String> {
+        let target = format!("CodexAutoResume/advanced/{PUSH}/{name}");
+        self.values.lock().unwrap().get(&target).cloned()
+    }
 }
 impl Backend for Vault {
     fn read(&self, target: &str) -> Result<Option<String>, CredError> {
@@ -115,6 +136,7 @@ impl Backend for Vault {
         if target.ends_with("/webhook_token") && self.fail_token.load(Ordering::Relaxed) {
             return Err(CredError("unavailable"));
         }
+        self.change()?;
         self.values
             .lock()
             .unwrap()
@@ -122,6 +144,7 @@ impl Backend for Vault {
         Ok(())
     }
     fn delete(&self, target: &str) -> Result<bool, CredError> {
+        self.change()?;
         Ok(self.values.lock().unwrap().remove(target).is_some())
     }
 }
@@ -355,7 +378,6 @@ fn long_recipient_folds_like_email_message() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-2"]
 fn failed_replacement_never_sends_old_token_to_new_url() {
     let home = Home::new("replace");
     let vault = Arc::new(Vault::default());
@@ -815,4 +837,133 @@ fn turning_push_off_stops_subsequent_posts_in_the_same_pass() {
     });
     drain(&home, &secrets, &service);
     assert_eq!(posts.load(Ordering::Relaxed), 1);
+}
+
+// ------------------------------------------------------------------------------------ beside the findings
+/// ADVS-2: whichever step of a save is refused, once or from there on, no address stands beside the other's token - and
+/// refused once, what was kept before is kept whole.
+#[test]
+fn a_save_refused_at_any_step_never_mixes_two_services() {
+    let home = Home::new("steps");
+    let pairs = [
+        ("https://first.example/a", "first"),
+        ("https://second.example/b", "second"),
+    ];
+    for on in [false, true] {
+        for step in 0..8 {
+            for with in [true, false] {
+                let vault = Arc::new(Vault::default());
+                let secrets = Secrets::new(home.registry(), vault.clone());
+                assert!(save(&home, &secrets, webhook(pairs[0].0, pairs[0].1)));
+                *vault.refuse.lock().unwrap() = Some((step, on));
+                let token = if with { pairs[1].1 } else { "" };
+                let done = save(&home, &secrets, webhook(pairs[1].0, token));
+                *vault.refuse.lock().unwrap() = None;
+                let (url, kept) = (vault.get("webhook_url"), vault.get("webhook_token"));
+                let said = format!("step {step} on {on} with {with}: {url:?} {kept:?}");
+                if done {
+                    assert_eq!(url.as_deref(), Some(pairs[1].0), "{said}");
+                    assert_eq!(kept.as_deref(), with.then_some("second"), "{said}");
+                } else if on {
+                    assert!(
+                        !(url.as_deref() == Some(pairs[1].0) && kept.as_deref() == Some("first")
+                            || url.as_deref() == Some(pairs[0].0)
+                                && kept.as_deref() == Some("second")),
+                        "{said}"
+                    );
+                } else {
+                    assert_eq!(url.as_deref(), Some(pairs[0].0), "{said}");
+                    assert_eq!(kept.as_deref(), Some("first"), "{said}");
+                }
+            }
+        }
+    }
+}
+
+/// ADVS-2 for a bot: a new token never stands beside the old bot's chat, its name or its place in the messages, and a
+/// save refused once leaves the old bot as it was, its place kept.
+#[test]
+fn a_bot_refused_at_any_step_never_stands_with_the_other_bots_chat() {
+    let home = Home::new("bots");
+    for on in [false, true] {
+        for step in 0..8 {
+            let vault = Arc::new(Vault::default());
+            let secrets = Secrets::new(home.registry(), vault.clone());
+            assert!(save(&home, &secrets, bot(BOT)));
+            let first = Service(|_: &http::Request| update(980, 42, NOW, "123456"));
+            assert_eq!(pair_with(&home, &secrets, &first, &AtomicU64::new(NOW)), 0);
+            *vault.refuse.lock().unwrap() = Some((step, on));
+            let done = save(&home, &secrets, bot(OTHER));
+            *vault.refuse.lock().unwrap() = None;
+            let row = keep::pairing(&home.0).unwrap().unwrap();
+            let place = row.get("update_offset").cloned();
+            let (token, chat) = (vault.get("telegram_token"), vault.get("telegram_chat"));
+            let said = format!("step {step} on {on}: {token:?} {chat:?} {place:?}");
+            if token.as_deref() == Some(OTHER) {
+                assert_eq!(chat, None, "{said}");
+            }
+            if done {
+                assert_eq!(token.as_deref(), Some(OTHER), "{said}");
+                assert_eq!(place, Some(Value::Null), "{said}");
+            } else {
+                assert_eq!(place, Some(981_i64.into()), "{said}");
+                if !on {
+                    assert_eq!(token.as_deref(), Some(BOT), "{said}");
+                    assert_eq!(chat.as_deref(), Some("42"), "{said}");
+                }
+            }
+        }
+    }
+}
+
+/// ADVS-2 read from the courier's side: a pair saved between the read of the address and the read of the token.
+#[test]
+fn a_pair_saved_while_the_old_one_is_read_is_never_mixed() {
+    struct Moving(Vault, AtomicU64, u64);
+    impl Backend for Moving {
+        fn read(&self, target: &str) -> Result<Option<String>, CredError> {
+            let found = self.0.read(target);
+            if self.1.fetch_add(1, Ordering::Relaxed) + 1 == self.2 {
+                let mut values = self.0.values.lock().unwrap();
+                for (name, value) in values.iter_mut() {
+                    *value = if name.ends_with("_url") {
+                        "https://second.example/b".into()
+                    } else {
+                        "second".into()
+                    };
+                }
+            }
+            found
+        }
+        fn write(&self, target: &str, secret: &str) -> Result<(), CredError> {
+            self.0.write(target, secret)
+        }
+        fn delete(&self, target: &str) -> Result<bool, CredError> {
+            self.0.delete(target)
+        }
+    }
+    let home = Home::new("moving");
+    enable_webhook(&home);
+    for at in 1..4 {
+        let vault = Arc::new(Moving(Vault::default(), AtomicU64::new(100), at));
+        let secrets = Secrets::new(home.registry(), vault.clone());
+        assert!(save(
+            &home,
+            &secrets,
+            webhook("https://first.example/a", "first")
+        ));
+        vault.1.store(0, Ordering::Relaxed);
+        assert_eq!(enqueue(&home, home.clock()), 1);
+        let service = Service(|r: &http::Request| {
+            let bearer = r.headers.iter().find(|(name, _)| name == "Authorization");
+            let expected = if r.url.contains("first") {
+                "Bearer first"
+            } else {
+                "Bearer second"
+            };
+            assert_eq!(bearer.unwrap().1, expected, "read {at}");
+            accepted("")
+        });
+        assert_eq!(drain(&home, &secrets, &service), 1);
+    }
 }

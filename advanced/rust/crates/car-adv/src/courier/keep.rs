@@ -136,6 +136,115 @@ pub fn keep_chat_name(secrets: &Secrets<'_>, chat: &Value) -> bool {
     }
 }
 
+/// What a channel's entries held before [`change`], to put back where the change cannot be finished.
+pub struct Before {
+    main: (&'static str, Option<String>),
+    own: Vec<(&'static str, Option<String>)>,
+}
+
+impl Before {
+    /// The entries as they were, as far as Credential Manager takes them - and never what belongs to one main entry
+    /// beside another: where the main entry cannot be put back, its own entries stay out.
+    pub fn put_back(&self, secrets: &Secrets<'_>) {
+        let (name, main) = &self.main;
+        let kept = |name: &str| secrets.read(CAPABILITY, &string(name));
+        let set = |name: &str, value: &Option<String>| match value {
+            Some(value) => secrets.write(CAPABILITY, &string(name), &Value::from(value.as_str())),
+            None => secrets.delete(CAPABILITY, &string(name)).map(|_| ()),
+        };
+        if kept(name).as_ref() != Ok(main) {
+            for (own, _) in &self.own {
+                if secrets.delete(CAPABILITY, &string(own)).is_err() {
+                    return;
+                }
+            }
+            let _ = set(name, main);
+            if kept(name).as_ref() != Ok(main) {
+                return;
+            }
+        }
+        for (own, value) in &self.own {
+            let _ = set(own, value);
+        }
+    }
+}
+
+/// A channel's main entry (its address, its bot's token, its chat) changed together with the entries that belong to it
+/// alone (`own`: the address's bearer token, the bot's chat, the chat's name; None takes one out). What belonged to the
+/// old one is taken out first and what belongs to the new one written last, so wherever this stops no address stands
+/// beside another's token; and what was kept before is put back. Answers what that was, for a caller whose own next
+/// step may fail.
+pub fn change(
+    secrets: &Secrets<'_>,
+    main: (&'static str, &str),
+    own: &[(&'static str, Option<&str>)],
+) -> std::result::Result<Before, SecretError> {
+    // an entry that cannot be read is not put back; the change itself says whether it can be written
+    let kept = |name: &str| secrets.read(CAPABILITY, &string(name)).unwrap_or(None);
+    let before = Before {
+        main: (main.0, kept(main.0)),
+        own: own.iter().map(|(name, _)| (*name, kept(name))).collect(),
+    };
+    let done = (|| {
+        for (name, _) in own {
+            secrets.delete(CAPABILITY, &string(name))?;
+        }
+        secrets.write(CAPABILITY, &string(main.0), &Value::from(main.1))?;
+        for (name, value) in own {
+            if let Some(value) = value {
+                secrets.write(CAPABILITY, &string(name), &Value::from(*value))?;
+            }
+        }
+        Ok(())
+    })();
+    match done {
+        Ok(()) => Ok(before),
+        Err(error) => {
+            before.put_back(secrets);
+            Err(error)
+        }
+    }
+}
+
+/// Why a bot could not be changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unchanged {
+    Secret,
+    State,
+}
+
+/// Another bot's `token` kept: the chat and its name were the old bot's, and so were the place in its messages
+/// (`update_offset`) and a pairing under way - all of them go with it, or none does.
+pub fn change_bot(
+    state: &AdvancedState,
+    secrets: &Secrets<'_>,
+    token: &str,
+) -> std::result::Result<(), Unchanged> {
+    let mut changed = Err(Unchanged::State);
+    let written = state.writing(|connection| {
+        sql::exec(
+            connection,
+            "UPDATE remote SET paired_at = NULL, bad_codes = 0, update_offset = NULL, code_digest = NULL, \
+             code_expires_at = NULL WHERE channel = 'telegram'",
+            &[],
+        )?;
+        let own = [("telegram_chat", None), (CHAT_NAME, None)];
+        changed = change(secrets, ("telegram_token", token), &own).map_err(|_| Unchanged::Secret);
+        match changed {
+            Ok(_) => Ok(()),
+            Err(_) => Err(Error::state("the bot could not be kept")),
+        }
+    });
+    match (written, changed) {
+        (Ok(()), Ok(_)) => Ok(()),
+        (_, Err(why)) => Err(why),
+        (Err(_), Ok(before)) => {
+            before.put_back(secrets);
+            Err(Unchanged::State)
+        }
+    }
+}
+
 /// `digest(code)`: the SHA-256 of the code's ASCII, in hex.
 pub fn digest(code: &str) -> String {
     car_machine::hash::hex(&car_machine::hash::sha256(code.as_bytes()))

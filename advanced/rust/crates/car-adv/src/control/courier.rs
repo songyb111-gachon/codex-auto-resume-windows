@@ -191,24 +191,16 @@ pub fn save(
                     Value::Str(text) if text.is_empty() => None,
                     other => Some(address::checked_token(other, Shape::Printable)?),
                 };
-                secrets.write(PUSH, &name("webhook_url"), &Value::from(url))?;
-                match token {
-                    None => {
-                        secrets.delete(PUSH, &name("webhook_token"))?;
-                    }
-                    Some(token) => {
-                        secrets.write(PUSH, &name("webhook_token"), &Value::from(token))?
-                    }
-                }
+                // one thing: no failure on the way leaves this address beside the old one's token
+                let own = [("webhook_token", token.as_deref())];
+                keep::change(secrets, ("webhook_url", &url), &own)?;
             }
             "telegram" if matches!(get("pair"), Value::Bool(true)) => {
                 return Ok(Some(begin_pair(runtime, secrets, seams.code, seams.start)));
             }
             "telegram" => {
                 let token = address::checked_token(&get("token"), Shape::TelegramToken)?;
-                secrets.write(PUSH, &name("telegram_token"), &Value::from(token))?;
-                secrets.delete(PUSH, &name("telegram_chat"))?;
-                secrets.delete(PUSH, &name("telegram_chat_name"))?;
+                keep::change_bot(runtime.state(), secrets, &token)?;
             }
             _ => {
                 let mut blob = Map::new();
@@ -235,12 +227,23 @@ pub fn save(
         ]),
         Err(Kept::Address(word)) => refused_why(Refusal::AddressRefused, word),
         Err(Kept::Secret) => refused(Refusal::SecretUnavailable),
+        Err(Kept::State) => refused(Refusal::StateUnavailable),
     }
 }
 
 enum Kept {
     Address(&'static str),
     Secret,
+    State,
+}
+
+impl From<keep::Unchanged> for Kept {
+    fn from(why: keep::Unchanged) -> Kept {
+        match why {
+            keep::Unchanged::Secret => Kept::Secret,
+            keep::Unchanged::State => Kept::State,
+        }
+    }
 }
 
 impl From<address::AddressRefused> for Kept {
