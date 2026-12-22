@@ -114,9 +114,28 @@ namespace CodexAutoResumeSetup
                                               string from)
         {
             string mode = InstallerFlow.Has(arguments, "-Uninstall") ? InstallerFlow.Uninstall : InstallerFlow.Install;
+            // Same record as Get-PendingInstall. An older installer replaces the tagged
+            // app tree, so its installation takes precedence over a stale record.
+            const string pending = ".codex-auto-resume-installing";
+            string app = Path.Combine(home ?? "", "app");
+            string record = string.IsNullOrEmpty(home) ? null : Read(Path.Combine(home, pending));
+            string[] fields = (record ?? "").Split(' ');
+            bool interrupted = mode == InstallerFlow.Install && fields.Length == 4 &&
+                (File.Exists(Path.Combine(app, pending)) ||
+                 !File.Exists(Path.Combine(app, @".codex-plugin\plugin.json")));
+            if (interrupted)
+            {
+                installed = fields[0] == "first" || fields[0] == "first-advanced" ? null : fields[0];
+                from = fields[3];
+            }
             var flow = new InstallerFlow(mode, home, edition, installed, version);
             flow.StartAtSignIn = !InstallerFlow.Has(arguments, "-SkipStartup") && InstallerFlow.SignInLeftAt(home) != false;
             flow.AdvancedChoicesLeft = InstallerFlow.AdvancedChoicesLeftAt(home);
+            if (interrupted && installed == null)
+            {
+                flow.StartAtSignIn = fields[2] == "on" && !InstallerFlow.Has(arguments, "-SkipStartup");
+                flow.AdvancedChoicesLeft = fields[0] == "first-advanced";
+            }
             flow.ChangeEdition = InstallerFlow.Has(arguments, "-AllowEditionChange");
             flow.DeleteSavedAccounts = InstallerFlow.Has(arguments, "-DeleteSavedAccounts");
             flow.Purge = InstallerFlow.Has(arguments, "-Purge");

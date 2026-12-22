@@ -383,7 +383,6 @@ class UninstallWordsTests(unittest.TestCase):
     """Note 2: the uninstaller's refusals are v0.6.26's words."""
 
     TAG_WORDS = ("No installed runtime found here, so nothing can be verified or removed.",
-                 "No installed runtime found; skipping watcher removal.",
                  "The installed runtime was kept so this uninstall can be retried.")
 
     def test_each_uninstall_sentence_is_the_tags(self):
@@ -393,6 +392,11 @@ class UninstallWordsTests(unittest.TestCase):
         for sentence in self.TAG_WORDS:
             self.assertIn(sentence, tag)
             self.assertIn(sentence, rust)
+        # INST-10: the archive can unregister a copy whose installed trees are both aside.
+        skipped = "No installed runtime found; skipping watcher removal."
+        self.assertIn(skipped, tag)
+        self.assertNotIn(skipped, rust)
+        self.assertIn("Invoke-Setup $setupArgs -Program $verifier", rust)
         for changed in ("No installed program found", "The installed program was kept"):
             self.assertNotIn(changed, rust)
 
