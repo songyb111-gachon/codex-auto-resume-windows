@@ -11,7 +11,7 @@
 //!
 //! Offsets are UTF-16 units of the given text, as Windows' own text calls, the IME and UI Automation count.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
@@ -28,6 +28,8 @@ use windows::Win32::Graphics::DirectWrite::{
 };
 use windows::core::{BOOL, HSTRING};
 
+pub use super::shown::Shown;
+use super::shown::units_of;
 use super::{DrawError, Drawing, Drawn, Point, Rect, Step};
 use crate::typeface::{SCRIPT_FACES, SEGOE};
 
@@ -130,130 +132,9 @@ pub struct Line {
     pub baseline: f32,
     /// It ends because the next word had no room, not because the text says so.
     pub wrapped: bool,
-}
-
-fn is_hangul(c: char) -> bool {
-    matches!(c,
-        '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{A960}'..='\u{A97F}' |
-        '\u{AC00}'..='\u{D7AF}' | '\u{D7B0}'..='\u{D7FF}')
-}
-
-/// A vowel or a final consonant that joins the letter before it into one syllable, or a mark on it: nothing may come
-/// between the two.
-fn is_attached(c: char) -> bool {
-    matches!(c,
-        '\u{1160}'..='\u{11FF}' | '\u{D7B0}'..='\u{D7FF}' | '\u{0300}'..='\u{036F}' |
-        '\u{200C}'..='\u{200D}' | '\u{20D0}'..='\u{20FF}' | '\u{302A}'..='\u{302F}' |
-        '\u{FE00}'..='\u{FE0F}' | '\u{1F3FB}'..='\u{1F3FF}' | '\u{E0100}'..='\u{E01EF}')
-}
-
-/// A character a line may end before or after: Chinese and Japanese are set without spaces (`Soft.BreaksAnywhere`).
-fn breaks_anywhere(c: char) -> bool {
-    matches!(c, '\u{2E80}'..='\u{312F}' | '\u{3190}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}')
-}
-
-/// A character Windows may end a line after though no space follows it.
-fn breaks_after(c: char) -> bool {
-    matches!(
-        c,
-        '-' | '/' | '|' | '?' | '!' | '%' | '\\' | '\u{00AD}' | '\u{2010}' | '\u{2012}'
-            ..='\u{2014}' | '\u{2026}'
-    )
-}
-
-/// Whether a line of Korean text has to be kept from ending between `a` and `b`.
-fn joins(a: char, b: char) -> bool {
-    !(a.is_whitespace()
-        || b.is_whitespace()
-        || a.is_control()
-        || b.is_control()
-        || is_attached(b)
-        || breaks_anywhere(a)
-        || breaks_anywhere(b))
-        && (is_hangul(a) || is_hangul(b) || breaks_after(a))
-}
-
-/// The string DirectWrite is given for a text, and the way back from its offsets to the text's.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Shown {
-    units: Vec<u16>,
-    /// The offsets of the given text a joiner stands before, in order.
-    joined: Vec<usize>,
-}
-
-/// U+2060 WORD JOINER.
-const JOINER: u16 = 0x2060;
-
-impl Shown {
-    /// `text` with a joiner wherever a line of Korean may not end; text with no Korean in it is itself.
-    pub fn of(text: &str) -> Shown {
-        if !text.chars().any(is_hangul) {
-            return Shown {
-                units: text.encode_utf16().collect(),
-                joined: Vec::new(),
-            };
-        }
-        let mut units = Vec::with_capacity(text.len());
-        let mut joined = Vec::new();
-        let mut before = None;
-        let mut at = 0;
-        for c in text.chars() {
-            if before.is_some_and(|a| joins(a, c)) {
-                units.push(JOINER);
-                joined.push(at);
-            }
-            units.extend_from_slice(c.encode_utf16(&mut [0; 2]));
-            at += c.len_utf16();
-            before = Some(c);
-        }
-        Shown { units, joined }
-    }
-
-    /// What DirectWrite is given.
-    pub fn units(&self) -> &[u16] {
-        &self.units
-    }
-
-    /// Where the unit at `at` of the given text is in what is shown: past the joiner before it.
-    fn forward(&self, at: usize) -> usize {
-        at + self.joined.partition_point(|&joined| joined <= at)
-    }
-
-    /// The same for the end of a run: before the joiner that follows it.
-    fn forward_end(&self, at: usize) -> usize {
-        at + self.joined.partition_point(|&joined| joined < at)
-    }
-
-    /// The offset in the given text of the shown unit at `at`; a joiner's own is the letter's after it.
-    fn back(&self, at: usize) -> usize {
-        // Joiner number k stands at joined[k] + k.
-        let (mut low, mut high) = (0, self.joined.len());
-        while low < high {
-            let middle = (low + high) / 2;
-            if self.joined[middle] + middle < at {
-                low = middle + 1;
-            } else {
-                high = middle;
-            }
-        }
-        at - low
-    }
-}
-
-/// `range`, in UTF-16 units of `text`, as the text it holds. A range that ends inside a character ends after it.
-fn units_of(text: &str, range: Range<usize>) -> &str {
-    let mut start = None;
-    let mut at = 0;
-    for (byte, c) in text.char_indices() {
-        if start.is_none() && at >= range.start {
-            start = Some(byte);
-        }
-        if at >= range.end {
-            return &text[start.unwrap_or(byte)..byte];
-        }
-        at += c.len_utf16();
-    }
-    &text[start.unwrap_or(text.len())..]
+    /// How far a caret goes on it. Past the spaces it ends in, which can be selected, and before its break; where it was
+    /// wrapped the space is not seen, and it is `range`'s end.
+    pub end: usize,
 }
 
 /// The face the words of `language` are set in, as Windows sets them on a Windows of that language
@@ -282,6 +163,7 @@ pub struct Paragraph {
     text: Box<str>,
     setting: Setting,
     extent: Extent,
+    metrics: Box<[DWRITE_LINE_METRICS]>,
 }
 
 impl Paragraph {
@@ -307,25 +189,10 @@ impl Paragraph {
         &self.layout
     }
 
-    fn line_metrics(&self) -> Vec<DWRITE_LINE_METRICS> {
-        let mut count = 0;
-        // SAFETY: asks for the number of lines alone; it answers ERROR_INSUFFICIENT_BUFFER and sets `count`.
-        let _ = unsafe { self.layout.GetLineMetrics(None, &mut count) };
-        let mut found = vec![DWRITE_LINE_METRICS::default(); count as usize];
-        // SAFETY: a buffer of this frame, as long as the slice says.
-        if unsafe { self.layout.GetLineMetrics(Some(&mut found), &mut count) }.is_err() {
-            found.clear();
-        }
-        found
-    }
-
     /// Whether some of it is not seen: a line wider than its room, or one ended with an ellipsis.
     pub fn is_cut(&self) -> bool {
         match self.setting.fit {
-            Fit::Ellipsis => self
-                .line_metrics()
-                .iter()
-                .any(|line| line.isTrimmed.as_bool()),
+            Fit::Ellipsis => self.metrics.iter().any(|line| line.isTrimmed.as_bool()),
             // A hundredth of a DIP is DirectWrite's own rounding, not a letter.
             Fit::Line | Fit::Words => self.extent.width > self.setting.room + 0.01,
         }
@@ -340,20 +207,26 @@ impl Paragraph {
     /// Its lines, in order.
     pub fn lines(&self) -> Vec<Line> {
         let (mut start, mut top) = (0usize, 0.0f32);
-        let found = self.line_metrics();
-        let last = found.len().saturating_sub(1);
-        found
+        let last = self.metrics.len().saturating_sub(1);
+        self.metrics
             .iter()
             .enumerate()
             .map(|(index, line)| {
                 let next = start + line.length as usize;
                 let end = next - line.trailingWhitespaceLength as usize;
+                let wrapped = line.newlineLength == 0 && index < last;
+                let caret = if wrapped {
+                    end
+                } else {
+                    next - line.newlineLength as usize
+                };
                 let answer = Line {
                     range: self.shown.back(start)..self.shown.back(end),
                     top,
                     height: line.height,
                     baseline: top + line.baseline,
-                    wrapped: line.newlineLength == 0 && index < last,
+                    wrapped,
+                    end: self.shown.back(caret),
                 };
                 start = next;
                 top += line.height;
@@ -408,8 +281,8 @@ impl Paragraph {
         else {
             return Ok((0, false));
         };
-        let unit = unit.clamp(line.range.start, line.range.end);
-        Ok((unit, line.wrapped && unit == line.range.end))
+        let unit = unit.clamp(line.range.start, line.end);
+        Ok((unit, line.wrapped && unit == line.end))
     }
 
     /// The boxes that cover the units of `range`: one for each line it crosses, and more where the direction turns.
@@ -500,6 +373,7 @@ pub struct Typesetter {
     reading: Reading,
     formats: RefCell<Vec<Format>>,
     shelf: RefCell<Shelf>,
+    failed: Cell<Option<DrawError>>,
 }
 
 impl Typesetter {
@@ -512,7 +386,20 @@ impl Typesetter {
             reading,
             formats: RefCell::default(),
             shelf: RefCell::default(),
+            failed: Cell::new(None),
         }
+    }
+
+    /// Keeps the first thing that failed where the one who asked has no way to answer it: a size that was only
+    /// measured. [`Typesetter::take_failed`] gives it to who lays the page out.
+    pub fn fail(&self, error: DrawError) {
+        if self.failed.get().is_none() {
+            self.failed.set(Some(error));
+        }
+    }
+
+    pub fn take_failed(&self) -> Option<DrawError> {
+        self.failed.take()
     }
 
     pub fn face(&self) -> &'static str {
@@ -606,7 +493,7 @@ impl Typesetter {
     fn lay_out(&self, text: &str, setting: &Setting) -> Drawn<Paragraph> {
         let format = self.format(setting)?;
         let shown = Shown::of(text);
-        if u32::try_from(shown.units.len()).is_err() {
+        if u32::try_from(shown.units().len()).is_err() {
             return Err(DrawError {
                 step: "a text longer than DirectWrite counts",
                 code: 0,
@@ -622,12 +509,17 @@ impl Typesetter {
             self.drawing
                 .0
                 .dwrite
-                .CreateTextLayout(&shown.units, &format, room, UNBOUNDED)
+                .CreateTextLayout(shown.units(), &format, room, UNBOUNDED)
         }
         .step("CreateTextLayout")?;
         let mut found = DWRITE_TEXT_METRICS::default();
         // SAFETY: one structure of this frame is written.
         unsafe { layout.GetMetrics(&mut found) }.step("IDWriteTextLayout.GetMetrics")?;
+        let mut count = found.lineCount;
+        let mut metrics = vec![DWRITE_LINE_METRICS::default(); count as usize];
+        // SAFETY: a buffer of this frame, as long as the slice says. Asked once, here, so that no later question about
+        // the lines can fail.
+        unsafe { layout.GetLineMetrics(Some(&mut metrics), &mut count) }.step("GetLineMetrics")?;
         Ok(Paragraph {
             layout,
             shown,
@@ -638,6 +530,7 @@ impl Typesetter {
                 height: found.height,
                 lines: found.lineCount as usize,
             },
+            metrics: metrics.into(),
         })
     }
 

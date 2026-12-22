@@ -178,6 +178,121 @@ fn a_panic_while_drawing_leaves_no_half_drawn_target() {
     assert!(canvas.pixels().unwrap() == before);
 }
 
+/// A canvas both buffers of which are drawn, so that a frame with no change has nothing to draw.
+fn settled(stamp: &Stamp, driver: Driver) -> Canvas {
+    let mut canvas = canvas(driver, Host::Composition);
+    for _ in 0..3 {
+        canvas.draw(AT, &[], &mut scene(stamp, 4.0)).unwrap();
+    }
+    canvas
+}
+
+/// What a frame that names no change is asked to draw.
+fn asked_of(canvas: &mut Canvas, stamp: &Stamp) -> Vec<Rect> {
+    let mut asked = Vec::new();
+    canvas
+        .draw(AT, &[], &mut |painter, area| {
+            asked.push(area);
+            scene(stamp, 4.0)(painter, area);
+        })
+        .unwrap();
+    asked
+}
+
+#[test]
+fn the_first_frame_after_a_panic_or_a_loss_is_drawn_whole() {
+    let stamp = stamp();
+    let whole = Rect::new(0.0, 0.0, 80.0, 80.0 / 1.5);
+    let corner = Rect::new(0.0, 0.0, 8.0, 8.0);
+    let mut canvas = settled(&stamp, Driver::Warp);
+    let before = canvas.pixels().unwrap();
+    assert_eq!(asked_of(&mut canvas, &stamp), [], "at rest");
+
+    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = canvas.draw(AT, &[corner], &mut |_, _| panic!("a paint that panics"));
+    }));
+    assert!(caught.is_err());
+    assert_eq!(asked_of(&mut canvas, &stamp), [whole], "after a panic");
+    assert!(canvas.pixels().unwrap() == before);
+
+    let mut canvas = settled(&stamp, Driver::Warp);
+    canvas.force_loss();
+    let mut asked = Vec::new();
+    canvas
+        .draw(AT, &[corner], &mut |painter, area| {
+            asked.push(area);
+            scene(&stamp, 4.0)(painter, area);
+        })
+        .unwrap();
+    assert_eq!(asked, [corner, whole], "drawn in vain, then whole");
+    assert!(canvas.pixels().unwrap() == before);
+}
+
+#[test]
+fn a_loss_while_the_window_is_resized_counts() {
+    let stamp = stamp();
+    let mut canvas = canvas(Driver::Hardware, Host::Composition);
+    for loss in 1..=3u32 {
+        canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+        canvas.force_loss();
+        canvas.resize(120 + loss, 80, 1.5);
+        assert!(!canvas.is_live(), "what could not be resized is held on to");
+        canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+        assert_eq!(canvas.rebuilt(), loss);
+    }
+    assert_eq!(canvas.driver(), Driver::Warp);
+}
+
+#[test]
+fn what_could_not_be_drawn_is_answered_and_the_rest_is_shown() {
+    let stamp = stamp();
+    let mut canvas = settled(&stamp, Driver::Warp);
+    let missing = DrawError {
+        step: "a text that cannot be laid out",
+        code: 7,
+    };
+    let answer = canvas.draw(AT, &[Rect::new(0.0, 0.0, 9.0, 9.0)], &mut |painter, _| {
+        painter.clear(Colour::rgb(1, 2, 3));
+        painter.fail(missing);
+        painter.fail(DrawError {
+            step: "a later one",
+            code: 8,
+        });
+    });
+    assert_eq!(answer, Err(missing));
+    assert_eq!(canvas.pixels().unwrap()[..4], [3, 2, 1, 255]);
+    assert!(canvas.is_live() && canvas.rebuilt() == 0);
+    let whole = Rect::new(0.0, 0.0, 80.0, 80.0 / 1.5);
+    assert_eq!(asked_of(&mut canvas, &stamp), [whole]);
+}
+
+#[test]
+fn canvases_draw_with_one_device_for_as_long_as_one_of_them_draws() {
+    let stamp = stamp();
+    let drawing = Drawing::new().unwrap();
+    let one_of = || Canvas::new(&drawing, Host::Composition, Driver::Warp, 120, 80, 1.5);
+    let device_of = |canvas: &Canvas| Rc::downgrade(&canvas.held.as_ref().unwrap().graphics);
+    let (mut one, mut other) = (one_of(), one_of());
+    one.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    other.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    let first = device_of(&one);
+    assert!(first.ptr_eq(&device_of(&other)), "a device for each");
+
+    one.force_loss();
+    one.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    let second = device_of(&one);
+    assert!(!second.ptr_eq(&first), "what was lost is drawn with again");
+    other.force_loss();
+    other.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    assert!(second.ptr_eq(&device_of(&other)), "one again");
+    assert!(one.pixels().unwrap() == other.pixels().unwrap());
+
+    one.release();
+    assert!(second.upgrade().is_some());
+    other.release();
+    assert!(first.upgrade().is_none() && second.upgrade().is_none());
+}
+
 #[test]
 fn areas_that_meet_are_one() {
     let one = Pixels::new(0, 0, 10, 10);

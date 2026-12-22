@@ -15,7 +15,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::ManuallyDrop;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D_RECT_F, D2D_SIZE_U, D2D1_ALPHA_MODE_IGNORE, D2D1_ALPHA_MODE_PREMULTIPLIED,
@@ -40,6 +39,7 @@ use windows::Win32::Graphics::Imaging::{
 };
 use windows_numerics::Matrix3x2;
 
+pub use super::stamp::{Stamp, Stroke};
 use super::text::Paragraph;
 use super::{
     Colour, DrawError, Drawing, Drawn, Geometry, Pixels, Point, Rect, Step, to_dips, to_pixels,
@@ -47,6 +47,15 @@ use super::{
 
 /// How many shadows a target keeps; past it the ones not used for the longest go.
 pub const STAMPS: usize = 128;
+
+/// Does what it holds when it is dropped: what was begun or pushed is ended, whether the drawing returned or panicked.
+struct Finally<F: FnMut()>(F);
+
+impl<F: FnMut()> Drop for Finally<F> {
+    fn drop(&mut self) {
+        (self.0)();
+    }
+}
 
 /// What is under everything drawn, which decides how letters may be smoothed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,78 +73,6 @@ pub enum TextSettings {
     Fixed,
     /// Those of this Windows (the ClearType tuner): what is on the screen.
     System,
-}
-
-/// Bytes to be laid round a box: a shadow, a well, a halo. Its corners are drawn as they are, its sides stretched
-/// along their length by the one pixel in the middle, its centre only where it holds something.
-#[derive(Debug)]
-pub struct Stamp {
-    id: u64,
-    width: u32,
-    height: u32,
-    /// Blue, green, red, alpha; premultiplied; rows from the top.
-    pixels: Box<[u8]>,
-    /// How much of each side is corner; what is left between them is stretched.
-    across: (u32, u32),
-    down: (u32, u32),
-    /// Nothing is in the middle of it.
-    hollow: bool,
-}
-
-impl Stamp {
-    /// None where the bytes are not `width` by `height`, or the corners do not leave a pixel between them.
-    pub fn new(
-        width: u32,
-        height: u32,
-        pixels: Vec<u8>,
-        across: (u32, u32),
-        down: (u32, u32),
-    ) -> Option<Stamp> {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        let fits = pixels.len() as u64 == u64::from(width) * u64::from(height) * 4
-            && across.0 + across.1 < width
-            && down.0 + down.1 < height;
-        if !fits {
-            return None;
-        }
-        let hollow = (down.0..height - down.1).all(|y| {
-            (across.0..width - across.1).all(|x| pixels[((y * width + x) * 4 + 3) as usize] == 0)
-        });
-        Some(Stamp {
-            id: NEXT.fetch_add(1, Ordering::Relaxed),
-            width,
-            height,
-            pixels: pixels.into(),
-            across,
-            down,
-            hollow,
-        })
-    }
-
-    pub fn size(&self) -> (u32, u32) {
-        (self.width, self.height)
-    }
-
-    pub fn pixels(&self) -> &[u8] {
-        &self.pixels
-    }
-}
-
-/// How a line is drawn.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Stroke {
-    pub width: f32,
-    /// Its ends and corners are round (a check mark, an arrow).
-    pub round: bool,
-}
-
-impl Stroke {
-    pub const fn plain(width: f32) -> Stroke {
-        Stroke {
-            width,
-            round: false,
-        }
-    }
 }
 
 struct Stamped {
@@ -205,26 +142,30 @@ impl Kit {
         })
     }
 
-    /// One frame: `paint` draws it, and the first thing that failed is answered.
-    pub(super) fn frame<R>(&self, paint: impl FnOnce(&Painter<'_>) -> R) -> Drawn<R> {
+    /// One frame, drawn by `paint`; the first thing in it that could not be drawn is answered beside it.
+    pub(super) fn frame<R>(
+        &self,
+        paint: impl FnOnce(&Painter<'_>) -> R,
+    ) -> Drawn<(R, Option<DrawError>)> {
         let painter = Painter {
             kit: self,
             failed: Cell::new(None),
             offset: Cell::new(Point::default()),
         };
-        // SAFETY: a frame begun here is ended below. Where `paint` panics it is not: the target is then dropped by
-        // its owner, which is allowed, and never drawn on again.
+        // SAFETY: a frame begun here is ended below, once: by `unfinished` where `paint` panics, else by us.
         unsafe {
             self.target.BeginDraw();
             self.target.SetTransform(&Matrix3x2::identity());
         }
+        // SAFETY: ends the frame begun above; what was pushed in it is popped by then (`Finally`).
+        let unfinished = Finally(|| unsafe {
+            let _ = self.target.EndDraw(None, None);
+        });
         let answer = paint(&painter);
+        std::mem::forget(unfinished);
         // SAFETY: ends the frame begun above.
         unsafe { self.target.EndDraw(None, None) }.step("EndDraw")?;
-        match painter.failed.take() {
-            Some(error) => Err(error),
-            None => Ok(answer),
-        }
+        Ok((answer, painter.failed.take()))
     }
 
     pub(super) fn forget(&self) {
@@ -296,11 +237,16 @@ impl Painter<'_> {
         match answer {
             Ok(value) => Some(value),
             Err(error) => {
-                if self.failed.get().is_none() {
-                    self.failed.set(Some(error));
-                }
+                self.fail(error);
                 None
             }
+        }
+    }
+
+    /// Something that had to be drawn could not be: the frame answers it at its end, unless something failed before.
+    pub fn fail(&self, error: DrawError) {
+        if self.failed.get().is_none() {
+            self.failed.set(Some(error));
         }
     }
 
@@ -515,10 +461,9 @@ impl Painter<'_> {
                 .target
                 .PushAxisAlignedClip(&bounds, D2D1_ANTIALIAS_MODE_ALIASED)
         };
-        let answer = paint(self);
         // SAFETY: pops the clip pushed above.
-        unsafe { self.kit.target.PopAxisAlignedClip() };
-        answer
+        let _pop = Finally(|| unsafe { self.kit.target.PopAxisAlignedClip() });
+        paint(self)
     }
 
     /// What `paint` draws, only inside `shape`, its edge smooth.
@@ -558,10 +503,9 @@ impl Painter<'_> {
             self.kit.target.PushLayer(&layer, None);
             ManuallyDrop::drop(&mut layer.geometricMask);
         }
-        let answer = paint(self);
         // SAFETY: pops the layer pushed above.
-        unsafe { self.kit.target.PopLayer() };
-        answer
+        let _pop = Finally(|| unsafe { self.kit.target.PopLayer() });
+        paint(self)
     }
 
     /// What `paint` draws, moved by `by`, to the nearest whole pixel: what is on whole pixels stays there.
@@ -569,9 +513,8 @@ impl Painter<'_> {
         let before = self.offset.get();
         let by = self.snap(by);
         self.set_offset(Point::new(before.x + by.x, before.y + by.y));
-        let answer = paint(self);
-        self.set_offset(before);
-        answer
+        let _back = Finally(|| self.set_offset(before));
+        paint(self)
     }
 
     fn set_offset(&self, offset: Point) {
@@ -654,7 +597,10 @@ impl Bitmap {
     }
 
     pub fn draw<R>(&mut self, paint: impl FnOnce(&Painter<'_>) -> R) -> Drawn<R> {
-        self.kit.frame(paint)
+        match self.kit.frame(paint)? {
+            (_, Some(error)) => Err(error),
+            (answer, None) => Ok(answer),
+        }
     }
 
     /// Its size in pixels.

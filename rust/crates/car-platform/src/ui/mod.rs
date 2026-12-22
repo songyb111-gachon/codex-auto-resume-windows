@@ -17,7 +17,10 @@
 //! language or the clock: the caller hands them in. Lengths are DIPs (1/96 inch) unless the name says pixels.
 
 pub mod device;
+mod graphics;
 pub mod painter;
+mod shown;
+mod stamp;
 pub mod text;
 
 use std::fmt;
@@ -306,6 +309,8 @@ struct Factories {
     round: ID2D1StrokeStyle,
     dwrite: IDWriteFactory1,
     wic: IWICImagingFactory,
+    /// The graphics devices this thread's canvases draw with, as long as one of them does.
+    graphics: graphics::Shared,
     // Last: the interfaces above go before the apartment they live in.
     _apartment: Apartment,
 }
@@ -355,6 +360,7 @@ impl Drawing {
             round: round.into(),
             dwrite,
             wic,
+            graphics: graphics::Shared::default(),
             _apartment: apartment,
         })))
     }

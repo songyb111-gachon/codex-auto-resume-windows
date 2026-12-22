@@ -16,24 +16,20 @@
 use std::collections::VecDeque;
 use std::mem::ManuallyDrop;
 use std::os::windows::io::{AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
+use std::rc::Rc;
 use std::time::Duration;
 
 use windows::Win32::Foundation::{
-    D2DERR_RECREATE_TARGET, DXGI_STATUS_OCCLUDED, HANDLE, HMODULE, HWND, RECT, WAIT_OBJECT_0,
+    D2DERR_RECREATE_TARGET, DXGI_STATUS_OCCLUDED, HANDLE, HWND, RECT, WAIT_OBJECT_0,
 };
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_ALPHA_MODE_IGNORE, D2D1_PIXEL_FORMAT};
 use windows::Win32::Graphics::Direct2D::{
     D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1,
     D2D1_DEVICE_CONTEXT_OPTIONS_NONE, ID2D1DeviceContext,
 };
-use windows::Win32::Graphics::Direct3D::{
-    D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL_10_0, D3D_FEATURE_LEVEL_10_1,
-    D3D_FEATURE_LEVEL_11_0,
-};
 use windows::Win32::Graphics::Direct3D11::{
-    D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ,
-    D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
-    D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
+    D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_TEXTURE2D_DESC,
+    D3D11_USAGE_STAGING, ID3D11Texture2D,
 };
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_ALPHA_MODE_IGNORE, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_UNKNOWN, DXGI_SAMPLE_DESC,
@@ -41,11 +37,12 @@ use windows::Win32::Graphics::Dxgi::Common::{
 use windows::Win32::Graphics::Dxgi::{
     DXGI_PRESENT, DXGI_PRESENT_PARAMETERS, DXGI_SCALING_NONE, DXGI_SCALING_STRETCH,
     DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT,
-    DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIAdapter, IDXGIDevice,
-    IDXGIFactory2, IDXGISurface, IDXGISwapChain1, IDXGISwapChain2,
+    DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIDevice, IDXGIFactory2,
+    IDXGISurface, IDXGISwapChain1, IDXGISwapChain2,
 };
 use windows::core::Interface;
 
+use super::graphics::Graphics;
 use super::painter::{Ground, Kit, Painter, TextSettings};
 use super::{DrawError, Drawing, Drawn, Pixels, Rect, Step, to_dips};
 use crate::win;
@@ -101,8 +98,7 @@ struct Held {
     context: ID2D1DeviceContext,
     ready: OwnedHandle,
     chain: IDXGISwapChain2,
-    immediate: ID3D11DeviceContext,
-    device: ID3D11Device,
+    graphics: Rc<Graphics>,
 }
 
 impl Drop for Held {
@@ -111,40 +107,10 @@ impl Drop for Held {
         // queue emptied, or DXGI would refuse the next chain on the same window while this one is still in line.
         unsafe {
             self.context.SetTarget(None);
-            self.immediate.ClearState();
-            self.immediate.Flush();
+            self.graphics.immediate.ClearState();
+            self.graphics.immediate.Flush();
         }
     }
-}
-
-fn device(driver: Driver) -> Drawn<(ID3D11Device, ID3D11DeviceContext)> {
-    let (mut device, mut immediate) = (None, None);
-    // SAFETY: two values of this frame are written; no adapter or software module is passed.
-    unsafe {
-        D3D11CreateDevice(
-            None::<&IDXGIAdapter>,
-            match driver {
-                Driver::Hardware => D3D_DRIVER_TYPE_HARDWARE,
-                Driver::Warp => D3D_DRIVER_TYPE_WARP,
-            },
-            HMODULE::default(),
-            D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-            Some(&[
-                D3D_FEATURE_LEVEL_11_0,
-                D3D_FEATURE_LEVEL_10_1,
-                D3D_FEATURE_LEVEL_10_0,
-            ]),
-            D3D11_SDK_VERSION,
-            Some(&mut device),
-            None,
-            Some(&mut immediate),
-        )
-    }
-    .step("D3D11CreateDevice")?;
-    device.zip(immediate).ok_or(DrawError {
-        step: "D3D11CreateDevice answered no device",
-        code: 0,
-    })
 }
 
 const CHAIN_FLAGS: windows::Win32::Graphics::Dxgi::DXGI_SWAP_CHAIN_FLAG =
@@ -158,7 +124,8 @@ impl Held {
         size: (u32, u32),
         scale: f32,
     ) -> Drawn<Held> {
-        let (device, immediate) = device(driver)?;
+        let graphics = Graphics::of(drawing, driver)?;
+        let device = &graphics.device;
         let dxgi: IDXGIDevice = device.cast().step("IDXGIDevice")?;
         let desc = DXGI_SWAP_CHAIN_DESC1 {
             Width: size.0,
@@ -189,13 +156,13 @@ impl Held {
                 .step("IDXGIFactory2")?;
             match host {
                 Host::Window(handle) => factory.CreateSwapChainForHwnd(
-                    &device,
+                    device,
                     HWND(handle as *mut _),
                     &desc,
                     None,
                     None,
                 ),
-                Host::Composition => factory.CreateSwapChainForComposition(&device, &desc, None),
+                Host::Composition => factory.CreateSwapChainForComposition(device, &desc, None),
             }
         }
         .step("CreateSwapChain")?;
@@ -215,13 +182,11 @@ impl Held {
             }
             OwnedHandle::from_raw_handle(handle.0)
         };
-        // SAFETY: the device was made for Direct2D (BGRA); no pointer of ours is kept.
+        // SAFETY: a call on a device this thread holds; no pointer of ours is kept.
         let context = unsafe {
-            drawing
-                .0
+            graphics
                 .d2d
-                .CreateDevice(&dxgi)
-                .and_then(|device| device.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE))
+                .CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)
         }
         .step("CreateDeviceContext")?;
         let kit = Kit::new(
@@ -236,8 +201,7 @@ impl Held {
             context,
             ready,
             chain,
-            immediate,
-            device,
+            graphics,
         };
         held.aim(scale)?;
         Ok(held)
@@ -275,7 +239,7 @@ impl Held {
         // SAFETY: Direct2D lets go of the only reference to the back buffer first, as ResizeBuffers requires.
         unsafe {
             self.context.SetTarget(None);
-            self.immediate.ClearState();
+            self.graphics.immediate.ClearState();
             self.chain
                 .ResizeBuffers(0, size.0, size.1, DXGI_FORMAT_UNKNOWN, CHAIN_FLAGS)
         }
@@ -283,15 +247,15 @@ impl Held {
         self.aim(scale)
     }
 
-    /// Draws and shows one frame.
+    /// Draws and shows one frame. The first thing in it that could not be drawn is answered beside it.
     fn frame(
         &self,
         areas: &[Pixels],
         whole: bool,
         scale: f32,
         paint: &mut dyn FnMut(&Painter<'_>, Rect),
-    ) -> Drawn<Shown> {
-        self.kit.frame(|painter| {
+    ) -> Drawn<(Shown, Option<DrawError>)> {
+        let ((), failed) = self.kit.frame(|painter| {
             for area in areas {
                 let area = Rect::new(
                     to_dips(area.x, scale),
@@ -322,10 +286,13 @@ impl Held {
         };
         // SAFETY: the rectangles outlive the call and lie inside the buffers (`Canvas::draw` cuts them to the size).
         let answer = unsafe { self.chain.Present1(1, DXGI_PRESENT(0), &parameters) };
-        if answer == DXGI_STATUS_OCCLUDED {
-            return Ok(Shown::Covered);
-        }
-        answer.ok().step("Present1").map(|()| Shown::Yes)
+        answer.ok().step("Present1")?;
+        let shown = if answer == DXGI_STATUS_OCCLUDED {
+            Shown::Covered
+        } else {
+            Shown::Yes
+        };
+        Ok((shown, failed))
     }
 
     /// The bytes of the frame shown last: with two buffers turned over, the one that is not drawn on next.
@@ -341,16 +308,18 @@ impl Held {
             desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
             desc.MiscFlags = 0;
             let mut copy = None;
-            self.device
+            self.graphics
+                .device
                 .CreateTexture2D(&desc, None, Some(&mut copy))
                 .step("CreateTexture2D")?;
             let copy: ID3D11Texture2D = copy.ok_or(DrawError {
                 step: "CreateTexture2D answered no texture",
                 code: 0,
             })?;
-            self.immediate.CopyResource(&copy, &shown);
+            self.graphics.immediate.CopyResource(&copy, &shown);
             let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-            self.immediate
+            self.graphics
+                .immediate
                 .Map(&copy, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
                 .step("Map")?;
             let row = desc.Width as usize * 4;
@@ -359,7 +328,7 @@ impl Held {
                 let start = mapped.pData.cast::<u8>().add(y * mapped.RowPitch as usize);
                 bytes.extend_from_slice(std::slice::from_raw_parts(start, row));
             }
-            self.immediate.Unmap(&copy, 0);
+            self.graphics.immediate.Unmap(&copy, 0);
             bytes
                 .as_chunks_mut::<4>()
                 .0
@@ -390,6 +359,8 @@ pub struct Canvas {
     rebuilt: u32,
     stale: Stale,
     lose_next: bool,
+    /// The device was found lost by a [`Canvas::resize`], which has no moment to count it at: the next frame does.
+    lost: bool,
     held: Option<Held>,
 }
 
@@ -413,6 +384,7 @@ impl Canvas {
             rebuilt: 0,
             stale: Stale::Whole,
             lose_next: false,
+            lost: false,
             held: None,
         }
     }
@@ -445,13 +417,23 @@ impl Canvas {
         (self.size, self.scale, self.stale) = (size, scale, Stale::Whole);
         // A new scale is new text settings, brushes and shadows; a buffer that cannot be resized is a lost one. Both
         // are made again by the next frame.
-        if rescaled
-            || self
-                .held
-                .as_ref()
-                .is_some_and(|held| held.resize(size, scale).is_err())
-        {
-            self.held = None;
+        let Some(held) = self.held.take() else {
+            return;
+        };
+        let answer = if std::mem::take(&mut self.lose_next) {
+            Err(asked_for())
+        } else if rescaled {
+            held.graphics.there()
+        } else {
+            held.resize(size, scale)
+        };
+        match answer {
+            Ok(()) if !rescaled => self.held = Some(held),
+            Err(error) if error.is_loss() => {
+                Graphics::lose(&self.drawing, self.driver, &held.graphics);
+                self.lost = true;
+            }
+            _ => {}
         }
     }
 
@@ -463,7 +445,7 @@ impl Canvas {
     }
 
     /// Makes the next frame lose its device, as a driver update does: what is drawn is drawn in vain, and all of it
-    /// is made again. For the tests of what stands on it.
+    /// is made again. A [`Canvas::resize`] that comes first finds it lost instead. For the tests of what stands on it.
     pub fn force_loss(&mut self) {
         self.lose_next = true;
     }
@@ -485,23 +467,23 @@ impl Canvas {
     /// Draws the areas in `changed` (DIPs) and shows the frame. `paint` is called once for each area that has to be
     /// drawn, clipped to it, and draws everything that touches it from the ground up. `now` is the time since any
     /// fixed moment; only losses are timed with it.
+    ///
+    /// Where something in it could not be drawn, or laid out, the rest is shown all the same, the error is answered and
+    /// the next frame is asked for whole.
     pub fn draw(
         &mut self,
         now: Duration,
         changed: &[Rect],
         paint: &mut dyn FnMut(&Painter<'_>, Rect),
     ) -> Drawn<Shown> {
+        if std::mem::take(&mut self.lost) {
+            self.count_loss(now);
+        }
         let changed = self.areas(changed);
         // Three losses reach WARP, and WARP is given one more.
         for _ in 0..=LossRule::COUNT {
             match self.try_draw(&changed, paint) {
-                Err(error) if error.is_loss() => {
-                    self.rebuilt += 1;
-                    self.release();
-                    if self.losses.lost(now) {
-                        self.driver = Driver::Warp;
-                    }
-                }
+                Err(error) if error.is_loss() => self.count_loss(now),
                 answer => return answer,
             }
         }
@@ -509,6 +491,14 @@ impl Canvas {
             step: "the device was lost each time it was made again",
             code: D2DERR_RECREATE_TARGET.0,
         })
+    }
+
+    fn count_loss(&mut self, now: Duration) {
+        self.rebuilt += 1;
+        self.release();
+        if self.losses.lost(now) {
+            self.driver = Driver::Warp;
+        }
     }
 
     fn try_draw(
@@ -520,7 +510,11 @@ impl Canvas {
         // half-drawn target behind.
         let held = match self.held.take() {
             Some(held) => held,
-            None => self.make()?,
+            // New buffers hold nothing, whatever was stale in the ones before them.
+            None => {
+                self.stale = Stale::Whole;
+                self.make()?
+            }
         };
         let whole = Pixels::new(0, 0, self.size.0 as i32, self.size.1 as i32);
         let areas = match &self.stale {
@@ -532,19 +526,25 @@ impl Canvas {
             return Ok(Shown::Yes);
         }
         let all = areas == [whole];
-        let shown = held.frame(&areas, all, self.scale, paint)?;
+        let mut answer = held.frame(&areas, all, self.scale, paint);
         if std::mem::take(&mut self.lose_next) {
-            return Err(DrawError {
-                step: "a loss asked for",
-                code: D2DERR_RECREATE_TARGET.0,
-            });
+            answer = Err(asked_for());
+        }
+        let (shown, failed) = answer.inspect_err(|error| {
+            if error.is_loss() {
+                Graphics::lose(&self.drawing, self.driver, &held.graphics);
+            }
+        })?;
+        self.held = Some(held);
+        if let Some(error) = failed {
+            self.stale = Stale::Whole;
+            return Err(error);
         }
         self.stale = Stale::Areas(if self.stale == Stale::Whole {
             vec![whole]
         } else {
             changed.to_vec()
         });
-        self.held = Some(held);
         Ok(shown)
     }
 
@@ -588,6 +588,14 @@ impl Canvas {
     /// How many shadows its target keeps.
     pub fn stamps(&self) -> usize {
         self.held.as_ref().map_or(0, |held| held.kit.stamps())
+    }
+}
+
+/// What [`Canvas::force_loss`] makes of the next thing asked of the device.
+fn asked_for() -> DrawError {
+    DrawError {
+        step: "a loss asked for",
+        code: D2DERR_RECREATE_TARGET.0,
     }
 }
 
