@@ -39,9 +39,29 @@ UUID_RE = re.compile(r"\b" + ids.uuid_pattern(any_case=True) + r"\b")
 # Record ids are 64 hex characters; the log prints their first 12. Any run of 12 to 64
 # hex characters is aliased: over-redacting a hash is harmless, missing an id is not.
 KEY_RE = re.compile(r"\b[0-9a-f]{12,%d}\b" % ids.INTERRUPTION_ID_LENGTH)
-PATH_RE = re.compile(r"(?:[A-Za-z]:[\\/]|\\\\\?\\|\\\\)[^\s'\"<>|]*")
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+PATH_RE = re.compile(r"[A-Za-z]:[\\/]|\\\\|//")
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 LOG_LINES = 300
+
+
+def _paths(value: str):
+    """Keep spaces through the closing quote or the next unambiguous boundary."""
+    end = 0
+    while lead := PATH_RE.search(value, end):
+        start, end = lead.span()
+        quote = value[start - 1] if start and value[start - 1] in "\"'" else None
+        while end < len(value) and value[end] not in "\r\n":
+            char = value[end]
+            if quote:
+                # An apostrophe within a component (O'Neil, Team's) is legal.
+                following = value[end + 1:end + 2]
+                if char == quote and (quote == '"' or not following or following.isspace() or following in ":,;.)]}|"):
+                    break
+            elif (char in '"<>|\t' or (char == ":" and value[end + 1:end + 2].isspace())
+                  or (char == " " and PATH_RE.match(value, end + 1))):
+                break
+            end += 1
+        yield start, end, "<path>"
 
 
 class Redactor:
@@ -57,13 +77,22 @@ class Redactor:
         return "%s-%s" % (prefix, digest[:8])
 
     def text(self, value: str) -> str:
-        value = UUID_RE.sub(lambda m: self.alias(m.group(0), "thread"), value)
-        value = KEY_RE.sub(lambda m: self.alias(m.group(0), "record"), value)
-        value = EMAIL_RE.sub("<email>", value)
-        value = PATH_RE.sub("<path>", value)
+        # Match on the original line. A name, mailbox or id can also be part of a path.
+        spans = []
         if self._user:
-            value = re.sub(re.escape(self._user), "<user>", value, flags=re.IGNORECASE)
-        return value
+            spans.extend((m.start(), m.end(), "<user>") for m in
+                         re.finditer(re.escape(self._user), value, re.IGNORECASE))
+        spans.extend(_paths(value))
+        spans.extend((m.start(), m.end(), "<email>") for m in EMAIL_RE.finditer(value))
+        for pattern, prefix in ((UUID_RE, "thread"), (KEY_RE, "record")):
+            spans.extend((m.start(), m.end(), self.alias(m.group(), prefix)) for m in pattern.finditer(value))
+        out = []
+        cursor = 0
+        for start, end, replacement in sorted(spans, key=lambda span: (span[0], -span[1])):
+            if start >= cursor:
+                out.extend((value[cursor:start], replacement))
+            cursor = max(cursor, end)
+        return "".join(out) + value[cursor:]
 
     def unexpected(self, value) -> str:
         """What the bundle writes for a value that is not JSON - there should be none: its

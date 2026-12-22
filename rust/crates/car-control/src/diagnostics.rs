@@ -3,14 +3,14 @@
 //! the one bundle (the key is random and discarded with it), and paths, the Windows user name and e-mail addresses
 //! are replaced.
 //!
-//! The redactor's patterns are Python's `re` patterns, matched here by hand over code points with Python's own word
-//! characters (car-policy `classify::text::is_word`) and white space (car-machine `pytext::is_space`).
+//! Find redactions on the original text so replacing a name, address or id cannot hide part of another match.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use car_codex::refold;
 use car_machine::json::{Map, Options, Str, Value, to_string};
-use car_machine::pytext::{is_space, py_str};
+use car_machine::pytext::py_str;
 use car_machine::pyval;
 use car_policy::classify::text::is_word;
 use car_policy::plug::{Answer, EXTRA, Surface};
@@ -58,32 +58,23 @@ fn hex_lower(c: char) -> bool {
     c.is_ascii_digit() || ('a'..='f').contains(&c)
 }
 
-/// `pattern.sub(replace, text)` for a pattern given as a matcher: `matcher(chars, at)` is the end of a match that
-/// starts at `at`, or None. Matches are found leftmost first and never overlap, as `re.sub` finds them.
-fn substitute(
-    text: &str,
+/// Keep positions in the original line. For instance a mailbox can contain the Windows
+/// name, and both can occur inside a path.
+fn matches(
+    chars: &[char],
+    spans: &mut Vec<(usize, usize, String)>,
     matcher: impl Fn(&[char], usize) -> Option<usize>,
-    mut replace: impl FnMut(&str) -> String,
-) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = String::new();
+    replace: impl Fn(&[char]) -> String,
+) {
     let mut at = 0;
-    while at <= chars.len() {
-        match matcher(&chars, at) {
-            Some(end) if end > at => {
-                let found: String = chars[at..end].iter().collect();
-                out.push_str(&replace(&found));
-                at = end;
-            }
-            _ => {
-                if at < chars.len() {
-                    out.push(chars[at]);
-                }
-                at += 1;
-            }
+    while at < chars.len() {
+        if let Some(end) = matcher(chars, at) {
+            spans.push((at, end, replace(&chars[at..end])));
+            at = end;
+        } else {
+            at += 1;
         }
     }
-    out
 }
 
 /// `UUID_RE`: `\b` + the UUID's groups of either case + `\b`.
@@ -122,14 +113,14 @@ fn key_at(chars: &[char], at: usize) -> Option<usize> {
 }
 
 fn email_local(c: char) -> bool {
-    c.is_ascii_alphanumeric() || "._%+-".contains(c)
+    c.is_ascii_alphanumeric() || "._%+'-".contains(c)
 }
 
 fn email_domain(c: char) -> bool {
     c.is_ascii_alphanumeric() || ".-".contains(c)
 }
 
-/// `EMAIL_RE`: `[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`, backtracking as `re` does.
+/// `EMAIL_RE`: `[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`, backtracking as `re` does.
 fn email_at(chars: &[char], at: usize) -> Option<usize> {
     let local = chars[at..].iter().take_while(|c| email_local(**c)).count();
     for split in (1..=local).rev() {
@@ -158,32 +149,46 @@ fn email_at(chars: &[char], at: usize) -> Option<usize> {
     None
 }
 
-/// `PATH_RE`: `(?:[A-Za-z]:[\\/]|\\\\\?\\|\\\\)[^\s'"<>|]*`.
-fn path_at(chars: &[char], at: usize) -> Option<usize> {
-    let lead = if chars.get(at).is_some_and(char::is_ascii_alphabetic)
-        && chars.get(at + 1) == Some(&':')
-        && chars.get(at + 2).is_some_and(|c| *c == '\\' || *c == '/')
-    {
-        3
-    } else if chars.get(at) == Some(&'\\') && chars.get(at + 1) == Some(&'\\') {
-        2
-    } else {
-        return None;
-    };
-    let body = chars[at + lead..]
-        .iter()
-        .take_while(|c| !is_space(**c) && !"'\"<>|".contains(**c))
-        .count();
-    Some(at + lead + body)
+fn path_lead(chars: &[char], at: usize) -> Option<usize> {
+    match chars[at..] {
+        [letter, ':', '\\' | '/', ..] if letter.is_ascii_alphabetic() => Some(3),
+        ['\\', '\\', ..] | ['/', '/', ..] => Some(2),
+        _ => None,
+    }
 }
 
-/// One character under `re.IGNORECASE`: its simple lower case.
-fn folded(c: char) -> char {
-    let mut lower = c.to_lowercase();
-    match (lower.next(), lower.next()) {
-        (Some(one), None) => one,
-        _ => c,
+/// A space can be part of any component, even the last one. In an unquoted path
+/// prefer losing extra prose to exposing a suffix. A colon followed by whitespace
+/// introduces an error message, unlike the drive colon in an extended path.
+fn path_at(chars: &[char], at: usize) -> Option<usize> {
+    let mut end = at + path_lead(chars, at)?;
+    let quote = at
+        .checked_sub(1)
+        .map(|i| chars[i])
+        .filter(|c| matches!(c, '"' | '\''));
+    while let Some(&c) = chars.get(end) {
+        if matches!(c, '\r' | '\n') {
+            break;
+        }
+        if let Some(q) = quote {
+            // Apostrophes inside a component (O'Neil, Team's) are legal.
+            if c == q
+                && (q == '"'
+                    || chars
+                        .get(end + 1)
+                        .is_none_or(|next| next.is_whitespace() || ":,;.)]}|".contains(*next)))
+            {
+                break;
+            }
+        } else if matches!(c, '"' | '<' | '>' | '|' | '\t')
+            || (c == ':' && chars.get(end + 1).is_some_and(|c| c.is_whitespace()))
+            || (c == ' ' && path_lead(chars, end + 1).is_some())
+        {
+            break;
+        }
+        end += 1;
     }
+    Some(end)
 }
 
 impl Redactor {
@@ -224,29 +229,39 @@ impl Redactor {
 
     /// `text(value)`: a log line or any other text, redacted.
     pub fn text(&self, value: &str) -> String {
-        let value = substitute(value, uuid_at, |found| self.alias_text(found, "thread"));
-        let value = substitute(&value, key_at, |found| self.alias_text(found, "record"));
-        let value = substitute(&value, email_at, |_| "<email>".to_owned());
-        let value = substitute(&value, path_at, |_| "<path>".to_owned());
-        match &self.user {
-            Some(user) => {
-                let wanted: Vec<char> = user.chars().map(folded).collect();
-                substitute(
-                    &value,
-                    |chars, at| {
-                        let end = at + wanted.len();
-                        (end <= chars.len()
-                            && chars[at..end]
-                                .iter()
-                                .zip(&wanted)
-                                .all(|(c, w)| folded(*c) == *w))
-                        .then_some(end)
-                    },
-                    |_| "<user>".to_owned(),
-                )
-            }
-            None => value,
+        let chars: Vec<char> = value.chars().collect();
+        let mut spans = Vec::new();
+        if let Some(user) = &self.user {
+            let points = refold::points(value);
+            matches(
+                &chars,
+                &mut spans,
+                |_, at| refold::literal(&points, at, user),
+                |_| "<user>".into(),
+            );
         }
+        matches(&chars, &mut spans, path_at, |_| "<path>".into());
+        matches(&chars, &mut spans, email_at, |_| "<email>".into());
+        matches(&chars, &mut spans, uuid_at, |s| {
+            self.alias_text(&s.iter().collect::<String>(), "thread")
+        });
+        matches(&chars, &mut spans, key_at, |s| {
+            self.alias_text(&s.iter().collect::<String>(), "record")
+        });
+
+        // Keep the outer replacement and suppress the union of overlapping matches.
+        spans.sort_by_key(|&(start, end, _)| (start, std::cmp::Reverse(end)));
+        let mut out = String::new();
+        let mut cursor = 0;
+        for (start, end, replacement) in spans {
+            if start >= cursor {
+                out.extend(&chars[cursor..start]);
+                out.push_str(&replacement);
+            }
+            cursor = cursor.max(end);
+        }
+        out.extend(&chars[cursor..]);
+        out
     }
 
     /// `_redacted(value, redact)`: a plug's fields with every word in them - keys too - redacted.
@@ -713,5 +728,185 @@ impl Control {
             Value::from(written.to_string_lossy().into_owned()),
         );
         Ok(Value::Object(out))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Redactor;
+
+    fn log_line(line: &str) -> String {
+        Redactor {
+            key: vec![0; 16],
+            user: Some("ExampleUser\u{130}".into()),
+        }
+        .text(line)
+    }
+
+    #[test]
+    fn username_with_dotted_capital_i() {
+        assert_eq!(log_line("account=exampleuseri"), "account=<user>");
+    }
+
+    #[test]
+    fn quoted_path_with_spaces() {
+        let line = log_line(r#"cannot open "D:\Example Files\Private\notes.txt""#);
+        assert!(
+            line.contains("<path>") && !line.contains("Private"),
+            "{line}"
+        );
+    }
+
+    #[test]
+    fn apostrophe_in_mailbox() {
+        let line = log_line("address=private'box@example.com");
+        assert_eq!(line, "address=<email>");
+    }
+
+    #[test]
+    fn whole_paths_and_names() {
+        let redact = Redactor {
+            key: vec![0; 16],
+            user: Some("Example Person".into()),
+        };
+        for (line, expected) in [
+            (
+                r"C:\Users\Example Person\Documents\Secret Plan\notes.txt",
+                "<path>",
+            ),
+            (
+                r"open c:/Users/EXAMPLE person/Private File.txt",
+                "open <path>",
+            ),
+            (
+                r"C:\a b\c.txt: Access is denied. (os error 5)",
+                "<path>: Access is denied. (os error 5)",
+            ),
+            (r"\\?\C:\Example Folder\first draft.txt", "<path>"),
+            (
+                r"\\?\UNC\ExampleHost\Team Files\Plan A.txt: failed",
+                "<path>: failed",
+            ),
+            (r"\\ExampleHost\Team Files\Plan A.txt", "<path>"),
+            (r"//ExampleHost/Team Files/Plan A.txt", "<path>"),
+            (
+                r#"from "C:\a b\x" to '\\ExampleHost\share name\y' failed"#,
+                r#"from "<path>" to '<path>' failed"#,
+            ),
+            (
+                r#"open "C:\Example O'Neil\final copy.txt": denied"#,
+                r#"open "<path>": denied"#,
+            ),
+            (
+                r"C:\a b\one.txt D:/c d/two.txt: failed",
+                "<path> <path>: failed",
+            ),
+            (
+                r#"{"a":"C:\\Users\\Example Person\\my file","b":"\\\\host\\a b\\c"}"#,
+                r#"{"a":"<path>","b":"<path>"}"#,
+            ),
+            (
+                "open C:\\a b\\last file\r\nEXAMPLE PERSON\nnext",
+                "open <path>\r\n<user>\nnext",
+            ),
+            ("Example Person", "<user>"),
+            ("a@example.org+box@example.net", "<email><email>"),
+            (
+                "account=exAMPle perSON and Example PERSON",
+                "account=<user> and <user>",
+            ),
+            (
+                r"Example person opened C:\Users\Example Person\my file",
+                "<user> opened <path>",
+            ),
+            (r"C:\Users\example'box@example.com\my notes.txt", "<path>"),
+            (
+                r"'D:\Team's Files\Example O'Neil\notes.txt' failed",
+                "'<path>' failed",
+            ),
+            (r#"open "D:\unfinished path\last file"#, r#"open "<path>"#),
+            (r"read C:\Team Files\my notes.txt and more", "read <path>"),
+            (
+                "private'box@example.com and a+b@example.org",
+                "<email> and <email>",
+            ),
+        ] {
+            assert_eq!(redact.text(line), expected, "{line}");
+        }
+    }
+
+    #[test]
+    fn username_overlapping_a_path_lead() {
+        // The last letter of a name followed by a colon and a backslash also
+        // looks like a drive. Replacing that drive first would expose the prefix.
+        let redact = Redactor {
+            key: vec![0; 16],
+            user: Some("Example Person".into()),
+        };
+        assert_eq!(
+            redact.text(r"EXAMPLE PERSON:\folder name\notes.txt"),
+            "<user>"
+        );
+    }
+
+    #[test]
+    fn aliases_survive_next_to_paths() {
+        let redact = Redactor {
+            key: vec![0; 16],
+            user: Some("thread".into()),
+        };
+        let id = "0a1b2c3d-0001-7000-8000-000000000001";
+        let key = "abcdef123456";
+        assert_eq!(
+            redact.text(&format!(r#""D:\Example Folder" {id} {key}"#)),
+            format!(
+                r#""<path>" {} {}"#,
+                redact.alias_text(id, "thread"),
+                redact.alias_text(key, "record")
+            )
+        );
+    }
+
+    #[test]
+    fn random_paths_leave_no_component() {
+        let names = [
+            "Secret Plan",
+            "Example Person",
+            "Team Files",
+            "Draft Copy",
+            "Example Notes",
+        ];
+        let roots = [
+            r"C:\",
+            r"\\?\D:\",
+            r"\\ExampleHost\",
+            "d:/",
+            "//ExampleHost/",
+        ];
+        let mut seed = 0x0629_u32;
+        let mut pick = |count| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed as usize >> 8) % count
+        };
+        for _ in 0..512 {
+            let root = roots[pick(roots.len())];
+            let separator = if root.ends_with('/') { "/" } else { "\\" };
+            let components: Vec<_> = (0..2 + pick(6)).map(|_| names[pick(names.len())]).collect();
+            let path = format!("{root}{}.txt", components.join(separator));
+            let line = match pick(4) {
+                0 => format!("open {path}"),
+                1 => format!("'{path}' failed"),
+                2 => format!("\"{}\"", path.replace('\\', "\\\\")),
+                _ => format!("{path}: access denied"),
+            };
+            let text = log_line(&line);
+            assert!(
+                names
+                    .iter()
+                    .flat_map(|name| name.split_whitespace())
+                    .all(|part| !text.contains(part)),
+                "{line} became {text}"
+            );
+        }
     }
 }

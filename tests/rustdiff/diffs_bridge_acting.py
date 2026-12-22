@@ -155,7 +155,7 @@ class ActingBase(BridgeBase):
         return super().template(kind)
 
     def run_both(self, kind, *, requests=None, world=None, tune=None, label="", mode="serve", argv=(),
-                 method=None, args=(), stdin=None, held=False, held_calls=False):
+                 method=None, args=(), stdin=None, held=False, held_calls=False, compare_logs=None):
         """Both sides on fresh copies at one path; everything compared. Returns the reference's output.
 
         `held`: True judges the method's answer through `intended.held`; a tuple of file names (seat cxstart) judges the
@@ -203,6 +203,8 @@ class ActingBase(BridgeBase):
                           actual[max(0, at - 300):at + 300].decode("utf-8", "replace")))
         self.assertEqual(code2, code, "%s: the exit code differs (reference stderr %r)" % (label, err[-600:]))
         # Compared without unittest's difflib, which takes hours over a list of a thousand calls.
+        if compare_logs:
+            compare_logs(label, files, files2)
         for what, mine, theirs in (("the method's answer", result2, result), ("the files written", files2, files),
                                    ("the state written", state2, state), ("the Host calls", calls2, calls)):
             if held and what == "the method's answer":
@@ -853,6 +855,31 @@ class OwnReportDiff(ActingBase):
 
 # ------------------------------------------------------------------------------ the diagnostics bundle
 class DiagnosticsDiff(ActingBase):
+    def compare_bundle_logs(self, label, files, files2):
+        """Hold just the changed log lines, with their exact JSON spelling. All other bytes still compare."""
+        for name in ("out/bundle.json", "out/B.JSON", "out/x/y.json"):
+            if name not in files:
+                continue
+            prefix, marker, old = files.pop(name).partition(b'"logs": {')
+            new_prefix, new_marker, new = files2.pop(name).partition(b'"logs": {')
+            self.assertTrue(marker)
+            self.assertEqual((prefix, marker), (new_prefix, new_marker))
+            for number, (a, b) in enumerate(zip(old.splitlines(True), new.splitlines(True), strict=True)):
+                if a != b:
+                    intended.held(self, f"{label} / {name} / logs line {number + 1}", a.decode(), b.decode())
+
+    def test_private_log_text(self):
+        logged = log_file(r'open "D:\Example Files\Private\notes.txt" failed',
+                          r"C:\Users\Example Person\Documents\Secret Plan\notes.txt: Access is denied.",
+                          r"\\ExampleHost\Team Files\Private Notes.txt",
+                          r"\\?\D:\Team Files\Draft A.txt",
+                          r'{"where":"C:\\Example Files\\Draft A.txt"}',
+                          r"open D:/Example Files/Draft A.txt",
+                          "account=example personi", "address=private'box@example.com")
+        self.run_both("acts", requests=lambda ws: [request("diagnostics", {"path": str(ws / "out/bundle.json")})],
+                      tune=logged, world={"environ": {"USERNAME": "Example Person\u0130"}},
+                      label="private log text", compare_logs=self.compare_bundle_logs)
+
     def test_bundles(self):
         logged = chained(
             log_file(*ENGINE_LINES, "[2026-09-21 10:00:00] thread %s at C:\\Users\\ExampleUser\\x for ExampleUser "
@@ -877,7 +904,8 @@ class DiagnosticsDiff(ActingBase):
                                     ident=5),
                             request("diagnostics", {"path": 5}, ident=6), request("diagnostics", {}, ident=7),
                             request("diagnostics", {"path": "x.jsonx"}, ident=8)]
-                self.run_both("acts", requests=build, world=world, tune=tune, label="bundle: " + label)
+                self.run_both("acts", requests=build, world=world, tune=tune, label="bundle: " + label,
+                              compare_logs=self.compare_bundle_logs if tune is logged else None)
         for kind in ("empty", "fresh"):
             with self.subTest(kind):
                 self.run_both(kind, requests=lambda ws: [request("diagnostics", {"path": str(ws / "b.json")})],

@@ -40,6 +40,7 @@
   },
   "english_on_main": "https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/",
   "intentionally_english": {
+    "STEP-REDACT.md": "A maintainer's implementation note with the English and Korean changelog sentences together.",
     "LICENSE": "The authoritative licence text. A translation would be a second licence.",
     "skills/codex-auto-resume/SKILL.md": "Instructions Codex reads to operate the plugin, not prose a person reads. Translating it would make the two branches behave differently, which is exactly what generating ko from main exists to prevent.",
     "docs/WINGET.md": "A maintainer's note on submitting the winget manifests, read by the one person who submits them, who reads English; the files it describes are English.",
