@@ -838,7 +838,7 @@
   "msg.near_limit_not_stopped_body": "Codex Auto Resume trattiene le proprie continuazioni finché la finestra non si azzera. Ferma il turno in Codex se vuoi che si fermi ora.",
   "msg.near_limit_press_resume_body": "Un turno è stato fermato vicino al limite e Codex ha messo in pausa la coda di quella conversazione. Apri la conversazione in Codex e premi Riprendi per far partire ciò che è in coda.",
   "msg.needs_you_auth": "Accedi di nuovo a Codex, poi chiedi di continuare.",
-  "msg.needs_you_failure": "Codex ha smesso di provare. Controlla in Codex e chiedi di nuovo quando è il momento.",
+  "msg.needs_you_failure": "Codex ha smesso di provare. Controlla in Codex e chiedi di nuovo quando vuoi.",
   "msg.needs_you_invalid": "Conversazione troppo lunga? Compattala o ricomincia in Codex.",
   "msg.needs_you_policy": "Modifica la richiesta in Codex; non viene ritentato nulla.",
   "msg.needs_you_stalled": "Niente di nuovo in questo turno da {minutes} minuti. Controlla in Codex.",
