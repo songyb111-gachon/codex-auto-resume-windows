@@ -164,6 +164,17 @@ impl Read for Closable {
     }
 }
 
+pub(super) struct Reader {
+    pub(super) done: Receiver<()>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl Reader {
+    pub(super) fn join(self) -> std::thread::Result<()> {
+        self.thread.join()
+    }
+}
+
 /// The reader's thread (a deep stack: car-machine `stack`). Anything `_read` does not catch ends it, as it ended the
 /// reference's thread (D15): quietly, its sender dropped, so the caller meets the closed stream (F6) and the session's
 /// close joins it clean.
@@ -171,10 +182,14 @@ pub(super) fn spawn_reader(
     stdout: impl Read + Send + 'static,
     input: Input,
     answers: SyncSender<Map>,
-) -> std::thread::JoinHandle<()> {
-    car_machine::stack::spawn_deep(move || {
+) -> Reader {
+    let (finished, done) = sync_channel(1);
+    let thread = car_machine::stack::spawn_deep(move || {
         let _ = car_machine::caught::catch(|| reader(stdout, input, answers));
-    })
+        // Also reached after a caught panic. Unwinding the closure disconnects the channel.
+        let _ = finished.send(());
+    });
+    Reader { done, thread }
 }
 
 fn reader(stdout: impl Read, input: Input, answers: SyncSender<Map>) {

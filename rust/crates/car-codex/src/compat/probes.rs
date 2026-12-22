@@ -186,8 +186,8 @@ pub fn engine_part(raw: &Value) -> Map {
     let mut part = Map::new();
     for name in ["official_location", "version_runs", "queue_flags"] {
         let found = match raw {
-            Value::Object(map) => map.get(name).unwrap_or(&Value::Null),
-            _ => &Value::Null,
+            Value::Object(map) => map.get(name).unwrap_or(&car_machine::json::NULL),
+            _ => &car_machine::json::NULL,
         };
         put(&mut part, name, coerce(found));
     }
@@ -227,8 +227,12 @@ pub fn engine_from_backend(backend: &mut Backend) -> (Map, Value) {
     let raw = Value::Object(backend.engine_checks());
     let mut checks = engine_part(&raw);
     // NU11: the schema check, only where it was made (the help ran and no longer offers the flags).
-    if pyval::is(checks.get("queue_flags").unwrap_or(&Value::Null), FAIL)
-        && let Some(verdict) = backend.queue_add_check()
+    if pyval::is(
+        checks
+            .get("queue_flags")
+            .unwrap_or(&car_machine::json::NULL),
+        FAIL,
+    ) && let Some(verdict) = backend.queue_add_check()
     {
         put(&mut checks, super::standing::QUEUE_ADD_CHECK, verdict);
     }

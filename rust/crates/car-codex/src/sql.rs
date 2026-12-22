@@ -226,7 +226,7 @@ pub fn query(
     sql: &str,
     parameters: &[Param<'_>],
 ) -> rusqlite::Result<Vec<Row>> {
-    let mut statement = connection.prepare(sql)?;
+    let mut statement = connection.prepare_cached(sql)?;
     let names = Rc::new(
         statement
             .column_names()

@@ -35,6 +35,7 @@ use crate::paths::{child, name_of, safe_path};
 use crate::payload::{choose_reset, unknown_reset};
 use crate::values::{MAX_ITEM_BYTES, MAX_META_BYTES, MAX_SCAN_BYTES, json_text};
 
+mod lines;
 mod scan;
 pub use scan::*;
 
