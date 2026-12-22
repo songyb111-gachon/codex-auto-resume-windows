@@ -340,6 +340,21 @@ impl Handle<'_> {
         is_on(self.on)
     }
 
+    /// Whether it was turned off since the tick (its own stored state says off, read afresh). `is_on` is what the tick
+    /// read, and an errand can run for minutes after it: asked right before an errand acts. What it did is still
+    /// written down as before, by `is_on`.
+    pub fn turned_off(&self) -> Result<bool> {
+        let arming = self.state.arming()?;
+        Ok(py::text(self.capability)
+            .and_then(|capability| arming.get(capability))
+            .is_some_and(|row| match row {
+                Value::Object(row) => {
+                    !py::is_word(sql::get(row, "state"), &[ArmingState::Armed.as_str()])
+                }
+                _ => true,
+            }))
+    }
+
     /// `writing(call)`: refused unless on.
     fn writing(&self) -> Result<()> {
         if self.is_on() { Ok(()) } else { Err(not_on()) }

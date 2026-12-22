@@ -1407,6 +1407,9 @@ struct Held {
 
 #[derive(Clone, Debug)]
 struct Occasion {
+    /// What the request is for, asked again before it is sent once more ([`WindowAnchor::stands`]).
+    why: &'static str,
+    occurrence: i64,
     at: i64,
     plain: bool,
 }
@@ -1729,6 +1732,29 @@ impl WindowAnchor {
             .map(|seen| (RESET, seen)))
     }
 
+    /// Whether a person still has what brought an occasion: its time still picked, or Start right after a reset still
+    /// on. Asked before the second reading and again right before a request, twenty seconds and a usage read after the
+    /// occasion was found (bug hunt ADVE-3).
+    fn stands(&self, why: &str, occurred: i64) -> Answer<bool> {
+        if self.bound()?.read(|scoped| scoped.handle().turned_off())? {
+            return Ok(false);
+        }
+        let options = self.options()?;
+        Ok(match why {
+            RESET => after_reset_on(&options),
+            SLOT => {
+                let mut still = false;
+                for minute in picked(&options) {
+                    still |= occurrence(occurred as f64, 0, minute, self.inner.local.as_ref())
+                        .map_err(Raised::new)?
+                        == occurred;
+                }
+                still
+            }
+            _ => true,
+        })
+    }
+
     /// `_open(now)`: the occasion due now, unless a passing failure's retry is not due yet.
     fn open(&self, now: f64) -> Answer<Option<(&'static str, i64)>> {
         let occasion = self.occasion(now)?;
@@ -1835,6 +1861,9 @@ impl WindowAnchor {
             return Ok(());
         };
         let (why, occurrence) = (pending.why, pending.occurrence);
+        if matches!(self.stands(why, occurrence), Ok(false)) {
+            return Ok(());
+        }
         let reading = self.read(false);
         self.remember(&reading, now)?;
         let found = if matches!(reading, Value::Null) {
@@ -1934,6 +1963,7 @@ impl WindowAnchor {
         };
         let mut process: Option<Process> = None;
         let mut refused: Option<&'static str> = None;
+        let mut switched_off = false;
         let whole = super::anchor::whole(now).map_err(Raised::new)?;
         // The guard's `except Exception` (refused "state" where nothing started) and the start's (nothing started, its
         // stamp taken back), each a panic too (D15).
@@ -1942,6 +1972,17 @@ impl WindowAnchor {
                 if !permitted {
                     refused = Some("paused");
                     return Value::Null;
+                }
+                match self.stands(why, occurrence) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        switched_off = true;
+                        return Value::Null;
+                    }
+                    Err(_) => {
+                        refused = Some("state");
+                        return Value::Null;
+                    }
                 }
                 match self.stamp(OptionKey::AnchorStartedAt, whole.max(1)) {
                     None => refused = Some("state"),
@@ -1962,6 +2003,9 @@ impl WindowAnchor {
         if let Some(reason) = refused {
             return self.skip(why, occurrence, reason, None);
         }
+        if switched_off {
+            return Ok(());
+        }
         let Some(process) = process else {
             return self.skip(why, occurrence, "failed", None);
         };
@@ -1978,6 +2022,8 @@ impl WindowAnchor {
         }
         self.wait(
             Occasion {
+                why,
+                occurrence,
                 at: whole,
                 plain: false,
             },
@@ -2041,7 +2087,7 @@ impl WindowAnchor {
         let mut process = None;
         let _ = car_machine::caught::catch(|| {
             guards(&mut |permitted| {
-                if permitted {
+                if permitted && matches!(self.stands(occasion.why, occasion.occurrence), Ok(true)) {
                     process = car_machine::caught::catch(|| {
                         self.start_one(backend.as_ref(), &folder, true)
                     })
