@@ -16,6 +16,9 @@ use car_store::value::get;
 use crate::error::{ControlError, Failure, Res, refuse};
 use crate::layer::{Control, State};
 
+mod literals;
+mod mail;
+mod paths;
 mod redact;
 pub use redact::Redactor;
 
@@ -471,5 +474,7 @@ impl Control {
     }
 }
 
+#[cfg(test)]
+mod table_tests;
 #[cfg(test)]
 mod tests;
