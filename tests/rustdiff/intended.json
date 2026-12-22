@@ -892799,5 +892799,105 @@
    }
   },
   "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
+ },
+ {
+  "id": "CTL-redaction-unquoted",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-22, v0.6.29 CTL-02/03: diagnostics removes whole paths with spaces and email addresses with apostrophes, the maintainer's answer 2026-12-22"
+  },
+  "family": "diffs_bridge_acting",
+  "test": "DiagnosticsDiff.test_bundles",
+  "cases": {
+   "bundle: with logs / out/bundle.json / logs line 6": {
+    "reference": "   \"[2026-09-21 10:00:00] thread thread-2d04376f at <path> for <user> mail <email> record record-b6c345d1\"\r\n",
+    "rust": "   \"[2026-09-21 10:00:00] thread thread-2d04376f at <path>\"\r\n"
+   },
+   "bundle: with logs / out/bundle.json / logs line 9": {
+    "reference": "   \"Traceback: <path> record-3fdb3bd4 <user>\"\r\n",
+    "rust": "   \"Traceback: <path>\"\r\n"
+   },
+   "bundle: with logs / out/B.JSON / logs line 6": {
+    "reference": "   \"[2026-09-21 10:00:00] thread thread-11325a23 at <path> for <user> mail <email> record record-951e07e5\"\r\n",
+    "rust": "   \"[2026-09-21 10:00:00] thread thread-11325a23 at <path>\"\r\n"
+   },
+   "bundle: with logs / out/B.JSON / logs line 9": {
+    "reference": "   \"Traceback: <path> record-a0f9ebf1 <user>\"\r\n",
+    "rust": "   \"Traceback: <path>\"\r\n"
+   },
+   "bundle: with logs / out/x/y.json / logs line 6": {
+    "reference": "   \"[2026-09-21 10:00:00] thread thread-3de2dc39 at <path> for <user> mail <email> record record-ababa754\"\r\n",
+    "rust": "   \"[2026-09-21 10:00:00] thread thread-3de2dc39 at <path>\"\r\n"
+   },
+   "bundle: with logs / out/x/y.json / logs line 9": {
+    "reference": "   \"Traceback: <path> record-83a05d01 <user>\"\r\n",
+    "rust": "   \"Traceback: <path>\"\r\n"
+   },
+   "bundle: a short user name / out/bundle.json / logs line 6": {
+    "reference": "   \"[2026-09-21 10:00:00] thread thread-2d04376f at <path> for ExampleUser mail <email> record record-b6c345d1\"\r\n",
+    "rust": "   \"[2026-09-21 10:00:00] thread thread-2d04376f at <path>\"\r\n"
+   },
+   "bundle: a short user name / out/bundle.json / logs line 9": {
+    "reference": "   \"Traceback: <path> record-3fdb3bd4 EXAMPLEUSER\"\r\n",
+    "rust": "   \"Traceback: <path>\"\r\n"
+   },
+   "bundle: a short user name / out/B.JSON / logs line 6": {
+    "reference": "   \"[2026-09-21 10:00:00] thread thread-11325a23 at <path> for ExampleUser mail <email> record record-951e07e5\"\r\n",
+    "rust": "   \"[2026-09-21 10:00:00] thread thread-11325a23 at <path>\"\r\n"
+   },
+   "bundle: a short user name / out/B.JSON / logs line 9": {
+    "reference": "   \"Traceback: <path> record-a0f9ebf1 EXAMPLEUSER\"\r\n",
+    "rust": "   \"Traceback: <path>\"\r\n"
+   },
+   "bundle: a short user name / out/x/y.json / logs line 6": {
+    "reference": "   \"[2026-09-21 10:00:00] thread thread-3de2dc39 at <path> for ExampleUser mail <email> record record-ababa754\"\r\n",
+    "rust": "   \"[2026-09-21 10:00:00] thread thread-3de2dc39 at <path>\"\r\n"
+   },
+   "bundle: a short user name / out/x/y.json / logs line 9": {
+    "reference": "   \"Traceback: <path> record-83a05d01 EXAMPLEUSER\"\r\n",
+    "rust": "   \"Traceback: <path>\"\r\n"
+   }
+  },
+  "summary": "D5, maintainer decision 2026-12-22. An unquoted path can continue after a space. Remove ambiguous trailing text in the drive and UNC log lines so folder and file names cannot survive."
+ },
+ {
+  "id": "CTL-redaction-paths-and-mail",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-22, v0.6.29 CTL-02/03: diagnostics removes whole paths with spaces and email addresses with apostrophes, the maintainer's answer 2026-12-22"
+  },
+  "family": "diffs_bridge_acting",
+  "test": "DiagnosticsDiff.test_private_log_text",
+  "cases": {
+   "private log text / out/bundle.json / logs line 3": {
+    "reference": "   \"open \\\"<path> Files\\\\Private\\\\notes.txt\\\" failed\",\r\n",
+    "rust": "   \"open \\\"<path>\\\" failed\",\r\n"
+   },
+   "private log text / out/bundle.json / logs line 4": {
+    "reference": "   \"<path> Person\\\\Documents\\\\Secret Plan\\\\notes.txt: Access is denied.\",\r\n",
+    "rust": "   \"<path>: Access is denied.\",\r\n"
+   },
+   "private log text / out/bundle.json / logs line 5": {
+    "reference": "   \"<path> Files\\\\Private Notes.txt\",\r\n",
+    "rust": "   \"<path>\",\r\n"
+   },
+   "private log text / out/bundle.json / logs line 6": {
+    "reference": "   \"<path> Files\\\\Draft A.txt\",\r\n",
+    "rust": "   \"<path>\",\r\n"
+   },
+   "private log text / out/bundle.json / logs line 7": {
+    "reference": "   \"{\\\"where\\\":\\\"<path> Files<path> A.txt\\\"}\",\r\n",
+    "rust": "   \"{\\\"where\\\":\\\"<path>\\\"}\",\r\n"
+   },
+   "private log text / out/bundle.json / logs line 8": {
+    "reference": "   \"open <path> Files/Draft A.txt\",\r\n",
+    "rust": "   \"open <path>\",\r\n"
+   },
+   "private log text / out/bundle.json / logs line 10": {
+    "reference": "   \"address=private'<email>\"\r\n",
+    "rust": "   \"address=<email>\"\r\n"
+   }
+  },
+  "summary": "D5, maintainer decision 2026-12-22. Remove the whole path including spaces and the whole mailbox including apostrophes. Keep the error after a colon. The dotted I already matches in the reference."
  }
 ]
