@@ -6,6 +6,7 @@
 
 use std::time::Duration;
 
+use car_brand::motion;
 use car_platform::ui::painter::Painter;
 use car_platform::ui::{Colour, Pixels, Point, Rect, to_dips};
 
@@ -221,6 +222,23 @@ impl Scroller {
         let before = self.target();
         self.go(clock, before + self.extents.wheel(delta, wheel, line));
         self.target() != before
+    }
+
+    /// For a picture: as `notches` of the wheel down from the top leave it, three lines each, the last of them `into` its
+    /// glide where that is said (a render job's `scroll`).
+    pub fn notched(&mut self, notches: u32, into: Option<Duration>) {
+        let line = self.pixels(LINE);
+        self.jump(0);
+        for notch in 1..=notches {
+            let from = self.target();
+            let to = from + self.extents.wheel(-120, Wheel::Lines(3), line);
+            let to = self.extents.clamp(to);
+            let at = into.filter(|_| notch == notches).map_or(1.0, |into| {
+                motion::ease(into.as_secs_f64() / TRANSITION.as_secs_f64())
+            });
+            let part = f64::from(to - from) * at;
+            self.jump(from + part.round_ties_even() as i32);
+        }
     }
 
     /// A page on or back. A press of its own glides; one repeated while held is there at once, or the pill would lag

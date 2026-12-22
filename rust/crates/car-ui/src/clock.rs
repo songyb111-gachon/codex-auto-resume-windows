@@ -85,6 +85,8 @@ enum Source {
 #[derive(Debug)]
 pub struct Clock {
     now: Cell<Duration>,
+    /// Where the lights are in their breath, where that is not now: a picture's are said apart.
+    light: Cell<Option<Duration>>,
     motion: Cell<Motion>,
     asked: Cell<Pace>,
     source: Source,
@@ -95,6 +97,7 @@ impl Clock {
     pub fn new(motion: Motion) -> Clock {
         Clock {
             now: Cell::new(Duration::ZERO),
+            light: Cell::new(None),
             motion: Cell::new(motion),
             asked: Cell::new(Pace::Still),
             source: Source::Running,
@@ -116,6 +119,11 @@ impl Clock {
         if self.source == Source::Running {
             self.now.set(self.now.get().max(now));
         }
+    }
+
+    /// For a picture: the lights are where they are at `at`, whatever the time is (a render job's `light`).
+    pub fn set_light(&self, at: Duration) {
+        self.light.set(Some(at));
     }
 
     pub fn now(&self) -> Duration {
@@ -162,7 +170,7 @@ impl Clock {
         let still = self.motion.get() != Motion::All;
         let glow = light::glow(
             Some(state),
-            self.now().as_secs_f64() * 1000.0,
+            self.light.get().unwrap_or(self.now()).as_secs_f64() * 1000.0,
             still,
             Some(design.name()),
         )

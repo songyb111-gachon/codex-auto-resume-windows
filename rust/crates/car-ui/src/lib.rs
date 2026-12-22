@@ -15,6 +15,7 @@
 //! | [`clock`] | the one animation clock | SoftTheme.cs (`Motion`, `Transition`), Marks.cs |
 //! | [`access`] | what a screen reader is told of a tree, and what it may ask of it | SurfaceAccess.cs, each control's `AccessibleObject` |
 //! | [`audit`] | what is wrong with a page as it stands, and two pictures laid over each other | WindowAudit.cs |
+//! | [`render_job`] | the jobs the picture generators give a program, answered with their own files | WindowRender.cs, SurfaceRender.cs, SurfaceRenderServe.cs |
 //! | [`tree`] | the retained tree: what is where, and what has to be drawn again | |
 //!
 //! Lengths are DIPs. Every length becomes whole device pixels once, when it enters the layout, and the mirror image a
@@ -33,8 +34,12 @@
 //! * **Access tree (W0e, done).** [`tree::Widget::name`] is the words as they were given (no joiner of ours is ever in
 //!   them). A control says what it is, does and holds in [`tree::Widget::said`]; [`access`] reads that from the walk that
 //!   draws. The window keeps an [`access::Access`] and hands it WM_GETOBJECT, a changed tree and its wake message.
-//! * **Render jobs (W0c).** [`tree::Tree::paint`] needs a painter and an area, never a window: a job makes a
-//!   `Bitmap`, a [`clock::Clock::at_moment`] and the same tree. The audit reads [`tree::Tree::walk`].
+//! * **Render jobs (W0c, done).** A window answers a window job by being a [`render_job::window::Window`] (build the
+//!   page from the job's replies, put it in a frame's state), a surface of the notification area a host job by being a
+//!   [`render_job::host::Surfaces`]. Neither opens a window. [`audit::audit`] says what is wrong with a page as it stands,
+//!   from [`tree::Tree::walk`]: a widget that draws words says what in ([`tree::Widget::ink`]) and on what
+//!   ([`tree::Widget::ground`]). [`audit::compare`] lays the page's picture over the C# window's of the same job; that is
+//!   the gate of every page.
 //! * **Controls (W1b, W1c).** A control is a [`tree::Widget`]; its look in between two states is a [`clock::Glide`],
 //!   its body [`paint::Skin::body`]. SoftPin (a control kept at a card's bottom end) is a column whose middle grows.
 //! * **Special days (W2f).** [`theme::Theme::day`] says which day it is, and that none is drawn in high contrast; the
@@ -48,6 +53,7 @@ pub mod clock;
 pub mod layout;
 pub mod measure;
 pub mod paint;
+pub mod render_job;
 pub mod scroll;
 pub mod theme;
 pub mod tree;
