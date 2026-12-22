@@ -53,6 +53,19 @@ pub fn minute(at: &Value) -> Value {
     }
 }
 
+/// Whether the whole number `a` is the smaller one, of any size.
+fn before(a: &Value, b: &Value) -> bool {
+    let of = |value: &Value| {
+        let text = car_machine::pytext::py_str(value);
+        let digits = text.trim_start_matches('-').to_owned();
+        (text.starts_with('-'), digits.len(), digits)
+    };
+    match (of(a), of(b)) {
+        ((true, a, x), (true, b, y)) => (b, y) < (a, x),
+        ((a, x, p), (b, y, q)) => (b, x, p) < (a, y, q),
+    }
+}
+
 /// Sixty times a whole number, both in decimal: a damaged time can be past any machine integer, as Python's is not.
 fn sixty_times(minutes: &str) -> Value {
     let (sign, digits) = match minutes.strip_prefix('-') {
@@ -113,9 +126,13 @@ pub fn entries(lines: &[Row]) -> Vec<Row> {
         }
         entry.count += 1;
         let at = minute(sql::get(line, "at"));
-        if let Some(at) = py::small(&at) {
-            entry.first = int(py::small(&entry.first).map_or(at, |first| first.min(at)));
-            entry.last = int(py::small(&entry.last).map_or(at, |last| last.max(at)));
+        if matches!(at, Value::Int(_)) {
+            if matches!(entry.first, Value::Null) || before(&at, &entry.first) {
+                entry.first = at.clone();
+            }
+            if matches!(entry.last, Value::Null) || before(&entry.last, &at) {
+                entry.last = at;
+            }
         }
     }
     let mut shown: Vec<Row> = grouped
