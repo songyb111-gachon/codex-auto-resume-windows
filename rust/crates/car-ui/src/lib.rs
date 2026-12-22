@@ -14,6 +14,7 @@
 //! | [`scroll`] | the bar, its pill, how far a wheel goes, the glide | SoftLayout.cs (`SoftBar`, `SoftScrollBar`) |
 //! | [`clock`] | the one animation clock | SoftTheme.cs (`Motion`, `Transition`), Marks.cs |
 //! | [`access`] | what a screen reader is told of a tree, and what it may ask of it | SurfaceAccess.cs, each control's `AccessibleObject` |
+//! | [`audit`] | what is wrong with a page as it stands, and two pictures laid over each other | WindowAudit.cs |
 //! | [`tree`] | the retained tree: what is where, and what has to be drawn again | |
 //!
 //! Lengths are DIPs. Every length becomes whole device pixels once, when it enters the layout, and the mirror image a
@@ -42,6 +43,7 @@
 #![forbid(unsafe_code)]
 
 pub mod access;
+pub mod audit;
 pub mod clock;
 pub mod layout;
 pub mod measure;

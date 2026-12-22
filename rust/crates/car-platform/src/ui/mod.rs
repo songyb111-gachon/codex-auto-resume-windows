@@ -10,6 +10,7 @@
 //! | [`text`] | the faces, a paragraph laid out, Korean words kept whole, clean text for everything but the screen |
 //! | [`painter`] | the calls that draw, over any `ID2D1RenderTarget`, and [`painter::Bitmap`], the target in memory |
 //! | [`access`] | what a screen reader is told: UI Automation providers over plain data the window hands in |
+//! | [`png`] | picture files, for the render jobs and what compares them |
 //! | [`device`] | the D3D11 device and its flip-model swap chain, in one struct that is dropped and rebuilt when lost |
 //!
 //! No `windows` type leaves this module: what comes out is a number, a rectangle, bytes, or a type of ours that owns
@@ -20,6 +21,7 @@
 pub mod access;
 pub mod device;
 pub mod painter;
+pub mod png;
 pub mod text;
 
 use std::fmt;
