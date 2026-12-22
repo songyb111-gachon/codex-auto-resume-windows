@@ -13,6 +13,7 @@
 //! | [`layout`] | rows, columns, wraps, grids and pages, said in Start and End only | SoftLayout.cs, SoftMirror.cs |
 //! | [`scroll`] | the bar, its pill, how far a wheel goes, the glide | SoftLayout.cs (`SoftBar`, `SoftScrollBar`) |
 //! | [`clock`] | the one animation clock | SoftTheme.cs (`Motion`, `Transition`), Marks.cs |
+//! | [`access`] | what a screen reader is told of a tree, and what it may ask of it | SurfaceAccess.cs, each control's `AccessibleObject` |
 //! | [`tree`] | the retained tree: what is where, and what has to be drawn again | |
 //!
 //! Lengths are DIPs. Every length becomes whole device pixels once, when it enters the layout, and the mirror image a
@@ -28,9 +29,9 @@
 //!   `Canvas::release`, `Typesetter::forget`, `Skin::forget`. A caption button is a widget like any other; the part of
 //!   the window that drags it is a node's rectangle ([`tree::Tree::rect`]).
 //! * **Dialogs (W1d).** A dialog is another window with a tree of its own. This crate opens none.
-//! * **Access tree (W0e).** [`tree::Widget::name`] is the words as they were given (no joiner of ours is ever in
-//!   them), and [`tree::Tree::walk`] is the reading order with every node's rectangle. Roles, states and actions are
-//!   to be added to `Widget` as methods with an empty default, and read by `access.rs` from the same walk.
+//! * **Access tree (W0e, done).** [`tree::Widget::name`] is the words as they were given (no joiner of ours is ever in
+//!   them). A control says what it is, does and holds in [`tree::Widget::said`]; [`access`] reads that from the walk that
+//!   draws. The window keeps an [`access::Access`] and hands it WM_GETOBJECT, a changed tree and its wake message.
 //! * **Render jobs (W0c).** [`tree::Tree::paint`] needs a painter and an area, never a window: a job makes a
 //!   `Bitmap`, a [`clock::Clock::at_moment`] and the same tree. The audit reads [`tree::Tree::walk`].
 //! * **Controls (W1b, W1c).** A control is a [`tree::Widget`]; its look in between two states is a [`clock::Glide`],
@@ -40,6 +41,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod access;
 pub mod clock;
 pub mod layout;
 pub mod measure;
