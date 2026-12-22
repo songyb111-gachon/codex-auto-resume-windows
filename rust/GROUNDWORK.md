@@ -1935,7 +1935,7 @@ integration merges them without a conflict.
 |---|---|
 | `mcp/tools.py` (TOOLS, `settings_schema`, `own_words`, RESOURCES, `plugged_tools`) | car-control `mcp/tools.rs` |
 | `mcp/server.py` (`Server`: transport, envelope, every tool's body, `_no_homes`, START_WORDING, ENDS_WITH_CODEX) | car-control `mcp/server.rs` |
-| `mcp/panel.py` and `mcp/assets/` | car-control `mcp/panel.rs` and `assets/panel.css`, `assets/panel.js` (the shipped files read with universal newlines; `PanelDiff.test_assets` holds them to the tree's and the tag's) |
+| `mcp/panel.py` and `mcp/assets/` | car-control `mcp/panel.rs` and `assets/panel.css`, `assets/panel.js` (the shipped files read with universal newlines; `PanelDiff.test_assets` holds them to the tree's and the tag's, the script but for the pieces `tests/rustdiff/panelscript.py` names since v0.6.29) |
 | `compat.mcp_view` (S3.3's `compat/report.py`) | car-control `mcp/seam.rs`, a seam: the integration replaces it with car-codex's |
 | `mcpserver.main` (argv, streams, the start with Codex beside the handshake, `STARTER_GRACE_SECONDS`) | car-bin `roles::mcp` |
 | `controlcli.main` (argparse, `--home`, `serve`, one-shot) | car-bin `roles::bridge` (over S5.1's `bridge::serve` / `one_shot`) |

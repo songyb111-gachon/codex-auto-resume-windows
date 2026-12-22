@@ -31,7 +31,7 @@ import tempfile
 
 from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
-from rustdiff import core, maintainerword, nopy, nu13, reference
+from rustdiff import core, maintainerword, nopy, nu13, panelscript, reference
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge import TEMPLATES
 from rustdiff.diffs_bridge_acting import ActingBase, first_difference, now, write_file
@@ -122,7 +122,7 @@ def ask_reference(home: Path, world: dict, stdin: bytes):
         shutil.rmtree(folder, ignore_errors=True)
     # the first-run hint read through nopy's entry, as bridgeworld.ask_reference reads the bridge's (the panel's catalog);
     # the panel's CSS and JS comments through maintainerword's (the resources/read streams carry them)
-    return done.returncode, maintainerword.approve(nopy.approve(done.stdout, "mcp")), done.stderr, calls
+    return done.returncode, panelscript.approve(maintainerword.approve(nopy.approve(done.stdout, "mcp"))), done.stderr, calls
 
 
 def absent_view() -> dict:
@@ -544,6 +544,10 @@ class PanelDiff(McpBase):
         tag = released.package(reference.TAG) / "codex_auto_resume" / "mcp" / "assets"
         for name in ("panel.css", "panel.js"):
             mine = (crate / name).read_bytes()
+            if name == "panel.js":
+                # panelscript (v0.6.29): the shipped script moved in the pieces it names, and in no other.
+                self.assertEqual(panelscript.check(), [])
+                mine = panelscript.read(panelscript.REFERENCE).encode("utf-8")
             self.assertEqual(mine, (shipped / name).read_text(encoding="utf-8").encode("utf-8"),
                              "%s: car-control's copy is not the shipped file read with universal newlines" % name)
             # maintainerword (2026-12-08): the tag's text with exactly rustdiff/maintainerword.py's replacements.
@@ -552,7 +556,8 @@ class PanelDiff(McpBase):
             self.assertEqual(mine, reworded.encode("utf-8"),
                              "%s: car-control's copy is not the reference tag's, maintainerword's words aside" % name)
         RECORD.append("panel assets: car-control/assets/panel.css and panel.js are the shipped and the tag's files, "
-                      "read with universal newlines (the tag's with maintainerword's comment words)")
+                      "read with universal newlines (the tag's with maintainerword's comment words; panel.js with "
+                      "panelscript's pieces)")
 
     def pages(self):
         pages = [{}, {"theme": "light"}, {"theme": "dark"}, {"theme": "Dark"}, {"design": "soft"},
@@ -589,7 +594,8 @@ class PanelDiff(McpBase):
                     self.assertEqual(done.returncode, 0, done.stderr[-3000:].decode("utf-8", "replace"))
                     # the pages carry the catalog: its first-run hint read through nopy's entry; the style, the script and
                     # the pages carry the panel's CSS and JS: their comments read through maintainerword's words
-                    expected = json.loads(maintainerword.approve(nopy.approve(done.stdout, "panel")).decode("utf-8"))
+                    expected = json.loads(panelscript.approve(maintainerword.approve(
+                        nopy.approve(done.stdout, "panel"))).decode("utf-8"))
                     _, line = self.harness.call("mcp.panel", world=full, preference=preference, pages=pages)
                     reply = json.loads(line.decode("utf-8"))["reply"]
                     self.assertTrue(reply.get("ok"), line[:500])
