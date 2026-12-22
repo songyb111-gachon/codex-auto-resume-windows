@@ -15,7 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::frame::Edges;
-use super::{to_dips, to_pixels};
+use super::to_dips;
 
 /// Dots per inch, as Windows counts a monitor's scale: 96 is 100 %.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,8 +37,10 @@ impl Dpi {
         self.0 as f32 / 96.0
     }
 
+    /// Whole pixels, a half to the even number as the C# window rounds (`Soft.Px`), so that nothing is a pixel larger
+    /// than today at 125 %.
     pub fn pixels(self, dips: f32) -> i32 {
-        to_pixels(dips, self.scale())
+        (f64::from(dips) * f64::from(self.0) / 96.0).round_ties_even() as i32
     }
 
     pub fn dips(self, pixels: i32) -> f32 {

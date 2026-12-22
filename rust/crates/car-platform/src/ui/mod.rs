@@ -10,7 +10,7 @@
 //! | [`text`] | the faces, a paragraph laid out, Korean words kept whole, clean text for everything but the screen |
 //! | [`painter`] | the calls that draw, over any `ID2D1RenderTarget`, and [`painter::Bitmap`], the target in memory |
 //! | [`device`] | the D3D11 device and its flip-model swap chain, in one struct that is dropped and rebuilt when lost |
-//! | [`frame`] [`screen`] [`dpi`] | what the pointer is over, how large a window is and where it goes on its monitors (W0a) |
+//! | [`window`] [`loop`](r#loop) [`frame`] [`edge`] [`screen`] [`peer`] [`dpi`] | the frame every window stands in (W0a): start at [`window`] |
 //!
 //! No `windows` type leaves this module: what comes out is a number, a rectangle, bytes, or a type of ours that owns
 //! its COM object and gives it back in `Drop`. Every type here stays on the thread that made it (COM's single-threaded
@@ -19,10 +19,14 @@
 
 pub mod device;
 pub mod dpi;
+pub mod edge;
 pub mod frame;
+pub mod r#loop;
 pub mod painter;
+pub mod peer;
 pub mod screen;
 pub mod text;
+pub mod window;
 
 use std::fmt;
 use std::marker::PhantomData;

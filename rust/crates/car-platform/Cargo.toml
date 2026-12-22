@@ -101,3 +101,7 @@ schannel = "0.1.26"
 # `ui` only: the point and matrix types Direct2D's calls take (the `windows` crate names them from this crate of its own and
 # does not re-export it; it was in the lock already as that crate's dependency).
 windows-numerics = { version = "0.3", optional = true }
+
+[dev-dependencies]
+# The tests of `ui`'s edge ask the brand's own shape for the corner, and hold the picture to the C# window's bytes.
+car-brand = { path = "../car-brand" }

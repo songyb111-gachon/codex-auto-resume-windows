@@ -7,6 +7,8 @@
 //! window menu, Alt+F4, Win+arrows, snapping, the taskbar and its own motion, and here is only what it asks for them.
 //! Device pixels throughout, in the window's client coordinates unless said otherwise.
 
+pub mod buttons;
+
 use super::Pixels;
 use super::dpi::Dpi;
 
