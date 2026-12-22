@@ -9,6 +9,7 @@
 //! and quiet hours again and asks the plug's ledger (P11, [`crate::ledger`]), and launched inside
 //! [`Store::record_guard`], which reads consent again and asks the ledger once more (seat S7.2a2).
 
+use car_machine::json::Str;
 use car_machine::json::{Map, Value};
 use car_policy::plug::{Guarded, Point};
 
@@ -38,7 +39,7 @@ fn field<'a>(record: &'a Map, name: &str) -> Result<&'a Value> {
 /// `dict(record, phase=phase)`.
 fn phased(record: &Map, phase: &str) -> Value {
     let mut told = record.clone();
-    told.insert("phase".into(), Value::from(phase));
+    told.insert(Str::lit("phase"), Value::from(phase));
     Value::Object(told)
 }
 

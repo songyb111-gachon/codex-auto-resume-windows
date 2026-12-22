@@ -9,6 +9,7 @@ pub mod errors;
 pub mod ids;
 pub mod newtypes;
 pub mod public;
+pub mod record;
 pub mod skips;
 pub mod states;
 pub mod usage;

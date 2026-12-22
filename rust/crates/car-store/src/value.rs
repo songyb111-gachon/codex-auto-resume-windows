@@ -7,7 +7,7 @@
 
 use std::cmp::Ordering;
 
-use car_machine::json::{Int, Map, Str, Value};
+use car_machine::json::{Int, Map, NULL, Str, Value};
 use car_machine::pyval::{Num, compare};
 use rusqlite::types::{ToSqlOutput, ValueRef};
 use rusqlite::{Connection, ToSql};
@@ -22,13 +22,17 @@ pub fn key(name: &str) -> Str {
 
 /// `row[name]`, or `None` where the row has no such key (`row.get(name)`).
 pub fn get<'a>(row: &'a Row, name: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
     row.get(name).unwrap_or(&NULL)
 }
 
 /// `row[name] = value`.
 pub fn set(row: &mut Row, name: &str, value: Value) {
     row.insert(key(name), value);
+}
+
+/// Set a column whose name is a literal.
+pub fn set_lit(row: &mut Row, name: &'static str, value: Value) {
+    row.insert(Str::lit(name), value);
 }
 
 /// A `str`'s text, when the value is one (and has no lone surrogate).

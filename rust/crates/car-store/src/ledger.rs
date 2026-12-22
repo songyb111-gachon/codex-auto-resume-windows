@@ -9,6 +9,7 @@
 //! standard edition's plug is never asked, so none of this runs there.
 
 use std::ffi::{CStr, c_char, c_int, c_void};
+use std::marker::PhantomData;
 use std::path::Path;
 
 use car_machine::json::Value;
@@ -46,6 +47,85 @@ const LEDGER_NAMED_PRAGMAS: &[&str] = &[
 struct Judge<'a> {
     attached: Vec<String>,
     links: &'a dyn Links,
+}
+
+/// The callback borrows the judge exclusively until SQLite has forgotten its address. The handle can
+/// reach the attached list between statements, but cannot outlive this guard.
+struct Authorizer<'c, 'j, 'links> {
+    connection: &'c Connection,
+    judge: *mut Judge<'links>,
+    _borrow: PhantomData<&'j mut Judge<'links>>,
+}
+
+impl<'c, 'j, 'links> Authorizer<'c, 'j, 'links> {
+    fn install(connection: &'c Connection, judge: &'j mut Judge<'links>) -> Self {
+        let judge = &raw mut *judge;
+        // SAFETY: the exclusive borrow keeps the judge live and stationary until Drop removes the callback.
+        unsafe {
+            ffi::sqlite3_set_authorizer(
+                connection.handle(),
+                Some(authorizer),
+                judge.cast::<c_void>(),
+            );
+        }
+        Self {
+            connection,
+            judge,
+            _borrow: PhantomData,
+        }
+    }
+
+    fn handle(&self) -> Handle<'_> {
+        Handle {
+            live: Some(self.connection),
+            // SAFETY: the judge is live for the guard's exclusive borrow, and the returned handle borrows the guard.
+            attached: unsafe { &raw mut (*self.judge).attached },
+        }
+    }
+}
+
+impl Drop for Authorizer<'_, '_, '_> {
+    fn drop(&mut self) {
+        // SAFETY: the connection and judge still live; SQLite no longer reaches the judge after this call.
+        unsafe {
+            ffi::sqlite3_set_authorizer(self.connection.handle(), None, std::ptr::null_mut());
+        }
+    }
+}
+
+/// The ledger's savepoint lies inside core's transaction. On an unfinished path it takes back the ledger's writes.
+struct Savepoint<'c> {
+    connection: &'c Connection,
+    active: bool,
+}
+
+impl<'c> Savepoint<'c> {
+    fn begin(connection: &'c Connection) -> rusqlite::Result<Self> {
+        execute(connection, "SAVEPOINT claim_ledger", &[])?;
+        Ok(Self {
+            connection,
+            active: true,
+        })
+    }
+
+    fn finish(mut self, rollback: bool) -> rusqlite::Result<()> {
+        if rollback {
+            execute(self.connection, "ROLLBACK TO claim_ledger", &[])?;
+        }
+        execute(self.connection, "RELEASE claim_ledger", &[])?;
+        self.active = false;
+        Ok(())
+    }
+}
+
+impl Drop for Savepoint<'_> {
+    fn drop(&mut self) {
+        if self.active && !self.connection.is_autocommit() {
+            let _ = self
+                .connection
+                .execute_batch("ROLLBACK TO claim_ledger; RELEASE claim_ledger");
+        }
+    }
 }
 
 fn text<'a>(found: *const c_char) -> Option<&'a str> {
@@ -361,7 +441,7 @@ pub(crate) fn ledger_holds(
     now: f64,
     carried: &[Point],
 ) -> Result<bool> {
-    execute(connection, "SAVEPOINT claim_ledger", &[])?;
+    let savepoint = Savepoint::begin(connection)?;
     let attached: Vec<String> = tuples(connection, "PRAGMA database_list", &[])?
         .into_iter()
         .filter_map(|listed| match listed.get(2) {
@@ -370,40 +450,24 @@ pub(crate) fn ledger_holds(
         })
         .collect();
     let mut judge = Judge { attached, links };
-    // One pointer to the judge, which the authorizer and the handle (its `attached`) both reach it through.
-    let judged: *mut Judge<'_> = &raw mut judge;
-    // SAFETY: the connection is open; `judge` outlives the authorizer, which is taken off below before it is dropped.
-    unsafe {
-        ffi::sqlite3_set_authorizer(
-            connection.handle(),
-            Some(authorizer),
-            judged.cast::<c_void>(),
-        );
-    }
     let (answer, broke) = {
-        let mut handle = Handle {
-            live: Some(connection),
-            // SAFETY: `judged` points at the live `judge` above.
-            attached: unsafe { &raw mut (*judged).attached },
-        };
+        let authorizer = Authorizer::install(connection, &mut judge);
+        let mut handle = authorizer.handle();
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             ledger.claim_ledger_checked(&mut handle, row, now, carried)
         }))
     }
     .unwrap_or((Answer::Defer, true));
-    // SAFETY: as above; no authorizer from here.
-    unsafe {
-        ffi::sqlite3_set_authorizer(connection.handle(), None, std::ptr::null_mut());
-    }
     drop(judge);
     cap_attached(connection);
     let held = matches!(answer, Answer::Is(Alternative::Hold)) || (broke && !carried.is_empty());
-    if held || broke {
-        execute(connection, "ROLLBACK TO claim_ledger", &[])?;
-    }
-    execute(connection, "RELEASE claim_ledger", &[])?;
+    savepoint.finish(held || broke)?;
     Ok(held)
 }
+
+#[cfg(test)]
+#[path = "ledger_tests.rs"]
+mod savepoint_properties;
 
 #[cfg(test)]
 mod attached_cache {
@@ -480,11 +544,11 @@ mod attached_cache {
         for claim in 1..=2 {
             let mut record = Map::new();
             record.insert(
-                Str::new("record_id"),
+                Str::lit("record_id"),
                 Value::from(format!("rec-{claim}").as_str()),
             );
             record.insert(
-                Str::new("thread_id"),
+                Str::lit("thread_id"),
                 Value::from(format!("0a1b2c3d-0001-7000-8000-00000000000{claim}").as_str()),
             );
             let claimed = store

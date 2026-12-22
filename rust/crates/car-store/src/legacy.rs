@@ -13,6 +13,7 @@ use crate::errors::{Error, Result};
 use crate::machine::vocab::{STATES, TERMINAL, V2_STATES};
 use crate::schema::{TABLES_V2, TABLES_V3, TABLES_V4, table_set, tables};
 use crate::session::{Links, begin, connect, read_settings};
+use crate::tx::Begin;
 use crate::validate::{now as check_now, uuid_text};
 use crate::value::{Row, execute, first, int, integer, marks, string, tuples, words};
 
@@ -87,7 +88,7 @@ impl LegacyStore {
                 "'NoneType' object has no attribute 'execute'".into(),
             )
         })?;
-        begin(connection, "BEGIN IMMEDIATE", body)
+        begin(connection, Begin::Immediate, body)
     }
 
     /// One PRAGMA's value on this store's connection, read only (as [`Store::pragma`](crate::Store::pragma)).

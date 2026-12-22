@@ -50,6 +50,16 @@ fn read_ascii(path: &std::path::Path) -> Option<String> {
         .then(|| String::from_utf8(bytes).expect("ascii"))
 }
 
+fn usage_request_time(path: &std::path::Path) -> f64 {
+    read_ascii(path)
+        .and_then(|said| {
+            car_machine::pytext::split(&said)
+                .next()
+                .and_then(|word| car_machine::pytext::float_from_text(word).ok())
+        })
+        .unwrap_or(0.0)
+}
+
 impl Store {
     /// `_bound(connection, interruption_id, thread_id)`: the row and why it cannot be acted on.
     fn bound(
@@ -304,16 +314,48 @@ impl Store {
             if !ids::is_digest_text(&name) || self.links.is_symlink(&path) {
                 continue;
             }
-            let at = read_ascii(&path)
-                .and_then(|said| {
-                    crate::seam::python::split(&said)
-                        .first()
-                        .and_then(|word| crate::seam::python::float(word))
-                })
-                .unwrap_or(0.0);
+            let at = usage_request_time(&path);
             found.insert(crate::value::key(&name), Value::Float(at));
         }
         Ok(found)
+    }
+
+    /// One request as `usage_checks_asked` would report it now. A matching entry whose contents are
+    /// unreadable (including a directory) is still 0. A missing or linked entry is absent.
+    pub fn usage_check_asked(&self, interruption_id: &str) -> Option<f64> {
+        if !ids::is_digest_text(interruption_id) {
+            return None;
+        }
+        let folder = self.usage_checks().ok()?;
+        let path = folder.join(interruption_id);
+        if self.links.is_symlink(&path) {
+            return None;
+        }
+        if std::fs::symlink_metadata(&path)
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+        {
+            return None;
+        }
+        // The map reader also requires the directory itself to be readable. Open its listing
+        // even when the matching filename can be resolved directly, usually without iterating it.
+        if !folder.is_dir() {
+            return None;
+        }
+        let entries = std::fs::read_dir(&folder).ok()?;
+        // Windows can find an upper-case or otherwise aliased name through the lower-case request path.
+        // A directory listing keys requests by their actual spelling. Use an exact-name fallback where
+        // the final path cannot positively establish that spelling (also covers unreadable entries).
+        let exact = std::fs::canonicalize(&path)
+            .ok()
+            .is_some_and(|name| name.file_name().is_some_and(|name| name == interruption_id));
+        if !exact
+            && !entries
+                .flatten()
+                .any(|entry| entry.file_name() == interruption_id)
+        {
+            return None;
+        }
+        Some(usage_request_time(&path))
     }
 
     /// `usage_not_checked(interruption_id, now, why)`: a request the watcher could not serve, taken and journaled.
@@ -360,8 +402,7 @@ impl Store {
         }
         let words: Vec<String> = read_ascii(&entry)
             .map(|said| {
-                crate::seam::python::split(&said)
-                    .into_iter()
+                car_machine::pytext::split(&said)
                     .map(str::to_string)
                     .collect()
             })
@@ -405,7 +446,9 @@ impl Store {
         if !entry.is_file() || self.links.is_symlink(&entry) {
             return false;
         }
-        let Some(at) = read_ascii(&entry).and_then(|said| crate::seam::python::float(&said)) else {
+        let Some(at) =
+            read_ascii(&entry).and_then(|said| car_machine::pytext::float_from_text(&said).ok())
+        else {
             return false;
         };
         if 0.0 <= now - at && now - at < EARLY_CHECK_LONGEST {
