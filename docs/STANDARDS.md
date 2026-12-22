@@ -68,7 +68,7 @@ changed).
 **A7** A withdrawal (thread/queue/delete) that cannot be confirmed becomes submission_unknown and is never re-sent, even though Codex may still deliver it.  
 *tested*: `test_engine.py`
 
-**A8** 13 gates are recorded in a fixed order: consent, engine_compatible, single_owner, submission_safe, identity, known_failure, schedule, chain_budget, attempt_budget, no_progress_budget, thread_available, no_newer_user_work, usage. The schedule (the due time, a postponement, quiet hours) is looked at right after consent, and while it waits no later gate is evaluated. A gate never evaluated counts as a refusal. The store re-checks consent, submission_safe, schedule and budgets inside the claim transaction (amended by the maintainer on 2026-12-22).  
+**A8** 13 gates are recorded in a fixed order: consent, engine_compatible, single_owner, submission_safe, identity, known_failure, schedule, chain_budget, attempt_budget, no_progress_budget, thread_available, no_newer_user_work, usage. The schedule (the due time, a postponement, quiet hours) is looked at right after consent, and while it waits none of the others is evaluated. A gate never evaluated counts as a refusal. The store re-checks consent, submission_safe, schedule and budgets inside the claim transaction (amended by the maintainer on 2026-12-22).  
 *tested*: `test_engine.py`
 
 **A9** A change between the claim and the send hands the claim back unsent. Such a change is a cancel, a pause, a conversation switched off, a superseded failure, history lag, someone's queued input, our marker already there, or a lost home lock. Attempts are returned, and the claim time is kept for the caps.  

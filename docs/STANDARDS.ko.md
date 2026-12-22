@@ -69,7 +69,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 **A7** 확인할 수 없는 회수(thread/queue/delete)는 submission_unknown이 되고 다시 보내지 않는다. Codex가 그것을 여전히 전달할 수 있더라도 그렇다.  
 *테스트*: `test_engine.py`
 
-**A8** 관문 13개를 정해진 순서로 기록한다: consent, engine_compatible, single_owner, submission_safe, identity, known_failure, schedule, chain_budget, attempt_budget, no_progress_budget, thread_available, no_newer_user_work, usage. schedule(예정 시각, 미루기, 조용한 시간)은 consent 바로 다음에 보며, 기다리는 동안에는 그 뒤의 관문을 평가하지 않는다. 평가하지 않은 관문은 거절로 센다. 상태 데이터베이스는 선점 트랜잭션 안에서 consent, submission_safe, schedule, 예산을 다시 확인한다(2026-12-22 관리자가 고침).  
+**A8** 관문 13개를 정해진 순서로 기록한다: consent, engine_compatible, single_owner, submission_safe, identity, known_failure, schedule, chain_budget, attempt_budget, no_progress_budget, thread_available, no_newer_user_work, usage. schedule(예정 시각, 미루기, 조용한 시간)은 consent 바로 다음에 보며, 기다리는 동안에는 나머지 관문을 평가하지 않는다. 평가하지 않은 관문은 거절로 센다. 상태 데이터베이스는 선점 트랜잭션 안에서 consent, submission_safe, schedule, 예산을 다시 확인한다(2026-12-22 관리자가 고침).  
 *테스트*: `test_engine.py`
 
 **A9** 선점과 전송 사이에 무언가 바뀌면 보내지 않고 선점을 돌려준다. 그런 변화는 취소, 일시 정지, 대화 끄기, 대체됨, 기록 지연, 누군가 큐에 넣은 입력, 이미 있는 우리 마커, 잃어버린 홈 잠금이다. 시도 횟수는 돌려주고, 선점 시각은 상한 계산을 위해 남긴다.  
