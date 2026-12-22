@@ -169,6 +169,11 @@ continuation already in Codex's queue is withdrawn when the watcher next checks 
 still queued, and a turn already running in Codex is not stopped. What a cancel stopped stays
 stopped. None of this turns off auto resume globally.
 
+`resume_auto_recovery` and `enable_conversation_recovery` answer that recovery is on again. That is
+the switch, not the watcher: call `get_status` after either, and when `watcher_running` is false or
+`enabled` is false, say that nothing is recovered until the watcher is started (`start_watcher`) or
+automatic recovery is on for everything again.
+
 ## Reporting results
 
 Report what the command actually printed. Useful fields from `status` and `pending`:

@@ -31,7 +31,7 @@ import tempfile
 
 from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
-from rustdiff import core, intended, maintainerword, nopy, nu13, panelscript, reference
+from rustdiff import core, maintainerword, nopy, nu13, panelscript, reference
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge import TEMPLATES
 from rustdiff.diffs_bridge_acting import ActingBase, first_difference, now, write_file
@@ -173,24 +173,6 @@ class McpBase(ActingBase):
         COUNTS["lines"] += expected.count(b"\n")
         COUNTS["calls"] += len(calls or [])
         return expected
-
-    def lines_judged(self, label: str, expected: bytes, actual: bytes) -> bool:
-        """v0.6.29: a stream whose answers differ where an intended entry may name them, one response line at a time:
-        `<label> / line N` through `intended.held`, both answers as data; every other line is equal byte for byte, or
-        NU13's. False (nothing judged) where the lines do not pair up as JSON."""
-        pairs = list(zip(expected.split(b"\n"), actual.split(b"\n")))
-        if expected.count(b"\n") != actual.count(b"\n"):
-            return False
-        try:
-            moved = [(number, want, got, json.loads(want), json.loads(got))
-                     for number, (want, got) in enumerate(pairs, 1) if want != got]
-        except ValueError:
-            return False
-        for number, want, got, asked, answered in moved:
-            name = "%s / line %d" % (label, number)
-            if not nu13.settle(self, name, want, got):
-                intended.held(self, name, asked, answered)
-        return True
 
 
 # ------------------------------------------------------------------------------------------ the goldens

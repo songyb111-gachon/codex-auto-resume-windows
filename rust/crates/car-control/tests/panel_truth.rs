@@ -1,7 +1,6 @@
 //! What the MCP tools say is what is so (v0.6.29): a power action whose file cannot be read is not called off, a list
-//! with the finished recoveries is the history's and says when it is not all of it, the panel opens while an upgrade is
-//! pending, and an answer that recovery is on says when no watcher runs. Each over a scratch installation (twin_common)
-//! through the server's own loop.
+//! with the finished recoveries is the history's and says when it is not all of it, and the panel opens while an upgrade
+//! is pending. Each over a scratch installation (twin_common) through the server's own loop.
 
 mod twin_common;
 
@@ -237,27 +236,6 @@ fn older(made: &Made) {
         .unwrap()
         .execute_batch("PRAGMA user_version=4; PRAGMA application_id=0")
         .unwrap();
-}
-
-#[test]
-fn on_again_says_when_no_watcher_runs() {
-    let made = made("on-again");
-    records(&made, 1, 1);
-    let thread = "{\"thread_id\": \"0a1b2c3d-0001-7000-8000-000000000001\"}";
-    for (tool, arguments) in [
-        ("resume_auto_recovery", "{}"),
-        ("enable_conversation_recovery", thread),
-    ] {
-        let (said, data, _) = call(&made, tool, arguments);
-        assert_eq!(field(&data, "enabled"), &Value::Bool(true));
-        assert!(said.contains("is on again"), "{said}");
-        assert!(
-            said.ends_with(
-                "The watcher is not running, so nothing is recovered until it is started."
-            ),
-            "{said}"
-        );
-    }
 }
 
 #[test]
