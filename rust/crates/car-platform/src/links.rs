@@ -25,7 +25,7 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::{HRESULT, PCWSTR};
 
-use crate::paths::wide_os;
+use crate::paths::wide_file;
 
 /// `IO_REPARSE_TAG_SYMLINK`.
 pub const SYMLINK_TAG: u32 = 0xA000_000C;
@@ -57,7 +57,7 @@ pub fn reparse_tag(path: &Path) -> Option<u32> {
     if attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0 {
         return None;
     }
-    let name = wide_os(path.as_os_str());
+    let name = wide_file(path);
     let opened = crate::files::open_attributes(
         &name,
         FILE_FLAG_OPEN_REPARSE_POINT.0 | FILE_FLAG_BACKUP_SEMANTICS.0,

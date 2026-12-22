@@ -31,6 +31,12 @@ pub fn wide_os(text: &OsStr) -> Vec<u16> {
     text.encode_wide().chain(std::iter::once(0)).collect()
 }
 
+/// A NUL-terminated UTF-16 copy of a file's name for a call that opens, moves or looks at it: a name too long for such a
+/// call in its extended form (car-machine's `pyfile::extended`), any other as it is written.
+pub fn wide_file(path: &Path) -> Vec<u16> {
+    wide_os(car_machine::pyfile::extended(path).as_os_str())
+}
+
 /// The text of a UTF-16 buffer up to its first NUL.
 pub fn from_wide(buffer: &[u16]) -> String {
     let end = buffer
@@ -164,17 +170,23 @@ fn is_absolute(text: &str) -> bool {
     prefix.ends_with('\\') && prefix != "\\"
 }
 
+/// A name as the long-path-aware python.exe hands it to Windows: past 260 characters it is taken only where long paths
+/// are on. The two calls below name what every derived name is made from, so they answer as Python's do (PLAN 6.2).
+fn wide_as_python(path: &str) -> Vec<u16> {
+    let long =
+        !path.starts_with("\\\\") && path.encode_utf16().count() >= 260 && long_paths_enabled();
+    if long {
+        wide(&format!("\\\\?\\{path}"))
+    } else {
+        wide(path)
+    }
+}
+
 /// `nt._getfinalpathname(path)`: the final path name Windows gives an existing file or folder (`\\?\C:\...`), or the
 /// Windows error number. Opened as CPython opens it (no access, no sharing, backup semantics). A path past 260
 /// characters is opened through its `\\?\` form where long paths are on, as the long-path-aware python.exe opens it.
 fn final_path(path: &str) -> Result<String, i32> {
-    let long =
-        !path.starts_with("\\\\") && path.encode_utf16().count() >= 260 && long_paths_enabled();
-    let name = wide(&if long {
-        format!("\\\\?\\{path}")
-    } else {
-        path.to_string()
-    });
+    let name = wide_as_python(path);
     let mut buffer = vec![0u16; 1024];
     // SAFETY: `name` outlives the call; the handle is owned (closed when the block ends); the buffer is this frame's
     // and as long as the call is told; the last error is read with no call between.
@@ -207,7 +219,7 @@ fn final_path(path: &str) -> Result<String, i32> {
 /// `nt._findfirstfile(path)`: the name FindFirstFileW gives the last component (its real case, its long name), or
 /// the Windows error number.
 pub fn find_first_file(path: &str) -> Result<String, i32> {
-    let name = wide(path);
+    let name = wide_as_python(path);
     let mut data = WIN32_FIND_DATAW::default();
     // SAFETY: `name` is NUL-terminated; `data` is a writable WIN32_FIND_DATAW; the search handle FindFirstFileW gives
     // is closed at once with FindClose.

@@ -97,7 +97,7 @@ pub fn connect(path: &Path) -> rusqlite::Result<Connection> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_CREATE
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let connection = Connection::open_with_flags(path, flags)?;
+    let connection = Connection::open_with_flags(car_machine::pyfile::extended(path), flags)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     cap_page_cache(&connection, "main")?;
     Ok(connection)

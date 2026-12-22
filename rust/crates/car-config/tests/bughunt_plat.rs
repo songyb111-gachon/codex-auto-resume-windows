@@ -117,6 +117,9 @@ fn a_held_file_costs_the_oldest_backup_and_no_more() {
                 "{held}: {line}"
             );
         }
-        assert!(files[0].ends_with("fourth\r\n") && files[0].len() < 200, "{held}");
+        assert!(
+            files[0].ends_with("fourth\r\n") && files[0].len() < 200,
+            "{held}"
+        );
     }
 }

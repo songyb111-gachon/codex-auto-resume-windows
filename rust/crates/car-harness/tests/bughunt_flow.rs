@@ -221,7 +221,6 @@ fn a_later_live_reset_starts_its_own_after_reset_day() {
 
 #[cfg(windows)]
 #[test]
-#[ignore = "bug hunt: FLOW-7"]
 fn existing_codex_databases_in_long_homes_are_readable() {
     let w = scratch("paths");
     let home = w.sim.home().root.clone();
@@ -249,6 +248,40 @@ fn existing_codex_databases_in_long_homes_are_readable() {
         }
     }
     assert_eq!(results, [Some(threads); 4]);
+}
+
+/// Our own state in such a home: made there, written, closed, opened again and read by a second connection, at each
+/// length about the limits (260, and SQLite's own `-journal` after the name) and well past them.
+#[test]
+fn our_own_state_in_a_long_home_opens_writes_and_opens_again() {
+    use car_store::session::connect;
+    let root = std::env::temp_dir().join(format!("car-v0629-fixlim-store-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let short = root.join("x").join("state.sqlite");
+    let units = |path: &std::path::Path| path.to_string_lossy().encode_utf16().count();
+    for length in [238, 239, 240, 247, 248, 251, 252, 259, 260, 261, 400] {
+        let mut folder = root.clone();
+        let mut left = length - units(&short) + 1;
+        while left > 200 {
+            folder.push("d".repeat(100));
+            left -= 101;
+        }
+        folder.push("d".repeat(left));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("state.sqlite");
+        assert_eq!(units(&file), length);
+        let made = connect(&file).unwrap();
+        made.execute_batch("CREATE TABLE t (x); BEGIN IMMEDIATE; INSERT INTO t VALUES (1); COMMIT")
+            .unwrap_or_else(|error| panic!("{length}: {error}"));
+        assert!(file.is_file(), "{length}");
+        let other = connect(&file).unwrap();
+        let rows: i64 = other
+            .query_row("SELECT count(*) FROM t", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 1, "{length}");
+    }
+    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]

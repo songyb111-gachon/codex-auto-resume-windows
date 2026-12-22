@@ -17,7 +17,7 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::PCWSTR;
 
-use crate::paths::wide_os;
+use crate::paths::wide_file;
 use crate::win::Handle;
 
 /// `CreateFileW(name, FILE_READ_ATTRIBUTES, every share, NULL, OPEN_EXISTING, flags, NULL)`: the file, owned (closed
@@ -41,7 +41,7 @@ pub(crate) fn open_attributes(name: &[u16], flags: u32) -> windows::core::Result
 /// `GetFileInformationByHandle` of what `path` names, links followed (opened for FILE_READ_ATTRIBUTES with every
 /// share and FILE_FLAG_BACKUP_SEMANTICS, so a folder opens too); None where it cannot be opened or read.
 pub(crate) fn information(path: &Path) -> Option<BY_HANDLE_FILE_INFORMATION> {
-    let name = wide_os(path.as_os_str());
+    let name = wide_file(path);
     let handle = open_attributes(&name, FILE_FLAG_BACKUP_SEMANTICS.0).ok()??;
     let mut found = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: the handle is open and the structure is this frame's.
@@ -50,7 +50,7 @@ pub(crate) fn information(path: &Path) -> Option<BY_HANDLE_FILE_INFORMATION> {
 }
 
 fn move_file(from: &Path, to: &Path, flags: MOVE_FILE_FLAGS) -> std::io::Result<()> {
-    let (from, to) = (wide_os(from.as_os_str()), wide_os(to.as_os_str()));
+    let (from, to) = (wide_file(from), wide_file(to));
     // SAFETY: both names are NUL-terminated and outlive the call.
     unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), flags) }
         .map_err(|error| std::io::Error::from_raw_os_error(error.code().0 & 0xFFFF))
