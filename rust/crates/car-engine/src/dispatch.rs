@@ -15,7 +15,7 @@ use car_policy::classify::continuation::{self, Settings};
 use car_policy::classify::failures::{USAGE_LIMIT, reset_carried};
 use car_policy::classify::gates::{
     BLOCK, PASS, POSTPONED, QUIET_HOURS, UNKNOWN, Vector, WAIT, decode_gates, gate, gate_budgets,
-    gate_consent, gate_submission_safe,
+    gate_consent, gate_submission_safe, paced,
 };
 use car_policy::plug::{Alternative, Answer, Point, QUEUED, Sender};
 
@@ -336,26 +336,20 @@ impl Engine {
         let (per_day, cooldown) = self.caps(relaxed);
         if (self.store.recent_claim_count(&thread, now - 86400.0)? as f64) >= per_day {
             // Defer until the oldest claim rolls out of the 24h window. Bounded to N/day per thread.
-            vector.set("attempt_budget", gate(WAIT, "daily_submission_cap"));
+            let word = "daily_submission_cap";
+            let claimed = self.store.claimed_on_thread(&thread)?;
+            let said = paced(&claimed, now - 86400.0, word);
+            vector.set("attempt_budget", gate(WAIT, said));
             let oldest = least(&recent)?;
             let wait = 60.0_f64.max(oldest + 86400.0 - now + 5.0);
-            return self.wait(
-                &row,
-                "waiting_retry",
-                Some("daily_submission_cap"),
-                wait,
-                &mut vector,
-            );
+            return self.wait(&row, "waiting_retry", Some(word), wait, &mut vector);
         }
         if !recent.is_empty() && now - greatest(&recent)? < cooldown && !forced {
-            vector.set("attempt_budget", gate(WAIT, "thread_submission_cooldown"));
-            return self.wait(
-                &row,
-                "waiting_retry",
-                Some("thread_submission_cooldown"),
-                cooldown,
-                &mut vector,
-            );
+            let word = "thread_submission_cooldown";
+            let claimed = self.store.claimed_on_thread(&thread)?;
+            let said = paced(&claimed, now - 86400.0, word);
+            vector.set("attempt_budget", gate(WAIT, said));
+            return self.wait(&row, "waiting_retry", Some(word), cooldown, &mut vector);
         }
         if self.plugged("attempt_budget", &row, &mut vector)?
             || self.offline_wait(&row, &mut vector, now)?

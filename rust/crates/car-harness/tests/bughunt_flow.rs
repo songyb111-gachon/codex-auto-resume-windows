@@ -3,7 +3,20 @@
 mod world;
 
 mod meter {
-    pub fn passed(_: &str) {}
+    use std::cell::RefCell;
+
+    type Act = Option<(&'static str, Box<dyn FnOnce()>)>;
+    thread_local!(static ACT: RefCell<Act> = const { RefCell::new(None) });
+
+    /// Does `act` once, the next time the engine is at `point`.
+    pub fn during(point: &'static str, act: impl FnOnce() + 'static) {
+        ACT.set(Some((point, Box::new(act))));
+    }
+    pub fn passed(point: &str) {
+        if let Some((_, act)) = ACT.with(|each| each.borrow_mut().take_if(|each| each.0 == point)) {
+            act();
+        }
+    }
 }
 
 use car_control::localclock::UtcClock;
@@ -11,8 +24,10 @@ use car_machine::json::{Str, Value};
 use car_machine::localclock::{LocalClock, Tm};
 use car_machine::pyval::Py;
 use car_policy::plug::Guarded;
-use std::sync::Arc;
+use car_watcher::fail::Res;
+use car_watcher::waking::{Counts, Listener, PowerPort, Sleeper, Waking};
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use world::{BASE, World};
 
 fn scratch(name: &str) -> World {
@@ -31,7 +46,6 @@ fn limit(w: &mut World, reset: f64) -> String {
 }
 
 #[test]
-#[ignore = "bug hunt: FLOW-1"]
 fn retry_in_extra_home_reaches_its_engine() {
     let mut extra = scratch("extra");
     extra.engine.home_key = "a".repeat(64);
@@ -75,7 +89,6 @@ fn quiet(w: &mut World, start: &str, end: &str) {
 }
 
 #[test]
-#[ignore = "bug hunt: FLOW-2"]
 fn busy_writer_does_not_erase_retry_feedback() {
     let mut w = scratch("busy");
     let thread = limit(&mut w, BASE + 3600.0);
@@ -100,6 +113,89 @@ fn busy_writer_does_not_erase_retry_feedback() {
             .contains_key(key.as_str()),
         "Retry now was consumed but Pending has no result or refusal"
     );
+}
+
+/// The state is free again before the tick ends: the request is not said held, it is served at the next look.
+#[test]
+fn a_reading_that_could_not_be_written_is_made_at_the_next_look() {
+    let mut w = scratch("unwritten");
+    let thread = limit(&mut w, BASE + 3600.0);
+    let key = w.record(&thread);
+    assert!(w.store.ask_usage_check(&key, BASE + 1.0, "retry").unwrap());
+    let writer = rusqlite::Connection::open(&w.store.path).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let mut writer = Some(writer);
+    w.engine.log_sink = Box::new(move |_, event, _| {
+        if event == "eligibility_check_failed_no_submission" {
+            drop(writer.take());
+        }
+    });
+    w.tick(1.0);
+    assert!(w.store.usage_check_asked(&key).is_some());
+    assert!(w.store.usage_checks_shown(BASE).unwrap().is_empty());
+    w.tick(15.0);
+    assert!(w.store.usage_check_asked(&key).is_none());
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 1);
+}
+
+/// What `usage_checks_shown` says of `key`: (read, why).
+fn said(w: &World, key: &str) -> (Value, Value) {
+    match w.store.usage_checks_shown(BASE).unwrap().get(key) {
+        Some(Value::Object(entry)) => (
+            entry.get("read").cloned().unwrap(),
+            entry.get("why").cloned().unwrap(),
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Busy for longer than a request is good for: nothing is read late, and the person is told so once.
+#[test]
+fn a_request_the_state_was_too_busy_for_is_said_busy() {
+    let mut w = scratch("late");
+    let thread = limit(&mut w, BASE + 3600.0);
+    let key = w.record(&thread);
+    assert!(w.store.ask_usage_check(&key, BASE + 1.0, "retry").unwrap());
+    let writer = rusqlite::Connection::open(&w.store.path).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    w.tick(1.0);
+    drop(writer);
+    w.tick(200.0);
+    assert!(w.store.usage_check_asked(&key).is_none());
+    let busy = (Value::from("not_checked"), Value::from("busy"));
+    assert_eq!(said(&w, &key), busy);
+    assert_eq!(w.state(&thread).0, "waiting_reset");
+}
+
+/// The watcher ended between the answer and the request's file going: the answer stands, and the file goes.
+#[test]
+fn a_request_already_answered_keeps_its_answer() {
+    let mut w = scratch("answered");
+    let thread = limit(&mut w, BASE + 3600.0);
+    let key = w.record(&thread);
+    assert!(w.store.ask_usage_check(&key, BASE + 1.0, "retry").unwrap());
+    let file = w
+        .store
+        .state_dir
+        .join(car_store::schedule::USAGE_CHECKS)
+        .join(&key);
+    let request = std::fs::read(&file).unwrap();
+    w.tick(1.0);
+    let available = (Value::from("available"), Value::Null);
+    assert_eq!(said(&w, &key), available);
+    std::fs::write(&file, &request).unwrap();
+    w.tick(1.0);
+    assert!(!file.exists());
+    assert_eq!(said(&w, &key), available);
+    // Asked again later, it is a request of its own.
+    assert!(
+        w.store
+            .ask_usage_check(&key, w.clock.now(), "retry")
+            .unwrap()
+    );
+    w.tick(1.0);
+    let held = (Value::from("not_checked"), Value::from("held"));
+    assert_eq!(said(&w, &key), held);
 }
 
 #[test]
@@ -252,7 +348,6 @@ fn existing_codex_databases_in_long_homes_are_readable() {
 }
 
 #[test]
-#[ignore = "bug hunt: FLOW-8"]
 fn due_after_wake_before_next_tick_is_not_a_sleep_hold() {
     let mut w = scratch("wake");
     let thread = limit(&mut w, BASE + 3551.0);
@@ -266,27 +361,271 @@ fn due_after_wake_before_next_tick_is_not_a_sleep_hold() {
     let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
     assert_eq!(row.get("next_retry_at"), Some(&Value::Float(wake + 10.0)));
     w.clock.turn(sleep + 30.0);
-    let held = w.engine.after_sleep(since, sleep).unwrap();
+    let held = w.engine.after_sleep(since, sleep, wake).unwrap();
     w.tick(0.0);
     assert_eq!((held, w.sim.sends.load(Ordering::SeqCst)), (0, 1));
 }
 
+type Heard = Arc<dyn Fn() + Send + Sync>;
+
+/// This PC: its two counts, (since it started, awake), and who is told when it wakes.
+#[derive(Clone, Default)]
+struct Pc {
+    counts: Arc<Mutex<(f64, f64)>>,
+    heard: Arc<Mutex<Option<Heard>>>,
+}
+
+impl Pc {
+    fn awake(&self, seconds: f64) {
+        let mut counts = self.counts.lock().unwrap();
+        counts.0 += seconds;
+        counts.1 += seconds;
+    }
+    fn sleeps(&self, seconds: f64) {
+        self.counts.lock().unwrap().0 += seconds;
+    }
+}
+
+struct Ear;
+impl Listener for Ear {
+    fn start(&mut self) -> bool {
+        true
+    }
+    fn stop(&mut self) {}
+}
+
+impl PowerPort for Pc {
+    fn counts(&self) -> Counts {
+        let counts = Arc::clone(&self.counts);
+        Arc::new(move || Some(*counts.lock().unwrap()))
+    }
+    fn listener(&self, heard: Heard) -> Box<dyn Listener> {
+        *self.heard.lock().unwrap() = Some(heard);
+        Box::new(Ear)
+    }
+    fn keep_awake(&self, _: bool) -> bool {
+        false
+    }
+    fn on_mains(&self) -> Option<bool> {
+        None
+    }
+}
+
+struct Told<'a>(&'a mut car_engine::Engine);
+impl Sleeper for Told<'_> {
+    fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()> {
+        self.0.after_sleep(since, slept, woke).unwrap();
+        Ok(())
+    }
+}
+
+/// The watcher's side of sleep over `w`'s engine, with Ask me after a sleep longer than 30 minutes, its first look made.
+fn listening(w: &mut World, pc: &Pc) -> Waking {
+    w.engine
+        .policy_values
+        .insert(Str::from("ask_after_sleep_minutes"), Value::from("m30"));
+    pc.awake(600.0);
+    let clock = w.clock.clone();
+    let mut waking = Waking::new(
+        Box::new(pc.clone()),
+        Arc::new(|| Ok(())),
+        Box::new(move || clock.now()),
+    );
+    assert_eq!(look(w, &mut waking), 0.0);
+    waking
+}
+
+/// What the loop does before a tick. The seconds slept.
+fn look(w: &mut World, waking: &mut Waking) -> f64 {
+    let values = Value::Object(w.engine.policy_values.clone());
+    waking
+        .before(Some(&mut Told(&mut w.engine)), &values, &|_| {})
+        .unwrap()
+}
+
+fn hold(w: &World, thread: &str) -> Value {
+    let row = w.store.get(&w.record(thread)).unwrap().unwrap();
+    row.get("hold").cloned().unwrap_or(Value::Null)
+}
+
 #[test]
-#[ignore = "bug hunt: FLOW-9"]
 fn forward_clock_correction_does_not_require_sleep_approval() {
     let mut w = scratch("ahead");
-    limit(&mut w, BASE + 60.0);
+    let thread = limit(&mut w, BASE + 60.0);
+    let pc = Pc::default();
+    let mut waking = listening(&mut w, &pc);
+    // The PC stays awake for one minute and its wall clock is corrected forward one hour.
+    pc.awake(60.0);
+    w.clock.turn(3660.0);
+    let slept = look(&mut w, &mut waking);
+    w.tick(0.0);
+    assert_eq!(slept, 0.0);
+    assert_eq!(hold(&w, &thread), Value::Null);
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 1);
+}
+
+/// The other way round: an hour asleep, the fast wall clock put back by most of it as the PC woke. It slept all the same.
+#[test]
+fn a_clock_put_back_does_not_hide_a_sleep() {
+    let mut w = scratch("back");
+    let thread = limit(&mut w, BASE + 60.0);
+    let pc = Pc::default();
+    let mut waking = listening(&mut w, &pc);
+    pc.sleeps(3600.0);
+    w.clock.turn(600.0);
+    assert_eq!(look(&mut w, &mut waking), 3600.0);
+    w.tick(0.0);
+    assert_eq!(hold(&w, &thread), Value::from("after_sleep"));
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 0);
+}
+
+/// An hour asleep, Windows' word of the wake, 30 seconds awake and only then the look: what fell due asleep waits for a
+/// person, what fell due 10 seconds after the wake does not.
+#[test]
+fn the_hold_ends_where_windows_said_the_pc_woke() {
+    let mut w = scratch("woke");
+    let asleep = limit(&mut w, BASE + 1800.0);
+    let awake = limit(&mut w, BASE + 3552.0);
+    let pc = Pc::default();
+    let mut waking = listening(&mut w, &pc);
+    let since = w.clock.now();
+    pc.sleeps(3600.0);
+    let heard = pc.heard.lock().unwrap().clone().unwrap();
+    heard();
+    // A person comes 20 seconds later, and Windows says so a second time.
+    pc.awake(20.0);
+    heard();
+    pc.awake(10.0);
+    w.clock.turn(3630.0);
+    let due = |w: &World, thread: &str| {
+        w.store.get(&w.record(thread)).unwrap().unwrap()["next_retry_at"].clone()
+    };
+    assert_eq!(due(&w, &awake), Value::Float(since + 3610.0));
+    assert_eq!(look(&mut w, &mut waking), 3600.0);
+    assert_eq!(hold(&w, &asleep), Value::from("after_sleep"));
+    assert_eq!(hold(&w, &awake), Value::Null);
+}
+
+/// The look before Windows says the PC woke still sees the sleep, whatever wake was told of before it.
+#[test]
+fn a_look_before_windows_says_so_holds_up_to_now() {
+    let mut w = scratch("early");
+    let thread = limit(&mut w, BASE + 7000.0);
+    let pc = Pc::default();
+    let mut waking = listening(&mut w, &pc);
+    let heard = pc.heard.lock().unwrap().clone().unwrap();
+    // A first sleep, told of; then a second, not yet.
+    pc.sleeps(3600.0);
+    heard();
+    w.clock.turn(3600.0);
+    assert_eq!(look(&mut w, &mut waking), 3600.0);
+    assert_eq!(hold(&w, &thread), Value::Null);
+    pc.sleeps(3600.0);
+    w.clock.turn(3600.0);
+    assert_eq!(look(&mut w, &mut waking), 3600.0);
+    assert_eq!(hold(&w, &thread), Value::from("after_sleep"));
+}
+
+/// Retry now asks for a look, not for the task to go on: what fell due asleep waits for a person all the same, where the
+/// click came after the wake and before the first look. One whose time had not come by the wake is still not held.
+#[test]
+fn retry_now_after_the_wake_does_not_let_a_held_task_go() {
+    let mut w = scratch("pressed");
+    let asleep = limit(&mut w, BASE + 1800.0);
+    let awake = limit(&mut w, BASE + 3552.0);
     w.engine
         .policy_values
         .insert(Str::from("ask_after_sleep_minutes"), Value::from("m30"));
     let since = w.clock.now();
-    let reading = |wall, awake| Value::Array(vec![Value::Float(wall), Value::Float(awake)]);
-    // The PC stays awake for one minute and its wall clock is corrected forward one hour.
-    w.clock.turn(3660.0);
-    let slept =
-        car_policy::classify::power::asleep(&reading(since, 600.0), &reading(w.clock.now(), 660.0))
-            .unwrap();
-    let held = w.engine.after_sleep(since, slept).unwrap();
-    w.tick(0.0);
-    assert_eq!((held, w.sim.sends.load(Ordering::SeqCst)), (0, 1));
+    let woke = since + 3600.0;
+    w.clock.turn(3605.0);
+    // The second one is due by its reset 10 seconds after the wake, and asked about 5 seconds later.
+    for (thread, wait) in [(&asleep, 0.0), (&awake, 10.0)] {
+        w.clock.turn(wait);
+        let key = w.record(thread);
+        let now = w.clock.now();
+        assert!(w.store.request_retry_now(&key, now, "gui").unwrap().0);
+    }
+    w.clock.turn(15.0);
+    let held = w.engine.after_sleep(since, 3600.0, woke).unwrap();
+    assert_eq!(hold(&w, &asleep), Value::from("after_sleep"));
+    assert_eq!(hold(&w, &awake), Value::Null);
+    assert_eq!(held, 1);
+}
+
+/// The request file of `key`.
+fn request_file(w: &World, key: &str) -> std::path::PathBuf {
+    w.store
+        .state_dir
+        .join(car_store::schedule::USAGE_CHECKS)
+        .join(key)
+}
+
+/// One click, one reading: a request answered "still limited" whose file outlived the watcher is not read for again.
+#[test]
+fn an_answered_request_is_not_read_for_twice() {
+    let mut w = scratch("once");
+    let thread = limit(&mut w, BASE + 7200.0);
+    let key = w.record(&thread);
+    w.sim.usage_out.store(2, Ordering::SeqCst);
+    assert!(w.store.ask_usage_check(&key, BASE + 1.0, "retry").unwrap());
+    let request = std::fs::read(request_file(&w, &key)).unwrap();
+    w.tick(1.0);
+    let limited = (Value::from("still_limited"), Value::Null);
+    assert_eq!(said(&w, &key), limited);
+    std::fs::write(request_file(&w, &key), &request).unwrap();
+    // 40 seconds later the limit has lifted, and nobody asked again.
+    w.sim.usage_out.store(0, Ordering::SeqCst);
+    w.tick(40.0);
+    assert!(!request_file(&w, &key).exists());
+    assert_eq!(said(&w, &key), limited);
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 0);
+}
+
+/// The clock went back an hour after an answer: a new request is not taken for the one answered then.
+#[test]
+fn an_answer_from_before_the_clock_went_back_is_not_this_requests() {
+    let mut w = scratch("hourback");
+    let thread = limit(&mut w, BASE + 7200.0);
+    let key = w.record(&thread);
+    w.sim.usage_out.store(2, Ordering::SeqCst);
+    w.clock.turn(3600.0);
+    let first = w.clock.now();
+    assert!(w.store.ask_usage_check(&key, first, "retry").unwrap());
+    w.tick(1.0);
+    assert_eq!(said(&w, &key).0, Value::from("still_limited"));
+    w.clock.turn(-3600.0);
+    let again = w.clock.now();
+    assert!(w.store.ask_usage_check(&key, again, "retry").unwrap());
+    w.tick(200.0);
+    assert!(!request_file(&w, &key).exists());
+    let busy = (Value::from("not_checked"), Value::from("busy"));
+    assert_eq!(said(&w, &key), busy);
+}
+
+/// A second click while the first one's reading is being made stands for the next look, which answers it too.
+#[test]
+fn a_request_made_during_the_reading_is_not_taken_with_the_first() {
+    let mut w = scratch("second");
+    let thread = limit(&mut w, BASE + 7200.0);
+    let key = w.record(&thread);
+    w.sim.usage_out.store(2, Ordering::SeqCst);
+    let asked = w.clock.now();
+    assert!(w.store.ask_usage_check(&key, asked, "retry").unwrap());
+    let (file, clock) = (request_file(&w, &key), w.clock.clone());
+    let during = file.clone();
+    meter::during("backend.usage", move || {
+        clock.turn(3.0);
+        std::fs::write(&during, format!("{:?} rescan", clock.now())).unwrap();
+    });
+    w.tick(1.0);
+    assert!(file.exists(), "the second click went with the first");
+    w.tick(1.0);
+    assert!(!file.exists());
+    let shown = w.store.usage_checks_shown(BASE).unwrap();
+    let Some(Value::Object(entry)) = shown.get(key.as_str()) else {
+        panic!("nothing said");
+    };
+    assert_eq!(entry.get("source"), Some(&Value::from("rescan")));
+    assert_eq!(entry.get("read"), Some(&Value::from("still_limited")));
 }

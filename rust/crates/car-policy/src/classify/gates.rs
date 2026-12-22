@@ -183,7 +183,32 @@ const PACING: &[(&str, &str)] = &[
     ("schedule", "waiting_reset"),
     ("attempt_budget", "daily_submission_cap"),
     ("attempt_budget", "thread_submission_cooldown"),
+    ("attempt_budget", NOT_DUE),
 ];
+const NOT_DUE: &str = "not_due";
+
+/// The word for a wait of the conversation's day or spacing (`reason`), whose sentence says that continuations went to
+/// it: only where they did. A claim counts there also when its launch did not start, or was taken back (`claimed`'s
+/// `submitted_at` is None again); the wait stays, and says only that the next check has not come.
+pub fn paced<'a>(claimed: &[Row], since: f64, reason: &'a str) -> &'a str {
+    let at = |row: &Row| {
+        number(get(row, "submitted_at"))
+            .or_else(|| number(get(row, "last_claim_at")))
+            .filter(|at| *at > since)
+    };
+    let stayed = |row: &Row| matches!(get(row, "submitted_at"), Value::Null);
+    let counted = claimed.iter().filter_map(|row| Some((at(row)?, row)));
+    let none_went = if reason == "thread_submission_cooldown" {
+        counted
+            .max_by(|one, other| one.0.total_cmp(&other.0))
+            .is_some_and(|(_, latest)| stayed(latest))
+    } else {
+        counted
+            .into_iter()
+            .any(|(_, row)| stayed(row) || truthy(get(row, "retry_count")))
+    };
+    if none_went { NOT_DUE } else { reason }
+}
 
 /// `waited_aside(vector)`.
 pub fn waited_aside(vector: &Vector) -> bool {

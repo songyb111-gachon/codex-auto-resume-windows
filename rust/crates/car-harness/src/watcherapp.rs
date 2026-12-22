@@ -193,7 +193,7 @@ impl HomeBackend for NoBackend {
 }
 
 impl car_watcher::waking::Sleeper for Recorder {
-    fn after_sleep(&mut self, _since: f64, _slept: f64) -> Res<()> {
+    fn after_sleep(&mut self, _since: f64, _slept: f64, _woke: f64) -> Res<()> {
         Ok(())
     }
 }

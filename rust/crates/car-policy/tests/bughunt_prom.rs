@@ -2,7 +2,6 @@ use car_machine::json::{Map, Str, Value};
 use car_policy::classify::{failures, ladder};
 
 #[test]
-#[ignore = "bug hunt: PROM-1"]
 fn an_http_auth_refusal_is_never_a_retryable_connection_failure() {
     // GUIDE 868-872 and STANDARDS A14. Codex can carry the HTTP status inside its variant.
     let mut retryable = Vec::new();
@@ -57,7 +56,6 @@ fn a_typed_custom_wait_is_taken_only_within_its_range() {
 }
 
 #[test]
-#[ignore = "bug hunt: PROM-5"]
 fn a_structured_retry_after_longer_than_a_day_still_sets_a_floor() {
     let mut payload = Map::new();
     payload.insert(Str::from("retryAfterSeconds"), Value::from(86401_i64));
@@ -86,4 +84,101 @@ fn a_policy_number_is_taken_in_either_width() {
         (policy.disable_auto_resume, policy.max_recovery_attempts),
         (true, Some(1))
     );
+}
+
+/// PROM-1's neighbours: every connection word and every spelling of the status; another status leaves the word's own
+/// category, and a usage limit is not a retry: it waits for its reset.
+#[test]
+fn a_refused_sign_in_wins_over_any_retryable_word() {
+    let says = |word: &str, key: &str, status: i64| {
+        let mut payload = Map::new();
+        payload.insert(Str::from(key), Value::from(status));
+        let mut info = Map::new();
+        info.insert(Str::from(word), Value::Object(payload));
+        failures::classify(&Value::Object(info), &Value::Null).to_owned()
+    };
+    for word in [
+        "httpConnectionFailed",
+        "responseStreamConnectionFailed",
+        "responseStreamDisconnected",
+        "serverOverloaded",
+        "internalServerError",
+        "rateLimitExceeded",
+    ] {
+        for key in ["httpStatusCode", "http_status_code", "status"] {
+            for status in [401, 403] {
+                assert_eq!(
+                    says(word, key, status),
+                    "terminal_auth",
+                    "{word} {key} {status}"
+                );
+            }
+        }
+    }
+    for status in [400, 404, 407, 500, 502, 503] {
+        assert_eq!(
+            says("httpConnectionFailed", "httpStatusCode", status),
+            "network_transient"
+        );
+    }
+    assert_eq!(
+        says("usageLimitExceeded", "httpStatusCode", 403),
+        "usage_limit"
+    );
+    assert_eq!(
+        says("cyberPolicy", "httpStatusCode", 403),
+        "terminal_policy"
+    );
+}
+
+/// PROM-5's neighbours: the longest wait taken, and the numbers that are no wait.
+#[test]
+fn a_named_wait_is_taken_up_to_a_week_and_no_further() {
+    let wait = |seconds: i64| failures::wait_seconds(&Value::from(seconds));
+    for seconds in [1, 86400, 172_800, 604_800] {
+        assert_eq!(wait(seconds), Some(seconds));
+    }
+    for seconds in [i64::MIN, -1, 0, 604_801, 86_400_000, i64::MAX] {
+        assert_eq!(wait(seconds), None, "{seconds}");
+    }
+}
+
+/// PROM-10's neighbours: after a continuation that did go, the wait says so as ever; and where the last launch did not
+/// start, no other task of its conversation says it either.
+#[test]
+fn a_wait_says_a_continuation_went_only_where_one_did() {
+    use car_policy::classify::gates::paced;
+
+    let claimed = |submitted: Value, claimed: f64, retries: i64| {
+        let mut row = Map::new();
+        for (name, value) in [
+            ("submitted_at", submitted),
+            ("last_claim_at", Value::Float(claimed)),
+            ("retry_count", Value::from(retries)),
+        ] {
+            row.insert(Str::from(name), value);
+        }
+        row
+    };
+    let (cooldown, cap) = ("thread_submission_cooldown", "daily_submission_cap");
+    let went = claimed(Value::Float(1000.0), 1000.0, 0);
+    let failed = claimed(Value::Null, 2000.0, 1);
+    let later = claimed(Value::Float(3000.0), 3000.0, 0);
+    let retried = claimed(Value::Float(3000.0), 3000.0, 1);
+    for (rows, since, reason, words) in [
+        (vec![went.clone()], 0.0, cooldown, cooldown),
+        (vec![went.clone(), failed.clone()], 0.0, cooldown, "not_due"),
+        (vec![failed.clone(), later.clone()], 0.0, cooldown, cooldown),
+        (vec![went.clone(), later.clone()], 0.0, cap, cap),
+        (vec![failed.clone(), later.clone()], 0.0, cap, "not_due"),
+        (vec![went.clone(), retried.clone()], 0.0, cap, "not_due"),
+        (vec![failed, later], 2500.0, cap, cap),
+        (vec![], 0.0, cooldown, cooldown),
+    ] {
+        assert_eq!(
+            paced(&rows, since, reason),
+            words,
+            "{rows:?} {since} {reason}"
+        );
+    }
 }
