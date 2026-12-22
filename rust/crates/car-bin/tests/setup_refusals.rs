@@ -89,3 +89,33 @@ fn a_folder_with_somebodys_app_in_it_is_not_claimed_however_it_is_spelled() {
     assert_eq!(code, 0, "{out}");
     assert!(out.starts_with("claimed\n"), "{out}");
 }
+
+#[test]
+fn a_switch_that_was_refused_is_not_said_to_be_made() {
+    let _one = held();
+    let place = guards("refusals");
+    let host = Knobs::new();
+    // The state cannot be opened: a folder where the database should be.
+    let home = fresh(&place, "unopened");
+    std::fs::create_dir_all(home.join("config").join("state.sqlite")).unwrap();
+    let here = on(&host, &home, car_watcher::api::null);
+    for (word, said) in [
+        ("disable", "Auto resume is off"),
+        ("enable", "Auto resume is on"),
+    ] {
+        let (code, out, err) = asked(&here, &[word]);
+        assert_eq!(code, 1, "{word}: {out}{err}");
+        assert!(!out.contains(said), "{word}: {out}");
+        assert!(err.starts_with("error: "), "{word} says why: {err}");
+    }
+    assert!(
+        host.launched.lock().unwrap().is_empty(),
+        "no watcher starts"
+    );
+    // Where the switch is made it is said, as before.
+    let home = fresh(&place, "opened");
+    let here = on(&host, &home, car_watcher::api::null);
+    let (code, out, err) = asked(&here, &["disable"]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains("Auto resume is off"), "{out}");
+}

@@ -447,14 +447,18 @@ fn running_word(running: Option<bool>) -> &'static str {
 fn cmd_enable(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
     let home = runtime_home(machine)?;
     let code = run_cli(machine, &home, &["--quiet", "enable"], io, true);
+    if code != EXIT_OK {
+        // Refused (the state is busy, an administrator paused recovery): the command has said why, and nothing is on.
+        return Ok(code);
+    }
     let started = start_watcher(machine, &home)?;
     let started = looked_again(machine, &home, started);
     say(machine, io, "enabled");
     if started != "running" && started != "already-running" {
         say(machine, io, "setup_unconfirmed");
-        return Ok(if code != 0 { code } else { EXIT_UNCONFIRMED });
+        return Ok(EXIT_UNCONFIRMED);
     }
-    Ok(code)
+    Ok(EXIT_OK)
 }
 
 fn cmd_status(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
@@ -601,7 +605,9 @@ pub fn run(machine: &Machine, args: &Namespace, io: &mut Io) -> i32 {
         "enable" => cmd_enable(machine, io),
         "disable" => home().map(|home| {
             let code = run_cli(machine, &home, &["--quiet", "disable"], io, true);
-            say(machine, io, "disabled");
+            if code == EXIT_OK {
+                say(machine, io, "disabled");
+            }
             code
         }),
         "cancel" => home().map(|home| {
