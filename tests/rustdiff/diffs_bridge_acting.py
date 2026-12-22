@@ -880,6 +880,17 @@ class DiagnosticsDiff(ActingBase):
                       tune=logged, world={"environ": {"USERNAME": "Example Person\u0130"}},
                       label="private log text", compare_logs=self.compare_bundle_logs)
 
+    def test_private_log_forms(self):
+        """v0.6.29, rev-agentwin 7 to 14: the other forms of a path, an address, an id and a short name."""
+        logged = log_file("open /home/minsu/private/payroll", r"read %USERPROFILE%\Clients\Acme: missing",
+                          r"open 'C:\Clients' 'North\Payroll.csv'", "mail \"Alice Smith\"@example.org, a&b@example.org",
+                          r'{"detail":"{\"mail\":\"alice\\u0040example.org\"}"}', "account Li failed: a list",
+                          "%s_retry record_%s.json" % (T1, RESET[:12]), "GET https://example.org failed HTTP 503",
+                          r"open 'C:\A': read/write failed")
+        self.run_both("acts", requests=lambda ws: [request("diagnostics", {"path": str(ws / "out/bundle.json")})],
+                      tune=logged, world={"environ": {"USERNAME": "Li"}},
+                      label="private log forms", compare_logs=self.compare_bundle_logs)
+
     def test_bundles(self):
         logged = chained(
             log_file(*ENGINE_LINES, "[2026-09-21 10:00:00] thread %s at C:\\Users\\ExampleUser\\x for ExampleUser "
