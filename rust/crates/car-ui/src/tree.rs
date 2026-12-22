@@ -204,7 +204,7 @@ impl Tree {
         let Some(parent) = self.node(id).and_then(|node| node.parent) else {
             return;
         };
-        self.mark(id);
+        self.mark_all(id);
         if let Some(parent) = self.node_mut(parent) {
             parent.children.retain(|child| *child != id);
         }
@@ -222,7 +222,7 @@ impl Tree {
     /// Shows a thing or not; one that is not shown takes no room.
     pub fn show(&mut self, id: NodeId, shown: bool) {
         if self.node(id).is_some_and(|node| node.hidden == shown) {
-            self.mark(id);
+            self.mark_all(id);
             if let Some(node) = self.node_mut(id) {
                 node.hidden = !shown;
             }
@@ -334,6 +334,15 @@ impl Tree {
             let over = node.widget.as_ref().map_or(0.0, |widget| widget.overhang());
             let rect = self.dips(node.placed.at).grown(over);
             self.dirty.push(rect);
+        }
+    }
+
+    /// A thing and all it holds: a shadow of what is inside can reach past it.
+    fn mark_all(&mut self, id: NodeId) {
+        let mut waiting = vec![id];
+        while let Some(next) = waiting.pop() {
+            self.mark(next);
+            waiting.extend(self.shown_children(next));
         }
     }
 

@@ -310,6 +310,53 @@ fn a_page_moves_what_it_holds_and_nothing_is_measured_again() {
     assert_eq!(tree.pixels(blocks[0]).y, 30 - 99);
 }
 
+/// A block with a shadow round it.
+struct Raised;
+
+impl Widget for Raised {
+    fn widths(&self, with: &Measuring<'_>) -> Widths {
+        Block(40.0, 20.0).widths(with)
+    }
+
+    fn height(&self, _with: &Measuring<'_>, _width: f32) -> f32 {
+        20.0
+    }
+
+    fn overhang(&self) -> f32 {
+        12.0
+    }
+}
+
+#[test]
+fn a_shadow_goes_with_the_box_its_caster_was_in() {
+    for remove in [true, false] {
+        let mut tree = Tree::new(
+            Style::of(Kind::Column {
+                gap: 0.0,
+                place: Place::Start,
+            }),
+            None,
+        );
+        let root = tree.root();
+        tree.add(root, Style::default(), block(100.0, 30.0));
+        let row = Kind::Row {
+            gap: 0.0,
+            place: Place::Start,
+        };
+        let inside = tree.add(root, Style::of(row), None).unwrap();
+        tree.add(inside, Style::default(), Some(Box::new(Raised)));
+        arrange(&mut tree, &nothing(), room(300, 200));
+        tree.take_dirty();
+        if remove {
+            tree.remove(inside);
+        } else {
+            tree.show(inside, false);
+        }
+        let shadow = Rect::new(0.0, 30.0, 40.0, 20.0).grown(12.0);
+        assert!(tree.take_dirty().contains(&shadow), "{remove}");
+    }
+}
+
 #[test]
 fn only_what_changed_is_drawn_again() {
     let (mut tree, ids) = with_blocks(
