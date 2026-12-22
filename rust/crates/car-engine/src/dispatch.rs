@@ -466,13 +466,14 @@ impl Engine {
         let usage = self.usage()?;
         if !matches!(field(&usage, "available")?, Value::Bool(true)) {
             if !resend && !self.parked(&current, vector)? {
+                let later = self.later_reset(&current, &usage)?;
                 self.transition(
                     &current,
                     "waiting_for_usage",
                     Some("usage_recheck_failed"),
                     Some(900.0),
                     None,
-                    Row::new(),
+                    later,
                 )?;
             }
             return Ok(());

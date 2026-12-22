@@ -425,6 +425,94 @@ fn a_later_live_reset_starts_its_own_after_reset_day() {
     assert_eq!(given_up(&w, &thread), "usage_not_restored_after_reset");
 }
 
+/// A reading of a limit: the reset it names as a whole, and those of its exhausted windows.
+fn reading(whole: Option<f64>, windows: &[Option<f64>]) -> Value {
+    let time = |at: Option<f64>| at.map_or(Value::Null, Value::Float);
+    let object = |pairs: Vec<(&str, Value)>| {
+        Value::Object(pairs.into_iter().map(|(k, v)| (Str::from(k), v)).collect())
+    };
+    object(vec![
+        ("available", Value::Bool(false)),
+        ("reset_at", time(whole)),
+        (
+            "windows",
+            Value::Array(
+                windows
+                    .iter()
+                    .map(|at| {
+                        object(vec![
+                            ("used_percent", Value::from(100)),
+                            ("reset_at", time(*at)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+    ])
+}
+
+/// The second look at usage, right before the claim, may be the one that finds the newer reset.
+#[test]
+fn a_later_reset_first_read_right_before_the_claim_is_kept_too() {
+    let mut w = scratch("recheck");
+    let first = BASE + 60.0;
+    let second = first + 2.0 * 86400.0;
+    let thread = limit(&mut w, first);
+    w.clock.turn(199.0);
+    let now = w.clock.now();
+    let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
+    // What `dispatch` does once its own reading is no longer available.
+    w.engine
+        .set_usage_cache(Some((now, reading(Some(second), &[Some(second)]))));
+    let app = w.engine.backend.app_identity().unwrap();
+    let limits = w.engine.limits();
+    let mut vector = car_policy::classify::gates::Vector::default();
+    w.engine
+        .dispatch(&row, &app, &mut vector, &limits, None, None, false, false)
+        .unwrap();
+    let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
+    assert_eq!(w.state(&thread).0, "waiting_for_usage");
+    assert_eq!(row.get("reset_at"), Some(&Value::Float(second)), "{row:?}");
+    assert_eq!(row.get("next_retry_at"), Some(&Value::Float(now + 900.0)));
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 0);
+}
+
+/// Two exhausted windows, one of which names no reset: the whole names none, but nothing comes back before the other.
+#[test]
+fn a_window_that_names_no_reset_does_not_hide_the_one_that_does() {
+    let mut w = scratch("windows");
+    let first = BASE + 60.0;
+    let thread = limit(&mut w, first);
+    w.clock.turn(first + 25.0 * 3600.0 - w.clock.now());
+    let (now, second) = (w.clock.now(), first + 48.0 * 3600.0);
+    w.engine
+        .set_usage_cache(Some((now, reading(None, &[Some(second), None]))));
+    w.tick(0.0);
+    assert_eq!(
+        w.state(&thread).0,
+        "waiting_for_usage",
+        "{:?}",
+        w.state(&thread)
+    );
+    let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
+    assert_eq!(row.get("reset_at"), Some(&Value::Float(second)));
+}
+
+/// Where no window names a later one, the day is over as before.
+#[test]
+fn windows_that_name_nothing_later_do_not_put_the_end_off() {
+    let mut w = scratch("nothing-later");
+    let first = BASE + 60.0;
+    let thread = limit(&mut w, first);
+    w.clock.turn(first + 25.0 * 3600.0 - w.clock.now());
+    w.engine.set_usage_cache(Some((
+        w.clock.now(),
+        reading(None, &[Some(first - 3600.0), None]),
+    )));
+    w.tick(0.0);
+    assert_eq!(given_up(&w, &thread), "usage_not_restored_after_reset");
+}
+
 #[cfg(windows)]
 #[test]
 fn existing_codex_databases_in_long_homes_are_readable() {
