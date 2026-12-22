@@ -18,7 +18,7 @@ use car_store::Store;
 
 use crate::fail::{Failed, Res, guarded};
 use crate::waking::Sleeper;
-use crate::watchloop::{Adapter, TickEngine};
+use crate::watchloop::{Adapter, TickEngine, World};
 
 /// How often a home that could not be watched is tried again, and how often a watched one is asked whether the
 /// ChatGPT app runs on it.
@@ -362,6 +362,29 @@ impl Homes {
         self.states.retain(|(each, _)| each != key);
         app.info("another Codex home is watched beside the default one");
         Ok("watched")
+    }
+
+    /// `_other_homes(store)`: the other Codex homes' tick, after the default home's, `first` before each. What fails here
+    /// is logged and costs the default home nothing.
+    pub fn look(
+        &mut self,
+        world: &mut dyn World,
+        store: &Rc<Store>,
+        first: &mut dyn FnMut(&dyn HomesApp, &mut Homes) -> Res<()>,
+    ) -> Res<()> {
+        let result = guarded(|| {
+            self.sync(world, store)?;
+            self.tick(world, first)?;
+            self.requests_left(store, world.now())
+        });
+        match result {
+            Err(failed) if failed.newer() => Err(failed),
+            Err(failed) => {
+                world.record_failure("other Codex homes", &failed);
+                Ok(())
+            }
+            Ok(()) => Ok(()),
+        }
     }
 
     /// `tick()`: each home's engine; what fails costs that home alone. `first` is done before each: a look may take as

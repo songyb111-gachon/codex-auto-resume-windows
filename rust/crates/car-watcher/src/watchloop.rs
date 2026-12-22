@@ -745,45 +745,20 @@ fn tick_body(
         let Some(waking) = waking.as_deref_mut() else {
             return Ok(());
         };
-        let mut every = EveryHome {
-            default: engine,
-            homes,
-        };
+        let default = engine;
+        let mut every = EveryHome { default, homes };
         let log = |line: &str| world.info(line);
-        waking
-            .before(Some(&mut every), &world.values(), &log)
-            .map(|_| ())
+        let held = waking.before(Some(&mut every), &world.values(), &log);
+        held.map(|_| ())
     };
     slept_first(world, &mut **engine, &mut state.homes)?;
     engine.tick()?;
     #[cfg(feature = "soak-probe")]
     crate::probe::after_tick(&engine.probe_sizes(), store);
     // ok = True is the caller's, once this returns.
-    other_homes(world, state, store, &mut |world, homes| {
+    state.homes.look(world, store, &mut |world, homes| {
         slept_first(world, &mut **engine, homes)
     })
-}
-
-/// `_other_homes(store)`: the other Codex homes' tick, after the default home's, `first` before each.
-fn other_homes(
-    world: &mut dyn World,
-    state: &mut Loop,
-    store: &Rc<Store>,
-    first: &mut dyn FnMut(&dyn HomesApp, &mut Homes) -> Res<()>,
-) -> Res<()> {
-    let result = guarded(|| {
-        state.homes.sync(world, store)?;
-        state.homes.tick(world, first)?;
-        state.homes.requests_left(store, world.now())
-    });
-    match result {
-        Err(failed) if failed.newer() => Err(failed),
-        Err(failed) => {
-            world.record_failure("other Codex homes", &failed);
-            Ok(())
-        }
-        Ok(()) => Ok(()),
-    }
 }
 
 /// O4: the one line a watcher logs at its start while CAR_NO_POWER_ACTION is set (English, as every log line).

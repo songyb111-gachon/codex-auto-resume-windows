@@ -336,30 +336,20 @@ impl Engine {
         let (per_day, cooldown) = self.caps(relaxed);
         if (self.store.recent_claim_count(&thread, now - 86400.0)? as f64) >= per_day {
             // Defer until the oldest claim rolls out of the 24h window. Bounded to N/day per thread.
+            let word = "daily_submission_cap";
             let claimed = self.store.claimed_on_thread(&thread)?;
-            let why = paced(&claimed, now - 86400.0, "daily_submission_cap");
-            vector.set("attempt_budget", gate(WAIT, why));
+            let said = paced(&claimed, now - 86400.0, word);
+            vector.set("attempt_budget", gate(WAIT, said));
             let oldest = least(&recent)?;
             let wait = 60.0_f64.max(oldest + 86400.0 - now + 5.0);
-            return self.wait(
-                &row,
-                "waiting_retry",
-                Some("daily_submission_cap"),
-                wait,
-                &mut vector,
-            );
+            return self.wait(&row, "waiting_retry", Some(word), wait, &mut vector);
         }
         if !recent.is_empty() && now - greatest(&recent)? < cooldown && !forced {
+            let word = "thread_submission_cooldown";
             let claimed = self.store.claimed_on_thread(&thread)?;
-            let why = paced(&claimed, now - 86400.0, "thread_submission_cooldown");
-            vector.set("attempt_budget", gate(WAIT, why));
-            return self.wait(
-                &row,
-                "waiting_retry",
-                Some("thread_submission_cooldown"),
-                cooldown,
-                &mut vector,
-            );
+            let said = paced(&claimed, now - 86400.0, word);
+            vector.set("attempt_budget", gate(WAIT, said));
+            return self.wait(&row, "waiting_retry", Some(word), cooldown, &mut vector);
         }
         if self.plugged("attempt_budget", &row, &mut vector)?
             || self.offline_wait(&row, &mut vector, now)?
