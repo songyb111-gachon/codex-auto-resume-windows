@@ -349,6 +349,9 @@ impl Look {
         if !start && (self.world.app_running)() != Some(true) {
             return Ok(());
         }
+        if handle.turned_off().map_err(|_| ())? {
+            return Ok(());
+        }
         handle.table_writing().map_err(|_| ())?;
         let opened = scoped
             .state

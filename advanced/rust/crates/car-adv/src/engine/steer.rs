@@ -180,7 +180,8 @@ impl Look {
         view: &dyn View,
         row: &Row,
     ) -> Result<Option<SteerReason>, ()> {
-        if !scoped.handle().is_on() {
+        let handle = scoped.handle();
+        if !handle.is_on() || handle.turned_off().map_err(|_| ())? {
             return Ok(Some(SteerReason::TurnedOff));
         }
         let now = scoped.now();
@@ -189,8 +190,12 @@ impl Look {
             return Ok(Some(SteerReason::Expired));
         }
         let thread = sql::get(row, "thread_id").clone();
-        if enabled(view, &thread) == Some(false) {
-            return Ok(Some(SteerReason::ConversationOff));
+        match enabled(view, &thread) {
+            Some(true) => {}
+            Some(false) => return Ok(Some(SteerReason::ConversationOff)),
+            // Not known whether the conversation is still on: nothing is written into it. The next tick asks again, and
+            // the line expires as any other that waits.
+            None => return Err(()),
         }
         (self.world.home)()?;
         if (self.world.status)(&thread).as_deref() != Some(RUNNING) {
