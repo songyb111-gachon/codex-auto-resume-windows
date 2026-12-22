@@ -19,7 +19,10 @@ use crate::vocabulary::OptionKey;
 
 mod held;
 mod printed;
+mod stands;
+mod view;
 pub use printed::*;
+pub use view::view;
 
 pub const CAPABILITY: &str = "window_anchor";
 pub const FIVE_HOUR: i64 = 300;
@@ -1732,29 +1735,6 @@ impl WindowAnchor {
             .map(|seen| (RESET, seen)))
     }
 
-    /// Whether a person still has what brought an occasion: its time still picked, or Start right after a reset still
-    /// on. Asked before the second reading and again right before a request, twenty seconds and a usage read after the
-    /// occasion was found (bug hunt ADVE-3).
-    fn stands(&self, why: &str, occurred: i64) -> Answer<bool> {
-        if self.bound()?.read(|scoped| scoped.handle().turned_off())? {
-            return Ok(false);
-        }
-        let options = self.options()?;
-        Ok(match why {
-            RESET => after_reset_on(&options),
-            SLOT => {
-                let mut still = false;
-                for minute in picked(&options) {
-                    still |= occurrence(occurred as f64, 0, minute, self.inner.local.as_ref())
-                        .map_err(Raised::new)?
-                        == occurred;
-                }
-                still
-            }
-            _ => true,
-        })
-    }
-
     /// `_open(now)`: the occasion due now, unless a passing failure's retry is not due yet.
     fn open(&self, now: f64) -> Answer<Option<(&'static str, i64)>> {
         let occasion = self.occasion(now)?;
@@ -2333,45 +2313,6 @@ impl Code for WindowAnchor {
     fn tick(&mut self, _view: &dyn View) -> Spoke {
         self.ticked()
     }
-}
-
-/// `view(runtime)`: `{"window_anchor": {"started_at", "fixed_at", "retry_until", "stopped_at"}}` while it stands on.
-pub fn view(armed: bool, stamped: &dyn Fn(OptionKey) -> Option<Value>, now: f64) -> Value {
-    let mut found = car_machine::json::Map::new();
-    if !armed {
-        return Value::Object(found);
-    }
-    // `except Exception: return {}` - a panic too (D15).
-    let Ok((Some(started), Some(fixed), Some(retry), Some(stopped))) =
-        car_machine::caught::catch(|| {
-            (
-                stamped(OptionKey::AnchorStartedAt),
-                stamped(OptionKey::AnchorFixedAt),
-                stamped(OptionKey::AnchorRetryUntil),
-                stamped(OptionKey::AnchorStoppedAt),
-            )
-        })
-    else {
-        return Value::Object(found);
-    };
-    let ahead = |value: &Value| match int_value(value) {
-        Some(at) if (at as f64) > now => value.clone(),
-        _ => Value::Null,
-    };
-    let whole = |value: &Value| {
-        if int_value(value).is_some() {
-            value.clone()
-        } else {
-            Value::Null
-        }
-    };
-    let mut inner = car_machine::json::Map::new();
-    inner.insert("started_at".into(), whole(&started));
-    inner.insert("fixed_at".into(), ahead(&fixed));
-    inner.insert("retry_until".into(), ahead(&retry));
-    inner.insert("stopped_at".into(), whole(&stopped));
-    found.insert(CAPABILITY.into(), Value::Object(inner));
-    Value::Object(found)
 }
 
 /// The product's begin: a daemon thread.
