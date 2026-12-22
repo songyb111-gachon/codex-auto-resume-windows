@@ -100,7 +100,6 @@ fn while_quiet_hours_wait_no_other_gate_is_evaluated_as_a8_says() {
 }
 
 #[test]
-#[ignore = "bug hunt: PROM-8"]
 fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
     use car_adv::capabilities::Said;
     use car_adv::engine::supervise::{Bound, Direct};
@@ -172,6 +171,12 @@ fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
     let before = matches!(check.ticked(&Idle), Ok(Said::Defer));
     now.store(last - 60, Ordering::SeqCst);
     let due = matches!(check.ticked(&Idle), Ok(Said::Errand(_)));
+    // The neighbours: a week after it is due as ever, a clock set back by months stops nothing, by six days it holds.
+    let at = |seconds: i64| {
+        now.store(last + seconds, Ordering::SeqCst);
+        matches!(check.ticked(&Idle), Ok(Said::Errand(_)))
+    };
+    let days = [7, 6, -6, -7, -90].map(|days| at(days * 86_400));
     drop(check);
     std::fs::remove_dir_all(home).unwrap();
     assert!(before);
@@ -179,6 +184,7 @@ fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
         !due,
         "an update check was scheduled again after a two-minute correction"
     );
+    assert_eq!(days, [true, false, false, true, true]);
 }
 
 #[test]

@@ -626,8 +626,8 @@ impl IdleUpdateCheck {
         let last = bound.read(|scoped| scoped.stamped(&word(OptionKey::LastCheck.as_str())))?;
         if let Value::Int(last) = last
             && let Some(last) = last.as_i64()
-            && 0.0 <= now - last as f64
-            && now - (last as f64) < WEEK as f64
+            // One ahead of the clock (it was set back) by less than a week holds its week, by more nothing (PROM-8).
+            && (now - last as f64).abs() < WEEK as f64
         {
             return Ok(false);
         }
