@@ -7,7 +7,8 @@
 //! The day's events are tests/rustdiff/soak.py's DAY, one each hour, each judged as the soak judges it: a failure that
 //! is due has one continuation and ends recovered, and a conversation nothing is due on has none. At the end of days
 //! 1, 2, 4 and 8 everything the process holds, has committed and has written to its home is read; what still grows
-//! from day 4 to day 8 is a growth, unless it is the named memory of a limit.
+//! from day 4 to day 8 is a growth, unless it is the named memory of a limit. Committed pages are sampled
+//! at rest every six hours. The busy reading before each rest shows how many pages the heap gave back.
 #![allow(dead_code)]
 
 use std::cell::{Cell, RefCell};
@@ -82,6 +83,8 @@ const QUIET: u64 = 300;
 const SAMPLED: usize = 64;
 /// The days read, the last two of which are judged.
 const READ: [usize; 4] = [1, 2, 4, 8];
+const SAMPLES: usize = 4;
+const REST: Duration = Duration::from_millis(500);
 
 // ------------------------------------------------------------------ the engine, as the loop drives it
 
@@ -355,6 +358,7 @@ struct Turned {
     later: Vec<(f64, Later)>,
     answers: Answers,
     readings: Vec<Day>,
+    pages: Vec<i64>,
     ticks: u64,
     /// The watcher's failures it recorded itself (`record_failure`), by label and class.
     recorded: RefCell<BTreeMap<String, usize>>,
@@ -523,17 +527,33 @@ impl Turned {
                 continue;
             }
             self.judge();
+            if self.hour > 0 && self.hour.is_multiple_of(DAY.len() / SAMPLES) {
+                let busy = committed_now();
+                let day = self.hour / DAY.len();
+                let resting = if self.hour.is_multiple_of(DAY.len())
+                    && (READ.contains(&day) || day == self.days)
+                {
+                    let read = self.read(day);
+                    println!("    {}", told(&read, self.began.elapsed()));
+                    let pages = read.committed;
+                    self.readings.push(read);
+                    pages
+                } else {
+                    std::thread::sleep(REST);
+                    committed()
+                };
+                self.pages.push(resting);
+                println!(
+                    "    hour {}: committed {busy} before rest, {resting} after",
+                    self.hour
+                );
+            }
             if std::env::var_os("CAR_REPEAT_SAY").is_some() {
                 let took = self.began.elapsed().as_secs_f64();
                 println!("    hour {}: {} ticks, {took:.1} s", self.hour, self.ticks);
             }
             if self.hour.is_multiple_of(24) {
                 let day = self.hour / 24;
-                if READ.contains(&day) || day == self.days {
-                    let read = self.read(day);
-                    println!("    {}", told(&read, self.began.elapsed()));
-                    self.readings.push(read);
-                }
                 if self.name_from.is_some_and(|from| from + 24 == self.hour) {
                     self.named = meter::sampled();
                 }
@@ -608,7 +628,7 @@ impl Turned {
 
     fn read(&mut self, day: usize) -> Day {
         // The notices' thread has gone, what it said is taken, and two readings are alike.
-        std::thread::sleep(Duration::from_millis(500));
+        std::thread::sleep(REST);
         self.drained();
         let store = self.store.upgrade();
         let cache = || {
@@ -641,6 +661,10 @@ impl Turned {
     }
 }
 
+fn committed_now() -> i64 {
+    car_platform::ownnumbers::heap().expect("heap summary").1 as i64
+}
+
 /// Every heap's committed bytes, the least of five readings a fifth of a second apart: a heap gives pages back a
 /// little after their blocks are freed, so one reading may still hold what the next has given back.
 fn committed() -> i64 {
@@ -649,10 +673,7 @@ fn committed() -> i64 {
             if at > 0 {
                 std::thread::sleep(Duration::from_millis(200));
             }
-            car_platform::memprobe::heaps()
-                .iter()
-                .map(|heap| heap.1 as i64)
-                .sum::<i64>()
+            committed_now()
         })
         .min()
         .unwrap_or(0)
@@ -710,10 +731,9 @@ const CAPS: [(&str, u64); 4] = [
     ),
 ];
 
-/// What is wrong between two days' readings: what still grows a day after every limited thing is taken out. `day_before`,
-/// the reading before `first`, tells committed memory that grows from a reading that happened to be high: what the
-/// heaps commit grows only where it rose by more than its most a day in both stretches (day 2 to 4 and 4 to 8).
-pub fn judge(day_before: Option<&Day>, first: &Day, last: &Day, bound: &Most) -> Vec<String> {
+/// What is wrong between two days' readings, after taking out the limited memories.
+/// Committed pages have their own series of readings at rest.
+pub fn judge(first: &Day, last: &Day, bound: &Most) -> Vec<String> {
     let days = (last.day - first.day) as i64;
     let mut wrong = Vec::new();
     let mut entries = 0;
@@ -761,29 +781,6 @@ pub fn judge(day_before: Option<&Day>, first: &Day, last: &Day, bound: &Most) ->
         );
     }
     a_day("native", first.native, last.native, bound.native);
-    let earlier = day_before
-        .map(|day| (first.committed - day.committed) / ((first.day - day.day) as i64).max(1));
-    match earlier {
-        Some(rose)
-            if rose <= bound.committed
-                && (last.committed - first.committed) / days > bound.committed =>
-        {
-            println!(
-                "    committed: {} -> {}, then {} -> {}: it rose {rose} a day before, at most {}: once, no growth",
-                day_before.map_or(0, |day| day.committed),
-                first.committed,
-                first.committed,
-                last.committed,
-                bound.committed
-            );
-        }
-        _ => a_day(
-            "committed",
-            first.committed,
-            last.committed,
-            bound.committed,
-        ),
-    }
     a_day("handles", first.handles, last.handles, 0);
     a_day("threads", first.threads, last.threads, 0);
     let recoveries = (last.kept - first.kept) / days;
@@ -1135,6 +1132,7 @@ pub struct Lived {
     pub code: i32,
     pub answers: Answers,
     pub readings: Vec<Day>,
+    pub pages: Vec<i64>,
     pub recorded: BTreeMap<String, usize>,
     /// What the last day's sampled blocks still held come from: blocks, bytes, frames.
     pub named: Vec<(usize, usize, String)>,
@@ -1142,7 +1140,8 @@ pub struct Lived {
 }
 
 /// What every fault planted in two days must be answered with: the start of one line each.
-const ANSWERED: [&str; 7] = [
+const ANSWERED: [&str; 8] = [
+    "committed grew by",
     "blocks grew by",
     "bytes held grew by",
     "handles grew by",
@@ -1151,8 +1150,201 @@ const ANSWERED: [&str; 7] = [
     "day 1 hour 3: usage_limit: 2 continuations",
     "day 1 hour 6: usage_limit: 3 continuations",
 ];
-// Committed memory's planted fault is the default heap put back (CAR_REPEAT_DAYS_HEAP=default, part C), not one of
-// two days: a block a tick held is a page now and then, and two readings of it differ by more (run 2026-12-21).
+
+/// At the end of a busy hour the segment heap still has pages it will soon give back.
+/// In one clean advanced run 23 of 24 such readings rose by more than 100,000 from day
+/// three to four. Take the four rests at the same times every day, after the event.
+///
+/// Compare daily minima after warm-up: pages returned even once that day
+/// were not tied up all day. A bad minimum can affect only
+/// four of the ten day-to-day slopes in days 4..8. Adding k bytes a day adds
+/// k to every slope. Two-day probes have only one pair of days, so compare
+/// the four matching times instead.
+///
+/// Also charge a table that arrived once and stayed against the same budget
+/// over the whole interval. At each day boundary discard the highest reading
+/// before it and the lowest after it. Only a gap between the two remaining
+/// ranges counts. A single spike or dip cannot open such a gap on a flat heap.
+fn daily_growth(pages: &[i64]) -> i64 {
+    assert!(pages.len() >= 2 * SAMPLES && pages.len().is_multiple_of(SAMPLES));
+    let first = (pages.len() / SAMPLES / 2).saturating_sub(1);
+    let rested = &pages[first * SAMPLES..];
+    let lows: Vec<_> = rested
+        .chunks_exact(SAMPLES)
+        .map(|day| *day.iter().min().unwrap())
+        .collect();
+    let span = lows.len() - 1;
+    let mut slopes = Vec::new();
+    if span == 1 {
+        slopes.extend((0..SAMPLES).map(|slot| rested[slot + SAMPLES] - rested[slot]));
+    } else {
+        for end in 1..=span {
+            for start in 0..end {
+                slopes.push((lows[end] - lows[start]).div_euclid((end - start) as i64));
+            }
+        }
+    }
+    slopes.sort_unstable();
+    let mut grew = slopes[(slopes.len() - 1) / 2];
+    for day in 1..=span {
+        let (before, after) = rested.split_at(day * SAMPLES);
+        let mut before = before.to_vec();
+        let mut after = after.to_vec();
+        before.sort_unstable();
+        after.sort_unstable();
+        let step = after[1] - before[before.len() - 2];
+        grew = grew.max(step.div_euclid(span as i64));
+    }
+    grew
+}
+
+fn committed_growth(pages: &[i64], most: i64) -> Option<String> {
+    let grew = daily_growth(pages);
+    let count = pages.len();
+    println!(
+        "    committed: {grew} a day by trend or lasting step ({count} rested readings, at most {most})"
+    );
+    (grew > most).then(|| {
+        format!("committed grew by {grew} a day over {count} rested readings (at most {most})")
+    })
+}
+
+#[test]
+fn steady_growth_and_a_late_table_survive_one_bad_reading() {
+    for days in [2, 8] {
+        for rate in [0, 100_000, 100_001, 206_848, 226_304] {
+            let mut samples: Vec<_> = (0..days * SAMPLES)
+                .map(|i| 2_000_000 + (i % SAMPLES) as i64 * 4096 + rate * (i / SAMPLES) as i64)
+                .collect();
+            for step in [0, 1 << 20] {
+                for value in &mut samples[(days - 1) * SAMPLES..] {
+                    *value += step;
+                }
+                for at in 0..samples.len() {
+                    let actual = samples[at];
+                    for bad in [0, 64 << 20] {
+                        samples[at] = bad;
+                        if step == 0 {
+                            assert_eq!(daily_growth(&samples), rate);
+                        } else {
+                            assert!(daily_growth(&samples) > 100_000);
+                        }
+                    }
+                    samples[at] = actual;
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_high_day_that_returns_to_baseline_is_not_a_lasting_step() {
+    for pulse in 3..7 {
+        let mut pages = [2_000_000; SAMPLES * 8];
+        pages[pulse * SAMPLES..(pulse + 1) * SAMPLES].fill(4_000_000);
+        assert_eq!(daily_growth(&pages), 0);
+        for (index, value) in pages.iter_mut().enumerate() {
+            *value += (index / SAMPLES) as i64 * 100_001;
+        }
+        assert_eq!(daily_growth(&pages), 100_001);
+    }
+}
+
+/// Four rested samples per day, in KiB. These are heap controls only: shortened
+/// ticks (60 s busy, 1,800 s quiet) kept 128 recoveries but missed event deadlines.
+/// The labels describe the extra busy measurements. Every trace includes
+/// the same four rests regardless of how often the busy heap was read.
+/// The full runs recorded only four midnights. Replay them at those exact times
+/// in the controls, without interpolating the other 28 readings.
+/// The six segment traces scored 28,672..66,560 bytes/day (88,064 at worst
+/// with one reading replaced). The two defaults scored 240,640 and 377,856.
+#[test]
+fn recorded_committed_pages() {
+    let endpoints = [
+        // 50837432401 and 50877290238, standard then advanced
+        [2_109_440, 2_101_248, 2_265_088, 2_359_296],
+        [3_997_696, 3_739_648, 5_210_112, 4_177_920],
+        [2_183_168, 2_150_400, 2_265_088, 3_489_792],
+        [4_968_448, 3_821_568, 4_108_288, 6_086_656],
+        // Local standard runs, two on each heap.
+        [2_240_512, 2_338_816, 2_740_224, 2_564_096],
+        [2_224_128, 2_375_680, 2_535_424, 2_662_400],
+        [4_644_864, 5_349_376, 6_045_696, 6_647_808],
+        [5_042_176, 5_570_560, 6_397_952, 6_942_720],
+    ];
+    for trace in include_str!("committed.txt").lines() {
+        let mut fields = trace.split_whitespace();
+        let name = fields.next().unwrap();
+        let mut pages: Vec<_> = fields.map(|v| v.parse::<i64>().unwrap() * 1024).collect();
+        assert_eq!(pages.len(), 8 * SAMPLES);
+        let default = name.contains("default");
+        let failed = |samples: &[i64]| daily_growth(samples) > 100_000;
+        assert_eq!(failed(&pages), default, "{name}: {}", daily_growth(&pages));
+        let check_outliers = |series: &mut [i64], expected| {
+            for at in 0..series.len() {
+                let saved = series[at];
+                for bad in [0, 64 << 20] {
+                    series[at] = bad;
+                    assert_eq!(failed(series), expected, "{name}: reading {at}");
+                }
+                series[at] = saved;
+            }
+        };
+        check_outliers(&mut pages, default);
+        let runs = if default {
+            &endpoints[6..]
+        } else {
+            &endpoints[..6]
+        };
+        for series in runs {
+            let mut replay = pages.clone();
+            for (day, value) in [1, 2, 4, 8].into_iter().zip(series) {
+                replay[day * SAMPLES - 1] = *value;
+            }
+            assert_eq!(failed(&replay), default, "{name}: {series:?}");
+        }
+        if !default {
+            // Smallest rate found on all six traces, then with any single
+            // replacement below, then the two historical default-heap rates.
+            for rate in [71_329, 132_769, 206_848, 226_304] {
+                let mut rising: Vec<_> = pages
+                    .iter()
+                    .enumerate()
+                    .map(|(i, value)| value + (i / SAMPLES) as i64 * rate)
+                    .collect();
+                assert_eq!(daily_growth(&rising), daily_growth(&pages) + rate);
+                assert!(failed(&rising), "{name}: {rate}");
+                if rate >= 132_769 {
+                    check_outliers(&mut rising, true);
+                }
+            }
+        }
+    }
+}
+
+/// Two days' worth of samples after the watcher stops. Keep exactly the same blocks and bytes at
+/// each reading, but spread the blocks over an increasing number of pages. All intervening blocks are
+/// freed before HeapSummary runs. This exercises actual fragmentation independently of the tick leak.
+fn fragmented() -> Vec<i64> {
+    const PINS: usize = 128;
+    let mut held = Vec::with_capacity(PINS);
+    let mut samples = Vec::with_capacity(2 * SAMPLES);
+    for step in 0..2 * SAMPLES {
+        let spacing = 1 + 6 * step;
+        let mut blocks: Vec<_> = (0..spacing * PINS)
+            .map(|_| Box::new([0_u8; 1024]))
+            .collect();
+        blocks.sort_unstable_by_key(|block| block.as_ptr());
+        held.clear();
+        held.extend(blocks.into_iter().step_by(spacing));
+        assert_eq!(held.len(), PINS);
+        std::thread::sleep(REST);
+        samples.push(committed());
+        std::hint::black_box(&held);
+    }
+    println!("    committed with {PINS} KiB spread over more pages: {samples:?}");
+    samples
+}
 
 /// The whole check for one edition, from a program of one test. It runs itself again on the host's own heap: eight days
 /// that are judged, and two with the faults planted, each of which must be named.
@@ -1228,7 +1420,6 @@ pub fn check(edition: &str, plug: &Plug, bound: &Most) {
     }
     let at = lived.readings.len();
     wrong.extend(judge(
-        at.checked_sub(3).map(|one| &lived.readings[one]),
         &lived.readings[at - 2],
         &lived.readings[at - 1],
         bound,
@@ -1238,7 +1429,13 @@ pub fn check(edition: &str, plug: &Plug, bound: &Most) {
         lived.took.as_secs_f64(),
         lived.took.as_secs_f64() / days as f64
     );
-    if !faults {
+    assert_eq!(lived.pages.len(), days * SAMPLES);
+    if faults {
+        // The two-day tick leak also moves committed pages, unpredictably. Require the separate
+        // constant-payload plant itself to trip the same rule as the live days.
+        wrong.extend(committed_growth(&fragmented(), bound.committed));
+    } else {
+        wrong.extend(committed_growth(&lived.pages, bound.committed));
         wrong.extend(filled_caches());
     }
     for each in &wrong {
@@ -1403,6 +1600,7 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
         later: Vec::new(),
         answers: Answers::default(),
         readings: Vec::new(),
+        pages: Vec::with_capacity(days * SAMPLES),
         ticks: 0,
         recorded: RefCell::default(),
         began: Instant::now(),
@@ -1418,6 +1616,7 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
         named: std::mem::take(&mut world.named),
         answers: std::mem::take(&mut world.answers),
         readings: std::mem::take(&mut world.readings),
+        pages: std::mem::take(&mut world.pages),
         recorded: world.recorded.take(),
         took: world.began.elapsed(),
     };
