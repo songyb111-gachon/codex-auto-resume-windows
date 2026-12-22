@@ -225,7 +225,7 @@ pub fn encode_text(text: &str) -> (&'static str, Vec<u8>) {
 fn fold(name: &str, value: &str) -> &'static str {
     let folds = !value.contains(' ')
         && name.len() + 2 + value.len() > MAX_LINE
-        && 1 + value.len() <= MAX_LINE;
+        && value.len() < MAX_LINE;
     if folds { "\r\n " } else { " " }
 }
 
