@@ -195,7 +195,10 @@ class SourceTests(unittest.TestCase):
         # names the dashboard reply's watcher.memory_now in KNOWN_DRIFT: carried by the Rust core alone, no golden changed.
         # From 0bf1d54ed (issue #80): strings.json carries installer.done.blocked, the Finish page's sentence where a security
         # program may have taken one of our programs - an added word, every other bridge golden still 0622dbeb3's.
-        for base, paths in (("5484fb714", ["tests/test_consumer_fields.py"]), ("0bf1d54ed", ["tests/golden/bridge"])):
+        # From 6fdd5812e (v0.6.29, decision words0629, seat l10n): twenty-four sentences of strings.json are the catalog's
+        # reviewed ones, no key added, taken away or moved - words the window looks up by key; every other bridge golden is
+        # still 0622dbeb3's.
+        for base, paths in (("5484fb714", ["tests/test_consumer_fields.py"]), ("6fdd5812e", ["tests/golden/bridge"])):
             done = subprocess.run(["git", "diff", "--quiet", base, "--", *paths], cwd=ROOT, capture_output=True,
                                   timeout=60, creationflags=NO_WINDOW)
             if done.returncode not in (0, 1):
