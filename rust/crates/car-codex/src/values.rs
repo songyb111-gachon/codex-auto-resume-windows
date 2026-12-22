@@ -35,7 +35,8 @@ pub const ADOPTED_ORIGINATORS: [&str; 1] = ["codex-tui"];
 /// Issue #66: a conversation a person forked from a `codex exec` run into the Desktop app.
 pub const EXEC_FORK_ORIGINATORS: [&str; 1] = ["codex_exec"];
 /// The originators confirmed not to be the app's desktop conversations (the closed deny-list of P19).
-pub const NOT_DESKTOP_ORIGINATORS: [&str; 1] = ["codex_vscode"];
+pub const NOT_DESKTOP_ORIGINATORS: [&str; 2] = ["codex_vscode", AGENT_HOST];
+pub const AGENT_HOST: &str = "vscode_agent_host";
 
 /// Codex's own four statuses (`"other"` is ours).
 pub const KNOWN_STATUSES: [&str; 4] = ["completed", "failed", "inProgress", "interrupted"];

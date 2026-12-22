@@ -36,7 +36,9 @@ use crate::payload::{choose_reset, unknown_reset};
 use crate::values::{MAX_ITEM_BYTES, MAX_META_BYTES, MAX_SCAN_BYTES, json_text};
 
 mod lines;
+mod profile;
 mod scan;
+pub use profile::requires_vscode;
 pub use scan::*;
 
 /// What `superseded_in` finds (v0.6.16, issue #39): a person's message after the failed turn's own end; that end and

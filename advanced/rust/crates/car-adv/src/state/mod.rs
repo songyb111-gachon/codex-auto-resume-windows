@@ -19,6 +19,7 @@
 //! itself, so a wrong type is refused exactly as there; [`calls`] is the reference's call surface by method name, which
 //! the differential harness and a Python shim use. What it reads of modules other seats port is in [`seam`].
 
+pub(crate) mod agent_host;
 pub mod analytics;
 pub mod arming;
 pub mod ask;

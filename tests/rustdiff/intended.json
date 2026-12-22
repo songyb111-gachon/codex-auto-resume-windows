@@ -892899,5 +892899,57 @@
    }
   },
   "summary": "D5, maintainer decision 2026-12-22. Remove the whole path including spaces and the whole mailbox including apostrophes. Keep the error after a colon. The dotted I already matches in the reference."
+ },
+ {
+  "id": "agent-window-83",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "VS Code's Agents window (issue #83, the maintainer, 2026-12-22)"
+  },
+  "family": "diffs_codex_pure",
+  "test": "PureDiff.test_agents_window",
+  "cases": {
+   "Agents window: [\"eligibility.kind_of\", \"vscode\", {\"originator\": \"vscode_agent_host\", \"source\": \"vscode\"}, [], [\"every_desktop\"]]": {
+    "reference": {
+     "ok": "desktop"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "Agents window: [\"eligibility.originator_taken\", \"vscode\", {\"originator\": \"vscode_agent_host\", \"source\": \"vscode\"}, [], [\"every_desktop\"]]": {
+    "reference": {
+     "ok": true
+    },
+    "rust": {
+     "ok": false
+    }
+   },
+   "Agents window: [\"eligibility.kind_of\", \"vscode\", {\"originator\": \"vscode_agent_host\", \"source\": \"vscode\"}, [\"cli\", \"ide\"], []]": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": "agent_host"
+    }
+   },
+   "Agents window: [\"eligibility.originator_taken\", \"vscode\", {\"originator\": \"vscode_agent_host\", \"source\": \"vscode\"}, [\"cli\", \"ide\"], []]": {
+    "reference": {
+     "ok": false
+    },
+    "rust": {
+     "ok": true
+    }
+   },
+   "Agents window: [\"eligibility.kind_of\", \"vscode\", {\"originator\": \"vscode_agent_host\", \"source\": \"vscode\"}, [\"cli\", \"ide\"], [\"every_desktop\"]]": {
+    "reference": {
+     "ok": "desktop"
+    },
+    "rust": {
+     "ok": "agent_host"
+    }
+   }
+  },
+  "summary": "On 2026-12-22 the maintainer chose to include the VS Code Agent Host only with other sessions, separately from the extension and never as a Desktop conversation (#83, unmeasured)."
  }
 ]

@@ -1,6 +1,5 @@
 //! `runtime.py` (seat S7.2a): the registry's capabilities, asked at the plug's points, each in the state a person put
 //! it in.
-//!
 //! At every point the plug is asked at, each capability whose code answers there is taken in the registry's order, and
 //! what it may do depends only on where it stands (`crate::arming`): off, it is not asked; watched, its answer is
 //! journalled as what it would have done and never taken; on, its answer is taken - a restriction (HOLD) at once, any
@@ -27,6 +26,7 @@
 //! [`Shared`]: its fields are cells, and every entry takes its [`Gil`], a lock its own thread may take again. A code is
 //! called with no cell borrowed but its own, so a call back in finds the runtime as Python would.
 
+pub(crate) mod agent_host;
 pub mod ask;
 pub mod claim;
 pub mod faults;

@@ -427,6 +427,9 @@ fn plug(
             let world = world.clone();
             Arc::new(
                 move |definition: &CapabilityDef, paths: &car_config::Paths| {
+                    if definition.id == "other_sessions" {
+                        return car_adv::engine::sessions::make(paths);
+                    }
                     (definition.id == goal::CAPABILITY)
                         .then(|| goal::make_with(paths, world.clone()))
                         .flatten()
@@ -1793,4 +1796,61 @@ fn goalback_a_goal_turn_after_the_ordinary_send_takes_the_ordinary_item_back() {
     );
     assert_eq!(case.ordinary(), 1);
     assert_eq!(case.core.released.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_host_miss_survives_restart_but_only_blocks_that_sdk_until_reset() {
+    use car_policy::plug::{Alternative, UnloadedAnswer};
+    let mut case = Case::with("agent-host", "off", &["other_sessions"]);
+    let ask = |core: &Core, id: &str, sdk: Option<&str>| {
+        let mut row = row_of(&[
+            ("interruption_id", Value::from(id)),
+            ("holder", Value::from("session")),
+            ("thread_id", Value::from("stand-in")),
+        ]);
+        if let Some(sdk) = sdk {
+            row.insert("agent_host_version".into(), Value::from(sdk));
+        }
+        matches!(
+            core.plug.unloaded(&Value::Object(row)),
+            UnloadedAnswer::Queued(Alternative::ToSession)
+        )
+    };
+    let miss = |core: &Core, id: &str| {
+        let row = row_of(&[
+            ("interruption_id", Value::from(id)),
+            ("withdraw_reason", Value::from("not_delivered_on_open")),
+            (
+                "gate_eval",
+                Value::from(r#"{"thread_available":["PASS","session"]}"#),
+            ),
+        ]);
+        core.plug
+            .moved(&Value::Object(row), "withdrawn_unconfirmed");
+    };
+    assert!(ask(&case.core, "first", Some("1.2.3")));
+    case.restart();
+    miss(&case.core, "first");
+    case.restart();
+    assert!(!ask(&case.core, "second", Some("1.2.3")));
+    assert!(ask(&case.core, "terminal", None));
+    assert!(ask(&case.core, "extension", None));
+    assert!(ask(&case.core, "updated", Some("1.2.4")));
+    miss(&case.core, "updated");
+    assert!(!ask(&case.core, "waiting", Some("1.2.4")));
+    let made = plug(
+        &case.base,
+        &case.codex,
+        &case.seams,
+        &case.file,
+        &case.clock,
+    );
+    made.runtime().enter(|runtime| {
+        runtime
+            .arming()
+            .disarm(&Value::from("other_sessions"), &Value::from("dashboard"));
+    });
+    arm(&made, "other_sessions", "armed");
+    case.restart();
+    assert!(ask(&case.core, "reset", Some("1.2.4")));
 }

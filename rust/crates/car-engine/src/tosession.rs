@@ -36,13 +36,18 @@ impl Engine {
         {
             return None;
         }
-        let told = with(
+        let mut told = with(
             row,
             vec![
                 ("holder", Value::from("session")),
                 ("app", Value::Bool(true)),
             ],
         );
+        if let Value::Array(identity) = &held
+            && let Some(version @ Value::Str(_)) = identity.get(2)
+        {
+            told.insert("agent_host_version".into(), version.clone());
+        }
         let answer = self.plug.unloaded(&Value::Object(told));
         if !matches!(answer, UnloadedAnswer::Queued(Alternative::ToSession)) {
             return None;

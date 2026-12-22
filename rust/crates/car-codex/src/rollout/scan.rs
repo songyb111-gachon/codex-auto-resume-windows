@@ -3,7 +3,7 @@
 use super::*;
 
 /// `Path.open("rb").readline(limit)`: up to `limit` bytes, through the first newline.
-fn readline<R: BufRead>(stream: &mut R, limit: usize) -> std::io::Result<Vec<u8>> {
+pub(super) fn readline<R: BufRead>(stream: &mut R, limit: usize) -> std::io::Result<Vec<u8>> {
     let mut line = Vec::new();
     while line.len() < limit {
         let buffer = stream.fill_buf()?;
@@ -378,7 +378,7 @@ pub fn superseded_in(path: &str, turn_id: &str, limit: Option<u64>) -> &'static 
     }
 }
 
-fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+pub(super) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     haystack
         .windows(needle.len())
         .any(|window| window == needle)
