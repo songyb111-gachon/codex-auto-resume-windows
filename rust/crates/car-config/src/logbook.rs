@@ -511,8 +511,8 @@ mod tests {
         let line = render(
             &thread,
             &Value::from("queued"),
-            &Value::Null,
-            &Value::Null,
+            &car_machine::json::NULL,
+            &car_machine::json::NULL,
             &Tokyo,
         )
         .unwrap();
@@ -524,7 +524,7 @@ mod tests {
             &thread,
             &Value::from("x"),
             &Value::from("newer_turn"),
-            &Value::Null,
+            &car_machine::json::NULL,
         )
         .unwrap();
         assert!(said.contains("failed turn ? not taken up (newer_turn): a newer turn"));
