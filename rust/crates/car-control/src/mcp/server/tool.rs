@@ -2,7 +2,29 @@
 
 use super::*;
 
+/// Said after the count when the list is as long as it may be (v0.6.29).
+const OLDER_LEFT_OUT: &str = " That is as many as one list holds: finished recoveries older than these are not in it.";
+/// Said after "on again" while no watcher runs (v0.6.29): on, and still nothing would be recovered.
+const WATCHER_STOPPED: &str =
+    " The watcher is not running, so nothing is recovered until it is started.";
+
+/// A whole number a client wrote as `30.0`, which JSON Schema's `integer` takes too (v0.6.29); anything else as given.
+fn whole(value: Value) -> Value {
+    match value {
+        Value::Float(x) if x.fract() == 0.0 && x.abs() < 1e15 => Value::from(x as i64),
+        other => other,
+    }
+}
+
 impl<'a> Server<'a> {
+    fn while_stopped(&self, said: &str) -> String {
+        if self.control.watcher_running() == Some(false) {
+            format!("{said}{WATCHER_STOPPED}")
+        } else {
+            said.to_owned()
+        }
+    }
+
     pub(super) fn tool(&self, name: &str, arguments: &Map) -> Out<Value> {
         let control = self.control;
         let id = || arg(arguments, "interruption_id");
@@ -62,12 +84,19 @@ impl<'a> Server<'a> {
                 let include = arguments
                     .get("include_finished")
                     .is_some_and(car_machine::pyval::truthy);
-                let rows = control.list_pending(include, None)?;
-                let summary = format!(
+                let (rows, left) = if include {
+                    self.with_finished()?
+                } else {
+                    (control.list_pending(false, None)?, false)
+                };
+                let mut summary = format!(
                     "{} recover{} listed.",
                     rows.len(),
                     if rows.len() == 1 { "y" } else { "ies" }
                 );
+                if left {
+                    summary.push_str(OLDER_LEFT_OUT);
+                }
                 Ok(reply(
                     summary,
                     &object([("pending", Value::Array(rows))]),
@@ -188,7 +217,7 @@ impl<'a> Server<'a> {
             "resume_auto_recovery" => {
                 let done = control.set_enabled(true)?;
                 Ok(reply(
-                    "Automatic recovery is on again. Every check still applies.",
+                    self.while_stopped("Automatic recovery is on again. Every check still applies."),
                     &done,
                     None,
                 ))
@@ -217,7 +246,7 @@ impl<'a> Server<'a> {
                     &thread(),
                     &Value::Null,
                     &arg(arguments, "preset"),
-                    &arg(arguments, "minutes"),
+                    &whole(arg(arguments, "minutes")),
                     "mcp",
                 )?;
                 Ok(reply(
@@ -245,7 +274,7 @@ impl<'a> Server<'a> {
             "enable_conversation_recovery" => {
                 let done = control.set_thread_enabled(&thread(), true, "mcp")?;
                 Ok(reply(
-                    "Automatic recovery is on again for that conversation. Nothing was sent; every check still applies.",
+                    self.while_stopped("Automatic recovery is on again for that conversation. Nothing was sent; every check still applies."),
                     &done,
                     None,
                 ))
