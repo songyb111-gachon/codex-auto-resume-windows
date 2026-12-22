@@ -1,5 +1,6 @@
 //! What happened to a record, written down as it happens, and the pruning that bounds it (store/journal.py).
 
+use car_machine::json::Str;
 use car_machine::json::Value;
 use rusqlite::Connection;
 
@@ -277,13 +278,13 @@ impl Store {
             };
             let mut entry = Row::new();
             entry.insert(
-                crate::value::key("at"),
+                Str::lit("at"),
                 Value::Float(finite_value(&at, Some(0.0)).unwrap_or(0.0)),
             );
-            entry.insert(crate::value::key("read"), string(read));
-            entry.insert(crate::value::key("lifted"), Value::Bool(flags & 1 != 0));
-            entry.insert(crate::value::key("why"), why);
-            entry.insert(crate::value::key("source"), string(source));
+            entry.insert(Str::lit("read"), string(read));
+            entry.insert(Str::lit("lifted"), Value::Bool(flags & 1 != 0));
+            entry.insert(Str::lit("why"), why);
+            entry.insert(Str::lit("source"), string(source));
             let name = match key {
                 Value::Str(name) => name,
                 _ => continue,

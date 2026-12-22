@@ -49,6 +49,11 @@ pub fn strip(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
+/// `str.split()` with no argument, in the order of its nonempty words.
+pub fn split(text: &str) -> impl Iterator<Item = &str> {
+    text.split(is_space).filter(|word| !word.is_empty())
+}
+
 /// The value of a decimal digit of any script (`unicodedata.decimal(c, None)`).
 pub fn decimal_value(c: char) -> Option<u32> {
     let point = c as u32;
@@ -325,5 +330,24 @@ mod tests {
         assert!(is_space('\u{1c}'));
         assert!(!is_space('a'));
         assert_eq!(strip("\u{a0} a \u{3000}"), "a");
+        assert_eq!(
+            split("1.5\u{1c}rescan").collect::<Vec<_>>(),
+            vec!["1.5", "rescan"]
+        );
+        assert_eq!(split(" \u{3000}\u{1f}").count(), 0);
+        assert_eq!(decimal_value('\u{0660}'), Some(0));
+        assert_eq!(decimal_value('\u{0669}'), Some(9));
+        assert_eq!(decimal_value('a'), None);
+        assert_eq!(float_from_text("1_700_000_148.5"), Ok(1_700_000_148.5));
+        assert_eq!(float_from_text(" 12\n"), Ok(12.0));
+        assert_eq!(float_from_text("1__0"), Err("ValueError"));
+        assert_eq!(float_from_text("_1"), Err("ValueError"));
+        assert_eq!(float_from_text("\u{0661}.\u{0662}"), Ok(1.2));
+        assert_eq!(
+            float_from_text("-0").unwrap().to_bits(),
+            (-0.0f64).to_bits()
+        );
+        assert!(float_from_text("-Infinity").unwrap().is_infinite());
+        assert!(float_from_text("NaN").unwrap().is_nan());
     }
 }

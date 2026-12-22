@@ -4,6 +4,7 @@
 //! ```text
 //! car-harness bench tick --fixtures DIR [--records 10,100,1000] [--samples 200] [--warmup 20] [--budget 60] [--json FILE]
 //! car-harness bench host --runs N [--bridge-calls 200] [--json FILE]
+//! car-harness bench store --fixtures DIR [--records 10,100,1000] [--samples 20] [--warmup 2]
 //! car-harness bench stats NANOSECONDS,...        (the row of these samples: the percentile rule, shown)
 //! ```
 //!
@@ -22,6 +23,7 @@
 pub mod alloc;
 pub mod host;
 pub mod json;
+pub mod store;
 pub mod tick;
 
 use std::path::Path;
@@ -246,9 +248,10 @@ pub fn run(arguments: &[String]) -> i32 {
         Some("tick") => tick::run(rest).map(|rows| finish(rest, &rows)),
         Some("host") => host::run(rest).map(|rows| finish(rest, &rows)),
         Some("json") => json::run(rest).map(|rows| finish(rest, &rows)),
+        Some("store") => store::run(rest).map(|rows| finish(rest, &rows)),
         Some("host-once") => host::once(rest),
         Some("stats") => stats(rest),
-        _ => Err("usage: car-harness bench tick|host|json|stats ...".to_owned()),
+        _ => Err("usage: car-harness bench tick|host|json|store|stats ...".to_owned()),
     };
     match outcome {
         Ok(code) => code,
