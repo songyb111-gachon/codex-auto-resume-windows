@@ -759,7 +759,7 @@ fn other_homes(world: &mut dyn World, state: &mut Loop, store: &Rc<Store>) -> Re
     let result = guarded(|| {
         state.homes.sync(world, store)?;
         state.homes.tick(world);
-        Ok(())
+        state.homes.requests_left(store, world.now())
     });
     match result {
         Err(failed) if failed.newer() => Err(failed),

@@ -175,7 +175,9 @@ impl Engine {
     }
 
     /// `_usage_checks_left(before)`: at the end of a tick, each request standing when it began that its looks did not
-    /// serve, taken and said not checked, with why.
+    /// serve, taken and said not checked, with why. The requests are of every home in one folder, and each home's engine
+    /// looks in its turn: one for another home's recovery is left to that home's engine, or to the watcher where none
+    /// runs (car-watcher's `Homes::requests_left`).
     pub(crate) fn usage_checks_left(&mut self, before: &Map) {
         if before.is_empty() {
             return;
@@ -193,6 +195,9 @@ impl Engine {
                     self.store.usage_check_taken(&key)?;
                     continue;
                 };
+                if text_of(&row, "home_key") != Some(self.home_key.as_str()) {
+                    continue;
+                }
                 let quiet = self.quiet_until(now)?;
                 let why = self
                     .not_served(&row, now, quiet, None, &Value::Null)?

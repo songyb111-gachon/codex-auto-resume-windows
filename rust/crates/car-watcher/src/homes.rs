@@ -353,6 +353,27 @@ impl Homes {
         }
     }
 
+    /// A person's request to read usage for a recovery of a home no engine of this watcher looks at (its lock is another
+    /// watcher's, its folder cannot be read): taken and said not checked, once every home watched has had its look.
+    pub fn requests_left(&self, store: &Store, now: f64) -> Res<()> {
+        for key in store.usage_checks_asked(now)?.keys() {
+            let Some(key) = key.as_str() else {
+                continue;
+            };
+            let Some(row) = store.get(key)? else {
+                continue; // no recovery of any home: the default engine takes it
+            };
+            let home = match row.get("home_key") {
+                Some(Value::Str(home)) => home.as_str().unwrap_or_default(),
+                _ => "",
+            };
+            if !home.is_empty() && self.runs.iter().all(|run| run.key != home) {
+                store.usage_not_checked(key, now, "held")?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn watch_needed(&mut self) -> Res<bool> {
         for run in &mut self.runs {
             if run.engine.watch_needed()? {

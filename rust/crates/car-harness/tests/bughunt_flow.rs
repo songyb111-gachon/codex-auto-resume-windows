@@ -31,7 +31,6 @@ fn limit(w: &mut World, reset: f64) -> String {
 }
 
 #[test]
-#[ignore = "bug hunt: FLOW-1"]
 fn retry_in_extra_home_reaches_its_engine() {
     let mut extra = scratch("extra");
     extra.engine.home_key = "a".repeat(64);
