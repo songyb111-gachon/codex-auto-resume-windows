@@ -86,10 +86,16 @@ fn a_power_action_that_cannot_be_read_is_not_called_off() {
     drop(held);
     // Asked again once it can be read, it is turned off; and then it is already off, as with no file or a wrong one.
     let (said, _, refused) = call(&made, "turn_off_power_action", "{}");
-    assert!(!refused && said.starts_with("The power action is off"), "{said}");
+    assert!(
+        !refused && said.starts_with("The power action is off"),
+        "{said}"
+    );
     for file in [None, Some("not one")] {
         let (said, _, refused) = call(&made, "turn_off_power_action", "{}");
-        assert!(!refused && said == "The power action was already off.", "{said}");
+        assert!(
+            !refused && said == "The power action was already off.",
+            "{said}"
+        );
         match file {
             None => std::fs::write(&path, "not one").unwrap(),
             Some(_) => std::fs::remove_file(&path).unwrap(),
@@ -113,8 +119,14 @@ fn records(made: &Made, count: usize, waiting: usize) -> Vec<String> {
             let key = format!("{n:064x}");
             let mut detection = Map::new();
             for (name, value) in [
-                ("thread_id", Value::from(format!("0a1b2c3d-0001-7000-8000-{n:012}"))),
-                ("turn_id", Value::from(format!("0a1b2c3d-0002-7000-8000-{n:012}"))),
+                (
+                    "thread_id",
+                    Value::from(format!("0a1b2c3d-0001-7000-8000-{n:012}")),
+                ),
+                (
+                    "turn_id",
+                    Value::from(format!("0a1b2c3d-0002-7000-8000-{n:012}")),
+                ),
                 ("completed_at", Value::Float(at - 5.0)),
                 ("started_at", Value::Float(at - 10.0)),
                 ("ordinal", Value::from(2)),
@@ -126,7 +138,9 @@ fn records(made: &Made, count: usize, waiting: usize) -> Vec<String> {
             ] {
                 detection.insert(Str::from(name), value);
             }
-            store.register(&detection, at, &Register::default()).unwrap();
+            store
+                .register(&detection, at, &Register::default())
+                .unwrap();
             keys.push(key);
         }
     }
@@ -163,10 +177,16 @@ fn finished_recoveries_are_the_ones_the_history_shows() {
     let made = made("finished-cleared");
     let keys = records(&made, 4, 1);
     let (said, data, _) = call(&made, "list_pending", FINISHED);
-    assert_eq!((said.as_str(), listed(&data)), ("4 recoveries listed.", keys.clone()));
+    assert_eq!(
+        (said.as_str(), listed(&data)),
+        ("4 recoveries listed.", keys.clone())
+    );
     call(&made, "clear_recovery_history", "{}");
     let (said, data, _) = call(&made, "list_pending", FINISHED);
-    assert_eq!((said.as_str(), listed(&data)), ("1 recovery listed.", keys[..1].to_vec()));
+    assert_eq!(
+        (said.as_str(), listed(&data)),
+        ("1 recovery listed.", keys[..1].to_vec())
+    );
 }
 
 #[test]
@@ -175,7 +195,11 @@ fn a_list_that_is_not_all_of_it_says_so_and_keeps_what_waits() {
     let keys = records(&made, 203, 1);
     let (said, data, _) = call(&made, "list_pending", FINISHED);
     let ids = listed(&data);
-    assert_eq!(ids.len(), 201, "the latest 200, and the older one that waits");
+    assert_eq!(
+        ids.len(),
+        201,
+        "the latest 200, and the older one that waits"
+    );
     assert_eq!(ids[0], keys[0], "what waits is there whatever its age");
     assert_eq!(ids[1..], keys[3..], "oldest first");
     assert!(said.starts_with("201 recoveries listed."), "{said}");
@@ -192,12 +216,18 @@ fn the_panel_opens_while_an_older_watcher_owns_the_state() {
     made.host.installing.lock().unwrap().extend([true; 40]);
     let (said, data, refused) = call(&made, "open_settings", "{}");
     assert!(!refused, "{said}");
-    assert_eq!(field(field(&data, "status"), "upgrade_pending"), &Value::Bool(true));
+    assert_eq!(
+        field(field(&data, "status"), "upgrade_pending"),
+        &Value::Bool(true)
+    );
     assert!(listed(&data).is_empty());
     let Value::Str(why) = field(&data, "pending_error") else {
         panic!("no reason")
     };
-    assert!(why.as_str().unwrap().starts_with("Upgrade pending"), "{why:?}");
+    assert!(
+        why.as_str().unwrap().starts_with("Upgrade pending"),
+        "{why:?}"
+    );
     assert!(has(&data, "settings") && has(&data, "schema"));
 }
 
@@ -221,7 +251,12 @@ fn on_again_says_when_no_watcher_runs() {
         let (said, data, _) = call(&made, tool, arguments);
         assert_eq!(field(&data, "enabled"), &Value::Bool(true));
         assert!(said.contains("is on again"), "{said}");
-        assert!(said.ends_with("The watcher is not running, so nothing is recovered until it is started."), "{said}");
+        assert!(
+            said.ends_with(
+                "The watcher is not running, so nothing is recovered until it is started."
+            ),
+            "{said}"
+        );
     }
 }
 
@@ -249,7 +284,10 @@ fn a_rust_installation_waits_for_its_host_and_no_python() {
     let home = made.folder.join("home");
     std::fs::create_dir_all(home.join("runtimes")).unwrap();
     std::fs::write(home.join("runtimes").join("chosen.json"), "{}").unwrap();
-    assert!(start_timeout(&home, None) > 100.0, "a Python installation asks the chosen Python first");
+    assert!(
+        start_timeout(&home, None) > 100.0,
+        "a Python installation asks the chosen Python first"
+    );
     let host = car_platform::startup::host_program(&home);
     std::fs::create_dir_all(host.parent().unwrap()).unwrap();
     std::fs::write(&host, "").unwrap();

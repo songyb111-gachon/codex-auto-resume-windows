@@ -20,7 +20,10 @@ impl Server<'_> {
         let (pending, unread) = match self.control.list_pending(false, None) {
             Ok(rows) => (rows, None),
             Err(Failure::Control(error)) => (Vec::new(), Some((error.message, error.code))),
-            Err(Failure::Other(_)) => (Vec::new(), Some((GENERIC_ERROR.into(), FALLBACK_CODE.into()))),
+            Err(Failure::Other(_)) => (
+                Vec::new(),
+                Some((GENERIC_ERROR.into(), FALLBACK_CODE.into())),
+            ),
         };
         let host = std::sync::Arc::clone(&self.control.host);
         let environ = |name: &str| host.environ(name);

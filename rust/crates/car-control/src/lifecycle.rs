@@ -70,7 +70,8 @@ fn object(pairs: Vec<(&str, Value)>) -> Map {
 pub fn start_timeout(home: &Path, wait: Option<f64>) -> f64 {
     let wait = wait.unwrap_or(WATCHER_START_TIMEOUT);
     if !car_platform::startup::host_program(home).is_file()
-        && home.join(CHOSEN_FOLDER).join(CHOSEN_RECORD).is_file() {
+        && home.join(CHOSEN_FOLDER).join(CHOSEN_RECORD).is_file()
+    {
         wait + CHOSEN_ASK_SECONDS + INTERPRETER_STARTS_SECONDS
     } else {
         wait

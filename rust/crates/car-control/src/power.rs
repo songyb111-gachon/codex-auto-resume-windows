@@ -29,8 +29,7 @@ pub const STOPPED: &str = "stopped";
 pub const IGNORED: &str = "ignored";
 pub const BUSY: &str = "the state is busy";
 /// What a turning-off is told while the file is held by another program (v0.6.29; v0.6.26 said it was already off).
-pub const UNREAD: &str =
-    "the power action could not be read, so it was not turned off; try again";
+pub const UNREAD: &str = "the power action could not be read, so it was not turned off; try again";
 pub const UNAVAILABLE: &str = "that power action is not available on this PC";
 pub const NO_TASKS: &str = "nothing here answers for tasks a person picked";
 pub const MANAGED: &str = "your administrator has set this";

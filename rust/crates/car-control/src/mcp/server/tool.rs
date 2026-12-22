@@ -3,7 +3,8 @@
 use super::*;
 
 /// Said after the count when the list is as long as it may be (v0.6.29).
-const OLDER_LEFT_OUT: &str = " That is as many as one list holds: finished recoveries older than these are not in it.";
+const OLDER_LEFT_OUT: &str =
+    " That is as many as one list holds: finished recoveries older than these are not in it.";
 /// Said after "on again" while no watcher runs (v0.6.29): on, and still nothing would be recovered.
 const WATCHER_STOPPED: &str =
     " The watcher is not running, so nothing is recovered until it is started.";
@@ -217,7 +218,9 @@ impl<'a> Server<'a> {
             "resume_auto_recovery" => {
                 let done = control.set_enabled(true)?;
                 Ok(reply(
-                    self.while_stopped("Automatic recovery is on again. Every check still applies."),
+                    self.while_stopped(
+                        "Automatic recovery is on again. Every check still applies.",
+                    ),
                     &done,
                     None,
                 ))
