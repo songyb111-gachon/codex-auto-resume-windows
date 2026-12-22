@@ -2789,13 +2789,18 @@ function Resume-InterruptedPick {
     catch [System.Threading.AbandonedMutexException] { $held = $true }
     if (-not $held) { return }
     try {
+        # Each of the three is $null where the record lacks it, so a record cut short is no record.
         $record = $null
-        try { $record = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $record = $null }
-        $was = if ($record -and $record.PSObject.Properties['installed']) { [string]$record.installed } else { '' }
+        try {
+            $record = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json |
+                Select-Object -Property installed, stopped, before
+        } catch { $record = $null }
+        $was = ''
+        if ($record) { $was = [string]$record.installed }
         if ($was -ceq [string]$now) {
             Step 'Install another version... was interrupted before the other version was installed.'
             $before = @{}
-            if ($record.PSObject.Properties['before']) { foreach ($key in @($record.before)) { $before[[string]$key] = $true } }
+            foreach ($key in @($record.before | Where-Object { $_ })) { $before[[string]$key] = $true }
             $backup = Find-NewStateBackup -Home_ $Home_ -Before $before
             $state = Join-Path (Join-Path $Home_ 'config') 'state.sqlite'
             $log = New-Object IO.FileInfo ($state + '-wal')
@@ -2804,7 +2809,7 @@ function Resume-InterruptedPick {
             if ($backup -and $null -ne $form -and $form -lt (Get-StateForm -Path $backup) -and -not ($log.Exists -and $log.Length -gt 0)) {
                 $converted = 'converted before it was interrupted'
             }
-            $wasStopped = [bool]($record.PSObject.Properties['stopped'] -and $record.stopped)
+            $wasStopped = [bool]$record.stopped
             $null = Restore-AfterFailedPick -Home_ $Home_ -Installed $was -Converted $converted -Since ([datetime]::MinValue) `
                 -KeptCopy (Join-Path $Home_ $PickUninstallerName) -NoStartup:$NoStartup -WasStopped:$wasStopped -Backup $backup
         }
