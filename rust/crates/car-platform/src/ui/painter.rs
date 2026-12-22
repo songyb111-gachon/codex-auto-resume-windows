@@ -574,6 +574,16 @@ impl Painter<'_> {
         answer
     }
 
+    /// What `paint` draws, moved by exactly `by`, which may be a part of a pixel: something on its way so slowly that whole
+    /// pixels would be seen as steps.
+    pub fn shifted<R>(&self, by: Point, paint: impl FnOnce(&Self) -> R) -> R {
+        let before = self.offset.get();
+        self.set_offset(Point::new(before.x + by.x, before.y + by.y));
+        let answer = paint(self);
+        self.set_offset(before);
+        answer
+    }
+
     fn set_offset(&self, offset: Point) {
         self.offset.set(offset);
         // SAFETY: one matrix of this frame.

@@ -66,6 +66,11 @@ impl Skin {
         &self.theme
     }
 
+    /// The factories a control makes a shape of its own with: a tick, a wedge, an arc.
+    pub(crate) fn drawing(&self) -> &Drawing {
+        &self.drawing
+    }
+
     pub fn colour(&self, token: Token) -> Colour {
         self.theme.colour(token)
     }

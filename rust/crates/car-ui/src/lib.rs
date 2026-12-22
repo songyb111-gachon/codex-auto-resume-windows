@@ -13,6 +13,8 @@
 //! | [`layout`] | rows, columns, wraps, grids and pages, said in Start and End only | SoftLayout.cs, SoftMirror.cs |
 //! | [`scroll`] | the bar, its pill, how far a wheel goes, the glide | SoftLayout.cs (`SoftBar`, `SoftScrollBar`) |
 //! | [`clock`] | the one animation clock | SoftTheme.cs (`Motion`, `Transition`), Marks.cs |
+//! | [`controls`] | the controls: what is pressed, turned, chosen, set or only read | SoftTheme.cs, SoftFields.cs, InstallerWindow.cs |
+//! | [`light`] | the status light and its breath | Marks.cs (`HaloDot`) |
 //! | [`tree`] | the retained tree: what is where, and what has to be drawn again | |
 //!
 //! Lengths are DIPs. Every length becomes whole device pixels once, when it enters the layout, and the mirror image a
@@ -41,7 +43,9 @@
 #![forbid(unsafe_code)]
 
 pub mod clock;
+pub mod controls;
 pub mod layout;
+pub mod light;
 pub mod measure;
 pub mod paint;
 pub mod scroll;
