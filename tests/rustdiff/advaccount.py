@@ -964,6 +964,10 @@ class AdvAccountDiff(unittest.TestCase):
                         self, "%s, %s left" % (label, name), batch[0],
                         [line for line in one["dump"] if line not in other["dump"]],
                         [line for line in other["dump"] if line not in one["dump"]], one == other, message)
+                elif one_by_one:
+                    from rustdiff import intended
+                    intended.held_where_named(self, "%s, %s left" % (label, name), batch[0], one, other, one == other,
+                                              message)
                 else:
                     self.assertEqual(one, other, message)
             answers += want
