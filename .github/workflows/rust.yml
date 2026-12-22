@@ -69,6 +69,8 @@ env:
   CARGO_NET_RETRY: "5"
   # The one cargo-deny every run uses (D7: blocking). Installed from crates.io with --locked, as D6 asks for every crate.
   CARGO_DENY_VERSION: "0.22.0"
+  # And the one cargo-vet (D7: blocking from v0.6.29). It asks who has read the code of each crate in the lock.
+  CARGO_VET_VERSION: "0.10.5"
 
 jobs:
   rust:
@@ -121,6 +123,22 @@ jobs:
           fi
           cargo deny --version
 
+      # A cache of its own, by its version alone: the one above starts over with every change of a lock, and this program
+      # does not depend on one. Compiled once for each version, restored in seconds after that.
+      - name: Restore cargo-vet
+        id: vet-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-vet.exe
+          key: cargo-vet-${{ runner.os }}-${{ env.CARGO_VET_VERSION }}
+
+      - name: Install cargo-vet
+        run: |
+          if ! cargo vet --version 2>/dev/null | grep -qF "cargo-vet $CARGO_VET_VERSION"; then
+            cargo install --locked cargo-vet --version "$CARGO_VET_VERSION"
+          fi
+          cargo vet --version
+
       - name: Build flags (no profile path, reproducible)
         # RUSTFLAGS replaces .cargo/config.toml's rustflags, so the script repeats them and adds the path remaps.
         run: |
@@ -137,8 +155,13 @@ jobs:
         run: cargo test --locked
 
       - name: cargo deny
-        # Licences, bans, advisories and sources, blocking (D7). cargo-vet is advisory until v0.6.28 and is not run yet.
+        # Licences, bans, advisories and sources, blocking (D7).
         run: cargo deny --locked check
+
+      - name: cargo vet
+        # Every crate in the lock has an audit imported from someone who read it, or an exemption at its exact version in
+        # this workspace's supply-chain/config.toml, blocking (D7). --locked: the audits committed, nothing fetched anew.
+        run: cargo vet --locked
 
       - name: The groundwork holds (shared files, flags, crate graph, locks)
         if: matrix.workspace == 'rust'
@@ -155,6 +178,13 @@ jobs:
             ~/.cargo/bin/cargo-deny.exe
             ${{ matrix.workspace }}/target
           key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Save cargo-vet
+        if: github.event_name != 'pull_request' && steps.vet-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-vet.exe
+          key: ${{ steps.vet-cache.outputs.cache-primary-key }}
 
   rebuild:
     if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'

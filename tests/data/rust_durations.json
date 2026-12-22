@@ -730,7 +730,8 @@
       "tests/test_words_fit.py": 57.4,
       "tests/test_workflow_pins.py": 0.0,
       "tests/test_workflow_privilege.py": 8.7,
-      "tests/test_wrap_measure_cache.py": 24.1
+      "tests/test_wrap_measure_cache.py": 24.1,
+      "tests/test_rust_vet.py": 2.1
     },
     "advanced": {
       "tests/test_add_remove.py": 32.4,
@@ -1461,7 +1462,8 @@
       "tests/test_words_fit.py": 45.9,
       "tests/test_workflow_pins.py": 0.0,
       "tests/test_workflow_privilege.py": 9.4,
-      "tests/test_wrap_measure_cache.py": 31.7
+      "tests/test_wrap_measure_cache.py": 31.7,
+      "tests/test_rust_vet.py": 1.9
     },
     "proxy": {
       "advanced/tests/test_advanced_account.py": 14.4,
