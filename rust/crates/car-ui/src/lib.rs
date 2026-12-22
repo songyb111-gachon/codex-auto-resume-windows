@@ -41,5 +41,9 @@
 #![forbid(unsafe_code)]
 
 pub mod clock;
+pub mod layout;
 pub mod measure;
+pub mod paint;
+pub mod scroll;
 pub mod theme;
+pub mod tree;

@@ -1,0 +1,105 @@
+//! Gate: every sentence of all 22 catalogs has the room it needs, at every text size.
+
+mod common;
+
+use car_platform::ui::Drawing;
+use car_platform::ui::text::Setting;
+use car_ui::layout::{Flow, Measuring};
+use car_ui::theme::{Role, TextSize};
+use car_ui::tree::{Label, Room};
+use car_words::l10n::{LOCALES, catalog};
+
+/// The narrowest a card's inside gets in the smallest window, and a wide one.
+const ROOMS: [f32; 2] = [232.0, 560.0];
+
+#[test]
+fn no_text_of_any_catalog_is_wider_than_its_room() {
+    let drawing = Drawing::new().unwrap();
+    let mut measured = 0;
+    let mut found = Vec::new();
+    for language in LOCALES {
+        let setter = common::setter(&drawing, language);
+        for text in catalog(language).values() {
+            for size in [1.0, 2.25] {
+                for room in ROOMS {
+                    let style = Role::Body.style(TextSize::new(size));
+                    let made = setter
+                        .paragraph(text, &Setting::words(style, room * size))
+                        .unwrap();
+                    measured += 1;
+                    if made.is_cut() || made.narrowest().unwrap() > room * size {
+                        found.push(format!("{language} at {size} in {room}: {text}"));
+                    }
+                }
+            }
+        }
+        setter.forget();
+    }
+    assert!(measured > 22 * 4 * 100, "{measured}");
+    assert!(
+        found.is_empty(),
+        "{} too wide:\n{}",
+        found.len(),
+        found.join("\n")
+    );
+}
+
+/// The same through the layout: in a page of cards, rows, wells and buttons, no box is narrower than its words need,
+/// and none stands outside the box that holds it.
+#[test]
+fn no_text_of_any_catalog_is_wider_than_its_box_on_a_page() {
+    let drawing = Drawing::new().unwrap();
+    let mut found = Vec::new();
+    for language in LOCALES {
+        let setter = common::setter(&drawing, language);
+        let words = catalog(language);
+        let words: Vec<&str> = words.values().map(String::as_str).collect();
+        for (size, scale) in [(1.0, 1.0), (1.5, 1.5)] {
+            for part in words.chunks(60) {
+                let (mut tree, _) = common::page(part);
+                let text = TextSize::new(size);
+                let room = Room {
+                    width: (816.0 * scale * size) as i32,
+                    height: (599.0 * scale * size) as i32,
+                    scale,
+                    flow: Flow::of(language),
+                };
+                let measuring = Measuring {
+                    measure: &setter,
+                    text,
+                    scale,
+                };
+                tree.arrange(room, measuring);
+                tree.walk(|seen| {
+                    if seen.rect.x < 0.0 || seen.rect.end_x() * scale > room.width as f32 + 0.01 {
+                        found.push(format!("{language}: a box stands outside the window"));
+                    }
+                });
+                let mut boxes = Vec::new();
+                tree.walk(|seen| boxes.push((seen.id, seen.rect)));
+                for (id, rect) in boxes {
+                    let Some(label) = tree.get::<Label>(id) else {
+                        continue;
+                    };
+                    use car_ui::tree::Widget;
+                    let least = label.widths(&measuring).least;
+                    if least > rect.w + 0.05 || label.height(&measuring, rect.w) > rect.h + 0.05 {
+                        found.push(format!(
+                            "{language} at {size}: {} by {} for {least}: {}",
+                            rect.w,
+                            rect.h,
+                            label.name()
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    found.dedup();
+    assert!(
+        found.is_empty(),
+        "{} too wide:\n{}",
+        found.len(),
+        found.join("\n")
+    );
+}
