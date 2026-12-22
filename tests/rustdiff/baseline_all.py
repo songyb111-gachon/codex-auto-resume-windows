@@ -1,8 +1,6 @@
 """The baseline in one command (RUSTIFY-DESIGN 5; seat r0base): every number of section 5 for v0.6.26 and for this tree's Rust
-build, taken on this PC in interleaved rounds, with the PC's load recorded beside each, and written as one markdown sheet and one
-raw JSON. The single tools (`baseline_host.py`, `baseline_cli.py`, `baseline_memory.py`, `baseline_sizes.py`,
-`bench_reference.py`, `car-harness bench`) stay as they are; this one drives their functions so the two sides run one beside the
-other instead of one after the other (a PC that is busy for ten minutes then costs both sides the same).
+build, taken in interleaved rounds, with load recorded beside each. The tick-only mode drives the two guarded benchmarks
+without starting host worlds, preserving wall rows and raw process CPU samples.
 
     python -X utf8 tests/rustdiff/baseline_all.py --out OUTDIR                  (the whole run: about an hour and a half)
     python -X utf8 tests/rustdiff/baseline_all.py --out OUTDIR --rounds 3 --hour-seconds 120 --hour-pairs 2 --no-abort   (a smoke)
@@ -54,6 +52,7 @@ import baseline_memory as memory  # noqa: E402
 import baseline_sheet as sheet  # noqa: E402
 import baseline_sizes as sizes  # noqa: E402
 import soak  # noqa: E402
+from bench_reference import tick_cpu_samples  # noqa: E402
 
 ROOT = common.ROOT
 ENGINES = ("python", "rust")
@@ -313,8 +312,8 @@ def cli_round(lines: CommandLine, found: dict, number: int, runs: int) -> None:
                 found["cli"][engine].setdefault(name, []).append(lines.run(engine, name))
 
 
-def run_tool(arguments: list, cwd: Path, timeout: float = 3 * 3600) -> subprocess.CompletedProcess:
-    done = subprocess.run(arguments, cwd=str(cwd), env=safe_environment(), capture_output=True, encoding="utf-8", errors="replace",
+def run_tool(arguments: list, cwd: Path, timeout: float = 3 * 3600, environment=None) -> subprocess.CompletedProcess:
+    done = subprocess.run(arguments, cwd=str(cwd), env=environment or safe_environment(), capture_output=True, encoding="utf-8", errors="replace",
                           creationflags=common.NO_WINDOW, stdin=subprocess.DEVNULL, timeout=timeout)
     if done.returncode != 0:
         raise RuntimeError("%s ended %d:\n%s%s" % (" ".join(arguments[:4]), done.returncode, done.stdout[-1500:], done.stderr[-1500:]))
@@ -334,18 +333,35 @@ def tick_plans(options) -> list:
 
 def tick_round(options, found: dict, number: int, scratch: Path) -> None:
     this = {engine: [] for engine in ENGINES}
+    cpu = {engine: [] for engine in ENGINES}
+    world = "stale-path-control" if options.stale_path_control else "corrected"
+    if found["tick"] and found.get("tick_world") != world:
+        raise RuntimeError("tick report belongs to another or unlabelled fixture world")
     for engine in order_of(number):
         for step, (records, samples, warmup, budget) in enumerate(tick_plans(options)):
             target = scratch / ("tick-%s-%d-%d.json" % (engine, number, step))
             common_arguments = ["--fixtures", str(options.fixtures), "--records", records, "--samples", str(samples),
                                 "--warmup", str(warmup), "--budget", str(budget), "--json", str(target)]
+            if options.stale_path_control:
+                common_arguments.append("--stale-path-control")
+            profile = scratch / f"profile-{engine}-{number}-{step}"
+            profile.mkdir()
+            env = common.scratch_environment(profile)
+            env.update(GUARDS)
+            env.pop("CI", None)
+            load_before = read_load(f"tick {number + 1} {engine} {records} before")
             if engine == "python":
-                run_tool([sys.executable, "-X", "utf8", str(HERE / "bench_reference.py"), "tick"] + common_arguments
-                         + (["--reference", options.reference] if options.reference else []), ROOT)
+                done = run_tool([sys.executable, "-X", "utf8", str(HERE / "bench_reference.py"), "tick"] + common_arguments
+                                + (["--reference", options.reference] if options.reference else []), ROOT, environment=env)
             else:
-                run_tool([str(options.harness), "bench", "tick"] + common_arguments, ROOT)
-            this[engine] += json.loads(target.read_text(encoding="utf-8"))["rows"]
+                done = run_tool([str(options.harness), "bench", "tick"] + common_arguments, ROOT, environment=env)
+            load_after = read_load(f"tick {number + 1} {engine} {records} after")
+            rows = json.loads(target.read_text(encoding="utf-8"))["rows"]
+            cpu[engine] += tick_cpu_samples(done.stdout, rows, world, load_before, load_after)
+            this[engine] += rows
+    found["tick_world"] = world
     found["tick"].append(this)
+    found.setdefault("tick_cpu", []).append(cpu)
 
 
 def core_round(options, found: dict, scratch: Path) -> None:
@@ -549,6 +565,16 @@ def make_fixtures(options, recorder: Recorder) -> None:
               ",".join(each for each in (options.records, options.big_records) if each)] + (["--reference", options.reference] if options.reference else []), ROOT)
 
 
+def take_tick_rounds(options, recorder: Recorder) -> None:
+    """Tick-only measurement avoids constructing any host, GUI or process world."""
+    with tempfile.TemporaryDirectory(prefix="car-v0629-tick-rounds-") as temporary:
+        scratch = Path(temporary)
+        for number in range(options.rounds):
+            recorder.step(f"tick round {number + 1} of {options.rounds}")
+            tick_round(options, recorder.found, number, scratch)
+            recorder.save()
+
+
 def build_release(recorder: Recorder) -> None:
     for folder in ("rust", os.path.join("advanced", "rust")):
         recorder.step("cargo build --release --locked in %s" % folder)
@@ -589,9 +615,12 @@ def parse(argv=None):
     parser.add_argument("--no-abort", action="store_true")
     parser.add_argument("--build", action="store_true", help="build both workspaces' release first")
     parser.add_argument("--note", action="append", default=[], help="a line for the sheet's notes (kept in the raw JSON; repeatable)")
-    parser.add_argument("--only", choices=("all", "rounds", "hour", "soak", "sizes", "abort", "sheet"), default="all",
+    parser.add_argument("--only", choices=("all", "rounds", "tick", "hour", "soak", "sizes", "abort", "sheet"), default="all",
                         help="take one part and add it to the raw JSON already in --out (sheet: only rewrite the sheet)")
+    parser.add_argument("--stale-path-control", action="store_true", help="label and reproduce stale rollout paths in tick-only runs")
     options = parser.parse_args(argv)
+    if options.stale_path_control and options.only != "tick":
+        parser.error("--stale-path-control requires --only tick and a separate output folder")
     options.out = Path(options.out)
     options.fixtures = Path(options.fixtures) if options.fixtures else options.out / "fixtures"
     options.exe = Path(options.exe) if options.exe else Path(options.core_dir) / "codex-auto-resume.exe"
@@ -610,7 +639,18 @@ def main(argv=None) -> int:
     want = lambda part: options.only in ("all", part)  # noqa: E731
     if options.only != "sheet":
         if options.build:
-            build_release(recorder)
+            if options.only == "tick":
+                run_tool(["cargo", "build", "--release", "--locked", "--offline", "-j", "3", "-p", "car-harness", "--bin", "car-harness"], ROOT / "rust")
+            else:
+                build_release(recorder)
+        if options.only == "tick":
+            if not options.harness.is_file():
+                raise SystemExit("car-harness is missing: build it before timing")
+            found["rounds"] = options.rounds
+            found["commit"], found["taken_utc"] = git_head(), now_utc()
+            make_fixtures(options, recorder)
+            take_tick_rounds(options, recorder)
+            return 0
         for needed in (options.harness, options.exe, Path(options.core_dir) / "car_core.dll"):
             if (want("rounds") or want("hour")) and not Path(needed).is_file():
                 raise SystemExit("%s is missing: build the release (--build) or name --core-dir" % needed)

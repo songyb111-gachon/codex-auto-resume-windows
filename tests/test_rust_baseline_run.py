@@ -143,6 +143,15 @@ class RoundTests(unittest.TestCase):
         none = baseline_all.parse(["--out", "x", "--big-records", ""])
         self.assertEqual(len(baseline_all.tick_plans(none)), 1)
 
+    def test_tick_cpu_samples_are_labelled_and_match_wall_sample_count(self):
+        rows = [{"records": 10, "samples": 2}]
+        before, after = {"cpu_percent": 10}, {"cpu_percent": 20}
+        self.assertEqual(baseline_all.tick_cpu_samples("CPU corrected 10 [1, 2]", rows, "corrected", before, after),
+                         [{"records": 10, "world": "corrected", "cpu_ns": [1, 2], "load_before": before, "load_after": after}])
+        for bad in ("CPU corrected 10 [1]", "CPU stale-path-control 10 [1,2]", "CPU corrected 100 [1,2]", ""):
+            with self.subTest(bad=bad), self.assertRaises(RuntimeError):
+                baseline_all.tick_cpu_samples(bad, rows, "corrected", before, after)
+
     def test_core_rows_read_the_three_rows_of_bench_host(self):
         rows = baseline_all.core_rows({"rows": [{"measure": "surfaces", "p50": 5.5}, {"measure": "start", "p50": 21.0},
                                                 {"measure": "bridge", "p50": 0.25}, {"measure": "other", "p50": 9.0}]})

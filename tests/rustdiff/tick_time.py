@@ -14,12 +14,18 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CRATES = ROOT / "rust/crates"
+RUST = ROOT / "rust"
+CRATES = RUST / "crates"
+TARGETS = RUST / "target"
+if str(ROOT / "tests") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tests"))
+from rustdiff.bench_reference import copy_fixture  # noqa: E402
 NO_WINDOW = 0x08000000
 PROBE = r'''
 pub mod tick_probe {
@@ -31,8 +37,6 @@ pub mod tick_probe {
         spans: BTreeMap<&'static str, (u64, u64, u64, u64, u64)>,
         paths: BTreeMap<String, u64>,
         bytes: u64,
-        resolved: BTreeMap<String, String>,
-        cache: bool,
     }
     thread_local! { static STATE: RefCell<State> = RefCell::new(State::default()); }
     pub struct Span(&'static str, Option<Instant>, u64);
@@ -63,17 +67,10 @@ pub mod tick_probe {
         });
     }
     pub fn bytes(n: usize) { STATE.with_borrow_mut(|s| if s.active { s.bytes += n as u64 }); }
-    pub fn cached(kind: &str) -> Option<String> {
-        STATE.with_borrow(|s| if s.cache { s.resolved.get(kind).cloned() } else { None })
-    }
-    pub fn remember(kind: &str, path: &str) {
-        STATE.with_borrow_mut(|s| if s.cache { s.resolved.insert(kind.to_owned(), path.to_owned()); });
-    }
-    pub fn start() { STATE.with_borrow_mut(|s| *s = State { active: true, cache: std::env::var_os("CAR_TICK_CACHE_RESOLVE").is_some(), ..State::default() }); }
+    pub fn start() { STATE.with_borrow_mut(|s| *s = State { active: true, ..State::default() }); }
     pub fn end(records: u64, elapsed: u64, cpu: u64) {
         STATE.with_borrow_mut(|s| {
             s.active = false;
-            s.cache = false;
             assert!(s.stack.is_empty());
             println!("TICK {records} {elapsed} {cpu} {}", s.bytes);
             for (name, (n, inclusive, exclusive, cycles, own_cycles)) in &s.spans { println!("SPAN {name} {n} {inclusive} {exclusive} {cycles} {own_cycles}"); }
@@ -104,7 +101,20 @@ pub mod tick_probe {
 '''
 
 
-def instrument(parse_spans=False):
+def probe_module(experimental_cache):
+    if not experimental_cache:
+        return PROBE
+    return (PROBE.replace("        bytes: u64,", "        bytes: u64,\n        resolved: BTreeMap<String, String>,")
+            .replace("    pub fn start()", '''    pub fn cached(kind: &str) -> Option<String> {
+        STATE.with_borrow(|s| if s.active { s.resolved.get(kind).cloned() } else { None })
+    }
+    pub fn remember(kind: &str, path: &str) {
+        STATE.with_borrow_mut(|s| if s.active { s.resolved.insert(kind.to_owned(), path.to_owned()); });
+    }
+    pub fn start()'''))
+
+
+def instrument(parse_spans=False, experimental_cache=False):
     originals = {}
 
     def edit(name, transform):
@@ -113,12 +123,14 @@ def instrument(parse_spans=False):
         originals.setdefault(path, raw)
         text = raw.decode("utf-8")
         new = transform(text)
-        assert new != text, name
+        if new == text:
+            raise RuntimeError(f"probe made no change to {name}")
         path.write_bytes(new.encode("utf-8"))
 
     def replace(name, old, new):
         def change(text):
-            assert text.count(old) == 1, (name, old)
+            if text.count(old) != 1:
+                raise RuntimeError(f"probe anchor in {name} must appear exactly once: {old!r}")
             return text.replace(old, new)
         edit(name, change)
 
@@ -126,9 +138,10 @@ def instrument(parse_spans=False):
         def change(text):
             for fn, label in functions.items():
                 pattern = r"\bfn " + fn + r"\b[^{}]*?\{"
-                match = re.search(pattern, text)
-                assert match, (name, fn)
-                at = match.end()
+                matches = list(re.finditer(pattern, text))
+                if len(matches) != 1:
+                    raise RuntimeError(f"probe function anchor {name}:{fn} matched {len(matches)} times")
+                at = matches[0].end()
                 text = text[:at] + f'\n        let _tick_span = {namespace}::span({label});' + text[at:]
             return text
         edit(name, change)
@@ -137,7 +150,9 @@ def instrument(parse_spans=False):
         spans(name, {fn: json.dumps(prefix + "." + fn) for fn in functions.split()}, namespace)
 
     try:
-        edit("car-machine/src/lib.rs", lambda text: text + PROBE)
+        if "pub mod tick_probe" in (CRATES / "car-machine/src/lib.rs").read_text(encoding="utf-8"):
+            raise RuntimeError("tick probe is already installed")
+        edit("car-machine/src/lib.rs", lambda text: text + probe_module(experimental_cache))
         group("car-engine/src/lib.rs", "engine", "tick tick_once tick_recover")
         group("car-engine/src/freshness.rs", "engine", "observe_projections projection_now schedule_gate")
         group("car-engine/src/dispatch.rs", "engine", "attempt attempt_once")
@@ -150,9 +165,10 @@ def instrument(parse_spans=False):
             "rows": '"store.rows"', "tuples": '"store.tuples"',
         })
         group("car-codex/src/source/mod.rs", "codex", "resolve with_db schema_ok")
-        replace("car-codex/src/source/mod.rs", "        let found = crate::paths::kind(kind).ok_or(Error::Python(\"KeyError\"))?;", '''        if let Some(path) = car_machine::tick_probe::cached(kind) { return Ok(path); }
+        if experimental_cache:
+            replace("car-codex/src/source/mod.rs", "        let found = crate::paths::kind(kind).ok_or(Error::Python(\"KeyError\"))?;", '''        if let Some(path) = car_machine::tick_probe::cached(kind) { return Ok(path); }
         let found = crate::paths::kind(kind).ok_or(Error::Python("KeyError"))?;''')
-        replace("car-codex/src/source/mod.rs", "                return Ok(name_of(&path));", '''                let name = name_of(&path);
+            replace("car-codex/src/source/mod.rs", "                return Ok(name_of(&path));", '''                let name = name_of(&path);
                 car_machine::tick_probe::remember(kind, &name);
                 return Ok(name);''')
         group("car-codex/src/source/chain.rs", "codex", "chain owner rollout_path ids")
@@ -185,20 +201,12 @@ def instrument(parse_spans=False):
             car_machine::tick_probe::end(0, elapsed, car_machine::tick_probe::cpu_ns().saturating_sub(cpu));
         }
         let last_tick = world.monotonic();''')
-        # The baseline harness makes a second copy; its absolute rollout paths
-        # still point to the first copy. Our Python driver supplies a disposable
-        # copy per invocation, so use it directly and rebase the paths there.
+        # Keep the ordinary harness's final copy, rebasing and verification.
         tick = "car-harness/src/bench/tick.rs"
-        replace(tick, "let scratch = Scratch::new(found.records);\n    let _ = std::fs::remove_dir_all(&scratch.0);\n    copy_tree(fixture, &scratch.0)\n        .map_err(|why| format!(\"copying {}: {why}\", fixture.display()))?;", "let _ = Scratch::new;\n    let _ = copy_tree;" )
-        replace(tick, "engine_of(&scratch.0, found.clock, found.threads)", "engine_of(fixture, found.clock, found.threads)")
-        replace(tick, "        let started = Instant::now();\n        tick(&mut engine)?;\n        taken.push(started.elapsed().as_nanos() as u64);", '''        car_machine::tick_probe::start();
-        let cpu = car_machine::tick_probe::cpu_ns();
-        let started = Instant::now();
-        tick(&mut engine)?;
-        let elapsed = started.elapsed().as_nanos() as u64;
-        let cpu = car_machine::tick_probe::cpu_ns().saturating_sub(cpu);
-        car_machine::tick_probe::end(found.records, elapsed, cpu);
-        taken.push(elapsed);''')
+        replace(tick, "        let cpu = cpu_ns()?;", "        car_machine::tick_probe::start();\n        let cpu = cpu_ns()?;")
+        replace(tick, "        cpu_samples.push(cpu_ns()?.saturating_sub(cpu));", '''        let elapsed_cpu = cpu_ns()?.saturating_sub(cpu);
+        cpu_samples.push(elapsed_cpu);
+        car_machine::tick_probe::end(found.records, *taken.last().unwrap(), elapsed_cpu);''')
         return originals
     except BaseException:
         restore(originals)
@@ -211,7 +219,7 @@ def restore(originals):
 
 
 def fixture(source, destination, count, rebase):
-    shutil.copytree(source, destination)
+    copy_fixture(source, destination)
     meta = destination / "fixture.json"
     found = json.loads(meta.read_text(encoding="utf-8"))
     threads = found["threads"][:count]
@@ -339,10 +347,13 @@ def idle_dll(dll_path, fixtures, base):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixtures", type=Path)
-    parser.add_argument("--sizes", default="0,1,10,100")
+    parser.add_argument("--sizes", default="10,100,1000")
     parser.add_argument("--samples", type=int, default=7)
+    parser.add_argument("--warmup", type=int, default=2)
+    parser.add_argument("--budget", type=float, default=3600)
     parser.add_argument("--stale-paths", action="store_true")
-    parser.add_argument("--compare", action="store_true", help="also measure stale baseline paths and experimental per-tick resolve cache")
+    parser.add_argument("--compare", action="store_true", help="also measure stale baseline paths")
+    parser.add_argument("--experimental-cache", action="store_true", help="separate experimental resolve-cache build")
     parser.add_argument("--idle", action="store_true", help="also run the headless host ABI for 35 seconds at 5-second poll")
     parser.add_argument("--parse-spans", action="store_true", help="also time the classifier's distinct JSON reader")
     parser.add_argument("--log", type=Path, help="raw measurements, outside the instrumented sources")
@@ -351,7 +362,7 @@ def main():
     args = parser.parse_args()
     if args.idle_dll:
         dll = args.idle_dll.resolve()
-        if not dll.is_relative_to((ROOT / "rust/target").resolve()) or dll.name != "car_core.dll":
+        if not dll.is_relative_to(TARGETS.resolve()) or dll.name != "car_core.dll":
             parser.error("--idle-dll must name the worktree's built car_core.dll")
         if args.idle_root:
             idle_dll(dll, args.fixtures, args.idle_root)
@@ -365,26 +376,33 @@ def main():
         parser.error("--log is required when building and measuring ticks")
     if args.compare and args.stale_paths:
         parser.error("--compare already includes stale paths")
-    env = dict(os.environ, CARGO_TARGET_DIR=str(ROOT / "rust/target"),
+    if args.experimental_cache and (args.compare or args.stale_paths or args.idle):
+        parser.error("experimental-cache must be measured separately on corrected ticks")
+    target = TARGETS / ("tick-probe-cache" if args.experimental_cache else "tick-probe-count")
+    from rustdiff.baseline_all import git_head, now_utc, read_load
+    env = dict(os.environ, CARGO_TARGET_DIR=str(target),
                CODEX_AUTO_RESUME_CODEX_EXE="D:/car-no-codex/codex.exe")
     for name in ("CAR_TICK_IDLE", "CAR_TICK_CACHE_RESOLVE"):
         env.pop(name, None)
     for name in ("ENGINE", "POWER", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK", "IPC"):
         env["CAR_NO_REAL_" + name] = "1"
-    originals = instrument(args.parse_spans)
+    originals = instrument(args.parse_spans, args.experimental_cache)
     try:
-        subprocess.run(["cargo", "build", "--release", "--locked", "--offline", "-j", "8", "--manifest-path", "rust/Cargo.toml", "-p", "car-harness", "--bin", "car-harness"], cwd=ROOT, env=env, check=True, creationflags=NO_WINDOW)
+        subprocess.run(["cargo", "build", "--release", "--locked", "--offline", "-j", "3", "--manifest-path", str(CRATES.parent / "Cargo.toml"), "-p", "car-harness", "--bin", "car-harness"], cwd=ROOT, env=env, check=True, creationflags=NO_WINDOW)
+        restore(originals)
+        originals = {}
         with tempfile.TemporaryDirectory(prefix="car-v0629-tick-") as scratch:
             root = Path(scratch)
             for name in ("USERPROFILE", "HOME", "CODEX_HOME", "LOCALAPPDATA", "APPDATA", "CAR_NO_REAL_REGISTRY", "CAR_NO_REAL_TOAST", "CODEX_AUTO_RESUME_DESKTOP"):
                 env[name] = str(root / name)
             env.update(TEMP=str(root), TMP=str(root))
             sizes = list(map(int, args.sizes.split(",")))
-            modes = ["stale" if args.stale_paths else "corrected"]
+            modes = ["cache" if args.experimental_cache else "stale" if args.stale_paths else "corrected"]
             if args.compare:
-                modes += ["stale", "cache"]
-            exe = str(ROOT / "rust/target/release/car-harness.exe")
+                modes += ["stale"]
+            exe = str(target / "release/car-harness.exe")
             with args.log.open("wb") as log:
+                log.write(("META " + json.dumps({"base": git_head(), "taken_utc": now_utc(), "experimental_cache": args.experimental_cache}) + "\n").encode())
                 for mode in modes:
                     world = root / mode
                     for count in sizes:
@@ -395,18 +413,24 @@ def main():
                         run_env["CAR_TICK_CACHE_RESOLVE"] = "1"
                     print("CASE", mode, flush=True)
                     log.write(f"CASE {mode}\n".encode())
+                    log.write(("LOAD " + json.dumps(read_load(f"{mode} before")) + "\n").encode())
                     log.flush()
                     result_path = world / "report.json"
-                    subprocess.run([exe, "bench", "tick", "--fixtures", str(world), "--records", args.sizes, "--samples", str(args.samples), "--warmup", "2", "--budget", "300", "--json", str(result_path)], cwd=ROOT, env=run_env, stdout=log, check=True, creationflags=NO_WINDOW)
+                    command = [exe, "bench", "tick", "--fixtures", str(world), "--records", args.sizes, "--samples", str(args.samples), "--warmup", str(args.warmup), "--budget", str(args.budget), "--json", str(result_path)]
+                    if mode == "stale":
+                        command.append("--stale-path-control")
+                    subprocess.run(command, cwd=ROOT, env=run_env, stdout=log, check=True, creationflags=NO_WINDOW)
                     result = json.loads(result_path.read_text(encoding="utf-8"))
                     for row in result["rows"]:
-                        assert row["waiting"] == row["records"], row
+                        if row["waiting"] != row["records"] or row["backend_calls"]:
+                            raise RuntimeError(f"probe waiting fixture verification failed: {row}")
                     log.write(("REPORT " + json.dumps(result) + "\n").encode())
+                    log.write(("LOAD " + json.dumps(read_load(f"{mode} after")) + "\n").encode())
                 if args.idle:
                     print("CASE host-idle", flush=True)
                     log.write(b"CASE host-idle\n")
                     log.flush()
-                    dll = max((ROOT / "rust/target/release").rglob("car_core.dll"), key=lambda path: path.stat().st_mtime_ns)
+                    dll = max((target / "release").rglob("car_core.dll"), key=lambda path: path.stat().st_mtime_ns)
                     subprocess.run([os.sys.executable, "-X", "utf8", str(Path(__file__).resolve()), str(args.fixtures), "--idle-dll", str(dll)], cwd=ROOT, env=env, stdout=log, check=True, creationflags=NO_WINDOW)
     finally:
         restore(originals)
