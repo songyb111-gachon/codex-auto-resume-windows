@@ -218,6 +218,28 @@ class Records(unittest.TestCase):
             self.assertEqual(code, 0, output)
             self.assertFalse(note.exists(), said)
 
+    def test_a_stale_record_never_comes_true_again(self):
+        # REV-INST-11: a first installation's record, a complete tree an older installer put there since, and a new run that
+        # ends between its two writes. What is installed is a finished installation, not that first one.
+        code, output = signin.run_ps(r"""
+Set-StrictMode -Version 2.0
+$pendingPath = Join-Path $OwnedHome '.codex-auto-resume-installing'
+$AppDir = Join-Path $OwnedHome 'app'
+$installTag = Join-Path $AppDir '.codex-auto-resume-installing'
+$SkipStartup = $true
+Save-PendingInstall -From $null -Running $false -Version ''
+$null = [IO.Directory]::CreateDirectory((Join-Path $AppDir '.codex-plugin'))
+[IO.File]::WriteAllText((Join-Path $AppDir '.codex-plugin\plugin.json'), '{}')
+if (Get-PendingInstall $OwnedHome) { throw 'the stale record counts before the run' }
+$whole = (Get-Command Set-InstallTag).ScriptBlock
+function Set-InstallTag { & $whole; throw 'cut' }
+$held = [IO.File]::Open($pendingPath, 'Open', 'Read', 'None')
+try { Save-PendingInstall -From standard -Running $true -Version '0.6.28' } catch { } finally { $held.Dispose() }
+$now = Get-PendingInstall $OwnedHome
+if ($now -and $now.From -ceq 'first') { throw 'the stale first installation is true again' }
+""", self.home)
+        self.assertEqual(code, 0, output)
+
 
 if __name__ == "__main__":
     unittest.main()

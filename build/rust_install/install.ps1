@@ -1686,9 +1686,11 @@ function Save-PendingInstall {
         $stream.Write($bytes, 0, $bytes.Length)
         $stream.Flush($true)
     } finally { $stream.Dispose() }
-    if (Test-Path -LiteralPath $AppDir) { Set-InstallTag }
+    # The record first, its tag after: a complete tree without the tag makes a record void, so a run cut short between
+    # the two leaves a finished installation. The other way round the tag made a stale record true again (REV-INST-11).
     if (Test-Path -LiteralPath $pendingPath) { [IO.File]::Replace($temp, $pendingPath, [System.Management.Automation.Language.NullString]::Value) }
     else { [IO.File]::Move($temp, $pendingPath) }
+    if (Test-Path -LiteralPath $AppDir) { Set-InstallTag }
 }
 
 function Set-InstallTag {
