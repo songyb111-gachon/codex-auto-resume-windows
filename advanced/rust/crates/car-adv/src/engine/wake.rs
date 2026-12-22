@@ -36,6 +36,8 @@ pub const ASK_EVERY: f64 = 60.0;
 pub const USAGE_LIMIT: &str = "usage_limit";
 /// Start the 5-hour window early, whose occasions it wakes for too (v0.6.20).
 pub const ANCHOR: &str = "window_anchor";
+/// Stop near a limit, whose held window is a reason to wake while it stands on.
+pub const USAGE_PAUSE: &str = "usage_pause";
 
 /// `_number(value)`: a positive int or float as a float, else None.
 fn positive(value: &Value) -> Option<f64> {
@@ -218,10 +220,20 @@ impl WakeForReset {
         }
         let rules =
             bound.read(|scoped| scoped.state.reset_rules(&Value::Null, &Value::Bool(true)))?;
+        // Only what still acts is a reason to wake: a rule stays while its capability only watches, and a window stays
+        // marked as held after Stop near a limit is turned off (bug hunt ADVE-4).
+        let acting =
+            |capability: &Value| bound.with(|scoped| scoped.armed(capability)) == Some(true);
         for rule in rules {
-            found.push(positive(sql::get(&rule, "due_at")));
+            if acting(sql::get(&rule, "capability")) {
+                found.push(positive(sql::get(&rule, "due_at")));
+            }
         }
-        let meter = bound.read(|scoped| scoped.state.meter())?;
+        let meter = if acting(&word(USAGE_PAUSE)) {
+            bound.read(|scoped| scoped.state.meter())?
+        } else {
+            Vec::new()
+        };
         for (_, row) in meter {
             let held = sql::get(&row, "paused_reset_at");
             if !matches!(held, Value::Null) && sql::py_eq(held, sql::get(&row, "reset_at")) {
