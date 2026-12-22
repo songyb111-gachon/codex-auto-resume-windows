@@ -1,6 +1,7 @@
 //! A checked handle belongs to a read, never to the watcher or the source.
 use super::*;
 use car_platform::files::file_identity;
+use std::time::Duration;
 
 pub(super) struct Checked {
     name: String,
@@ -20,13 +21,20 @@ impl LocalSource {
         ))
     }
 
-    fn open_checked(&self, kind: &str) -> Result<Checked> {
+    fn open_checked(&self, kind: &str, wait: Duration) -> Result<Checked> {
         let spec = crate::paths::kind(kind).ok_or(Error::Python("KeyError"))?;
         let Some(file) = self.discover(kind)? else {
             return Err(self.missing(kind));
         };
-        self.check_file(&file, spec)?
-            .ok_or_else(|| Self::unsupported(kind))
+        let checked = self
+            .check_file(&file, spec, wait)?
+            .ok_or_else(|| Self::unsupported(kind))?;
+        if !winpath::same_path(&parent_of(&checked.path), &self.home) {
+            return Err(Error::source(
+                "Codex database path is outside configured home",
+            ));
+        }
+        Ok(checked)
     }
 
     pub(super) fn missing(&self, kind: &str) -> Error {
@@ -37,15 +45,17 @@ impl LocalSource {
         }
     }
 
-    pub(super) fn check_file(&self, file: &str, spec: &Kind) -> Result<Option<Checked>> {
+    /// The file opened, where its schema is one this product reads. Where the file is, a read asks for itself.
+    pub(super) fn check_file(
+        &self,
+        file: &str,
+        spec: &Kind,
+        wait: Duration,
+    ) -> Result<Option<Checked>> {
         let unsupported = || Self::unsupported(spec.name);
         let path = safe_path(self.os(), file).map_err(|_| unsupported())?;
-        if !winpath::same_path(&parent_of(&path), &self.home) {
-            return Err(Error::source(
-                "Codex database path is outside configured home",
-            ));
-        }
         let db = sql::connect(Path::new(&path)).map_err(|_| unsupported())?;
+        db.busy_timeout(wait).map_err(|_| unsupported())?;
         if !Self::schema_ok(&db, spec).unwrap_or(false) {
             return Ok(None);
         }
@@ -117,14 +127,27 @@ impl<'a> ReadBatch<'a> {
         kind: &str,
         body: impl FnOnce(&Connection) -> Result<T>,
     ) -> Result<T> {
+        self.read_within(sql::BUSY_TIMEOUT, kind, body)
+    }
+
+    /// `read`, waiting no longer than `wait` for a lock of Codex's.
+    fn read_within<T>(
+        &mut self,
+        wait: Duration,
+        kind: &str,
+        body: impl FnOnce(&Connection) -> Result<T>,
+    ) -> Result<T> {
         let slot = &mut self.slots[DB_KINDS
             .iter()
             .position(|spec| spec.name == kind)
             .ok_or(Error::Python("KeyError"))?];
         let checked = match slot.take().filter(|old| old.current(self.source, kind)) {
-            Some(held) => held,
+            Some(held) => {
+                let _ = held.db.busy_timeout(wait);
+                held
+            }
             None => {
-                let mut fresh = self.source.open_checked(kind)?;
+                let mut fresh = self.source.open_checked(kind, wait)?;
                 if self.reuse {
                     fresh.version = fresh.version();
                 }
@@ -133,6 +156,8 @@ impl<'a> ReadBatch<'a> {
         };
         let answer = body(&checked.db);
         if self.reuse && answer.is_ok() {
+            // Whether it still serves is asked without waiting: the read that opens it again does the waiting.
+            let _ = checked.db.busy_timeout(Duration::ZERO);
             *slot = Some(checked);
         }
         match answer {
@@ -147,6 +172,9 @@ impl<'a> ReadBatch<'a> {
 // Windows SQLite connections deny replacement. Only detached rows can survive an
 // iterator yield. For a rollback database the header contains both the change
 // counter and schema cookie. Never extrapolate that counter to WAL or a journal.
+// No lock is taken: one over the file covers SQLite's own lock bytes, and a writer
+// of Codex's that does not wait would be refused. A write under way leaves a journal,
+// or moves the header by the time it is committed; until then the rows still stand.
 #[derive(PartialEq)]
 struct Stamp {
     path: String,
@@ -167,8 +195,6 @@ impl Stamp {
         }
         let id = file_identity(Path::new(&path))?;
         let mut db = std::fs::File::open(&path).ok()?;
-        // An exclusive writer (including a pending SQLite lock) is uncertainty.
-        db.try_lock_shared().ok()?;
         let mut header = [0; 100];
         db.read_exact(&mut header).ok()?;
         if header[18..20] != [1, 1] || header[24..28] != header[92..96] {
@@ -245,8 +271,9 @@ impl Rows {
             .collect::<Vec<_>>()
             .join(",");
         let statement = format!("WITH wanted(pos,key) AS (VALUES {values}) {select}");
+        // The single read that follows a refusal waits for the lock: waiting here too would double it.
         let (table, found) = batch
-            .read(kind, |db| {
+            .read_within(Duration::ZERO, kind, |db| {
                 if kind == "history" && !projection_table(db)? {
                     return Ok((false, Vec::new()));
                 }

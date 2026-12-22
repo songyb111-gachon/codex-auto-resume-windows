@@ -282,7 +282,7 @@ impl LocalSource {
     pub fn resolve(&self, kind: &str) -> Result<String> {
         let found = crate::paths::kind(kind).ok_or(Error::Python("KeyError"))?;
         if let Some(path) = self.discover(kind)? {
-            if self.check_file(&path, found)?.is_some() {
+            if self.check_file(&path, found, sql::BUSY_TIMEOUT)?.is_some() {
                 return Ok(name_of(&path));
             }
             Err(Self::unsupported(kind))

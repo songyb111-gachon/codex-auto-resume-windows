@@ -1,5 +1,5 @@
-//! Seat r5rev, the reproducing review of v0.6.29's step R5: three things the scalar reads before it did not do. Each
-//! test holds the read before R5 (and v0.6.26's) and fails on 18c679b53.
+//! Found by the reproducing review of v0.6.29's step R5: what its batches did that the single reads before them did not. Each
+//! test holds the read before R5 (and v0.6.26's).
 use car_codex::{LocalSource, system::PolicyOs};
 use car_machine::json::Value;
 use rusqlite::Connection;
@@ -64,9 +64,9 @@ fn held(path: &Path) -> Connection {
     writer
 }
 
-/// A database Codex holds locked costs one read's 3-second wait (`sqlite3.connect(timeout=3)`), then the refusal. The
-/// batch waits it out, then asks the scalar read, which waits it out again. Measured against the scalar read made in
-/// the same moment, so a loaded PC slows both.
+/// A database Codex holds locked costs one read's 3-second wait (`sqlite3.connect(timeout=3)`), then the refusal: the batch
+/// does not wait for a lock, and the single read it leaves the answer to does. Measured against that read made in the same
+/// moment, so a loaded PC slows both.
 #[test]
 fn a_locked_database_is_waited_for_once() {
     let (_world, home, reader) = world("locked");
@@ -108,9 +108,8 @@ fn a_locked_state_database_is_waited_for_once_by_the_listing() {
     );
 }
 
-/// Reading never refuses Codex a write: SQLite lets a writer reserve (`BEGIN IMMEDIATE`) while others read. The stamp's
-/// shared lock over the whole file covers SQLite's reserved byte too, so a writer that does not wait meets "database is
-/// locked".
+/// Reading never refuses Codex a write: SQLite lets a writer reserve (`BEGIN IMMEDIATE`) while others read. A lock over the
+/// file, even a shared one, covers SQLite's reserved byte too, and a writer that does not wait meets "database is locked".
 #[test]
 fn a_read_never_refuses_a_writer() {
     let (_world, home, reader) = world("writer");

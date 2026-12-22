@@ -539,7 +539,8 @@ mod tests {
             receive.recv_timeout(Duration::from_secs(10)),
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
         ));
-        assert_eq!(reader.done.recv_timeout(Duration::from_secs(10)), Ok(()));
+        // A guard against a hang, no more: a debug build reads these megabytes in 7 to 10 s on a loaded PC.
+        assert_eq!(reader.done.recv_timeout(Duration::from_secs(120)), Ok(()));
         assert!(reader.join().is_ok(), "the reader's panic was not caught");
     }
 
@@ -631,7 +632,8 @@ mod tests {
             Arc::new(Mutex::new(None)),
             send,
         );
-        assert_eq!(reader.done.recv_timeout(Duration::from_secs(10)), Ok(()));
+        // A guard against a hang, no more: a debug build reads these megabytes in 7 to 10 s on a loaded PC.
+        assert_eq!(reader.done.recv_timeout(Duration::from_secs(120)), Ok(()));
         assert!(reader.join().is_ok());
         let logged = logged.lock().unwrap().clone();
         let expected: Vec<String> = (0..count)
