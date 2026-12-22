@@ -56,7 +56,6 @@ fn a_typed_custom_wait_is_taken_only_within_its_range() {
 }
 
 #[test]
-#[ignore = "bug hunt: PROM-5"]
 fn a_structured_retry_after_longer_than_a_day_still_sets_a_floor() {
     let mut payload = Map::new();
     payload.insert(Str::from("retryAfterSeconds"), Value::from(86401_i64));

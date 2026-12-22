@@ -88,8 +88,9 @@ const RETRY_AFTER_KEYS: &[&str] = &[
     "retryAfter",
     "retry_after",
 ];
-/// `MAX_RETRY_AFTER`: a day.
-pub const MAX_RETRY_AFTER: i64 = 86400;
+/// `MAX_RETRY_AFTER`: a week, the longest window of usage Codex has. A longer number is no wait a server names but a
+/// damaged one (milliseconds, a date), and taken as a wait it would park the task for good.
+pub const MAX_RETRY_AFTER: i64 = 7 * 86400;
 
 /// `CODES.get(tag)`.
 pub fn code_category(tag: &str) -> Option<&'static str> {
@@ -221,13 +222,13 @@ fn classify_parts(
             .and_then(code_category)
             .and_then(FailureCategory::parse)
         {
-            return category;
             // A refused sign-in is never retried (standard A14), whatever connection word carries it.
             if TRANSIENT.contains(&category.as_str())
                 && let Some(refused @ FailureCategory::TerminalAuth) = status.map(status_category)
             {
                 return refused;
             }
+            return category;
         }
         return status.map_or(FailureCategory::Unknown, status_category);
     }
@@ -251,7 +252,7 @@ fn classify_parts(
     FailureCategory::Unknown
 }
 
-/// `wait_seconds(value)`: whole seconds from 1 to a day, or None.
+/// `wait_seconds(value)`: whole seconds from 1 to a week, or None.
 pub fn wait_seconds(value: &Value) -> Option<i64> {
     match value {
         Value::Int(number) => number
