@@ -189,12 +189,28 @@ pub fn try_now(state: &AdvancedState, item_id: &Value) -> Result<Option<i64>> {
         let Some(tries) = row.map(|row| (tries_of(&row) + 1).min(TRIES)) else {
             return Ok(None);
         };
-        sql::exec(
+        let counted = sql::exec(
             connection,
             "UPDATE outbox SET tries = ? WHERE item_id = ?",
             &[int(tries), item_id.clone()],
         )?;
-        Ok(Some(tries))
+        match counted {
+            1 => Ok(Some(tries)),
+            _ => Err(Error::state("a try could not be counted")),
+        }
+    })
+}
+
+/// A try [`try_now`] counted that was not made - the channel's secret could not be read - counted no more: the row has
+/// `tries` again.
+pub fn untried(state: &AdvancedState, item_id: &Value, tries: &Value) -> Result<()> {
+    state.writing(|connection| {
+        sql::exec(
+            connection,
+            "UPDATE outbox SET tries = ? WHERE item_id = ? AND state = ?",
+            &[tries.clone(), item_id.clone(), waiting_word()],
+        )?;
+        Ok(())
     })
 }
 

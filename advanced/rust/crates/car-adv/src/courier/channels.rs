@@ -189,8 +189,8 @@ fn saved_text(secrets: &Secrets<'_>, name: &str) -> Result<Option<String>, Failu
 }
 
 /// The webhook's address and the token that belongs to it. The Dashboard may save another pair between the two reads
-/// (`keep::change` writes the address before its token), so the address is read again after the token: one that moved
-/// says the token may be the other's.
+/// (`keep::change` takes the address out before its token changes and puts it in after), so the address is read again
+/// after the token: one that moved says the token may be the other's.
 fn webhook_saved(secrets: &Secrets<'_>) -> Result<(String, Option<String>), Failure> {
     let mut url = saved_text(secrets, "webhook_url")?;
     for _ in 0..3 {
@@ -416,6 +416,9 @@ pub fn drain_while(
 ) -> Result<i64, Raised> {
     let state = runtime.state();
     let now = now.unwrap_or_else(|| runtime.clock());
+    // the pass's own time goes on as the state's clock does: each send is dated when it went, not when the pass began
+    let began = state.clock_now();
+    let moment = || now + (state.clock_now() - began).max(0.0);
     for channel in outbox::expire(state, now)? {
         counted(
             runtime,
@@ -423,14 +426,17 @@ pub fn drain_while(
             &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
         )?;
     }
-    let since = state
-        .arming()
-        .ok()
-        .and_then(|arming| match arming.get(CAPABILITY) {
-            Some(Value::Object(row)) => row.get("since").cloned(),
-            _ => None,
-        })
-        .unwrap_or(Value::Null);
+    let turned_on = || {
+        let arming = state.arming();
+        arming
+            .ok()
+            .and_then(|arming| match arming.get(CAPABILITY) {
+                Some(Value::Object(row)) => row.get("since").cloned(),
+                _ => None,
+            })
+            .unwrap_or(Value::Null)
+    };
+    let since = turned_on();
     for channel in outbox::stale(state, &since, now)? {
         counted(
             runtime,
@@ -445,16 +451,18 @@ pub fn drain_while(
             &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
         )?;
     }
-    // the pass's own time goes on as the state's clock does: each send is dated when it went, not when the pass began
-    let began = state.clock_now();
-    let moment = || now + (state.clock_now() - began).max(0.0);
+    // turned off and on again counts as off: what waited then is dropped by the next pass (`outbox::stale`)
     let on = || {
         let states = runtime.states();
         states.is_ok_and(|states| states.state_of(CAPABILITY) == ArmingState::Armed)
+            && turned_on() == since
     };
+    // counted once and from here on: the state keeps so many rows, and forgets sent ones before waiting ones
+    let already = outbox::sent_lately(state, now)?;
+    let mut refusing: Vec<String> = Vec::new();
     let mut sent = 0;
     for row in outbox::due(state, now)? {
-        if !on() || !go_on() || outbox::sent_lately(state, moment())? >= outbox::HOURLY {
+        if !on() || !go_on() || already + sent >= outbox::HOURLY {
             break;
         }
         let channel = car_machine::pytext::py_str(sql::get(&row, "channel"));
@@ -462,6 +470,9 @@ pub fn drain_while(
         let options = state.options(&string(CAPABILITY))?;
         if !sql::py_eq(sql::get(&options, &channel), &int(ON)) {
             drop_row(runtime, &row, &channel, now)?;
+            continue;
+        }
+        if refusing.contains(&channel) {
             continue;
         }
         let Some(tries) = outbox::try_now(state, &item)? else {
@@ -494,30 +505,40 @@ pub fn drain_while(
                     && outbox::refusals_today(state, &Value::from(channel.as_str()), at)?
                         >= outbox::TRIPWIRE
                 {
-                    let tripped = (|| -> Result<(), crate::state::Error> {
-                        let generation = sql::get(&state.meta()?, "generation").clone();
-                        state.set_option(
-                            &string(CAPABILITY),
-                            &string(&channel),
-                            &int(OFF),
-                            &generation,
-                            &string(Actor::Tripwire.as_str()),
-                            &Value::Null,
-                        )?;
-                        counted(runtime, CAPABILITY, &format!("off_{channel}"))?;
-                        Ok(())
-                    })();
-                    let _ = tripped;
+                    // tried again where another option was saved meanwhile; refused or not, it is sent no more now
+                    let _ = (0..3).any(|_| switch_off(runtime, &channel).is_ok());
+                    refusing.push(channel);
                 }
                 continue;
             }
-            Err(other) => return Err(Raised::Send(other)),
+            Err(other) => {
+                if other == Failure::raised("SecretError") {
+                    outbox::untried(state, &item, sql::get(&row, "tries"))?;
+                }
+                return Err(Raised::Send(other));
+            }
         }
         outbox::tried(state, &item, tries, true, at)?;
         counted(runtime, CAPABILITY, &format!("sent_{channel}"))?;
         sent += 1;
     }
     Ok(sent)
+}
+
+/// A channel that refused too often today turned off.
+fn switch_off(runtime: &dyn Runtime, channel: &str) -> Result<(), crate::state::Error> {
+    let state = runtime.state();
+    let generation = sql::get(&state.meta()?, "generation").clone();
+    state.set_option(
+        &string(CAPABILITY),
+        &string(channel),
+        &int(OFF),
+        &generation,
+        &string(Actor::Tripwire.as_str()),
+        &Value::Null,
+    )?;
+    let _ = counted(runtime, CAPABILITY, &format!("off_{channel}"));
+    Ok(())
 }
 
 /// A row dropped for what it needed and did not have; its tries stay the ones it had before this pass.
