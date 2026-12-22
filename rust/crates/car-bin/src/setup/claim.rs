@@ -29,8 +29,10 @@ pub const OCCUPIED_NAMES: &[&str] = &[
     RUNTIME_CONFIG,
 ];
 
-/// Whether `name`, in a folder nobody has claimed, is one an installation would take for its own.
+/// Whether `name`, in a folder nobody has claimed, is one an installation would take for its own. Windows drops the dots
+/// and spaces at a name's end when it opens it, so `app. ` (which only a `\\?\` path can make) is taken for `app`.
 fn occupies(name: &str) -> bool {
+    let name = name.trim_end_matches(['.', ' ']);
     OCCUPIED_NAMES
         .iter()
         .any(|each| each.eq_ignore_ascii_case(name))
@@ -113,6 +115,9 @@ mod tests {
             "RUNTIME.JSON",
             "app.old-20260101",
             "Runtime.OLD-1",
+            "App.",
+            "runtimes ",
+            "RUNTIME. .",
         ] {
             assert!(occupies(name), "{name}");
         }

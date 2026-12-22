@@ -67,8 +67,33 @@ class SomebodysFolder(Installs):
                 self.assertIn("nothing was installed", done.stdout)
                 self.assertEqual([str(path.relative_to(home)) for path in home.rglob("*") if path.is_file()],
                                  [os.path.join(name, "notes.txt")])
+                self.assertIn("         " + name + "\n", done.stdout, "it names what it met")
                 theirs.unlink()
                 theirs.parent.rmdir()
+
+    def test_a_marker_alone_does_not_make_the_folders_beside_it_ours(self):
+        # The setup program claims a root before install.ps1 starts, and an installation that stopped early leaves the
+        # marker: neither says that an `app` there is this program's.
+        stage = self.stage("standard")
+        home = self.scratch.home
+        home.mkdir(parents=True)
+        (home / ".owned-by-codex-auto-resume").write_text("Created by codex-auto-resume.", encoding="ascii")
+        for name in ("App", "Runtime", "runtimes", "notes.old-2025"):
+            with self.subTest(name):
+                theirs = home / name / "deep" / "notes.txt"
+                theirs.parent.mkdir(parents=True)
+                theirs.write_text("somebody's", encoding="ascii")
+                done = self.scratch.install(stage, "-Silent")
+                self.assertEqual(done.returncode, 1, self.said(done))
+                self.assertIn("         " + name + "\n", done.stdout)
+                self.assertEqual(theirs.read_text(encoding="ascii"), "somebody's")
+                self.assertEqual(sorted(path.name for path in home.iterdir()), [".owned-by-codex-auto-resume", name])
+                theirs.unlink()
+                theirs.parent.rmdir()
+                theirs.parent.parent.rmdir()
+        (home / "runtimes").mkdir()
+        self.ok(stage)
+        self.assertTrue((home / "runtimes").is_dir(), "a first installation deletes no runtimes folder")
 
 
 class AdvancedEntered(Installs):

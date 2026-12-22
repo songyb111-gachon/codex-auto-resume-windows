@@ -591,6 +591,48 @@ function Get-SetupClaim {
     return $root
 }
 
+function Test-InstalledHere {
+    <#
+        Whether an installation of ours has been in this root, by what it leaves there itself. The root's own marker is no
+        such thing: claim-home writes it before this script moves anything, so a folder claimed a moment ago has it too.
+    #>
+    param([string]$Root)
+    foreach ($name in @('config\.owned-by-codex-auto-resume', 'config\settings.json', 'config\state.sqlite', 'runtime.json',
+                        '.codex-auto-resume-installing', '.codex-auto-resume-install-journal.json', $RemovalNote,
+                        'CodexAutoResumeSettings.exe', 'uninstall\install.ps1', 'app\bin\codex-auto-resume.exe',
+                        'app\src\codex_auto_resume\__init__.py', 'app\scripts\plugin_setup.py')) {
+        if (Test-Path -LiteralPath (Join-Path $Root $name) -PathType Leaf) { return $true }
+    }
+    return $false
+}
+
+function Get-NotOurs {
+    # The folders with somebody's files in them that this script would move aside or delete by name (app, runtime, runtimes
+    # and every *.old-*), compared as Windows does. Asked only of a root no installation of ours has been in.
+    param([string]$Root)
+    foreach ($item in @(Get-ChildItem -LiteralPath $Root -Force -ErrorAction Stop)) {
+        $name = $item.Name.TrimEnd('.', ' ')
+        if (@('app', 'runtime', 'runtimes') -notcontains $name -and $name -notlike '*.old-*') { continue }
+        if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $item.Name; continue }
+        # One that cannot be read whole is not an empty one.
+        $inside = $null
+        try { $inside = @(Get-ChildItem -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop | Where-Object { -not $_.PSIsContainer }) }
+        catch { $item.Name; continue }
+        if ($inside.Count -gt 0) { $item.Name }
+    }
+}
+
+function Write-NotOurs {
+    # The refusal of a folder that is somebody's: which folder, and what in it an installation would have taken.
+    param([string[]]$Names)
+    Fail 'This directory holds files no installation of ours has claimed; nothing was installed.'
+    Write-Host ('       ' + $InstallHome)
+    foreach ($name in $Names) { Write-Host ('         ' + $name) }
+    Write-Host '       Installing here would move those aside and then delete them. Point'
+    Write-Host '       CODEX_AUTO_RESUME_PLUGIN_HOME at an empty location, or remove them'
+    Write-Host '       yourself first if they really are a broken installation of ours.'
+}
+
 function Write-RootNotResolved {
     <#
         The refusal when the installation root cannot be proved to hold app\ and runtime\: `$Done` is "removed" or
@@ -2824,18 +2866,24 @@ if ($why) {
     exit 1
 }
 if ($LASTEXITCODE -ne 0) {
-    Fail 'This directory holds files no installation of ours has claimed; nothing was installed.'
-    Write-Host ('       ' + $InstallHome)
-    foreach ($line in @($claim | Select-Object -Skip 2)) { Write-Host ('         ' + $line) }
-    Write-Host '       Installing here would move those aside and then delete them. Point'
-    Write-Host '       CODEX_AUTO_RESUME_PLUGIN_HOME at an empty location, or remove them'
-    Write-Host '       yourself first if they really are a broken installation of ours.'
+    Write-NotOurs -Names @($claim | Select-Object -Skip 2)
     exit 1
 }
 $OwnedHome = Resolve-Canonical (@($claim)[1])
 if (-not $OwnedHome -or -not (Test-PathInside $AppDir $OwnedHome)) {
     Write-RootNotResolved -Done 'installed'
     exit 1
+}
+# The marker says whose the root is, not what is in it: it may be a moment old (the setup program claims before this script
+# starts), or from an installation that stopped before it copied anything, in a folder that is used for something else.
+# Where no installation of ours has been, a folder this script would move or delete is somebody's (REV-INST-1).
+$firstHere = -not (Test-InstalledHere $OwnedHome)
+if ($firstHere) {
+    $theirs = @(Get-NotOurs $OwnedHome)
+    if ($theirs.Count -gt 0) {
+        Write-NotOurs -Names $theirs
+        exit 1
+    }
 }
 # A root outside the profile is made private to the person before a file of the program goes into it (R2).
 if ((Protect-RelocatedHome -Root $OwnedHome -Profile $env:USERPROFILE) -eq 'protected') {
@@ -3527,8 +3575,8 @@ try {
         if ($aside -and (Test-Path -LiteralPath $aside)) { $null = Remove-OwnedItem $aside }
     }
     # D8: the Pythons a person chose in the advanced edition (runtimes\ and runtimes\chosen.json) - this version runs
-    # none, in either edition, and has no card to delete them on.
-    if (Test-Path -LiteralPath $ChosenRuntimes) {
+    # none, in either edition, and has no card to delete them on. A first installation here has none to delete.
+    if (-not $firstHere -and (Test-Path -LiteralPath $ChosenRuntimes)) {
         if (Remove-OwnedItem $ChosenRuntimes) { Ok 'Removed the Pythons chosen in the advanced edition, which this version does not use' }
         else { Step 'A Python chosen in the advanced edition is still in use; it is removed by the next update or repair' }
     }
