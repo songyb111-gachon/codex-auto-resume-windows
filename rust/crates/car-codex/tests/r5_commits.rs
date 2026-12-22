@@ -354,3 +354,24 @@ fn a_database_locked_for_a_second_is_answered_after_it() {
         }
     }
 }
+
+/// No history file yet, and the state database that says whether one is due locked: a batch waits as long as single reads.
+#[test]
+fn a_history_not_made_yet_is_not_waited_for_twice() {
+    let (home, reader, ids, _) = world("unmade");
+    std::fs::remove_file(home.0.join(HISTORY)).unwrap();
+    let db = writer(&home.0.join(STATE), "DELETE");
+    db.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    let begin = Instant::now();
+    let single = reader.projection(&ids[0]);
+    let alone = begin.elapsed();
+    let begin = Instant::now();
+    let batch = reader.projections(&ids[..1]).next().unwrap();
+    let together = begin.elapsed();
+    eprintln!("single {alone:?}, batch {together:?}");
+    assert_eq!(single, batch);
+    assert!(
+        together < alone + Duration::from_millis(1500),
+        "single {alone:?}, batch {together:?}"
+    );
+}
