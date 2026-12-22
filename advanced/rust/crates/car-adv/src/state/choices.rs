@@ -382,40 +382,6 @@ impl AdvancedState {
         Ok(found)
     }
 
-    /// The set of waiting recoveries account_auto_switch last tried a switch for (0: none), a number its own code makes
-    /// of them. A private stamp beside its choices, which every version since v0.6.26 passes over: a watcher that
-    /// restarts still makes one try for each set (bug hunt ADVE-9).
-    pub fn switch_tried(&self) -> Result<i64> {
-        self.read(|connection| match connection {
-            None => Ok(0),
-            Some(connection) => sql::number(
-                connection,
-                "SELECT value FROM options WHERE capability='account_auto_switch' AND choice='tried:set'",
-                &[],
-            ),
-        })
-    }
-
-    /// `set` kept as the last one tried; None: none is.
-    pub fn note_switch_tried(&self, set: Option<i64>) -> Result<()> {
-        self.writing(|connection| {
-            match set {
-                Some(set) => sql::exec(
-                    connection,
-                    "INSERT OR REPLACE INTO options (capability, choice, value) \
-                     VALUES ('account_auto_switch', 'tried:set', ?)",
-                    &[int(set)],
-                )?,
-                None => sql::exec(
-                    connection,
-                    "DELETE FROM options WHERE capability='account_auto_switch' AND choice='tried:set'",
-                    &[],
-                )?,
-            };
-            Ok(())
-        })
-    }
-
     /// `stamped(capability, key)`: a time its own code keeps under `key`, or None.
     pub fn stamped(&self, capability: &Value, key: &Value) -> Result<Value> {
         if !is_stamp(capability, key) {

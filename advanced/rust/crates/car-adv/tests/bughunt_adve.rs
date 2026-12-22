@@ -185,7 +185,7 @@ const WAITS: &str = r#"{"records_in":[[{"category":"usage_limit","state":"waitin
 /// switches were asked for, and the times the ledger keeps.
 fn switches(
     name: &str,
-    view: &str,
+    view_text: &str,
     prior: Vec<Value>,
     looks: &[f64],
     before: &mut dyn FnMut(usize, &Case),
@@ -226,12 +226,19 @@ fn switches(
         name,
         &format!(
             r#"{{"capability":"account_auto_switch","armed":["account_auto_switch","account_switch"],
-            "view":{view}}}"#
+            "view":{view_text}}}"#
         ),
         |case| {
             let made = Case::new(case);
             let view = wake_ops::StandView::new(get(case, "view"), made.log.clone());
             for (nth, &now) in looks.iter().enumerate() {
+                // A view that names `{nth}` is one of its own for each look.
+                let own = view_text.contains("{nth}").then(|| {
+                    let text = view_text.replace("{nth}", &nth.to_string());
+                    let script = car_machine::compat::loads(&text).unwrap();
+                    wake_ops::StandView::new(&script, made.log.clone())
+                });
+                let view = own.as_ref().unwrap_or(&view);
                 *common::lock(&made.clock) = now;
                 before(nth, &made);
                 let home = std::path::PathBuf::from(&made.paths.home).join("codex");
@@ -243,7 +250,7 @@ fn switches(
                 seams.hands.restart = Some(Box::new(|_| panic!("restart")));
                 let code = AutoSwitch::new(seams);
                 made.held
-                    .scoped(&mut |scoped| code.look(scoped, &view, now).unwrap());
+                    .scoped(&mut |scoped| code.look(scoped, view, now).unwrap());
             }
             made.close();
             Value::Object(Map::new())
@@ -266,6 +273,17 @@ fn usage_wait(ids: &[&str]) -> String {
         })
         .collect();
     format!("[{}]", rows.join(","))
+}
+
+/// ADVE-9: a set another came after is still one that was tried.
+#[test]
+fn a_set_tried_before_another_is_not_tried_again() {
+    let (one, both) = (usage_wait(&["one"]), usage_wait(&["one", "two"]));
+    // Two reads of the waiting rows for a look that tries, one for a look that does not.
+    let view = format!(r#"{{"records_in":[{one},{one},{both},{both},{one}]}}"#);
+    let looks = [1800000000.0, 1800000060.0, 1800000120.0, 1800000180.0];
+    let (requests, _) = switches("sets-before", &view, vec![], &looks, &mut |_, _| {});
+    assert_eq!(requests, 2);
 }
 
 /// ADVE-9's neighbours: any number of restarts, and the same two waits in another order, are one try; a wait that joined
@@ -293,15 +311,17 @@ fn nothing_is_switched_when_the_wait_or_the_yes_went_during_the_search() {
     let gone = format!(r#"{{"records_in":[{wait},[]]}}"#);
     let at = [1800000000.0];
     assert_eq!(switches("gone", &gone, vec![], &at, &mut |_, _| {}).0, 0);
-    let paused = format!(
-        r#"{{"records_in":[{wait}],"settings":[{{"enabled":true}},{{"enabled":false}},{{"enabled":true}}]}}"#
-    );
-    // The first look finds recovery paused after the search; the next, on again, tries the same set.
-    let twice = [1800000000.0, 1800000060.0];
-    assert_eq!(
-        switches("paused", &paused, vec![], &twice, &mut |_, _| {}).0,
-        1
-    );
+    // `why_not` is replaced here and reads no settings: the first read is the one after the search. The first look finds
+    // recovery paused there; the next, on again, tries the same set.
+    let paused =
+        format!(r#"{{"records_in":[{wait}],"settings":[{{"enabled":false}},{{"enabled":true}}]}}"#);
+    let twice = [1800000000.0, 1800000060.0, 1800000120.0];
+    let mut seen = Vec::new();
+    let mut before = |_: usize, _: &Case| {
+        seen.push(SWITCHES.with(|state| state.borrow().requests));
+    };
+    let (requests, _) = switches("paused", &paused, vec![], &twice, &mut before);
+    assert_eq!((seen, requests), (vec![0, 0, 1], 1));
     let off = format!(r#"{{"records_in":[{wait}]}}"#);
     let mut turned = |_: usize, made: &Case| {
         for state in ["armed", "off"] {
@@ -316,7 +336,10 @@ fn nothing_is_switched_when_the_wait_or_the_yes_went_during_the_search() {
                 .unwrap();
         }
     };
-    assert_eq!(switches("turned", &off, vec![], &at, &mut turned).0, 0);
+    assert_eq!(
+        switches("turned-switch", &off, vec![], &at, &mut turned).0,
+        0
+    );
 }
 
 #[test]
@@ -350,23 +373,22 @@ fn a_changed_clock_neither_adds_switches_nor_stops_them_for_days() {
         let rows: Vec<String> = (0..n).flat_map(|n| [id(n), id(n)]).collect();
         format!(r#"{{"records_in":[{}]}}"#, rows.join(","))
     };
-    // Ten made ten days ahead. Set back: none now, none an hour later, one a day after the correction. A refused look
-    // reads the waits once, so the rows are the same throughout and the set is new by a mark of its own.
-    let same = format!(r#"{{"records_in":[{}]}}"#, id(0));
-    let mut fresh = |_: usize, made: &Case| made.held.state.note_switch_tried(None).unwrap();
+    // Ten made ten days ahead. Set back: none now, none an hour later, one a day after the correction. A set of its own
+    // for each look.
+    let own = format!(r#"{{"records_in":[{}]}}"#, usage_wait(&["wait-{nth}"]));
     let ahead = made(10, start + 864_000);
     let looks = [at(0), at(3_600), at(86_399), at(86_401)];
-    let (requests, _) = switches("ahead", &same, ahead, &looks, &mut fresh);
+    let (requests, _) = switches("ahead", &own, ahead, &looks, &mut |_, _| {});
     assert_eq!(requests, 1);
     // Ten made today; the clock says two days on for one look, then is right again.
-    let (requests, times) = switches(
-        "forward",
-        &same,
-        made(10, start - 3_600),
-        &[at(172_800), at(60)],
-        &mut fresh,
-    );
+    let today = made(10, start - 3_600);
+    let looks = [at(172_800), at(60)];
+    let (requests, times) = switches("forward", &own, today.clone(), &looks, &mut |_, _| {});
     assert_eq!(requests, 1, "{times:?}");
+    // Two days back for one look, then right again: today's ten are today's still.
+    let looks = [at(-172_800), at(60)];
+    let (requests, times) = switches("back", &own, today.clone(), &looks, &mut |_, _| {});
+    assert_eq!((requests, &times), (0, &today));
     let (requests, _) = switches(
         "nine",
         &each(2),
@@ -614,6 +636,15 @@ fn a_start_in_doubt_keeps_its_wait_across_restarts() {
         ),
         [2, 0, 0, 0, 2, 0]
     );
+    // The second answer not seen either: the wait is the doubled one, as without a restart.
+    assert_eq!(
+        restarts(
+            "doubled",
+            r#"["unconfirmed","unconfirmed","unconfirmed","unconfirmed","started"]"#,
+            &[0.0, 301.0, 602.0, 900.0, 902.0]
+        ),
+        [2, 2, 0, 0, 2]
+    );
     assert_eq!(
         restarts(
             "mixed",
@@ -718,6 +749,75 @@ fn a_stop_owed_is_made_once_or_said_once() {
     assert_eq!(owed("owed-0", 0, 4), (1, 0));
     assert_eq!(owed("owed-3", 3, 6), (1, 0));
     assert_eq!(owed("owed-long", 14, 20), (0, 1));
+}
+
+/// The stop owed as the list cannot be read, then `after` seconds later - by a watcher started anew where `restart` - the
+/// list readable and a conversation running: the stops asked for, and whether the person was told.
+fn owed_after(name: &str, after: f64, restart: bool) -> (usize, bool) {
+    let mut told = false;
+    let log = usage_case(name, |made, shared| {
+        let view = ScriptView(shared);
+        merged(
+            shared,
+            "turns",
+            r#"{"running":{"raise":"TurnsUnavailable"}}"#,
+        );
+        let mut held = stop(made, shared);
+        held.with(|inner| assert!(inner.tick_errand(&view).is_none()));
+        shared.merge(&turns("inProgress"));
+        *common::lock(&made.clock) += after;
+        if restart {
+            held = stop(made, shared);
+        }
+        held.with(|inner| {
+            for _ in 0..2 {
+                if let Some((targets, window)) = inner.tick_errand(&view) {
+                    inner
+                        .run(&view, &mut shared.guards(), targets, window)
+                        .unwrap();
+                }
+            }
+            let said = format!("{:?}", inner.notices(1800000000.0 + after));
+            told = said.contains("not_stopped");
+        });
+        // Whatever came of it, the next watcher owes nothing.
+        let next = stop(made, shared);
+        next.with(|inner| assert!(inner.tick_errand(&view).is_none()));
+    });
+    (calls(&log, "ipc.stop"), told)
+}
+
+/// ADVE-8: a stop still owed outlives a restart; one owed for too long - the PC slept - stops no work begun since.
+#[test]
+fn a_stop_owed_outlives_a_restart_and_is_never_made_late() {
+    assert_eq!(owed_after("owed-soon", 60.0, false), (1, false));
+    assert_eq!(owed_after("owed-restart", 60.0, true), (1, false));
+    assert_eq!(owed_after("owed-slept", 600.0, false), (0, true));
+    assert_eq!(owed_after("owed-both", 600.0, true), (0, true));
+}
+
+/// ADVE-4: turned off after the tick that brought the errand, the stop's window is no reason either.
+#[test]
+fn a_capability_turned_off_since_the_tick_is_no_reason_to_wake() {
+    let due = |name: &str, state: &str| {
+        let result = scratch(
+            name,
+            &format!(
+                r#"{{"capability":"wake_for_reset","now":1800000000.0,
+                "armed":["wake_for_reset","usage_meter","usage_pause"],
+                "setup":[["move",["usage_pause","armed"],{{"actor":"dashboard"}}],
+                    ["save_meter",[[{{"bucket":"codex","window_minutes":300,
+                        "used_percent":98,"reset_at":1800003600}}]],{{}}],
+                    ["mark_meter",["codex",300],{{"paused_reset_at":1800003600}}]],
+                "steps":[["tick"],["call","move",["usage_pause","{state}"],{{"actor":"dashboard"}}],
+                    ["run"],["due"]]}}"#
+            ),
+            |case| wake_ops::answer("wk", case).unwrap().unwrap(),
+        );
+        list(get(&result, "answers"))[3].clone()
+    };
+    assert_eq!(due("wake-since-on", "armed"), Value::Float(1800003480.0));
+    assert_eq!(due("wake-since-off", "off"), Value::Null);
 }
 
 /// ADVE-4's neighbours: turned on again, the held window is a reason again; and a reset message's own reason stays when
@@ -841,6 +941,7 @@ fn a_steer_and_an_open_are_asked_again_right_before_they_act() {
     let steers = |name: &str, between: &dyn Fn(&Case, &Shared)| {
         let sent = Arc::new(AtomicUsize::new(0));
         let count = sent.clone();
+        let during = name == "steer-during";
         scratch(
             name,
             r#"{"capability":"steer_send","now":1800000000.0,"armed":["steer_send"]}"#,
@@ -850,6 +951,7 @@ fn a_steer_and_an_open_are_asked_again_right_before_they_act() {
                     Value::Object(Map::new()),
                     Arc::new(Catalogs::new(String::new(), Box::new(|| "en".to_owned()))),
                 );
+                let reading = shared.clone();
                 let (thread, client) = (Value::from(THREAD), Value::from(OTHER));
                 made.held
                     .state
@@ -869,7 +971,13 @@ fn a_steer_and_an_open_are_asked_again_right_before_they_act() {
                     status: Arc::new(|_| Some("inProgress".to_owned())),
                     started: Arc::new(|_| Value::from(1_799_999_000)),
                     holders: Arc::new(|_| Some(1)),
-                    app_holds: Arc::new(|_| true),
+                    app_holds: Arc::new(move |_| {
+                        if during {
+                            let off = format!(r#"{{"enabled":{{"{THREAD}":false}}}}"#);
+                            merged(&reading, "view", &off);
+                        }
+                        true
+                    }),
                     ..steer::SteerWorld::bare()
                 };
                 let mut code = steer::SteerSend::new(made.paths.clone(), world);
@@ -889,6 +997,8 @@ fn a_steer_and_an_open_are_asked_again_right_before_they_act() {
         )),
         0
     );
+    // The conversation turned off while Codex's own state was read.
+    assert_eq!(steers("steer-during", &|_, _| {}), 0);
 
     let opens = |name: &str, between: &dyn Fn(&Case, &Shared)| {
         let opened = Arc::new(AtomicUsize::new(0));

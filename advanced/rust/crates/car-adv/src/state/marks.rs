@@ -13,6 +13,12 @@ use super::session::AdvancedState;
 use super::sql::{self, int, string};
 use crate::vocabulary::ArmingState;
 
+const AUTO_SWITCH: &str = "account_auto_switch";
+/// The marks of the sets of waits account_auto_switch tried: this and the set's number; the value is their order.
+const TRIED: &str = "tried:";
+/// How many of those sets are kept. A set is one more wait at a limit, or one less; at most ten switches are made a day.
+const SETS_KEPT: i64 = 64;
+
 impl AdvancedState {
     /// Whether the stored state of `capability` says it is not on, read afresh; false where nothing is stored.
     pub fn turned_off_now(&self, capability: &Value) -> Result<bool> {
@@ -56,6 +62,43 @@ impl AdvancedState {
                     &which,
                 )?,
             };
+            Ok(())
+        })
+    }
+
+    /// Whether account_auto_switch tried a switch for this set of waits, a number its own code makes of them.
+    pub fn switch_tried(&self, set: i64) -> Result<bool> {
+        Ok(self.mark(AUTO_SWITCH, &format!("{TRIED}{set}"))?.is_some())
+    }
+
+    /// `set` tried (`tried`), or not after all: the newest SETS_KEPT stay.
+    pub fn note_switch_tried(&self, set: i64, tried: bool) -> Result<()> {
+        self.writing(|connection| {
+            let which = [string(AUTO_SWITCH), string(&format!("{TRIED}{set}"))];
+            if !tried {
+                sql::exec(
+                    connection,
+                    "DELETE FROM options WHERE capability=? AND choice=?",
+                    &which,
+                )?;
+                return Ok(());
+            }
+            let ours = [string(AUTO_SWITCH), string(&format!("{TRIED}*"))];
+            let last = sql::number(
+                connection,
+                "SELECT coalesce(max(value), 0) FROM options WHERE capability=? AND choice GLOB ?",
+                &ours,
+            )?;
+            sql::exec(
+                connection,
+                "INSERT OR REPLACE INTO options (capability, choice, value) VALUES (?,?,?)",
+                &[which[0].clone(), which[1].clone(), int(last + 1)],
+            )?;
+            sql::exec(
+                connection,
+                "DELETE FROM options WHERE capability=? AND choice GLOB ? AND value<=?",
+                &[ours[0].clone(), ours[1].clone(), int(last + 1 - SETS_KEPT)],
+            )?;
             Ok(())
         })
     }
