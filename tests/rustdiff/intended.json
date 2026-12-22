@@ -892804,7 +892804,7 @@
   "id": "CTL-redaction-unquoted",
   "source": {
    "file": "AUDIT-v0628.md",
-   "text": "2026-12-22, v0.6.29 CTL-02/03: diagnostics removes whole paths with spaces and email addresses with apostrophes, owner's answer 2026-12-22"
+   "text": "2026-12-22, v0.6.29 CTL-02/03: diagnostics removes whole paths with spaces and email addresses with apostrophes, the maintainer's answer 2026-12-22"
   },
   "family": "diffs_bridge_acting",
   "test": "DiagnosticsDiff.test_bundles",
@@ -892864,7 +892864,7 @@
   "id": "CTL-redaction-paths-and-mail",
   "source": {
    "file": "AUDIT-v0628.md",
-   "text": "2026-12-22, v0.6.29 CTL-02/03: diagnostics removes whole paths with spaces and email addresses with apostrophes, owner's answer 2026-12-22"
+   "text": "2026-12-22, v0.6.29 CTL-02/03: diagnostics removes whole paths with spaces and email addresses with apostrophes, the maintainer's answer 2026-12-22"
   },
   "family": "diffs_bridge_acting",
   "test": "DiagnosticsDiff.test_private_log_text",

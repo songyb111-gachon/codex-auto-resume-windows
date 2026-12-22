@@ -44,6 +44,27 @@ EMAIL_RE = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 LOG_LINES = 300
 
 
+def _ends_quote(value: str, at: int) -> bool:
+    """Whether what follows the apostrophe at `at` can follow a closing quote."""
+    following = value[at + 1:at + 2]
+    return not following or following.isspace() or following in ":,;.)]}|"
+
+
+def _closes(value: str, at: int) -> bool:
+    """Whether the apostrophe at `at` closes a path. One within a component is legal: O'Neil, but also
+    Users' Files, which only what comes after it tells from a closing quote."""
+    if not _ends_quote(value, at):
+        return False
+    for later in range(at + 1, len(value)):
+        char = value[later]
+        opens = value[later - 1].isspace() or value[later - 1] in "'\"([{=,:;"
+        if char in "\r\n\"" or (opens and (char == "'" or PATH_RE.match(value, later))):
+            return True
+        if char in "\\/" or (char == "'" and _ends_quote(value, later)):
+            return False
+    return True
+
+
 def _paths(value: str):
     """Keep spaces through the closing quote or the next unambiguous boundary."""
     end = 0
@@ -53,9 +74,7 @@ def _paths(value: str):
         while end < len(value) and value[end] not in "\r\n":
             char = value[end]
             if quote:
-                # An apostrophe within a component (O'Neil, Team's) is legal.
-                following = value[end + 1:end + 2]
-                if char == quote and (quote == '"' or not following or following.isspace() or following in ":,;.)]}|"):
+                if char == quote and (quote == '"' or _closes(value, end)):
                     break
             elif (char in '"<>|\t' or (char == ":" and value[end + 1:end + 2].isspace())
                   or (char == " " and PATH_RE.match(value, end + 1))):

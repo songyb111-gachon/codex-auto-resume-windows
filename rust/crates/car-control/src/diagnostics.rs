@@ -157,6 +157,35 @@ fn path_lead(chars: &[char], at: usize) -> Option<usize> {
     }
 }
 
+/// Whether what follows the apostrophe at `at` can follow a closing quote.
+fn ends_quote(chars: &[char], at: usize) -> bool {
+    chars
+        .get(at + 1)
+        .is_none_or(|next| next.is_whitespace() || ":,;.)]}|".contains(*next))
+}
+
+/// Whether the apostrophe at `at` closes a path. One within a component is legal: O'Neil, but also
+/// Users' Files, which only what comes after it tells from a closing quote.
+fn closes(chars: &[char], at: usize) -> bool {
+    if !ends_quote(chars, at) {
+        return false;
+    }
+    for later in at + 1..chars.len() {
+        let c = chars[later];
+        let before = chars[later - 1];
+        let opens = before.is_whitespace() || "'\"([{=,:;".contains(before);
+        if matches!(c, '\r' | '\n' | '"')
+            || (opens && (c == '\'' || path_lead(chars, later).is_some()))
+        {
+            return true;
+        }
+        if matches!(c, '\\' | '/') || (c == '\'' && ends_quote(chars, later)) {
+            return false;
+        }
+    }
+    true
+}
+
 /// A space can be part of any component, even the last one. In an unquoted path
 /// prefer losing extra prose to exposing a suffix. A colon followed by whitespace
 /// introduces an error message, unlike the drive colon in an extended path.
@@ -171,13 +200,7 @@ fn path_at(chars: &[char], at: usize) -> Option<usize> {
             break;
         }
         if let Some(q) = quote {
-            // Apostrophes inside a component (O'Neil, Team's) are legal.
-            if c == q
-                && (q == '"'
-                    || chars
-                        .get(end + 1)
-                        .is_none_or(|next| next.is_whitespace() || ":,;.)]}|".contains(*next)))
-            {
+            if c == q && (q == '"' || closes(chars, end)) {
                 break;
             }
         } else if matches!(c, '"' | '<' | '>' | '|' | '\t')
@@ -832,6 +855,37 @@ mod tests {
             ),
         ] {
             assert_eq!(redact.text(line), expected, "{line}");
+        }
+    }
+
+    #[test]
+    fn apostrophe_before_a_space_in_a_quoted_path() {
+        for (line, expected) in [
+            (r"open 'D:\Users' Files\Secret\notes.txt'", "open '<path>'"),
+            (r"open 'D:\Parents' Photos'", "open '<path>'"),
+            (
+                r"open 'D:\Parents' Photos\x.txt': denied",
+                "open '<path>': denied",
+            ),
+            (
+                r"open 'D:\\Users' Files\\Team's\\notes.txt' failed",
+                "open '<path>' failed",
+            ),
+            (
+                r"open 'd:/Users' Files/Secret/n.txt' failed",
+                "open '<path>' failed",
+            ),
+            (r"'D:\Users' Files's\Secret'", "'<path>'"),
+            (r"from 'C:\a b' to C:\c d", "from '<path>' to <path>"),
+            (r"'C:\a b' and name 'foo' ok", "'<path>' and name 'foo' ok"),
+            (r"('C:\a b','C:\c d')", "('<path>','<path>')"),
+            (
+                r"'C:\a b' failed, it isn't there",
+                "'<path>' failed, it isn't there",
+            ),
+            ("'C:\\Users' a\nnext 'x'", "'<path>' a\nnext 'x'"),
+        ] {
+            assert_eq!(log_line(line), expected, "{line}");
         }
     }
 
