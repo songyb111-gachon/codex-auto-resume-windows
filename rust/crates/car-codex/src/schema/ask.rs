@@ -28,23 +28,14 @@ fn ran(
     let Ok(mut child) = SystemStarter.start_listed_guarded(&spawn, cfg!(test)) else {
         return Ran::Lost;
     };
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) if status.code() == Some(0) => return Ran::Done,
-            Ok(Some(_)) => return Ran::Refused,
-            Ok(None) => {}
-            Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Ran::Lost;
-            }
-        }
-        if Instant::now() >= until {
-            let _ = child.kill(); // only our own schema child
+    match crate::wait::until(&mut child, until) {
+        Ok(Some(status)) if status.success() => Ran::Done,
+        Ok(Some(_)) => Ran::Refused,
+        _ => {
+            let _ = child.kill();
             let _ = child.wait();
-            return Ran::Lost;
+            Ran::Lost
         }
-        std::thread::sleep(Duration::from_millis(20));
     }
 }
 

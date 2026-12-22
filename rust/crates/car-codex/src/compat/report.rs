@@ -19,7 +19,12 @@ use super::standing::{
 /// `queue_flags` FAIL, so a report on an engine whose `codex queue` still takes the flags is the tag's byte for byte,
 /// and a v0.6.26 reader (which iterates its own CHECKS) passes the extra key over.
 fn beta_checks(given: &Map, checks: &mut Map) {
-    if !pyval::is(checks.get("queue_flags").unwrap_or(&Value::Null), FAIL) {
+    if !pyval::is(
+        checks
+            .get("queue_flags")
+            .unwrap_or(&car_machine::json::NULL),
+        FAIL,
+    ) {
         return;
     }
     for name in BETA_CHECKS {
@@ -198,7 +203,7 @@ fn clean_capabilities(value: &Value) -> Clean<Value> {
     };
     let mut clean = Map::new();
     for (name, _, tier) in CAPABILITIES {
-        let entry = map.get(name).unwrap_or(&Value::Null);
+        let entry = map.get(name).unwrap_or(&car_machine::json::NULL);
         if matches!(entry, Value::Null) {
             clean.insert(
                 Str::from(name),
@@ -416,13 +421,16 @@ pub fn unusable_view(
                     "found",
                     Value::Bool(
                         engine_truthy
-                            && pyval::truthy(get(engine.unwrap_or(&Value::Null), "found")),
+                            && pyval::truthy(get(
+                                engine.unwrap_or(&car_machine::json::NULL),
+                                "found",
+                            )),
                     ),
                 ),
                 (
                     "version",
                     if engine_truthy {
-                        get(engine.unwrap_or(&Value::Null), "version").clone()
+                        get(engine.unwrap_or(&car_machine::json::NULL), "version").clone()
                     } else {
                         Value::Null
                     },

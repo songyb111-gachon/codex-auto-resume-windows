@@ -493,7 +493,7 @@ mod tests {
             queue_add_verdict(&document(Some(&all), true, 3)),
             UNAVAILABLE
         );
-        assert_eq!(queue_add_verdict(&Value::Null), UNAVAILABLE);
+        assert_eq!(queue_add_verdict(&car_machine::json::NULL), UNAVAILABLE);
     }
 
     /// A scratch folder under the temporary folder, empty, named for this run and test.

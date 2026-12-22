@@ -27,6 +27,7 @@ use crate::usage::parse_usage;
 mod helper;
 mod oversize;
 mod reader;
+mod wire;
 pub use helper::*;
 pub use oversize::*;
 pub use reader::*;
@@ -113,22 +114,19 @@ fn put(results: &mut Results, method: &str, entry: (String, u64)) {
 
 /// `_unknown(error, method)`: whether Codex's error answer says it does not know the method.
 pub fn unknown(error: &Value, method: &str) -> bool {
-    let Value::Object(error) = error else {
+    let Some(error) = wire::RpcError::decode(error) else {
         return false;
     };
-    let (code, message) = (
-        error.get("code").unwrap_or(&Value::Null),
-        error.get("message").unwrap_or(&Value::Null),
-    );
-    let Value::Int(code) = code else {
+    let Some(&code) = error.code.typed() else {
         return false;
     };
-    if code.as_i64() == Some(METHOD_NOT_FOUND) {
+    let message = error.message.typed();
+    if code == METHOD_NOT_FOUND {
         return true;
     }
     let named = format!("`{method}`");
-    code.as_i64() == Some(INVALID_REQUEST)
-        && matches!(message, Value::Str(text)
+    code == INVALID_REQUEST
+        && matches!(message, Some(text)
             if contains(text, "unknown variant") && contains(text, &named))
 }
 
@@ -268,7 +266,7 @@ pub struct Protocol<'a> {
     process: Option<Child>,
     input: Input,
     answers: Option<Receiver<Map>>,
-    reader: Option<std::thread::JoinHandle<()>>,
+    reader: Option<Reader>,
     /// `process.stdout.close()`, as the reader sees it.
     closed: Arc<AtomicBool>,
     sequence: i64,
@@ -337,7 +335,7 @@ impl<'a> Protocol<'a> {
             (
                 "clientInfo",
                 object(vec![
-                    ("name", Value::from("codex_auto_resume")),
+                    ("name", Value::lit("codex_auto_resume")),
                     ("version", Value::from(version.as_str())),
                 ]),
             ),
@@ -347,17 +345,8 @@ impl<'a> Protocol<'a> {
             ),
         ]);
         let response = self.call("initialize", Some(params))?;
-        let Value::Object(reply) = &response else {
-            return Err(Error::Adapter("protocol_home_mismatch"));
-        };
-        let home = match reply.get("codexHome") {
-            None => String::new(),
-            Some(Value::Str(text)) => text
-                .as_str()
-                .map(str::to_owned)
-                .unwrap_or_else(|| String::from_utf8_lossy(text.as_bytes()).into_owned()),
-            Some(_) => return Err(Error::Python("TypeError")),
-        };
+        let reply = wire::InitializeReply::decode(&response)?;
+        let home = reply.home()?;
         let resolved = self
             .backend
             .system
@@ -368,12 +357,12 @@ impl<'a> Protocol<'a> {
         {
             return Err(Error::Adapter("protocol_home_mismatch"));
         }
-        if !pyval::is(reply.get("platformOs").unwrap_or(&Value::Null), "windows") {
+        if !reply.windows() {
             return Err(Error::Adapter("protocol_platform_mismatch"));
         }
         write_line(
             &self.input,
-            &object(vec![("method", Value::from("initialized"))]),
+            &object(vec![("method", Value::lit("initialized"))]),
         )?;
         note(self.backend, "initialize", "ok");
         Ok(())
@@ -410,7 +399,7 @@ impl<'a> Protocol<'a> {
                 parse_usage(&result)
                     .map_err(Error::Python)?
                     .get("reason")
-                    .unwrap_or(&Value::Null),
+                    .unwrap_or(&car_machine::json::NULL),
                 "usage_snapshot_unknown",
             );
         note(
@@ -431,10 +420,10 @@ impl<'a> Protocol<'a> {
         self.sequence += 1;
         let sequence = Value::from(self.sequence);
         let mut request = Map::new();
-        request.insert(Str::from("id"), sequence.clone());
-        request.insert(Str::from("method"), Value::from(method));
+        request.insert(Str::lit("id"), sequence.clone());
+        request.insert(Str::lit("method"), Value::from(method));
         if let Some(params) = params {
-            request.insert(Str::from("params"), params);
+            request.insert(Str::lit("params"), params);
         }
         let unavailable = Error::Adapter("protocol_unavailable");
         if write_line(&self.input, &Value::Object(request)).is_err() {
@@ -457,21 +446,18 @@ impl<'a> Protocol<'a> {
                     return Err(unavailable);
                 }
             };
-            if !pyval::eq(response.get("id").unwrap_or(&Value::Null), &sequence) {
-                // Another call's answer: dropped, as the reference's queue drops it.
+            let answer = wire::RpcAnswer(response);
+            if !answer.matches(&sequence) {
                 continue;
             }
-            if response.contains_key("error") {
-                self.refusal = Some(
-                    if unknown(response.get("error").unwrap_or(&Value::Null), method) {
-                        METHOD_UNKNOWN
-                    } else {
-                        REFUSED
-                    },
-                );
-                return Err(Error::Adapter("protocol_request_failed"));
-            }
-            return Ok(response.get("result").cloned().unwrap_or(Value::Null));
+            return answer.result().map_err(|error| {
+                self.refusal = Some(if unknown(&error, method) {
+                    METHOD_UNKNOWN
+                } else {
+                    REFUSED
+                });
+                Error::Adapter("protocol_request_failed")
+            });
         }
         Err(Error::Adapter("protocol_timeout"))
     }
@@ -494,7 +480,7 @@ impl<'a> Protocol<'a> {
 fn shut(
     process: &mut Option<Child>,
     input: &Input,
-    reader: &mut Option<std::thread::JoinHandle<()>>,
+    reader: &mut Option<Reader>,
     closed: &AtomicBool,
     answers: &mut Option<Receiver<Map>>,
 ) {
@@ -512,10 +498,9 @@ fn shut(
         wait(&mut process, EXIT_SECONDS);
     }
     if let Some(reader) = reader.take() {
-        let until = Instant::now() + Duration::from_secs_f64(JOIN_SECONDS);
-        while !reader.is_finished() && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        let _ = reader
+            .done
+            .recv_timeout(Duration::from_secs_f64(JOIN_SECONDS));
         closed.store(true, Ordering::SeqCst);
         let _ = reader.join();
     }
@@ -531,17 +516,7 @@ impl Drop for Protocol<'_> {
 /// Wait up to `seconds` for the process to end: whether it did.
 fn wait(process: &mut Child, seconds: f64) -> bool {
     let until = Instant::now() + Duration::from_secs_f64(seconds);
-    loop {
-        match process.try_wait() {
-            Ok(Some(_)) => return true,
-            Ok(None) => {}
-            Err(_) => return false,
-        }
-        if Instant::now() >= until {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    matches!(crate::wait::until(process, until), Ok(Some(_)))
 }
 
 #[cfg(test)]
@@ -564,6 +539,7 @@ mod tests {
             receive.recv_timeout(Duration::from_secs(10)),
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
         ));
+        assert_eq!(reader.done.recv_timeout(Duration::from_secs(10)), Ok(()));
         assert!(reader.join().is_ok(), "the reader's panic was not caught");
     }
 
@@ -616,8 +592,8 @@ mod tests {
     fn a_lone_surrogate_is_written_as_a_question_mark() {
         let lone = Str::from_code_points([0x61, 0xD800, 0x62, 0xDC00, 0x1F600]).unwrap();
         let mut payload = Map::new();
-        payload.insert(Str::from("id"), Value::Str(lone));
-        payload.insert(Str::from("n"), Value::from(1));
+        payload.insert(Str::lit("id"), Value::Str(lone));
+        payload.insert(Str::lit("n"), Value::from(1));
         let payload = Value::Object(payload);
         assert!(matches!(
             to_string(&payload, &Options::wire()),
@@ -655,6 +631,7 @@ mod tests {
             Arc::new(Mutex::new(None)),
             send,
         );
+        assert_eq!(reader.done.recv_timeout(Duration::from_secs(10)), Ok(()));
         assert!(reader.join().is_ok());
         let logged = logged.lock().unwrap().clone();
         let expected: Vec<String> = (0..count)

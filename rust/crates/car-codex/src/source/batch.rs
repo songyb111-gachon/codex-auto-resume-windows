@@ -1,0 +1,333 @@
+//! A checked handle belongs to a read, never to the watcher or the source.
+use super::*;
+use car_platform::files::file_identity;
+
+pub(super) struct Checked {
+    name: String,
+    path: String,
+    db: Connection,
+    version: Option<((u32, u64), i64, i64)>,
+}
+
+impl LocalSource {
+    pub(super) fn discover(&self, kind: &str) -> Result<Option<String>> {
+        newest_generation(self.os(), &self.home, kind).map_err(|_| Error::unavailable())
+    }
+
+    pub(super) fn unsupported(kind: &str) -> Error {
+        Error::source(&format!(
+            "No Codex {kind} database with the required schema"
+        ))
+    }
+
+    fn open_checked(&self, kind: &str) -> Result<Checked> {
+        let spec = crate::paths::kind(kind).ok_or(Error::Python("KeyError"))?;
+        let Some(file) = self.discover(kind)? else {
+            return Err(self.missing(kind));
+        };
+        self.check_file(&file, spec)?
+            .ok_or_else(|| Self::unsupported(kind))
+    }
+
+    pub(super) fn missing(&self, kind: &str) -> Error {
+        if kind == "history" && self.history_not_made() {
+            Error::history_not_yet()
+        } else {
+            Self::unsupported(kind)
+        }
+    }
+
+    pub(super) fn check_file(&self, file: &str, spec: &Kind) -> Result<Option<Checked>> {
+        let unsupported = || Self::unsupported(spec.name);
+        let path = safe_path(self.os(), file).map_err(|_| unsupported())?;
+        if !winpath::same_path(&parent_of(&path), &self.home) {
+            return Err(Error::source(
+                "Codex database path is outside configured home",
+            ));
+        }
+        let db = sql::connect(Path::new(&path)).map_err(|_| unsupported())?;
+        if !Self::schema_ok(&db, spec).unwrap_or(false) {
+            return Ok(None);
+        }
+        Ok(Some(Checked {
+            name: name_of(file),
+            path,
+            db,
+            version: None,
+        }))
+    }
+}
+
+impl Checked {
+    fn version(&self) -> Option<((u32, u64), i64, i64)> {
+        let read = |sql: &str| {
+            self.db
+                .prepare_cached(sql)
+                .ok()?
+                .query_row([], |r| r.get(0))
+                .ok()
+        };
+        Some((
+            file_identity(Path::new(&self.path))?,
+            read("PRAGMA data_version")?,
+            read("PRAGMA schema_version")?,
+        ))
+    }
+
+    fn current(&self, source: &LocalSource, kind: &str) -> bool {
+        let Some(version) = self.version else {
+            return false;
+        };
+        let Some(file) = newest_generation(source.os(), &source.home, kind)
+            .ok()
+            .flatten()
+        else {
+            return false;
+        };
+        name_of(&file) == self.name
+            && safe_path(source.os(), &file).as_ref() == Ok(&self.path)
+            && self.version() == Some(version)
+    }
+}
+
+pub(super) struct ReadBatch<'a> {
+    source: &'a LocalSource,
+    reuse: bool,
+    slots: [Option<Checked>; 3],
+}
+
+impl<'a> ReadBatch<'a> {
+    pub(super) fn new(source: &'a LocalSource) -> Self {
+        Self {
+            source,
+            reuse: true,
+            slots: [None, None, None],
+        }
+    }
+
+    pub(super) fn once(source: &'a LocalSource) -> Self {
+        Self {
+            reuse: false,
+            ..Self::new(source)
+        }
+    }
+
+    pub(super) fn read<T>(
+        &mut self,
+        kind: &str,
+        body: impl FnOnce(&Connection) -> Result<T>,
+    ) -> Result<T> {
+        let slot = &mut self.slots[DB_KINDS
+            .iter()
+            .position(|spec| spec.name == kind)
+            .ok_or(Error::Python("KeyError"))?];
+        let checked = match slot.take().filter(|old| old.current(self.source, kind)) {
+            Some(held) => held,
+            None => {
+                let mut fresh = self.source.open_checked(kind)?;
+                if self.reuse {
+                    fresh.version = fresh.version();
+                }
+                fresh
+            }
+        };
+        let answer = body(&checked.db);
+        if self.reuse && answer.is_ok() {
+            *slot = Some(checked);
+        }
+        match answer {
+            Err(Error::Sqlite | Error::Os | Error::Python("ValueError")) => {
+                Err(Error::unavailable())
+            }
+            other => other,
+        }
+    }
+}
+
+// Windows SQLite connections deny replacement. Only detached rows can survive an
+// iterator yield. For a rollback database the header contains both the change
+// counter and schema cookie. Never extrapolate that counter to WAL or a journal.
+#[derive(PartialEq)]
+struct Stamp {
+    path: String,
+    id: (u32, u64),
+    modified: std::time::SystemTime,
+    length: u64,
+    header: [u8; 100],
+}
+
+impl Stamp {
+    fn read(source: &LocalSource, kind: &str) -> Option<Self> {
+        use std::io::Read;
+        let file = newest_generation(source.os(), &source.home, kind).ok()??;
+        let path = safe_path(source.os(), &file).ok()?;
+        if !winpath::same_path(&parent_of(&path), &source.home) || !winpath::same_path(&file, &path)
+        {
+            return None;
+        }
+        let id = file_identity(Path::new(&path))?;
+        let mut db = std::fs::File::open(&path).ok()?;
+        // An exclusive writer (including a pending SQLite lock) is uncertainty.
+        db.try_lock_shared().ok()?;
+        let mut header = [0; 100];
+        db.read_exact(&mut header).ok()?;
+        if header[18..20] != [1, 1] || header[24..28] != header[92..96] {
+            return None;
+        }
+        for suffix in ["-journal", "-wal"] {
+            if Path::new(&format!("{path}{suffix}")).try_exists().ok()? {
+                return None;
+            }
+        }
+        let meta = db.metadata().ok()?;
+        if file_identity(Path::new(&path))? != id {
+            return None;
+        }
+        Some(Self {
+            path,
+            id,
+            modified: meta.modified().ok()?,
+            length: meta.len(),
+            header,
+        })
+    }
+}
+
+pub(super) fn projection_table(db: &Connection) -> Result<bool> {
+    let sql =
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='thread_history_projection_state'";
+    Ok(sql::first(db, sql, &[])?.is_some())
+}
+
+pub(super) const CHUNK: usize = 64;
+
+/// A position in VALUES preserves duplicate inputs, collations and SQLite affinity.
+/// A query failure never poisons the next observation.
+#[derive(Default)]
+pub(super) struct Rows {
+    stamp: Option<Stamp>,
+    rows: std::collections::HashMap<String, Vec<Row>>,
+    table: bool,
+}
+
+impl Rows {
+    pub(super) fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    pub(super) fn current(&self, source: &LocalSource, kind: &str) -> bool {
+        self.stamp.is_some() && Stamp::read(source, kind) == self.stamp
+    }
+
+    pub(super) fn get(
+        &mut self,
+        batch: &mut ReadBatch<'_>,
+        kind: &str,
+        ids: &[String],
+        select: &str,
+    ) -> Option<(bool, Vec<Row>)> {
+        let id = ids.first()?;
+        if self.rows.contains_key(id) && self.current(batch.source, kind) {
+            return Some((self.table, self.rows.remove(id)?));
+        }
+        self.clear();
+        let before = Stamp::read(batch.source, kind);
+        // With no detached proof, fetch just this observation (including WAL).
+        let count = if before.is_some() { CHUNK } else { 1 };
+        let mut keys = Vec::new();
+        for key in ids.iter().take(count).filter(|k| is_uuid(k)) {
+            if !keys.contains(key) {
+                keys.push(key.clone());
+            }
+        }
+        let values = (0..keys.len())
+            .map(|i| format!("({i},?)"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let statement = format!("WITH wanted(pos,key) AS (VALUES {values}) {select}");
+        let (table, found) = batch
+            .read(kind, |db| {
+                if kind == "history" && !projection_table(db)? {
+                    return Ok((false, Vec::new()));
+                }
+                Ok((true, sql::query(db, &statement, &texts(&keys))?))
+            })
+            .ok()?;
+        if before.is_some() && before != Stamp::read(batch.source, kind) {
+            // Reacquire even the first input if discovery changed during the fetch.
+            return None;
+        }
+        self.table = table;
+        for key in &keys {
+            self.rows.insert(key.clone(), Vec::new());
+        }
+        for row in found {
+            let Cell::Int(pos) = row.get("pos") else {
+                return None;
+            };
+            self.rows.get_mut(keys.get(*pos as usize)?)?.push(row);
+        }
+        self.stamp = before;
+        Some((table, self.rows.remove(id)?))
+    }
+}
+
+/// Only this listing's state rows. Neither the plug's verdict nor the rollout
+/// identity is stored here. Invalid history ids never initiate a state read.
+pub(super) struct Candidates {
+    ids: Vec<String>,
+    matches: Rows,
+}
+
+impl Candidates {
+    pub(super) fn new(history: &[Row]) -> Self {
+        Self {
+            ids: history
+                .iter()
+                .map(|row| row.get("thread_id").text().unwrap_or_default().to_owned())
+                .collect(),
+            matches: Rows::default(),
+        }
+    }
+
+    pub(super) fn owner(
+        &mut self,
+        source: &LocalSource,
+        at: usize,
+        turn: Option<&str>,
+    ) -> Result<Owned> {
+        let id = &self.ids[at];
+        if !is_uuid(id) {
+            return source.owner(None, turn);
+        }
+        let Some((_, rows)) = self.matches.get(
+            &mut ReadBatch::once(source),
+            "state",
+            &self.ids[at..],
+            "SELECT t.id,t.rollout_path,t.source,t.thread_source,t.archived,t.history_mode,w.pos
+             FROM wanted w JOIN threads t ON t.id=w.key OR instr(t.rollout_path,w.key)>0",
+        ) else {
+            return source.owner(Some(id), turn);
+        };
+        if let [row] = rows.as_slice()
+            && row.at(0).text() == Some(id)
+        {
+            let verdict = source.eligible_row(
+                id,
+                false,
+                &source.session_kinds,
+                turn,
+                &source.widened,
+                row,
+            )?;
+            if projections::split(id, verdict.0.as_deref()) {
+                self.matches.clear();
+            }
+            return source.place_owner(id, id, turn, verdict);
+        }
+        // Distinct owners, collisions, named_after, extension and latest turn:
+        // execute the scalar algorithm once, in history order.
+        self.matches.clear();
+        source.owner_from(id, turn, &rows)
+    }
+}

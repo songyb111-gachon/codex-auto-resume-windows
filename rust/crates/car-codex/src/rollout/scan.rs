@@ -39,19 +39,9 @@ pub fn session_meta(path: &str) -> Result<Option<Map>> {
     let Ok(text) = String::from_utf8(first) else {
         return Ok(None);
     };
-    let Some(Value::Object(event)) = json_text(&text) else {
-        return Ok(None);
-    };
-    if !event
-        .get("type")
-        .is_some_and(|word| pyval::is(word, "session_meta"))
-    {
-        return Ok(None);
-    }
-    Ok(match event.get("payload") {
-        Some(Value::Object(payload)) => Some(payload.clone()),
-        _ => None,
-    })
+    Ok(json_text(&text)
+        .and_then(lines::SessionMeta::decode)
+        .map(|meta| meta.0))
 }
 
 fn bucket_name(text: &Str) -> bool {
@@ -190,25 +180,17 @@ fn read_scan(
         let Some(Value::Object(event)) = json_text(text) else {
             continue;
         };
-        if !event
-            .get("type")
-            .is_some_and(|word| pyval::is(word, "event_msg"))
-        {
-            continue;
-        }
-        let Some(Value::Object(payload)) = event.get("payload") else {
+        let Some(scan) = lines::ScanLine::decode(&event) else {
             continue;
         };
-        let kind = payload.get("type");
+        let kind = scan.kind;
         if kind.is_some_and(|word| pyval::is(word, "task_complete"))
-            && payload
-                .get("turn_id")
-                .is_some_and(|held| pyval::is(held, turn_id))
+            && scan.turn.is_some_and(|held| pyval::is(held, turn_id))
         {
             found = match ended {
-                Ended::UsageLimit => matches!(payload.get("error"), Some(Value::Object(error))
+                Ended::UsageLimit => matches!(scan.error, Some(error)
                     if error.get("codex_error_info").is_some_and(|held| pyval::is(held, "usage_limit_exceeded"))),
-                Ended::AnyError => matches!(payload.get("error"), Some(Value::Object(_))),
+                Ended::AnyError => scan.error.is_some(),
             };
             break;
         }
@@ -216,13 +198,13 @@ fn read_scan(
         // that completed after it without an error ran, so the window it showed was not blocking - forget it.
         if matches!(ended, Ended::AnyError)
             && kind.is_some_and(|word| pyval::is(word, "task_complete"))
-            && !matches!(payload.get("error"), Some(Value::Object(_)))
+            && scan.error.is_none()
         {
             buckets.clear();
             continue;
         }
         if kind.is_some_and(|word| pyval::is(word, "token_count"))
-            && let Some(Value::Object(limits)) = payload.get("rate_limits")
+            && let Some(limits) = scan.limits
             && let Some(Value::Str(bucket)) = limits.get("limit_id")
             && bucket_name(bucket)
             // Seat nufix (REVIEW-nu NUR-N4): for NU6 only the codex window speaks for the failure - another model's
@@ -458,41 +440,14 @@ pub fn turn_trigger(path: &str, turn_id: Option<&str>) -> Result<Option<String>>
         let Some(text) = std::str::from_utf8(&line).ok() else {
             continue;
         };
-        let event = json_text(text);
-        let payload = match &event {
-            Some(Value::Object(map))
-                if map
-                    .get("type")
-                    .is_some_and(|word| pyval::is(word, "event_msg")) =>
-            {
-                map.get("payload")
-            }
-            _ => None,
-        };
-        let Some(Value::Object(payload)) = payload else {
+        let Some(Value::Object(event)) = json_text(text) else {
             continue;
         };
-        if !payload
-            .get("type")
-            .is_some_and(|word| pyval::is(word, "task_started"))
-        {
+        let Some(trigger) = lines::ScanLine::decode(&event).and_then(|line| line.trigger(turn_id))
+        else {
             continue;
-        }
-        if let Some(turn) = turn_id
-            && !payload
-                .get("turn_id")
-                .is_some_and(|held| pyval::is(held, turn))
-        {
-            continue;
-        }
-        let value = match payload.get("turn_attribution") {
-            Some(Value::Object(attribution)) => attribution.get("turn_trigger"),
-            _ => None,
         };
-        found = match value {
-            Some(Value::Str(text)) => text.as_str().map(str::to_owned),
-            _ => None,
-        };
+        found = trigger.0.map(str::to_owned);
         if turn_id.is_some() {
             break;
         }

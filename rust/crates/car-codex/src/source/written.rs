@@ -187,7 +187,21 @@ impl LocalSource {
         let Some(row) = row else {
             return Ok(not(skips_unknown(), None));
         };
-        let composed = self.composed(thread_id, &row, turn_id, strict)?;
+        self.eligible_row(thread_id, strict, kinds, turn_id, widened, &row)
+    }
+
+    pub(super) fn eligible_row(
+        &self,
+        thread_id: &str,
+        strict: bool,
+        kinds: &BTreeSet<String>,
+        turn_id: Option<&str>,
+        widened: &BTreeSet<String>,
+        row: &Row,
+    ) -> Result<Verdict> {
+        let not =
+            |reason, kind: Option<String>| -> Verdict { (None, Some(Why::new(reason, kind))) };
+        let composed = self.composed(thread_id, row, turn_id, strict)?;
         let problem = eligibility::row_problem(
             &ThreadRow {
                 source: row.get("source"),
@@ -221,15 +235,28 @@ impl LocalSource {
             let first = Value::Object(payload.clone());
             let source = row.value("source");
             if !eligibility::originator_taken(&source, &first, kinds, widened)? {
-                let word = skips::kind(payload.get("originator").unwrap_or(&Value::Null));
+                let word = skips::kind(
+                    payload
+                        .get("originator")
+                        .unwrap_or(&car_machine::json::NULL),
+                );
                 return Ok(not(skips_other_kind(), Some(format!("originator {word}"))));
             }
             let own = row.value("thread_source");
             let found = eligibility::kind_of(&source, &first, kinds, widened)?;
             if found.is_none()
-                || !pyval::eq(payload.get("thread_source").unwrap_or(&Value::Null), &own)
+                || !pyval::eq(
+                    payload
+                        .get("thread_source")
+                        .unwrap_or(&car_machine::json::NULL),
+                    &own,
+                )
             {
-                let word = skips::kind(payload.get("thread_source").unwrap_or(&Value::Null));
+                let word = skips::kind(
+                    payload
+                        .get("thread_source")
+                        .unwrap_or(&car_machine::json::NULL),
+                );
                 return Ok(not(skips_other_kind(), Some(format!("file {word}"))));
             }
             Ok((path, None))

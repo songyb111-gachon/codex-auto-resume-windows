@@ -518,6 +518,12 @@ pub(crate) fn run(
         )),
         "marker_presence" => Value::Object(source.marker_presence(thread, id_text(arg(args, 1)))?),
         "projection" => Value::Object(source.projection(thread)?),
+        "@projections" => Value::Array(
+            source
+                .projections(&texts(arg(args, 0)))
+                .map(|item| item.map_or_else(|err| raised(&err), Value::Object))
+                .collect(),
+        ),
         "activity" => {
             let default_recent = Value::Float(3600.0);
             Value::Object(source.activity(
