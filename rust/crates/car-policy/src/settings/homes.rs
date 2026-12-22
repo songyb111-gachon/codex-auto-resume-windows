@@ -141,8 +141,8 @@ pub fn coerce(os: &dyn Os, value: &Value, default: &Value) -> Value {
             .filter_map(entry_parts)
             .map(|(path, alias)| {
                 let mut copy = Map::new();
-                copy.insert(Str::from("path"), path.clone());
-                copy.insert(Str::from("alias"), alias.clone());
+                copy.insert(Str::lit("path"), path.clone());
+                copy.insert(Str::lit("alias"), alias.clone());
                 Value::Object(copy)
             })
             .collect(),
@@ -344,11 +344,11 @@ pub fn view(
     };
     let mut listed = Vec::new();
     let mut first = Map::new();
-    first.insert(Str::from("key"), Value::from(""));
-    first.insert(Str::from("alias"), Value::Null);
-    first.insert(Str::from("path"), Value::Null);
+    first.insert(Str::lit("key"), Value::from(""));
+    first.insert(Str::lit("alias"), Value::Null);
+    first.insert(Str::lit("path"), Value::Null);
     first.insert(
-        Str::from("state"),
+        Str::lit("state"),
         lookup(&Value::from("")).unwrap_or_else(|| Value::from("watched")),
     );
     listed.push(Value::Object(first));
@@ -360,17 +360,17 @@ pub fn view(
             let Value::Str(text) = path else { continue };
             let name = key(os, text).map_or(Value::Null, Value::from);
             let mut row = Map::new();
-            row.insert(Str::from("key"), name.clone());
-            row.insert(Str::from("alias"), alias.clone());
-            row.insert(Str::from("path"), path.clone());
-            row.insert(Str::from("state"), lookup(&name).unwrap_or(Value::Null));
+            row.insert(Str::lit("key"), name.clone());
+            row.insert(Str::lit("alias"), alias.clone());
+            row.insert(Str::lit("path"), path.clone());
+            row.insert(Str::lit("state"), lookup(&name).unwrap_or(Value::Null));
             listed.push(Value::Object(row));
         }
     }
     let mut out = Map::new();
-    out.insert(Str::from("homes"), Value::Array(listed));
+    out.insert(Str::lit("homes"), Value::Array(listed));
     out.insert(
-        Str::from("unmeasured"),
+        Str::lit("unmeasured"),
         Value::Bool(asked && unmeasured(version)),
     );
     Ok(Value::Object(out))

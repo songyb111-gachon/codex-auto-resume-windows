@@ -5,6 +5,8 @@
 //! ask - the registry's long-path switch, the local time zone, whether a build passes the engine checks, which
 //! images the app runs - is handed in. Held to the reference tag by `tests/rustdiff/diffs_leaves_config.py`.
 
+#![forbid(unsafe_code)]
+
 pub mod codex;
 pub mod logbook;
 #[rustfmt::skip]
@@ -14,4 +16,4 @@ pub mod paths;
 pub mod vocab_gen;
 pub mod winpath;
 
-pub use paths::{ConfigError, Links, Os, Paths};
+pub use paths::{ConfigError, Links, Os, Paths, Which};

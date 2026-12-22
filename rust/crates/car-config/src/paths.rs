@@ -16,7 +16,8 @@ use car_machine::json::Value;
 use car_machine::pyval::Py;
 
 use crate::winpath::{self, Env};
-
+mod which;
+pub use which::Which;
 pub const ENV_HOME: &str = "CODEX_AUTO_RESUME_HOME";
 pub const ENV_CODEX_EXE: &str = "CODEX_AUTO_RESUME_CODEX_EXE";
 /// Provenance marker: uninstall deletes ONLY inside a directory this tool created.
@@ -236,7 +237,6 @@ fn entries(directory: &str) -> Result<Vec<String>, std::io::Error> {
     }
     Ok(found)
 }
-
 /// All files this tool owns live under one root (default: the project directory).
 #[derive(Clone, Debug)]
 pub struct Paths {
@@ -265,7 +265,6 @@ pub struct Paths {
     pub icon_file: String,
     os: Os,
 }
-
 impl Paths {
     /// `Paths(home)`: `home`, else `CODEX_AUTO_RESUME_HOME`, else the project root; expanded and resolved. `Err` names
     /// the exception the Python raises (`RuntimeError` for a home it cannot expand, `OSError` for a path the system
@@ -684,6 +683,7 @@ mod tests {
         let _ = std::fs::create_dir_all(&scratch);
         let os = Os::here(false, Arc::new(NoLinks));
         let paths = Paths::new(scratch.to_str(), "C:\\root", &env, os).unwrap();
+        which::assert_all(&paths);
         assert!(paths.settings_file.ends_with("config\\settings.json"));
         assert!(paths.log_file.ends_with("logs\\auto-resume.log"));
         assert!(paths.entry_script.ends_with("root\\src\\auto_resume.py"));

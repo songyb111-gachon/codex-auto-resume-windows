@@ -4,7 +4,10 @@
 //! only car-platform can ask, and the broken-down local time, which is the platform's clock, are handed in by the
 //! caller; everything else is here. Held to the reference tag by `tests/rustdiff/diffs_leaves_words.py`.
 
+#![forbid(unsafe_code)]
+
 pub mod beta;
+mod catalog_data;
 #[rustfmt::skip]
 mod bidi_tables;
 pub mod interface;

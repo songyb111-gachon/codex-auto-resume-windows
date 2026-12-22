@@ -324,13 +324,13 @@ fn escape(text: &str) -> String {
 /// `published(spec)`: what describe() says of a field's own values.
 pub fn published(spec: &Own) -> Value {
     let mut said = Map::new();
-    said.insert(Str::from("kind"), Value::from(spec.kind.as_str()));
-    said.insert(Str::from("pattern"), Value::from(pattern(spec)));
+    said.insert(Str::lit("kind"), Value::from(spec.kind.as_str()));
+    said.insert(Str::lit("pattern"), Value::from(pattern(spec)));
     if matches!(spec.kind, OwnKind::Duration | OwnKind::Count) {
-        said.insert(Str::from("min"), Value::from(spec.low));
-        said.insert(Str::from("max"), Value::from(spec.high));
+        said.insert(Str::lit("min"), Value::from(spec.low));
+        said.insert(Str::lit("max"), Value::from(spec.high));
         said.insert(
-            Str::from("units"),
+            Str::lit("units"),
             Value::Array(spec.units.iter().map(|unit| Value::from(*unit)).collect()),
         );
     }
@@ -345,7 +345,7 @@ pub fn published(spec: &Own) -> Value {
     }
     if spec.kind == OwnKind::Days {
         said.insert(
-            Str::from("days"),
+            Str::lit("days"),
             Value::Array(DAY_NAMES.iter().map(|day| Value::from(*day)).collect()),
         );
         let mut named = Map::new();
@@ -356,7 +356,7 @@ pub fn published(spec: &Own) -> Value {
                 .collect();
             named.insert(Str::from(*name), Value::Array(days));
         }
-        said.insert(Str::from("named"), Value::Object(named));
+        said.insert(Str::lit("named"), Value::Object(named));
     }
     Value::Object(said)
 }

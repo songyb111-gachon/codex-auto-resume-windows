@@ -30,6 +30,7 @@
 
 pub mod beta;
 pub mod edition;
+mod fault;
 pub mod hands;
 #[rustfmt::skip]
 pub mod vocab_gen;
@@ -67,7 +68,6 @@ pub struct HookFailed;
 
 /// What a hook returns.
 pub type Hook<T> = Result<Answer<T>, HookFailed>;
-
 /// A read through a [`View`] or a [`Ledger`] that failed: the class of the exception the reference raises there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReadFailed(pub &'static str);

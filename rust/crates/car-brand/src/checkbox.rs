@@ -34,13 +34,25 @@ pub fn check_box(
 ) -> Py<CheckBox> {
     let entry = CHECKBOX.at(check_box_state(checked, enabled));
     let tokens = palette(theme, design)?;
+    Ok(resolved_box(
+        entry,
+        tokens,
+        entry.at("well").b() && design_depth(design)?,
+    ))
+}
+
+fn resolved_box(
+    entry: &'static crate::data::D,
+    tokens: &'static crate::data::D,
+    well: bool,
+) -> CheckBox {
     let mark = entry.at("mark").opt_s();
-    Ok(CheckBox {
+    CheckBox {
         fill: tokens.at(entry.at("fill").s()).s(),
         edge: tokens.at(entry.at("edge").s()).s(),
         mark: mark.map(|name| tokens.at(name).s()),
-        well: entry.at("well").b() && design_depth(design)?,
-    })
+        well,
+    }
 }
 
 /// `check_box_system(checked, enabled)`: the same box in High Contrast, as (fill, edge, mark) system colour names.
