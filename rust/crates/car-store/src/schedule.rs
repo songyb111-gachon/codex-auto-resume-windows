@@ -1,5 +1,6 @@
 //! A record made later, held for a person and let go, and a person's usage check (store/schedule.py).
 
+use std::os::windows::fs::MetadataExt;
 use std::path::PathBuf;
 
 use car_machine::json::{Options, Value, to_string};
@@ -331,7 +332,9 @@ impl Store {
         if self.links.is_symlink(&path) {
             return None;
         }
-        if std::fs::symlink_metadata(&path)
+        let entry = std::fs::symlink_metadata(&path);
+        if entry
+            .as_ref()
             .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
         {
             return None;
@@ -344,10 +347,13 @@ impl Store {
         let entries = std::fs::read_dir(&folder).ok()?;
         // Windows can find an upper-case or otherwise aliased name through the lower-case request path.
         // A directory listing keys requests by their actual spelling. Use an exact-name fallback where
-        // the final path cannot positively establish that spelling (also covers unreadable entries).
-        let exact = std::fs::canonicalize(&path)
-            .ok()
-            .is_some_and(|name| name.file_name().is_some_and(|name| name == interruption_id));
+        // the final path cannot positively establish that spelling (also covers unreadable entries). A
+        // junction's final path spells what it leads to, not the entry.
+        const REPARSE_POINT: u32 = 0x400;
+        let exact = entry.is_ok_and(|entry| entry.file_attributes() & REPARSE_POINT == 0)
+            && std::fs::canonicalize(&path)
+                .ok()
+                .is_some_and(|name| name.file_name().is_some_and(|name| name == interruption_id));
         if !exact
             && !entries
                 .flatten()
