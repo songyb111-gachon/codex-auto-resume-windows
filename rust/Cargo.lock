@@ -133,6 +133,7 @@ dependencies = [
  "schannel",
  "serde_json",
  "windows",
+ "windows-core",
  "windows-numerics",
 ]
 
@@ -180,6 +181,7 @@ dependencies = [
  "car-brand",
  "car-platform",
  "car-words",
+ "serde_json",
 ]
 
 [[package]]
