@@ -102,7 +102,7 @@ changed).
 **A18** A history that has fallen behind its rollout blocks a new send. A missing projection table blocks as incompatible.  
 *tested*: `test_engine.py`
 
-**A19** One continuation is in flight per conversation, dispatched in sequence under one lock. There is no bulk retry. Cancel all and Rescan and reconcile act on the waiting recoveries one exact record at a time, and neither sends. (corrected to match the code on 2026-11-11)  
+**A19** One continuation is in flight per conversation, dispatched in sequence under one lock. There is no bulk retry. Cancel all and *Rescan* act on the waiting recoveries one exact record at a time, and neither sends. (corrected to match the code on 2026-11-11)  
 *tested for bulk actions; code for the in-flight gate*: `test_control_continuation.py`
 
 **A20** Caps are engine constants, not settings. A conversation takes at most 5 claims in any 24 h, at least 15 min apart. There are at most 5 failed queue launches. A usage chain unavailable for 7 days expires, never before its reset plus a day.  
@@ -158,7 +158,7 @@ changed).
 **B5** Only the newest database generation is read, and only if every column it reads exists. Paths stay inside the Codex home.  
 *tested*: `test_source.py`
 
-**B6** Rollout files are read only under <home>\sessions. The product reads the first line (at most 256 KiB: id and origin). For a usage limit only, it reads up to 8 MiB before the failure, in memory, and keeps only the reset time and the limit id. Only when a person presses *Rescan and reconcile*, and only for a waiting recovery whose history has not caught up, it reads that conversation's rollout file from start to end, a line at a time, up to 32 MiB, and a larger file is not read. Each of those lines is parsed in memory and dropped, and the product keeps only whether a message of the person's that carries no marker of its own follows the failed turn's end. It also lists the file names under <home>\sessions, opening none, to follow a conversation Codex split across files. For a conversation an agent made, it reads the file's last 32 MiB at most, a line at a time, and keeps only how the failed turn was started (corrected to match the code on 2026-10-22; added for A15's amendment of 2026-10-28; amended by the maintainer on 2026-11-10).  
+**B6** Rollout files are read only under <home>\sessions. The product reads the first line (at most 256 KiB: id and origin). For a usage limit only, it reads up to 8 MiB before the failure, in memory, and keeps only the reset time and the limit id. Only when a person presses *Rescan*, and only for a waiting recovery whose history has not caught up, it reads that conversation's rollout file from start to end, a line at a time, up to 32 MiB, and a larger file is not read. Each of those lines is parsed in memory and dropped, and the product keeps only whether a message of the person's that carries no marker of its own follows the failed turn's end. It also lists the file names under <home>\sessions, opening none, to follow a conversation Codex split across files. For a conversation an agent made, it reads the file's last 32 MiB at most, a line at a time, and keeps only how the failed turn was started (corrected to match the code on 2026-10-22; added for A15's amendment of 2026-10-28; amended by the maintainer on 2026-11-10).  
 *tested for the path; code for the byte caps*: `test_source.py`
 
 **B7** Queries that return message content are bounded by instr(col, marker)>0. Other people's rows come back only as counts or booleans.  
