@@ -39,10 +39,12 @@ fn count(value: Option<&Value>) -> Option<i64> {
     }
 }
 
-/// `_expiry(value)`: whole seconds, none for one that never expires - or `Err(())` for anything else.
+/// `_expiry(value)`: whole seconds, none for one that never expires (Codex says so with a null) - or `Err(())` for
+/// anything else, a credit with no `expiresAt` at all among them (bug hunt ADVE-2).
 fn expiry(value: Option<&Value>) -> Py<Result<Option<Value>, ()>> {
     match value {
-        None | Some(Value::Null) => Ok(Ok(None)),
+        None => Ok(Err(())),
+        Some(Value::Null) => Ok(Ok(None)),
         Some(found) => Ok(
             if epoch(found, EPOCH_USAGE.0, EPOCH_USAGE.1, true, false)? {
                 Ok(Some(found.clone()))
