@@ -40,6 +40,18 @@ fn a_box_lies_on_whole_pixels_at_any_scale() {
 }
 
 #[test]
+fn a_picture_may_outlive_what_it_was_made_with() {
+    for _ in 0..20 {
+        let mut made = {
+            let drawing = Drawing::new().unwrap();
+            Bitmap::new(&drawing, 9, 9, 1.0, Ground::Clear).unwrap()
+        };
+        made.draw(|paint| paint.clear(INK)).unwrap();
+        assert_eq!(at(&made, 4, 4), [60, 40, 20, 255]);
+    }
+}
+
+#[test]
 fn a_clip_a_shape_and_an_opacity_hold_only_what_is_in_them() {
     let drawing = Drawing::new().unwrap();
     let mut made = Bitmap::new(&drawing, 40, 40, 1.0, Ground::Clear).unwrap();

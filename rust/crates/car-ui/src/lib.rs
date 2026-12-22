@@ -22,8 +22,9 @@
 //!
 //! * **Chrome and frame (W0a, W1d).** A window owns one [`tree::Tree`], one [`paint::Skin`], one
 //!   [`clock::Clock`], one `Typesetter` and one `Canvas`. A turn of its loop is: set [`clock::Clock::tick`], hand
-//!   messages to controls, [`tree::Tree::arrange`] when it says so, `Canvas::draw` with [`tree::Tree::take_dirty`],
-//!   then sleep as [`clock::Clock::take_pace`] says: until a message, for a time, or until `Canvas::ready`. On hide:
+//!   messages to controls, [`tree::Tree::arrange`], [`tree::Tree::settle`], `Canvas::draw` with
+//!   [`tree::Tree::take_dirty`] and [`tree::Tree::paint`], then sleep as [`clock::Clock::take_pace`] says: until a
+//!   message, for a time, or until `Canvas::ready`. A pane whose `Canvas` says it is covered draws nothing. On hide:
 //!   `Canvas::release`, `Typesetter::forget`, `Skin::forget`. A caption button is a widget like any other; the part of
 //!   the window that drags it is a node's rectangle ([`tree::Tree::rect`]).
 //! * **Dialogs (W1d).** A dialog is another window with a tree of its own. This crate opens none.
@@ -39,4 +40,6 @@
 
 #![forbid(unsafe_code)]
 
+pub mod clock;
+pub mod measure;
 pub mod theme;

@@ -15,7 +15,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::ManuallyDrop;
-use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use windows::Win32::Graphics::Direct2D::Common::{
@@ -597,8 +596,9 @@ fn ellipse(centre: Point, radius: f32) -> D2D1_ELLIPSE {
 /// A picture in memory: what the pictures, the tests and the layered windows of the notification area draw on. No
 /// graphics device is opened for it.
 pub struct Bitmap {
-    kit: Kit,
+    // First: it goes before `kit`, which may hold the last of the COM apartment it was made in.
     bitmap: IWICBitmap,
+    kit: Kit,
     size: (u32, u32),
     ground: Ground,
 }
@@ -692,9 +692,6 @@ impl Bitmap {
         self.kit.stamps()
     }
 }
-
-/// A stamp many boxes share.
-pub type SharedStamp = Rc<Stamp>;
 
 #[cfg(test)]
 mod tests;
