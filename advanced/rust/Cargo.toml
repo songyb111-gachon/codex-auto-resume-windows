@@ -28,3 +28,8 @@ lto = "fat"
 codegen-units = 1
 strip = "symbols"
 panic = "unwind"
+
+[profile.release.package.car-adv]
+# The advanced edition's own crate is built for size: it waits on files, the network and Codex, never on the processor, and
+# it is in both programs (WORK-ORDER.md's size step). The crates the two editions share keep the profile above.
+opt-level = "s"
