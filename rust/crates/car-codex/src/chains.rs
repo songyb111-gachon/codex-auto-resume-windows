@@ -5,7 +5,8 @@
 //! (archived, deleted), and an id the next listing no longer finds would drop out of A's chain: A's own old failure
 //! would be the latest again although the person worked under B, and every later id's place would move
 //! (`rollout::SPAN`). So the chain a conversation has had is remembered here, and only ever extended: an id never
-//! leaves it.
+//! leaves it. Their order is the one Codex made them in: an id whose file was away when a later one was first seen goes
+//! before it once the file is back, and the current id is always the last (v0.6.29, `arrange`).
 //!
 //! What is kept is ids only - per Codex home (`homes::key`, a digest of its path), each conversation's ids in order -
 //! in a small JSON file of the product's own state folder (config/split-chains.json), written whole and atomically, by
@@ -186,6 +187,39 @@ impl ChainMemory {
                 grown.push(each.clone());
             }
         }
+        self.remember(os, home, thread_id, held, grown)
+    }
+
+    /// `chain` (the ids after its own, oldest first, as Codex's files order them) as what is remembered - joined as
+    /// `extend` joins where it lacks an id that is remembered. Returns the remembered chain, saved if it changed.
+    pub fn arrange(
+        &mut self,
+        os: &dyn Os,
+        home: &str,
+        thread_id: &str,
+        chain: &[String],
+    ) -> Py<Vec<String>> {
+        let held = self.get(os, home, thread_id)?;
+        if held.iter().any(|each| !chain.contains(each)) {
+            return self.extend(os, home, thread_id, chain);
+        }
+        let mut order: Vec<String> = Vec::new();
+        for each in chain {
+            if each != thread_id && !order.contains(each) {
+                order.push(each.clone());
+            }
+        }
+        self.remember(os, home, thread_id, held, order)
+    }
+
+    fn remember(
+        &mut self,
+        os: &dyn Os,
+        home: &str,
+        thread_id: &str,
+        held: Vec<String>,
+        grown: Vec<String>,
+    ) -> Py<Vec<String>> {
         if grown != held && grown.len() <= MAX_IDS {
             let key = homes::key(os, &Str::from(home))?;
             let table = self.load()?.entry(key).or_default();

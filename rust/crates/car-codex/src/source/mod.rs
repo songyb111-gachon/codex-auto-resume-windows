@@ -249,12 +249,12 @@ impl LocalSource {
         Ok(held.get(self.os(), &self.home, thread_id)?)
     }
 
-    fn chain_extend(&self, thread_id: &str, chain: &[String]) -> Result<Vec<String>> {
+    fn chain_arrange(&self, thread_id: &str, chain: &[String]) -> Result<Vec<String>> {
         let mut held = self
             .chains
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        Ok(held.extend(self.os(), &self.home, thread_id, chain)?)
+        Ok(held.arrange(self.os(), &self.home, thread_id, chain)?)
     }
 
     fn schema_ok(connection: &Connection, kind: &Kind) -> rusqlite::Result<bool> {
