@@ -892799,5 +892799,161 @@
    }
   },
   "summary": "usage.weekly_credit (the sentence where a weekly limit is used up) calls Codex's saved usage-limit reset by its official name (English: banked reset) in every catalog, where v0.6.26 called it a reset credit (seat resetname); the stream is v0.6.26's to the byte once the tag's sentence is put back (tests/rustdiff/nu13.py WEEKLY), and each case's rust value counts the sentences put back."
- }
+ },
+  {
+    "id": "INST-1",
+    "source": {
+      "file": "AUDIT-v0628.md",
+      "text": "2026-12-22, inst: retries retain the original installation, edition and watcher, failed first copies are cleared, uninstall keeps the retry program and unregisters through the archive, purge includes owned config backups and caches, and literal brackets work (INST-1 to 4, 6, 9 to 11)."
+    },
+    "family": "diffs_install_retry",
+    "test": "InstallRetryDiff.test_installer",
+    "cases": {
+      "first setup interrupted": {
+        "reference": "setup --keep-state --watcher-was-stopped",
+        "rust": "setup"
+      }
+    },
+    "summary": "Setup finishes the first installation and starts recovery."
+  },
+  {
+    "id": "INST-2",
+    "source": {
+      "file": "AUDIT-v0628.md",
+      "text": "2026-12-22, inst: retries retain the original installation, edition and watcher, failed first copies are cleared, uninstall keeps the retry program and unregisters through the archive, purge includes owned config backups and caches, and literal brackets work (INST-1 to 4, 6, 9 to 11)."
+    },
+    "family": "diffs_install_retry",
+    "test": "InstallRetryDiff.test_installer",
+    "cases": {
+      "failed first copy": {
+        "reference": false,
+        "rust": true
+      }
+    },
+    "summary": "Setup clears the partial first copy."
+  },
+  {
+    "id": "INST-10",
+    "source": {
+      "file": "AUDIT-v0628.md",
+      "text": "2026-12-22, inst: retries retain the original installation, edition and watcher, failed first copies are cleared, uninstall keeps the retry program and unregisters through the archive, purge includes owned config backups and caches, and literal brackets work (INST-1 to 4, 6, 9 to 11)."
+    },
+    "family": "diffs_install_retry",
+    "test": "InstallRetryDiff.test_installer",
+    "cases": {
+      "missing installed runtime": {
+        "reference": false,
+        "rust": true
+      }
+    },
+    "summary": "The archive unregisters the installation even with both program folders aside."
+  },
+  {
+    "id": "INST-9",
+    "source": {
+      "file": "AUDIT-v0628.md",
+      "text": "2026-12-22, inst: retries retain the original installation, edition and watcher, failed first copies are cleared, uninstall keeps the retry program and unregisters through the archive, purge includes owned config backups and caches, and literal brackets work (INST-1 to 4, 6, 9 to 11)."
+    },
+    "family": "diffs_install_retry",
+    "test": "InstallRetryDiff.test_installer",
+    "cases": {
+      "held program file": {
+        "reference": true,
+        "rust": false
+      }
+    },
+    "summary": "The Settings > Apps retry still has its program."
+  },
+  {
+    "id": "INST-11",
+    "source": {
+      "file": "AUDIT-v0628.md",
+      "text": "2026-12-22, inst: retries retain the original installation, edition and watcher, failed first copies are cleared, uninstall keeps the retry program and unregisters through the archive, purge includes owned config backups and caches, and literal brackets work (INST-1 to 4, 6, 9 to 11)."
+    },
+    "family": "diffs_install_retry",
+    "test": "InstallRetryDiff.test_installer",
+    "cases": {
+      "bracket": {
+        "reference": false,
+        "rust": true
+      }
+    },
+    "summary": "A missing path component under a bracketed name resolves."
+  },
+  {
+    "id": "INST-3",
+    "source": {
+      "file": "AUDIT-v0628.md",
+      "text": "2026-12-22, inst: retries retain the original installation, edition and watcher, failed first copies are cleared, uninstall keeps the retry program and unregisters through the archive, purge includes owned config backups and caches, and literal brackets work (INST-1 to 4, 6, 9 to 11)."
+    },
+    "family": "diffs_install_retry",
+    "test": "InstallRetryDiff.test_installer",
+    "cases": {
+      "watcher stopped by update": {
+        "reference": "setup --keep-state --watcher-was-stopped",
+        "rust": "setup --keep-state"
+      }
+    },
+    "summary": "A watcher stopped by the interrupted update starts again."
+  },
+  {
+    "id": "INST-4",
+    "source": {
+      "file": "AUDIT-v0628.md",
+      "text": "2026-12-22, inst: retries retain the original installation, edition and watcher, failed first copies are cleared, uninstall keeps the retry program and unregisters through the archive, purge includes owned config backups and caches, and literal brackets work (INST-1 to 4, 6, 9 to 11)."
+    },
+    "family": "diffs_install_retry",
+    "test": "InstallRetryDiff.test_installer",
+    "cases": {
+      "edition switch interrupted": {
+        "reference": "setup --keep-state --watcher-was-stopped",
+        "rust": "setup --keep-state --edition-from standard"
+      }
+    },
+    "summary": "Setup still enters the advanced edition with every feature off."
+  },
+  {
+    "id": "INST-6",
+    "source": {
+      "file": "AUDIT-v0628.md",
+      "text": "2026-12-22, inst: retries retain the original installation, edition and watcher, failed first copies are cleared, uninstall keeps the retry program and unregisters through the archive, purge includes owned config backups and caches, and literal brackets work (INST-1 to 4, 6, 9 to 11)."
+    },
+    "family": "diffs_install_retry",
+    "test": "InstallRetryDiff.test_purge",
+    "cases": {
+      "compat-advanced.download.json": {
+        "reference": false,
+        "rust": true
+      },
+      "compat-advanced.json": {
+        "reference": false,
+        "rust": true
+      },
+      "reopen-after-update-42.txt": {
+        "reference": false,
+        "rust": true
+      },
+      "sign-in-left.txt": {
+        "reference": false,
+        "rust": true
+      },
+      "state.v5-backup-20261222T101500Z.sqlite": {
+        "reference": false,
+        "rust": true
+      },
+      "strings-cache.42.tmp": {
+        "reference": false,
+        "rust": true
+      },
+      "strings-cache.json": {
+        "reference": false,
+        "rust": true
+      },
+      "update-unsaved-42.txt": {
+        "reference": false,
+        "rust": true
+      }
+    },
+    "summary": "A purge includes the app's database backups, compatibility data and window files."
+  }
 ]

@@ -490,6 +490,56 @@ impl Paths {
                 .collect();
             files.extend(sorted(matching));
         }
+        // Other writers in config: the store, bootstrap, setup and Dashboard.
+        // Match whole names only, including the UTC stamp produced by utc_stamp.
+        fn digits(s: &str) -> bool {
+            !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+        }
+        fn backup(name: &str) -> bool {
+            let Some((version, stamp)) = name
+                .strip_prefix("state.v")
+                .and_then(|s| s.strip_suffix(".sqlite"))
+                .and_then(|s| s.split_once("-backup-"))
+            else {
+                return false;
+            };
+            digits(version)
+                && stamp.len() == 16
+                && stamp.bytes().enumerate().all(|(i, b)| match i {
+                    8 => b == b'T',
+                    15 => b == b'Z',
+                    _ => b.is_ascii_digit(),
+                })
+        }
+        let extra = listing
+            .into_iter()
+            .filter(|path| {
+                let name = base_name(path);
+                let pid_file = [
+                    ("reopen-after-update-", ".txt"),
+                    ("update-unsaved-", ".txt"),
+                    ("strings-cache.", ".tmp"),
+                ]
+                .iter()
+                .any(|(prefix, suffix)| {
+                    name.strip_prefix(prefix)
+                        .and_then(|s| s.strip_suffix(suffix))
+                        .is_some_and(|s| s.len() <= 10 && digits(s))
+                });
+                (matches!(
+                    name.as_str(),
+                    "compat-advanced.json"
+                        | "compat-advanced.download.json"
+                        | "sign-in-left.txt"
+                        | "strings-cache.json"
+                ) || backup(&name)
+                    || pid_file)
+                    && is_file(path)
+                    && !is_link(path)
+                    && self.confined(path)
+            })
+            .collect();
+        files.extend(sorted(extra));
         files.extend(self.owned_advanced_files());
         files.push(child(&self.state_dir, OWNER_MARKER));
         files

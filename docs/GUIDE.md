@@ -71,7 +71,7 @@ edition and version, and where; asks only what the installer has a choice about 
 Windows sign-in on a first installation, and whether to change the edition when the other one is
 installed - shows how far the installer is and which step it is on, and ends by saying whether it
 finished, with the installer's exit code and its log, and offers to open the Dashboard. Run where its own
-version is installed already, it first offers Repair, which installs it again in place and keeps your settings,
+version is already installed, it first offers Repair, which installs it again in place and keeps your settings,
 everything waiting and the sign-in choice, or Remove, the uninstall with its question about the settings and the
 recovery history; a newer version updates as before, and `-Silent` asks neither. No console window
 opens. When it updates an installation whose Dashboard is open, it asks that Dashboard to close and opens it again
@@ -83,6 +83,11 @@ first: every program the installation runs is inside the archive. It loads DLLs 
 folder only, so a DLL lying beside it in Downloads is never loaded, and it stops if a `.config` file
 is beside it. Started from a command line, it passes switches such as `-SkipStartup` on to
 `Install.cmd`, and refuses anything but switches and plain words.
+
+If setup stops before it finishes, close anything holding the files and run the same installer again.
+For an unfinished first installation, the window asks about Windows sign-in again. For an update, it keeps
+your settings and pending recoveries and restarts a watcher the update stopped. If you were switching
+editions, confirm the switch again. Repair remains available for a completed installation of the same version.
 
 From v0.6.16, `-Silent` installs without a question and without waiting for a key:
 `CodexAutoResume-Setup-vX.Y.Z.exe -Silent`, which is how `winget` runs it. Nothing else changes: it prints what
@@ -1776,6 +1781,9 @@ real resume happen.
 
 Remove it from Windows **Settings > Apps**, run the setup program again and choose **Remove**, run
 `Uninstall.cmd` from a release archive, or ask Codex to uninstall auto resume.
+If a file is in use, close the app using it and try again from **Settings > Apps**.
+Choosing to delete settings and recovery history also deletes the app's backups of the recovery database,
+including copies made before a format change or when installing another version.
 `Uninstall.cmd` keeps your settings and pending recoveries by default (it deletes its main and
 error logs and, from v0.6.28, its `numbers.log`; `logs\launcher.log` and `logs\codex-start.log` stay), so reinstalling picks them up; `Uninstall.cmd -Purge` deletes those too, or you can delete the installation folder
 (by default `%USERPROFILE%\.codex-auto-resume\`) yourself. Asking Codex stops the watcher,
