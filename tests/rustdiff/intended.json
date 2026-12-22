@@ -901638,5 +901638,989 @@
    }
   },
   "summary": "The set of waits a switch was tried for is kept in the advanced state, and whether the switch is still wanted is read again before the app is closed."
+ },
+ {
+  "id": "PROM-1-classify-failures",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-1 · a person sees it · A connection failure carrying 401 or 403 is retryable"
+  },
+  "family": "diffs_classify_failures",
+  "test": "GeneratedDiff.test_generated_errors",
+  "cases": {
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 401, \"kind\": \"rateLimitExceeded\"}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"rateLimitExceeded\", \"status\": 401}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"rateLimitExceeded\": 401}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"rateLimitExceeded\": {\"httpStatusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"rateLimitExceeded\": {\"retryAfter\": 30, \"statusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 401, \"status_code\": 401, \"variant\": \"rateLimitExceeded\"}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 401, \"retry_after\": 7, \"tag\": \"rateLimitExceeded\"}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 403, \"kind\": \"rateLimitExceeded\"}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"rateLimitExceeded\", \"status\": 403}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"rateLimitExceeded\": 403}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"rateLimitExceeded\": {\"httpStatusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"rateLimitExceeded\": {\"retryAfter\": 30, \"statusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 403, \"status_code\": 403, \"variant\": \"rateLimitExceeded\"}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 403, \"retry_after\": 7, \"tag\": \"rateLimitExceeded\"}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 401, \"kind\": \"serverOverloaded\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"serverOverloaded\", \"status\": 401}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"serverOverloaded\": 401}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"serverOverloaded\": {\"httpStatusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"serverOverloaded\": {\"retryAfter\": 30, \"statusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 401, \"status_code\": 401, \"variant\": \"serverOverloaded\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 401, \"retry_after\": 7, \"tag\": \"serverOverloaded\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 403, \"kind\": \"serverOverloaded\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"serverOverloaded\", \"status\": 403}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"serverOverloaded\": 403}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"serverOverloaded\": {\"httpStatusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"serverOverloaded\": {\"retryAfter\": 30, \"statusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 403, \"status_code\": 403, \"variant\": \"serverOverloaded\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 403, \"retry_after\": 7, \"tag\": \"serverOverloaded\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 401, \"kind\": \"internalServerError\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"internalServerError\", \"status\": 401}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"internalServerError\": 401}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"internalServerError\": {\"httpStatusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"internalServerError\": {\"retryAfter\": 30, \"statusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 401, \"status_code\": 401, \"variant\": \"internalServerError\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 401, \"retry_after\": 7, \"tag\": \"internalServerError\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 403, \"kind\": \"internalServerError\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"internalServerError\", \"status\": 403}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"internalServerError\": 403}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"internalServerError\": {\"httpStatusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"internalServerError\": {\"retryAfter\": 30, \"statusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 403, \"status_code\": 403, \"variant\": \"internalServerError\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 403, \"retry_after\": 7, \"tag\": \"internalServerError\"}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 401, \"kind\": \"httpConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"httpConnectionFailed\", \"status\": 401}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpConnectionFailed\": 401}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpConnectionFailed\": {\"httpStatusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpConnectionFailed\": {\"retryAfter\": 30, \"statusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 401, \"status_code\": 401, \"variant\": \"httpConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 401, \"retry_after\": 7, \"tag\": \"httpConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 403, \"kind\": \"httpConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"httpConnectionFailed\", \"status\": 403}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpConnectionFailed\": 403}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpConnectionFailed\": {\"httpStatusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpConnectionFailed\": {\"retryAfter\": 30, \"statusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 403, \"status_code\": 403, \"variant\": \"httpConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 403, \"retry_after\": 7, \"tag\": \"httpConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "network_transient"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 401, \"kind\": \"responseStreamConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"responseStreamConnectionFailed\", \"status\": 401}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamConnectionFailed\": 401}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamConnectionFailed\": {\"httpStatusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamConnectionFailed\": {\"retryAfter\": 30, \"statusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 401, \"status_code\": 401, \"variant\": \"responseStreamConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 401, \"retry_after\": 7, \"tag\": \"responseStreamConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 403, \"kind\": \"responseStreamConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"responseStreamConnectionFailed\", \"status\": 403}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamConnectionFailed\": 403}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamConnectionFailed\": {\"httpStatusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamConnectionFailed\": {\"retryAfter\": 30, \"statusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 403, \"status_code\": 403, \"variant\": \"responseStreamConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 403, \"retry_after\": 7, \"tag\": \"responseStreamConnectionFailed\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 401, \"kind\": \"responseStreamDisconnected\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"responseStreamDisconnected\", \"status\": 401}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamDisconnected\": 401}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamDisconnected\": {\"httpStatusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamDisconnected\": {\"retryAfter\": 30, \"statusCode\": 401}}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 401, \"status_code\": 401, \"variant\": \"responseStreamDisconnected\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 401, \"retry_after\": 7, \"tag\": \"responseStreamDisconnected\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"httpStatusCode\": 403, \"kind\": \"responseStreamDisconnected\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"code\": \"responseStreamDisconnected\", \"status\": 403}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamDisconnected\": 403}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamDisconnected\": {\"httpStatusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"responseStreamDisconnected\": {\"retryAfter\": 30, \"statusCode\": 403}}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 403, \"status_code\": 403, \"variant\": \"responseStreamDisconnected\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   },
+   "generated: [\"failures.classify\", {\"http_status_code\": 403, \"retry_after\": 7, \"tag\": \"responseStreamDisconnected\"}, null]": {
+    "reference": {
+     "ok": "stream_interrupted"
+    },
+    "rust": {
+     "ok": "terminal_auth"
+    }
+   }
+  },
+  "summary": "An error that carries HTTP 401 or 403 is a refused sign-in and is never retried, also inside a connection, stream, server or rate-limit word; v0.6.26 retried it (standard A14)."
+ },
+ {
+  "id": "PROM-5-classify-failures",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-5 · latent · A structured wait over a day disappears"
+  },
+  "family": "diffs_classify_failures",
+  "test": "GeneratedDiff.test_generated_errors",
+  "cases": {
+   "generated: [\"failures.retry_after\", {\"x\": {\"retry_after\": 86401}}]": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": 86401
+    }
+   },
+   "generated: [\"failures.wait_seconds\", 86401]": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": 86401
+    }
+   }
+  },
+  "summary": "A wait a structured error names is a floor up to 7 days; v0.6.26 took none over a day."
+ },
+ {
+  "id": "PROM-10-classify-policy",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-10 · a person sees it · Pending reports a send after a proven launch failure"
+  },
+  "family": "diffs_classify_policy",
+  "test": "GatesDiff.test_gates",
+  "cases": {
+   "gates: [\"gates.waited_aside\", {\"attempt_budget\": [\"UNKNOWN\", \"not_due\"]}]": {
+    "reference": {
+     "ok": true
+    },
+    "rust": {
+     "ok": false
+    }
+   }
+  },
+  "summary": "After a launch that did not start, the conversation's spacing is said as `not_due`, not as a continuation that went."
+ },
+ {
+  "id": "PROM-5-classify-policy",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-5 · latent · A structured wait over a day disappears"
+  },
+  "family": "diffs_classify_policy",
+  "test": "PolicyDiff.test_guards_ladder_needsyou_power_projects_permits",
+  "cases": {
+   "policy: [\"ladder.constants\"]": {
+    "reference": {
+     "ok": [
+      900,
+      5,
+      60,
+      600,
+      900,
+      1800,
+      21600,
+      86400,
+      60,
+      120,
+      240,
+      300,
+      60,
+      96,
+      86400,
+      24,
+      300,
+      30,
+      604800,
+      691200,
+      604800,
+      9007199254740992,
+      86400,
+      2000,
+      30000,
+      32766,
+      600,
+      50,
+      50,
+      0.2,
+      60.0
+     ]
+    },
+    "rust": {
+     "ok": [
+      900,
+      5,
+      60,
+      600,
+      900,
+      1800,
+      21600,
+      86400,
+      60,
+      120,
+      240,
+      300,
+      60,
+      96,
+      86400,
+      24,
+      300,
+      30,
+      604800,
+      691200,
+      604800,
+      9007199254740992,
+      604800,
+      2000,
+      30000,
+      32766,
+      600,
+      50,
+      50,
+      0.2,
+      60.0
+     ]
+    }
+   }
+  },
+  "summary": "A wait a structured error names is a floor up to 7 days; v0.6.26 took none over a day."
+ },
+ {
+  "id": "PROM-10-engine",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-10 · a person sees it · Pending reports a send after a proven launch failure"
+  },
+  "family": "diffs_engine",
+  "test": "EngineTraceDiff.test_corpus",
+  "cases": {
+   "e15_launch_failures_bounded: pace words": {
+    "reference": [
+     [
+      8,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      9,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      10,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      11,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      12,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      13,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      16,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      17,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      18,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      19,
+      [
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      8,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      9,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      10,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      11,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      12,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      13,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      16,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      17,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      18,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      19,
+      [
+       "not_due"
+      ]
+     ]
+    ]
+   },
+   "e15e_retry_after_cooldown: pace words": {
+    "reference": [
+     [
+      9,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      10,
+      [
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      9,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      10,
+      [
+       "not_due"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "After a launch that did not start, the conversation's spacing is said as `not_due`, not as a continuation that went."
  }
 ]
