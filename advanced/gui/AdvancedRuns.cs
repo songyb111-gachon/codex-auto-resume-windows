@@ -118,7 +118,7 @@ namespace CodexAutoResume
             else if (kind == "ide") cells[0] += " · " + Word("page.row.kind.ide", "VS Code");
             else if (kind == "agent_host") cells[0] += " · " + Word("page.row.kind.agent_host", "VS Code Agents window");
             if (pending && Listed(said, "agent_host_wait", key))
-                cells[1] = Word("page.row.agent_host_wait", "The Agents window did not take a message. Turn the option off and on again.");
+                cells[1] = Word("page.row.agent_host_wait", "The Agents window did not take a queued message. Only its conversations are paused. Turn this option off and on again or wait for the Codex version in VS Code to change.");
             else if (pending && Listed(said, "agent_host_held", key))
                 cells[1] = Word("page.row.agent_host_held", "This conversation is open in the VS Code Agents window.");
             else if (pending && Listed(said, "vscode_required", key))

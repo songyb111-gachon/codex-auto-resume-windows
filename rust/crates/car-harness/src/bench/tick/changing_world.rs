@@ -13,7 +13,7 @@ use car_watcher::join::codex::CodexSource;
 
 use crate::object;
 
-const SPLIT: &str = "0000000a-0000-7000-8000-00000000000a";
+const SPLIT: &str = "0a1b2c3d-0000-7000-8000-00000000000a";
 
 fn err(why: impl std::fmt::Display) -> String {
     why.to_string()
