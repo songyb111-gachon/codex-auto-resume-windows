@@ -45,3 +45,9 @@ harness = false
 name = "desktop_locks"
 path = "tests/desktop_locks.rs"
 harness = false
+
+# v0.6.29, the review of step R5: the test binary is also the helper that misbehaves.
+[[test]]
+name = "fixr5_helper"
+path = "tests/fixr5_helper.rs"
+harness = false
