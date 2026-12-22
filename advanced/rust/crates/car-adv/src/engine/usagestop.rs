@@ -21,11 +21,18 @@ use super::continued::{answer_key, words_pass};
 use super::resetwatch::{self, Family, Resets, Row, num};
 use super::stopkept::{eq, find, forget, pop, put};
 use super::usage::{
-    AFTER_RESET_KEY, Bound, NOTICE_FOR, ON, PauseCore, Source, TurnSeen, WRAP_UP, World, cell,
-    codex_home, enabled_latest, is_time, is_word, meter_rows, reset_since, source_of, windows,
+    AFTER_RESET_KEY, Bound, ON, PauseCore, Source, TurnSeen, WRAP_UP, World, cell, codex_home,
+    enabled_latest, is_time, is_word, meter_rows, reset_since, source_of, windows,
 };
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
-use crate::codex::ipc::{Gate, GateRaised};
+use crate::codex::ipc::Gate;
+
+mod notices;
+mod owed;
+mod start;
+pub use notices::Notice;
+pub use owed::OWED_FOR;
+use start::{Given, Launch, guarded};
 
 /// (thread, its running turn) of each conversation to stop.
 pub type Targets = Vec<(String, TurnSeen)>;
@@ -91,68 +98,8 @@ impl Ipc for SystemIpc {
     }
 }
 
-/// A gate whose answer the guard already gave (the request runs inside the guard's body).
-struct Given(bool);
-
-impl Gate for Given {
-    fn enter(&mut self) -> Result<Value, GateRaised> {
-        Ok(Value::Bool(self.0))
-    }
-    fn exit(&mut self) -> Result<(), GateRaised> {
-        Ok(())
-    }
-}
-
-/// `launch()`: core's guard, then the message's launch written inside it (`resets.carry_message`).
-struct Launch<'a> {
-    permitted: bool,
-    resets: &'a Resets,
-    rule_id: Value,
-    launched: bool,
-}
-
-impl Gate for Launch<'_> {
-    fn enter(&mut self) -> Result<Value, GateRaised> {
-        let mut permitted = self.permitted;
-        if permitted {
-            permitted = matches!(self.resets.carry_message(&self.rule_id), Ok(true));
-            if permitted {
-                self.launched = true;
-            }
-        }
-        Ok(Value::Bool(permitted))
-    }
-    fn exit(&mut self) -> Result<(), GateRaised> {
-        Ok(())
-    }
-}
-
-/// `body(gate)` run inside core's guard, the guard's answer its gate; a guard that raised raises.
-fn guarded<R>(guards: &mut Guards<'_>, body: impl FnOnce(bool) -> R) -> Result<Option<R>, Raised> {
-    let mut body = Some(body);
-    let mut out = None;
-    guards(&mut |permitted| {
-        if let Some(body) = body.take() {
-            out = Some(body(permitted));
-        }
-        Value::Null
-    })
-    .map_err(|_| Raised::new("Exception"))?;
-    Ok(out)
-}
-
 fn record_key(row: &Row) -> Value {
     cell(row, "record_id").clone()
-}
-
-/// A notice for the icon (`_notices`): its key, kind, window and reset, and when.
-#[derive(Clone, Debug)]
-pub struct Notice {
-    pub key: String,
-    pub kind: String,
-    pub window_minutes: Value,
-    pub at: f64,
-    pub reset_at: Value,
 }
 
 /// What the stop keeps in this process.
@@ -164,6 +111,7 @@ pub struct StopInner {
     pub stopped: Vec<(Value, Value, Value)>,
     pub unsure: Vec<(Value, bool)>,
     pub missing: Vec<(Value, f64)>,
+    owed: owed::Kept,
 }
 
 /// `UsageStop(paths)`: usage_pause's code - the pause's holding, the forced stop and its continuation after the reset.
@@ -265,6 +213,7 @@ impl UsageStop {
                 stopped: Vec::new(),
                 unsure: Vec::new(),
                 missing: Vec::new(),
+                owed: owed::Kept::default(),
             })),
         }
     }
@@ -327,14 +276,12 @@ impl StopInner {
         let marked = self.core.mark();
         let newly = self.once(marked);
         if !newly.is_empty() {
-            if let Ok(found) = self.running(view) {
-                for one in found {
-                    if !targets
-                        .iter()
-                        .any(|held| held.0 == one.0 && held.1 == one.1)
-                    {
-                        targets.push(one);
-                    }
+            for one in self.due(view, &newly).0 {
+                if !targets
+                    .iter()
+                    .any(|held| held.0 == one.0 && held.1 == one.1)
+                {
+                    targets.push(one);
                 }
             }
             if window.is_none() {
@@ -342,7 +289,7 @@ impl StopInner {
             }
         }
         if !targets.is_empty() {
-            self.stop_all(&targets, window.as_ref(), guards)?;
+            self.stop_all(&targets, window.as_ref(), view, guards)?;
         }
         let _ = self.after_reset(view, guards);
         Ok(Value::Null)
@@ -374,33 +321,46 @@ impl StopInner {
     }
 
     /// `_running(view)`: (thread, turn) of each conversation switched on, of the kind core recovers, whose latest turn
-    /// runs.
-    pub fn running(&self, view: &dyn View) -> Result<Vec<(String, TurnSeen)>, Raised> {
+    /// runs - and whether every one of them could be told.
+    pub fn running(&self, view: &dyn View) -> Result<(Targets, bool), Raised> {
         let home = codex_home(self.world(), &self.core.paths, self.home.as_deref())?;
         let source = self.source()?;
-        let mut found = Vec::new();
+        let (mut found, mut all) = (Vec::new(), true);
         for thread in self.world().codex.running(&home, &self.core.paths)? {
-            let Ok(Some(Some(turn))) = enabled_latest(self.world(), view, &source, &thread) else {
-                continue;
-            };
-            if turn.status == "inProgress" {
-                found.push((thread, turn));
+            match enabled_latest(self.world(), view, &source, &thread) {
+                Ok(Some(Some(turn))) if turn.status == "inProgress" => found.push((thread, turn)),
+                Ok(_) => {}
+                Err(_) => all = false,
             }
         }
-        Ok(found)
+        Ok((found, all))
     }
 
-    /// `stop_all(targets, window, guard)`: each running turn stopped through the app inside core's guard; what came of
+    /// `stop_all(targets, window, view, guard)`: each running turn stopped through the app inside core's guard; what came of
     /// each journalled and, where it matters, said in a notice; each one stopped remembered for its continuation.
     pub fn stop_all(
         &mut self,
         targets: &[(String, TurnSeen)],
         window: Option<&Row>,
+        view: &dyn View,
         guards: &mut Guards<'_>,
     ) -> Result<(), Raised> {
         let empty = Map::new();
         let window = window.unwrap_or(&empty);
         for (thread, turn) in targets {
+            if self.turned_off()? {
+                return Ok(());
+            }
+            // Asked again right before the stop, and before the guard: a read of core's inside it would end the guard's
+            // own transaction. Switched off since the tick: not stopped; not known: not stopped, and said.
+            match view.thread_enabled(thread) {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(_) => {
+                    self.not_stopped(window);
+                    continue;
+                }
+            }
             let ipc = self.world().ipc.clone();
             let thread_value = Value::from(thread.as_str());
             let word = match guarded(guards, |permitted| {
@@ -414,8 +374,7 @@ impl StopInner {
                 continue;
             }
             if word != STOPPED && word != UNCONFIRMED {
-                self.count("not_stopped");
-                self.notice("not_stopped", window);
+                self.not_stopped(window);
                 continue;
             }
             self.count(if word == STOPPED {
@@ -429,6 +388,13 @@ impl StopInner {
             }
         }
         Ok(())
+    }
+
+    /// Whether this capability was turned off since the tick that brought the errand.
+    fn turned_off(&self) -> Result<bool, Raised> {
+        self.bound().map_or(Ok(false), |bound| {
+            bound.call(|scoped| scoped.handle().turned_off())
+        })
     }
 
     /// `_continue_on()`: whether Continue after the reset (the wrap-up's choice) is on; off where it cannot be read.
@@ -564,9 +530,10 @@ impl StopInner {
         Ok(())
     }
 
-    fn backoff_after(&mut self, key: &Value, failures: i64, now: f64) {
+    fn backoff_after(&mut self, key: &Value, failures: i64, now: f64) -> f64 {
         let wait = (BACKOFF_SECONDS * 2f64.powi(failures.clamp(0, 62) as i32)).min(BACKOFF_MOST);
         put(&mut self.backoff, key, (failures + 1, now + wait));
+        now + wait
     }
 
     /// `after_reset(view, guard)`: each conversation it stopped whose window has reset, continued once by a turn the
@@ -595,7 +562,11 @@ impl StopInner {
             let thread = car_machine::pytext::py_str(&thread_value);
             let record = record_key(&row);
             let doubted = cell(&row, "launching_at").clone();
-            let unsure = find(&self.unsure, &record).is_some() || is_time(&doubted);
+            let words = cell(&row, "words");
+            let worded = car_machine::pyval::truthy(words);
+            // A carried message in doubt has no words left. With them the mark is a start of its own whose answer was
+            // not seen: asked again after the wait of a failure, not at once.
+            let unsure = find(&self.unsure, &record).is_some() || (is_time(&doubted) && !worded);
             if !reset_since(&rows, cell(&row, "chain"), cell(&row, "created_at"), now)?
                 || (held && !unsure)
             {
@@ -675,8 +646,19 @@ impl StopInner {
             if !FINAL.contains(&latest.status.as_str()) || found == QUEUED {
                 continue;
             }
-            let words = cell(&row, "words");
-            let worded = car_machine::pyval::truthy(words);
+            let (failures, again) = match find(&self.backoff, &record).copied() {
+                Some(kept) => kept,
+                None if is_time(&doubted) => {
+                    // Written by a watcher that has ended: from then, or as far ahead as a wait may be.
+                    let kept = (1, num(&doubted)?.min(now + BACKOFF_MOST) + BACKOFF_SECONDS);
+                    put(&mut self.backoff, &record, kept);
+                    kept
+                }
+                None => (0, 0.0),
+            };
+            if is_time(&doubted) && now < again {
+                continue;
+            }
             if found == CONTINUE && !(going && worded) && worded {
                 let _ = bound.call(|scoped| {
                     scoped.handle().continuations_writing()?;
@@ -692,9 +674,11 @@ impl StopInner {
             if found == CONTINUE && !(going && worded) {
                 continue;
             }
-            let (failures, again) = find(&self.backoff, &record).copied().unwrap_or((0, 0.0));
             if now < again {
                 continue;
+            }
+            if self.turned_off()? {
+                return Ok(());
             }
             if found == CARRY {
                 if let Some(rule) = rule {
@@ -709,8 +693,24 @@ impl StopInner {
                 car_machine::pytext::py_str(words)
             ));
             let ipc = self.world().ipc.clone();
+            let mark = |at: Option<f64>| {
+                bound.call(|scoped| {
+                    scoped.handle().continuations_writing()?;
+                    scoped.state.launch_continuation(
+                        cell(&row, "answer_id"),
+                        &scoped.capability,
+                        at,
+                    )
+                })
+            };
+            let write = || matches!(mark(Some(now)), Ok(true));
             let word = match guarded(guards, |permitted| {
-                ipc.start_turn(&thread_value, &text, &mut Given(permitted))
+                let mut gate = Launch {
+                    permitted,
+                    write: &write,
+                    launched: false,
+                };
+                ipc.start_turn(&thread_value, &text, &mut gate)
             })? {
                 Some(Ok(word)) => word,
                 Some(Err(raised)) => return Err(raised),
@@ -719,8 +719,12 @@ impl StopInner {
             if word == HELD {
                 continue;
             }
+            if REFUSED_STARTS.contains(&word.as_str()) {
+                let _ = mark(None);
+            }
             if word == UNCONFIRMED {
-                self.backoff_after(&record, failures, now);
+                let again = self.backoff_after(&record, failures, now);
+                let _ = mark(Some(again - BACKOFF_SECONDS)); // the same wait for a watcher started anew
                 continue;
             }
             if word == STARTED {
@@ -812,11 +816,11 @@ impl StopInner {
         ));
         let ipc = self.world().ipc.clone();
         let mut launched = false;
+        let write = || matches!(resets.carry_message(cell(rule, "rule_id")), Ok(true));
         let asked = guarded(guards, |permitted| {
             let mut gate = Launch {
                 permitted,
-                resets: &resets,
-                rule_id: cell(rule, "rule_id").clone(),
+                write: &write,
                 launched: false,
             };
             let word = ipc.start_turn(&thread_value, &text, &mut gate);
@@ -950,65 +954,16 @@ impl StopInner {
         })
     }
 
-    /// `_notice(kind, window)`: a notice for the icon, once by its key - whether it is new.
-    pub fn notice(&mut self, kind: &str, window: &Row) -> bool {
-        let now = self
-            .bound()
-            .map_or_else(crate::state::session::wall_clock, Bound::now);
-        let minutes = cell(window, "minutes").clone();
-        let reset = cell(window, "reset_at").clone();
-        let tail = if car_machine::pyval::truthy(&reset) {
-            car_machine::pytext::py_str(&reset)
-        } else {
-            format!("{}", (now / NOTICE_FOR).floor() as i64)
-        };
-        let key = format!("{kind}:{}:{tail}", car_machine::pytext::py_str(&minutes));
-        if self.notices.iter().any(|notice| notice.key == key) {
-            return false;
-        }
-        self.notices.push(Notice {
-            key,
-            kind: kind.to_owned(),
-            window_minutes: minutes,
-            at: now,
-            reset_at: reset,
-        });
-        if self.notices.len() > NOTICES_KEPT {
-            let extra = self.notices.len() - NOTICES_KEPT;
-            self.notices.drain(..extra);
-        }
-        true
-    }
-
-    /// `notices(now)`: what the stop has to say to the icon now - the notices of the last NOTICE_FOR seconds.
-    pub fn notices(&self, now: f64) -> Vec<Value> {
-        self.notices
-            .iter()
-            .filter(|notice| (0.0..NOTICE_FOR).contains(&(now - notice.at)))
-            .map(|notice| {
-                let mut map = Map::new();
-                map.insert("key".into(), Value::from(notice.key.as_str()));
-                map.insert("kind".into(), Value::from(notice.kind.as_str()));
-                map.insert("window_minutes".into(), notice.window_minutes.clone());
-                map.insert("reset_at".into(), notice.reset_at.clone());
-                Value::Object(map)
-            })
-            .collect()
-    }
-
     /// P8: the windows marked; an errand where turns are to be stopped or a continuation after a reset waits.
     pub fn tick_errand(&mut self, view: &dyn View) -> Option<(Targets, Option<Row>)> {
         self.bound()?;
         let marked = self.core.mark();
         let newly = self.once(marked);
-        let mut targets = Vec::new();
-        if !newly.is_empty() {
-            targets = self.running(view).unwrap_or_default();
-        }
+        let (targets, window) = self.due(view, &newly);
         if targets.is_empty() && self.waiting().is_empty() {
             return None;
         }
-        Some((targets, newly.first().cloned()))
+        Some((targets, window))
     }
 }
 

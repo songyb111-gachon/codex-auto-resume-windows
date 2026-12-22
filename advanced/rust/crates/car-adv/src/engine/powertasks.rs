@@ -465,10 +465,12 @@ fn end_walk(
             }
         }
         let status = status_of(&thread, &turn).map_err(|_| Unreadable)?;
-        return Ok(if status == word("interrupted") {
-            INTERRUPTED
-        } else {
-            FAILED
+        // Core gave the task up, so any ending Codex knows is a failure or an interruption. A turn Codex does not know,
+        // or a status it has no word for, says nothing about how the task ended (bug hunt ADVE-1).
+        return Ok(match status_end(&status)? {
+            UNKNOWN => UNKNOWN,
+            INTERRUPTED => INTERRUPTED,
+            _ => FAILED,
         });
     }
     Ok(UNKNOWN)

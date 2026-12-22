@@ -112,6 +112,12 @@ class WakeDiff(unittest.TestCase):
     def test_walks(self):
         rng = random.Random(7222)
         cases = [walk(rng) for _ in range(500)]
+        # v0.6.29 (ADVE-4, in intended.json): a held window or a reset rule is a reason only while its own capability is
+        # on. The walks have those on, so that they hold equal; the last case below has them off.
+        others = ["usage_pause", "reset_message", "reset_credit"]
+        for case in cases:
+            case["armed"] = case["armed"] + others
+            case["steps"] = [["armed", step[1] + others] if step[0] == "armed" else step for step in case["steps"]]
         waiting = [{"interruption_id": "w", "category": "usage_limit", "state": "waiting_reset", "hold": None,
                     "reset_at": NOW + 3600}]
         cases += [
@@ -124,7 +130,13 @@ class WakeDiff(unittest.TestCase):
             {"op": "wk", "capability": CAPABILITY, "view": {"records_in": [waiting]}, "timer": {"set": [False]},
              "steps": [["tick"], ["run"], ["due"]]},
         ]
-        found = advtime.Scene(self, "wake").run(cases)
+        held = [["move", [CAPABILITY, "armed"], {"actor": "dashboard"}],
+                ["save_meter", [[{"bucket": "codex", "window_minutes": 300, "used_percent": 98,
+                                  "reset_at": int(NOW) + 3600}]], {}],
+                ["mark_meter", ["codex", 300], {"paused_reset_at": int(NOW) + 3600}]]
+        cases.append({"op": "wk", "capability": CAPABILITY, "setup": held, "armed": [CAPABILITY],
+                      "steps": [["tick"], ["run"], ["due"]], "dump": False})
+        found = advtime.Scene(self, "wake").run(cases, outcome=lambda side: side["result"])
         sets = sum(1 for each in found for entry in (each["result"].get("ok") or {}).get("log", ())
                    if entry and entry[0] == "set")
         self.assertGreater(sets, 50)

@@ -43,7 +43,7 @@ fn ends(movement: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// `_capability(value)`: one of the continuation capabilities, or `StateError("invalid capability")`.
-fn capability_of(value: &Value) -> Result<Value> {
+pub(super) fn capability_of(value: &Value) -> Result<Value> {
     if !py::is_word(value, CONTINUATION_CAPABILITIES) {
         return Err(Error::state("invalid capability"));
     }

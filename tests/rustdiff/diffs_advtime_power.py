@@ -76,6 +76,11 @@ def history(rng: random.Random, thread: str) -> dict:
     return turns
 
 
+def answer(side: dict):
+    """What a side answered, for the cases intended.json names (ADVE-1)."""
+    return side["result"]
+
+
 class PowerTasksDiff(unittest.TestCase):
     def test_valid(self):
         rng = random.Random(1)
@@ -115,7 +120,7 @@ class PowerTasksDiff(unittest.TestCase):
             records = [record(rng, thread, rng.choice(TURNS[:4]), index) for index in range(rng.randint(0, 6))]
             cases.append({"op": "pt.end_of", "task": {"thread_id": thread, "turn_id": rng.choice(TURNS[:3])},
                           "records": records, "turns": history(rng, thread), "dump": False})
-        found = advtime.Scene(self, "end_of").run(cases)
+        found = advtime.Scene(self, "end_of").run(cases, outcome=answer)
         ends = {each["result"]["ok"]["end"] for each in found if "ok" in each["result"]}
         self.assertEqual(ends, {"running", "completed", "failed", "interrupted", "unknown"})
 
@@ -148,7 +153,7 @@ class PowerTasksDiff(unittest.TestCase):
                     turns["latest"].update(more["latest"])
             cases.append({"op": "pt.power", "files": files, "facts": facts, "records": records, "turns": turns,
                           "dump": False})
-        found = advtime.Scene(self, "power").run(cases)
+        found = advtime.Scene(self, "power").run(cases, outcome=answer)
         words = {each["result"]["ok"]["answer"].get("tasks") for each in found
                  if isinstance(each["result"].get("ok", {}).get("answer"), dict)}
         self.assertTrue({"met", "not_met", "running", "unknown"} <= words, words)

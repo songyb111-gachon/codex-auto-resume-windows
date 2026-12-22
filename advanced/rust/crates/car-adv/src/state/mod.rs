@@ -31,6 +31,7 @@ pub mod choices;
 pub mod continuations;
 pub mod errors;
 pub mod journal;
+pub mod marks;
 pub mod meter;
 pub mod port;
 pub mod prompts;

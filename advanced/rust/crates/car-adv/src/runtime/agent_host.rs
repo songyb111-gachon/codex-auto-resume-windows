@@ -32,8 +32,9 @@ fn stamp(version: &str) -> i64 {
 }
 
 /// What each file said, kept while its size and time stay as they were: a waiting conversation is asked about at every
-/// look and at every refresh of the page, and one here is over a gigabyte.
-type Read = HashMap<String, (u64, SystemTime, Option<bool>)>;
+/// look and at every refresh of the page, and one here is over a gigabyte. A file that could not be read said nothing,
+/// and nothing about it is kept: another program letting go of it moves neither its size nor its time (bug hunt ADVE-5).
+type Read = HashMap<String, (u64, SystemTime, bool)>;
 const READ_FILES: usize = 256;
 
 pub(crate) fn requires_vscode(home: &str, thread: &Value) -> Option<bool> {
@@ -49,15 +50,15 @@ pub(crate) fn requires_vscode(home: &str, thread: &Value) -> Option<bool> {
         .get(&path)
         && (*held, *at) == (size, written)
     {
-        return *said;
+        return Some(*said);
     }
-    let said = car_codex::rollout::requires_vscode(&path);
+    let said = car_codex::rollout::requires_vscode(&path)?;
     let mut kept = read.lock().unwrap_or_else(PoisonError::into_inner);
     if kept.len() >= READ_FILES {
         kept.clear();
     }
     kept.insert(path, (size, written, said));
-    said
+    Some(said)
 }
 
 impl Runtime {
