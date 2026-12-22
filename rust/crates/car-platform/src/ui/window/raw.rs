@@ -77,8 +77,18 @@ impl Class {
 
 /// Windows' own answer.
 pub(super) fn default(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    handed_on(message, l);
     // SAFETY: a message as Windows sent it, but for a parameter whose meaning is documented where it is changed.
     unsafe { DefWindowProcW(window, message, w, l) }
+}
+
+#[cfg(not(test))]
+fn handed_on(_: u32, _: LPARAM) {}
+
+/// A hidden window shows nothing of what Windows would paint: what it was handed is written down.
+#[cfg(test)]
+fn handed_on(message: u32, l: LPARAM) {
+    super::tests::HANDED.with_borrow_mut(|handed| handed.push((message, l.0)));
 }
 
 /// Whether the window's procedure is ours.

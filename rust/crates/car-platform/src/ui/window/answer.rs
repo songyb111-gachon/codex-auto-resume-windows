@@ -202,7 +202,7 @@ impl Inner {
             WM_SIZE if w.0 as u32 != SIZE_MINIMIZED => {
                 let size = (low(l.0) & 0xFFFF, high(l.0) & 0xFFFF);
                 let stance = stance(window);
-                if stance == Stance::Normal && !self.scaling.get() && size.0 > 0 && size.1 > 0 {
+                if stance == Stance::Normal && size.0 > 0 && size.1 > 0 {
                     let mut sizes = self.sizes.get();
                     sizes.sized(size, self.dpi.get());
                     self.sizes.set(sizes);
@@ -237,9 +237,7 @@ impl Inner {
                 self.tell(Event::Scaled(dpi));
                 // SAFETY: Windows hands this message the rectangle it means the window to have.
                 let at = from_rect(unsafe { &*(l.0 as *const RECT) });
-                self.scaling.set(true);
                 move_to(window, at, Default::default());
-                self.scaling.set(false);
                 DONE
             }
             WM_ENTERSIZEMOVE | WM_ENTERMENULOOP => {

@@ -25,6 +25,8 @@ use crate::ui::r#loop::{Going, Until, pump, rest};
 thread_local! {
     /// Hidden windows count as shown on this thread.
     pub(in crate::ui) static PRETEND: Cell<bool> = const { Cell::new(false) };
+    /// The messages Windows was handed on this thread, each with its last parameter.
+    pub(in crate::ui) static HANDED: RefCell<Vec<(u32, isize)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// One test at a time, on a thread that counts pixels as the window programs do by their manifest.
@@ -134,6 +136,7 @@ fn posted_command(window: &Window) -> Option<u32> {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn two_hundred_windows_leave_nothing_behind() {
     let _alone = alone();
     let held = || {
@@ -197,6 +200,7 @@ fn two_hundred_windows_leave_nothing_behind() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_window_is_found_by_the_name_every_program_of_ours_looks_for() {
     let _alone = alone();
     let (main, _book) = made(Kind::Main, true);
@@ -223,6 +227,7 @@ fn a_window_is_found_by_the_name_every_program_of_ours_looks_for() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn what_an_event_makes_happen_is_told_after_it_and_in_order() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, false);
@@ -252,6 +257,7 @@ fn what_an_event_makes_happen_is_told_after_it_and_in_order() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn what_happens_while_the_receiver_is_busy_is_told_once_it_is_not() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, false);
@@ -265,6 +271,7 @@ fn what_happens_while_the_receiver_is_busy_is_told_once_it_is_not() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_window_may_end_in_an_event_of_its_own() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, true);
@@ -286,6 +293,7 @@ fn a_window_may_end_in_an_event_of_its_own() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_panic_in_an_event_ends_that_event_alone() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, false);
@@ -303,6 +311,7 @@ fn a_panic_in_an_event_ends_that_event_alone() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_window_that_is_open_takes_a_request_and_a_hidden_one_does_not() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, true);
@@ -330,6 +339,7 @@ fn a_window_that_is_open_takes_a_request_and_a_hidden_one_does_not() {
 
 /// A caption 200 pixels wide with its three buttons at the end.
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_window_nobody_can_see_says_so_once_for_all_reasons() {
     let _alone = alone();
     let (mut window, book) = made(Kind::Main, true);
@@ -368,6 +378,7 @@ fn a_window_nobody_can_see_says_so_once_for_all_reasons() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_dialog_holds_its_owner_until_the_last_is_gone() {
     let _alone = alone();
     let (owner, _book) = made(Kind::Main, true);
@@ -393,6 +404,7 @@ fn a_dialog_holds_its_owner_until_the_last_is_gone() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn another_thread_rings_once_for_all_it_brought() {
     let _alone = alone();
     let (window, book) = made(Kind::Ear, false);
@@ -410,6 +422,7 @@ fn another_thread_rings_once_for_all_it_brought() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_surface_takes_no_keyboard_and_a_new_window_is_not_painted_by_windows() {
     let _alone = alone();
     let (picture, _book) = made(
@@ -436,6 +449,7 @@ fn a_surface_takes_no_keyboard_and_a_new_window_is_not_painted_by_windows() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_command_is_named_without_its_letter_and_its_keys() {
     for (menu, name) in [
         ("Mi&nimize", Some("Minimize")),

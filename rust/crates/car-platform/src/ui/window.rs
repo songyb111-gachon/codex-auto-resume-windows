@@ -89,7 +89,6 @@ struct Inner {
     pressing: Cell<Pressing>,
     sizes: Cell<Sizes>,
     dpi: Cell<Dpi>,
-    scaling: Cell<bool>,
     sight: Cell<Sight>,
     /// Held off the screen until it is drawn.
     veiled: Cell<bool>,
@@ -309,7 +308,6 @@ impl Window {
             pressing: Cell::default(),
             sizes: Cell::new(plan.sizes),
             dpi: Cell::new(Dpi::PLAIN),
-            scaling: Cell::default(),
             sight: Cell::new(Sight::hidden()),
             veiled: Cell::default(),
             cursor: Cell::default(),

@@ -19,6 +19,7 @@ fn caption() -> Caption {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn windows_is_told_what_the_pointer_is_over() {
     let _alone = alone();
     let (window, _book) = made(Kind::Main, true);
@@ -51,6 +52,7 @@ fn windows_is_told_what_the_pointer_is_over() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn the_maximise_button_acts_only_where_it_was_pressed() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, true);
@@ -82,6 +84,7 @@ fn the_maximise_button_acts_only_where_it_was_pressed() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_window_keeps_its_size_through_scales_and_never_grows() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, true);
@@ -139,6 +142,7 @@ fn a_window_keeps_its_size_through_scales_and_never_grows() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_size_is_the_client_areas_whatever_frame_is_round_it() {
     let _alone = alone();
     for corner in [true, false] {
@@ -170,10 +174,12 @@ fn a_size_is_the_client_areas_whatever_frame_is_round_it() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_maximised_window_has_its_client_area_below_what_hangs_past_the_screen() {
     let _alone = alone();
     let (window, _book) = made(Kind::Main, true);
     let before = (window.place(), client_of(&window));
+    let kept = window.sizes().kept();
     for _ in 0..3 {
         state(&window, WS_MAXIMIZE, true);
         let (whole, client) = (window.place(), client_of(&window));
@@ -183,6 +189,7 @@ fn a_maximised_window_has_its_client_area_below_what_hangs_past_the_screen() {
             (client.y, client.right()),
             (whole.y + hang, whole.right() - hang)
         );
+        assert_eq!(window.sizes().kept(), kept, "nobody made it this large");
         state(&window, WS_MAXIMIZE, false);
         assert_eq!(
             (window.place(), client_of(&window)),
@@ -193,6 +200,7 @@ fn a_maximised_window_has_its_client_area_below_what_hangs_past_the_screen() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn letters_come_whole_and_control_characters_never() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, false);
@@ -211,6 +219,7 @@ fn letters_come_whole_and_control_characters_never() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn the_pointer_and_the_keys_are_told_in_dips() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, false);

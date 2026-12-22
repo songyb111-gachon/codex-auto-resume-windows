@@ -19,7 +19,7 @@ use super::*;
 use crate::ui::device::Host;
 use crate::ui::edge::rim::margin;
 use crate::ui::frame::Sizes;
-use crate::ui::window::tests::{FAR, PRETEND, alone, made, plan, send, state};
+use crate::ui::window::tests::{FAR, HANDED, PRETEND, alone, made, plan, send, state};
 use crate::ui::window::{Event, Fault, Kind, Window};
 
 thread_local! {
@@ -44,6 +44,7 @@ fn region(window: &Window) -> Option<Pixels> {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn the_companion_is_where_the_window_is_in_the_same_message() {
     let _alone = alone();
     let (window, _book) = made(Kind::Main, true);
@@ -68,6 +69,7 @@ fn the_companion_is_where_the_window_is_in_the_same_message() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn the_corner_is_let_go_while_maximised_or_minimised_and_cut_again() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, true);
@@ -106,6 +108,7 @@ fn the_corner_is_let_go_while_maximised_or_minimised_and_cut_again() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn the_companion_never_comes_before_its_window_nor_by_windows_own_hand() {
     let _alone = alone();
     let (window, _book) = made(Kind::Main, true);
@@ -172,7 +175,18 @@ fn styles(window: &Window) -> Rc<RefCell<Vec<bool>>> {
     styles
 }
 
+/// What Windows is handed of the two messages it paints its frame at.
+fn handed(window: &Window) -> Vec<(u32, isize)> {
+    HANDED.take();
+    send(window, WM_NCPAINT, 1, 0);
+    assert_eq!(send(window, WM_NCACTIVATE, 1, 0), 1);
+    let handed = HANDED.take();
+    let frame = |(message, _): &(u32, isize)| [WM_NCPAINT, WM_NCACTIVATE].contains(message);
+    handed.into_iter().filter(frame).collect()
+}
+
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn under_windows_own_corner_its_frame_is_its_own_affair() {
     let _alone = alone();
     let (window, _book) = made(Kind::Main, false);
@@ -180,10 +194,12 @@ fn under_windows_own_corner_its_frame_is_its_own_affair() {
     let title: Vec<u16> = "another\0".encode_utf16().collect();
     assert_eq!(send(&window, WM_SETTEXT, 0, title.as_ptr() as isize), 1);
     assert!(styles.borrow().is_empty());
+    assert_eq!(handed(&window), [(WM_NCPAINT, 0), (WM_NCACTIVATE, 0)]);
 }
 
 /// Defect C: Windows' classic caption came over the window.
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn windows_paints_nothing_of_its_own_frame_under_a_corner_of_ours() {
     let _alone = alone();
     let (window, _book) = made(Kind::Main, true);
@@ -198,16 +214,13 @@ fn windows_paints_nothing_of_its_own_frame_under_a_corner_of_ours() {
     let style = WINDOW_STYLE(unsafe { GetWindowLongPtrW(handle, GWL_STYLE) } as u32);
     assert!(style.contains(WS_CAPTION));
     styles.borrow_mut().clear();
-    assert_eq!(send(&window, WM_NCPAINT, 1, 0), 0);
-    assert_eq!(
-        send(&window, WM_NCACTIVATE, 1, 0),
-        1,
-        "it is active all the same"
-    );
+    let handed = handed(&window);
+    assert_eq!(handed, [(WM_NCACTIVATE, -1)], "active, and not painted");
 }
 
 /// Defect A: beside our corner another one of Windows' showed, so what is behind did not.
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn windows_rounds_no_corner_under_ours() {
     let _alone = alone();
     let (window, _book) = made(Kind::Main, true);
@@ -244,6 +257,7 @@ fn windows_rounds_no_corner_under_ours() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_corner_that_cannot_be_made_is_windows_own_from_then_on() {
     let _alone = alone();
     let (window, book) = made(Kind::Main, true);
@@ -298,6 +312,7 @@ impl Cut for Broken {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_window_too_small_for_four_corners_has_none_and_a_switch_off_makes_none() {
     let _alone = alone();
     let (window, _book) = made(Kind::Main, true);
@@ -318,6 +333,7 @@ fn a_window_too_small_for_four_corners_has_none_and_a_switch_off_makes_none() {
 }
 
 #[test]
+#[ignore = "opens a window that is never shown: run it through gui_lock.sh"]
 fn a_window_composed_by_its_alpha_needs_no_region_and_only_a_shadow() {
     let _alone = alone();
     let book = Rc::new(RefCell::new(crate::ui::window::tests::Book::default()));
