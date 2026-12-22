@@ -1,8 +1,9 @@
 //! `mcp/panel.py`: the settings panel Codex renders inside the conversation - one self-contained page, no network.
 //!
-//! The stylesheet and the script are `assets/panel.css` and `assets/panel.js` of this crate: the bytes of the
-//! reference's `mcp/assets/` read with universal newlines, as `panel._asset` reads them, held equal to the shipped
-//! files by `tests/rustdiff/diffs_mcp.py` `PanelDiff`. The stylesheet's `@TOKEN@`s are filled from car-brand, as the
+//! The stylesheet and the script are `assets/panel.css` and `assets/panel.js` of this crate. The stylesheet is the
+//! bytes of the reference's `mcp/assets/` read with universal newlines, as `panel._asset` reads them, and so is the
+//! script but for the pieces `tests/rustdiff/panelscript.py` names (v0.6.29); `diffs_mcp.py` `PanelDiff` holds both,
+//! and `tests/test_rust_panel.py` runs the script in Node. The stylesheet's `@TOKEN@`s are filled from car-brand, as the
 //! reference fills them from `brand`. What the page asks of Windows - the text size and the UI font - is the Host's.
 
 use car_brand::data::{D, Num};
