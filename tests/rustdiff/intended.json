@@ -896195,5 +896195,5448 @@
    }
   },
   "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "ADVS-14",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "ADVS-14: a 2xx answer whose body is slow or cut is an accepted notice, not a failed one"
+  },
+  "family": "diffs_advcourier_state",
+  "test": "CourierStateDiff.test_send_and_lines",
+  "cases": {
+   "send#6cc201f82d48": {
+    "reference": {
+     "ok": {
+      "answer": {
+       "error": "Failed",
+       "word": "timeout"
+      },
+      "requests": [
+       {
+        "body": [
+         123,
+         34,
+         101,
+         118,
+         101,
+         110,
+         116,
+         34,
+         58,
+         34,
+         114,
+         101,
+         99,
+         111,
+         118,
+         101,
+         114,
+         101,
+         100,
+         34,
+         44,
+         34,
+         99,
+         97,
+         116,
+         101,
+         103,
+         111,
+         114,
+         121,
+         34,
+         58,
+         34,
+         117,
+         115,
+         97,
+         103,
+         101,
+         95,
+         108,
+         105,
+         109,
+         105,
+         116,
+         34,
+         44,
+         34,
+         116,
+         97,
+         115,
+         107,
+         34,
+         58,
+         34,
+         116,
+         97,
+         115,
+         107,
+         32,
+         50,
+         34,
+         44,
+         34,
+         97,
+         116,
+         34,
+         58,
+         49,
+         55,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         44,
+         34,
+         101,
+         100,
+         105,
+         116,
+         105,
+         111,
+         110,
+         34,
+         58,
+         34,
+         97,
+         100,
+         118,
+         97,
+         110,
+         99,
+         101,
+         100,
+         34,
+         125
+        ],
+        "headers": [
+         [
+          "Content-type",
+          "application/json"
+         ],
+         [
+          "Authorization",
+          "Bearer made-up-bearer"
+         ],
+         [
+          "User-agent",
+          "codex-auto-resume-advanced-courier"
+         ]
+        ],
+        "method": "POST",
+        "timeout": 10,
+        "url": "https://hooks.example.com/in/made-up#frag"
+       }
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "answer": {
+       "ok": "2xx"
+      },
+      "requests": [
+       {
+        "body": [
+         123,
+         34,
+         101,
+         118,
+         101,
+         110,
+         116,
+         34,
+         58,
+         34,
+         114,
+         101,
+         99,
+         111,
+         118,
+         101,
+         114,
+         101,
+         100,
+         34,
+         44,
+         34,
+         99,
+         97,
+         116,
+         101,
+         103,
+         111,
+         114,
+         121,
+         34,
+         58,
+         34,
+         117,
+         115,
+         97,
+         103,
+         101,
+         95,
+         108,
+         105,
+         109,
+         105,
+         116,
+         34,
+         44,
+         34,
+         116,
+         97,
+         115,
+         107,
+         34,
+         58,
+         34,
+         116,
+         97,
+         115,
+         107,
+         32,
+         50,
+         34,
+         44,
+         34,
+         97,
+         116,
+         34,
+         58,
+         49,
+         55,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         44,
+         34,
+         101,
+         100,
+         105,
+         116,
+         105,
+         111,
+         110,
+         34,
+         58,
+         34,
+         97,
+         100,
+         118,
+         97,
+         110,
+         99,
+         101,
+         100,
+         34,
+         125
+        ],
+        "headers": [
+         [
+          "Content-type",
+          "application/json"
+         ],
+         [
+          "Authorization",
+          "Bearer made-up-bearer"
+         ],
+         [
+          "User-agent",
+          "codex-auto-resume-advanced-courier"
+         ]
+        ],
+        "method": "POST",
+        "timeout": 10,
+        "url": "https://hooks.example.com/in/made-up#frag"
+       }
+      ]
+     }
+    }
+   },
+   "send#ec906f823fde": {
+    "reference": {
+     "ok": {
+      "answer": {
+       "error": "Failed",
+       "word": "timeout"
+      },
+      "requests": [
+       {
+        "body": [
+         123,
+         34,
+         101,
+         118,
+         101,
+         110,
+         116,
+         34,
+         58,
+         34,
+         114,
+         101,
+         99,
+         111,
+         118,
+         101,
+         114,
+         101,
+         100,
+         34,
+         44,
+         34,
+         99,
+         97,
+         116,
+         101,
+         103,
+         111,
+         114,
+         121,
+         34,
+         58,
+         34,
+         117,
+         115,
+         97,
+         103,
+         101,
+         95,
+         108,
+         105,
+         109,
+         105,
+         116,
+         34,
+         44,
+         34,
+         116,
+         97,
+         115,
+         107,
+         34,
+         58,
+         34,
+         116,
+         97,
+         115,
+         107,
+         32,
+         50,
+         34,
+         44,
+         34,
+         97,
+         116,
+         34,
+         58,
+         49,
+         55,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         44,
+         34,
+         101,
+         100,
+         105,
+         116,
+         105,
+         111,
+         110,
+         34,
+         58,
+         34,
+         97,
+         100,
+         118,
+         97,
+         110,
+         99,
+         101,
+         100,
+         34,
+         125
+        ],
+        "headers": [
+         [
+          "Content-type",
+          "application/json"
+         ],
+         [
+          "Authorization",
+          "Bearer made-up-bearer"
+         ],
+         [
+          "User-agent",
+          "codex-auto-resume-advanced-courier"
+         ]
+        ],
+        "method": "POST",
+        "timeout": 10,
+        "url": "https://hooks.example.com/in/made-up#frag"
+       }
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "answer": {
+       "ok": "2xx"
+      },
+      "requests": [
+       {
+        "body": [
+         123,
+         34,
+         101,
+         118,
+         101,
+         110,
+         116,
+         34,
+         58,
+         34,
+         114,
+         101,
+         99,
+         111,
+         118,
+         101,
+         114,
+         101,
+         100,
+         34,
+         44,
+         34,
+         99,
+         97,
+         116,
+         101,
+         103,
+         111,
+         114,
+         121,
+         34,
+         58,
+         34,
+         117,
+         115,
+         97,
+         103,
+         101,
+         95,
+         108,
+         105,
+         109,
+         105,
+         116,
+         34,
+         44,
+         34,
+         116,
+         97,
+         115,
+         107,
+         34,
+         58,
+         34,
+         116,
+         97,
+         115,
+         107,
+         32,
+         50,
+         34,
+         44,
+         34,
+         97,
+         116,
+         34,
+         58,
+         49,
+         55,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         48,
+         44,
+         34,
+         101,
+         100,
+         105,
+         116,
+         105,
+         111,
+         110,
+         34,
+         58,
+         34,
+         97,
+         100,
+         118,
+         97,
+         110,
+         99,
+         101,
+         100,
+         34,
+         125
+        ],
+        "headers": [
+         [
+          "Content-type",
+          "application/json"
+         ],
+         [
+          "Authorization",
+          "Bearer made-up-bearer"
+         ],
+         [
+          "User-agent",
+          "codex-auto-resume-advanced-courier"
+         ]
+        ],
+        "method": "POST",
+        "timeout": 10,
+        "url": "https://hooks.example.com/in/made-up#frag"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "summary": "A notice the service took is not sent again because the rest of its answer did not come."
+ },
+ {
+  "id": "ADVS-16",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "ADVS-16: a pairing whose courier could not be started leaves no code behind"
+  },
+  "family": "diffs_covadv",
+  "test": "CovAdvDiff.test_the_courier_card",
+  "cases": {
+   "courier#acfb8a8486d6": {
+    "reference": "CB.view pairing 1 {\"done\": true, \"refusal\": null, \"channels\": [{\"channel\": \"ntfy\", \"on\": true, \"saved\": false, \"refused_today\": 0, \"tripped\": false}, {\"channel\": \"webhook\", \"on\": false, \"saved\": false, \"refused_today\": 0, \"tripped\": false}, {\"channel\": \"telegram\", \"on\": true, \"saved\": false, \"refused_today\": 0, \"tripped\": false}, {\"channel\": \"email\", \"on\": false, \"saved\": false, \"refused_today\": 0, \"tripped\": false}], \"events\": 15, \"event_order\": [\"usage_limit_detected\", \"recovered\", \"failed\", \"needs_you\", \"stopped_unexpectedly\", \"restarted\", \"update_offered\"], \"telegram\": {\"token_saved\": true, \"paired\": false, \"pairing\": true}, \"feed\": null}",
+    "rust": "CB.view pairing 1 {\"done\": true, \"refusal\": null, \"channels\": [{\"channel\": \"ntfy\", \"on\": true, \"saved\": false, \"refused_today\": 0, \"tripped\": false}, {\"channel\": \"webhook\", \"on\": false, \"saved\": false, \"refused_today\": 0, \"tripped\": false}, {\"channel\": \"telegram\", \"on\": true, \"saved\": false, \"refused_today\": 0, \"tripped\": false}, {\"channel\": \"email\", \"on\": false, \"saved\": false, \"refused_today\": 0, \"tripped\": false}], \"events\": 15, \"event_order\": [\"usage_limit_detected\", \"recovered\", \"failed\", \"needs_you\", \"stopped_unexpectedly\", \"restarted\", \"update_offered\"], \"telegram\": {\"token_saved\": true, \"paired\": false, \"pairing\": false}, \"feed\": null}"
+   }
+  },
+  "summary": "A pairing that could not be started is not shown as under way."
+ },
+ {
+  "id": "ADVE-1",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-22, fixadv: a cancelled recovery whose turn Codex's history no longer shows is unknown, no wake for a capability that is off, a continuation in doubt and an account switch are remembered across a restart, and what a person turned off or cancelled is asked again right before the app is closed (ADVE-1 to 10)."
+  },
+  "family": "diffs_advtime_power",
+  "test": "PowerTasksDiff.test_end_of",
+  "cases": {
+   "end_of 26": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 42": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 44": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 64": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 82": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 124": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 132": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 136": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 153": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 160": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 165": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 172": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 219": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 225": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 234": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 286": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 298": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 304": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 315": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 322": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 325": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 329": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 378": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 380": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 388": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 397": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 428": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 443": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 452": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 480": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 491": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000007"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000007"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 492": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 516": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 594": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 612": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 634": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 660": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 680": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 686": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 691": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 702": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "latest",
+        "0a1b2c3d-0001-7000-8000-000000000001"
+       ],
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "latest",
+        "0a1b2c3d-0001-7000-8000-000000000001"
+       ],
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 724": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 727": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 736": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 753": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 755": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 756": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 757": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 785": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 810": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 811": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000003"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 830": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 853": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   },
+   "end_of 896": {
+    "reference": {
+     "ok": {
+      "end": "failed",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "end": "unknown",
+      "log": [
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ]
+      ]
+     }
+    }
+   }
+  },
+  "summary": "A task whose turn the history no longer shows ends unknown, not failed, whatever became of its recovery."
+ },
+ {
+  "id": "ADVE-1-power",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-22, fixadv: a cancelled recovery whose turn Codex's history no longer shows is unknown, no wake for a capability that is off, a continuation in doubt and an account switch are remembered across a restart, and what a person turned off or cancelled is asked again right before the app is closed (ADVE-1 to 10)."
+  },
+  "family": "diffs_advtime_power",
+  "test": "PowerTasksDiff.test_power",
+  "cases": {
+   "power 69": {
+    "reference": {
+     "ok": {
+      "answer": {
+       "tasks": "met",
+       "threads": [
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0001-7000-8000-000000000002"
+       ]
+      },
+      "log": [
+       [
+        "records"
+       ],
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ],
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "answer": {
+       "tasks": "unknown",
+       "threads": [
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0001-7000-8000-000000000002"
+       ]
+      },
+      "log": [
+       [
+        "records"
+       ],
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "0a1b2c3d-0002-7000-8000-000000000001"
+       ],
+       [
+        "status",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        "0a1b2c3d-0002-7000-8000-000000000002"
+       ]
+      ]
+     }
+    }
+   }
+  },
+  "summary": "The PC stays on where a chosen task ended unknown."
+ },
+ {
+  "id": "ADVE-4",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-22, fixadv: a cancelled recovery whose turn Codex's history no longer shows is unknown, no wake for a capability that is off, a continuation in doubt and an account switch are remembered across a restart, and what a person turned off or cancelled is asked again right before the app is closed (ADVE-1 to 10)."
+  },
+  "family": "diffs_advtime_wake",
+  "test": "WakeDiff.test_walks",
+  "cases": {
+   "wake 503": {
+    "reference": {
+     "ok": {
+      "answers": [
+       {
+        "object": "errand"
+       },
+       null,
+       1800003480.0
+      ],
+      "log": [
+       [
+        "settings"
+       ],
+       [
+        "records_in"
+       ],
+       [
+        "allowed"
+       ],
+       [
+        "set",
+        1800003480.0
+       ],
+       [
+        "start"
+       ]
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "answers": [
+       {
+        "object": "errand"
+       },
+       null,
+       null
+      ],
+      "log": [
+       [
+        "settings"
+       ],
+       [
+        "records_in"
+       ],
+       [
+        "cancel"
+       ]
+      ]
+     }
+    }
+   }
+  },
+  "summary": "No wake is set for a window held by, or a message of, a capability that is off."
+ },
+ {
+  "id": "ADVE-6",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-22, fixadv: a cancelled recovery whose turn Codex's history no longer shows is unknown, no wake for a capability that is off, a continuation in doubt and an account switch are remembered across a restart, and what a person turned off or cancelled is asked again right before the app is closed (ADVE-1 to 10)."
+  },
+  "family": "diffs_advusage_codes",
+  "test": "StopDiff.test_stop_and_continue",
+  "cases": {
+   "stop and continue, the state left#c4e4e4fb7eb3": {
+    "reference": {
+     "table continuations": [
+      [
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "after_reset"
+       ],
+       [
+        "str",
+        "0a1b2c3d-0001-7000-8000-000000000001"
+       ],
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "int",
+        4
+       ],
+       null,
+       [
+        "int",
+        300
+       ],
+       [
+        "float",
+        "1764000000.0"
+       ],
+       [
+        "float",
+        "1764010861.0"
+       ],
+       [
+        "str",
+        "sent"
+       ],
+       null
+      ]
+     ]
+    },
+    "rust": {
+     "table continuations": [
+      [
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "after_reset"
+       ],
+       [
+        "str",
+        "0a1b2c3d-0001-7000-8000-000000000001"
+       ],
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "int",
+        4
+       ],
+       null,
+       [
+        "int",
+        300
+       ],
+       [
+        "float",
+        "1764000000.0"
+       ],
+       [
+        "float",
+        "1764010861.0"
+       ],
+       [
+        "str",
+        "sent"
+       ],
+       [
+        "float",
+        "1764010861.0"
+       ]
+      ]
+     ]
+    }
+   }
+  },
+  "summary": "A continuation being sent, or in doubt, is marked in the advanced state, so a restarted watcher waits before it asks again."
+ },
+ {
+  "id": "ADVE-6-words",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-22, fixadv: a cancelled recovery whose turn Codex's history no longer shows is unknown, no wake for a capability that is off, a continuation in doubt and an account switch are remembered across a restart, and what a person turned off or cancelled is asked again right before the app is closed (ADVE-1 to 10)."
+  },
+  "family": "diffs_advusage_codes",
+  "test": "StopDiff.test_stop_words",
+  "cases": {
+   "stop ['unconfirmed'] start ['unconfirmed', 'started'], the state left#c4e4e4fb7eb3": {
+    "reference": {
+     "table continuations": [
+      [
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "after_reset"
+       ],
+       [
+        "str",
+        "0a1b2c3d-0001-7000-8000-000000000001"
+       ],
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "int",
+        4
+       ],
+       null,
+       [
+        "int",
+        300
+       ],
+       [
+        "float",
+        "1764000000.0"
+       ],
+       [
+        "float",
+        "1764011200.0"
+       ],
+       [
+        "str",
+        "sent"
+       ],
+       null
+      ]
+     ]
+    },
+    "rust": {
+     "table continuations": [
+      [
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "after_reset"
+       ],
+       [
+        "str",
+        "0a1b2c3d-0001-7000-8000-000000000001"
+       ],
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "int",
+        4
+       ],
+       null,
+       [
+        "int",
+        300
+       ],
+       [
+        "float",
+        "1764000000.0"
+       ],
+       [
+        "float",
+        "1764011200.0"
+       ],
+       [
+        "str",
+        "sent"
+       ],
+       [
+        "float",
+        "1764011200.0"
+       ]
+      ]
+     ]
+    }
+   },
+   "stop ['stopped'] start ['!no_client', 'started'], the state left#c4e4e4fb7eb3": {
+    "reference": {
+     "table continuations": [
+      [
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "after_reset"
+       ],
+       [
+        "str",
+        "0a1b2c3d-0001-7000-8000-000000000001"
+       ],
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "int",
+        4
+       ],
+       null,
+       [
+        "int",
+        300
+       ],
+       [
+        "float",
+        "1764000000.0"
+       ],
+       [
+        "float",
+        "1764011200.0"
+       ],
+       [
+        "str",
+        "sent"
+       ],
+       null
+      ]
+     ]
+    },
+    "rust": {
+     "table continuations": [
+      [
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "after_reset"
+       ],
+       [
+        "str",
+        "0a1b2c3d-0001-7000-8000-000000000001"
+       ],
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "int",
+        4
+       ],
+       null,
+       [
+        "int",
+        300
+       ],
+       [
+        "float",
+        "1764000000.0"
+       ],
+       [
+        "float",
+        "1764011200.0"
+       ],
+       [
+        "str",
+        "sent"
+       ],
+       [
+        "float",
+        "1764011200.0"
+       ]
+      ]
+     ]
+    }
+   },
+   "stop ['stopped'] start ['raise'], the state left#c4e4e4fb7eb3": {
+    "reference": {
+     "table continuations": [
+      [
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "after_reset"
+       ],
+       [
+        "str",
+        "0a1b2c3d-0001-7000-8000-000000000001"
+       ],
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "int",
+        4
+       ],
+       null,
+       [
+        "int",
+        300
+       ],
+       [
+        "float",
+        "1764000000.0"
+       ],
+       [
+        "float",
+        "1764011200.0"
+       ],
+       [
+        "str",
+        "sent"
+       ],
+       null
+      ]
+     ]
+    },
+    "rust": {
+     "table continuations": [
+      [
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "after_reset"
+       ],
+       [
+        "str",
+        "0a1b2c3d-0001-7000-8000-000000000001"
+       ],
+       [
+        "str",
+        "bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28"
+       ],
+       [
+        "int",
+        4
+       ],
+       null,
+       [
+        "int",
+        300
+       ],
+       [
+        "float",
+        "1764000000.0"
+       ],
+       [
+        "float",
+        "1764011200.0"
+       ],
+       [
+        "str",
+        "sent"
+       ],
+       [
+        "float",
+        "1764011200.0"
+       ]
+      ]
+     ]
+    }
+   }
+  },
+  "summary": "A continuation being sent, or in doubt, is marked in the advanced state, so a restarted watcher waits before it asks again."
+ },
+ {
+  "id": "ADVE-9",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-22, fixadv: a cancelled recovery whose turn Codex's history no longer shows is unknown, no wake for a capability that is off, a continuation in doubt and an account switch are remembered across a restart, and what a person turned off or cancelled is asked again right before the app is closed (ADVE-1 to 10)."
+  },
+  "family": "diffs_advaccount_engines",
+  "test": "AutoSwitchDiff.test_the_look",
+  "cases": {
+   "autoswitch#37058ae2395a": {
+    "reference": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#37058ae2395a": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch#ea6f03a2150e": {
+    "reference": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#ea6f03a2150e": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch#0410d6065483": {
+    "reference": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#0410d6065483": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#a1da96465265": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#08e4415e36d8": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#618fafda8820": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#0aa3e7822378": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#9c620305a012": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch#e9030bf13daa": {
+    "reference": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": {
+        "key": "autoswitch:not_finished:0000000000000001",
+        "why": "not_finished"
+       },
+       "others": 1,
+       "switched_at": null,
+       "told": []
+      },
+      "reads": [
+       null,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": {
+        "key": "autoswitch:not_finished:0000000000000001",
+        "why": "not_finished"
+       },
+       "others": 1,
+       "switched_at": null,
+       "told": []
+      },
+      "reads": [
+       null,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#e9030bf13daa": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch#1164db027668": {
+    "reference": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "sleep",
+       10.0
+      ],
+      [
+       "read"
+      ],
+      [
+       "sleep",
+       10.0
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": null,
+       "told": [
+        [
+         "unverified",
+         "0000000000000003",
+         "0000000000000001",
+         "f962d50c41dece1f94dd801643ec4552d45fc3a3653cd0b85156d7d4c4cad57e",
+         "verify"
+        ]
+       ]
+      },
+      "reads": [
+       null,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "sleep",
+       10.0
+      ],
+      [
+       "read"
+      ],
+      [
+       "sleep",
+       10.0
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": null,
+       "told": [
+        [
+         "unverified",
+         "0000000000000003",
+         "0000000000000001",
+         "f962d50c41dece1f94dd801643ec4552d45fc3a3653cd0b85156d7d4c4cad57e",
+         "verify"
+        ]
+       ]
+      },
+      "reads": [
+       null,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#1164db027668": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch#f8d96746ad60": {
+    "reference": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": null,
+       "told": []
+      },
+      "reads": [
+       null,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": null,
+       "told": []
+      },
+      "reads": [
+       null,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#f8d96746ad60": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch#fa6cc824a35a": {
+    "reference": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#fa6cc824a35a": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch#0dab80cbbf0d": {
+    "reference": {
+     "log": [
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000006"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": {
+        "key": "autoswitch:not_finished:0000000000000001",
+        "why": "not_finished"
+       },
+       "others": 1,
+       "switched_at": null,
+       "told": []
+      },
+      "reads": [
+       null,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000006"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": {
+        "key": "autoswitch:not_finished:0000000000000001",
+        "why": "not_finished"
+       },
+       "others": 1,
+       "switched_at": null,
+       "told": []
+      },
+      "reads": [
+       null,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#0dab80cbbf0d": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch#d2f77f4afdbe": {
+    "reference": {
+     "log": [
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000006"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000009"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": {
+        "key": "autoswitch:not_finished:0000000000000001",
+        "why": "not_finished"
+       },
+       "others": 2,
+       "switched_at": null,
+       "told": []
+      },
+      "reads": [
+       null,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000006"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000009"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ]
+     ],
+     "ok": {
+      "answers": [],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": {
+        "key": "autoswitch:not_finished:0000000000000001",
+        "why": "not_finished"
+       },
+       "others": 2,
+       "switched_at": null,
+       "told": []
+      },
+      "reads": [
+       null,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#d2f77f4afdbe": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#bf12e823e4ac": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#18321652b857": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#efe2b56f3190": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#8917ec3560bd": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#eac5d47ed7ef": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   },
+   "autoswitch#e9d4a6254ff1": {
+    "reference": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [
+       "early",
+       "DEFER",
+       "DEFER",
+       "DEFER",
+       {
+        "raised": "TypeError"
+       },
+       "DEFER",
+       "DEFER",
+       "DEFER"
+      ],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "rust": {
+     "log": [
+      [
+       "records_in"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "enter",
+       "st/accounts/scratch-000000000005"
+      ],
+      [
+       "call",
+       "account/read",
+       {}
+      ],
+      [
+       "call",
+       "account/rateLimits/read",
+       {}
+      ],
+      [
+       "exit"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "lock?",
+       60.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "lock?",
+       0.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "busy"
+      ],
+      [
+       "idle"
+      ],
+      [
+       "settings"
+      ],
+      [
+       "records_in"
+      ],
+      [
+       "restart"
+      ],
+      [
+       "inventory"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": {
+      "answers": [
+       "early",
+       "DEFER",
+       "DEFER",
+       "DEFER",
+       {
+        "raised": "TypeError"
+       },
+       "DEFER",
+       "DEFER",
+       "DEFER"
+      ],
+      "memory": {
+       "episode": [
+        "a1",
+        "a3"
+       ],
+       "looked": null,
+       "notice": null,
+       "others": 1,
+       "switched_at": 1767225600.0,
+       "told": []
+      },
+      "reads": [
+       1767225600,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "autoswitch, st/config/advanced/advanced.sqlite left#e9d4a6254ff1": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_auto_switch','tried:2499062063994527198',1);"
+    ]
+   }
+  },
+  "summary": "The set of waits a switch was tried for is kept in the advanced state, and whether the switch is still wanted is read again before the app is closed."
  }
 ]
