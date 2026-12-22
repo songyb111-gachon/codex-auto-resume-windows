@@ -69,7 +69,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 **A7** 확인할 수 없는 회수(thread/queue/delete)는 submission_unknown이 되고 다시 보내지 않는다. Codex가 그것을 여전히 전달할 수 있더라도 그렇다.  
 *테스트*: `test_engine.py`
 
-**A8** 관문 13개가 정해진 순서로 돈다: consent, engine_compatible, single_owner, submission_safe, identity, known_failure, schedule, chain_budget, attempt_budget, no_progress_budget, thread_available, no_newer_user_work, usage. 평가하지 않은 관문은 거절로 센다. 상태 데이터베이스는 선점 트랜잭션 안에서 consent, submission_safe, schedule, 예산을 다시 확인한다.  
+**A8** 관문 13개를 정해진 순서로 기록한다: consent, engine_compatible, single_owner, submission_safe, identity, known_failure, schedule, chain_budget, attempt_budget, no_progress_budget, thread_available, no_newer_user_work, usage. schedule(예정 시각, 미루기, 조용한 시간)은 consent 바로 다음에 보며, 기다리는 동안에는 그 뒤의 관문을 평가하지 않는다. 평가하지 않은 관문은 거절로 센다. 상태 데이터베이스는 선점 트랜잭션 안에서 consent, submission_safe, schedule, 예산을 다시 확인한다(2026-12-22 관리자가 고침).  
 *테스트*: `test_engine.py`
 
 **A9** 선점과 전송 사이에 무언가 바뀌면 보내지 않고 선점을 돌려준다. 그런 변화는 취소, 일시 정지, 대화 끄기, 대체됨, 기록 지연, 누군가 큐에 넣은 입력, 이미 있는 우리 마커, 잃어버린 홈 잠금이다. 시도 횟수는 돌려주고, 선점 시각은 상한 계산을 위해 남긴다.  
@@ -112,7 +112,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 **A21** 예산은 범위가 제한된 설정이다: 일시적 실패 시도 4번(1~20), 진행 없이 이어진 복구 3번(1~10), 작업 체인당 이어서 하기 6번(1~10, 그보다 높게는 안 됨). 사용량 한도는 시도를 쓰지 않으며, 그 한도가 끊은 턴이 진행을 냈다면 이어서 하기도 쓰지 않는다(2026-12-05 관리자가 고침).  
 *테스트*: `test_engine.py`, `test_recovery.py`, `test_chain_usage_progress.py`
 
-**A22** 대기는 한정된다. 일시적 실패의 대기는 미리 정한 단계표나, 저마다 정해진 목록에서 고르고 직접 입력하지 않는 직접 설정의 다섯 대기에서만 나온다. Retry-After나 흔들림(jitter)은 대기를 늘리기만 한다. 요청 제한의 첫 대기는 적어도 1분이다.  
+**A22** 대기는 한정된다. 일시적 실패의 대기는 미리 정한 단계표나, 직접 설정의 다섯 대기에서만 나온다. 다섯 대기는 저마다 정해진 목록에서 고르거나 정해진 범위 안에서 입력한다. 첫 대기는 5초에서 2시간, 나머지는 15분에서 6시간이다. Retry-After나 흔들림(jitter)은 대기를 늘리기만 한다. 요청 제한의 첫 대기는 적어도 1분이다(2026-12-22 관리자가 고침).  
 *테스트*: `test_recovery.py`, `test_ladder_and_guards.py`
 
 **A23** 실패 하나는 한 번만 복구한다. 같은 Codex 턴이 새 신원으로 오면 거절한다. 체인의 자식은 카운터를 물려받는다. 부모가 취소되었거나 예산을 다 썼거나, 복구 턴이 진전을 내기 전에 사람이 끼어들어 넘겨졌으면 자식은 처음부터 멈춘 채로 만들어진다(2026-10-22 관리자가 고침).  
@@ -221,7 +221,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 **C8** 요청에는 제품이 만든 식별자가 없다. GitHub는 IP, 시각, PowerShell의 User-Agent를 보며, 이 점은 밝혀 둔다.  
 *고정 URL은 테스트; bootstrap.ps1에는 사용자 지정 헤더가 없음*: `test_update_check.py`
 
-**C9** OpenAI에는 공식 Codex를 통해서만 닿는다: 복구할 때가 되었거나 사람이 요청했을 때(지금 다시 확인, 다시 살펴보기) 하는 사용량 조회이며, 30초 동안 다시 쓰고, codex_auto_resume과 실제 버전으로 자신을 밝힌다(2026-11-10 관리자가 고침).  
+**C9** OpenAI에는 공식 Codex를 통해서만 닿는다: 복구할 때가 되었거나, 사람이 요청했거나(지금 다시 확인, 다시 살펴보기), 이 버전이 모르는 오류가 난 지 15분이 넘지 않았고 그 턴의 기록에 Codex 한도가 90% 이상으로 남아 있을 때 하는 사용량 조회이며, 30초 동안 다시 쓰고, codex_auto_resume과 실제 버전으로 자신을 밝힌다(2026-11-10, 2026-12-22 관리자가 고침).  
 *코드*
 
 **C10** 제품이 시작하는 모든 `codex queue` 전송, 앱 서버 도우미, codex plugin 명령은 OTEL_SDK_DISABLED, 분석 끔, OTel 내보내기 none, log_user_prompt=false, 고정된 chatgpt_base_url로 돈다. --version과 queue --help 확인은 OTEL_SDK_DISABLED로 돈다. (2026-11-11 코드에 맞게 바로잡음)  

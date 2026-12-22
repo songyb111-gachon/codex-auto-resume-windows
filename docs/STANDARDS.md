@@ -68,7 +68,7 @@ changed).
 **A7** A withdrawal (thread/queue/delete) that cannot be confirmed becomes submission_unknown and is never re-sent, even though Codex may still deliver it.  
 *tested*: `test_engine.py`
 
-**A8** 13 gates run in a fixed order: consent, engine_compatible, single_owner, submission_safe, identity, known_failure, schedule, chain_budget, attempt_budget, no_progress_budget, thread_available, no_newer_user_work, usage. A gate never evaluated counts as a refusal. The store re-checks consent, submission_safe, schedule and budgets inside the claim transaction.  
+**A8** 13 gates are recorded in a fixed order: consent, engine_compatible, single_owner, submission_safe, identity, known_failure, schedule, chain_budget, attempt_budget, no_progress_budget, thread_available, no_newer_user_work, usage. The schedule (the due time, a postponement, quiet hours) is looked at right after consent, and while it waits no later gate is evaluated. A gate never evaluated counts as a refusal. The store re-checks consent, submission_safe, schedule and budgets inside the claim transaction (amended by the maintainer on 2026-12-22).  
 *tested*: `test_engine.py`
 
 **A9** A change between the claim and the send hands the claim back unsent. Such a change is a cancel, a pause, a conversation switched off, a superseded failure, history lag, someone's queued input, our marker already there, or a lost home lock. Attempts are returned, and the claim time is kept for the caps.  
@@ -111,7 +111,7 @@ changed).
 **A21** Budgets are settings with capped ranges: transient attempts 4 (1-20), recoveries in a row with no progress 3 (1-10), continuations per task chain 6 (1-10, never higher). A usage limit spends no attempt, and no continuation when the turn it ended had made progress (amended by the maintainer on 2026-12-05).  
 *tested*: `test_engine.py`, `test_recovery.py`, `test_chain_usage_progress.py`
 
-**A22** Waits are bounded. A transient wait comes only from a preset ladder or from Custom's five waits, each picked from a closed list and never typed. A Retry-After or jitter only lengthens a wait. A rate limit's first wait is at least a minute.  
+**A22** Waits are bounded. A transient wait comes only from a preset ladder or from Custom's five waits, each picked from a closed list or typed within a fixed range: 5 seconds to 2 hours for the first, 15 minutes to 6 hours for the others. A Retry-After or jitter only lengthens a wait. A rate limit's first wait is at least a minute (amended by the maintainer on 2026-12-22).  
 *tested*: `test_recovery.py`, `test_ladder_and_guards.py`
 
 **A23** One failure is recovered once. The same Codex turn under a new identity is refused. A chain child inherits its counters. It is created already stopped if its parent was cancelled or out of budget, or handed over by a person who joined before the recovery turn made any progress (amended by the maintainer on 2026-10-22).  
@@ -220,7 +220,7 @@ changed).
 **C8** Requests carry no product-invented identifier. GitHub sees the IP, the time and PowerShell's User-Agent, which is disclosed.  
 *tested for the constant URLs; no custom header exists in bootstrap.ps1*: `test_update_check.py`
 
-**C9** OpenAI is reached only through official Codex: a usage read when a recovery is due or when a person asks (Retry now, Rescan), reused for 30 s, identified as codex_auto_resume with the real version (amended by the maintainer on 2026-11-10).  
+**C9** OpenAI is reached only through official Codex: a usage read when a recovery is due, when a person asks (Retry now, Rescan), or when an error this version does not know is at most 15 minutes old and its own turn recorded a Codex limit at 90 % or more, reused for 30 s, identified as codex_auto_resume with the real version (amended by the maintainer on 2026-11-10 and 2026-12-22).  
 *code*
 
 **C10** Every `codex queue` send, App Server helper and codex plugin command the product starts runs with OTEL_SDK_DISABLED, analytics off, OTel exporters none, log_user_prompt=false and chatgpt_base_url pinned. The --version and queue --help probes run with OTEL_SDK_DISABLED. (corrected to match the code on 2026-11-11)  

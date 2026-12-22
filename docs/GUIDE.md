@@ -537,8 +537,8 @@ Overview it is one line, ending in "..." where the card is too narrow; the other
 weekly limit is used up, **Why it is waiting** also says the day and time it resets, and that, if your account has a banked reset,
 Codex can use it (the desktop app's Settings > Usage & billing, or `/usage` in the CLI) - this product never knows whether it does.
 A reset that has already passed is not said: the reading is older than it. Nothing is read
-for this: usage is read only when a recovery is due, as it always was, and what is shown is the last
-of those readings - so it can be hours old, and its age says so. Only the numbers are kept, with the
+for this: usage is read when a recovery is due, when you ask (Retry now, Rescan), or to tell whether an error
+this version does not know was a limit, and what is shown is the last of those readings - so it can be hours old, and its age says so. Only the numbers are kept, with the
 time they were read: which window, how much is used, its length and its reset time. No account,
 plan or credit. (The advanced edition's two reset actions read usage on their own while one of their
 rules waits, and one of them keeps how many banked resets you have; its usage meter, when you turn it on,

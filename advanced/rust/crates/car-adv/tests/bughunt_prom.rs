@@ -52,9 +52,10 @@ fn a_failed_launch_must_not_tell_the_person_a_continuation_went_to_codex() {
     assert!(!words.contains("A continuation went"), "{words}");
 }
 
+/// PROM-9: standard A8 as the maintainer amended it on 2026-12-22: the schedule is looked at right after consent, and
+/// while it waits no later gate is evaluated - none of them passes either.
 #[test]
-#[ignore = "bug hunt: PROM-9"]
-fn an_incompatible_engine_is_checked_before_quiet_hours_as_a8_says() {
+fn while_quiet_hours_wait_no_later_gate_is_evaluated_as_a8_says() {
     use car_machine::json::Str;
     use car_policy::classify::gates::decode_gates;
     use car_policy::plug::Guarded;
@@ -81,12 +82,21 @@ fn an_incompatible_engine_is_checked_before_quiet_hours_as_a8_says() {
     let gates = decode_gates(&after["gate_eval"]);
     drop(world);
     std::fs::remove_dir_all(base).unwrap();
-    assert_eq!(
-        gates.get("engine_compatible").map(|gate| gate.1.as_str()),
-        Some("engine_incompatible"),
-        "recorded gates: {:?}",
-        gates.0
-    );
+    let said = |name: &str| {
+        gates
+            .get(name)
+            .map(|gate| (gate.0.as_str(), gate.1.as_str()))
+    };
+    assert_eq!(said("consent").map(|gate| gate.0), Some("PASS"));
+    assert_eq!(said("schedule"), Some(("WAIT", "quiet_hours")));
+    for name in ["engine_compatible", "usage"] {
+        assert_eq!(
+            said(name),
+            Some(("UNKNOWN", "not_checked")),
+            "{name}: {:?}",
+            gates.0
+        );
+    }
 }
 
 #[test]

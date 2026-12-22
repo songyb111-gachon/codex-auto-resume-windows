@@ -19,24 +19,41 @@ fn an_http_auth_refusal_is_never_a_retryable_connection_failure() {
     assert!(retryable.is_empty(), "{retryable:?}");
 }
 
+/// PROM-4: standard A22 as the maintainer amended it on 2026-12-22: Custom's waits may be typed, within a fixed range.
 #[test]
-#[ignore = "bug hunt: PROM-4"]
-fn custom_first_wait_comes_from_the_closed_list_in_a22() {
-    let mut settings = Map::new();
-    settings.insert(Str::from("retry_timing"), Value::from("custom"));
-    settings.insert(Str::from("retry_wait_1"), Value::from("s17"));
-    let wait = ladder::wait_before(
-        &Value::Object(settings),
-        &Value::from(1_i64),
-        &Value::from("timeout"),
-    )
-    .unwrap();
-    assert!(
-        ladder::WAIT_SECONDS
-            .iter()
-            .any(|(_, seconds)| *seconds == wait),
-        "typed wait of {wait} seconds took effect"
-    );
+fn a_typed_custom_wait_is_taken_only_within_its_range() {
+    let wait = |field: &str, attempt: i64, word: &str| {
+        let mut settings = Map::new();
+        settings.insert(Str::from("retry_timing"), Value::from("custom"));
+        settings.insert(Str::from(field), Value::from(word));
+        ladder::wait_before(
+            &Value::Object(settings),
+            &Value::from(attempt),
+            &Value::from("timeout"),
+        )
+        .unwrap()
+    };
+    for (field, attempt, within, outside) in [
+        (
+            "retry_wait_1",
+            1,
+            [("s5", 5), ("s17", 17), ("h2", 7200)],
+            [("s4", 4), ("s7201", 7201)],
+        ),
+        (
+            "retry_wait_2",
+            2,
+            [("m15", 900), ("m17", 1020), ("h6", 21600)],
+            [("m14", 840), ("m361", 21660)],
+        ),
+    ] {
+        for (word, seconds) in within {
+            assert_eq!(wait(field, attempt, word), seconds, "{field} {word}");
+        }
+        for (word, seconds) in outside {
+            assert_ne!(wait(field, attempt, word), seconds, "{field} {word}");
+        }
+    }
 }
 
 #[test]
