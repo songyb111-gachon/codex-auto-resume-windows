@@ -387,6 +387,11 @@ $script:ProgressSaid = @{}
 $script:StartRefused = $null
 $script:RefusalsSaid = @{}
 $env:CODEX_AUTO_RESUME_PROGRESS_LINES = $null
+# Whether a person has just answered "Run at Windows sign-in" in the setup window (build/setup/Setup.cs), which alone says
+# so: this run's -SkipStartup, or its absence, is then that answer. In every other run nobody was asked, and what is
+# known of an earlier choice counts (Get-SignInLeft). Read once, as the counts are.
+$script:SignInAnswered = $env:CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED -ceq '1'
+$env:CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED = $null
 # What the setup program answered before it started this script (car-bin's module answers): the root the new core said is ours,
 # and that core's own path. Read here once and taken out of the environment at once, for the same reason as the counts;
 # believed only where Get-SetupClaim agrees, below the lock.
@@ -584,6 +589,48 @@ function Get-SetupClaim {
     }
     if ($item.PSIsContainer) { return $null }
     return $root
+}
+
+function Test-InstalledHere {
+    <#
+        Whether an installation of ours has been in this root, by what it leaves there itself. The root's own marker is no
+        such thing: claim-home writes it before this script moves anything, so a folder claimed a moment ago has it too.
+    #>
+    param([string]$Root)
+    foreach ($name in @('config\.owned-by-codex-auto-resume', 'config\settings.json', 'config\state.sqlite', 'runtime.json',
+                        '.codex-auto-resume-installing', '.codex-auto-resume-install-journal.json', $RemovalNote,
+                        'CodexAutoResumeSettings.exe', 'uninstall\install.ps1', 'app\bin\codex-auto-resume.exe',
+                        'app\src\codex_auto_resume\__init__.py', 'app\scripts\plugin_setup.py')) {
+        if (Test-Path -LiteralPath (Join-Path $Root $name) -PathType Leaf) { return $true }
+    }
+    return $false
+}
+
+function Get-NotOurs {
+    # The folders with somebody's files in them that this script would move aside or delete by name (app, runtime, runtimes
+    # and every *.old-*), compared as Windows does. Asked only of a root no installation of ours has been in.
+    param([string]$Root)
+    foreach ($item in @(Get-ChildItem -LiteralPath $Root -Force -ErrorAction Stop)) {
+        $name = $item.Name.TrimEnd('.', ' ')
+        if (@('app', 'runtime', 'runtimes') -notcontains $name -and $name -notlike '*.old-*') { continue }
+        if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $item.Name; continue }
+        # One that cannot be read whole is not an empty one.
+        $inside = $null
+        try { $inside = @(Get-ChildItem -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop | Where-Object { -not $_.PSIsContainer }) }
+        catch { $item.Name; continue }
+        if ($inside.Count -gt 0) { $item.Name }
+    }
+}
+
+function Write-NotOurs {
+    # The refusal of a folder that is somebody's: which folder, and what in it an installation would have taken.
+    param([string[]]$Names)
+    Fail 'This directory holds files no installation of ours has claimed; nothing was installed.'
+    Write-Host ('       ' + $InstallHome)
+    foreach ($name in $Names) { Write-Host ('         ' + $name) }
+    Write-Host '       Installing here would move those aside and then delete them. Point'
+    Write-Host '       CODEX_AUTO_RESUME_PLUGIN_HOME at an empty location, or remove them'
+    Write-Host '       yourself first if they really are a broken installation of ours.'
 }
 
 function Write-RootNotResolved {
@@ -1686,9 +1733,11 @@ function Save-PendingInstall {
         $stream.Write($bytes, 0, $bytes.Length)
         $stream.Flush($true)
     } finally { $stream.Dispose() }
-    if (Test-Path -LiteralPath $AppDir) { Set-InstallTag }
+    # The record first, its tag after: a complete tree without the tag makes a record void, so a run cut short between
+    # the two leaves a finished installation. The other way round the tag made a stale record true again (REV-INST-11).
     if (Test-Path -LiteralPath $pendingPath) { [IO.File]::Replace($temp, $pendingPath, [System.Management.Automation.Language.NullString]::Value) }
     else { [IO.File]::Move($temp, $pendingPath) }
+    if (Test-Path -LiteralPath $AppDir) { Set-InstallTag }
 }
 
 function Set-InstallTag {
@@ -2263,6 +2312,34 @@ function Remove-LeftLauncher {
     if (Test-Path -LiteralPath $path -PathType Leaf) { $null = Remove-OwnedItem $path }
 }
 
+# The proof that a folder is ours (car-config paths.rs OWNER_MARKER), and the note that an uninstall got as far as its
+# program files: from then on nothing is left to ask the core, which goes with them.
+$OwnerMarker = '.owned-by-codex-auto-resume'
+$RemovalNote = '.codex-auto-resume-removing'
+
+function Test-OrdinaryFile {
+    # A plain file, not a folder and not a link.
+    param([string]$Path)
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    return [bool]($item -and -not $item.PSIsContainer -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))
+}
+
+function Write-RemovalFile {
+    # $Name at the root, unless it is there. Whether it is there afterwards.
+    param([string]$Name, [string]$Text)
+    $path = Join-Path $OwnedHome $Name
+    if (Test-OrdinaryFile $path) { return $true }
+    try {
+        $stream = [IO.File]::Open($path, 'CreateNew', 'Write', 'None')
+        try {
+            $bytes = [Text.Encoding]::ASCII.GetBytes($Text + "`r`n")
+            $stream.Write($bytes, 0, $bytes.Length)
+            $stream.Flush($true)
+        } finally { $stream.Dispose() }
+        return $true
+    } catch { return $false }
+}
+
 # The record of the "Run at Windows sign-in" choice an uninstall that keeps the data leaves beside edition-left.txt
 # (v0.6.27-beta.4, the maintainer's decision 7 of 2026-12-10; gui/InstallerFlow.cs SignInLeftFile and SignInLeftAt read it).
 $SignInLeftName = 'sign-in-left.txt'
@@ -2284,12 +2361,28 @@ function Save-SignInLeft {
     $folder = Get-Item -LiteralPath $Config -Force -ErrorAction SilentlyContinue
     if (-not $folder -or -not $folder.PSIsContainer -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
     if ($OwnedHome -and -not (Test-PathInside $folder.FullName $OwnedHome)) { return }
+    # Nothing is known where the Run key could not be read, or where the value there starts another installation - this
+    # one's own choice went with it. An `off` that nobody chose would keep a later installation from starting.
+    if (@($lines | Where-Object { $_ -clike "warning: Cannot read the current user's Run key*" -or
+                                  $_ -clike 'kept the login autostart value*' }).Count -gt 0) { return }
     $on = @($removed | Where-Object { $_ -like '*login autostart value*' }).Count -gt 0
     # A retry cannot remove the Run value a second time. Successful setup
-    # clears this note, so an existing choice belongs to this removal.
+    # clears this note, so an existing choice belongs to this removal - the
+    # core's own `on` too, written before it takes the value away.
     if (Test-Path -LiteralPath (Join-Path $folder.FullName $SignInLeftName)) { return }
     $word = if ($on) { 'on' } else { 'off' }
     try { [IO.File]::WriteAllText((Join-Path $folder.FullName $SignInLeftName), ($word + "`r`n")) } catch { }
+}
+
+function Get-SignInLeft {
+    # What Save-SignInLeft wrote: 'on', 'off', or $null where there is no such record that can be read, as
+    # gui/InstallerFlow.cs SignInLeftAt reads it.
+    $path = Join-Path (Join-Path $OwnedHome 'config') $SignInLeftName
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if (-not $item -or $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -gt 64) { return $null }
+    try { $word = ([IO.File]::ReadAllText($item.FullName)).Trim() } catch { return $null }
+    if ($word -ceq 'on' -or $word -ceq 'off') { return $word }
+    return $null
 }
 
 function Remove-SignInLeft {
@@ -2352,9 +2445,14 @@ if ($Uninstall) {
     # The kept uninstaller has no payload beside it, and asks the installation's own core.
     $verifier = $PayloadCore
     if (-not (Test-Path -LiteralPath $verifier -PathType Leaf)) { $verifier = $Core }
+    # Unless an uninstall here already did what the core does, and a restart ended it among the program files, the core
+    # with them (REV-INST-9): its note and the proof beside it are enough to take the rest away.
+    $finishing = -not (Test-Path -LiteralPath $verifier -PathType Leaf) -and
+                 (Test-OrdinaryFile (Join-Path $InstallHome $RemovalNote)) -and
+                 (Test-OrdinaryFile (Join-Path $InstallHome $OwnerMarker))
     # Refused only when neither core is there: an uninstall run from the archive (Uninstall.cmd) over an installation
     # whose program an earlier run already removed still has the payload's to ask (v0.6.18 audit, R3).
-    if (-not (Test-Path -LiteralPath $verifier -PathType Leaf)) {
+    if (-not $finishing -and -not (Test-Path -LiteralPath $verifier -PathType Leaf)) {
         Warn 'No installed runtime found here, so nothing can be verified or removed.'
         Write-Host ('       Looked in ' + $InstallHome)
         exit 1
@@ -2367,8 +2465,10 @@ if ($Uninstall) {
     $global:LASTEXITCODE = 1
     $verify = $null
     $why = $null
-    try { $verify = & $verifier 'verify-home' 2>$null }
-    catch {
+    try {
+        if ($finishing) { $verify = @('owned', $InstallHome); $global:LASTEXITCODE = 0 }
+        else { $verify = & $verifier 'verify-home' 2>$null }
+    } catch {
         $why = Get-StartRefusal -Caught $_ -Program $verifier
         if (-not $why) { throw }
     }
@@ -2400,8 +2500,16 @@ if ($Uninstall) {
         Write-Host '       Close it, and run this uninstaller again.'
         exit 1
     }
+    # The core removes config\'s marker and runtime.json with a purge, and an installation from before the root had a
+    # marker is known by those alone: stopped by a held file after that, no uninstaller would have known it again
+    # (REV-INST-8). So the root says it first.
+    if (-not (Write-RemovalFile $OwnerMarker 'Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.')) {
+        Warn 'The installation folder could not be marked as this program''s; if this uninstall stops half way, delete the folder yourself.'
+    }
     # The installed engine: the core of a Rust installation, the plugin_setup.py of a Python one this archive removes.
-    if (Test-Path -LiteralPath $verifier -PathType Leaf) {
+    if ($finishing) {
+        Step 'Finishing an uninstall that was interrupted'
+    } elseif (Test-Path -LiteralPath $verifier -PathType Leaf) {
         Step 'Removing the watcher, autostart, notification identity and Start Menu entry'
         # Without -Purge this keeps settings and pending recoveries, which is what the
         # message at the end of this branch promises. It used to call plain `uninstall`,
@@ -2438,7 +2546,8 @@ if ($Uninstall) {
         Fail 'The uninstaller could not start. Run the uninstaller from the archive.'
         exit 1
     }
-    $codex = Get-CodexCli
+    $codex = $null
+    if (-not $finishing) { $codex = Get-CodexCli }
     if ($codex) {
         # Remove the plugin and the marketplace only while they still point at this
         # installation. A user may repoint the same marketplace name at a fork of their
@@ -2502,6 +2611,7 @@ if ($Uninstall) {
         exit 1
     }
     Step 'Removing program files'
+    $null = Write-RemovalFile $RemovalNote 'An uninstall of Codex Auto Resume is under way here.'
     # Codex keeps this plugin's MCP server running, and that holds the bundled
     # interpreter's DLLs open; a loaded image cannot be deleted. The install path has
     # been hardened against exactly this since v0.5.1 and the uninstall path had not, so
@@ -2613,7 +2723,9 @@ if ($Uninstall) {
                         'CodexAutoResumeSettings.exe.migrating', 'codex-auto-resume.ico.migrating',
                         '.codex-auto-resume-install-journal.json.writing',
                         'runtime.json', '.codex-auto-resume-installing', '.codex-auto-resume-installing.writing',
-                        '.codex-auto-resume-install-journal.json', '.owned-by-codex-auto-resume')) {
+                        '.codex-auto-resume-pick.json', '.codex-auto-resume-pick.json.writing',
+                        '.codex-auto-resume-pick-uninstaller.ps1',
+                        '.codex-auto-resume-install-journal.json', $RemovalNote, $OwnerMarker)) {
         $path = Join-Path $OwnedHome $file
         if ((Test-Path -LiteralPath $path -PathType Leaf) -and -not (Remove-OwnedItem $path)) {
             Fail ('Could not remove ' + $path + '. Close what is using it and run the archive uninstaller again.')
@@ -2754,18 +2866,24 @@ if ($why) {
     exit 1
 }
 if ($LASTEXITCODE -ne 0) {
-    Fail 'This directory holds files no installation of ours has claimed; nothing was installed.'
-    Write-Host ('       ' + $InstallHome)
-    foreach ($line in @($claim | Select-Object -Skip 2)) { Write-Host ('         ' + $line) }
-    Write-Host '       Installing here would move those aside and then delete them. Point'
-    Write-Host '       CODEX_AUTO_RESUME_PLUGIN_HOME at an empty location, or remove them'
-    Write-Host '       yourself first if they really are a broken installation of ours.'
+    Write-NotOurs -Names @($claim | Select-Object -Skip 2)
     exit 1
 }
 $OwnedHome = Resolve-Canonical (@($claim)[1])
 if (-not $OwnedHome -or -not (Test-PathInside $AppDir $OwnedHome)) {
     Write-RootNotResolved -Done 'installed'
     exit 1
+}
+# The marker says whose the root is, not what is in it: it may be a moment old (the setup program claims before this script
+# starts), or from an installation that stopped before it copied anything, in a folder that is used for something else.
+# Where no installation of ours has been, a folder this script would move or delete is somebody's (REV-INST-1).
+$firstHere = -not (Test-InstalledHere $OwnedHome)
+if ($firstHere) {
+    $theirs = @(Get-NotOurs $OwnedHome)
+    if ($theirs.Count -gt 0) {
+        Write-NotOurs -Names $theirs
+        exit 1
+    }
 }
 # A root outside the profile is made private to the person before a file of the program goes into it (R2).
 if ((Protect-RelocatedHome -Root $OwnedHome -Profile $env:USERPROFILE) -eq 'protected') {
@@ -2904,9 +3022,15 @@ try {
     $pending = Get-PendingInstall $OwnedHome
     if ($pending) {
         $upgrade = $pending.From -cne 'first'
-        # Windowed setup also passes -Silent, with progress enabled. Its checkbox
-        # supplied a fresh choice. A silent retry has only the previous answer.
-        if (-not $upgrade -and $Silent -and -not $script:ProgressLines -and $pending.Skip) { $SkipStartup = $true }
+    }
+    # A first installation starts the program at sign-in - unless a person switched that off and was not asked again: with
+    # the run this one finishes, or before the uninstall that kept the data here (Save-SignInLeft).
+    if (-not $upgrade -and -not $SkipStartup -and -not $script:SignInAnswered) {
+        if ($pending) { $SkipStartup = [bool]$pending.Skip }
+        elseif ((Get-SignInLeft) -ceq 'off') {
+            $SkipStartup = $true
+            Step 'Run at Windows sign-in stays off, as it was before the uninstall that kept these settings; the Dashboard turns it on'
+        }
     }
 
     # Which edition is installed, read while the old program files are still where they were.
@@ -2968,6 +3092,8 @@ try {
         $origin = 'first-advanced'
     }
     Save-PendingInstall -From $origin -Running $watcherWasRunning -Version $installedVersion
+    # An uninstall that stopped half way is over: what is here is being installed again.
+    $null = Remove-OwnedItem (Join-Path $OwnedHome $RemovalNote)
 
     if ($upgrade) { Step 'Updating program files' } else { Step 'Installing program files' }
 
@@ -3085,6 +3211,25 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path $Payload $name))) { Fail ('Payload is incomplete: ' + $name); exit 1 }
     }
 
+    # Advanced settings an earlier advanced installation left here, entered again from the standard edition: every
+    # advanced feature goes off BEFORE any file of the advanced edition is in place, asked of the archive's own core.
+    # Setup is told the same below, but the start at sign-in names app\bin: a PC restarted between the copy and setup
+    # would start the advanced watcher with what was armed then. Where it cannot be done, nothing is installed.
+    $entersAdvanced = $edition -eq 'advanced' -and $advancedLeft -and
+                      ($editionChange -or (-not $upgrade -and $leftBy -cne 'advanced'))
+    if ($entersAdvanced) {
+        if ($fromPython) { $script:MigrationEditionFrom = $true; Save-AdvancedSettings }
+        if ((Invoke-Setup @('enter-edition', 'standard') -Program $PayloadCore) -ne 0) {
+            if ($fromPython) { Restore-AdvancedSettings }
+            $script:PutBackWhole = $upgrade -and -not $pending
+            Fail 'The advanced features left on by an earlier installation could not be turned off, so nothing was installed.'
+            Write-Host '       They would have run before you turned them on again. Close the Dashboard and run this again.'
+            Write-Host ('       If this is said again, delete ' + (Join-Path (Join-Path $OwnedHome 'config') 'advanced') + ':')
+            Write-Host '       it holds the advanced settings alone, not your other settings or pending recoveries.'
+            exit 1
+        }
+    }
+
     # Move everything aside first, copy second, and undo the whole thing on any failure -
     # including a failure during the copy. An upgrade that stops half way is worse than one
     # that does not happen: the first attempt at this rolled back a failed move but not a
@@ -3169,6 +3314,7 @@ try {
             Write-Host '       Close the ChatGPT/Codex app and run this installer again.'
             exit 1
         }
+        if ($fromPython) { Restore-AdvancedSettings }
         # What was put back is finished only where it was before this run: not the tree an earlier run left.
         $script:PutBackWhole = $upgrade -and -not $pending
         if ($upgrade) { Fail 'The existing installation was put back; nothing was changed.' }
@@ -3314,7 +3460,8 @@ try {
     }
 
     # The advanced settings as they are, before the new advanced setup may change them, for a put-back (Undo-Migration).
-    if ($fromPython -and $edition -eq 'advanced') { Save-AdvancedSettings }
+    # Where the edition is entered the copy is there already, from before its features went off (above).
+    if ($fromPython -and $edition -eq 'advanced' -and -not $entersAdvanced) { Save-AdvancedSettings }
     Step 'Setting up the watcher'
     # From here the new version's setup starts the watcher, and nothing else does.
     $script:WatcherStoppedForUpdate = $false
@@ -3428,8 +3575,8 @@ try {
         if ($aside -and (Test-Path -LiteralPath $aside)) { $null = Remove-OwnedItem $aside }
     }
     # D8: the Pythons a person chose in the advanced edition (runtimes\ and runtimes\chosen.json) - this version runs
-    # none, in either edition, and has no card to delete them on.
-    if (Test-Path -LiteralPath $ChosenRuntimes) {
+    # none, in either edition, and has no card to delete them on. A first installation here has none to delete.
+    if (-not $firstHere -and (Test-Path -LiteralPath $ChosenRuntimes)) {
         if (Remove-OwnedItem $ChosenRuntimes) { Ok 'Removed the Pythons chosen in the advanced edition, which this version does not use' }
         else { Step 'A Python chosen in the advanced edition is still in use; it is removed by the next update or repair' }
     }

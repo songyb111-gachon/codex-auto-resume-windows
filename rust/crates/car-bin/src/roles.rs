@@ -6,6 +6,7 @@
 //! | `bridge` | `controlcli.main(argv)` (the window's bridges, PLAN 6.9) | [`bridge`] |
 //! | `mcp` | `mcpserver.main(argv)` (the MCP launcher, D18) | [`mcp`] |
 //! | `engine-trusted`, `setup-answers` | none: an installer's questions | [`engine_trusted`], [`setup_answers`] |
+//! | `enter-edition` | none: an installer's first step of an edition change | [`crate::edition::enter`] |
 //! | a `plugin_setup.py` command | `plugin_setup.main(argv)` | [`crate::setup`] |
 //! | anything else | `cli.main(argv)` (`auto_resume.py`) | [`crate::cli`] |
 //!
@@ -50,6 +51,10 @@ pub const STANDARD: &[Role] = &[
     Role {
         word: "setup-answers",
         run: setup_answers,
+    },
+    Role {
+        word: "enter-edition",
+        run: crate::edition::enter,
     },
 ];
 
