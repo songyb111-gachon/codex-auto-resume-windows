@@ -265,8 +265,8 @@ fn fed(mut pipe: impl std::io::Write + Send + 'static, bytes: Vec<u8>) {
 impl Runner for ProcessRunner {
     /// `process.communicate(stdin, timeout=timeout)` (REVIEW-adv F3): one time limit over gh's output AND its exit -
     /// the readers joined with the time left, then the exit waited for with what is left of it - so a gh that exited
-    /// while a process it started still holds its pipes is not answered as done. On the limit: `kill()`, then
-    /// `communicate()` with no limit (the output read to its end, the exit reaped), then GhTimeout. The input is written
+    /// while a process it started still holds its pipes is not answered as done. On the limit: `kill()`, the exit
+    /// reaped, then GhTimeout - what is left of the output is not waited for (the tag does, with no limit). The input is written
     /// whole and closed by a thread of its own, so that a gh that does not read it is held to the same limit (its end
     /// closes the pipe and ends that thread).
     fn run(&self, call: &Call) -> Result<Answer, RunError> {
@@ -340,8 +340,8 @@ impl Runner for ProcessRunner {
             .into_iter()
             .map(|reader| reader.join().unwrap_or_default());
         let Some(status) = settled else {
+            // what gh started may hold its pipes for as long as it likes: the readers are left to end with it
             let _ = child.kill();
-            outputs.for_each(drop);
             let _ = child.wait();
             return Err(RunError::Timeout);
         };

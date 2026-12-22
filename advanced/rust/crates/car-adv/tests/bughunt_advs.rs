@@ -44,6 +44,13 @@ impl Home {
         let folder =
             std::env::temp_dir().join(format!("car-v0629-hunt-advs-{case}-{}", std::process::id()));
         std::fs::create_dir(&folder).unwrap();
+        Self::at(folder)
+    }
+    /// The same home as another process has it: closed by whoever opens it, its folder left.
+    fn beside(folder: &Path) -> std::mem::ManuallyDrop<Self> {
+        std::mem::ManuallyDrop::new(Self::at(folder.to_path_buf()))
+    }
+    fn at(folder: std::path::PathBuf) -> Self {
         let root = folder.to_str().unwrap();
         let paths = Paths::new(
             Some(root),
@@ -92,6 +99,7 @@ impl Runtime for Home {
         Ok(States(vec![
             (PUSH.into(), push),
             ("telegram_remote".into(), ArmingState::Armed),
+            ("status_feed".into(), ArmingState::Armed),
         ]))
     }
     fn unreadable(&self) -> bool {
@@ -108,9 +116,24 @@ struct Vault {
     fail_token: AtomicBool,
     /// Changes still taken before one is refused (0: the next one), and whether every later one is refused too.
     refuse: Mutex<Option<(usize, bool)>>,
+    fail_read: AtomicBool,
+    /// Changes still made before the process ends (a panic): None, it goes on.
+    dies: Mutex<Option<usize>>,
+    /// Run once, right after the entry of this name was written.
+    after: Mutex<Option<(&'static str, Then)>>,
 }
+type Then = Box<dyn FnOnce() + Send>;
 impl Vault {
     fn change(&self) -> Result<(), CredError> {
+        let mut dies = self.dies.lock().unwrap();
+        if let Some(left) = dies.take() {
+            if left == 0 {
+                drop(dies);
+                panic!("the process ended");
+            }
+            *dies = Some(left - 1);
+        }
+        drop(dies);
         let mut refuse = self.refuse.lock().unwrap();
         *refuse = match *refuse {
             Some((0, true)) => return Err(CredError("unavailable")),
@@ -130,6 +153,9 @@ impl Vault {
 }
 impl Backend for Vault {
     fn read(&self, target: &str) -> Result<Option<String>, CredError> {
+        if self.fail_read.load(Ordering::Relaxed) {
+            return Err(CredError("unavailable"));
+        }
         Ok(self.values.lock().unwrap().get(target).cloned())
     }
     fn write(&self, target: &str, secret: &str) -> Result<(), CredError> {
@@ -141,6 +167,12 @@ impl Backend for Vault {
             .lock()
             .unwrap()
             .insert(target.into(), secret.into());
+        let mut after = self.after.lock().unwrap();
+        let then = after.take_if(|(name, _)| target.ends_with(*name));
+        drop(after);
+        if let Some((_, then)) = then {
+            then();
+        }
         Ok(())
     }
     fn delete(&self, target: &str) -> Result<bool, CredError> {
@@ -1071,8 +1103,8 @@ fn a_chat_whose_name_cannot_be_kept_is_paired_without_one() {
     let first = Service(|_: &http::Request| titled(10, 42, "Example Group"));
     assert_eq!(pair_with(&home, &secrets, &first, &now), 0);
     let second = Service(|_: &http::Request| {
-        // the old name out and the new chat in; the new name refused
-        *vault.refuse.lock().unwrap() = Some((2, true));
+        // the old chat over itself, it and its name out and the new chat in; the new name refused
+        *vault.refuse.lock().unwrap() = Some((4, true));
         titled(11, 43, "Second Group")
     });
     assert_eq!(pair_with(&home, &secrets, &second, &now), 0);
@@ -1432,9 +1464,14 @@ fn any_time_is_rounded_down_to_its_minute() {
         };
         line
     };
+    let text = |value: Option<&Value>| car_machine::pytext::py_str(value.unwrap());
     let shown = car_adv::watchlog::entries(&[line(1e20), line(120.0)]);
     assert_eq!(shown[0].get("count"), Some(&2.into()));
-    assert_eq!(shown[0].get("last"), Some(&120.into()));
+    assert_eq!(shown[0].get("first"), Some(&120.into()));
+    assert_eq!(text(shown[0].get("last")), "100000000000000005120");
+    let shown = car_adv::watchlog::entries(&[line(-1e20), line(-60.0), line(-1e21)]);
+    assert_eq!(text(shown[0].get("first")), "-999999999999999959040");
+    assert_eq!(shown[0].get("last"), Some(&(-60).into()));
 }
 
 /// ADVS-1 at both edges, From as well as To: 78 bytes stay on one line, an address that fits a line of its own is
@@ -1464,4 +1501,565 @@ fn an_address_is_folded_only_where_a_line_of_its_own_holds_it() {
             assert!(text.contains(&line), "{name} {length}: {text}");
         }
     }
+}
+
+// ------------------------------------------------------------------------------------ after an independent review
+/// Two Dashboards save two webhooks at once: whichever is kept is kept whole.
+#[test]
+fn two_saves_at_once_never_mix_two_services() {
+    for name in ["webhook_url", "webhook_token"] {
+        let home = Home::new("two-saves");
+        let vault = Arc::new(Vault::default());
+        let secrets = Secrets::new(home.registry(), vault.clone());
+        assert!(save(
+            &home,
+            &secrets,
+            webhook("https://old.example/o", "old")
+        ));
+        let (folder, shared) = (home.1.clone(), vault.clone());
+        let (told, other_done) = std::sync::mpsc::channel();
+        let threads = Arc::new(Mutex::new(Vec::new()));
+        let kept = threads.clone();
+        *vault.after.lock().unwrap() = Some((
+            name,
+            Box::new(move || {
+                let other = std::thread::spawn(move || {
+                    let home = Home::beside(&folder);
+                    let secrets = Secrets::new(home.registry(), shared);
+                    assert!(save(&home, &secrets, webhook("https://b.example/b", "b")));
+                    home.0.close();
+                    let _ = told.send(());
+                });
+                kept.lock().unwrap().push(other);
+                let _ = other_done.recv_timeout(std::time::Duration::from_millis(700));
+            }),
+        ));
+        // what is written over itself first is not where the two meet
+        vault.values.lock().unwrap().clear();
+        assert!(save(&home, &secrets, webhook("https://a.example/a", "a")));
+        for thread in threads.lock().unwrap().drain(..) {
+            thread.join().unwrap();
+        }
+        let pair = (vault.get("webhook_url"), vault.get("webhook_token"));
+        let whole = [("https://a.example/a", "a"), ("https://b.example/b", "b")];
+        assert!(
+            whole.contains(&(
+                pair.0.as_deref().unwrap_or(""),
+                pair.1.as_deref().unwrap_or("")
+            )),
+            "{name}: {pair:?}"
+        );
+    }
+}
+
+/// A Dashboard that ends at any step of a save leaves the old channel, the new one or none: never an address without
+/// its own token, nor a bot beside the other's chat, place in the messages or code.
+#[test]
+fn a_dashboard_that_ends_during_a_save_leaves_nothing_mixed() {
+    let ends = |home: &Home, vault: &Arc<Vault>, step: usize, change: Value| {
+        *vault.dies.lock().unwrap() = Some(step);
+        let secrets = Secrets::new(home.registry(), vault.clone());
+        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            save(home, &secrets, change)
+        }));
+        *vault.dies.lock().unwrap() = None;
+        home.0.close();
+        ended.is_err()
+    };
+    let mut ended = 0;
+    for step in 0..8 {
+        let home = Home::new("ends");
+        let vault = Arc::new(Vault::default());
+        let secrets = Secrets::new(home.registry(), vault.clone());
+        assert!(save(
+            &home,
+            &secrets,
+            webhook("https://first.example/a", "first")
+        ));
+        let change = webhook("https://second.example/b", "second");
+        ended += usize::from(ends(&home, &vault, step, change));
+        let pair = (vault.get("webhook_url"), vault.get("webhook_token"));
+        match pair.0.as_deref() {
+            Some("https://first.example/a") => {
+                assert_eq!(pair.1.as_deref(), Some("first"), "{step}")
+            }
+            Some(_) => assert_eq!(pair.1.as_deref(), Some("second"), "{step}"),
+            None => {}
+        }
+
+        assert!(save(&home, &secrets, bot(BOT)));
+        let first = Service(|_: &http::Request| update(980, 42, NOW, "123456"));
+        assert_eq!(pair_with(&home, &secrets, &first, &AtomicU64::new(NOW)), 0);
+        keep::begin_pairing(&home.0, &"654321".into(), home.clock()).unwrap();
+        ended += usize::from(ends(&home, &vault, step, bot(OTHER)));
+        let place = keep::pairing(&home.0)
+            .unwrap()
+            .unwrap()
+            .get("update_offset")
+            .cloned();
+        match vault.get("telegram_token").as_deref() {
+            Some(BOT) => {
+                assert_eq!(vault.get("telegram_chat").as_deref(), Some("42"), "{step}");
+                assert_eq!(place, Some(981_i64.into()), "{step}");
+            }
+            Some(_) => {
+                assert_eq!(vault.get("telegram_chat"), None, "{step}");
+                assert_eq!(
+                    (place, code_kept(&home)),
+                    (Some(Value::Null), None),
+                    "{step}"
+                );
+            }
+            None => {}
+        }
+    }
+    assert!(ended >= 10, "{ended}");
+}
+
+/// A save refused for good because the token cannot be written says nothing was saved, and that is so: the old address
+/// still gets the old token.
+#[test]
+fn a_token_that_cannot_be_written_leaves_the_old_pair() {
+    let home = Home::new("old-pair");
+    let vault = Arc::new(Vault::default());
+    let secrets = Secrets::new(home.registry(), vault.clone());
+    hooked(&home, &secrets);
+    vault.fail_token.store(true, Ordering::Relaxed);
+    assert!(!save(
+        &home,
+        &secrets,
+        webhook("https://second.example/b", "second")
+    ));
+    assert_eq!(
+        vault.get("webhook_url").as_deref(),
+        Some("https://first.example/a")
+    );
+    assert_eq!(vault.get("webhook_token").as_deref(), Some("first"));
+}
+
+/// The bot's own name is asked over the network: a chat forgotten during that request is not obeyed after it.
+#[test]
+fn a_chat_forgotten_while_the_bots_name_is_asked_is_not_obeyed() {
+    let home = Arc::new(Home::new("asked"));
+    let vault = Arc::new(Vault::default());
+    let tasks = Arc::new(Tasks::default());
+    let (held, backend) = (home.clone(), vault.clone());
+    let service = Service(move |r: &http::Request| {
+        if r.url.contains("/getUpdates") {
+            return update(10, 42, NOW, "/pause@MyBot");
+        }
+        if r.url.contains("/getMe") {
+            let secrets = Secrets::new(held.registry(), backend.clone());
+            card::forget(&*held, &"telegram".into(), &secrets);
+            return accepted(r#"{"ok":true,"result":{"username":"MyBot"}}"#);
+        }
+        accepted("")
+    });
+    let mut poller = resident(home, vault, tasks.clone(), service);
+    poller.once(None).unwrap();
+    assert!(!tasks.paused.load(Ordering::Relaxed));
+}
+
+/// A pairing begun between two messages of one read: the second is not obeyed.
+#[test]
+fn a_pairing_begun_between_two_messages_stops_the_second() {
+    let home = Arc::new(Home::new("begun"));
+    let tasks = Arc::new(Tasks::default());
+    let held = home.clone();
+    let service = Service(move |r: &http::Request| {
+        if r.url.contains("/getUpdates") {
+            return updates(&[(10, 42, "hello"), (11, 42, "/pause")]);
+        }
+        keep::begin_pairing(&held.0, &"123456".into(), NOW as f64).unwrap();
+        accepted("")
+    });
+    let mut poller = resident(home, Arc::new(Vault::default()), tasks.clone(), service);
+    poller.once(None).unwrap();
+    assert!(!tasks.paused.load(Ordering::Relaxed));
+}
+
+/// A code's two minutes are real ones: a clock that stands, or is set back, gives it no more.
+#[test]
+fn a_clock_that_does_not_go_on_gives_a_code_no_more_time() {
+    let home = Home::new("stands");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    assert!(save(&home, &secrets, bot(BOT)));
+    let now = NOW as f64;
+    keep::begin_pairing(&home.0, &"123456".into(), now + 1.0 - keep::PAIR_SECONDS).unwrap();
+    let service = Service(|_: &http::Request| {
+        std::thread::sleep(std::time::Duration::from_millis(1300));
+        update(10, 42, NOW, "123456")
+    });
+    let paired = channels::pair(&home, &secrets, &service, &|| now, &|_| ()).unwrap();
+    assert_ne!(paired, 0);
+    assert_eq!(chat(&secrets), None);
+}
+
+/// A bot that never answers is not waited for to the end of its code once another bot and code took its place.
+#[test]
+fn a_silent_bot_is_left_for_the_one_that_replaced_it() {
+    let home = Home::new("silent");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    assert!(save(&home, &secrets, bot(BOT)));
+    let service = Service(|r: &http::Request| {
+        if r.url.contains(OTHER) {
+            return update(1, 42, NOW, "654321");
+        }
+        assert_eq!(
+            keep::read(&secrets, "telegram_token").unwrap().as_deref(),
+            Some(BOT)
+        );
+        assert!(save(&home, &secrets, bot(OTHER)));
+        card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| true);
+        http::Answer {
+            status: Some(409),
+            ..accepted("")
+        }
+    });
+    assert_eq!(pair_with_sleep(&home, &secrets, &service), 0);
+    assert_eq!(chat(&secrets).as_deref(), Some("42"));
+}
+fn pair_with_sleep(home: &Home, secrets: &Secrets<'_>, service: &dyn http::Opener) -> i32 {
+    keep::begin_pairing(&home.0, &"123456".into(), home.clock()).unwrap();
+    channels::pair(home, secrets, service, &|| NOW as f64, &|_| ()).unwrap()
+}
+
+/// The state keeps so many rows and forgets sent ones first: a pass counts what it sent itself.
+#[test]
+fn rows_forgotten_during_a_pass_give_no_more_room() {
+    let home = Home::new("forgotten");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    for hour in 0..2 {
+        for _ in 0..20 {
+            assert_eq!(enqueue(&home, (NOW - 7200 * (2 - hour)) as f64), 1);
+        }
+    }
+    let connection = rusqlite::Connection::open(&home.0.path).unwrap();
+    let connection = Mutex::new(connection);
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        posts.fetch_add(1, Ordering::Relaxed);
+        let connection = connection.lock().unwrap();
+        connection
+            .execute("DELETE FROM outbox WHERE state = 'sent'", [])
+            .unwrap();
+        accepted("")
+    });
+    assert_eq!(drain(&home, &secrets, &service), 30);
+    assert_eq!(posts.load(Ordering::Relaxed), 30);
+}
+
+/// A try the state takes no count of, and says nothing of, is not made.
+#[test]
+fn a_try_that_was_not_counted_is_not_made() {
+    let home = Home::new("ignored");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    assert_eq!(enqueue(&home, home.clock()), 1);
+    let connection = rusqlite::Connection::open(&home.0.path).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TRIGGER quiet BEFORE UPDATE OF tries ON outbox BEGIN SELECT RAISE(IGNORE); END;",
+        )
+        .unwrap();
+    let service = Service(|_: &http::Request| panic!("sent"));
+    assert!(pass(&home, &secrets, &service).is_err());
+}
+
+/// A secret that cannot be read for a while costs a notice none of its three tries.
+#[test]
+fn a_secret_that_cannot_be_read_costs_no_try() {
+    let home = Home::new("unread");
+    let vault = Arc::new(Vault::default());
+    let secrets = Secrets::new(home.registry(), vault.clone());
+    hooked(&home, &secrets);
+    assert_eq!(enqueue(&home, home.clock() - 300.0), 1);
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        posts.fetch_add(1, Ordering::Relaxed);
+        accepted("")
+    });
+    vault.fail_read.store(true, Ordering::Relaxed);
+    for _ in 0..4 {
+        assert!(pass(&home, &secrets, &service).is_err());
+        assert_eq!(rows(&home), [("waiting".to_owned(), 0)]);
+    }
+    vault.fail_read.store(false, Ordering::Relaxed);
+    assert_eq!(drain(&home, &secrets, &service), 1);
+    assert_eq!(rows(&home), [("sent".to_owned(), 1)]);
+}
+
+/// Push notices turned off and on again during a send: what waited from before is not sent by this pass either.
+#[test]
+fn off_and_on_again_during_a_pass_ends_it() {
+    use car_adv::state::arming::Move;
+    let mut home = Home::new("again");
+    let clock = Arc::new(AtomicU64::new(NOW));
+    let read = clock.clone();
+    home.0.clock = Box::new(move || read.load(Ordering::Relaxed) as f64);
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    let change = |state: &str, reason: Value| {
+        let options = Move {
+            actor: "dashboard".into(),
+            reason,
+            ..Move::default()
+        };
+        let moved = home
+            .0
+            .move_capability(&PUSH.into(), &state.into(), &options);
+        assert!(moved.unwrap().0);
+    };
+    change("armed", Value::Null);
+    hooked(&home, &secrets);
+    for _ in 0..2 {
+        assert_eq!(enqueue(&home, home.clock()), 1);
+    }
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        if posts.fetch_add(1, Ordering::Relaxed) == 0 {
+            clock.fetch_add(5, Ordering::Relaxed);
+            change("off", "disarmed".into());
+            change("armed", Value::Null);
+        }
+        accepted("")
+    });
+    drain(&home, &secrets, &service);
+    drain(&home, &secrets, &service);
+    assert_eq!(posts.load(Ordering::Relaxed), 1);
+    assert_eq!(rows(&home)[1].0, "dropped");
+}
+
+/// A pass held up at its very start - another process had the state - still dates a refusal when it came.
+#[test]
+fn a_pass_held_up_at_its_start_dates_its_refusals_right() {
+    let mut home = Home::new("held-up");
+    let midnight = (NOW - NOW % 86400 + 86400) as f64;
+    let began: Arc<Mutex<Option<std::time::Instant>>> = Arc::default();
+    let read = began.clone();
+    home.0.clock = Box::new(move || {
+        let on = read
+            .lock()
+            .unwrap()
+            .map_or(0.0, |at| at.elapsed().as_secs_f64());
+        midnight - 1.0 + on
+    });
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    for _ in 0..2 {
+        assert_eq!(enqueue(&home, midnight - 1.0), 1);
+    }
+    for _ in 1..outbox::TRIPWIRE {
+        let code = "refused_webhook_4xx".into();
+        home.0
+            .counted(&PUSH.into(), &code, &Value::Float(midnight + 1.0))
+            .unwrap();
+    }
+    let other = rusqlite::Connection::open(&home.0.path).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let other = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        other.execute_batch("COMMIT").unwrap();
+    });
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        posts.fetch_add(1, Ordering::Relaxed);
+        http::Answer {
+            status: Some(403),
+            ..accepted("")
+        }
+    });
+    *began.lock().unwrap() = Some(std::time::Instant::now());
+    assert_eq!(pass_at(&home, &secrets, &service, midnight - 1.0), 0);
+    other.join().unwrap();
+    assert_eq!(posts.load(Ordering::Relaxed), 1);
+}
+
+/// A channel that refused for the twentieth time gets no more in that pass, also where it could not be turned off.
+#[test]
+fn a_channel_that_cannot_be_turned_off_is_left_for_the_pass() {
+    let home = Home::new("cannot");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    for _ in 0..3 {
+        assert_eq!(enqueue(&home, home.clock()), 1);
+    }
+    for _ in 1..outbox::TRIPWIRE {
+        let code = "refused_webhook_4xx".into();
+        home.0.counted(&PUSH.into(), &code, &Value::Null).unwrap();
+    }
+    let connection = rusqlite::Connection::open(&home.0.path).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TRIGGER moved BEFORE UPDATE OF generation ON meta
+             BEGIN SELECT RAISE(ABORT, 'moved'); END;",
+        )
+        .unwrap();
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        posts.fetch_add(1, Ordering::Relaxed);
+        http::Answer {
+            status: Some(403),
+            ..accepted("")
+        }
+    });
+    drain(&home, &secrets, &service);
+    assert_eq!(posts.load(Ordering::Relaxed), 1);
+    connection.execute_batch("DROP TRIGGER moved").unwrap();
+}
+
+/// The days shown end today: a day after it, read before the clock was set back, is left out.
+#[test]
+fn a_day_after_today_is_not_shown() {
+    let row = |day: &str| {
+        let Value::Object(row) = object([("day", day.into())]) else {
+            unreachable!()
+        };
+        row
+    };
+    let rows = vec![row("2026-03-08"), row("2026-03-09"), row("2026-03-10")];
+    let shown = car_adv::control::analytics::up_to(rows, "2026-03-09");
+    assert_eq!(shown, [row("2026-03-08"), row("2026-03-09")]);
+}
+
+/// A courier's surroundings: the mutex busy for so many looks, and a pause a request can set.
+struct World {
+    home: Arc<Home>,
+    vault: Arc<Vault>,
+    opener: Arc<dyn http::Opener>,
+    catalogs: Catalogs,
+    busy: AtomicU64,
+    paused: Arc<AtomicBool>,
+}
+impl World {
+    fn new(home: &Arc<Home>, vault: Arc<Vault>, opener: impl http::Opener + 'static) -> World {
+        World {
+            home: home.clone(),
+            vault,
+            opener: Arc::new(opener),
+            catalogs: Catalogs::new(&home.1, Box::new(|| "en".into())),
+            busy: AtomicU64::new(0),
+            paused: Arc::default(),
+        }
+    }
+    fn courier(&self, mode: &[&str]) -> i32 {
+        let argv: Vec<String> = ["--home", "H"]
+            .iter()
+            .chain(mode)
+            .map(|each| each.to_string())
+            .collect();
+        car_adv::courier::main::main_with(&argv, self)
+    }
+}
+impl car_adv::courier::main::World for World {
+    fn runtime(&self, _: &Paths) -> Result<car_adv::courier::main::SharedRuntime, ()> {
+        Ok(self.home.clone())
+    }
+    fn backend(&self) -> Arc<dyn Backend> {
+        self.vault.clone()
+    }
+    fn opener(&self) -> Arc<dyn http::Opener> {
+        self.opener.clone()
+    }
+    fn smtp(&self) -> Box<dyn channels::smtp::Wire> {
+        unreachable!()
+    }
+    fn catalogs(&self) -> &Catalogs {
+        &self.catalogs
+    }
+    fn local(&self) -> &dyn LocalClock {
+        &Crt
+    }
+    fn paused(&self, _: &Paths) -> Option<bool> {
+        Some(self.paused.load(Ordering::Relaxed))
+    }
+    fn clock(&self) -> f64 {
+        NOW as f64
+    }
+    fn sleep(&self, _: f64) {}
+    fn server(&self) -> car_adv::courier::resident::ServerFactory {
+        unreachable!()
+    }
+    fn poller(&self) -> car_adv::courier::resident::Poller {
+        unreachable!()
+    }
+    fn lock(&self, _: &Paths, _: bool) -> Result<Box<dyn std::any::Any>, &'static str> {
+        let left = self.busy.load(Ordering::Relaxed);
+        self.busy.store(left.saturating_sub(1), Ordering::Relaxed);
+        if left > 0 {
+            Err("mutex_busy")
+        } else {
+            Ok(Box::new(()))
+        }
+    }
+    fn paths(&self, _: &str) -> Result<Paths, ()> {
+        Ok(self.home.0.paths.clone())
+    }
+}
+
+/// A pairing begun while a pass has the courier's mutex: its courier waits for it, and the pass ends for it.
+#[test]
+fn a_pairing_waits_for_the_pass_and_the_pass_ends_for_it() {
+    let home = Arc::new(Home::new("busy"));
+    let vault = Arc::new(Vault::default());
+    let secrets = Secrets::new(home.registry(), vault.clone());
+    assert!(save(&home, &secrets, bot(BOT)));
+    hooked(&home, &secrets);
+    for _ in 0..3 {
+        assert_eq!(enqueue(&home, home.clock()), 1);
+    }
+    let held = home.clone();
+    let world = World::new(
+        &home,
+        vault,
+        Service(move |r: &http::Request| {
+            if r.url.contains("/getUpdates") {
+                return update(1, 42, NOW, "123456");
+            }
+            keep::begin_pairing(&held.0, &"123456".into(), NOW as f64).unwrap();
+            accepted("")
+        }),
+    );
+    assert_eq!(world.courier(&[]), 0);
+    let waits = ("waiting".to_owned(), 0);
+    assert_eq!(
+        rows(&home),
+        [("sent".to_owned(), 1), waits.clone(), waits.clone()]
+    );
+    world.busy.store(1000, Ordering::Relaxed);
+    assert_eq!(world.courier(&["--pair"]), 3);
+    assert_eq!(world.courier(&[]), 3);
+    world.busy.store(40, Ordering::Relaxed);
+    assert_eq!(world.courier(&["--pair"]), 0);
+    assert_eq!(chat(&secrets).as_deref(), Some("42"));
+}
+
+/// Paused during the pass: the feed's request after it is not made either.
+#[test]
+fn a_pause_during_the_pass_stops_the_feed_after_it() {
+    let home = Arc::new(Home::new("feed"));
+    let vault = Arc::new(Vault::default());
+    let secrets = Secrets::new(home.registry(), vault.clone());
+    hooked(&home, &secrets);
+    let asked = Arc::new(AtomicU64::new(0));
+    let paused = Arc::new(AtomicBool::new(false));
+    let (count, pause) = (asked.clone(), paused.clone());
+    let mut world = World::new(
+        &home,
+        vault,
+        Service(move |r: &http::Request| {
+            if r.url == "https://first.example/a" {
+                pause.store(true, Ordering::Relaxed);
+            } else {
+                count.fetch_add(1, Ordering::Relaxed);
+            }
+            accepted("")
+        }),
+    );
+    world.paused = paused;
+    let _ = world.courier(&["--feed"]);
+    assert_eq!(asked.load(Ordering::Relaxed), 1);
+    assert_eq!(enqueue(&home, home.clock()), 1);
+    let _ = world.courier(&["--feed"]);
+    assert_eq!(asked.load(Ordering::Relaxed), 1);
 }
