@@ -131,5 +131,75 @@ class AdvancedEntered(Installs):
         self.assertEqual(self.words("enter-edition"), [])
 
 
+class UninstallCutShort(Installs):
+    """REV-INST-8 and REV-INST-9: an uninstall that stops half way can always be run again to its end."""
+
+    def kept(self, *switches: str):
+        """The installation's own uninstaller, as Settings > Apps runs it: with no archive beside it."""
+        kept = str(self.scratch.home / "uninstall" / "install.ps1").replace("'", "''")
+        return self.scratch.powershell("& '%s' -Silent -Uninstall %s; exit $LASTEXITCODE" % (kept, " ".join(switches)))
+
+    def left(self) -> list:
+        home = self.scratch.home
+        return sorted(str(path.relative_to(home)) for path in home.rglob("*")) if home.exists() else []
+
+    def test_the_entry_in_settings_finishes_one_a_restart_ended_after_the_core_was_gone(self):
+        stage = self.stage("standard")
+        self.ok(stage)
+        kept = self.scratch.home / "uninstall" / "install.ps1"
+        whole = kept.read_bytes()
+        anchor = b"            if ($stuck.Count -gt 0 -and $retryNeeds -contains $programEntry.Name) { continue }\r\n"
+        self.assertEqual(whole.count(anchor), 1)
+        # The power goes after the last entry of app\\ - its bin, the core - has gone.
+        kept.write_bytes(whole.replace(
+            anchor, b"            if ($programEntry.Name -eq 'bin') { $null = Remove-OwnedItem $programEntry.FullName; "
+            b"[Environment]::Exit(86) }\r\n" + anchor))
+        cut = self.kept("-Purge")
+        self.assertEqual(cut.returncode, 86, self.said(cut))
+        kept.write_bytes(whole)
+        self.assertFalse((self.scratch.home / "app" / "bin").exists())
+        self.assertTrue(self.scratch.registered()["entries"], "Settings > Apps still lists it")
+        again = self.kept("-Purge")
+        self.assertEqual(again.returncode, 0, self.said(again))
+        self.assertEqual((self.scratch.registered()["entries"], self.left()), ({}, []), self.said(again))
+
+    def test_a_missing_core_alone_is_not_an_uninstall_to_finish(self):
+        # An antivirus took the core away: the watcher may run and the registrations are there, so nothing is removed.
+        stage = self.stage("standard")
+        self.ok(stage)
+        core = self.scratch.home / "app" / "bin" / "codex-auto-resume.exe"
+        core.unlink()
+        before = self.left()
+        done = self.kept()
+        self.assertEqual(done.returncode, 1, self.said(done))
+        self.assertIn("nothing can be verified or removed", done.stdout)
+        self.assertEqual(self.left(), before)
+
+    def test_a_purge_a_held_file_stopped_still_knows_an_old_home_as_its_own(self):
+        stage = self.stage("standard")
+        self.ok(stage)
+        home = self.scratch.home
+        (home / ".owned-by-codex-auto-resume").unlink()
+        self.assertTrue((home / "config" / ".owned-by-codex-auto-resume").is_file(), "known by its config folder, as older ones")
+        with open(home / "app" / "LICENSE", "rb"):
+            stopped = self.scratch.install(stage, "-Silent", "-Uninstall", "-Purge",
+                                           CODEX_AUTO_RESUME_TEST_CORE_SCRIPT=self.purging())
+        self.assertEqual(stopped.returncode, 1, self.said(stopped))
+        self.assertFalse((home / "config" / ".owned-by-codex-auto-resume").exists())
+        again = self.scratch.install(stage, "-Silent", "-Uninstall", "-Purge")
+        self.assertEqual((again.returncode, self.left()), (0, []), self.said(again))
+
+    def purging(self) -> str:
+        """The core's own purge takes config\\'s marker (car-config owned_state_files); the double's leaves it."""
+        wrapper = self.scratch.folder / "purging_core.py"
+        wrapper.write_text(
+            "import sys\nsys.path.insert(0, %r)\nimport install_double\nargs = sys.argv[1:]\n"
+            "code = install_double.main(args)\n"
+            "if args[:1] == ['uninstall'] and '--purge' in args:\n"
+            "    (install_double.home_path() / 'config/.owned-by-codex-auto-resume').unlink(missing_ok=True)\n"
+            "sys.exit(code)\n" % _TESTS, encoding="utf-8")
+        return str(wrapper)
+
+
 if __name__ == "__main__":
     unittest.main()

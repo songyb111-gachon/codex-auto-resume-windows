@@ -2263,6 +2263,34 @@ function Remove-LeftLauncher {
     if (Test-Path -LiteralPath $path -PathType Leaf) { $null = Remove-OwnedItem $path }
 }
 
+# The proof that a folder is ours (car-config paths.rs OWNER_MARKER), and the note that an uninstall got as far as its
+# program files: from then on nothing is left to ask the core, which goes with them.
+$OwnerMarker = '.owned-by-codex-auto-resume'
+$RemovalNote = '.codex-auto-resume-removing'
+
+function Test-OrdinaryFile {
+    # A plain file, not a folder and not a link.
+    param([string]$Path)
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    return [bool]($item -and -not $item.PSIsContainer -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))
+}
+
+function Write-RemovalFile {
+    # $Name at the root, unless it is there. Whether it is there afterwards.
+    param([string]$Name, [string]$Text)
+    $path = Join-Path $OwnedHome $Name
+    if (Test-OrdinaryFile $path) { return $true }
+    try {
+        $stream = [IO.File]::Open($path, 'CreateNew', 'Write', 'None')
+        try {
+            $bytes = [Text.Encoding]::ASCII.GetBytes($Text + "`r`n")
+            $stream.Write($bytes, 0, $bytes.Length)
+            $stream.Flush($true)
+        } finally { $stream.Dispose() }
+        return $true
+    } catch { return $false }
+}
+
 # The record of the "Run at Windows sign-in" choice an uninstall that keeps the data leaves beside edition-left.txt
 # (v0.6.27-beta.4, the maintainer's decision 7 of 2026-12-10; gui/InstallerFlow.cs SignInLeftFile and SignInLeftAt read it).
 $SignInLeftName = 'sign-in-left.txt'
@@ -2352,9 +2380,14 @@ if ($Uninstall) {
     # The kept uninstaller has no payload beside it, and asks the installation's own core.
     $verifier = $PayloadCore
     if (-not (Test-Path -LiteralPath $verifier -PathType Leaf)) { $verifier = $Core }
+    # Unless an uninstall here already did what the core does, and a restart ended it among the program files, the core
+    # with them (REV-INST-9): its note and the proof beside it are enough to take the rest away.
+    $finishing = -not (Test-Path -LiteralPath $verifier -PathType Leaf) -and
+                 (Test-OrdinaryFile (Join-Path $InstallHome $RemovalNote)) -and
+                 (Test-OrdinaryFile (Join-Path $InstallHome $OwnerMarker))
     # Refused only when neither core is there: an uninstall run from the archive (Uninstall.cmd) over an installation
     # whose program an earlier run already removed still has the payload's to ask (v0.6.18 audit, R3).
-    if (-not (Test-Path -LiteralPath $verifier -PathType Leaf)) {
+    if (-not $finishing -and -not (Test-Path -LiteralPath $verifier -PathType Leaf)) {
         Warn 'No installed runtime found here, so nothing can be verified or removed.'
         Write-Host ('       Looked in ' + $InstallHome)
         exit 1
@@ -2367,8 +2400,10 @@ if ($Uninstall) {
     $global:LASTEXITCODE = 1
     $verify = $null
     $why = $null
-    try { $verify = & $verifier 'verify-home' 2>$null }
-    catch {
+    try {
+        if ($finishing) { $verify = @('owned', $InstallHome); $global:LASTEXITCODE = 0 }
+        else { $verify = & $verifier 'verify-home' 2>$null }
+    } catch {
         $why = Get-StartRefusal -Caught $_ -Program $verifier
         if (-not $why) { throw }
     }
@@ -2400,8 +2435,16 @@ if ($Uninstall) {
         Write-Host '       Close it, and run this uninstaller again.'
         exit 1
     }
+    # The core removes config\'s marker and runtime.json with a purge, and an installation from before the root had a
+    # marker is known by those alone: stopped by a held file after that, no uninstaller would have known it again
+    # (REV-INST-8). So the root says it first.
+    if (-not (Write-RemovalFile $OwnerMarker 'Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.')) {
+        Warn 'The installation folder could not be marked as this program''s; if this uninstall stops half way, delete the folder yourself.'
+    }
     # The installed engine: the core of a Rust installation, the plugin_setup.py of a Python one this archive removes.
-    if (Test-Path -LiteralPath $verifier -PathType Leaf) {
+    if ($finishing) {
+        Step 'Finishing an uninstall that was interrupted'
+    } elseif (Test-Path -LiteralPath $verifier -PathType Leaf) {
         Step 'Removing the watcher, autostart, notification identity and Start Menu entry'
         # Without -Purge this keeps settings and pending recoveries, which is what the
         # message at the end of this branch promises. It used to call plain `uninstall`,
@@ -2438,7 +2481,8 @@ if ($Uninstall) {
         Fail 'The uninstaller could not start. Run the uninstaller from the archive.'
         exit 1
     }
-    $codex = Get-CodexCli
+    $codex = $null
+    if (-not $finishing) { $codex = Get-CodexCli }
     if ($codex) {
         # Remove the plugin and the marketplace only while they still point at this
         # installation. A user may repoint the same marketplace name at a fork of their
@@ -2502,6 +2546,7 @@ if ($Uninstall) {
         exit 1
     }
     Step 'Removing program files'
+    $null = Write-RemovalFile $RemovalNote 'An uninstall of Codex Auto Resume is under way here.'
     # Codex keeps this plugin's MCP server running, and that holds the bundled
     # interpreter's DLLs open; a loaded image cannot be deleted. The install path has
     # been hardened against exactly this since v0.5.1 and the uninstall path had not, so
@@ -2613,7 +2658,9 @@ if ($Uninstall) {
                         'CodexAutoResumeSettings.exe.migrating', 'codex-auto-resume.ico.migrating',
                         '.codex-auto-resume-install-journal.json.writing',
                         'runtime.json', '.codex-auto-resume-installing', '.codex-auto-resume-installing.writing',
-                        '.codex-auto-resume-install-journal.json', '.owned-by-codex-auto-resume')) {
+                        '.codex-auto-resume-pick.json', '.codex-auto-resume-pick.json.writing',
+                        '.codex-auto-resume-pick-uninstaller.ps1',
+                        '.codex-auto-resume-install-journal.json', $RemovalNote, $OwnerMarker)) {
         $path = Join-Path $OwnedHome $file
         if ((Test-Path -LiteralPath $path -PathType Leaf) -and -not (Remove-OwnedItem $path)) {
             Fail ('Could not remove ' + $path + '. Close what is using it and run the archive uninstaller again.')
@@ -2968,6 +3015,8 @@ try {
         $origin = 'first-advanced'
     }
     Save-PendingInstall -From $origin -Running $watcherWasRunning -Version $installedVersion
+    # An uninstall that stopped half way is over: what is here is being installed again.
+    $null = Remove-OwnedItem (Join-Path $OwnedHome $RemovalNote)
 
     if ($upgrade) { Step 'Updating program files' } else { Step 'Installing program files' }
 
