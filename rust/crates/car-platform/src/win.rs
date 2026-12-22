@@ -356,6 +356,13 @@ pub fn unbiased_interrupt_time() -> Option<u64> {
         .then_some(value)
 }
 
+/// `QueryInterruptTime`, in 100 ns steps: since this PC started, the time it slept counted. No clock a person or a time
+/// server sets is in it.
+pub fn interrupt_time() -> u64 {
+    // SAFETY: no memory is passed.
+    unsafe { windows::Win32::System::WindowsProgramming::QueryInterruptTime() }
+}
+
 /// `GetPwrCapabilities`: None where Windows would not say.
 pub fn power_capabilities() -> Option<SYSTEM_POWER_CAPABILITIES> {
     let mut found = SYSTEM_POWER_CAPABILITIES::default();

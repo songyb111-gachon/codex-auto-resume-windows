@@ -22,10 +22,14 @@ pub trait Listener {
     fn stop(&mut self);
 }
 
-/// `win/power.py`, or a test's stand-in with the same four names.
+/// Reads this PC's two counts, or None: (seconds since it started, the time it slept counted; seconds it was awake).
+pub type Counts = Arc<dyn Fn() -> Option<(f64, f64)> + Send + Sync>;
+
+/// `win/power.py`, or a test's stand-in with the same names.
 pub trait PowerPort {
-    /// Seconds this PC has been awake, or None.
-    fn awake_seconds(&self) -> Option<f64>;
+    /// What reads the two counts. What the first gains on the second is the time asleep: no wall clock is in either, so
+    /// one put right, by a person or a time server, is no sleep and hides none.
+    fn counts(&self) -> Counts;
     /// `WakeListener(heard)`.
     fn listener(&self, heard: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Listener>;
     /// `keep_awake(on)`: whether Windows took the request.
@@ -49,8 +53,11 @@ impl Listener for Windows {
 }
 
 impl PowerPort for ThisPower {
-    fn awake_seconds(&self) -> Option<f64> {
-        car_platform::power::awake_seconds()
+    fn counts(&self) -> Counts {
+        Arc::new(|| {
+            car_platform::power::awake_seconds()
+                .map(|awake| (car_platform::power::elapsed_seconds(), awake))
+        })
     }
     fn listener(&self, heard: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Listener> {
         Box::new(Windows(car_platform::power::WakeListener::new(move || {
@@ -79,16 +86,17 @@ pub struct Waking {
     clock: Box<dyn Fn() -> f64>,
     woke: Arc<AtomicBool>,
     listener: Option<Box<dyn Listener>>,
-    /// (wall clock, time awake) at the last look, while listening.
-    reading: Option<(f64, f64)>,
+    counts: Counts,
+    /// The wall clock and the two counts at the last look, while listening.
+    reading: Option<(f64, (f64, f64))>,
     /// Since when this PC is asked to stay awake, while it is.
     pub awake_since: Option<f64>,
     stretch: Option<f64>,
     spent: bool,
 }
 
-fn reading_value(reading: (f64, f64)) -> Value {
-    Value::Array(vec![Value::Float(reading.0), Value::Float(reading.1)])
+fn counts_value(counts: (f64, f64)) -> Value {
+    Value::Array(vec![Value::Float(counts.0), Value::Float(counts.1)])
 }
 
 fn class(error: &'static str) -> Failed {
@@ -102,6 +110,7 @@ impl Waking {
         clock: Box<dyn Fn() -> f64>,
     ) -> Waking {
         Waking {
+            counts: port.counts(),
             port,
             signal,
             clock,
@@ -141,13 +150,10 @@ impl Waking {
     }
 
     fn tell(&mut self, engine: &mut dyn Sleeper, woke: bool, log: &dyn Fn(&str)) -> Res<f64> {
-        let now = self
-            .port
-            .awake_seconds()
-            .map(|awake| ((self.clock)(), awake));
+        let now = (self.counts)().map(|counts| ((self.clock)(), counts));
         let slept = match (self.reading, now) {
             (Some(before), Some(after)) => {
-                power::asleep(&reading_value(before), &reading_value(after)).map_err(class)?
+                power::asleep(&counts_value(before.1), &counts_value(after.1)).map_err(class)?
             }
             _ => 0.0,
         };

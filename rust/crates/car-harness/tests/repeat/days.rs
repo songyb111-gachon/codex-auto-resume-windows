@@ -11,12 +11,12 @@
 //! at rest every six hours. The busy reading before each rest shows how many pages the heap gave back.
 #![allow(dead_code)]
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use car_machine::json::{Map, Value};
@@ -31,7 +31,7 @@ use car_watcher::fail::{Failed, Res};
 use car_watcher::health::{Health, ThisProcess};
 use car_watcher::homes::{HeldLock, HomeBackend, HomesApp};
 use car_watcher::join::{Bound, engine::Driven};
-use car_watcher::waking::{Listener, PowerPort, Sleeper, Waking};
+use car_watcher::waking::{Counts, Listener, PowerPort, Sleeper, Waking};
 use car_watcher::watchloop::{
     self, Adapter, Fired, Loop, RecoveryFacts, Reload, TickEngine, World,
 };
@@ -203,7 +203,7 @@ impl EngineMaker for Maker {
 /// This PC's power as the days have it: it sleeps where a day says so, and is never asked to stay awake.
 struct Power {
     clock: Clock,
-    asleep: Rc<Cell<f64>>,
+    asleep: Arc<Mutex<f64>>,
 }
 
 struct Deaf;
@@ -216,8 +216,12 @@ impl Listener for Deaf {
 }
 
 impl PowerPort for Power {
-    fn awake_seconds(&self) -> Option<f64> {
-        Some(self.clock.now() - BASE + 1000.0 - self.asleep.get())
+    fn counts(&self) -> Counts {
+        let (clock, asleep) = (self.clock.clone(), Arc::clone(&self.asleep));
+        Arc::new(move || {
+            let since = clock.now() - BASE + 1000.0;
+            Some((since, since - *asleep.lock().unwrap()))
+        })
     }
     fn listener(&self, _heard: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Listener> {
         Box::new(Deaf)
@@ -350,7 +354,7 @@ struct Turned {
     store: Weak<Store>,
     settings: PathBuf,
     sizes: Sizes,
-    asleep: Rc<Cell<f64>>,
+    asleep: Arc<Mutex<f64>>,
     style: usize,
     hour: usize,
     days: usize,
@@ -429,7 +433,7 @@ impl Turned {
             "wake" => {
                 // This PC slept for half an hour, and Retry now is pressed as it comes back.
                 self.side.clock.turn(SLEPT);
-                self.asleep.set(self.asleep.get() + SLEPT);
+                *self.asleep.lock().unwrap() += SLEPT;
                 return true;
             }
             "transient" => Some("serverOverloaded"),
@@ -1054,7 +1058,7 @@ impl World for Turned {
         Some(Waking::new(
             Box::new(Power {
                 clock: self.side.clock.clone(),
-                asleep: Rc::clone(&self.asleep),
+                asleep: Arc::clone(&self.asleep),
             }),
             Arc::new(|| Ok(())),
             Box::new(move || clock.now()),
@@ -1592,7 +1596,7 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
         store: Weak::new(),
         settings,
         sizes,
-        asleep: Rc::default(),
+        asleep: Arc::default(),
         style: 0,
         hour: 0,
         days,

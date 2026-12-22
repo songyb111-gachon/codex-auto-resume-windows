@@ -11,8 +11,10 @@ use car_machine::json::{Str, Value};
 use car_machine::localclock::{LocalClock, Tm};
 use car_machine::pyval::Py;
 use car_policy::plug::Guarded;
-use std::sync::Arc;
+use car_watcher::fail::Res;
+use car_watcher::waking::{Counts, Listener, PowerPort, Sleeper, Waking};
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use world::{BASE, World};
 
 fn scratch(name: &str) -> World {
@@ -352,22 +354,115 @@ fn due_after_wake_before_next_tick_is_not_a_sleep_hold() {
     assert_eq!((held, w.sim.sends.load(Ordering::SeqCst)), (0, 1));
 }
 
-#[test]
-#[ignore = "bug hunt: FLOW-9"]
-fn forward_clock_correction_does_not_require_sleep_approval() {
-    let mut w = scratch("ahead");
-    limit(&mut w, BASE + 60.0);
+type Heard = Arc<dyn Fn() + Send + Sync>;
+
+/// This PC: its two counts, (since it started, awake), and who is told when it wakes.
+#[derive(Clone, Default)]
+struct Pc {
+    counts: Arc<Mutex<(f64, f64)>>,
+    heard: Arc<Mutex<Option<Heard>>>,
+}
+
+impl Pc {
+    fn awake(&self, seconds: f64) {
+        let mut counts = self.counts.lock().unwrap();
+        counts.0 += seconds;
+        counts.1 += seconds;
+    }
+    fn sleeps(&self, seconds: f64) {
+        self.counts.lock().unwrap().0 += seconds;
+    }
+}
+
+struct Ear;
+impl Listener for Ear {
+    fn start(&mut self) -> bool {
+        true
+    }
+    fn stop(&mut self) {}
+}
+
+impl PowerPort for Pc {
+    fn counts(&self) -> Counts {
+        let counts = Arc::clone(&self.counts);
+        Arc::new(move || Some(*counts.lock().unwrap()))
+    }
+    fn listener(&self, heard: Heard) -> Box<dyn Listener> {
+        *self.heard.lock().unwrap() = Some(heard);
+        Box::new(Ear)
+    }
+    fn keep_awake(&self, _: bool) -> bool {
+        false
+    }
+    fn on_mains(&self) -> Option<bool> {
+        None
+    }
+}
+
+struct Told<'a>(&'a mut car_engine::Engine);
+impl Sleeper for Told<'_> {
+    fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()> {
+        self.0.after_sleep(since, slept).unwrap();
+        Ok(())
+    }
+}
+
+/// The watcher's side of sleep over `w`'s engine, with Ask me after a sleep longer than 30 minutes, its first look made.
+fn listening(w: &mut World, pc: &Pc) -> Waking {
     w.engine
         .policy_values
         .insert(Str::from("ask_after_sleep_minutes"), Value::from("m30"));
-    let since = w.clock.now();
-    let reading = |wall, awake| Value::Array(vec![Value::Float(wall), Value::Float(awake)]);
+    pc.awake(600.0);
+    let clock = w.clock.clone();
+    let mut waking = Waking::new(
+        Box::new(pc.clone()),
+        Arc::new(|| Ok(())),
+        Box::new(move || clock.now()),
+    );
+    assert_eq!(look(w, &mut waking), 0.0);
+    waking
+}
+
+/// What the loop does before a tick. The seconds slept.
+fn look(w: &mut World, waking: &mut Waking) -> f64 {
+    let values = Value::Object(w.engine.policy_values.clone());
+    waking
+        .before(Some(&mut Told(&mut w.engine)), &values, &|_| {})
+        .unwrap()
+}
+
+fn hold(w: &World, thread: &str) -> Value {
+    let row = w.store.get(&w.record(thread)).unwrap().unwrap();
+    row.get("hold").cloned().unwrap_or(Value::Null)
+}
+
+#[test]
+fn forward_clock_correction_does_not_require_sleep_approval() {
+    let mut w = scratch("ahead");
+    let thread = limit(&mut w, BASE + 60.0);
+    let pc = Pc::default();
+    let mut waking = listening(&mut w, &pc);
     // The PC stays awake for one minute and its wall clock is corrected forward one hour.
+    pc.awake(60.0);
     w.clock.turn(3660.0);
-    let slept =
-        car_policy::classify::power::asleep(&reading(since, 600.0), &reading(w.clock.now(), 660.0))
-            .unwrap();
-    let held = w.engine.after_sleep(since, slept).unwrap();
+    let slept = look(&mut w, &mut waking);
     w.tick(0.0);
-    assert_eq!((held, w.sim.sends.load(Ordering::SeqCst)), (0, 1));
+    assert_eq!(slept, 0.0);
+    assert_eq!(hold(&w, &thread), Value::Null);
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 1);
+}
+
+/// The other way round: an hour asleep, the fast wall clock put back by most of it as the PC woke. It slept all the same.
+#[test]
+fn a_clock_put_back_does_not_hide_a_sleep() {
+    let mut w = scratch("back");
+    let thread = limit(&mut w, BASE + 60.0);
+    let pc = Pc::default();
+    let mut waking = listening(&mut w, &pc);
+    pc.sleeps(3600.0);
+    w.clock.turn(600.0);
+    assert_eq!(look(&mut w, &mut waking), 3600.0);
+    w.tick(0.0);
+    assert_eq!(hold(&w, &thread), Value::from("after_sleep"));
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 0);
 }

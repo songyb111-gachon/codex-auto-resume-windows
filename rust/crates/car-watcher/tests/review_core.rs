@@ -4,7 +4,7 @@ use std::sync::{Arc, OnceLock};
 
 use car_machine::json::from_str;
 use car_watcher::fail::Res;
-use car_watcher::waking::{Listener, PowerPort, Sleeper, Waking};
+use car_watcher::waking::{Counts, Listener, PowerPort, Sleeper, Waking};
 
 type Heard = Arc<dyn Fn() + Send + Sync>;
 struct Power(Arc<OnceLock<Heard>>);
@@ -18,8 +18,8 @@ impl Listener for Listening {
 }
 
 impl PowerPort for Power {
-    fn awake_seconds(&self) -> Option<f64> {
-        None // No second source of wake information.
+    fn counts(&self) -> Counts {
+        Arc::new(|| None) // No second source of wake information.
     }
     fn listener(&self, heard: Heard) -> Box<dyn Listener> {
         assert!(self.0.set(heard).is_ok());

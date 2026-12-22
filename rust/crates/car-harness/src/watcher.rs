@@ -233,8 +233,8 @@ impl Listener for NoListener {
 struct NoPower(Calls);
 
 impl PowerPort for NoPower {
-    fn awake_seconds(&self) -> Option<f64> {
-        None
+    fn counts(&self) -> car_watcher::waking::Counts {
+        Arc::new(|| None)
     }
     fn listener(&self, _heard: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Listener> {
         call(&self.0, vec!["listener".into()]);

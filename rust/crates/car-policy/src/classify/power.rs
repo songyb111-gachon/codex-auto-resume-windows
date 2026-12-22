@@ -77,7 +77,9 @@ fn item(reading: &Value, index: usize) -> Py<Value> {
     }
 }
 
-/// `asleep(before, after)`: seconds this PC spent asleep between two readings, each (wall clock, time awake).
+/// `asleep(before, after)`: seconds this PC spent asleep between two readings, each (a clock that goes on while it
+/// sleeps, time awake). The first was the wall clock in v0.6.26, whose correction read as a sleep; the watcher hands
+/// Windows' own count since the start (car-watcher's `waking`).
 pub fn asleep(before: &Value, after: &Value) -> Py<f64> {
     let caught = |error: &'static str| match error {
         "TypeError" | "ValueError" | "IndexError" => Ok(0.0),
