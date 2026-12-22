@@ -387,6 +387,11 @@ $script:ProgressSaid = @{}
 $script:StartRefused = $null
 $script:RefusalsSaid = @{}
 $env:CODEX_AUTO_RESUME_PROGRESS_LINES = $null
+# Whether a person has just answered "Run at Windows sign-in" in the setup window (build/setup/Setup.cs), which alone says
+# so: this run's -SkipStartup, or its absence, is then that answer. In every other run nobody was asked, and what is
+# known of an earlier choice counts (Get-SignInLeft). Read once, as the counts are.
+$script:SignInAnswered = $env:CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED -ceq '1'
+$env:CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED = $null
 # What the setup program answered before it started this script (car-bin's module answers): the root the new core said is ours,
 # and that core's own path. Read here once and taken out of the environment at once, for the same reason as the counts;
 # believed only where Get-SetupClaim agrees, below the lock.
@@ -2327,6 +2332,17 @@ function Save-SignInLeft {
     try { [IO.File]::WriteAllText((Join-Path $folder.FullName $SignInLeftName), ($word + "`r`n")) } catch { }
 }
 
+function Get-SignInLeft {
+    # What Save-SignInLeft wrote: 'on', 'off', or $null where there is no such record that can be read, as
+    # gui/InstallerFlow.cs SignInLeftAt reads it.
+    $path = Join-Path (Join-Path $OwnedHome 'config') $SignInLeftName
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if (-not $item -or $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -gt 64) { return $null }
+    try { $word = ([IO.File]::ReadAllText($item.FullName)).Trim() } catch { return $null }
+    if ($word -ceq 'on' -or $word -ceq 'off') { return $word }
+    return $null
+}
+
 function Remove-SignInLeft {
     <#
         The sign-in record an earlier uninstall left (Save-SignInLeft), once an installation has been set up again: the
@@ -2958,9 +2974,15 @@ try {
     $pending = Get-PendingInstall $OwnedHome
     if ($pending) {
         $upgrade = $pending.From -cne 'first'
-        # Windowed setup also passes -Silent, with progress enabled. Its checkbox
-        # supplied a fresh choice. A silent retry has only the previous answer.
-        if (-not $upgrade -and $Silent -and -not $script:ProgressLines -and $pending.Skip) { $SkipStartup = $true }
+    }
+    # A first installation starts the program at sign-in - unless a person switched that off and was not asked again: with
+    # the run this one finishes, or before the uninstall that kept the data here (Save-SignInLeft).
+    if (-not $upgrade -and -not $SkipStartup -and -not $script:SignInAnswered) {
+        if ($pending) { $SkipStartup = [bool]$pending.Skip }
+        elseif ((Get-SignInLeft) -ceq 'off') {
+            $SkipStartup = $true
+            Step 'Run at Windows sign-in stays off, as it was before the uninstall that kept these settings; the Dashboard turns it on'
+        }
     }
 
     # Which edition is installed, read while the old program files are still where they were.

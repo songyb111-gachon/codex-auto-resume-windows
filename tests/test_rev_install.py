@@ -201,6 +201,98 @@ class UninstallCutShort(Installs):
         return str(wrapper)
 
 
+class SignInChoice(Installs):
+    """The maintainer's decision of 2026-12-23: an installation over kept data does not turn "Run at Windows sign-in" back
+    on where a person had it off, unless they are asked again. A first installation still turns it on. And REV-INST-12: a
+    progress window is no answer."""
+
+    ASKED = {"CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED": "1"}
+
+    def runs_at_sign_in(self) -> bool:
+        return bool(self.scratch.registered().get("run"))
+
+    def switch_off(self):
+        """As the Dashboard's switch does: the Run value goes."""
+        data = self.scratch.registered()
+        data["run"] = None
+        self.scratch.registry.write_text(json.dumps(data), encoding="utf-8")
+
+    def uninstalled(self, stage: Path, on: bool):
+        """An uninstall that keeps the data, and its note as the core's lines make it."""
+        self.ok(stage)
+        if not on:
+            self.switch_off()
+        self.ok(stage, "-Uninstall")
+        self.assertFalse(self.runs_at_sign_in())
+        self.assertEqual((self.scratch.home / "config/sign-in-left.txt").read_text(encoding="ascii").strip(),
+                         "on" if on else "off")
+
+    def test_a_reinstall_over_kept_data_keeps_it_off_in_both_editions(self):
+        for edition in ("standard", "advanced"):
+            with self.subTest(edition):
+                stage = self.stage(edition)
+                self.uninstalled(stage, on=False)
+                done = self.ok(stage)
+                self.assertFalse(self.runs_at_sign_in(), self.said(done))
+                self.assertIn("Run at Windows sign-in stays off", done.stdout)
+                self.assertEqual(self.scratch.running_as(), "rust", "the watcher itself runs, as after any installation")
+                self.assertFalse((self.scratch.home / "config/sign-in-left.txt").exists(), "the note was read")
+                self.ok(stage, "-Uninstall", "-Purge")
+
+    def test_a_reinstall_keeps_it_on_where_it_was_on(self):
+        stage = self.stage("standard")
+        self.uninstalled(stage, on=True)
+        done = self.ok(stage)
+        self.assertTrue(self.runs_at_sign_in(), self.said(done))
+        self.assertNotIn("stays off", done.stdout)
+
+    def test_a_first_installation_and_one_after_a_purge_turn_it_on(self):
+        stage = self.stage("standard")
+        self.ok(stage)
+        self.assertTrue(self.runs_at_sign_in())
+        self.switch_off()
+        self.ok(stage, "-Uninstall", "-Purge")
+        self.ok(stage)
+        self.assertTrue(self.runs_at_sign_in(), "nothing of the earlier choice was kept")
+
+    def test_a_run_without_silent_asks_nobody_either(self):
+        stage = self.stage("standard")
+        self.uninstalled(stage, on=False)
+        done = self.scratch.install(stage)
+        self.assertEqual(done.returncode, 0, self.said(done))
+        self.assertFalse(self.runs_at_sign_in(), self.said(done))
+
+    def test_an_update_and_a_repair_leave_it_as_it_is(self):
+        stage = self.stage("standard")
+        self.ok(stage)
+        self.ok(stage)
+        self.assertTrue(self.runs_at_sign_in())
+        self.switch_off()
+        self.ok(stage)
+        self.assertFalse(self.runs_at_sign_in())
+
+    def test_the_setup_windows_answer_is_taken_whatever_it_was_before(self):
+        stage = self.stage("standard")
+        self.uninstalled(stage, on=False)
+        self.ok(stage, **self.ASKED)
+        self.assertTrue(self.runs_at_sign_in(), "ticked")
+        self.ok(stage, "-Uninstall")
+        self.ok(stage, "-SkipStartup", **self.ASKED)
+        self.assertFalse(self.runs_at_sign_in(), "unticked")
+
+    def test_a_first_installation_run_again_keeps_the_answer_it_had(self):
+        stage = self.stage("standard")
+        for counted in ({}, {"CODEX_AUTO_RESUME_PROGRESS_LINES": "1"}):
+            with self.subTest(**counted):
+                self.cut_after(stage, COPIED, "-SkipStartup")
+                done = self.ok(stage, **counted)
+                self.assertFalse(self.runs_at_sign_in(), self.said(done))
+                self.ok(stage, "-Uninstall", "-Purge")
+        self.cut_after(stage, COPIED, "-SkipStartup")
+        self.ok(stage, **self.ASKED)
+        self.assertTrue(self.runs_at_sign_in(), "asked again, and ticked")
+
+
 @unittest.skipUnless(bughunt.older_route.ON_WINDOWS, "install.ps1 is Windows PowerShell")
 class Records(unittest.TestCase):
     def setUp(self):
