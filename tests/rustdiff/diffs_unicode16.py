@@ -85,10 +85,10 @@ class GeneratedTables(unittest.TestCase):
         RECORD.append("unicode16: gen_tables, gen_codex, gen_policy and gen_advcodex --check agree, started by the reference's "
                       "Python %s and run under the bundled runtime" % reference.refpython.version())
 
-    def test_car_stores_copy_of_the_decimal_zeros_is_car_machines(self):
-        mine = zeros_of("rust/crates/car-store/src/seam/python.rs")
+    def test_car_store_has_no_copy_of_car_machines_decimal_zeros(self):
         theirs = zeros_of("rust/crates/car-machine/src/pytext_tables.rs")
-        self.assertEqual(mine, theirs)
+        for path in sorted((ROOT / "rust" / "crates" / "car-store" / "src").rglob("*.rs")):
+            self.assertNotIn("DECIMAL_ZEROS: &[u32]", path.read_text(encoding="utf-8"), path.name)
         self.assertEqual(len(theirs), 76)
         self.assertTrue(set(NEW_ZEROS) <= set(theirs))
 
