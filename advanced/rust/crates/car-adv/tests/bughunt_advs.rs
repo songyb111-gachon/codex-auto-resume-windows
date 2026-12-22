@@ -367,7 +367,6 @@ impl LocalClock for Spring {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-1"]
 fn long_recipient_folds_like_email_message() {
     let to = format!("{}@example.org", "a".repeat(64));
     address::checked_mailbox(&Value::from(to.as_str())).unwrap();
@@ -1436,4 +1435,33 @@ fn any_time_is_rounded_down_to_its_minute() {
     let shown = car_adv::watchlog::entries(&[line(1e20), line(120.0)]);
     assert_eq!(shown[0].get("count"), Some(&2.into()));
     assert_eq!(shown[0].get("last"), Some(&120.into()));
+}
+
+/// ADVS-1 at both edges, From as well as To: 78 bytes stay on one line, an address that fits a line of its own is
+/// folded to it, and one longer than a line is not (measured on CPython 3.13's EmailMessage).
+#[test]
+fn an_address_is_folded_only_where_a_line_of_its_own_holds_it() {
+    let of = |length: usize| {
+        let (local, end) = ("a".repeat(60), ".org");
+        let host = "b".repeat(length - local.len() - end.len() - 1);
+        format!("{local}@{host}{end}")
+    };
+    for (length, from, to) in [
+        (72, false, false),
+        (73, true, false),
+        (74, true, false),
+        (75, true, true),
+        (77, true, true),
+        (78, false, false),
+        (90, false, false),
+    ] {
+        let address = of(length);
+        let made = channels::mime::flatten("Subject", &address, &address, "Test");
+        let text = String::from_utf8(made).unwrap();
+        for (name, folds) in [("From", from), ("To", to)] {
+            let between = if folds { "\r\n " } else { " " };
+            let line = format!("\r\n{name}:{between}{address}\r\n");
+            assert!(text.contains(&line), "{name} {length}: {text}");
+        }
+    }
 }

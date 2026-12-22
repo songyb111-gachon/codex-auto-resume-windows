@@ -220,6 +220,15 @@ pub fn encode_text(text: &str) -> (&'static str, Vec<u8>) {
     )
 }
 
+/// What stands between a header's name and an address: a space, or a folded line where the header is longer than a line
+/// and the address alone is not. An address has no space to fold at: one longer than a line stays on the first.
+fn fold(name: &str, value: &str) -> &'static str {
+    let folds = !value.contains(' ')
+        && name.len() + 2 + value.len() > MAX_LINE
+        && 1 + value.len() <= MAX_LINE;
+    if folds { "\r\n " } else { " " }
+}
+
 /// The message `smtplib.send_message` flattens (`BytesGenerator`, `linesep="\r\n"`, `mangle_from_` on): the
 /// Subject, From and To set in that order, then `set_content(text)`'s Content-Type, Content-Transfer-Encoding and
 /// MIME-Version, a blank line and the payload, each line ended by CRLF and a line starting `From ` written `>From `.
@@ -234,7 +243,7 @@ pub fn flatten(subject: &str, from: &str, to: &str, text: &str) -> Vec<u8> {
         ("Content-Transfer-Encoding", cte),
         ("MIME-Version", "1.0"),
     ] {
-        out.extend_from_slice(format!("{name}: {value}\r\n").as_bytes());
+        out.extend_from_slice(format!("{name}:{}{value}\r\n", fold(name, value)).as_bytes());
     }
     out.extend_from_slice(b"\r\n");
     // NLCRE.split(payload): every CRLF, CR or LF a line end; the last piece written only where it is not empty.
