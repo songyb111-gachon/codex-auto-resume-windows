@@ -130,11 +130,21 @@ impl Waking {
         let Some(engine) = engine else {
             return Ok(0.0);
         };
+        // Taken before anything is looked at: a wake from here on is told at the next look, and so is this one if the
+        // engine could not be.
+        let woke = self.woke.swap(false, Ordering::SeqCst);
+        let told = self.tell(engine, woke, log);
+        if woke && told.is_err() {
+            self.woke.store(true, Ordering::SeqCst);
+        }
+        told
+    }
+
+    fn tell(&mut self, engine: &mut dyn Sleeper, woke: bool, log: &dyn Fn(&str)) -> Res<f64> {
         let now = self
             .port
             .awake_seconds()
             .map(|awake| ((self.clock)(), awake));
-        let woke = self.woke.load(Ordering::SeqCst);
         let slept = match (self.reading, now) {
             (Some(before), Some(after)) => {
                 power::asleep(&reading_value(before), &reading_value(after)).map_err(class)?
@@ -154,7 +164,6 @@ impl Waking {
             };
             engine.after_sleep(since, slept)?;
         }
-        self.woke.store(false, Ordering::SeqCst);
         self.reading = now;
         Ok(slept)
     }
