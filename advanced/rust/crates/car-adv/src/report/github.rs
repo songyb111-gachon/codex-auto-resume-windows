@@ -253,15 +253,24 @@ fn drained(mut stream: impl std::io::Read + Send + 'static) -> std::thread::Join
     })
 }
 
+/// gh's input written whole and closed by a thread of its own, never waited for: one that gh does not read holds
+/// nothing but that thread, until gh ends and its pipe with it.
+fn fed(mut pipe: impl std::io::Write + Send + 'static, bytes: Vec<u8>) {
+    std::thread::spawn(move || {
+        // D15: a panic ends the writer; its pipe is closed either way
+        let _ = car_machine::caught::catch(|| pipe.write_all(&bytes));
+    });
+}
+
 impl Runner for ProcessRunner {
     /// `process.communicate(stdin, timeout=timeout)` (REVIEW-adv F3): one time limit over gh's output AND its exit -
     /// the readers joined with the time left, then the exit waited for with what is left of it - so a gh that exited
     /// while a process it started still holds its pipes is not answered as done. On the limit: `kill()`, then
     /// `communicate()` with no limit (the output read to its end, the exit reaped), then GhTimeout. The input is written
-    /// whole and closed before any wait, on this thread, as `_stdin_write` does.
+    /// whole and closed by a thread of its own, so that a gh that does not read it is held to the same limit (its end
+    /// closes the pipe and ends that thread).
     fn run(&self, call: &Call) -> Result<Answer, RunError> {
         use car_platform::spawn::{Spawn, Stream, SystemStarter};
-        use std::io::Write;
         use std::time::{Duration, Instant};
         // The Rust lane's network guard (car-platform `realworld::NO_REAL_NETWORK`, seat guardfix): gh (the maintainer's
         // signed-in GitHub) and Codex's own sign-in and sign-out are not started; recorded by the program's file name
@@ -304,11 +313,8 @@ impl Runner for ProcessRunner {
         .into_iter()
         .flatten()
         .collect();
-        if let Some(mut pipe) = child.stdin.take() {
-            if let Some(bytes) = &call.stdin {
-                let _ = pipe.write_all(bytes);
-            }
-            drop(pipe);
+        if let Some(pipe) = child.stdin.take() {
+            fed(pipe, call.stdin.clone().unwrap_or_default());
         }
         let settled = (|| {
             for reader in &readers {
@@ -827,5 +833,35 @@ mod tests {
             super::drained(Panicking(false)).join().ok(),
             Some(b"ok".to_vec())
         );
+    }
+
+    /// A pipe nobody reads: a write waits until it is let go.
+    struct Full(
+        std::sync::mpsc::Receiver<()>,
+        std::sync::mpsc::Sender<usize>,
+    );
+
+    impl std::io::Write for Full {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let _ = self.0.recv();
+            let _ = self.1.send(bytes.len());
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// The time limit is looked at while the input is still being written, not after: a gh that reads none of a large
+    /// report was waited for with no limit at all.
+    #[test]
+    fn an_input_nobody_reads_holds_no_one() {
+        let (let_go, held) = std::sync::mpsc::channel();
+        let (wrote, written) = std::sync::mpsc::channel();
+        super::fed(Full(held, wrote), vec![b'x'; 100_000]);
+        assert!(written.try_recv().is_err());
+        let_go.send(()).unwrap();
+        assert_eq!(written.recv(), Ok(100_000));
     }
 }

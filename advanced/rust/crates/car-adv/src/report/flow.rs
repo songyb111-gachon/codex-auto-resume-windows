@@ -150,6 +150,15 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// What a check named goes with the report it was of, once that is no longer kept: it could not be sent any more, and a
+/// Dashboard open for weeks would hold every one there ever was.
+fn forget_unkept(inner: &mut Inner) {
+    let Inner {
+        builds, checked, ..
+    } = inner;
+    checked.retain(|(sha, _)| builds.iter().any(|build| build.sha256 == *sha));
+}
+
 fn gh_class(error: GhError) -> String {
     match error {
         GhError::Raised(class) => class,
@@ -408,6 +417,7 @@ impl Flow {
             while inner.builds.len() > MAX_BUILDS {
                 inner.builds.remove(0);
             }
+            forget_unkept(&mut inner);
         }
         let version = match &made {
             Value::Object(map) => map.get("codex_version").cloned().unwrap_or(Value::Null),
@@ -561,6 +571,7 @@ impl Flow {
             let mut inner = locked(&self.inner);
             inner.checked.retain(|(sha, _)| *sha != build.sha256);
             inner.checked.push((build.sha256.clone(), writes.clone()));
+            forget_unkept(&mut inner);
         }
         self.note(runtime, definition, "checked");
         // The report's branch on the fork, with no pull request of it open (inspect read both), is the trace of a send
@@ -855,5 +866,31 @@ impl Flow {
 
     fn note(&self, runtime: &Arc<dyn Runtime>, definition: &CapabilityDef, code: &str) {
         let _ = runtime.note(definition, code, (self.config.clock)());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_check_is_kept_as_long_as_its_report() {
+        let mut inner = Inner::default();
+        for n in 0..50 {
+            let sha256 = n.to_string();
+            inner.builds.push(Build {
+                raw: String::new(),
+                document: Value::Null,
+                login: String::new(),
+                sha256: sha256.clone(),
+            });
+            while inner.builds.len() > MAX_BUILDS {
+                inner.builds.remove(0);
+            }
+            inner.checked.push((sha256, Vec::new()));
+            forget_unkept(&mut inner);
+        }
+        let kept: Vec<&str> = inner.checked.iter().map(|(sha, _)| sha.as_str()).collect();
+        assert_eq!(kept, ["46", "47", "48", "49"]);
     }
 }
