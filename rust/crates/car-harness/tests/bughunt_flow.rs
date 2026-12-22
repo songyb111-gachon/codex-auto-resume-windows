@@ -1,0 +1,292 @@
+//! Scratch rollouts, SQLite files and backend only.
+#[path = "repeat/world.rs"]
+mod world;
+
+mod meter {
+    pub fn passed(_: &str) {}
+}
+
+use car_control::localclock::UtcClock;
+use car_machine::json::{Str, Value};
+use car_machine::localclock::{LocalClock, Tm};
+use car_machine::pyval::Py;
+use car_policy::plug::Guarded;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use world::{BASE, World};
+
+fn scratch(name: &str) -> World {
+    World::new(&format!("car-v0629-hunt-flow-{name}"), &|_, _, _| {
+        Arc::new(Guarded::null())
+    })
+}
+
+fn limit(w: &mut World, reset: f64) -> String {
+    let thread = w.new_conversation();
+    let now = w.clock.now();
+    w.codex(|home| home.fail_usage(&thread, now, reset));
+    w.tick(1.0);
+    assert_eq!(w.state(&thread).0, "waiting_reset");
+    thread
+}
+
+#[test]
+#[ignore = "bug hunt: FLOW-1"]
+fn retry_in_extra_home_reaches_its_engine() {
+    let mut extra = scratch("extra");
+    extra.engine.home_key = "a".repeat(64);
+    let thread = limit(&mut extra, BASE + 3600.0);
+    let key = extra.record(&thread);
+    assert!(
+        extra
+            .store
+            .request_retry_now(&key, BASE + 1.0, "gui")
+            .unwrap()
+            .0
+    );
+    assert!(
+        extra
+            .store
+            .ask_usage_check(&key, BASE + 1.0, "retry")
+            .unwrap()
+    );
+
+    let mut first = scratch("first");
+    first.engine.store = Box::new(car_watcher::join::store::EngineStore(
+        extra.store.clone(),
+        None,
+    ));
+    first.tick(1.0);
+    extra.tick(1.0);
+    assert_eq!(
+        extra.sim.sends.load(Ordering::SeqCst),
+        1,
+        "{:?}",
+        extra.state(&thread)
+    );
+}
+
+fn quiet(w: &mut World, start: &str, end: &str) {
+    for (name, value) in [("quiet_hours_start", start), ("quiet_hours_end", end)] {
+        w.engine
+            .policy_values
+            .insert(Str::from(name), Value::from(value));
+    }
+}
+
+#[test]
+#[ignore = "bug hunt: FLOW-2"]
+fn busy_writer_does_not_erase_retry_feedback() {
+    let mut w = scratch("busy");
+    let thread = limit(&mut w, BASE + 3600.0);
+    let key = w.record(&thread);
+    assert!(
+        w.store
+            .request_retry_now(&key, BASE + 1.0, "gui")
+            .unwrap()
+            .0
+    );
+    assert!(w.store.ask_usage_check(&key, BASE + 1.0, "retry").unwrap());
+    let writer = rusqlite::Connection::open(&w.store.path).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    w.tick(1.0);
+    writer.execute_batch("ROLLBACK").unwrap();
+    w.tick(15.0);
+    assert!(w.store.usage_check_asked(&key).is_none());
+    assert!(
+        w.store
+            .usage_checks_shown(BASE)
+            .unwrap()
+            .contains_key(key.as_str()),
+        "Retry now was consumed but Pending has no result or refusal"
+    );
+}
+
+#[test]
+#[ignore = "bug hunt: FLOW-3"]
+fn quiet_night_does_not_spend_the_after_reset_day() {
+    let mut w = scratch("night");
+    // BASE is 17:06:40 on the fixture's UTC clock. Reset at 18:00.
+    let reset = BASE + 3200.0;
+    let thread = limit(&mut w, reset);
+    quiet(&mut w, "18:00", "08:00");
+    w.sim.usage_out.store(2, Ordering::SeqCst);
+    w.tick(reset + 60.0 - w.clock.now());
+    assert_eq!(
+        w.engine.quiet_until(w.clock.now()).unwrap(),
+        Some(reset + 14.0 * 3600.0)
+    );
+    w.tick(reset + 14.0 * 3600.0 - w.clock.now());
+    assert_eq!(w.state(&thread).0, "waiting_for_usage");
+    // The second morning follows two quiet nights and only ten non-quiet hours.
+    for _ in 0..40 {
+        w.tick(900.0);
+    }
+    w.tick(14.0 * 3600.0);
+    assert_eq!(
+        w.state(&thread).0,
+        "waiting_for_usage",
+        "{:?}",
+        w.state(&thread)
+    );
+}
+
+#[test]
+#[ignore = "bug hunt: FLOW-4"]
+fn clock_crossing_into_quiet_before_launch_stops_the_send() {
+    let mut w = scratch("clock");
+    limit(&mut w, BASE + 60.0);
+    quiet(&mut w, "17:10", "08:00");
+    let clock = w.clock.clone();
+    w.engine.log_sink = Box::new(move |_, event, _| {
+        if event == "queue_submission_started" {
+            clock.turn(2.0);
+        }
+    });
+    w.tick(BASE + 199.0 - w.clock.now());
+    assert!(w.engine.quiet_until(w.clock.now()).unwrap().is_some());
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 0);
+}
+
+// The local clock repeats 01:00 through 01:59. Try both choices of mktime for that hour.
+struct FallBack {
+    change: f64,
+    later: bool,
+}
+
+impl LocalClock for FallBack {
+    fn localtime(&self, t: f64) -> Py<Tm> {
+        UtcClock.localtime(if t < self.change { t + 3600.0 } else { t })
+    }
+
+    fn mktime(&self, y: i64, m: i64, d: i64, h: i64, min: i64, s: i64) -> Py<f64> {
+        let t = UtcClock.mktime(y, m, d, h, min, s)?;
+        let boundary = self.change + if self.later { 0.0 } else { 3600.0 };
+        Ok(if t < boundary { t - 3600.0 } else { t })
+    }
+}
+
+#[test]
+#[ignore = "bug hunt: FLOW-5"]
+fn both_occurrences_of_one_thirty_are_quiet() {
+    use car_policy::classify::quiet::quiet_until;
+    let mut settings = car_machine::json::Map::new();
+    settings.insert(Str::from("quiet_hours_start"), Value::from("01:15"));
+    settings.insert(Str::from("quiet_hours_end"), Value::from("01:45"));
+    let settings = Value::Object(settings);
+    let change = UtcClock.mktime(2026, 11, 1, 1, 0, 0).unwrap();
+    let mut inside = Vec::new();
+    for later in [false, true] {
+        let clock = FallBack { change, later };
+        for now in [change - 1800.0, change + 1800.0] {
+            let wall = clock.localtime(now).unwrap();
+            assert_eq!((wall.hour, wall.min), (1, 30));
+            inside.push(
+                quiet_until(&Value::Float(now), &settings, &clock)
+                    .unwrap()
+                    .is_some(),
+            );
+        }
+    }
+    assert_eq!(inside, [true; 4]);
+}
+
+#[test]
+#[ignore = "bug hunt: FLOW-6"]
+fn a_later_live_reset_starts_its_own_after_reset_day() {
+    let mut w = scratch("reset");
+    let first = BASE + 60.0;
+    let thread = limit(&mut w, first);
+    // Codex now reports another exhausted window. Stay limited into the next day.
+    // Supply the newer reading through the same 30-second cache that a second task sees.
+    let mut live = car_machine::json::Map::new();
+    let second = first + 2.0 * 86400.0;
+    live.insert(Str::from("available"), Value::Bool(false));
+    live.insert(Str::from("reset_at"), Value::Float(second));
+    w.clock.turn(199.0);
+    w.engine
+        .set_usage_cache(Some((w.clock.now(), Value::Object(live))));
+    w.tick(0.0);
+    let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
+    assert_eq!(row.get("next_retry_at"), Some(&Value::Float(second + 60.0)));
+    w.sim.usage_out.store(2, Ordering::SeqCst);
+    w.tick(second + 61.0 - w.clock.now());
+    assert_eq!(
+        w.state(&thread).0,
+        "waiting_for_usage",
+        "{:?}",
+        w.state(&thread)
+    );
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "bug hunt: FLOW-7"]
+fn existing_codex_databases_in_long_homes_are_readable() {
+    let w = scratch("paths");
+    let home = w.sim.home().root.clone();
+    let original = home.join("state_5.sqlite");
+    let open = |path: &std::path::Path| {
+        car_codex::sql::connect(path)?.query_row("SELECT count(*) FROM threads", [], |row| {
+            row.get::<_, i64>(0)
+        })
+    };
+    let threads = open(&original).unwrap();
+    let mut results = Vec::new();
+    for length in [245, 280] {
+        for ch in ['a', '한'] {
+            let padding = length - original.to_string_lossy().encode_utf16().count() - 1;
+            let copy = home
+                .join(ch.to_string().repeat(padding))
+                .join("state_5.sqlite");
+            std::fs::create_dir(copy.parent().unwrap()).unwrap();
+            std::fs::copy(&original, &copy).unwrap();
+            assert_eq!(
+                std::fs::read(&copy).unwrap(),
+                std::fs::read(&original).unwrap()
+            );
+            results.push(open(&copy).ok());
+        }
+    }
+    assert_eq!(results, [Some(threads); 4]);
+}
+
+#[test]
+#[ignore = "bug hunt: FLOW-8"]
+fn due_after_wake_before_next_tick_is_not_a_sleep_hold() {
+    let mut w = scratch("wake");
+    let thread = limit(&mut w, BASE + 3551.0);
+    w.engine
+        .policy_values
+        .insert(Str::from("ask_after_sleep_minutes"), Value::from("m30"));
+    let since = w.clock.now();
+    // Sleep starts at the previous reading. The first look comes 30 seconds after wake.
+    let sleep = 3600.0;
+    let wake = since + sleep;
+    let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
+    assert_eq!(row.get("next_retry_at"), Some(&Value::Float(wake + 10.0)));
+    w.clock.turn(sleep + 30.0);
+    let held = w.engine.after_sleep(since, sleep).unwrap();
+    w.tick(0.0);
+    assert_eq!((held, w.sim.sends.load(Ordering::SeqCst)), (0, 1));
+}
+
+#[test]
+#[ignore = "bug hunt: FLOW-9"]
+fn forward_clock_correction_does_not_require_sleep_approval() {
+    let mut w = scratch("ahead");
+    limit(&mut w, BASE + 60.0);
+    w.engine
+        .policy_values
+        .insert(Str::from("ask_after_sleep_minutes"), Value::from("m30"));
+    let since = w.clock.now();
+    let reading = |wall, awake| Value::Array(vec![Value::Float(wall), Value::Float(awake)]);
+    // The PC stays awake for one minute and its wall clock is corrected forward one hour.
+    w.clock.turn(3660.0);
+    let slept =
+        car_policy::classify::power::asleep(&reading(since, 600.0), &reading(w.clock.now(), 660.0))
+            .unwrap();
+    let held = w.engine.after_sleep(since, slept).unwrap();
+    w.tick(0.0);
+    assert_eq!((held, w.sim.sends.load(Ordering::SeqCst)), (0, 1));
+}
