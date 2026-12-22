@@ -2312,9 +2312,14 @@ function Save-SignInLeft {
     $folder = Get-Item -LiteralPath $Config -Force -ErrorAction SilentlyContinue
     if (-not $folder -or -not $folder.PSIsContainer -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
     if ($OwnedHome -and -not (Test-PathInside $folder.FullName $OwnedHome)) { return }
+    # Nothing is known where the Run key could not be read, or where the value there starts another installation - this
+    # one's own choice went with it. An `off` that nobody chose would keep a later installation from starting.
+    if (@($lines | Where-Object { $_ -clike "warning: Cannot read the current user's Run key*" -or
+                                  $_ -clike 'kept the login autostart value*' }).Count -gt 0) { return }
     $on = @($removed | Where-Object { $_ -like '*login autostart value*' }).Count -gt 0
     # A retry cannot remove the Run value a second time. Successful setup
-    # clears this note, so an existing choice belongs to this removal.
+    # clears this note, so an existing choice belongs to this removal - the
+    # core's own `on` too, written before it takes the value away.
     if (Test-Path -LiteralPath (Join-Path $folder.FullName $SignInLeftName)) { return }
     $word = if ($on) { 'on' } else { 'off' }
     try { [IO.File]::WriteAllText((Join-Path $folder.FullName $SignInLeftName), ($word + "`r`n")) } catch { }

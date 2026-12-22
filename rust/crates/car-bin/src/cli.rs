@@ -1733,6 +1733,9 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
         Ok(None) => {}
         Ok(Some(value)) => {
             if car_platform::startup::belongs_to(&value, &paths.home) {
+                if args.get("keep_state").on() {
+                    crate::left::note_starts_at_sign_in(&paths);
+                }
                 if host
                     .startup_uninstall()
                     .map_err(|raised| CliError(raised.message))?
@@ -1826,7 +1829,8 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
     let mut targets: Vec<String> = if keep_state {
         Vec::new()
     } else {
-        let mut all = paths.owned_state_files();
+        let mut all = crate::left::also_owned(&paths);
+        all.extend(paths.owned_state_files());
         all.extend(paths.owned_account_files());
         all
     };

@@ -33,6 +33,7 @@ pub mod cli;
 pub mod edition;
 pub mod handed;
 pub mod launcher;
+pub mod left;
 #[rustfmt::skip]
 pub mod parsers_gen;
 pub mod roles;

@@ -121,6 +121,57 @@ fn a_switch_that_was_refused_is_not_said_to_be_made() {
     assert!(out.contains("Auto resume is off"), "{out}");
 }
 
+#[test]
+fn an_uninstall_leaves_the_sign_in_choice_before_it_takes_the_start_away() {
+    let _one = held();
+    let place = guards("refusals");
+    let registry = registry();
+    let host = Knobs::new();
+    let home = fresh(&place, "sign-in");
+    let words = home.to_string_lossy().into_owned();
+    let here = on(&host, &home, car_watcher::api::null);
+    let installed = asked(
+        &here,
+        &["--home", &words, "--quiet", "install", "--startup"],
+    );
+    assert_eq!(installed.0, 0, "{installed:?}");
+    let note = home.join("config").join("sign-in-left.txt");
+    // install.ps1 never hears of this uninstall: the PC restarted. What it reads the next time is there already.
+    let (code, out, _) = asked(&here, &["uninstall"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("removed: login autostart value"), "{out}");
+    assert_eq!(std::fs::read(&note).unwrap(), b"on\r\n");
+    assert_eq!(
+        car_platform::startup::current_value(&registry).unwrap(),
+        None
+    );
+    // Run again, it finds no value of its own and leaves the note as it is.
+    assert_eq!(asked(&here, &["uninstall"]).0, 0);
+    assert_eq!(std::fs::read(&note).unwrap(), b"on\r\n");
+}
+
+#[test]
+fn a_purge_takes_the_state_that_was_on_its_way_back() {
+    let _one = held();
+    let place = guards("refusals");
+    let host = Knobs::new();
+    let home = fresh(&place, "restoring");
+    let words = home.to_string_lossy().into_owned();
+    let here = on(&host, &home, car_watcher::api::null);
+    assert_eq!(asked(&here, &["--home", &words, "--quiet", "install"]).0, 0);
+    let left = home.join("config").join("state.sqlite.restoring");
+    std::fs::write(&left, b"the whole recovery history").unwrap();
+    assert_eq!(asked(&here, &["uninstall"]).0, 0);
+    assert!(left.is_file(), "the settings and the history were kept");
+    let (code, out, _) = asked(&here, &["uninstall", "--purge"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(!left.exists(), "{out}");
+    assert!(
+        !home.join("config").exists(),
+        "nothing was left in it: {out}"
+    );
+}
+
 static TOLD: Mutex<Vec<Edition>> = Mutex::new(Vec::new());
 
 struct Entered {

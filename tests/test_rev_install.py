@@ -201,5 +201,23 @@ class UninstallCutShort(Installs):
         return str(wrapper)
 
 
+@unittest.skipUnless(bughunt.older_route.ON_WINDOWS, "install.ps1 is Windows PowerShell")
+class Records(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="car-rev-records-"))
+        self.addCleanup(shutil.rmtree, self.home, True)
+        (self.home / "config").mkdir()
+
+    def test_no_off_is_written_where_nothing_is_known(self):
+        # REV-INST-10's other half: an `off` keeps a later installation from starting at sign-in.
+        note = self.home / "config" / "sign-in-left.txt"
+        for said in ("warning: Cannot read the current user's Run key",
+                     "kept the login autostart value: it starts a different installation, not this one"):
+            code, output = signin.run_ps("Save-SignInLeft -Said @('%s','removed: start menu entry') "
+                                         "-Config (Join-Path $OwnedHome 'config')\n" % said.replace("'", "''"), self.home)
+            self.assertEqual(code, 0, output)
+            self.assertFalse(note.exists(), said)
+
+
 if __name__ == "__main__":
     unittest.main()
