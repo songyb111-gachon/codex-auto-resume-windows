@@ -603,14 +603,7 @@ pub struct Timed {
 
 impl Timed {
     fn left(&self) -> std::io::Result<Duration> {
-        let left = self.deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                "the time in all is up",
-            ));
-        }
-        Ok(left.min(self.limit))
+        Ok(left_until(self.deadline)?.min(self.limit))
     }
 }
 
@@ -634,25 +627,68 @@ impl Write for Timed {
     }
 }
 
+/// What is left until `deadline`, or a timeout's error once it has come.
+fn left_until(deadline: Instant) -> std::io::Result<Duration> {
+    let left = deadline.saturating_duration_since(Instant::now());
+    if left.is_zero() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "the time in all is up",
+        ));
+    }
+    Ok(left)
+}
+
+/// A host's addresses, asked on a thread of its own: Windows' resolver takes no time limit, and one that does not answer
+/// is left behind at `deadline` - the courier's process ends soon after.
+fn resolved(
+    deadline: Instant,
+    ask: impl FnOnce() -> std::io::Result<Vec<std::net::SocketAddr>> + Send + 'static,
+) -> std::io::Result<Vec<std::net::SocketAddr>> {
+    let (told, answer) = std::sync::mpsc::channel();
+    std::thread::Builder::new().spawn(move || {
+        // D15: a panic ends this thread alone; nothing told is read as no answer
+        let _ = car_machine::caught::catch(|| told.send(ask()));
+    })?;
+    answer
+        .recv_timeout(left_until(deadline)?)
+        .unwrap_or_else(|_| Err(std::io::ErrorKind::TimedOut.into()))
+}
+
+/// The first of `addresses` that answers, each given at most `limit` and all together no more than is left until
+/// `deadline`: a name with many dead addresses does not hold the outbox for each in turn.
+fn first_connected<T>(
+    addresses: &[std::net::SocketAddr],
+    limit: Duration,
+    deadline: Instant,
+    connect: &dyn Fn(&std::net::SocketAddr, Duration) -> std::io::Result<T>,
+) -> std::io::Result<T> {
+    let mut last = std::io::Error::other("no address");
+    for address in addresses {
+        match connect(address, left_until(deadline)?.min(limit)) {
+            Ok(stream) => return Ok(stream),
+            Err(error) => last = error,
+        }
+    }
+    Err(last)
+}
+
 impl Wire for TcpWire {
     fn connect(&self, host: &str, port: u16, timeout: i64) -> std::io::Result<Box<dyn Stream>> {
         let limit = Duration::from_secs(timeout.max(1) as u64);
         let stream = match self.loopback {
             Some(port) => TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), limit)?,
             None => {
-                use std::net::ToSocketAddrs;
-                let mut last = std::io::Error::other("no address");
-                let mut made = None;
-                for address in (host, port).to_socket_addrs()? {
-                    match TcpStream::connect_timeout(&address, limit) {
-                        Ok(stream) => {
-                            made = Some(stream);
-                            break;
-                        }
-                        Err(error) => last = error,
-                    }
-                }
-                made.ok_or(last)?
+                let asked = (host.to_owned(), port);
+                let addresses = resolved(self.deadline, move || {
+                    std::net::ToSocketAddrs::to_socket_addrs(&asked).map(Iterator::collect)
+                })?;
+                first_connected(
+                    &addresses,
+                    limit,
+                    self.deadline,
+                    &TcpStream::connect_timeout,
+                )?
             }
         };
         Ok(Box::new(Timed {
@@ -887,6 +923,59 @@ mod tests {
         let (said, asked) = named_on("quit");
         assert_eq!(said.ok(), Some("2xx"));
         assert!(asked >= 1, "{asked}");
+    }
+
+    /// Five addresses that never answer, each waiting as long as it is let: all of them end at the time in all, and an
+    /// address after them that would answer is not asked once it is up. One before it is up is still found.
+    #[test]
+    fn addresses_that_do_not_answer_end_at_the_time_in_all() {
+        let addresses: Vec<std::net::SocketAddr> =
+            (1..=5).map(|n| ([192, 0, 2, n], 465).into()).collect();
+        let asked = std::sync::Mutex::new(Vec::new());
+        let dead = |address: &std::net::SocketAddr, limit: Duration| -> std::io::Result<()> {
+            asked.lock().unwrap().push((address.ip(), limit));
+            std::thread::sleep(limit);
+            Err(std::io::ErrorKind::TimedOut.into())
+        };
+        let whole = Instant::now() + Duration::from_millis(250);
+        let limit = Duration::from_millis(100);
+        assert!(first_connected(&addresses, limit, whole, &dead).is_err());
+        let given: Vec<Duration> = asked
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, limit)| *limit)
+            .collect();
+        assert!((1..=3).contains(&given.len()), "{given:?}");
+        assert!(given.iter().sum::<Duration>() <= Duration::from_millis(250));
+        let third = |address: &std::net::SocketAddr, limit: Duration| {
+            if address.ip().to_string().ends_with(".3") {
+                return Ok(3);
+            }
+            dead(address, limit).map(|()| 0)
+        };
+        let whole = Instant::now() + Duration::from_secs(5);
+        assert_eq!(
+            first_connected(&addresses, Duration::from_millis(5), whole, &third).ok(),
+            Some(3)
+        );
+        assert!(first_connected(&[], limit, whole, &dead).is_err());
+    }
+
+    /// A resolver that does not answer is left at the time in all; one that does is heard, its refusal too.
+    #[test]
+    fn a_resolver_that_does_not_answer_is_left_at_the_time_in_all() {
+        let (let_go, held) = std::sync::mpsc::channel::<()>();
+        let slow = resolved(Instant::now() + Duration::from_millis(100), move || {
+            let _ = held.recv();
+            Ok(Vec::new())
+        });
+        assert_eq!(slow.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
+        drop(let_go);
+        let later = Instant::now() + Duration::from_secs(30);
+        let one: std::net::SocketAddr = ([192, 0, 2, 1], 465).into();
+        assert_eq!(resolved(later, move || Ok(vec![one])).unwrap(), [one]);
+        assert!(resolved(later, || Err(std::io::Error::other("no such host"))).is_err());
     }
 
     /// A feature line with a letter beyond ASCII inside its first five bytes is passed over as `smtplib` passes over it
