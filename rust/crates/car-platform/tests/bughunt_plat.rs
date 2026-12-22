@@ -47,7 +47,6 @@ fn a_long_name_still_identifies_the_same_file() {
 }
 
 #[test]
-#[ignore = "bug hunt: PLAT-4"]
 fn reinstall_restores_the_protocol_marker_when_the_command_survives() {
     use car_platform::registry::{FakeRegistry, KEY_READ, Open, Root, TYPE_SZ, Value};
     use car_platform::startup::{PROTOCOL_COMMAND_KEY, PROTOCOL_KEY, install_protocol};
@@ -68,7 +67,38 @@ fn reinstall_restores_the_protocol_marker_when_the_command_survives() {
 }
 
 #[test]
-#[ignore = "bug hunt: PLAT-1"]
+fn a_protocol_registration_missing_either_value_is_made_whole_once() {
+    use car_platform::registry::{FakeRegistry, KEY_READ, Open, Root, TYPE_DWORD, Value};
+    use car_platform::startup::{PROTOCOL_KEY, install_protocol};
+
+    let command = r#"example.exe "%1""#;
+    let read = |registry: &FakeRegistry| {
+        let key = Open::read(registry, Root::CurrentUser, PROTOCOL_KEY, KEY_READ).unwrap();
+        [key.query(""), key.query("URL Protocol")]
+    };
+    let whole = FakeRegistry::new();
+    assert_eq!(install_protocol(&whole, command), Ok(true));
+    assert_eq!(install_protocol(&whole, command), Ok(false));
+    for name in ["", "URL Protocol"] {
+        for wrong in [None, Some((Value::Int(1), TYPE_DWORD))] {
+            let registry = FakeRegistry::new();
+            install_protocol(&registry, command).unwrap();
+            {
+                let key =
+                    Open::create(&registry, Root::CurrentUser, PROTOCOL_KEY, 0x0002).unwrap();
+                key.delete_value(name).unwrap();
+            }
+            if let Some((value, kind)) = wrong {
+                registry.seed(Root::CurrentUser, PROTOCOL_KEY, &[(name, value, kind)]);
+            }
+            assert_eq!(install_protocol(&registry, command), Ok(true), "{name}");
+            assert_eq!(read(&registry), read(&whole), "{name}");
+            assert_eq!(install_protocol(&registry, command), Ok(false), "{name}");
+        }
+    }
+}
+
+#[test]
 fn each_address_lookup_releases_its_winsock_reference() {
     use windows::Win32::Networking::WinSock::{SOCKET_ERROR, WSACleanup};
 
@@ -87,11 +117,32 @@ fn each_address_lookup_releases_its_winsock_reference() {
 }
 
 #[test]
-#[ignore = "bug hunt: PLAT-2"]
 fn an_extended_unc_parent_stops_at_the_share() {
     // Lexical only. Never ask Windows for a network file.
     assert_eq!(
         paths::normpath(r"\\?\UNC\server\share\..\other"),
         r"\\?\UNC\server\share\other"
+    );
+}
+
+#[test]
+fn no_parent_climbs_above_an_extended_root() {
+    // Each as CPython's ntpath.normpath answers it.
+    for (text, wanted) in [
+        (r"\\?\unc\server\share\a\..\..\..\b", r"\\?\unc\server\share\b"),
+        (r"//?/UNC/server/share/../b", r"\\?\UNC\server\share\b"),
+        (r"\\?\UNC\server\share\..", r"\\?\UNC\server\share\"),
+        (r"\\?\UNC\server\share", r"\\?\UNC\server\share"),
+        (r"\\?\C:\a\..\..\b", r"\\?\C:\b"),
+        (r"\\?\Volume{1}\..\b", r"\\?\Volume{1}\b"),
+        (r"\\server\share\..\b", r"\\server\share\b"),
+        (r"C:\..\b", r"C:\b"),
+        (r"..\b", r"..\b"),
+    ] {
+        assert_eq!(paths::normpath(text), wanted, "{text}");
+    }
+    assert_eq!(
+        paths::pathlib_text(r"\\?\UNC\server\share\.\a\\b\"),
+        r"\\?\UNC\server\share\a\b"
     );
 }

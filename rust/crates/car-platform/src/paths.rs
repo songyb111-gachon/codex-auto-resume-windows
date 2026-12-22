@@ -79,18 +79,25 @@ pub fn sha256_hex(data: &[u8]) -> String {
     hex
 }
 
-/// (drive or share with its root separator, the rest) of a Windows path: `C:\`, `C:`, `\\server\share\`, `\`.
+/// (drive or share with its root separator, the rest) of a Windows path: `C:\`, `C:`, `\\server\share\`, `\`,
+/// and after the extended prefix `\\?\C:\`, `\\?\UNC\server\share\`, `\\?\Volume{...}\` (`ntpath.splitroot`).
 fn split_root(text: &str) -> (String, &str) {
-    if let Some(rest) = text.strip_prefix("\\\\?\\") {
-        let (inner, tail) = split_root(rest);
-        return (format!("\\\\?\\{inner}"), tail);
-    }
+    const EXTENDED_SHARE: &str = "\\\\?\\UNC\\";
     let bytes = text.as_bytes();
-    if let Some(body) = text.strip_prefix("\\\\") {
-        // a share: two separators, the server, one more, the share name
+    if text.starts_with("\\\\") {
+        // Two separators (`\\?\UNC\` for an extended share), the server, one more, the share name; `\\?\` and `\\.\`
+        // stand where a server does, and what follows is the drive, the volume or the device.
+        let start = match text.get(..EXTENDED_SHARE.len()) {
+            Some(head) if head.eq_ignore_ascii_case(EXTENDED_SHARE) => EXTENDED_SHARE.len(),
+            _ => 2,
+        };
+        let body = &text[start..];
         let mut separators = body.match_indices('\\').map(|(index, _)| index);
         return match (separators.next(), separators.next()) {
-            (Some(_), Some(second)) => (text[..2 + second + 1].to_string(), &body[second + 1..]),
+            (Some(_), Some(second)) => {
+                let (root, rest) = body.split_at(second + 1);
+                (format!("{}{root}", &text[..start]), rest)
+            }
             _ => (text.to_string(), ""),
         };
     }
