@@ -1,4 +1,5 @@
-//! INST-6: a purge includes recovery history in pre-conversion backups.
+//! INST-6: a purge includes recovery history in pre-conversion backups. What the other edition adds is held by a
+//! test of its own workspace.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -64,11 +65,6 @@ fn written_names() -> Vec<String> {
             include_str!("../../../../gui/WindowReopen.cs"),
             "return \"",
             "123.txt",
-        ),
-        (
-            include_str!("../../../../advanced/rust/crates/car-adv/src/compatdata.rs"),
-            ": &str = \"compat-advanced.",
-            "",
         ),
     ] {
         let mut count = 0;
