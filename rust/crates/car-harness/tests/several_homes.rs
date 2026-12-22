@@ -178,7 +178,7 @@ fn one_notice_holds_what_fell_due_in_every_home() {
         default: &mut default,
         homes: &mut homes,
     }
-    .after_sleep(since, 3600.0)
+    .after_sleep(since, 3600.0, since + 3600.0)
     .unwrap();
     assert_eq!(
         *told.borrow(),
@@ -207,8 +207,8 @@ fn one_notice_holds_what_fell_due_in_every_home() {
 
 struct Told<'a>(&'a mut car_engine::Engine);
 impl Sleeper for Told<'_> {
-    fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()> {
-        self.0.after_sleep(since, slept).unwrap();
+    fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()> {
+        self.0.after_sleep(since, slept, woke).unwrap();
         Ok(())
     }
 }

@@ -1298,11 +1298,15 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             engine.apply_policy(&values, held);
             result(Ok(Value::Null))
         }
-        "after_sleep" => result(
-            engine
-                .after_sleep(number(args.first()), number(args.get(1)))
-                .map(Value::from),
-        ),
+        "after_sleep" => {
+            // The tag's call says no wake: up to now, as its engine looks.
+            let now = engine.now();
+            result(
+                engine
+                    .after_sleep(number(args.first()), number(args.get(1)), now)
+                    .map(Value::from),
+            )
+        }
         "activity" => {
             let threads: Vec<String> = match args.first() {
                 Some(Value::Array(items)) => items

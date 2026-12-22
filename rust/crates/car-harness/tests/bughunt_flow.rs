@@ -335,7 +335,6 @@ fn existing_codex_databases_in_long_homes_are_readable() {
 }
 
 #[test]
-#[ignore = "bug hunt: FLOW-8"]
 fn due_after_wake_before_next_tick_is_not_a_sleep_hold() {
     let mut w = scratch("wake");
     let thread = limit(&mut w, BASE + 3551.0);
@@ -349,7 +348,7 @@ fn due_after_wake_before_next_tick_is_not_a_sleep_hold() {
     let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
     assert_eq!(row.get("next_retry_at"), Some(&Value::Float(wake + 10.0)));
     w.clock.turn(sleep + 30.0);
-    let held = w.engine.after_sleep(since, sleep).unwrap();
+    let held = w.engine.after_sleep(since, sleep, wake).unwrap();
     w.tick(0.0);
     assert_eq!((held, w.sim.sends.load(Ordering::SeqCst)), (0, 1));
 }
@@ -401,8 +400,8 @@ impl PowerPort for Pc {
 
 struct Told<'a>(&'a mut car_engine::Engine);
 impl Sleeper for Told<'_> {
-    fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()> {
-        self.0.after_sleep(since, slept).unwrap();
+    fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()> {
+        self.0.after_sleep(since, slept, woke).unwrap();
         Ok(())
     }
 }
@@ -465,4 +464,51 @@ fn a_clock_put_back_does_not_hide_a_sleep() {
     w.tick(0.0);
     assert_eq!(hold(&w, &thread), Value::from("after_sleep"));
     assert_eq!(w.sim.sends.load(Ordering::SeqCst), 0);
+}
+
+/// An hour asleep, Windows' word of the wake, 30 seconds awake and only then the look: what fell due asleep waits for a
+/// person, what fell due 10 seconds after the wake does not.
+#[test]
+fn the_hold_ends_where_windows_said_the_pc_woke() {
+    let mut w = scratch("woke");
+    let asleep = limit(&mut w, BASE + 1800.0);
+    let awake = limit(&mut w, BASE + 3552.0);
+    let pc = Pc::default();
+    let mut waking = listening(&mut w, &pc);
+    let since = w.clock.now();
+    pc.sleeps(3600.0);
+    let heard = pc.heard.lock().unwrap().clone().unwrap();
+    heard();
+    // A person comes 20 seconds later, and Windows says so a second time.
+    pc.awake(20.0);
+    heard();
+    pc.awake(10.0);
+    w.clock.turn(3630.0);
+    let due = |w: &World, thread: &str| {
+        w.store.get(&w.record(thread)).unwrap().unwrap()["next_retry_at"].clone()
+    };
+    assert_eq!(due(&w, &awake), Value::Float(since + 3610.0));
+    assert_eq!(look(&mut w, &mut waking), 3600.0);
+    assert_eq!(hold(&w, &asleep), Value::from("after_sleep"));
+    assert_eq!(hold(&w, &awake), Value::Null);
+}
+
+/// The look before Windows says the PC woke still sees the sleep, whatever wake was told of before it.
+#[test]
+fn a_look_before_windows_says_so_holds_up_to_now() {
+    let mut w = scratch("early");
+    let thread = limit(&mut w, BASE + 7000.0);
+    let pc = Pc::default();
+    let mut waking = listening(&mut w, &pc);
+    let heard = pc.heard.lock().unwrap().clone().unwrap();
+    // A first sleep, told of; then a second, not yet.
+    pc.sleeps(3600.0);
+    heard();
+    w.clock.turn(3600.0);
+    assert_eq!(look(&mut w, &mut waking), 3600.0);
+    assert_eq!(hold(&w, &thread), Value::Null);
+    pc.sleeps(3600.0);
+    w.clock.turn(3600.0);
+    assert_eq!(look(&mut w, &mut waking), 3600.0);
+    assert_eq!(hold(&w, &thread), Value::from("after_sleep"));
 }

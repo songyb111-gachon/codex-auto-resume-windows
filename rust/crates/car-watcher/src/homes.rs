@@ -112,9 +112,9 @@ pub struct EveryHome<'a> {
 }
 
 impl Sleeper for EveryHome<'_> {
-    fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()> {
+    fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()> {
         self.woken();
-        self.default.after_sleep(since, slept)
+        self.default.after_sleep(since, slept, woke)
     }
     fn woken(&mut self) {
         for run in &mut self.homes.runs {

@@ -163,7 +163,7 @@ fn sleep_hold_covers_an_extra_home_before_it_can_send() {
         let since = side.clock.now();
         side.clock.turn(3600.0);
         w.clock.turn(3601.0);
-        w.engine.after_sleep(since, 3600.0).unwrap();
+        w.engine.after_sleep(since, 3600.0, since + 3600.0).unwrap();
         w.engine.tick().unwrap();
         extra.tick().unwrap();
         assert_eq!(sends(), 0, "a reset during sleep must wait for consent");

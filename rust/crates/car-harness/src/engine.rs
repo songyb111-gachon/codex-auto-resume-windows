@@ -357,7 +357,9 @@ fn step(session: &mut Session, request: &Map) -> Value {
         }
         "store" => crate::store::call(&session.store, request),
         "after_sleep" => {
-            match engine.after_sleep(number(request, "since"), number(request, "slept")) {
+            // The tag's call says no wake: up to now, as its engine looks.
+            let now = engine.now();
+            match engine.after_sleep(number(request, "since"), number(request, "slept"), now) {
                 Ok(held) => Value::from(held),
                 Err(class) => raised(class),
             }

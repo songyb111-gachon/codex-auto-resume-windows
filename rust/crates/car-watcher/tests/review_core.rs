@@ -41,7 +41,7 @@ struct Engine {
 }
 
 impl Sleeper for Engine {
-    fn after_sleep(&mut self, _: f64, _: f64) -> Res<()> {
+    fn after_sleep(&mut self, _: f64, _: f64, _: f64) -> Res<()> {
         if self.busy > 0 {
             self.busy -= 1;
             return Err(car_watcher::fail::Failed::new("StoreError", "busy"));

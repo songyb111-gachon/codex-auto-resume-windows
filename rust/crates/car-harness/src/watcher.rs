@@ -118,7 +118,7 @@ struct ScriptEngine {
 }
 
 impl car_watcher::waking::Sleeper for ScriptEngine {
-    fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()> {
+    fn after_sleep(&mut self, since: f64, slept: f64, _woke: f64) -> Res<()> {
         call(
             &self.calls,
             vec![

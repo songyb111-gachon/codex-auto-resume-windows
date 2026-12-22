@@ -97,8 +97,8 @@ struct Watched {
 }
 
 impl Sleeper for Watched {
-    fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()> {
-        self.engine.after_sleep(since, slept)
+    fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()> {
+        self.engine.after_sleep(since, slept, woke)
     }
 }
 
