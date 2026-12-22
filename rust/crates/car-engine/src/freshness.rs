@@ -386,11 +386,10 @@ impl Engine {
     pub fn observe_projections(&mut self) -> Py<()> {
         let mut states: Vec<&str> = WAITING.to_vec();
         states.extend_from_slice(WATCHED);
-        let threads: std::collections::BTreeSet<String> = self
-            .records(&states)?
-            .iter()
-            .map(|row| s(row, "thread_id"))
-            .collect();
+        let rows = self.records(&states)?;
+        self.for_open_kept(&rows);
+        let threads: std::collections::BTreeSet<String> =
+            rows.iter().map(|row| s(row, "thread_id")).collect();
         for thread in threads {
             self.projection_now(&thread);
         }

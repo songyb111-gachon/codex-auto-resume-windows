@@ -7,6 +7,7 @@
 use car_machine::domain::states::may_be_queued;
 use car_machine::json::Value;
 use car_machine::pyval::{self, Py};
+use car_machine::vocab_gen::domain_states::WATCHED;
 use car_policy::classify::gates::{PASS, PLUGGED, Vector, WAIT, decode_gates, gate};
 use car_policy::plug::{Alternative, UnloadedAnswer};
 
@@ -89,6 +90,22 @@ impl Engine {
         // Kept: the one-second watch looks again only once a poll has passed on the engine's clock.
         self.for_open_seen.insert(key, now);
         Ok(None)
+    }
+
+    /// The times kept of continuations queued for opening, `rows` being every recovery waiting or watched: those of one
+    /// that is not watched any more go. A window that ended keeps its own until then, for its item may not be deleted
+    /// at the first try.
+    pub(crate) fn for_open_kept(&mut self, rows: &[Row]) {
+        if self.loaded_since.is_empty() && self.for_open_seen.is_empty() {
+            return;
+        }
+        let watched: std::collections::HashSet<String> = rows
+            .iter()
+            .filter(|row| text_of(row, "state").is_some_and(|state| WATCHED.contains(&state)))
+            .map(|row| s(row, "interruption_id"))
+            .collect();
+        self.loaded_since.retain(|key, _| watched.contains(key));
+        self.for_open_seen.retain(|key, _| watched.contains(key));
     }
 
     /// `_for_open_rests(row)`: whether the one-second watch leaves a continuation queued for opening alone this pass.

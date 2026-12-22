@@ -96,7 +96,6 @@ fn losing_the_observation_history_cannot_prove_continuous_freshness() {
 }
 
 #[test]
-#[ignore = "correctness review: CORE-5"]
 fn expired_delivery_windows_do_not_accumulate() {
     scratch("opened", |w| {
         let loaded = Value::from("loaded");
@@ -219,5 +218,42 @@ fn a_long_lag_is_not_forgotten_into_a_short_one() {
         }
         let sizes: std::collections::HashMap<_, _> = w.engine.probe_sizes().into_iter().collect();
         assert_eq!((sizes["stale_since"], sizes["stale_seen"]), (512, 512));
+    });
+}
+
+/// The window of a continuation still in Codex's queue is not started again by a tick, its end included; once it is
+/// taken back and waits again, the next one has a window of its own.
+#[test]
+fn a_queued_continuation_keeps_its_delivery_window() {
+    scratch("window", |w| {
+        let target = w.conversation();
+        let start = w.clock.now();
+        w.sim
+            .outcome
+            .store(world::QUEUED, std::sync::atomic::Ordering::SeqCst);
+        w.codex(|home| home.fail_usage(&target, start, start + 600.0));
+        w.tick(1.0);
+        w.tick(700.0);
+        assert_eq!(w.state(&target).0, "queued");
+        let row = w.store.get(&w.record(&target)).unwrap().unwrap();
+        let loaded = Value::from("loaded");
+        let ended = |w: &mut World| {
+            let now = w.clock.now();
+            w.engine.open_reason(&row, &loaded, now).unwrap().is_some()
+        };
+        assert!(!ended(w));
+        let window = w.engine.options.delivery_timeout_seconds;
+        w.clock.turn(window);
+        w.engine.observe_projections().unwrap();
+        assert!(ended(w));
+        w.engine.observe_projections().unwrap();
+        assert!(ended(w));
+        w.store.set_enabled(false, w.clock.now()).unwrap();
+        for _ in 0..4 {
+            w.watch(window);
+        }
+        assert_eq!(w.state(&target).0, "waiting_poll");
+        w.engine.observe_projections().unwrap();
+        assert!(!ended(w));
     });
 }
