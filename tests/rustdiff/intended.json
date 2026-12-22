@@ -893107,5 +893107,3093 @@
       }
     },
     "summary": "A purge includes the app's database backups, compatibility data and window files."
-  }
+  },
+ {
+  "id": "l10n-reviewed-auditleft-the-strings-answer-in-every-language",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_auditleft",
+  "test": "O4WordsDiff.test_the_strings_answer_in_every_language",
+  "cases": {
+   "strings en [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings ko [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings ja [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings zh-CN [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings zh-TW [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings es [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings de [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings fr [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings pt-BR [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings ru [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings it [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings tr [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings pl [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings uk [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings vi [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings id [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings ar [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings he [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings fa [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings cs [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings hu [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings th [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-bridge-commands-a-huge-home",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_a_huge_home",
+  "cases": {
+   "1,500 records [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-bridge-commands-no-home-and-no-state",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_no_home_and_no_state",
+  "cases": {
+   "fresh, watcher True [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "fresh, watcher False [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "fresh, watcher None [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "empty, watcher True [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "empty, watcher False [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "empty, watcher None [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-bridge-commands-older-watchers-states",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_older_watchers_states",
+  "cases": {
+   "v0.6.10 under the install lock=True [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "v0.6.10 under the install lock=False [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "v0.6.13 under the install lock=True [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "v0.6.13 under the install lock=False [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-bridge-commands-settings-files",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_settings_files",
+  "cases": {
+   "nested 100000 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "garbage [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "empty [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "a list [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "null [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "a folder [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "missing [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "nested 100 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "huge [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "NaN [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "a lone surrogate [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "wrong types [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "an older config_version [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "a newer config_version [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "unknown fields [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "not UTF-8 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "a byte order mark [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-bridge-commands-states-of-other-schemas",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_states_of_other_schemas",
+  "cases": {
+   "schema 6, unmarked [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "schema 99 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "schema 0 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "schema 4 of the golden installation [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-bridge-commands-states-that-cannot-be-opened",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_states_that_cannot_be_opened",
+  "cases": {
+   "garbage [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "empty file [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "a header only [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-bridge-commands-the-one-shot-form",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "EdgesDiff.test_the_one_shot_form",
+  "cases": {
+   "one-shot ['strings'] [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-bridge-commands-every-golden-case",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "GoldenCasesDiff.test_every_golden_case",
+  "cases": {
+   "strings (watcher running) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "strings (watcher not running) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-bridge-commands-languages-and-environment",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "WorldDiff.test_languages_and_environment",
+  "cases": {
+   "world {\"languages\": [\"ko-KR\"]} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "world {\"languages\": [\"ja\", \"en\"]} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "world {\"languages\": [\"zh-Hant-TW\"]} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "world {\"languages\": [\"pt-BR\"]} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "world {\"languages\": [\"xx-YY\"]} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "world {\"languages\": []} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "world {\"environ\": {\"CODEX_AUTO_RESUME_LANG\": \"de\"}} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "world {\"environ\": {\"CODEX_AUTO_RESUME_LANG\": \" fr \"}} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "world {\"environ\": {\"LANG\": \"ru_RU.UTF-8\"}} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "world {\"environ\": {\"LANG\": \"es_ES.UTF-8\", \"LC_ALL\": \"C\"}} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "world {\"environ\": {\"LANG\": \"ar_SA.UTF-8\"}, \"languages\": [\"he\"]} [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-leaves-words-catalogs",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_leaves_words",
+  "test": "CatalogsDiff.test_catalogs",
+  "cases": {
+   "catalogs#77d8d0e49a69 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#78a0576fb0d6 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#1b5a3f182593 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#25dde3a33835 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#908d8b5227cf [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#87f8a698b5a8 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#ff6db795aa64 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#c39126e086f7 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#e7e3a4c3442d [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#1704516d4337 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#667a2d87c02d [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#e57cf0807083 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#bcc683c8f678 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#491d4ddec8a8 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#de4e818697c6 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#0e8e2430b28a [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#8688a0fbc361 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#894e4a0ae1bf [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#33e30b3c3a89 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#6b061a70a169 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#20d839c76675 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#95ce0b37a109 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#5c6245a00a97 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#820575cb7e4d [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#a909eee0ac79 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#802a0fd58485 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#8736d0ff04a9 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#d7028969f9fa [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#b036b6127dfa [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#c01e38164d31 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#8c79ebafe5ed [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#a58c70674c0d [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#af05fc84786e [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#b2716c7579a6 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#302dec598ecf [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#9ba2adbabd2e [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#d1d1f8e09107 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#f03420b72004 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#fee2253a8713 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#4567007c8791 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#8ddb998e8cbb [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#9a867a4ba893 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#a0a4cf42887a [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#d416bb6b9378 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "catalogs#f3214cf00432 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-leaves-words-every-key-in-every-language",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_leaves_words",
+  "test": "FormatDiff.test_every_key_in_every_language",
+  "cases": {
+   "a reviewed sentence [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "A sentence v0.6.29's review of the words changed (seat l10n), filled: the tag's catalog value filled on one side, this checkout's catalog value filled the same way on the other (tests/rustdiff/nu13.py settle_sentence)."
+ },
+ {
+  "id": "l10n-reviewed-mcp-pieces-and-pages",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_mcp",
+  "test": "PanelDiff.test_pieces_and_pages",
+  "cases": {
+   "page {} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"light\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"soft\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"classic\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"still\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.25} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.5} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 2.25} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 3} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": true} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": \"2\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 0.5} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.001} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": null} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"  \"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": null} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 0) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"light\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"soft\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"classic\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"still\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.25} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.5} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 2.25} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 3} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": true} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": \"2\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 0.5} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.001} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": null} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"  \"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": null} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 1) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"light\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"soft\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"classic\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"still\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.25} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.5} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 2.25} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 3} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": true} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": \"2\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 0.5} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.001} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": null} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"  \"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": null} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 2) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"light\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"soft\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"classic\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"still\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.25} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.5} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 2.25} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 3} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": true} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": \"2\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 0.5} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.001} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": null} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"  \"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": null} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 3) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"light\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"soft\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"classic\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"still\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.25} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.5} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 2.25} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 3} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": true} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": \"2\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 0.5} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.001} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": null} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"  \"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": null} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 4) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"light\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"soft\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"classic\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"still\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.25} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.5} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 2.25} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 3} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": true} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": \"2\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 0.5} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.001} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": null} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"  \"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": null} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 5) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"light\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"soft\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"classic\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"still\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.25} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.5} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 2.25} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 3} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": true} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": \"2\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 0.5} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.001} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": null} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"  \"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": null} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 6) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"light\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"soft\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"classic\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"still\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.25} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.5} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 2.25} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 3} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": true} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": \"2\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 0.5} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"text\": 1.001} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": null} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"  \"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"data\": null} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 7) [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ },
+ {
+  "id": "l10n-reviewed-mcp-resource-read",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The words of v0.6.29: every translation reviewed, every sentence held against the code (main session, 2026-12-23)"
+  },
+  "family": "diffs_mcp",
+  "test": "PanelDiff.test_resource_read",
+  "cases": {
+   "resources/read 0 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "resources/read 1 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "resources/read 2 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "resources/read 3 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "resources/read 4 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "resources/read 5 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "resources/read 6 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   },
+   "resources/read 7 [l10n]": {
+    "reference": {
+     "reviewed_words": false
+    },
+    "rust": {
+     "reviewed_words": true
+    }
+   }
+  },
+  "summary": "Values of this language's catalog that v0.6.29's review of the words changed (seat l10n) stand under their own keys; the stream is v0.6.26's to the byte once the tag's values are put back (tests/rustdiff/nu13.py put_back_reviewed)."
+ }
 ]

@@ -4,12 +4,13 @@
 
 The Rust workspace builds from an archive of `rust/` alone (the edition rebuild check), so the catalogs it speaks
 are copies of this checkout's `src/codex_auto_resume/locales/` (LF; the Python catalogs are the canonical ones, the
-words seat's text). They are the reference tag's catalogs except for `AMENDED`: the nine values the beta adds or
+words seat's text). They have the reference tag's keys, in its order, except for `AMENDED`: the nine values the beta adds or
 extends (NU13's "Worked here", NU11's "Send route", the Compatible meaning's one sentence) and the four words the
 v0.6.27 betas kept in car-words' beta.rs until seat catjson moved them into the catalogs (`MOVED`; the maintainer,
 2026-12-09: one source per language, the JSON catalogs). `--check` fails when a copy is not the checkout's file, and
-when a checkout catalog differs from the tag's anywhere else - in a key, in a value, in the order of the keys - so a
-catalog that moves past the amendment stays a finding. The words diff (diffs_leaves_words.py) compares what Rust embeds
+when a checkout catalog differs from the tag's anywhere else in a key or in the order of the keys. A value may differ:
+v0.6.29 took a review of every translation and of the English sentences against the code (seat l10n), and what holds a
+value from then on is build/l10n.py's basis (each translation made from the English as it is) and nu13.REVIEWED. The words diff (diffs_leaves_words.py) compares what Rust embeds
 with the tag's files; its only differences are these values, named in intended.json (NU13-meaning-compatible,
 catjson-moved-words). One sentence more differs from the checkout's catalogs (NOPY below): the copies drop the
 first-run hint's Python clause, the checkout's src/ keeps the tag's. Every other key and text of a copy is the
@@ -66,27 +67,18 @@ AMENDED += LOGS76_WORDS
 # Dashboard's Diagnostics row for what the watcher holds now, right after its peak (diag.memory_peak). The Dashboard alone says it.
 MEMNOW_WORDS = ("diag.memory_now",)
 AMENDED += MEMNOW_WORDS
-# The maintainer's word of 2026-12-08 (makerword): Korean alone names the maintainer ‘관리자’ in the compatibility card's
-# Checked sentence where the tag said ‘제작자’ (nu13.MAKER, intended.json makerword-*). A value changed in place, in one catalog.
-CHANGED_IN = {"ko": ("compat.meaning.CHECKED",)}
-# Seat resetname (v0.6.28; the maintainer 2026-12-20, "공식 명칭대로 해줘"): the weekly-limit line names Codex's saved reset by
-# OpenAI's own name - a banked reset, used in the desktop app's Settings or with /usage - where the tag said "reset credit".
-# A value changed in place, in every catalog.
-CHANGED_EVERYWHERE = ("usage.weekly_credit",)
 
 
 def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:
-    """What differs between the checkout's catalog and the tag's beside AMENDED: nothing, when the catalog is the tag's
-    with those values added or changed in place."""
+    """What differs between the keys of the checkout's catalog and the tag's beside AMENDED: nothing, when the catalog has
+    the tag's keys in the tag's order with those added. A value changed in place is no finding."""
     ours, theirs = json.loads(wanted.decode("utf-8")), json.loads(tagged.decode("utf-8"))
     found = ["%s lacks the amended key %s" % (name, key) for key in AMENDED if key not in ours]
-    beside = AMENDED + CHANGED_IN.get(name.removesuffix(".json"), ()) + CHANGED_EVERYWHERE
-    kept = {key: value for key, value in ours.items() if key not in beside}
-    old = {key: value for key, value in theirs.items() if key not in beside}
-    if kept != old or list(kept) != list(old):
-        found.append("%s differs from the tag's beside the amended keys (%d values, %d only here, %d only there)" % (
-            name, sum(1 for key in kept if key in old and kept[key] != old[key]),
-            sum(1 for key in kept if key not in old), sum(1 for key in old if key not in kept)))
+    kept = [key for key in ours if key not in AMENDED]
+    old = [key for key in theirs if key not in AMENDED]
+    if kept != old:
+        found.append("%s differs from the tag's keys beside the amended ones (%d only here, %d only there, or the order)" % (
+            name, len(set(kept) - set(old)), len(set(old) - set(kept))))
     return found
 
 
