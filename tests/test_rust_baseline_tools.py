@@ -514,7 +514,7 @@ finally:
 
 
 class TickFixtureGuards(Scratch):
-    THREAD = "00000001-0000-7000-8000-000000000001"
+    THREAD = "0a1b2c3d-0000-7000-8000-000000000001"
 
     def fixture(self):
         folder = self.base / "fixture"
@@ -557,7 +557,7 @@ class TickFixtureGuards(Scratch):
 
     def test_wrong_thread_set_is_refused(self):
         fixture, path = self.fixture()
-        other = "00000002-0000-7000-8000-000000000002"
+        other = "0a1b2c3d-0000-7000-8000-000000000002"
         self.sql(fixture, "UPDATE threads SET id=?", (other,))
         path.write_text(json.dumps({"type": "session_meta", "payload": {"id": other}}), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "thread set"):

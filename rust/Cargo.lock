@@ -133,6 +133,7 @@ dependencies = [
  "schannel",
  "serde_json",
  "windows",
+ "windows-numerics",
 ]
 
 [[package]]
@@ -170,6 +171,15 @@ dependencies = [
  "car-policy",
  "car-words",
  "indexmap",
+]
+
+[[package]]
+name = "car-ui"
+version = "0.0.0"
+dependencies = [
+ "car-brand",
+ "car-platform",
+ "car-words",
 ]
 
 [[package]]

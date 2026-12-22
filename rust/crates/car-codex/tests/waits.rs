@@ -6,7 +6,11 @@ use car_platform::{
     win,
 };
 use std::io::{BufRead, BufReader, Read, Write};
+use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+/// One measured wait at a time: `cpu` counts this whole process, and the other test starts children beside it.
+static ALONE: Mutex<()> = Mutex::new(());
 
 #[test]
 fn stand_in() {
@@ -32,6 +36,7 @@ fn cpu() -> Duration {
 /// Whether the child ended well, how long the wait took, what it cost this process, and how long after the child was
 /// gone it answered: Windows records when a process ended, so neither the child's own timer nor its last work counts.
 fn timed(exit: u64, limit: Duration) -> (bool, Duration, Duration, Duration) {
+    let _alone = ALONE.lock().unwrap_or_else(|broken| broken.into_inner());
     let mut vars: Vec<_> = std::env::vars_os().collect();
     vars.push(("CAR_WAIT_TEST_MS".into(), exit.to_string().into()));
     let spawn = Spawn::new(vec![

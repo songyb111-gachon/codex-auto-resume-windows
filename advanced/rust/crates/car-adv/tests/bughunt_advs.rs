@@ -1,0 +1,818 @@
+//! Reproductions for BUGHUNT-ADVSURF.md. No real services or credentials.
+
+use car_adv::arming::States;
+use car_adv::control::courier as card;
+use car_adv::control::remote::{Failed, Layer};
+use car_adv::courier::main::{PUSH, Runtime};
+use car_adv::courier::telegram::{LISTED, Poller, Words};
+use car_adv::courier::{address, channels};
+use car_adv::courier::{http, keep, outbox};
+use car_adv::credentials::Secrets;
+use car_adv::jsonx::object;
+use car_adv::registry::{self, Registry};
+use car_adv::state::AdvancedState;
+use car_adv::statement::Catalogs;
+use car_adv::vocabulary::{ArmingState, OffReason};
+use car_config::Paths;
+use car_machine::json::Value;
+use car_machine::localclock::{LocalClock, Tm};
+use car_platform::credman::{Backend, CredError};
+use car_platform::localclock::Crt;
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+const NOW: u64 = 1_800_000_000;
+
+#[derive(Debug)]
+struct Scratch;
+impl car_config::Links for Scratch {
+    fn is_symlink(&self, path: &Path) -> bool {
+        car_platform::links::is_symlink(path)
+    }
+}
+impl car_adv::state::seam::Tokens for Scratch {
+    fn hex(&self, count: usize) -> String {
+        "ab".repeat(count)
+    }
+}
+
+struct Home(AdvancedState, std::path::PathBuf);
+impl Home {
+    fn new(case: &str) -> Self {
+        let folder =
+            std::env::temp_dir().join(format!("car-v0629-hunt-advs-{case}-{}", std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+        let root = folder.to_str().unwrap();
+        let paths = Paths::new(
+            Some(root),
+            root,
+            &|_| None,
+            car_config::Os::here(false, Arc::new(Scratch)),
+        )
+        .unwrap();
+        Self(
+            AdvancedState::new(
+                paths,
+                Arc::new(registry::shipped(false).unwrap()),
+                Box::new(|| NOW as f64),
+                Arc::new(Scratch),
+            ),
+            folder,
+        )
+    }
+}
+impl Drop for Home {
+    fn drop(&mut self) {
+        self.0.close();
+        std::fs::remove_dir_all(&self.1).unwrap();
+    }
+}
+impl Runtime for Home {
+    fn state(&self) -> &AdvancedState {
+        &self.0
+    }
+    fn registry(&self) -> &Registry {
+        &self.0.registry
+    }
+    fn paths(&self) -> &Paths {
+        &self.0.paths
+    }
+    fn clock(&self) -> f64 {
+        NOW as f64
+    }
+    fn states(&self) -> Result<States, ()> {
+        let mut push = ArmingState::Armed;
+        if let Some(Value::Object(row)) = self.0.arming().map_err(|_| ())?.get(PUSH)
+            && row.get("state") == Some(&"off".into())
+        {
+            push = ArmingState::Off;
+        }
+        Ok(States(vec![
+            (PUSH.into(), push),
+            ("telegram_remote".into(), ArmingState::Armed),
+        ]))
+    }
+    fn unreadable(&self) -> bool {
+        false
+    }
+    fn trip(&self, _: &str, _: OffReason) -> Result<bool, ()> {
+        unreachable!()
+    }
+}
+
+#[derive(Default)]
+struct Vault {
+    values: Mutex<HashMap<String, String>>,
+    fail_token: AtomicBool,
+}
+impl Backend for Vault {
+    fn read(&self, target: &str) -> Result<Option<String>, CredError> {
+        Ok(self.values.lock().unwrap().get(target).cloned())
+    }
+    fn write(&self, target: &str, secret: &str) -> Result<(), CredError> {
+        if target.ends_with("/webhook_token") && self.fail_token.load(Ordering::Relaxed) {
+            return Err(CredError("unavailable"));
+        }
+        self.values
+            .lock()
+            .unwrap()
+            .insert(target.into(), secret.into());
+        Ok(())
+    }
+    fn delete(&self, target: &str) -> Result<bool, CredError> {
+        Ok(self.values.lock().unwrap().remove(target).is_some())
+    }
+}
+
+struct Service<F>(F);
+impl<F: Fn(&http::Request) -> http::Answer + Send + Sync> http::Opener for Service<F> {
+    fn open(&self, request: &http::Request, _: usize) -> Result<http::Answer, http::Fault> {
+        Ok((self.0)(request))
+    }
+}
+fn accepted(body: &str) -> http::Answer {
+    http::Answer {
+        status: Some(200),
+        body: Ok(body.as_bytes().to_vec()),
+        expired: false,
+    }
+}
+fn save(home: &Home, secrets: &Secrets<'_>, args: Value) -> bool {
+    let seams = card::Seams {
+        code: &|| unreachable!(),
+        start: &|_| unreachable!(),
+        run: &|_, _| unreachable!(),
+    };
+    let Value::Object(result) = card::save(home, &args, secrets, &seams) else {
+        unreachable!()
+    };
+    result.get("done") == Some(&Value::Bool(true))
+}
+fn webhook(url: &str, token: &str) -> Value {
+    object([
+        ("channel", "webhook".into()),
+        ("url", url.into()),
+        ("token", token.into()),
+    ])
+}
+fn drain(home: &Home, secrets: &Secrets<'_>, service: &dyn http::Opener) -> i64 {
+    pass(home, secrets, service).unwrap()
+}
+fn pass(
+    home: &Home,
+    secrets: &Secrets<'_>,
+    service: &dyn http::Opener,
+) -> Result<i64, channels::Raised> {
+    let catalogs = Catalogs::new(&home.1, Box::new(|| "en".into()));
+    let seams = channels::Seams {
+        opener: service,
+        smtp: &|| unreachable!(),
+        words: channels::Words {
+            catalogs: &catalogs,
+            locale: Some("en"),
+            local: &Crt,
+        },
+    };
+    channels::drain(home, secrets, &seams, Some(home.clock()))
+}
+fn enable_webhook(home: &Home) {
+    let generation = home.0.meta().unwrap().get("generation").unwrap().clone();
+    home.0
+        .set_option(
+            &PUSH.into(),
+            &"webhook".into(),
+            &1_i64.into(),
+            &generation,
+            &"dashboard".into(),
+            &Value::Null,
+        )
+        .unwrap();
+}
+fn enqueue(home: &Home, at: f64) -> i64 {
+    outbox::enqueue(
+        &home.0,
+        &["webhook".into()],
+        &"recovered".into(),
+        &Value::Null,
+        &Value::Null,
+        at,
+    )
+    .unwrap()
+}
+
+const BOT: &str = "1:abcdefghijklmnopqrst";
+const OTHER: &str = "2:abcdefghijklmnopqrst";
+fn bot(token: &str) -> Value {
+    object([("channel", "telegram".into()), ("token", token.into())])
+}
+
+fn update(id: u64, chat: u64, date: u64, text: &str) -> http::Answer {
+    accepted(&format!(
+        r#"{{"ok":true,"result":[{{"update_id":{id},"message":{{"chat":{{"id":{chat}}},"date":{date},"text":"{text}"}}}}]}}"#
+    ))
+}
+
+fn pair_with(
+    home: &Home,
+    secrets: &Secrets<'_>,
+    service: &dyn http::Opener,
+    now: &AtomicU64,
+) -> i32 {
+    keep::begin_pairing(&home.0, &"123456".into(), home.clock()).unwrap();
+    let reads = AtomicU64::new(0);
+    channels::pair(
+        home,
+        secrets,
+        service,
+        &|| {
+            if reads.fetch_add(1, Ordering::Relaxed) > 40 {
+                return NOW as f64 + keep::PAIR_SECONDS;
+            }
+            now.load(Ordering::Relaxed) as f64
+        },
+        &|_| unreachable!(),
+    )
+    .unwrap()
+}
+
+#[derive(Default)]
+struct Tasks {
+    bad_time: bool,
+    paused: AtomicBool,
+    cancelled: Mutex<Vec<Value>>,
+}
+impl Layer for Tasks {
+    fn pending_rows(&self) -> Result<Vec<Value>, Failed> {
+        Ok((1..=LISTED + 1)
+            .map(|i| {
+                object([
+                    ("interruption_id", format!("fixture-{i}").into()),
+                    ("state", "waiting_retry".into()),
+                    (
+                        "next_retry_at",
+                        Value::Float(if self.bad_time {
+                            1e20
+                        } else {
+                            NOW as f64 + 60.0
+                        }),
+                    ),
+                ])
+            })
+            .collect())
+    }
+    fn status_document(&self, _: f64) -> Result<Value, Failed> {
+        unreachable!()
+    }
+    fn set_enabled(&self, enabled: bool) -> Result<Value, Failed> {
+        self.paused.store(!enabled, Ordering::Relaxed);
+        Ok(object([("enabled", Value::Bool(enabled))]))
+    }
+    fn cancel_interruption(&self, id: &Value, _: &str) -> Result<Value, Failed> {
+        self.cancelled.lock().unwrap().push(id.clone());
+        Ok(object([("changed", Value::Bool(true))]))
+    }
+    fn release_hold(&self, _: &Value, _: &Value, _: &str) -> Result<Value, Failed> {
+        unreachable!()
+    }
+    fn watcher_running(&self) -> Option<bool> {
+        Some(true)
+    }
+}
+
+fn resident(
+    home: Arc<Home>,
+    vault: Arc<Vault>,
+    tasks: Arc<Tasks>,
+    service: impl http::Opener + 'static,
+) -> Poller {
+    let secrets = Secrets::new(home.registry(), vault.clone());
+    assert!(save(&home, &secrets, bot(BOT)));
+    secrets
+        .write(PUSH, &"telegram_chat".into(), &"42".into())
+        .unwrap();
+    let words = Words {
+        catalogs: Arc::new(Catalogs::new(&home.1, Box::new(|| "en".into()))),
+        locale: Some("en".into()),
+        current: Arc::new(|| "en".into()),
+        local: Arc::new(Crt),
+    };
+    Poller {
+        runtime: home,
+        backend: vault,
+        opener: Arc::new(service),
+        layer: tasks,
+        clock: Arc::new(|| NOW as f64),
+        words,
+        listed: None,
+        offered: None,
+        ignored_at: None,
+        name: None,
+        alone: false,
+    }
+}
+
+/// March 2026, UTC-5 until 07:00 UTC on the 8th, then UTC-4.
+struct Spring;
+impl LocalClock for Spring {
+    fn localtime(&self, seconds: f64) -> car_machine::pyval::Py<Tm> {
+        let utc = seconds as i64;
+        let offset = if utc < 1_772_953_200 { 5 } else { 4 };
+        let march = utc - offset * 3600 - 1_772_323_200;
+        Ok(Tm {
+            year: 2026,
+            mon: 3,
+            mday: 1 + march / 86400,
+            hour: march / 3600 % 24,
+            min: march / 60 % 60,
+            sec: march % 60,
+            wday: (6 + march / 86400) % 7,
+        })
+    }
+    fn mktime(
+        &self,
+        _: i64,
+        _: i64,
+        _: i64,
+        _: i64,
+        _: i64,
+        _: i64,
+    ) -> car_machine::pyval::Py<f64> {
+        unreachable!()
+    }
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-1"]
+fn long_recipient_folds_like_email_message() {
+    let to = format!("{}@example.org", "a".repeat(64));
+    address::checked_mailbox(&Value::from(to.as_str())).unwrap();
+    let message =
+        channels::mime::flatten("Codex Auto Resume: test", "sender@example.org", &to, "Test");
+    let text = String::from_utf8(message).unwrap();
+    assert!(text.contains(&format!("\r\nTo:\r\n {to}\r\n")), "{text}");
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-2"]
+fn failed_replacement_never_sends_old_token_to_new_url() {
+    let home = Home::new("replace");
+    let vault = Arc::new(Vault::default());
+    let secrets = Secrets::new(home.registry(), vault.clone());
+    enable_webhook(&home);
+    assert!(save(
+        &home,
+        &secrets,
+        webhook("https://first.example/a", "first")
+    ));
+    vault.fail_token.store(true, Ordering::Relaxed);
+    assert!(!save(
+        &home,
+        &secrets,
+        webhook("https://second.example/b", "second")
+    ));
+    assert_eq!(enqueue(&home, home.clock()), 1);
+    let service = Service(|r: &http::Request| {
+        assert!(
+            !(r.url == "https://second.example/b"
+                && r.headers.iter().any(|(_, v)| v == "Bearer first")),
+            "mixed destinations"
+        );
+        accepted("")
+    });
+    drain(&home, &secrets, &service);
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-3"]
+fn delayed_drain_observes_the_hourly_send_limit() {
+    let home = Home::new("hour");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    enable_webhook(&home);
+    assert!(save(
+        &home,
+        &secrets,
+        webhook("https://first.example/a", "first")
+    ));
+    for _ in 0..30 {
+        assert_eq!(enqueue(&home, home.clock() - 3601.0), 1);
+    }
+    assert_eq!(enqueue(&home, home.clock() - 3601.0), 0);
+    home.0.close();
+    assert_eq!(enqueue(&home, home.clock()), 1);
+    let sent = drain(&home, &secrets, &Service(|_: &http::Request| accepted("")));
+    assert!(sent <= outbox::HOURLY, "sent {sent} in a single pass");
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-4"]
+fn code_sent_after_expiry_does_not_pair() {
+    let home = Home::new("late");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    assert!(save(&home, &secrets, bot(BOT)));
+    let clock = AtomicU64::new(NOW + keep::PAIR_SECONDS as u64 - 1);
+    let service = Service(|_: &http::Request| {
+        let late = NOW + keep::PAIR_SECONDS as u64 + 1;
+        clock.store(late, Ordering::Relaxed);
+        update(10, 42, late, "123456")
+    });
+    let exit = pair_with(&home, &secrets, &service, &clock);
+    assert_eq!(
+        keep::read(&secrets, "telegram_chat").unwrap(),
+        None,
+        "exit {exit}"
+    );
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-5"]
+fn new_bot_does_not_skip_updates_before_the_previous_bots_offset() {
+    let home = Home::new("offset");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    let now = AtomicU64::new(NOW);
+    assert!(save(&home, &secrets, bot(BOT)));
+    let first = Service(|_: &http::Request| update(980, 42, NOW, "123456"));
+    assert_eq!(pair_with(&home, &secrets, &first, &now), 0);
+    assert!(save(&home, &secrets, bot(OTHER)));
+    let second = Service(|r: &http::Request| {
+        assert!(r.url.contains(OTHER));
+        let offset = r
+            .url
+            .split_once("&offset=")
+            .unwrap()
+            .1
+            .parse::<u64>()
+            .unwrap();
+        if offset <= 70 {
+            return update(70, 43, NOW, "123456");
+        }
+        now.fetch_add(25, Ordering::Relaxed);
+        accepted(r#"{"ok":true,"result":[]}"#)
+    });
+    assert_eq!(
+        pair_with(&home, &secrets, &second, &now),
+        0,
+        "second pairing"
+    );
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-6"]
+fn replacing_a_code_invalidates_an_outstanding_pair_request() {
+    let home = Home::new("code");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    assert!(save(&home, &secrets, bot(BOT)));
+    let now = AtomicU64::new(NOW);
+    let service = Service(|_: &http::Request| {
+        let result = card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| true);
+        assert!(matches!(result, Value::Object(m) if m.get("code")==Some(&"654321".into())));
+        now.store(NOW + 1, Ordering::Relaxed);
+        update(10, 42, NOW + 1, "123456")
+    });
+    let exit = pair_with(&home, &secrets, &service, &now);
+    assert_eq!(
+        keep::read(&secrets, "telegram_chat").unwrap(),
+        None,
+        "exit {exit}"
+    );
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-7"]
+fn forget_during_poll_stops_the_former_chat_from_pausing() {
+    let home = Arc::new(Home::new("forget"));
+    let vault = Arc::new(Vault::default());
+    let tasks = Arc::new(Tasks::default());
+    let (held, backend) = (home.clone(), vault.clone());
+    let service = Service(move |r: &http::Request| {
+        if r.url.contains("/getUpdates") {
+            let secrets = Secrets::new(held.registry(), backend.clone());
+            let result = card::forget(&*held, &"telegram".into(), &secrets);
+            assert!(matches!(result, Value::Object(m) if m.get("done")==Some(&Value::Bool(true))));
+            assert!(!keep::saved(&secrets, "telegram"));
+            return update(10, 42, NOW, "/pause");
+        }
+        accepted("")
+    });
+    let mut poller = resident(home, vault, tasks.clone(), service);
+    poller.once(None).unwrap();
+    assert!(!tasks.paused.load(Ordering::Relaxed));
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-8"]
+fn cancel_only_a_task_the_chat_was_shown() {
+    let home = Arc::new(Home::new("listed"));
+    let tasks = Arc::new(Tasks::default());
+    let service = Service(|r: &http::Request| {
+        if r.url.contains("/getUpdates") {
+            return update(10, 42, NOW, "/list");
+        }
+        let body = std::str::from_utf8(r.body.as_ref().unwrap()).unwrap();
+        assert!(body.contains("task 20") && !body.contains("task 21"));
+        accepted("")
+    });
+    let mut poller = resident(home, Arc::new(Vault::default()), tasks.clone(), service);
+    poller.once(None).unwrap();
+    assert!(poller.listed.is_some());
+    let answer = poller.answer(&"/cancel task 21".into());
+    assert!(tasks.cancelled.lock().unwrap().is_empty(), "{answer}");
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-9"]
+fn changing_bots_refreshes_the_name_used_for_addressed_commands() {
+    let home = Arc::new(Home::new("name"));
+    let vault = Arc::new(Vault::default());
+    let service = Service(|r: &http::Request| {
+        assert!(r.url.ends_with("/getMe"));
+        if r.url.contains(BOT) {
+            accepted(r#"{"ok":true,"result":{"username":"FirstBot"}}"#)
+        } else {
+            accepted(r#"{"ok":true,"result":{"username":"SecondBot"}}"#)
+        }
+    });
+    let mut poller = resident(
+        home.clone(),
+        vault.clone(),
+        Arc::new(Tasks::default()),
+        service,
+    );
+    let command = Value::from("/pause@FirstBot");
+    assert!(!poller.elsewhere(BOT, &command));
+    let secrets = Secrets::new(home.registry(), vault);
+    assert!(save(&home, &secrets, bot(OTHER)));
+    assert!(poller.elsewhere(OTHER, &command));
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-10"]
+fn seven_local_days_across_spring_forward() {
+    let now = 1_773_030_600.0;
+    let tm = Spring.localtime(now).unwrap();
+    assert_eq!((tm.mday, tm.hour, tm.min), (9, 0, 30));
+    assert_eq!(
+        car_adv::control::analytics::first_day(&Spring, now, 7).unwrap(),
+        "2026-03-03"
+    );
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-11"]
+fn damaged_journal_time_rounds_like_python() {
+    let rounded = car_adv::watchlog::minute(&Value::Float(1e20));
+    assert_eq!(
+        car_machine::pytext::py_str(&rounded),
+        "100000000000000005120"
+    );
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-12"]
+fn pairing_an_unnamed_chat_does_not_keep_the_previous_title() {
+    let home = Home::new("title");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    assert!(save(&home, &secrets, bot(BOT)));
+    let now = AtomicU64::new(NOW);
+    let first = Service(|_: &http::Request| {
+        accepted(
+            r#"{"ok":true,"result":[{"update_id":10,"message":{"chat":{"id":42,"title":"Example Group"},"text":"123456"}}]}"#,
+        )
+    });
+    assert_eq!(pair_with(&home, &secrets, &first, &now), 0);
+    assert_eq!(
+        keep::chat_name(&secrets).unwrap().as_deref(),
+        Some("Example Group")
+    );
+    let second = Service(|_: &http::Request| update(11, 43, NOW, "123456"));
+    assert_eq!(pair_with(&home, &secrets, &second, &now), 0);
+    assert_eq!(
+        keep::read(&secrets, "telegram_chat").unwrap().as_deref(),
+        Some("43")
+    );
+    assert_eq!(keep::chat_name(&secrets).unwrap(), None);
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-13"]
+fn a_different_paired_chat_needs_its_own_list_before_cancel() {
+    let home = Arc::new(Home::new("snapshot"));
+    let vault = Arc::new(Vault::default());
+    let tasks = Arc::new(Tasks::default());
+    let listed = AtomicBool::new(false);
+    let service = Service(move |r: &http::Request| {
+        if !r.url.contains("/getUpdates") {
+            return accepted("");
+        }
+        if listed.swap(true, Ordering::Relaxed) {
+            update(12, 43, NOW, "/cancel task 1")
+        } else {
+            update(10, 42, NOW, "/list")
+        }
+    });
+    let mut poller = resident(home.clone(), vault.clone(), tasks.clone(), service);
+    poller.once(None).unwrap();
+    assert!(poller.listed.is_some());
+    let secrets = Secrets::new(home.registry(), vault);
+    let pair = Service(|_: &http::Request| update(11, 43, NOW, "123456"));
+    assert_eq!(pair_with(&home, &secrets, &pair, &AtomicU64::new(NOW)), 0);
+    poller.once(None).unwrap();
+    assert!(tasks.cancelled.lock().unwrap().is_empty());
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-14"]
+fn a_success_status_followed_by_a_cut_body_does_not_duplicate_a_post() {
+    let home = Home::new("cut");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    enable_webhook(&home);
+    assert!(save(
+        &home,
+        &secrets,
+        webhook("https://first.example/a", "first")
+    ));
+    assert_eq!(enqueue(&home, home.clock() - 60.0), 1);
+    let posts = AtomicU64::new(0);
+    let service = Service(|r: &http::Request| {
+        assert_eq!(r.method, "POST");
+        if posts.fetch_add(1, Ordering::Relaxed) == 0 {
+            http::Answer {
+                status: Some(200),
+                body: Err(http::Fault::Timeout),
+                expired: false,
+            }
+        } else {
+            accepted("")
+        }
+    });
+    drain(&home, &secrets, &service);
+    home.0.close();
+    drain(&home, &secrets, &service);
+    assert_eq!(posts.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-15"]
+fn failed_outbox_writes_cannot_send_a_fourth_copy() {
+    let home = Home::new("unwritten");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    enable_webhook(&home);
+    assert!(save(
+        &home,
+        &secrets,
+        webhook("https://first.example/a", "first")
+    ));
+    assert_eq!(enqueue(&home, home.clock() - 300.0), 1);
+    // Model a store that can still read the waiting row but cannot record the result.
+    rusqlite::Connection::open(&home.0.path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TRIGGER no_settlement BEFORE UPDATE OF tries ON outbox
+         BEGIN SELECT RAISE(ABORT, 'settlement unavailable'); END;",
+        )
+        .unwrap();
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        posts.fetch_add(1, Ordering::Relaxed);
+        accepted("")
+    });
+    for _ in 0..4 {
+        let _ = pass(&home, &secrets, &service);
+        home.0.close();
+    }
+    assert!(
+        posts.load(Ordering::Relaxed) <= outbox::TRIES as u64,
+        "accepted {} copies",
+        posts.load(Ordering::Relaxed)
+    );
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-16"]
+fn failed_pair_launch_keeps_existing_remote_commands_working() {
+    let home = Arc::new(Home::new("start"));
+    let vault = Arc::new(Vault::default());
+    let tasks = Arc::new(Tasks::default());
+    let service = Service(|r: &http::Request| {
+        if r.url.contains("/getUpdates") {
+            return update(10, 42, NOW, "/pause");
+        }
+        accepted("")
+    });
+    let mut poller = resident(home.clone(), vault.clone(), tasks.clone(), service);
+    let secrets = Secrets::new(home.registry(), vault);
+    let result = card::begin_pair(&*home, &secrets, &|| "123456".into(), &|_| false);
+    assert!(matches!(result, Value::Object(m) if m.get("done")==Some(&Value::Bool(false))));
+    let wait = poller.once(None).unwrap();
+    assert!(
+        tasks.paused.load(Ordering::Relaxed),
+        "idle for {wait} seconds"
+    );
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-17"]
+fn refused_list_does_not_authorize_a_cancel() {
+    let home = Arc::new(Home::new("unreadable-time"));
+    let tasks = Arc::new(Tasks {
+        bad_time: true,
+        ..Tasks::default()
+    });
+    let service = Service(|r: &http::Request| {
+        if r.url.contains("/getUpdates") {
+            return update(10, 42, NOW, "/list");
+        }
+        let body = std::str::from_utf8(r.body.as_ref().unwrap()).unwrap();
+        assert!(body.contains("That could not be done."), "{body}");
+        accepted("")
+    });
+    let mut poller = resident(home, Arc::new(Vault::default()), tasks.clone(), service);
+    poller.once(None).unwrap();
+    let answer = poller.answer(&"/cancel task 1".into());
+    assert!(tasks.cancelled.lock().unwrap().is_empty(), "{answer}");
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-18"]
+fn refusals_crossing_midnight_trip_the_channel_on_the_twentieth() {
+    let mut home = Home::new("midnight");
+    let midnight = NOW - NOW % 86400 + 86400;
+    let clock = Arc::new(AtomicU64::new(midnight - 1));
+    let read = clock.clone();
+    home.0.clock = Box::new(move || read.load(Ordering::Relaxed) as f64);
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    enable_webhook(&home);
+    assert!(save(
+        &home,
+        &secrets,
+        webhook("https://first.example/a", "first")
+    ));
+    for _ in 0..=outbox::TRIPWIRE {
+        assert_eq!(enqueue(&home, (midnight - 1) as f64), 1);
+    }
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        clock.store(midnight + 1, Ordering::Relaxed);
+        posts.fetch_add(1, Ordering::Relaxed);
+        http::Answer {
+            status: Some(403),
+            ..accepted("")
+        }
+    });
+    let catalogs = Catalogs::new(&home.1, Box::new(|| "en".into()));
+    let seams = channels::Seams {
+        opener: &service,
+        smtp: &|| unreachable!(),
+        words: channels::Words {
+            catalogs: &catalogs,
+            locale: Some("en"),
+            local: &Crt,
+        },
+    };
+    channels::drain(&home, &secrets, &seams, Some((midnight - 1) as f64)).unwrap();
+    let count = outbox::refusals_today(&home.0, &"webhook".into(), (midnight + 1) as f64).unwrap();
+    assert_eq!(count, posts.load(Ordering::Relaxed) as i64);
+    assert_eq!(count, outbox::TRIPWIRE);
+}
+
+#[test]
+#[ignore = "bug hunt: ADVS-19"]
+fn turning_push_off_stops_subsequent_posts_in_the_same_pass() {
+    use car_adv::state::arming::Move;
+    let home = Home::new("off");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    let change = |state: &str, reason: Value| {
+        let options = Move {
+            actor: "dashboard".into(),
+            reason,
+            ..Move::default()
+        };
+        assert!(
+            home.0
+                .move_capability(&PUSH.into(), &state.into(), &options)
+                .unwrap()
+                .0
+        );
+    };
+    change("armed", Value::Null);
+    enable_webhook(&home);
+    assert!(save(
+        &home,
+        &secrets,
+        webhook("https://first.example/a", "first")
+    ));
+    for _ in 0..2 {
+        assert_eq!(enqueue(&home, home.clock()), 1);
+    }
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        if posts.fetch_add(1, Ordering::Relaxed) == 0 {
+            change("off", "disarmed".into());
+            assert_eq!(home.states().unwrap().get(PUSH), Some(ArmingState::Off));
+        }
+        accepted("")
+    });
+    drain(&home, &secrets, &service);
+    assert_eq!(posts.load(Ordering::Relaxed), 1);
+}

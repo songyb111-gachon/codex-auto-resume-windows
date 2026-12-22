@@ -2758,7 +2758,6 @@ if ($pending) {
     $installed = $pending.Version
     Step 'The previous installation did not finish. Run its installer again to finish it before choosing another version.'
     if ($Pick) { Write-Host 'pick: refused state'; exit $ExitPickRefused }
-    if ($Versions) { Write-Host 'versions: unavailable'; exit $ExitUnavailable }
 }
 
 # ------------------------------------------------------ the versions a person may pick
@@ -2767,6 +2766,7 @@ if ($pending) {
 # the last line says what they were judged against. A list that could not be read lists nothing:
 # `versions: unavailable`, never a part of it, and never the Codex compatibility data either.
 if ($Versions) {
+    if ($pending) { Write-Host 'versions: unavailable'; exit $ExitUnavailable }
     if ($CheckOnly -or $Update -or $ArchivePath -or $Compatibility -or $Version -or $Pick -or $Edition -or $Force) {
         Fail '-Versions lists the versions there are to pick from, and goes with nothing else.'
         Write-Host 'versions: unavailable'

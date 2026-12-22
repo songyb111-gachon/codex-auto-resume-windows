@@ -17,6 +17,20 @@ proof-registry = []
 # Seat soakmem: the soak's memory probe (`memprobe`: this process's address space, beside `ownnumbers`' heaps), only for the probe core the soak builds in a
 # target folder of its own; a shipped build never has it (car-host's `abi_exports` reads the release DLL).
 soak-probe = []
+# v0.6.29 window step W0b: the drawing layer (`ui`: Direct2D, DirectWrite, WIC and the D3D11 swap chain) the Rust windows
+# stand on. Off by default: only car-ui turns it on, so hook, bridge, watcher core and setup core name none of it
+# (car-bin's tests/headless_imports.rs reads their import tables).
+ui = [
+    "dep:windows-numerics",
+    "windows/Win32_Graphics_Direct2D",
+    "windows/Win32_Graphics_Direct2D_Common",
+    "windows/Win32_Graphics_Direct3D",
+    "windows/Win32_Graphics_Direct3D11",
+    "windows/Win32_Graphics_DirectWrite",
+    "windows/Win32_Graphics_Dxgi",
+    "windows/Win32_Graphics_Dxgi_Common",
+    "windows/Win32_Graphics_Imaging",
+]
 
 [dependencies]
 car-machine = { path = "../car-machine" }
@@ -78,3 +92,7 @@ serde_json = { version = "1", default-features = false, features = ["std"] }
 # The advanced courier's SMTP TLS (`tls`, seat S7.3b; the maintainer's Q4 (a)): the system's Schannel through the `schannel`
 # crate (MIT), never TLS written by hand. Only the advanced edition calls it; the standard binaries link none of it.
 schannel = "0.1.26"
+
+# `ui` only: the point and matrix types Direct2D's calls take (the `windows` crate names them from this crate of its own and
+# does not re-export it; it was in the lock already as that crate's dependency).
+windows-numerics = { version = "0.3", optional = true }
