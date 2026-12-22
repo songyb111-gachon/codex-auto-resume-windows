@@ -223,9 +223,8 @@ pub fn encode_text(text: &str) -> (&'static str, Vec<u8>) {
 /// What stands between a header's name and an address: a space, or a folded line where the header is longer than a line
 /// and the address alone is not. An address has no space to fold at: one longer than a line stays on the first.
 fn fold(name: &str, value: &str) -> &'static str {
-    let folds = !value.contains(' ')
-        && name.len() + 2 + value.len() > MAX_LINE
-        && value.len() < MAX_LINE;
+    let folds =
+        !value.contains(' ') && name.len() + 2 + value.len() > MAX_LINE && value.len() < MAX_LINE;
     if folds { "\r\n " } else { " " }
 }
 
