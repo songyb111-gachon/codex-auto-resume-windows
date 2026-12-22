@@ -29,6 +29,15 @@ impl LocalSource {
         turn_id: Option<&str>,
     ) -> Result<(Option<String>, Vec<String>, Option<Why>)> {
         let (path, why) = self.eligibility(thread_id, strict, None, turn_id, None)?;
+        self.chain_from(thread_id, path, why)
+    }
+
+    pub(super) fn chain_from(
+        &self,
+        thread_id: &str,
+        path: Option<String>,
+        why: Option<Why>,
+    ) -> Result<(Option<String>, Vec<String>, Option<Why>)> {
         let current = path
             .as_deref()
             .and_then(|file| rollout::continued_id(thread_id, &name_of(file)));
@@ -174,9 +183,19 @@ impl LocalSource {
                 &[Param::Text(turns_id), Param::Text(turns_id)],
             )?)
         })?;
+        self.owner_from(turns_id, turn_id, &rows)
+    }
+
+    pub(super) fn owner_from(
+        &self,
+        turns_id: &str,
+        turn_id: Option<&str>,
+        rows: &[Row],
+    ) -> Result<Owned> {
+        let unknown = (None, Some(Why::new(skips_unknown(), None)), 0);
         // `{row[0] for row in ...}`: a set - equal values once.
         let mut found: Vec<Cell> = Vec::new();
-        for row in &rows {
+        for row in rows {
             if !found.contains(row.at(0)) {
                 found.push(row.at(0).clone());
             }
@@ -202,7 +221,18 @@ impl LocalSource {
         else {
             return Ok(unknown);
         };
-        let (path, chain, why) = self.chain(owner, false, turn_id)?;
+        let verdict = self.eligibility(owner, false, None, turn_id, None)?;
+        self.place_owner(owner, turns_id, turn_id, verdict)
+    }
+
+    pub(super) fn place_owner(
+        &self,
+        owner: &str,
+        turns_id: &str,
+        turn_id: Option<&str>,
+        (path, why): Verdict,
+    ) -> Result<Owned> {
+        let (path, chain, why) = self.chain_from(owner, path, why)?;
         if path.is_none() {
             return Ok((Some(owner.to_owned()), why, 0));
         }
@@ -248,7 +278,15 @@ impl LocalSource {
         if !is_uuid(thread_id) {
             return Ok(None);
         }
-        let row = self.with_db("state", |connection| {
+        self.path_in(thread_id, &mut batch::ReadBatch::once(self))
+    }
+
+    pub(super) fn path_in(
+        &self,
+        thread_id: &str,
+        batch: &mut batch::ReadBatch<'_>,
+    ) -> Result<Option<String>> {
+        let row = batch.read("state", |connection| {
             Ok(sql::first(
                 connection,
                 "SELECT rollout_path FROM threads WHERE id=?",

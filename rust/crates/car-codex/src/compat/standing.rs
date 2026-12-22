@@ -102,8 +102,17 @@ pub const BETA_CHECKS: [&str; 1] = [QUEUE_ADD_CHECK];
 /// `exact_thread_recovery` is then proven by official_location + version_runs + the schema, and capped at COMPATIBLE:
 /// the registry's VERIFIED and CHECKED were made on `codex queue`, never on this route; its INCOMPATIBLE still wins.
 pub fn second_way(checks: &Map) -> bool {
-    pyval::is(checks.get("queue_flags").unwrap_or(&Value::Null), FAIL)
-        && pyval::is(checks.get(QUEUE_ADD_CHECK).unwrap_or(&Value::Null), PASS)
+    pyval::is(
+        checks
+            .get("queue_flags")
+            .unwrap_or(&car_machine::json::NULL),
+        FAIL,
+    ) && pyval::is(
+        checks
+            .get(QUEUE_ADD_CHECK)
+            .unwrap_or(&car_machine::json::NULL),
+        PASS,
+    )
 }
 
 /// Worst first: `_ORDER`.

@@ -1,9 +1,5 @@
-//! Where each capability stands, as stored: the arming rows, the generation and the ceiling (`state/arming.py`).
-//!
-//! This is only the writing; who may move a capability, and when, is `arming.py`'s (seat S7.1b). Each move is one
-//! transaction that checks its words, bumps the generation and journals itself. The generation is one number for
-//! the whole table, raised by every move: a request to turn something on names the generation it was made
-//! against, and is refused if any move came in between; a move to off names none.
+//! Move, generation check and journal share one transaction. Only switching
+//! off needs no generation check. The edition's arming policy decides when.
 
 use car_machine::json::{Str, Value};
 use rusqlite::Connection;
@@ -328,6 +324,9 @@ impl AdvancedState {
             if state == ArmingState::Off.as_str() {
                 super::resets::end_pending(connection, one, now)?;
                 super::prompts::end_pending(connection, one, now)?;
+                if py::text(capability) == Some("other_sessions") {
+                    super::agent_host::clear(connection)?;
+                }
             }
             if state != ArmingState::Armed.as_str() {
                 super::continuations::end_pending(connection, one, now, state == ArmingState::Off.as_str())?;
@@ -504,6 +503,7 @@ impl AdvancedState {
             let on = sql::number(connection, "SELECT count(*) FROM arming WHERE state <> 'off'", &[])?;
             let current = generation(connection)?;
             sql::exec(connection, &format!("DELETE FROM options WHERE {}", kept_clause()), &[])?;
+            super::agent_host::clear(connection)?;
             if on == 0 {
                 return Ok((0, current));
             }

@@ -19,34 +19,40 @@
 //!
 //! Not ported here, and why: `store/ledger.py`'s plug ledger (P11) and `store/plugclaims.py` need the
 //! edition's `Plug` trait, which is car-policy's (S2.2); the claim here is the NULL plug's, the standard
-//! edition's. What the store reads of the domain is car-machine's, through [`machine`]; what it reads of the policy
-//! before car-policy exists is in [`seam`], marked for replacement.
+//! edition's. The store reads the domain through [`machine`] and policy through car-policy's readers.
 //!
 //! Values are Python's: a row is car-machine's [`Value`](car_machine::json::Value) map, so the store's checks
 //! keep their dynamic meaning (a REAL column holding text fails its check, `1 == 1.0`). Times passed in are
 //! `f64`, as `time.time()` gives them.
+
+#![deny(unsafe_code, unsafe_op_in_unsafe_fn)]
 
 pub mod actions;
 pub mod claims;
 pub mod columns;
 pub mod downgrade;
 pub mod errors;
+// SQLite memory counters are FFI, as is the claim ledger's scoped SQLite callback.
+#[allow(unsafe_code)]
 pub mod heldmemory;
 pub mod journal;
+#[allow(unsafe_code)]
 pub mod ledger;
 pub mod legacy;
 pub mod machine;
 #[cfg(feature = "soak-probe")]
+#[allow(unsafe_code)]
 pub mod memprobe;
 pub mod migrations;
 pub mod open;
 pub mod plugclaims;
 pub mod policy;
+pub mod read_batch;
 pub mod records;
 pub mod schedule;
 pub mod schema;
-pub mod seam;
 pub mod session;
+mod tx;
 pub mod validate;
 pub mod value;
 pub mod watcher;

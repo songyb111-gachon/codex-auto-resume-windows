@@ -582,16 +582,18 @@ impl car_engine::Store for AskStore {
     fn usage_check_taken(&self, interruption_id: &str) -> Py<Value> {
         store("usage_check_taken", vec![s(interruption_id)])
     }
-    fn usage_checked(
+    /// The reference's two calls: its store has only those.
+    fn usage_answered(
         &self,
         interruption_id: &str,
+        _asked: f64,
         now: f64,
         read: &str,
-        source: &Value,
     ) -> Py<Option<Map>> {
+        let source = self.usage_check_taken(interruption_id)?;
         opt_map(store(
             "usage_checked",
-            vec![s(interruption_id), f(now), s(read), source.clone()],
+            vec![s(interruption_id), f(now), s(read), source],
         ))
     }
     fn early_check_asked(&self, now: f64) -> Py<bool> {
@@ -1298,11 +1300,15 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             engine.apply_policy(&values, held);
             result(Ok(Value::Null))
         }
-        "after_sleep" => result(
-            engine
-                .after_sleep(number(args.first()), number(args.get(1)))
-                .map(Value::from),
-        ),
+        "after_sleep" => {
+            // The tag's call says no wake: up to now, as its engine looks.
+            let now = engine.now();
+            result(
+                engine
+                    .after_sleep(number(args.first()), number(args.get(1)), now)
+                    .map(Value::from),
+            )
+        }
         "activity" => {
             let threads: Vec<String> = match args.first() {
                 Some(Value::Array(items)) => items

@@ -27,7 +27,8 @@ kept apart only because the standard edition carries none of them:
     py build/l10n.py --advanced export ko > work.json
 
 The advanced catalogs keep their `_edition` line first (build/edition_audit.py looks for it
-at the top); the files are written in key order, which puts it there.
+at the top). A file keeps the order its keys already have - families together, and the same as
+the Rust copy's - and a new key goes in after the key it follows in English.
 
 Nothing here reaches the network. The basis files live under `build/`, which is not part
 of a release.
@@ -64,8 +65,19 @@ def read_catalog(locale: str) -> dict:
     return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=l10n._no_duplicates)
 
 
+def in_order(table: dict, before: dict) -> dict:
+    """`table` in the order `before` (the file as it is) has its keys, each new key after the one it follows in
+    English: a changed sentence changes its own line of the file and no other."""
+    english = list(read_catalog(l10n.DEFAULT))
+    order = [key for key in before if key in table]
+    for key in [key for key in english if key in table and key not in before]:
+        earlier = [each for each in english[:english.index(key)] if each in order]
+        order.insert(order.index(earlier[-1]) + 1 if earlier else 0, key)
+    return {key: table[key] for key in order + sorted(set(table) - set(order))}
+
+
 def write_catalog(locale: str, table: dict) -> None:
-    ordered = {key: table[key] for key in sorted(table)}
+    ordered = in_order(table, read_catalog(locale))
     (CATALOGS / ("%s.json" % locale)).write_text(
         json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -79,7 +91,7 @@ def read_basis(locale: str) -> dict:
 
 def write_basis(locale: str, basis: dict) -> None:
     BASIS.mkdir(parents=True, exist_ok=True)
-    ordered = {key: basis[key] for key in sorted(basis)}
+    ordered = in_order(basis, read_basis(locale))
     (BASIS / ("%s.basis.json" % locale)).write_text(
         json.dumps(ordered, indent=2) + "\n", encoding="utf-8")
 

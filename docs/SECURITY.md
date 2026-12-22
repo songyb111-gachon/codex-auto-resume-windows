@@ -364,8 +364,8 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   written as done before Windows is asked, so a refusal is never retried. MCP, the icon and a notice
   can only turn it off or stop one batch, named by an opaque id that every batch end replaces; an
   administrator's `DisablePowerAction` holds it - one turned on before does nothing while the value is
-  set. The code refuses to act whenever `unittest` is
-  loaded, so no test can make a real call.
+  set. The code refuses to act in every run of this project's tests (they set a variable the core reads, and a build made for
+  tests never acts), so no test can make a real call.
 - **Named objects planted by a less-trusted process are refused.** This is new in v0.6.0. The watcher's single-instance mutex, its stop event and the wake event the control layer signals to make it look now have
   predictable names in the session namespace, where a process running at Low integrity may create
   objects. If any of them already exists with an integrity label below Medium (the level an ordinary
@@ -391,7 +391,7 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   from v0.6.11, `release_hold` - are annotated `destructiveHint: true`, and so are `cancel_recovery`
   and `clear_recovery_history`.
   This requests approval; actual prompt behavior depends on Codex and its approval settings,
-  and has not been observed for this release. `pause_auto_recovery`,
+  and has not been observed. `pause_auto_recovery`,
   `disable_conversation_recovery`, `retry_now` and `postpone_recovery` are not: pausing and
   switching one conversation off never add automation, `retry_now` only moves an already-registered
   attempt earlier, with every check still applied, and a postponement only ever makes one record
@@ -449,7 +449,7 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   Overview, Pending, History, Statistics, Diagnostics or Settings - and opens it. It changes no
   state and cannot cause a send, so a page that knows the scheme can at worst open a window.
   The third, from v0.6.12, stops the power action for one batch, named by that batch's opaque id, which every batch
-end replaces; it can only turn the action off. Anything else is logged as unsupported and ignored. From v0.6.5 the notification card's
+  end replaces; it can only turn the action off. Anything else is logged as unsupported and ignored. From v0.6.5 the notification card's
   buttons are the toast's buttons, as data, and a press is handled inside the watcher rather than
   through the handler - parsed by the same three parsers, with the same three outcomes: one exact
   interruption cancelled through the control layer, one of the window's own pages opened, or one batch's power
@@ -512,7 +512,7 @@ end replaces; it can only turn the action off. Anything else is logged as unsupp
   fail or neither. Nothing can prove such a report was not written by hand, so it is built to
   inform and never to decide. Its counts are a file of their own that ships with each release,
   `src/codex_auto_resume/data/reported.json`, beside the compatibility data and never inside it,
-  and no request fetches it. One module reads it (`compat/reported.py`), with a reader of its own:
+  and no request fetches it. One module reads it (`compat/reported.rs` in the core), with a reader of its own:
   a size cap checked before parsing, the registry's decoder (a duplicate key, a number that is not
   finite or too deep a structure refused), exact keys, and counts that must add up. Only the view
   a person reads imports that module; the engine, the watcher's loop, the gates, the registry's
@@ -581,8 +581,8 @@ section names one by its id it also says in a few words what that standard is, a
 capability's statement does. [EDITIONS.md](EDITIONS.md) describes the two editions, and each
 capability, in plain words.
 
-**Saved Codex accounts.** One feature of this edition, off until a person turns it on and hidden until its
-measurements pass on the Codex in force, departs from *Never reads* above. To switch between the person's own Codex
+**Saved Codex accounts.** One feature of this edition, off until a person turns it on - it was hidden until its
+measurements passed, and shows a warning on a Codex they were not made on - departs from *Never reads* above. To switch between the person's own Codex
 accounts at a usage limit, it reads Codex's sign-in file `auth.json`, keeps a copy of each saved account's file - with
 the account's address and plan - in the installation's `accounts` folder, each sealed with Windows' data protection for
 the current Windows user (a copy opens only for that user, and on another PC only where that user's profile roams with
@@ -643,8 +643,9 @@ edition - and the setup window says so first; it offers a box, off unless ticked
 - **What turns one off by itself.** A new revision of its statement; a warning the person did not
   confirm that says what it stands on went wrong - its compatibility failed here or is
   incompatible, a local check failed, or a measurement its route rests on failed; one of its hooks
-  raising; a send it paid for becoming `submission_unknown`; and, for one that is on, a new Codex
-  version. Whatever turned it off, a person can turn it on again over the same bridge, with its
+  raising; and a send it paid for becoming `submission_unknown`. Up to v0.6.26 a new Codex version turned off one that was
+  on; from v0.6.27 it does nothing until the automatic check has looked at that version, and is turned off if the check finds a
+  problem or cannot be made. Whatever turned it off, a person can turn it on again over the same bridge, with its
   statement as it reads then.
 - **Pause and consent come first.** A capability answers only where core asks it, after core's own
   checks: a paused watcher asks no capability anything, a conversation switched off or a cancelled
@@ -706,9 +707,11 @@ edition - and the setup window says so first; it offers a box, off unless ticked
   its words are never read or written - so that Codex carries the goal on when the app next opens
   the conversation. The set is made only while core's own look, made again once the session is up,
   still finds the conversation not held. While that goal is active, the standard continuation is
-  held back, for at most ten minutes. Where the app holds the conversation it acts only if
+  held back, for at most ten minutes. Where the app holds the conversation it acts where
   measurement M2b passed for the Codex in force, setting the goal active and then adding the
-  continuation with `thread/queue/add`; anywhere else the standard route stands. Which goal a
+  continuation with `thread/queue/add`. From v0.6.27 it tries the same on a Codex M2b was not made on: a continuation Codex has not
+  taken within 150 seconds is taken back out of the queue, and once that is confirmed the standard one goes; if it cannot be
+  confirmed, nothing more is sent, the record is `submission_unknown` and the capability turns itself off. Where M2b failed, the standard route stands. Which goal a
   conversation has, its status and when it changed are read from Codex's goals database, opened
   read-only - while the capability is watched as well as while it is on. At most 24 a day, and 5 in
   one conversation.
@@ -720,8 +723,13 @@ before a person turns one on, and the ones that add to what this page lists are:
 near a limit* (stops a running turn through the Codex app's own pipe), *Run a conversation here while Codex is
 closed*, *Compact a full conversation, then continue* and *Use Codex's default model when one is at capacity* (resume,
 start, interrupt and, for the last two, compact or change a conversation's model, through an app server of their own),
-*Use a banked reset at the limit you pick* (reads usage on a schedule and uses one banked reset) and *Usage meter*
-and *Send your own message when a limit resets* (read usage on a schedule).
+*Use a banked reset at the limit you pick* (reads usage on a schedule and uses one banked reset), *Usage meter*
+and *Send your own message when a limit resets* (read usage on a schedule), *Usage and token analytics* (reads token counts from
+Codex's conversation files), *Chat with a conversation in the Dashboard* and *Queue messages for later* (add your own words,
+and a queued message's pictures, with `thread/queue/add`), *Steer the running turn* (writes your line into the running turn through that same
+pipe), *Open a waiting conversation in Codex* (opens that `codex:` link by itself, once this PC has been idle), *Start the 5-hour
+window early* (runs `codex exec` once for each start), *Switch the Codex account* (runs `codex logout` and `codex login`, and
+closes and starts the Codex app when you agree) and *See your other PCs* (writes one status file into a folder you choose).
 
 Each capability's session with the app server is started as core starts its own, with the same
 arguments and environment. It may call only the methods that capability declares
@@ -1236,18 +1244,17 @@ other people report can be made up. The check a report's pull request runs refus
 not have been measured - a setup that could not have written it, times the machine could not have
 recorded, a copy of a filed report - but nothing proves that a plausible report was measured, so
 the counts beside a version are only as honest as the people who sent them. They are shown as
-other people's reports and change nothing: no state, no check and nothing sent moves with them. -
-In the advanced edition, a capability a person turned on does, by design, what the standard edition
+other people's reports and change nothing: no state, no check and nothing sent moves with them.
+- In the advanced edition, a capability a person turned on does, by design, what the standard edition
 refuses. A watcher started with Codex through WMI outlives Codex. A marker-free continuation is
 proven delivered only by the client id it was queued under, which Codex keeps on the message; that
-`thread/queue/add` takes such an id and delivers the words as plain text was measured once, on one
-Codex version (M7), and no marker-free continuation has yet been followed to its turn on a real
-Codex. A goal set active is left for Codex itself to carry on, under Codex's own settings, when
+`thread/queue/add` takes such an id and delivers the words as plain text was measured by hand on a few
+Codex versions (M7), where such a message was also followed to its turn (MC1, MQO); another version may differ. A goal set active is left for Codex itself to carry on, under Codex's own settings, when
 the app next opens the conversation. M2 found that the app does not take such a goal up while it
 holds the conversation, and saw the goal live again once the app loaded the conversation - which
 its record, holding only the failing verdict, does not keep - and nobody has yet followed Codex
 carrying such a goal on by itself. Turning the capability off leaves a goal it already set active
-as it is. Each rests on a measurement of one Codex version, and a failed
+as it is, and on a Codex M2b was not made on, a goal is set active before anything shows that this works there. Each rests on measurements of particular Codex versions, and a failed
 or missing one is a warning the person confirmed rather than a refusal. The policy keys that can
 forbid them are what a cooperating installation obeys, not a lock. And a measurement run by hand
 makes its calls into the conversation it names from an installed copy as from a source checkout;

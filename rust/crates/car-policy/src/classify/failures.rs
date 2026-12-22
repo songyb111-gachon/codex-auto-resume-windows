@@ -5,7 +5,9 @@
 //! the error's shape (its code, a status, its form, whether it had a message), never the message.
 
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::Lax;
 use car_machine::pyval::{self, Py};
+pub use car_machine::vocab_gen::domain_vocabulary::FailureCategory;
 
 use super::text;
 use super::value::{Row, dict_get, get, in_set, object, truthy};
@@ -86,8 +88,9 @@ const RETRY_AFTER_KEYS: &[&str] = &[
     "retryAfter",
     "retry_after",
 ];
-/// `MAX_RETRY_AFTER`: a day.
-pub const MAX_RETRY_AFTER: i64 = 86400;
+/// `MAX_RETRY_AFTER`: a week, the longest window of usage Codex has. A longer number is no wait a server names but a
+/// damaged one (milliseconds, a date), and taken as a wait it would park the task for good.
+pub const MAX_RETRY_AFTER: i64 = 7 * 86400;
 
 /// `CODES.get(tag)`.
 pub fn code_category(tag: &str) -> Option<&'static str> {
@@ -117,6 +120,10 @@ fn tag_and_status(info: &Value) -> (Option<Str>, Option<i128>) {
         Value::Object(map) => map,
         _ => return (None, None),
     };
+    map_tag_and_status(map)
+}
+
+fn map_tag_and_status(map: &Map) -> (Option<Str>, Option<i128>) {
     let mut tag = None;
     for key in TAG_KEYS {
         if let Some(Value::Str(value)) = map.get(*key)
@@ -145,52 +152,107 @@ fn tag_and_status(info: &Value) -> (Option<Str>, Option<i128>) {
     (tag, status)
 }
 
-fn status_category(status: i128) -> &'static str {
+fn status_category(status: i128) -> FailureCategory {
     match status {
-        408 | 425 => "timeout",
-        429 => "rate_limit_transient",
-        500..=599 => "server_5xx",
-        401 | 403 => "terminal_auth",
-        400..=499 => "terminal_invalid",
-        _ => UNKNOWN,
+        408 | 425 => FailureCategory::Timeout,
+        429 => FailureCategory::RateLimitTransient,
+        500..=599 => FailureCategory::Server5xx,
+        401 | 403 => FailureCategory::TerminalAuth,
+        400..=499 => FailureCategory::TerminalInvalid,
+        _ => FailureCategory::Unknown,
     }
 }
 
-/// `classify(error_info, message)`: exactly one category name. Never raises, never returns error text.
+/// A failure from Codex, preserving odd structured values and text kinds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CodexFailure {
+    pub info: Lax<Map>,
+    pub message: Lax<Str>,
+}
+
+impl CodexFailure {
+    pub fn decode(info: &Value, message: &Value) -> Self {
+        Self {
+            info: match info {
+                Value::Object(map) => Lax::Typed(map.clone()),
+                value => Lax::Odd(value.clone()),
+            },
+            message: Lax::decode(message.clone()),
+        }
+    }
+}
+
+pub fn classify_typed(failure: &CodexFailure) -> FailureCategory {
+    let (tag, status) = match &failure.info {
+        Lax::Typed(map) => map_tag_and_status(map),
+        Lax::Odd(value) => tag_and_status(value),
+    };
+    classify_parts(
+        tag,
+        status,
+        matches!(&failure.info, Lax::Odd(Value::Null)),
+        failure.message.typed(),
+    )
+}
+
+/// Compatibility entry point; borrow the original values so a deep or large outside object is not copied.
 pub fn classify(info: &Value, message: &Value) -> &'static str {
     let (tag, status) = tag_and_status(info);
+    let message = match message {
+        Value::Str(text) => Some(text),
+        _ => None,
+    };
+    classify_parts(tag, status, matches!(info, Value::Null), message).as_str()
+}
+
+fn classify_parts(
+    tag: Option<Str>,
+    status: Option<i128>,
+    info_is_null: bool,
+    message: Option<&Str>,
+) -> FailureCategory {
     if tag.as_ref().and_then(Str::as_str) == Some("responseTooManyFailedAttempts")
         && status == Some(429)
     {
-        return "rate_limit_transient";
+        return FailureCategory::RateLimitTransient;
     }
     if let Some(tag) = tag {
-        if let Some(category) = tag.as_str().and_then(code_category) {
+        if let Some(category) = tag
+            .as_str()
+            .and_then(code_category)
+            .and_then(FailureCategory::parse)
+        {
+            // A refused sign-in is never retried (standard A14), whatever connection word carries it.
+            if TRANSIENT.contains(&category.as_str())
+                && let Some(refused @ FailureCategory::TerminalAuth) = status.map(status_category)
+            {
+                return refused;
+            }
             return category;
         }
-        return status.map_or(UNKNOWN, status_category);
+        return status.map_or(FailureCategory::Unknown, status_category);
     }
     if let Some(status) = status {
         return status_category(status);
     }
-    if !matches!(info, Value::Null) {
-        return UNKNOWN;
+    if !info_is_null {
+        return FailureCategory::Unknown;
     }
-    if let Value::Str(message) = message {
+    if let Some(message) = message {
         let length = message.len();
         if 0 < length && length <= 4096 {
             let lowered = text::lower(message);
             for (alternatives, category) in MESSAGE_PATTERNS {
                 if text::search_bounded(&lowered, alternatives) {
-                    return category;
+                    return FailureCategory::parse(category).expect("known message category");
                 }
             }
         }
     }
-    UNKNOWN
+    FailureCategory::Unknown
 }
 
-/// `wait_seconds(value)`: whole seconds from 1 to a day, or None.
+/// `wait_seconds(value)`: whole seconds from 1 to a week, or None.
 pub fn wait_seconds(value: &Value) -> Option<i64> {
     match value {
         Value::Int(number) => number
@@ -386,7 +448,9 @@ pub fn admits(facts: &Value, answer: &Value) -> Py<bool> {
         return Ok(matches!(status, Value::Null) || pyval::eq(status, &Value::from(401)));
     }
     if pyval::is(category, "terminal_auth") {
-        return Ok(plain_code(facts, &Value::Null)? && pyval::eq(status, &Value::from(401)));
+        return Ok(
+            plain_code(facts, &car_machine::json::NULL)? && pyval::eq(status, &Value::from(401))
+        );
     }
     if pyval::is(category, "terminal_failure") {
         return Ok(pyval::is(code, "responseTooManyFailedAttempts")
@@ -578,7 +642,7 @@ pub fn corroborated_hint(reset_at: &Value, limit_type: &str) -> Map {
         Value::Int(_) | Value::Float(_) => reset_at.clone(),
         _ => Value::Null,
     };
-    hint.insert(Str::from("reset_at"), reset);
+    hint.insert(Str::lit("reset_at"), reset);
     let marked: String = format!("{CORROBORATED}{limit_type}")
         .chars()
         .map(|each| {
@@ -590,8 +654,8 @@ pub fn corroborated_hint(reset_at: &Value, limit_type: &str) -> Map {
         })
         .take(LIMIT_TYPE_POINTS)
         .collect();
-    hint.insert(Str::from("limit_type"), Value::from(marked.as_str()));
-    hint.insert(Str::from("uncertain"), Value::Bool(true));
+    hint.insert(Str::lit("limit_type"), Value::from(marked.as_str()));
+    hint.insert(Str::lit("uncertain"), Value::Bool(true));
     hint
 }
 

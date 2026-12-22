@@ -3,7 +3,7 @@
 Decision D15 (plans/v0627-rust/DECISIONS.md): panics are caught at every thread and DLL boundary; abort is reconsidered
 in v0.6.28. The d15a-d seats put a catch at each boundary the plan's inventory found; this holds them there, on the
 shipped sources of both workspaces (`rust/crates/*/src`, `advanced/rust/crates/*/src`; not car-harness, which never
-ships, nor tests, examples or a file's `#[cfg(test)]` items), read through tests/rustscan.py. Nothing is built or run.
+ships, nor tests, examples, a file's `#[cfg(test)]` items or the file a `#[cfg(test)] mod x;` names), read through tests/rustscan.py. Nothing is built or run.
 
 A boundary is one of:
 * a thread start: `thread::spawn(`, `thread::Builder ... .spawn(`, car-machine's `spawn_deep(` and `try_spawn_deep(`;
@@ -46,7 +46,7 @@ CATCHERS = {"catch", "catch_unwind", "guarded", "quietly"}
 THREAD_STARTS = {"spawn_deep", "try_spawn_deep"}
 # A free function named like a catcher that is something else; its calls do not count as a catch in its own file.
 NOT_CATCHERS = {
-    ("advanced/rust/crates/car-adv/src/engine/usagestop.rs", "guarded"): "`body(gate)` inside core's usage guard: no catch",
+    ("advanced/rust/crates/car-adv/src/engine/usagestop/start.rs", "guarded"): "`body(gate)` inside core's usage guard: no catch",
 }
 # What a body may do before its catch: nothing that can panic in a way a person would see.
 HARMLESS_LET_CALLS = {"to_owned", "to_vec", "clone", "to_string", "args_os", "skip", "collect", "try_clone", "ok"}
@@ -129,8 +129,10 @@ class Scan:
             for crate, folder in tree.crates(workspace).items():
                 if crate in SKIPPED_CRATES:
                     continue
+                tests = tree.test_files(folder)
                 for rel in tree.product_files(folder):
-                    self.files[rel] = None
+                    if rel not in tests:
+                        self.files[rel] = None
         self.crate_files = {}
         for rel in self.files:
             self.crate_files.setdefault(crate_name(rel), []).append(rel)
@@ -560,6 +562,21 @@ class ShownToFail(unittest.TestCase):
     def test_a_test_only_thread_is_not_held(self):
         text = "#[cfg(test)]\nmod tests {\n    fn go() { std::thread::spawn(|| work()); }\n    fn work() {}\n}\n"
         self.assertEqual(planted(PLANT, text).uncaught(), [])
+
+    def test_a_file_is_test_code_by_its_declaration_and_not_by_its_name(self):
+        rel = PLANT[:-len(".rs")] + "/tests.rs"
+        bare = "pub fn go() { std::thread::spawn(|| work()); }\nfn work() { let v = vec![0u8]; let _ = v[1]; }\n"
+
+        def found(declared):
+            return Scan(Tree(ROOT, {PLANT: declared, rel: bare}, base=TREE)).uncaught()
+        for declared in ("#[cfg(test)]\nmod tests;\n", "fn a() {}\n#[cfg(all(test, windows))]\npub(crate) mod tests;\n"):
+            with self.subTest(declared=declared):
+                self.assertEqual(found(declared), [])
+        for declared in ("", "mod tests;\n", "// #[cfg(test)] mod tests;\nmod tests;\n", "#[cfg(not(test))]\nmod tests;\n",
+                         "#[cfg(any(test, feature = \"probe\"))]\nmod tests;\n", "#[cfg(test)]\nuse a::b;\nmod tests;\n",
+                         "#[cfg(test)]\nmod tests;\n#[cfg(not(test))]\nmod tests;\n"):
+            with self.subTest(declared=declared):
+                self.only(found(declared), rel)
 
 
 if __name__ == "__main__":

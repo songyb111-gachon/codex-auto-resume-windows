@@ -15,7 +15,10 @@
 #![allow(clippy::result_unit_err)]
 
 pub mod mime;
+mod pairing;
 pub mod smtp;
+
+pub use pairing::{pair, readable};
 
 use car_machine::json::{Map, Options, Str, Value, to_string};
 use car_machine::localclock::LocalClock;
@@ -185,6 +188,22 @@ fn saved_text(secrets: &Secrets<'_>, name: &str) -> Result<Option<String>, Failu
     keep::read(secrets, name).map_err(|_| Failure::raised("SecretError"))
 }
 
+/// The webhook's address and the token that belongs to it. The Dashboard may save another pair between the two reads
+/// (`keep::change` takes the address out before its token changes and puts it in after), so the address is read again
+/// after the token: one that moved says the token may be the other's.
+fn webhook_saved(secrets: &Secrets<'_>) -> Result<(String, Option<String>), Failure> {
+    let mut url = saved_text(secrets, "webhook_url")?;
+    for _ in 0..3 {
+        let token = saved_text(secrets, "webhook_token")?;
+        let again = saved_text(secrets, "webhook_url")?;
+        if again == url {
+            return Ok((url.ok_or(Failure::NotSaved)?, token));
+        }
+        url = again;
+    }
+    Err(Failure::failed("timeout", None))
+}
+
 // ------------------------------------------------------------------------------------------ sending
 /// `send(channel, row, secrets, opener=, smtp=, locale=)`: "2xx", or Failed, NotSaved or AddressRefused.
 pub fn send(
@@ -217,9 +236,7 @@ pub fn send(
             )
         }
         "webhook" => {
-            let url = saved_text(secrets, "webhook_url")?;
-            let token = saved_text(secrets, "webhook_token")?;
-            let url = url.ok_or(Failure::NotSaved)?;
+            let (url, token) = webhook_saved(secrets)?;
             let mut headers: Vec<(&str, String)> =
                 vec![("Content-Type", "application/json".into())];
             if let Some(token) = &token {
@@ -385,8 +402,23 @@ pub fn drain(
     seams: &Seams<'_>,
     now: Option<f64>,
 ) -> Result<i64, Raised> {
+    drain_while(runtime, secrets, seams, now, &|| true)
+}
+
+/// [`drain`], `go_on` asked before each send as push_notices' own state is: a pass over a full outbox lasts minutes, and
+/// what is turned off or paused during it sends nothing more. What waits then waits on.
+pub fn drain_while(
+    runtime: &dyn Runtime,
+    secrets: &Secrets<'_>,
+    seams: &Seams<'_>,
+    now: Option<f64>,
+    go_on: &dyn Fn() -> bool,
+) -> Result<i64, Raised> {
     let state = runtime.state();
     let now = now.unwrap_or_else(|| runtime.clock());
+    // the pass's own time goes on as the state's clock does: each send is dated when it went, not when the pass began
+    let began = state.clock_now();
+    let moment = || now + (state.clock_now() - began).max(0.0);
     for channel in outbox::expire(state, now)? {
         counted(
             runtime,
@@ -394,14 +426,17 @@ pub fn drain(
             &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
         )?;
     }
-    let since = state
-        .arming()
-        .ok()
-        .and_then(|arming| match arming.get(CAPABILITY) {
-            Some(Value::Object(row)) => row.get("since").cloned(),
-            _ => None,
-        })
-        .unwrap_or(Value::Null);
+    let turned_on = || {
+        let arming = state.arming();
+        arming
+            .ok()
+            .and_then(|arming| match arming.get(CAPABILITY) {
+                Some(Value::Object(row)) => row.get("since").cloned(),
+                _ => None,
+            })
+            .unwrap_or(Value::Null)
+    };
+    let since = turned_on();
     for channel in outbox::stale(state, &since, now)? {
         counted(
             runtime,
@@ -409,19 +444,47 @@ pub fn drain(
             &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
         )?;
     }
+    for channel in outbox::spent(state, now)? {
+        counted(
+            runtime,
+            CAPABILITY,
+            &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
+        )?;
+    }
+    // turned off and on again counts as off: what waited then is dropped by the next pass (`outbox::stale`)
+    let on = || {
+        let states = runtime.states();
+        states.is_ok_and(|states| states.state_of(CAPABILITY) == ArmingState::Armed)
+            && turned_on() == since
+    };
+    // counted once and from here on: the state keeps so many rows, and forgets sent ones before waiting ones
+    let already = outbox::sent_lately(state, now)?;
+    let mut refusing: Vec<String> = Vec::new();
     let mut sent = 0;
     for row in outbox::due(state, now)? {
+        if !on() || !go_on() || already + sent >= outbox::HOURLY {
+            break;
+        }
         let channel = car_machine::pytext::py_str(sql::get(&row, "channel"));
         let item = sql::get(&row, "item_id").clone();
         let options = state.options(&string(CAPABILITY))?;
         if !sql::py_eq(sql::get(&options, &channel), &int(ON)) {
-            drop_row(runtime, &item, &channel, now)?;
+            drop_row(runtime, &row, &channel, now)?;
             continue;
         }
-        match send(&channel, &row, secrets, seams) {
+        if refusing.contains(&channel) {
+            continue;
+        }
+        let Some(tries) = outbox::try_now(state, &item)? else {
+            continue;
+        };
+        let answer = send(&channel, &row, secrets, seams);
+        // one reading of the clock: the day a refusal is counted in is the day it is looked up in
+        let at = moment();
+        match answer {
             Ok(_) => {}
             Err(failure) if failure == Failure::NotSaved || failure.is_value_error() => {
-                drop_row(runtime, &item, &channel, now)?;
+                drop_row(runtime, &row, &channel, at)?;
                 continue;
             }
             Err(Failure::Failed { word, .. }) => {
@@ -430,220 +493,73 @@ pub fn drain(
                 } else {
                     "timeout"
                 };
-                counted(runtime, CAPABILITY, &format!("refused_{channel}_{word}"))?;
-                if outbox::settle(state, &item, false, now)? == "dropped" {
+                state.counted(
+                    &string(CAPABILITY),
+                    &string(&format!("refused_{channel}_{word}")),
+                    &Value::Float(at),
+                )?;
+                if outbox::tried(state, &item, tries, false, at)? == "dropped" {
                     counted(runtime, CAPABILITY, &format!("dropped_{channel}"))?;
                 }
                 if outbox::REFUSING.contains(&word)
-                    && outbox::refusals_today(state, &Value::from(channel.as_str()), now)?
+                    && outbox::refusals_today(state, &Value::from(channel.as_str()), at)?
                         >= outbox::TRIPWIRE
                 {
-                    let tripped = (|| -> Result<(), crate::state::Error> {
-                        let generation = sql::get(&state.meta()?, "generation").clone();
-                        state.set_option(
-                            &string(CAPABILITY),
-                            &string(&channel),
-                            &int(OFF),
-                            &generation,
-                            &string(Actor::Tripwire.as_str()),
-                            &Value::Null,
-                        )?;
-                        counted(runtime, CAPABILITY, &format!("off_{channel}"))?;
-                        Ok(())
-                    })();
-                    let _ = tripped;
+                    // tried again where another option was saved meanwhile; refused or not, it is sent no more now
+                    let _ = (0..3).any(|_| switch_off(runtime, &channel).is_ok());
+                    refusing.push(channel);
                 }
                 continue;
             }
-            Err(other) => return Err(Raised::Send(other)),
+            Err(other) => {
+                if other == Failure::raised("SecretError") {
+                    outbox::untried(state, &item, sql::get(&row, "tries"))?;
+                }
+                return Err(Raised::Send(other));
+            }
         }
-        outbox::settle(state, &item, true, now)?;
+        outbox::tried(state, &item, tries, true, at)?;
         counted(runtime, CAPABILITY, &format!("sent_{channel}"))?;
         sent += 1;
     }
     Ok(sent)
 }
 
+/// A channel that refused too often today turned off.
+fn switch_off(runtime: &dyn Runtime, channel: &str) -> Result<(), crate::state::Error> {
+    let state = runtime.state();
+    let generation = sql::get(&state.meta()?, "generation").clone();
+    state.set_option(
+        &string(CAPABILITY),
+        &string(channel),
+        &int(OFF),
+        &generation,
+        &string(Actor::Tripwire.as_str()),
+        &Value::Null,
+    )?;
+    let _ = counted(runtime, CAPABILITY, &format!("off_{channel}"));
+    Ok(())
+}
+
+/// A row dropped for what it needed and did not have; its tries stay the ones it had before this pass.
 fn drop_row(
     runtime: &dyn Runtime,
-    item: &Value,
+    row: &Row,
     channel: &str,
     now: f64,
 ) -> Result<(), crate::state::Error> {
     runtime.state().writing(|connection| {
         sql::exec(
             connection,
-            "UPDATE outbox SET state = 'dropped', finished_at = ? WHERE item_id = ? AND state = 'waiting'",
-            &[float(now), item.clone()],
+            "UPDATE outbox SET state = 'dropped', tries = ?, finished_at = ? WHERE item_id = ? AND state = 'waiting'",
+            &[
+                sql::get(row, "tries").clone(),
+                float(now),
+                sql::get(row, "item_id").clone(),
+            ],
         )?;
         Ok(())
     })?;
     counted(runtime, CAPABILITY, &format!("dropped_{channel}"))?;
     Ok(())
-}
-
-// ------------------------------------------------------------------------------------------ Telegram's pairing
-fn end_pairing(
-    runtime: &dyn Runtime,
-    offset: &Value,
-    paired_at: &Value,
-    bad: &Value,
-) -> Result<(), crate::state::Error> {
-    runtime.state().writing(|connection| {
-        sql::exec(
-            connection,
-            "UPDATE remote SET code_digest = NULL, code_expires_at = NULL, paired_at = ?, \
-             update_offset = coalesce(?, update_offset), bad_codes = coalesce(?, bad_codes) WHERE channel = 'telegram'",
-            &[paired_at.clone(), offset.clone(), bad.clone()],
-        )?;
-        Ok(())
-    })
-}
-
-/// `_updates(reply)` / `telegram.readable`: the updates of a getUpdates reply, or None for one that cannot be read as
-/// one; `Err` is the RecursionError of a reply nested too deep.
-pub fn readable(reply: &[u8]) -> Result<Option<Vec<Map>>, ()> {
-    let Some(Value::Object(found)) = crate::courier::feed::loads_bytes(reply)? else {
-        return Ok(None);
-    };
-    if !matches!(found.get("ok"), Some(Value::Bool(true))) {
-        return Ok(None);
-    }
-    match found.get("result") {
-        Some(Value::Array(result)) => Ok(Some(
-            result
-                .iter()
-                .filter_map(|entry| match entry {
-                    Value::Object(entry) => Some(entry.clone()),
-                    _ => None,
-                })
-                .collect(),
-        )),
-        _ => Ok(None),
-    }
-}
-
-fn trip_remote(runtime: &dyn Runtime) {
-    if runtime.registry().get(REMOTE).is_none() {
-        return;
-    }
-    if let Ok(states) = runtime.states()
-        && states.state_of(REMOTE) != ArmingState::Off
-    {
-        let _ = runtime.trip(REMOTE, OffReason::BadCodes);
-    }
-}
-
-/// `row[key] or 0` of a whole number the state kept.
-fn or_zero(value: &Value) -> i64 {
-    crate::state::py::small(value).unwrap_or(0)
-}
-
-/// `pair(runtime, secrets, opener=, clock=, sleep=)`: the bot's messages read until the one-time code arrives, it
-/// expires, PAIR_SECONDS pass or BAD_CODES other codes came; the courier's exit code.
-pub fn pair(
-    runtime: &dyn Runtime,
-    secrets: &Secrets<'_>,
-    opener: &dyn Opener,
-    clock: &dyn Fn() -> f64,
-    sleep: &dyn Fn(f64),
-) -> Result<i32, Raised> {
-    let token = match keep::read(secrets, "telegram_token") {
-        Ok(token) => token.unwrap_or_default(),
-        Err(_) => return Ok(EXIT_REFUSED),
-    };
-    if !address::fits(&token, Shape::TelegramToken) {
-        return Ok(EXIT_REFUSED);
-    }
-    let row = keep::pairing(runtime.state())?;
-    let start = clock();
-    let Some(row) = row else {
-        return Ok(EXIT_REFUSED);
-    };
-    let digest = sql::get(&row, "code_digest").clone();
-    let expires = match sql::get(&row, "code_expires_at") {
-        Value::Float(at) if !matches!(digest, Value::Null) && *at > start => *at,
-        _ => return Ok(EXIT_REFUSED),
-    };
-    let deadline = expires.min(start + PAIR_SECONDS);
-    let mut offset = or_zero(sql::get(&row, "update_offset"));
-    let mut bad = or_zero(sql::get(&row, "bad_codes"));
-    while clock() < deadline {
-        let wait = (deadline - clock()).clamp(1.0, PAIR_POLL) as i64;
-        let url = format!(
-            "{TELEGRAM_API}{token}/getUpdates?timeout={wait}&offset={}",
-            offset
-        );
-        let reply = match http::get(&url, (wait + http::TIMEOUT) as f64, opener, http::MAX_REPLY) {
-            Ok(reply) => reply,
-            Err(Failure::Failed { word, status }) => {
-                if outbox::REFUSING.contains(&word) && status != Some(CONFLICT) {
-                    end_pairing(runtime, &int(offset), &Value::Null, &int(bad))?;
-                    return Ok(EXIT_REFUSED);
-                }
-                sleep(2.0);
-                continue;
-            }
-            Err(other) => return Err(Raised::Send(other)),
-        };
-        let updates = readable(&reply)
-            .map_err(|()| Raised::Send(Failure::raised("RecursionError")))?
-            .unwrap_or_default();
-        for update in updates {
-            if let Some(number) = update.get("update_id").and_then(crate::state::py::small)
-                && number >= offset
-            {
-                offset = number + 1;
-            }
-            let message = match update.get("message") {
-                Some(Value::Object(message)) => message.clone(),
-                _ => Map::new(),
-            };
-            let text = match message.get("text") {
-                Some(Value::Str(text)) => car_machine::pytext::strip(
-                    &as_text(&Value::Str(text.clone())).unwrap_or_default(),
-                )
-                .to_owned(),
-                _ => String::new(),
-            };
-            let chat = match message.get("chat") {
-                Some(Value::Object(chat)) => chat.get("id").cloned(),
-                _ => None,
-            };
-            let Some(Value::Int(chat)) = chat else {
-                continue;
-            };
-            if !keep::is_code(&text) {
-                continue;
-            }
-            if sql::py_eq(&Value::from(keep::digest(&text)), &digest) {
-                secrets
-                    .write(
-                        CAPABILITY,
-                        &string("telegram_chat"),
-                        &Value::from(car_machine::pytext::py_str(&Value::Int(chat.clone()))),
-                    )
-                    .map_err(|_| Raised::Send(Failure::raised("SecretError")))?;
-                keep::keep_chat_name(secrets, message.get("chat").unwrap_or(&Value::Null));
-                end_pairing(runtime, &int(offset), &float(clock()), &int(0))?;
-                return Ok(EXIT_DONE);
-            }
-            bad += 1;
-            if bad >= BAD_CODES {
-                end_pairing(runtime, &int(offset), &Value::Null, &int(BAD_CODES))?;
-                trip_remote(runtime);
-                return Ok(EXIT_NOT_PAIRED);
-            }
-        }
-        runtime.state().writing(|connection| {
-            sql::exec(
-                connection,
-                "UPDATE remote SET update_offset = ?, bad_codes = ? WHERE channel = 'telegram'",
-                &[int(offset), int(bad)],
-            )?;
-            Ok(())
-        })?;
-    }
-    end_pairing(runtime, &int(offset), &Value::Null, &int(bad))?;
-    Ok(EXIT_NOT_PAIRED)
 }

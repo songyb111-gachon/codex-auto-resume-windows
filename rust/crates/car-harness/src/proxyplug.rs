@@ -11,7 +11,7 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_policy::plug::{
     Alternative, Answer, Channel, Edition, Errand, Guards, Hook, HookFailed, Plug, Point,
-    ReadFailed, Route, StartRoute, Surface, Unloaded, View,
+    ReadFailed, Route, StartRoute, Still, Surface, Unloaded, View,
 };
 
 use super::{answered, read_value, write_line};
@@ -315,7 +315,7 @@ impl Errand for Held {
 }
 
 impl Channel for Held {
-    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value {
+    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>, _still: Still) -> Value {
         let args = vec![
             Value::from(thread_id),
             Value::Str(prompt.clone()),

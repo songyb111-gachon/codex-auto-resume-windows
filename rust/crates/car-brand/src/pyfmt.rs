@@ -299,6 +299,7 @@ fn dl_fast_sum(a: f64, b: f64) -> (f64, f64) {
 // edge came out 0.10762563303457683 against the tag's ...681). `raw-dylib` makes the program import erfc from the same
 // API set as CPython whatever the CRT linkage, so the bits are ucrtbase's by construction; the API set is one of the
 // imports build/rust_release.py allows (SYSTEM_API_SETS), and every Windows 10 and 11 carries it.
+#[allow(unsafe_code)]
 #[link(name = "api-ms-win-crt-math-l1-1-0", kind = "raw-dylib")]
 unsafe extern "C" {
     #[link_name = "erfc"]
@@ -306,6 +307,7 @@ unsafe extern "C" {
 }
 
 /// `math.erfc(x)`: ucrtbase.dll's, as CPython's.
+#[allow(unsafe_code)]
 pub fn erfc(x: f64) -> f64 {
     // SAFETY: erfc is a pure function of one double, imported from the C runtime's math API set every Windows carries.
     unsafe { c_erfc(x) }

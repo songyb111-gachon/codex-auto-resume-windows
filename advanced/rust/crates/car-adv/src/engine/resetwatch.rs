@@ -19,6 +19,8 @@ use crate::capabilities::Raised;
 use crate::codex::credits;
 use crate::state::Error;
 
+mod last;
+
 /// The reset credit's rules count fills; the message's, resets.
 pub const CREDIT: &str = "reset_credit";
 /// How far a window's reset time may move before it is another window.
@@ -334,12 +336,6 @@ impl Resets {
             Some(Ok(found)) => Ok(found),
             Some(Err(error)) => Err(failed(error)),
         }
-    }
-
-    pub fn on(&self) -> bool {
-        self.bound
-            .with(|scoped| scoped.handle().is_on())
-            .unwrap_or(false)
     }
 
     pub fn now(&self) -> f64 {

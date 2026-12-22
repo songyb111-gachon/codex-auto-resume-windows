@@ -17,6 +17,7 @@
 use car_config::Paths;
 
 use crate::arming::States;
+use crate::courier::keep;
 use crate::registry::Registry;
 use crate::state::AdvancedState;
 use crate::vocabulary::OffReason;
@@ -254,10 +255,18 @@ pub fn main_with(argv: &[String], world: &dyn World) -> i32 {
     if found.mode == "check" {
         return check();
     }
-    let lock = match world.lock(&paths, found.mode == "serve") {
-        Ok(lock) => lock,
-        Err("mutex_busy") => return EXIT_BUSY,
-        Err(_) => return EXIT_REFUSED,
+    let mut waited = 0.0;
+    let lock = loop {
+        match world.lock(&paths, found.mode == "serve") {
+            Ok(lock) => break lock,
+            // its code is on the card already: a pass under way ends for it (`work`), and so does the pairing before it
+            Err("mutex_busy") if found.mode == "pair" && waited < keep::PAIR_SECONDS => {
+                world.sleep(1.0);
+                waited += 1.0;
+            }
+            Err("mutex_busy") => return EXIT_BUSY,
+            Err(_) => return EXIT_REFUSED,
+        }
     };
     let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         world
@@ -323,7 +332,17 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
             .map_err(|_| ());
     }
     if push == ArmingState::Armed && paused == Some(false) {
-        channels::drain(runtime.as_ref(), &secrets, &seams, Some(world.clock())).map_err(|_| ())?;
+        let go_on = || {
+            world.paused(paths) == Some(false) && !keep::pairing_now(runtime.state(), world.clock())
+        };
+        channels::drain_while(
+            runtime.as_ref(),
+            &secrets,
+            &seams,
+            Some(world.clock()),
+            &go_on,
+        )
+        .map_err(|_| ())?;
     } else if has_push && let Ok(dropped) = outbox::expire(runtime.state(), world.clock()) {
         for channel in dropped {
             let code = format!("dropped_{}", car_machine::pytext::py_str(&channel));
@@ -336,8 +355,9 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
     }
     if found.mode == "feed"
         && runtime.registry().get(FEED).is_some()
-        && states.state_of(FEED) == ArmingState::Armed
-        && paused == Some(false)
+        // asked again: the pass before it can have taken minutes
+        && runtime.states()?.state_of(FEED) == ArmingState::Armed
+        && world.paused(paths) == Some(false)
     {
         feed::refresh(runtime.as_ref(), opener.as_ref(), Some(world.clock())).map_err(|_| ())?;
     }

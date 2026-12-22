@@ -26,6 +26,8 @@
 //! SEAT S7.3c. The runtime, the home's mutex, the Codex home and the watcher's report are the seams of `seam.rs`; the
 //! diffs hand them data (`tests/rustdiff/diffs_advreport_flow.py`).
 
+mod kept;
+
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -405,9 +407,7 @@ impl Flow {
                 login: login.to_owned(),
                 sha256: sha.clone(),
             });
-            while inner.builds.len() > MAX_BUILDS {
-                inner.builds.remove(0);
-            }
+            kept::newest(&mut inner);
         }
         let version = match &made {
             Value::Object(map) => map.get("codex_version").cloned().unwrap_or(Value::Null),
@@ -557,11 +557,7 @@ impl Flow {
             Inspected::Ready(ready) => ready,
         };
         let writes = ready.writes();
-        {
-            let mut inner = locked(&self.inner);
-            inner.checked.retain(|(sha, _)| *sha != build.sha256);
-            inner.checked.push((build.sha256.clone(), writes.clone()));
-        }
+        kept::checked(&mut locked(&self.inner), &build.sha256, &writes);
         self.note(runtime, definition, "checked");
         // The report's branch on the fork, with no pull request of it open (inspect read both), is the trace of a send
         // that ended part way; a fork alone is not - the person may have had it anyway.

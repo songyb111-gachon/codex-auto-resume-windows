@@ -493,7 +493,9 @@ impl AdvancedState {
             .iter()
             .any(|name| py::is_word(name, &[schema::ATTACHED]))
         {
-            let text = self.path.to_string_lossy().replace('\'', "''");
+            let text = car_machine::pyfile::extended(&self.path)
+                .to_string_lossy()
+                .replace('\'', "''");
             sql::exec(
                 connection,
                 &format!("ATTACH DATABASE '{text}' AS {}", schema::ATTACHED),

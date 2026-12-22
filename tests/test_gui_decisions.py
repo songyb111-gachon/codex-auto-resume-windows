@@ -257,7 +257,7 @@ foreach ($case in @(@('restored', $true, $false), @('thread_off', $true, $true),
     $reply.Add('ok', [bool]$case[1])
     if ($case[2]) { $result.Add('note', 'automatic recovery is off for this conversation') }
     $reply.Add('result', $result)
-    $out.reset_notice[$case[0]] = $notice.Invoke($null, [object[]]@($reply, 'Attempts restored. Nothing was sent.', 'Switch this conversation on before recovery can run.'))
+    $out.reset_notice[$case[0]] = $notice.Invoke($null, [object[]]@($reply, 'Attempts given back. Nothing was sent.', 'Switch this conversation on before recovery can run.'))
 }
 
 # And what it actually puts on screen. Real controls, not a form: what matters is the
@@ -402,9 +402,9 @@ class DecisionTests(unittest.TestCase):
 
     def test_a_budget_reset_explains_when_the_conversation_is_still_off(self):
         self.assertEqual(self.answer["reset_notice"]["thread_off"],
-                         "Attempts restored. Nothing was sent.\r\n\r\n"
+                         "Attempts given back. Nothing was sent.\r\n\r\n"
                          "Switch this conversation on before recovery can run.")
-        self.assertEqual(self.answer["reset_notice"]["restored"], "Attempts restored. Nothing was sent.")
+        self.assertEqual(self.answer["reset_notice"]["restored"], "Attempts given back. Nothing was sent.")
         self.assertIsNone(self.answer["reset_notice"]["failed"])
 
 if __name__ == "__main__":

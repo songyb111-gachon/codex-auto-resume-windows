@@ -2131,6 +2131,26 @@ function Get-IncompleteWatcherFile {
     }
 }
 
+function Get-PendingInstall {
+    # A pre-record installer replaces app wholesale. Its complete tree without our tag
+    # supersedes a leftover record, even after a downgrade to the same edition.
+    param([string]$Root)
+    $name = '.codex-auto-resume-installing'
+    $path = Join-Path $Root $name
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    $app = Join-Path $Root 'app'
+    if ((Test-Path -LiteralPath (Join-Path $app '.codex-plugin\plugin.json') -PathType Leaf) -and
+        -not (Test-Path -LiteralPath (Join-Path $app $name) -PathType Leaf)) { return }
+    $line = [IO.File]::ReadAllText($path)
+    if ($line -cnotmatch '\A(first|first-advanced|standard|advanced) (running|stopped) (on|off) ([0-9A-Za-z.+-]*)\z') {
+        throw 'The unfinished installation record cannot be read. No program files were replaced. Uninstall, which keeps your settings, and install again.'
+    }
+    $returning = $Matches[1] -ceq 'first-advanced'
+    $from = if ($returning) { 'first' } else { $Matches[1] }
+    return @{ From = $from; Returning = $returning; Running = $Matches[2] -ceq 'running'
+              Skip = $Matches[3] -ceq 'off'; Version = $Matches[4] }
+}
+
 function Get-InstalledEdition {
     # The edition installed at $Home_, or $null where nothing is - by the rule the installer
     # applies before it replaces anything (build/install/install.ps1): an `app` folder there,
@@ -2732,7 +2752,13 @@ if ([string]::IsNullOrWhiteSpace($installHome)) {
     $installHome = Join-Path $env:USERPROFILE '.codex-auto-resume'
 }
 
+$pending = Get-PendingInstall $installHome
 $installed = Get-InstalledVersion -Home_ $installHome
+if ($pending) {
+    $installed = $pending.Version
+    Step 'The previous installation did not finish. Run its installer again to finish it before choosing another version.'
+    if ($Pick) { Write-Host 'pick: refused state'; exit $ExitPickRefused }
+}
 
 # ------------------------------------------------------ the versions a person may pick
 # Its own run, which installs nothing and asks one thing: the list of this repository's releases,
@@ -2740,6 +2766,7 @@ $installed = Get-InstalledVersion -Home_ $installHome
 # the last line says what they were judged against. A list that could not be read lists nothing:
 # `versions: unavailable`, never a part of it, and never the Codex compatibility data either.
 if ($Versions) {
+    if ($pending) { Write-Host 'versions: unavailable'; exit $ExitUnavailable }
     if ($CheckOnly -or $Update -or $ArchivePath -or $Compatibility -or $Version -or $Pick -or $Edition -or $Force) {
         Fail '-Versions lists the versions there are to pick from, and goes with nothing else.'
         Write-Host 'versions: unavailable'
@@ -2916,6 +2943,10 @@ if ($Edition -and ($CheckOnly -or $Update)) {
     exit $ExitUnavailable
 }
 $installedEdition = Get-InstalledEdition -Home_ $installHome
+if ($pending) {
+    $installedEdition = $pending.From
+    if ($installedEdition -ceq 'first') { $installedEdition = $null }
+}
 $plan = Resolve-Edition -Asked $Edition -Installed $installedEdition -Tree (Get-TreeEdition -Root $PluginRoot) -Force:$Force
 $targetEdition = $plan.Edition
 if ($plan.Verdict -eq 'refused') {
@@ -3115,6 +3146,7 @@ if ($unread -and -not $Force) {
     exit 1
 }
 
+if ($pending -and $standing -eq 0) { $standing = $null }
 if ($null -ne $standing -and $standing -ge 0 -and -not $Force) {
     $missing = Get-IncompleteWatcherFile -Home_ $installHome -Standing $standing
     if ($missing) {
@@ -3153,6 +3185,10 @@ if ($null -ne $standing -and $standing -ge 0 -and -not $Force) {
     if (-not $held) {
         Fail 'Another Codex Auto Resume installation is already running.'
         Step 'Wait for it to finish, then try again.'
+        exit 1
+    }
+    if (Get-PendingInstall $installHome) {
+        Fail 'An installation did not finish. Run the installer again to finish it.'
         exit 1
     }
     $python = Join-Path $installHome 'runtime\python.exe'
@@ -3418,6 +3454,10 @@ try {
         }
         # The Dashboard knows a fixed list of reasons (DashboardVersions.cs); both are a watcher that runs and was not stopped.
         if ($Pick) { Write-Host 'pick: refused watcher-running' }
+        # The watcher might have opened the converted database. Never replace it underneath one.
+        if ($Pick -and $converted -clike 'converted *') {
+            Step 'The state stays converted for the older version. The copy made before conversion is in the config folder.'
+        }
         Step 'Nothing was installed.'
         if ($Pick) { exit $ExitPickRefused }
         exit 1

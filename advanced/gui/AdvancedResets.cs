@@ -157,12 +157,23 @@ namespace CodexAutoResume
             if (reason == "spent") return Word("page.resets.state.spent", "a banked reset was used");
             if (reason == "nothing_to_reset") return Word("page.resets.state.nothing_to_reset", "nothing was used: no window needed a reset");
             if (reason == "no_credit") return Word("page.resets.state.no_credit", "nothing was used: there was no banked reset");
-            if (reason == "lapsed") return Word("page.resets.state.lapsed", "nothing was used: the window reset first");
+            if (reason == "lapsed") return Word("page.resets.state.lapsed", "nothing was used: the window reset first, or 15 minutes passed with the limit still reached");
             if (reason == "delivered") return Word("page.resets.state.delivered", "sent");
             if (reason == "expired") return Word("page.resets.state.expired", "not sent: it waited too long");
             if (reason == "not_started") return Word("page.resets.state.not_started", "not sent: Codex did not start it");
             if (reason == "unknown") return Word("page.resets.state.unknown", "what came of it cannot be known");
             return Word("page.resets.state.done", "done");
+        }
+
+        /// How often a rule of a banked reset uses one, and whether it asks first: the words of the drop-downs it is made with.
+        private string OftenWord(bool every)
+        {
+            return every ? Word("page.resets.repeat.every", "Every time it is reached") : Word("page.resets.repeat.once", "Once");
+        }
+
+        private string AskWord(bool first)
+        {
+            return first ? Word("page.resets.ask.yes", "Ask me first") : Word("page.resets.ask.no", "Use it on its own");
         }
 
         /// What one rule does, at which reset, in words.
@@ -172,8 +183,9 @@ namespace CodexAutoResume
             if (Str(rule, "capability") == ResetCreditId)
                 return ordinal == 0
                     ? Word("page.resets.rule.now", "A banked reset now, for {window}", "window", WindowWord(minutes))
-                    : Word("page.resets.rule.credit", "A banked reset when {window} is reached ({which})", "window", WindowWord(minutes))
-                          .Replace("{which}", OrdinalWord(ordinal));
+                    : Word("page.resets.rule.credit", "A banked reset when {window} is reached ({which}) · {often} · {ask}", "window", WindowWord(minutes))
+                          .Replace("{which}", OrdinalWord(ordinal)).Replace("{often}", OftenWord(Equals(Get(rule, "repeat"), true)))
+                          .Replace("{ask}", AskWord(Equals(Get(rule, "ask_first"), true)));
             return Word("page.resets.rule.message", "A message to {conversation} when {window} resets ({which})", "window", WindowWord(minutes))
                 .Replace("{which}", OrdinalWord(ordinal)).Replace("{conversation}", ConversationOf(Str(rule, "thread_id")));
         }
@@ -385,21 +397,21 @@ namespace CodexAutoResume
             {
                 string often = Word("page.resets.field.repeat", "How often");
                 resetRepeat = NewResetCombo(often, 220, kind + "repeat");
-                resetRepeat.Items.Add(new Choice("once", Word("page.resets.repeat.once", "Once")));
-                resetRepeat.Items.Add(new Choice("every", Word("page.resets.repeat.every", "Every time it is reached")));
+                resetRepeat.Items.Add(new Choice("once", OftenWord(false)));
+                resetRepeat.Items.Add(new Choice("every", OftenWord(true)));
                 PickDraft(resetRepeat, kind + "repeat");
                 card.Controls.Add(NewRow(often, resetRepeat));
                 string ask = Word("page.resets.field.ask", "When it is reached");
                 resetAsk = NewResetCombo(ask, 220, kind + "ask");
-                resetAsk.Items.Add(new Choice("own", Word("page.resets.ask.no", "Use it on its own")));
-                resetAsk.Items.Add(new Choice("ask", Word("page.resets.ask.yes", "Ask me first")));
+                resetAsk.Items.Add(new Choice("own", AskWord(false)));
+                resetAsk.Items.Add(new Choice("ask", AskWord(true)));
                 PickDraft(resetAsk, kind + "ask");
                 card.Controls.Add(NewRow(ask, resetAsk));
                 card.Controls.Add(HelpText(Equals(Get(advancedResets, "credit_failed"), true)
                     ? Word("page.resets.ask.note_failed",
                         "Because using a banked reset from here failed its measurement on this Codex, each one waits for your click. None is used unless a recovery is waiting for usage.")
                     : Word("page.resets.ask.note",
-                        "Until using a banked reset from here has been measured on your version of Codex, the app tries it on its own at the first limit you set and checks that the window reset and exactly one banked reset was taken. If so, later ones are used on their own; if not, or if the result cannot be known, each one waits for your click again and that spend is not asked of Codex a second time. Ask me first still asks, and none is used unless a recovery is waiting for usage.")));
+                        "Until using a banked reset from here has been measured on your version of Codex, the watcher tries it on its own at the first limit you set and checks that the window reset and exactly one banked reset was taken. If so, later ones are used on their own; if not, or if the result cannot be known, each one waits for your click again and that spend is not asked of Codex a second time. Ask me first still asks, and none is used unless a recovery is waiting for usage.")));
             }
             resetAdd = CardButton(card, credit ? Word("page.resets.credit.button", "Add rule...") : Word("page.resets.message.button", "Add message..."),
                                   delegate { AddReset(credit); });
@@ -607,8 +619,8 @@ namespace CodexAutoResume
                 bool every = often != null && often.Value == "every", first = ask != null && ask.Value == "ask";
                 argument.Append(",\"repeat\":").Append(every ? "true" : "false").Append(",\"ask_first\":").Append(first ? "true" : "false");
                 question = Word("page.confirm.reset_credit",
-                    "Use a banked reset when {window} is reached ({which}), if a recovery is waiting for usage then? A banked reset used cannot be given back.",
-                    "window", window).Replace("{which}", which);
+                    "Use a banked reset when {window} is reached ({which}), if a recovery is waiting for usage then? A banked reset used cannot be given back.\n\nHow often: {often}\nWhen it is reached: {ask}",
+                    "window", window).Replace("{which}", which).Replace("{often}", OftenWord(every)).Replace("{ask}", AskWord(first));
             }
             else
             {
@@ -671,7 +683,7 @@ namespace CodexAutoResume
         private void CreditNow(int? rule, string family, string window)
         {
             if (busy > 0 || advancedListing == null) return;
-            if (!AskAdvanced(Word("page.confirm.credit_now", "Use one banked reset now for {window}? It cannot be undone.", "window", window),
+            if (!AskAdvanced(Word("page.confirm.credit_now", "Use one banked reset now for {window}? It cannot be undone. If the checks do not allow it within 15 minutes, nothing is used and you can ask again.", "window", window),
                              Affirm(Word("page.resets.now", "Use a banked reset now...")))) return;
             var argument = new System.Text.StringBuilder("{");
             if (rule.HasValue) argument.Append("\"rule\":").Append(rule.Value.ToString(CultureInfo.InvariantCulture)).Append(',');
@@ -685,7 +697,7 @@ namespace CodexAutoResume
             {
                 Dictionary<string, object> result = AdvancedResult(reply);
                 if (AdvancedDone(result))
-                    ResetNote(Word("page.done.credit_now", "Asked. The watcher uses it at its next look if every check passes."));
+                    ResetNote(Word("page.done.credit_now", "Asked. The watcher uses it at its next look if every check passes. If the checks do not allow it within 15 minutes, nothing is used and you can ask again."));
                 ReadAdvanced(null);
                 if (!AdvancedDone(result)) TellAdvanced(ResetRefusal(Str(result, "refusal")));
             });

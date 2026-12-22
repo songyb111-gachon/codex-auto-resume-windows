@@ -1,6 +1,8 @@
 //! What a person asks for: stop this, stop the conversation, try now, give the attempts back
 //! (store/actions.py).
 
+use car_machine::domain::states::RecordState;
+use car_machine::json::Str;
 use car_machine::json::Value;
 
 use crate::errors::{Error, Result};
@@ -10,7 +12,7 @@ use crate::machine::{has, waiting_state};
 use crate::session::Store;
 use crate::validate::{now as check_now, uuid_text};
 use crate::value::{
-    Row, execute, get, int, key, marks, or_zero, py_eq, string, text, text_of, truthy, words,
+    Row, execute, get, int, marks, or_zero, py_eq, string, text, text_of, truthy, words,
 };
 
 pub const MAX_BUDGET_RESETS: i64 = 3;
@@ -91,7 +93,7 @@ impl Store {
                     event(connection, now, "cancel", Event {
                         record: Some(member),
                         from_state: Some(state),
-                        to_state: Some("cancelled"),
+                        to_state: Some(RecordState::Cancelled.as_str()),
                         reason: string("user_cancelled"),
                         actor,
                         ..Event::default()
@@ -109,20 +111,20 @@ impl Store {
                         actor,
                         ..Event::default()
                     })?;
-                    if has(TERMINAL, state) && state != "submission_unknown" {
+                    if has(TERMINAL, state) && state != RecordState::SubmissionUnknown.as_str() {
                         "blocked_future"
                     } else {
                         changed = true;
                         "cancel_requested"
                     }
                 };
-                if let Value::Str(name) = member_key {
+                if let Ok(name) = member_key.into_text() {
                     effects.insert(name, string(effect));
                 }
             }
             let mut answer = Row::new();
-            answer.insert(key("changed"), Value::Bool(changed));
-            answer.insert(key("effects"), Value::Object(effects));
+            answer.insert(Str::lit("changed"), Value::Bool(changed));
+            answer.insert(Str::lit("effects"), Value::Object(effects));
             Ok(Some(answer))
         })
     }
@@ -160,7 +162,7 @@ impl Store {
                 event(connection, now, "state", Event {
                     record: Some(row),
                     from_state: text_of(row, "state"),
-                    to_state: Some("cancelled"),
+                    to_state: Some(RecordState::Cancelled.as_str()),
                     reason: string(reason),
                     ..Event::default()
                 })?;
@@ -205,7 +207,7 @@ impl Store {
                     event(connection, now, "cancel", Event {
                         record: Some(&row),
                         from_state: Some(state),
-                        to_state: Some("cancelled"),
+                        to_state: Some(RecordState::Cancelled.as_str()),
                         reason: string("user_cancelled"),
                         actor,
                         ..Event::default()
@@ -343,7 +345,7 @@ impl Store {
                 })?;
                 return Ok(false);
             }
-            let target = if outcome == RETIRED { "superseded_by_user" } else { state };
+            let target = if outcome == RETIRED { RecordState::SupersededByUser.as_str() } else { state };
             if outcome == RETIRED {
                 execute(
                     connection,
@@ -374,7 +376,7 @@ impl Store {
                     kept += 1;
                     continue;
                 }
-                if state == "submission_unknown" {
+                if state == RecordState::SubmissionUnknown.as_str() {
                     let sent =
                         crate::value::or(get(&row, "submitted_at"), get(&row, "detected_at"));
                     if !matches!(get(&row, "queue_id"), Value::Null)
@@ -404,8 +406,8 @@ impl Store {
                 )?;
             }
             let mut answer = Row::new();
-            answer.insert(key("hidden"), int(hidden));
-            answer.insert(key("kept"), int(kept));
+            answer.insert(Str::lit("hidden"), int(hidden));
+            answer.insert(Str::lit("kept"), int(kept));
             Ok(answer)
         })
     }

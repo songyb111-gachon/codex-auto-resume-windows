@@ -930,15 +930,14 @@ impl App {
         self.notices.edition_notices(added, &mut notice)
     }
 
-    /// `_observe_only(engine)`: Observe only written into the state as the settings in force say it; a write that
+    /// `_observe_only(engine)`: Observe only written into the state as the settings file says it; a write that
     /// fails is recorded and changes nothing that is sent.
     fn observe_only(&self, store: &Store) {
         let result = crate::fail::guarded(|| {
-            store.set_observe_only(
-                self.settings
-                    .get("observe_only")
-                    .is_some_and(car_machine::pyval::truthy),
-            )?;
+            let (file, known) = (Path::new(&self.paths.settings_file), &self.settings);
+            car_policy::settings::observed(&*self.os, file, &self.managed, known, |on| {
+                store.set_observe_only(on)
+            })?;
             Ok(())
         });
         if let Err(failed) = result {

@@ -501,6 +501,7 @@ fn main() {
                             arg(1).as_text().unwrap_or_default(),
                             &prompt,
                             client.as_text(),
+                            &|| true,
                         )
                     } else {
                         match channel.pools_said() {

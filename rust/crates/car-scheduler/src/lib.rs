@@ -13,9 +13,15 @@
 //! Errors are Python's: an `Err` is the class of the exception the reference would raise, and is caught exactly
 //! where the reference catches one.
 
+#![forbid(unsafe_code)]
+
 pub mod watch;
 
+use car_machine::domain::newtypes::{HomeKey, InterruptionId};
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Value};
+use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 
 pub use watch::{Reason, SETTLED, Undetermined, settled};
@@ -35,6 +41,7 @@ pub type Row = Map;
 pub struct Correlate {
     pub client_id: Value,
     pub status: Value,
+    /// Compatibility field for the old row-based store seam.
     pub state: String,
     pub reason: Value,
     pub after_user_work: bool,
@@ -44,10 +51,16 @@ pub struct Correlate {
 
 impl Default for Correlate {
     fn default() -> Self {
+        Self::new(RecordState::TurnStarted)
+    }
+}
+
+impl Correlate {
+    pub fn new(state: RecordState) -> Self {
         Correlate {
             client_id: Value::Null,
             status: Value::Null,
-            state: "turn_started".into(),
+            state: state.as_str().into(),
             reason: Value::Null,
             after_user_work: false,
             user_joined: false,
@@ -71,6 +84,16 @@ pub struct Withdrawn {
 /// What the watch reads and writes of the engine's store (the reference's `Store` methods, keyword for keyword).
 pub trait Store {
     fn get(&self, interruption_id: &str) -> Py<Option<Row>>;
+    /// Typed entry point with a compatibility default for every existing store implementation.
+    fn record(&self, interruption_id: &InterruptionId) -> Result<Option<Record>, Fault> {
+        let id = interruption_id
+            .as_text()
+            .as_str()
+            .ok_or_else(|| Fault::from_class("UnicodeEncodeError"))?;
+        self.get(id)
+            .map(|row| row.map(Record::from_row))
+            .map_err(Fault::from_class)
+    }
     /// `update(interruption_id, at=at, actor="engine", event=event, flags=flags, **changes)`.
     fn update(
         &self,
@@ -92,6 +115,23 @@ pub trait Store {
     fn release_withdrawn(&self, interruption_id: &str, now: f64, proofs: &Withdrawn) -> Py<bool>;
     /// `records_in(states, home_key=...)`: `None` is every home's.
     fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Row>>;
+    fn records_with(
+        &self,
+        states: &[RecordState],
+        home_key: Option<&HomeKey>,
+    ) -> Result<Vec<Record>, Fault> {
+        let states: Vec<&str> = states.iter().map(|state| state.as_str()).collect();
+        let home = home_key
+            .map(|key| {
+                key.as_text()
+                    .as_str()
+                    .ok_or_else(|| Fault::from_class("UnicodeEncodeError"))
+            })
+            .transpose()?;
+        self.records_in(&states, home)
+            .map(|rows| rows.into_iter().map(Record::from_row).collect())
+            .map_err(Fault::from_class)
+    }
 }
 
 /// What the watch reads of Codex (`LocalSource`'s methods).
@@ -119,6 +159,12 @@ pub trait Host {
 
     /// `_records(states)`: this engine's own home's records in `states`.
     fn records(&self, states: &[&str]) -> Py<Vec<Row>>;
+    fn records_with(&self, states: &[RecordState]) -> Result<Vec<Record>, Fault> {
+        let states: Vec<&str> = states.iter().map(|state| state.as_str()).collect();
+        self.records(&states)
+            .map(|rows| rows.into_iter().map(Record::from_row).collect())
+            .map_err(Fault::from_class)
+    }
     /// `proof(row)`: the client id a marker-free continuation was queued under, or its marker.
     fn proof(&self, row: &Row) -> String;
     /// `transition(row, state, reason, delay=..., event=..., **extra)`.

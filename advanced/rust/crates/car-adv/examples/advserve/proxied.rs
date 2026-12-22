@@ -394,6 +394,7 @@ impl Channel for ProxyThing {
         thread_id: &str,
         prompt: &car_machine::json::Str,
         client_id: Option<&str>,
+        _still: car_policy::plug::Still,
     ) -> Value {
         let args = vec![
             text(thread_id),

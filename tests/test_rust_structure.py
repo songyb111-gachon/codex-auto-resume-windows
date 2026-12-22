@@ -104,6 +104,7 @@ STANDARD_GRAPH = {
     "car-codex": {"car-config", "car-machine", "car-platform", "car-policy"},
     "car-engine": {"car-machine", "car-policy", "car-scheduler", "car-words"},
     "car-surface": {"car-brand", "car-machine", "car-platform", "car-policy", "car-words"},
+    "car-ui": {"car-brand", "car-platform", "car-words"},
     "car-control": {"car-brand", "car-codex", "car-config", "car-machine", "car-platform", "car-policy", "car-store",
                     "car-surface", "car-words"},
     "car-watcher": {"car-codex", "car-config", "car-control", "car-engine", "car-machine", "car-platform", "car-policy",
@@ -131,7 +132,7 @@ RANK = {
     "car-machine": 0, "car-brand": 0,
     "car-words": 1, "car-config": 1, "car-platform": 1,
     "car-policy": 2, "car-legacy": 2,
-    "car-store": 3, "car-scheduler": 3, "car-codex": 3, "car-surface": 3,
+    "car-store": 3, "car-scheduler": 3, "car-codex": 3, "car-surface": 3, "car-ui": 3,
     "car-engine": 4, "car-control": 4,
     "car-watcher": 5,
     "car-bin": 6, "car-host": 6, "car-adv": 6,
@@ -303,7 +304,7 @@ SENDER_ASKED = DISPATCH_ENTRIES | {
 }
 # Crates from which the engine and the advanced crate - the only code that can hand a send on - must not be reachable: the
 # control layer (the bridge, the MCP server's commands), the surfaces (popup, card, notifications) and everything below them.
-NO_SEND_PATH = ("car-control", "car-surface", "car-brand", "car-words", "car-config", "car-store", "car-machine", "car-policy",
+NO_SEND_PATH = ("car-control", "car-surface", "car-ui", "car-brand", "car-words", "car-config", "car-store", "car-machine", "car-policy",
                 "car-platform", "car-scheduler", "car-codex", "car-legacy")
 SEND_CAPABLE = {"car-engine", "car-adv", "car-adv-bin", "car-adv-host"}
 # Who may depend on car-engine: the watcher that runs it, the advanced crate that plugs into it, and the dev harness.

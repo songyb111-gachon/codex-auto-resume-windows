@@ -295,7 +295,7 @@ namespace CodexAutoResume
                    Scene(Says(f => f.ExampleField("codex_chat", "instead"))),
                    Scene(Says(f => f.Word("page.chat.you", "You") + " · " + f.Word("page.chat.sent", "Sent")),
                          Says(f => f.Word("page.chat.codex", "Codex") + " · " +
-                                   f.Word("page.chat.counts", "Ran {commands} commands, changed {files} files", "commands", 3)
+                                   f.Word("page.chat.counts", "Commands run: {commands}, files changed: {files}", "commands", 3)
                                     .Replace("{files}", f.ExampleNumber(2))))),
                 Ex("empty_response",
                    Scene(Says(f => f.ExampleField("empty_response", "instead"))),
@@ -370,12 +370,12 @@ namespace CodexAutoResume
                    // Its button waits for the MALR measurement: the card says so, and the example says what the card says.
                    Scene(Says(f => f.Word("page.account.signed_in", "Signed in: {account}", "account", "e•••@e•••.com")),
                          Says(f => f.Word("page.refused.switch_unmeasured",
-                                          "It has not been measured on this Codex that a sign-in made from here, followed by a restart of Codex, brings Codex up with the new account. Switch in Codex instead.")))),
+                                          "The button for it on this page works only while this is turned on and your version of Codex is known and has not been measured to fail. Switch in Codex instead.")))),
                 Ex("steer_send",
                    Scene(Says(f => f.ExampleField("steer_send", "instead"))),
                    // With its warning: the line reaches the turn and cannot be taken back; the Codex app shows it as the person's own message.
                    Scene(Says(f => f.Word("page.pending.kind.steer", "Steer") + " · " + f.Word("page.steer.state.accepted", "accepted")),
-                         Says(f => f.Word("page.steer.note.accepted", "The Codex app took it into the running turn, where it shows as your own message. Whether it was seen there is not checked here.")),
+                         Says(f => f.Word("page.steer.note.accepted", "The Codex app took it into the running turn, where it shows as your own message. Whether it did show there is not checked here.")),
                          Says(f => f.Word("page.editor.steer.warning", "A steer goes into the turn running now, through the Codex app's own connection, and cannot be taken back. The Codex app shows the line in that turn as your own message; History here records what was sent too.")))),
                 // v0.6.20 (Discussion #57): the tasks a person picked, and the power action waiting for them.
                 Ex("power_after_tasks",

@@ -3,7 +3,7 @@
 //!
 //! The Codex app's own conversations always (A15): source vscode, an originator of the app's, its first line's source
 //! vscode. Beside them, only while the edition's plug names them (P18), a terminal's Codex TUI and the VS Code
-//! extension's. A word not on these lists takes nothing up, never another conversation; `codex exec` runs and every
+//! extension and Agents window. A word not on these lists takes nothing up, never another conversation; `codex exec` runs and every
 //! kind Codex makes for itself stay out - but for a fork a person made of one in the app (issue #66, "exec_forked").
 //! Every statement sent to Codex stays in `history.rs`; this only judges what it read.
 //!
@@ -32,7 +32,7 @@ pub struct Shape {
     pub originators: &'static [&'static str],
 }
 
-/// `KINDS`: the app's, the two a plug may name, and the three the app took over or forked.
+/// `KINDS`: the app's, the three a plug may name, and the three the app took over or forked.
 pub fn shape(kind: &str) -> Option<Shape> {
     Some(match kind {
         "desktop" => Shape {
@@ -44,6 +44,11 @@ pub fn shape(kind: &str) -> Option<Shape> {
             source: "cli",
             first_source: "cli",
             originators: &ORIGINATORS_CLI,
+        },
+        "agent_host" => Shape {
+            source: "vscode",
+            first_source: "vscode",
+            originators: &[crate::values::AGENT_HOST],
         },
         "ide" => Shape {
             source: "vscode",
@@ -79,11 +84,25 @@ pub const APPS: [&str; 4] = ["desktop", "adopted", "forked", "exec_forked"];
 
 /// `_shapes(kinds)`: the kinds taken up, in the fixed order (`kinds` are the plug's).
 fn shapes(kinds: &BTreeSet<String>) -> Vec<(&'static str, Shape)> {
-    ["desktop", "adopted", "forked", "exec_forked", "cli", "ide"]
-        .into_iter()
-        .filter(|kind| APPS.contains(kind) || kinds.contains(*kind))
-        .filter_map(|kind| shape(kind).map(|found| (kind, found)))
-        .collect()
+    [
+        "desktop",
+        "adopted",
+        "forked",
+        "exec_forked",
+        "cli",
+        "ide",
+        "agent_host",
+    ]
+    .into_iter()
+    // P18's closed wire vocabulary uses "ide" for VS Code. Keep the two
+    // clients distinct at the reader, including when asked about just the host.
+    .filter(|kind| {
+        APPS.contains(kind)
+            || kinds.contains(*kind)
+            || (*kind == "agent_host" && kinds.contains("ide"))
+    })
+    .filter_map(|kind| shape(kind).map(|found| (kind, found)))
+    .collect()
 }
 
 /// The shape a conversation is taken up in while the plug widens to every desktop conversation (P19).
@@ -220,7 +239,7 @@ pub fn newer_than_engine(cli_version: &Value, engine_version: &Value) -> bool {
     matches!((written, engine), (Some(written), Some(engine)) if written > engine)
 }
 
-/// `kind_of(source, payload, kinds, widened)`: the kind - "desktop", "cli" or "ide" - a conversation is, by its row's
+/// `kind_of(source, payload, kinds, widened)`: the kind - "desktop", "cli", "ide" or "agent_host" - a conversation is, by its row's
 /// source and its first line's originator and source, of the app's and `kinds` - or "desktop" for the app's row and
 /// first line with any originator but the deny-list's while the plug widens to every desktop conversation (P19); None
 /// for anything else.

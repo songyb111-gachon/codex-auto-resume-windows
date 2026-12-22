@@ -3,8 +3,9 @@
 //!
 //! One row a notice a channel: a closed event, core's category word or none, the record's place in Pending as `task N`
 //! or none, when it was raised, how many tries it had, and whether it waits, went or was dropped. Bounds, all channels
-//! together: at most [`HOURLY`] rows raised in any hour; [`TRIES`] tries each, the next not before `AFTER[tries]`
-//! seconds from when it was raised; dropped after the last, or at [`MAX_AGE`]. A notice raised before push_notices was
+//! together: at most [`HOURLY`] rows raised in any hour, and at most as many sent in any hour ([`sent_lately`]): what is
+//! over waits for a later pass. [`TRIES`] tries each, counted before it is made, the next not before `AFTER[tries]`
+//! seconds from when the notice was raised; dropped after the last, or at [`MAX_AGE`]. A notice raised before push_notices was
 //! last turned on is dropped unsent at the next pass ([`stale`]).
 
 use car_machine::json::Value;
@@ -115,6 +116,24 @@ pub fn enqueue(
     })
 }
 
+/// Whether a row of one of `events` was raised at `since` or later, whatever came of it.
+pub fn raised_since(state: &AdvancedState, events: &[CourierEvent], since: f64) -> Result<bool> {
+    let rows = state.read(|connection| match connection {
+        None => Ok(Vec::new()),
+        Some(connection) => sql::all(
+            connection,
+            "SELECT event FROM outbox WHERE at >= ?",
+            &[float(since)],
+        ),
+    })?;
+    let one = |row: &Row| {
+        events
+            .iter()
+            .any(|each| *sql::get(row, "event") == string(each.as_str()))
+    };
+    Ok(rows.iter().any(one))
+}
+
 fn at_of(row: &Row) -> f64 {
     py::as_f64(sql::get(row, "at")).unwrap_or(f64::NAN)
 }
@@ -148,7 +167,20 @@ pub fn due(state: &AdvancedState, now: f64) -> Result<Vec<Row>> {
         .collect())
 }
 
-/// `waiting(state, now)`: whether a row waits whose try is due, or one has grown too old to wait.
+/// How many notices went in the hour up to `now`, every channel's together.
+pub fn sent_lately(state: &AdvancedState, now: f64) -> Result<i64> {
+    state.read(|connection| match connection {
+        None => Ok(0),
+        Some(connection) => sql::number(
+            connection,
+            "SELECT count(*) FROM outbox WHERE state = ? AND finished_at > ?",
+            &[string(OutboxState::Sent.as_str()), float(now - 3600.0)],
+        ),
+    })
+}
+
+/// `waiting(state, now)`: whether a row waits whose try is due - while the hour leaves room for one - or one has grown
+/// too old to wait.
 pub fn waiting(state: &AdvancedState, now: f64) -> Result<bool> {
     let rows = state.read(|connection| match connection {
         None => Ok(Vec::new()),
@@ -158,63 +190,84 @@ pub fn waiting(state: &AdvancedState, now: f64) -> Result<bool> {
             &[waiting_word()],
         ),
     })?;
-    Ok(rows.iter().any(|row| {
-        let at = at_of(row);
-        now - at >= MAX_AGE || now >= at + after(tries_of(row).min(TRIES - 1))
-    }))
+    let old = |row: &Row| now - at_of(row) >= MAX_AGE;
+    let due = |row: &Row| now >= at_of(row) + after(tries_of(row).min(TRIES - 1));
+    Ok(rows.iter().any(old) || rows.iter().any(due) && sent_lately(state, now)? < HOURLY)
 }
 
-/// `settle(state, item_id, sent, now)`: what a try of row `item_id` came to; the row's state after.
-pub fn settle(
-    state: &AdvancedState,
-    item_id: &Value,
-    sent: bool,
-    now: f64,
-) -> Result<&'static str> {
+/// A try of row `item_id` counted, before it is made: how many it has now, or None for a row that no longer waits. One
+/// that cannot be counted is an error, and is not made: else a state that takes no writes would send without end.
+pub fn try_now(state: &AdvancedState, item_id: &Value) -> Result<Option<i64>> {
     state.writing(|connection| {
         let row = sql::one(
             connection,
             "SELECT tries FROM outbox WHERE item_id = ? AND state = ?",
             &[item_id.clone(), waiting_word()],
         )?;
-        let Some(row) = row else {
-            return Ok(OutboxState::Dropped.as_str());
+        let Some(tries) = row.map(|row| (tries_of(&row) + 1).min(TRIES)) else {
+            return Ok(None);
         };
-        let tries = tries_of(&row);
-        if sent {
-            sql::exec(
-                connection,
-                "UPDATE outbox SET tries = ?, state = ?, finished_at = ? WHERE item_id = ?",
-                &[
-                    int((tries + 1).min(TRIES)),
-                    string(OutboxState::Sent.as_str()),
-                    float(now),
-                    item_id.clone(),
-                ],
-            )?;
-            return Ok(OutboxState::Sent.as_str());
-        }
-        let tries = tries + 1;
-        if tries >= TRIES {
-            sql::exec(
-                connection,
-                "UPDATE outbox SET tries = ?, state = ?, finished_at = ? WHERE item_id = ?",
-                &[
-                    int(TRIES),
-                    string(OutboxState::Dropped.as_str()),
-                    float(now),
-                    item_id.clone(),
-                ],
-            )?;
-            return Ok(OutboxState::Dropped.as_str());
-        }
-        sql::exec(
+        let counted = sql::exec(
             connection,
             "UPDATE outbox SET tries = ? WHERE item_id = ?",
             &[int(tries), item_id.clone()],
         )?;
-        Ok(OutboxState::Waiting.as_str())
+        match counted {
+            1 => Ok(Some(tries)),
+            _ => Err(Error::state("a try could not be counted")),
+        }
     })
+}
+
+/// A try [`try_now`] counted that was not made - the channel's secret could not be read - counted no more: the row has
+/// `tries` again.
+pub fn untried(state: &AdvancedState, item_id: &Value, tries: &Value) -> Result<()> {
+    state.writing(|connection| {
+        sql::exec(
+            connection,
+            "UPDATE outbox SET tries = ? WHERE item_id = ? AND state = ?",
+            &[tries.clone(), item_id.clone(), waiting_word()],
+        )?;
+        Ok(())
+    })
+}
+
+/// A try [`try_now`] counted as number `tries` came to an end at `now`: sent, or dropped after the last, or waiting for
+/// the next. The row's state after.
+pub fn tried(
+    state: &AdvancedState,
+    item_id: &Value,
+    tries: i64,
+    sent: bool,
+    now: f64,
+) -> Result<&'static str> {
+    let word = match sent {
+        true => OutboxState::Sent.as_str(),
+        false if tries >= TRIES => OutboxState::Dropped.as_str(),
+        false => return Ok(OutboxState::Waiting.as_str()),
+    };
+    state.writing(|connection| {
+        sql::exec(
+            connection,
+            "UPDATE outbox SET state = ?, finished_at = ? WHERE item_id = ? AND state = ?",
+            &[string(word), float(now), item_id.clone(), waiting_word()],
+        )?;
+        Ok(word)
+    })
+}
+
+/// `settle(state, item_id, sent, now)`: a try counted and what it came to in one, as the reference counts it after the
+/// send; the row's state after. The courier's pass counts it before ([`try_now`], [`tried`]).
+pub fn settle(
+    state: &AdvancedState,
+    item_id: &Value,
+    sent: bool,
+    now: f64,
+) -> Result<&'static str> {
+    match try_now(state, item_id)? {
+        Some(tries) => tried(state, item_id, tries, sent, now),
+        None => Ok(OutboxState::Dropped.as_str()),
+    }
 }
 
 fn drop_where(state: &AdvancedState, select: &str, bound: f64, now: f64) -> Result<Vec<Value>> {
@@ -245,6 +298,17 @@ pub fn expire(state: &AdvancedState, now: f64) -> Result<Vec<Value>> {
         state,
         "SELECT item_id, channel FROM outbox WHERE state = ? AND at <= ?",
         now - MAX_AGE,
+        now,
+    )
+}
+
+/// Every row waiting with its last try counted, dropped; their channels: the courier ended during that try, and there is
+/// no other.
+pub fn spent(state: &AdvancedState, now: f64) -> Result<Vec<Value>> {
+    drop_where(
+        state,
+        "SELECT item_id, channel FROM outbox WHERE state = ? AND tries >= ?",
+        TRIES as f64,
         now,
     )
 }

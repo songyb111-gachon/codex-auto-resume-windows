@@ -3,6 +3,7 @@
 //! Each is a documented Win32 call, made only while a setting that needs it is on:
 //!
 //! * `QueryUnbiasedInterruptTime` - how long this PC has been awake, time asleep or hibernating not counted;
+//! * `QueryInterruptTime` - the same count with that time in it, so what one gains on the other is the sleep itself;
 //! * `GetSystemPowerStatus` - whether it runs on mains power (its ACLineStatus, and nothing else);
 //! * `RegisterSuspendResumeNotification` with a callback rather than a window - that it has just woken;
 //! * `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` - a request, held by the calling thread, that the
@@ -39,6 +40,12 @@ pub fn woke(kind: u32) -> bool {
 pub fn awake_seconds() -> Option<f64> {
     let value = crate::win::unbiased_interrupt_time()?;
     Some(value as f64 / 10_000_000.0) // in units of 100 nanoseconds
+}
+
+/// Seconds since this PC started: (sleep and hibernation counted, not counted), or None.
+pub fn counts() -> Option<(f64, f64)> {
+    let (elapsed, awake) = crate::win::interrupt_times()?;
+    Some((elapsed as f64 / 10_000_000.0, awake as f64 / 10_000_000.0))
 }
 
 /// True on mains power, false on battery, None when Windows cannot say.
@@ -145,5 +152,23 @@ impl WakeListener {
 impl Drop for WakeListener {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The time asleep is what one count has more than the other: never less, and the same while the PC stays awake.
+    #[test]
+    fn the_two_counts_differ_by_the_time_asleep() {
+        let read = || counts().expect("the two counts");
+        let before = read();
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let after = read();
+        assert!(after.0 > before.0 && after.1 > before.1);
+        assert!(before.0 - before.1 > -1.0, "{before:?}");
+        let slept = (after.0 - after.1) - (before.0 - before.1);
+        assert!(slept.abs() < 5.0, "{before:?} {after:?}");
     }
 }

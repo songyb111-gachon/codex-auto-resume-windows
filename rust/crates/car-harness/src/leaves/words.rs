@@ -145,6 +145,26 @@ fn windows_preferred(a: &Args) -> Vec<String> {
     car_platform::languages::preferred_from(&ask)
 }
 
+macro_rules! sources {
+    ($($locale:literal),* $(,)?) => {
+        &[$(($locale, include_str!(concat!("../../../car-words/locales/", $locale, ".json")))),*]
+    };
+}
+
+/// Raw bundled locale files for the differential facade only.
+const SOURCES: &[(&str, &str)] = sources![
+    "en", "ko", "ja", "zh-CN", "zh-TW", "es", "de", "fr", "pt-BR", "ru", "it", "tr", "pl", "uk",
+    "vi", "id", "ar", "he", "fa", "cs", "hu", "th"
+];
+
+/// The differential surface accepts the same duration kinds as Python's int().
+fn duration_arg(value: &Value) -> Py<&Value> {
+    match value {
+        Value::Bool(_) | Value::Int(_) | Value::Float(_) | Value::Str(_) => Ok(value),
+        _ => Err("TypeError"),
+    }
+}
+
 pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
     Some(match name {
         "platform.windows_preferred" => Ok(strings(windows_preferred(a))),
@@ -157,7 +177,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             )))
         }
         "words.catalog_text" => a.text(0).and_then(|locale| {
-            l10n::SOURCES
+            SOURCES
                 .iter()
                 .find(|(each, _)| *each == locale)
                 .map(|(_, text)| Value::from(*text))
@@ -229,13 +249,18 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         "l10n.available" => Ok(strings(l10n::available())),
         "bidi.classes" => Ok(Value::from(bidi_classes())),
         // ui/words.py
-        "words.countdown" => words::countdown(a.get(0)).map(Value::from),
+        "words.countdown" => duration_arg(a.get(0))
+            .and_then(words::countdown)
+            .map(Value::from),
         "words.age" => (|| {
             let locale = a.text(1)?;
             let say = |key: &str, given: &[(&str, String)]| {
                 l10n::text(key, locale, given).unwrap_or_default()
             };
-            words::age(a.get(0), &say as Say).map(Value::from)
+            Ok(Value::from(words::age(
+                words::Whole::of(duration_arg(a.get(0))?)?,
+                &say as Say,
+            )))
         })(),
         "words.window_name" => (|| {
             let locale = a.text(1)?;

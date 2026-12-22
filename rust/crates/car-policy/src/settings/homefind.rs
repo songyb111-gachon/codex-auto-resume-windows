@@ -31,8 +31,8 @@ pub fn coerce_dismissed(os: &dyn Os, value: &Value, default: &Value) -> Value {
     }
     let well = |path: &Value| {
         let mut home = Map::new();
-        home.insert(Str::from("path"), path.clone());
-        home.insert(Str::from("alias"), Value::from("home"));
+        home.insert(Str::lit("path"), path.clone());
+        home.insert(Str::lit("alias"), Value::from("home"));
         matches!(path, Value::Str(_))
             && homes::well_formed(os, &Value::Array(vec![Value::Object(home)]))
     };

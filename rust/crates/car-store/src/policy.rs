@@ -1,6 +1,7 @@
 //! The switches the state holds: recovery on or off, and per conversation; the tiers and holds of schema 4
 //! (store/policy.py).
 
+use car_machine::json::Str;
 use car_machine::json::Value;
 use rusqlite::Connection;
 
@@ -207,8 +208,8 @@ impl Store {
             Ok(held)
         })?;
         let mut answer = Row::new();
-        answer.insert(crate::value::key("tier"), tier.clone());
-        answer.insert(crate::value::key("held"), int(held));
+        answer.insert(Str::lit("tier"), tier.clone());
+        answer.insert(Str::lit("held"), int(held));
         Ok(answer)
     }
 

@@ -50,6 +50,19 @@ impl Runtime {
         {
             self.states(true, &[]);
         }
+        if (state == "turn_started"
+            || state == WITHDRAWN_UNCONFIRMED
+            || car_machine::vocab_gen::domain_states::TERMINAL.contains(&state))
+            && decode_gates(field(record, "gate_eval"))
+                .get("thread_available")
+                .is_some_and(|gate| {
+                    gate.1 == car_policy::classify::vocab_gen::domain_gates::SESSION
+                })
+        {
+            let _ = self
+                .state
+                .host_end(&super::agent_host::choice(record), false);
+        }
         if self.arming.moved(record, state) {
             self.states(true, &[]);
         }
@@ -215,6 +228,9 @@ impl Runtime {
             return false;
         };
         if gate.0 != PASS || gate.1 != car_policy::classify::vocab_gen::domain_gates::SESSION {
+            return false;
+        }
+        if self.agent_host_missed(record) {
             return false;
         }
         self.arming

@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use car_machine::json::Value;
+use car_machine::domain::record::Record;
+use car_machine::json::{Str, Value};
 use rusqlite::{Connection, OpenFlags};
 
 use crate::columns::{notice_select, record_select};
@@ -19,6 +20,7 @@ use crate::schema::{
     SCHEMA_VERSION, TABLES_V4, create_schema, marked, readable_from, table_set, tables,
     validate_schema, write_mark,
 };
+use crate::tx::{Begin, Tx};
 use crate::validate::{flag, timestamp, uuid, validated_notice, validated_record, validated_tier};
 use crate::value::{Row, execute, get, integer, rows, string};
 
@@ -95,7 +97,7 @@ pub fn connect(path: &Path) -> rusqlite::Result<Connection> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_CREATE
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let connection = Connection::open_with_flags(path, flags)?;
+    let connection = Connection::open_with_flags(car_machine::pyfile::extended(path), flags)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     cap_page_cache(&connection, "main")?;
     Ok(connection)
@@ -193,12 +195,16 @@ impl Store {
         }
         let marking = migrate_allowed && version == SCHEMA_VERSION && !marked(self.connection())?;
         let writing = version < SCHEMA_VERSION || marking;
-        let statement = if writing { "BEGIN IMMEDIATE" } else { "BEGIN" };
+        let mode = if writing {
+            Begin::Immediate
+        } else {
+            Begin::Deferred
+        };
         let clock = &self.clock;
         let mut migrated_from = None;
         let mut record_sql = None;
         let connection = self.connection.as_ref().expect("opened above");
-        begin(connection, statement, |connection| {
+        begin(connection, mode, |connection| {
             let version = integer(connection, "PRAGMA user_version", &[])?;
             let found = tables(connection)?;
             if found.is_empty() && version == 0 {
@@ -296,7 +302,7 @@ impl Store {
 
     /// `_transaction()`: a write transaction, taken before anything that might change a row.
     pub(crate) fn transaction<T>(&self, body: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        begin(self.open_connection()?, "BEGIN IMMEDIATE", body)
+        begin(self.open_connection()?, Begin::Immediate, body)
     }
 
     /// `_transaction()` for core's errand guard alone (seat fix72, issue #72): a write transaction on this connection
@@ -315,12 +321,12 @@ impl Store {
         if connection.is_autocommit() {
             detach_attached(connection);
         }
-        begin(connection, "BEGIN IMMEDIATE", body)
+        begin(connection, Begin::Immediate, body)
     }
 
     /// `_read()`: one consistent snapshot, without blocking writers.
     pub(crate) fn read<T>(&self, body: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        begin(self.open_connection()?, "BEGIN", body)
+        begin(self.open_connection()?, Begin::Deferred, body)
     }
 
     /// `_row(connection, interruption_id)`.
@@ -329,12 +335,26 @@ impl Store {
         connection: &Connection,
         interruption_id: &str,
     ) -> Result<Option<Row>> {
+        Ok(self
+            .record_row(connection, interruption_id)?
+            .map(Record::into_row))
+    }
+
+    pub(crate) fn record_row(
+        &self,
+        connection: &Connection,
+        interruption_id: &str,
+    ) -> Result<Option<Record>> {
         let found = rows(
             connection,
             &format!("{} WHERE interruption_id=?", self.record_sql),
             &[string(interruption_id)],
         )?;
-        found.into_iter().next().map(validated_record).transpose()
+        found
+            .into_iter()
+            .next()
+            .map(|row| validated_record(row).map(Record::from_row))
+            .transpose()
     }
 
     /// Every record the query (after the record select) gives, validated.
@@ -344,13 +364,26 @@ impl Store {
         rest: &str,
         parameters: &[Value],
     ) -> Result<Vec<Row>> {
+        Ok(self
+            .record_rows(connection, rest, parameters)?
+            .into_iter()
+            .map(Record::into_row)
+            .collect())
+    }
+
+    pub(crate) fn record_rows(
+        &self,
+        connection: &Connection,
+        rest: &str,
+        parameters: &[Value],
+    ) -> Result<Vec<Record>> {
         rows(
             connection,
             &format!("{}{rest}", self.record_sql),
             parameters,
         )?
         .into_iter()
-        .map(validated_record)
+        .map(|row| validated_record(row).map(Record::from_row))
         .collect()
     }
 
@@ -428,19 +461,6 @@ fn integer_text(connection: &Connection, sql: &str) -> Result<String> {
     })
 }
 
-/// Rolls back the open transaction when a panic unwinds through `begin` (D15 catches panics at the thread, and a
-/// Store that outlives one must not keep its transaction and its RESERVED lock, as Python, whose `except Exception`
-/// always rolls back, never does).
-struct RollbackOnUnwind<'a>(&'a Connection);
-
-impl Drop for RollbackOnUnwind<'_> {
-    fn drop(&mut self) {
-        if std::thread::panicking() && !self.0.is_autocommit() {
-            let _ = self.0.execute_batch("ROLLBACK");
-        }
-    }
-}
-
 /// Every database ATTACHed to `connection` let go (`DETACH`): all but `main` and `temp`, in `PRAGMA database_list`'s
 /// order. Core attaches nothing of its own; what is here a plug's ledger attached. A list that cannot be read, or a file
 /// that cannot be let go, is left as it is.
@@ -467,34 +487,64 @@ fn detach_attached(connection: &Connection) {
 /// and SQLite's own error as `StoreError("State transaction failed")`. A panic in the body rolls back too.
 pub(crate) fn begin<T>(
     connection: &Connection,
-    statement: &str,
+    mode: Begin,
     body: impl FnOnce(&Connection) -> Result<T>,
 ) -> Result<T> {
-    let _guard = RollbackOnUnwind(connection);
     let outcome = (|| {
-        execute(connection, statement, &[])?;
-        let value = body(connection)?;
-        execute(connection, "COMMIT", &[])?;
-        Ok(value)
-    })();
-    match outcome {
-        Ok(value) => Ok(value),
-        Err(error) => {
-            if !connection.is_autocommit() {
-                execute(connection, "ROLLBACK", &[])
-                    .map_err(|_| Error::store("State transaction failed"))?;
+        let tx = match Tx::begin(connection, mode) {
+            Ok(tx) => tx,
+            Err(error) => {
+                Tx::rollback_open(connection)?;
+                return Err(error.into());
             }
-            match error {
-                Error::Sqlite(_) => Err(Error::store("State transaction failed")),
-                other => Err(other),
+        };
+        match body(connection) {
+            Ok(value) => {
+                tx.commit()?;
+                Ok(value)
+            }
+            Err(error) => {
+                tx.rollback()?;
+                Err(error)
             }
         }
-    }
+    })();
+    outcome.map_err(|error| match error {
+        Error::Sqlite(_) => Error::store("State transaction failed"),
+        other => other,
+    })
 }
 
 /// `_read_settings(connection)`: the one settings row, checked. An older watcher's state has no
 /// `observe_only`, and nothing there is only observed.
 pub(crate) fn read_settings(connection: &Connection) -> Result<Row> {
+    Ok(read_settings_facts(connection)?.into_row())
+}
+
+/// The four independently validated operational settings. `armed_at` keeps its original numeric kind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SettingsFacts {
+    pub enabled: bool,
+    pub armed_at: Value,
+    pub poll_seconds: i64,
+    pub observe_only: bool,
+}
+
+impl SettingsFacts {
+    pub fn into_row(self) -> Row {
+        let mut settings = Row::new();
+        settings.insert(Str::lit("enabled"), Value::Bool(self.enabled));
+        settings.insert(Str::lit("armed_at"), self.armed_at);
+        settings.insert(
+            Str::lit("poll_seconds"),
+            crate::value::int(self.poll_seconds),
+        );
+        settings.insert(Str::lit("observe_only"), Value::Bool(self.observe_only));
+        settings
+    }
+}
+
+pub(crate) fn read_settings_facts(connection: &Connection) -> Result<SettingsFacts> {
     let found = rows(connection, "SELECT * FROM settings", &[])?;
     if found.len() != 1 || !crate::value::py_eq(get(&found[0], "singleton"), &crate::value::int(1))
     {
@@ -514,12 +564,12 @@ pub(crate) fn read_settings(connection: &Connection) -> Result<Row> {
         row.get("observe_only").unwrap_or(&crate::value::int(0)),
         "observe_only",
     )?;
-    let mut settings = Row::new();
-    settings.insert(crate::value::key("enabled"), Value::Bool(enabled));
-    settings.insert(crate::value::key("armed_at"), armed_at);
-    settings.insert(crate::value::key("poll_seconds"), crate::value::int(poll));
-    settings.insert(crate::value::key("observe_only"), Value::Bool(observe_only));
-    Ok(settings)
+    Ok(SettingsFacts {
+        enabled,
+        armed_at,
+        poll_seconds: poll,
+        observe_only,
+    })
 }
 
 /// `time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(seconds))`.
@@ -550,6 +600,10 @@ fn civil(days: i64) -> (i64, i64, i64) {
 }
 
 #[cfg(test)]
+#[path = "session_tests.rs"]
+mod tx_properties;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -560,7 +614,7 @@ mod tests {
             .execute_batch("CREATE TABLE t (x INTEGER)")
             .unwrap();
         let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let _ = begin(&connection, "BEGIN IMMEDIATE", |connection| -> Result<()> {
+            let _ = begin(&connection, Begin::Immediate, |connection| -> Result<()> {
                 connection
                     .execute_batch("INSERT INTO t VALUES (1)")
                     .unwrap();
@@ -576,7 +630,7 @@ mod tests {
             .query_row("SELECT count(*) FROM t", [], |row| row.get(0))
             .unwrap();
         assert_eq!(count, 0);
-        begin(&connection, "BEGIN IMMEDIATE", |_| Ok(())).unwrap();
+        begin(&connection, Begin::Immediate, |_| Ok(())).unwrap();
     }
 
     #[test]

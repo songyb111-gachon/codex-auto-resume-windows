@@ -11,6 +11,7 @@
 use std::path::{Path, PathBuf};
 
 use car_config::Paths;
+use car_machine::pyfile::unlink;
 use car_machine::pyval::Py;
 
 /// install.ps1 `$Journal`.
@@ -148,14 +149,6 @@ fn folder_attribute(path: &Path) -> bool {
 #[cfg(not(windows))]
 fn folder_attribute(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
-}
-
-/// `os.unlink(path)`: DeleteFileW, which refuses a read-only file (std's `remove_file` clears the attribute first).
-fn unlink(path: &Path) -> std::io::Result<()> {
-    if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.permissions().readonly()) {
-        return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
-    }
-    std::fs::remove_file(path)
 }
 
 /// A removal that found nothing to remove: rmtree passes over it.

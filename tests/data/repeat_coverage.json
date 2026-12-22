@@ -323,6 +323,7 @@
     "rust-thread: advanced/rust/crates/car-adv/src/codex/headless.rs | start | try_spawn_deep": "thread-headless-run",
     "rust-thread: advanced/rust/crates/car-adv/src/codex/session.rs | start | spawn_deep": "excluded: one for each helper process, which Session.exit and its drop end and wait for, with the reader",
     "rust-thread: advanced/rust/crates/car-adv/src/control/fleet.rs | spawn_access | try_spawn_deep": "thread-fleet-access",
+    "rust-thread: advanced/rust/crates/car-adv/src/courier/channels/smtp.rs | resolved | thread::Builder::new": "excluded: one for each mail sent, by a courier whose process ends after its pass; left behind only while Windows does not answer for the name",
     "rust-thread: advanced/rust/crates/car-adv/src/courier/api.rs | serve_one | thread::spawn": "thread-api-request",
     "rust-thread: advanced/rust/crates/car-adv/src/courier/api.rs | start_on | try_spawn_deep": "thread-api-request",
     "rust-thread: advanced/rust/crates/car-adv/src/courier/api.rs | start_on | try_spawn_deep #2": "thread-api-request",
@@ -337,7 +338,8 @@
     "rust-thread: advanced/rust/crates/car-adv/src/hook/handler.rs | main_within | try_spawn_deep": "excluded: the Stop hook's process lives for one answer and ends",
     "rust-thread: advanced/rust/crates/car-adv/src/measure_held.rs | add_all | try_spawn_deep": "excluded: only in a measurement a person asks for, at most four, each waited for before the measurement ends",
     "rust-thread: advanced/rust/crates/car-adv/src/report/flow.rs | start | try_spawn_deep": "excluded: one at a time: a report is refused while another is made or sent (inner.running)",
-    "rust-thread: advanced/rust/crates/car-adv/src/report/github.rs | drained | thread::spawn": "excluded: two for each run of gh, which waits until both have ended, its time limit past or not",
+    "rust-thread: advanced/rust/crates/car-adv/src/report/github.rs | drained | thread::spawn": "excluded: two for each run of gh, one run at a time in a report, which waits until both have ended; past its time limit gh is ended, and each ends when the last program gh started lets go of its output",
+    "rust-thread: advanced/rust/crates/car-adv/src/report/github.rs | fed | thread::spawn": "excluded: one for each run of gh, one run at a time in a report; it ends when gh has read its input or has ended, and gh is ended at its time limit",
     "rust-thread: advanced/rust/crates/car-adv/src/surfaces.rs | bare | try_spawn_deep": "excluded: one at a time: an account switch is refused while another runs (switch_state)",
     "rust-thread: advanced/rust/crates/car-adv-bin/src/hook_launcher.rs | relay_thread | thread::spawn": "excluded: a launcher lives for one relay and ends",
     "rust-thread: advanced/rust/crates/car-adv-bin/src/hook_launcher.rs | answer | thread::spawn": "excluded: a launcher lives for one relay and ends"

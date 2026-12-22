@@ -19,6 +19,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -462,9 +463,13 @@ class TickParityTests(Scratch):
         self.assertEqual((made[0]["records"], made[0]["waiting"], made[0]["sends"]), (3, 3, 0))
         rows = bench_reference.tick_rows(fixtures, (3,), 3, 1, bench_reference.REFERENCE, 30.0)
         out = self.base / "rust.json"
+        profile = self.base / "rust-profile"
+        profile.mkdir()
+        env = bench_reference.environment(profile, ROOT / "src")
+        env.update(TEMP=str(profile), TMP=str(profile))
         done = subprocess.run([str(exe), "bench", "tick", "--fixtures", str(fixtures), "--records", "3", "--samples", "3",
                                "--warmup", "1", "--budget", "30", "--json", str(out)], capture_output=True,
-                              creationflags=NO_WINDOW, timeout=900, env=dict(os.environ, CAR_NO_REAL_ENGINE="1"))
+                              creationflags=NO_WINDOW, timeout=900, env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
         rust = json.loads(out.read_text(encoding="utf-8"))
         self.assertEqual((rust["schema"], rust["side"]), (bench_reference.SCHEMA, "rust"))
@@ -475,6 +480,161 @@ class TickParityTests(Scratch):
         self.assertGreater(rust["rows"][0]["allocs"], 0)
         self.assertIsNone(rows[0]["allocs"])
         self.assertTrue(fixtures.joinpath("records-3", "fixture.json").is_file())
+        control = bench_reference.tick_rows(fixtures, (3,), 1, 0, bench_reference.REFERENCE, 30.0, stale=True)[0]
+        done = subprocess.run([str(exe), "bench", "tick", "--fixtures", str(fixtures), "--records", "3", "--samples", "1",
+                               "--warmup", "0", "--json", str(out), "--stale-path-control"], capture_output=True,
+                              creationflags=NO_WINDOW, timeout=900, env=env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        rust_control = json.loads(out.read_text(encoding="utf-8"))["rows"][0]
+        self.assertEqual(rust_control["measure"], "tick-stale-path-control")
+        for key in ("measure", "records", "waiting", "backend_calls"):
+            self.assertEqual(rust_control[key], control[key])
+        # Retry now creates a real usage request, while leaving the record waiting. Both
+        # benchmarks must reject this world even if the final waiting count would match.
+        setup = bench_reference.SCRIPT.partition('\nif mode == "make":')[0] + r'''
+store = Store(folder / "state", clock=lambda: CLOCK)
+try:
+    row = store.all_records()[0]
+    accepted, why = store.request_retry_now(row["interruption_id"], CLOCK)
+    asked = store.ask_usage_check(row["interruption_id"], CLOCK)
+    print(json.dumps({"accepted": accepted and asked, "why": why}))
+finally:
+    store.close()
+'''
+        request = self.base / "request"
+        request.mkdir()
+        self.assertTrue(bench_reference.run_reference(bench_reference.REFERENCE, request, "request",
+                        fixtures / "records-3", script=setup)["accepted"])
+        with self.assertRaisesRegex(SystemExit, "waiting fixture made a backend question or send"):
+            bench_reference.tick_rows(fixtures, (3,), 1, 0, bench_reference.REFERENCE, 30.0)
+        rejected = subprocess.run([str(exe), "bench", "tick", "--fixtures", str(fixtures), "--records", "3", "--samples", "1",
+                                   "--warmup", "0"], capture_output=True, creationflags=NO_WINDOW, timeout=900, env=env)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn(b"waiting fixture made a backend question or send", rejected.stderr)
+
+
+class TickFixtureGuards(Scratch):
+    THREAD = "0a1b2c3d-0000-7000-8000-000000000001"
+
+    def fixture(self):
+        folder = self.base / "fixture"
+        sessions = folder / "codex-home" / "sessions"
+        sessions.mkdir(parents=True)
+        path = sessions / f"rollout-{self.THREAD}.jsonl"
+        path.write_text(json.dumps({"type": "session_meta", "payload": {"id": self.THREAD}}) + "\n", encoding="utf-8")
+        (folder / "fixture.json").write_text(json.dumps({"records": 1, "threads": [self.THREAD]}), encoding="utf-8")
+        self.sql(folder, "CREATE TABLE threads(id TEXT, rollout_path TEXT)")
+        self.sql(folder, "INSERT INTO threads VALUES (?,?)", (self.THREAD, str(path)))
+        return folder, path
+
+    @staticmethod
+    def sql(folder, statement, params=()):
+        db = sqlite3.connect(folder / "codex-home" / "state_5.sqlite")
+        try:
+            rows = db.execute(statement, params).fetchall()
+            db.commit()
+            return rows
+        finally:
+            db.close()
+
+    def test_final_copy_rebases_and_stale_control_preserves_paths(self):
+        fixture, path = self.fixture()
+        corrected, stale = self.base / "corrected", self.base / "stale"
+        shutil.copytree(fixture, corrected)
+        shutil.copytree(fixture, stale)
+        bench_reference.rebase_rollouts(corrected, 1)
+        bench_reference.rebase_rollouts(stale, 1, stale=True)
+        self.assertEqual(self.sql(corrected, "SELECT rollout_path FROM threads")[0][0],
+                         str((corrected / "codex-home" / "sessions" / path.name).resolve()))
+        for folder in (stale, fixture):
+            self.assertEqual(self.sql(folder, "SELECT rollout_path FROM threads")[0][0], str(path))
+
+    def test_wrong_requested_count_is_refused(self):
+        fixture, _ = self.fixture()
+        (fixture / "fixture.json").write_text(json.dumps({"records": 2, "threads": [self.THREAD]}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "record count"):
+            bench_reference.rebase_rollouts(fixture, 1)
+
+    def test_wrong_thread_set_is_refused(self):
+        fixture, path = self.fixture()
+        other = "0a1b2c3d-0000-7000-8000-000000000002"
+        self.sql(fixture, "UPDATE threads SET id=?", (other,))
+        path.write_text(json.dumps({"type": "session_meta", "payload": {"id": other}}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "thread set"):
+            bench_reference.rebase_rollouts(fixture, 1)
+
+    def test_rollout_escape_is_refused(self):
+        fixture, path = self.fixture()
+        outside = path.parent.parent / "outside.jsonl"
+        shutil.copyfile(path, outside)
+        self.sql(fixture, "UPDATE threads SET rollout_path=?", (str(path.parent / ".." / outside.name),))
+        with self.assertRaisesRegex(ValueError, "escapes copied sessions"):
+            bench_reference.rebase_rollouts(fixture, 1)
+
+    def test_wrong_meta_is_refused(self):
+        fixture, path = self.fixture()
+        path.write_text(json.dumps({"type": "session_meta", "payload": {"id": "wrong"}}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "session_meta mismatch"):
+            bench_reference.rebase_rollouts(fixture, 1)
+
+
+class TickChangingWorldTests(Scratch):
+    def test_both_engines_keep_the_recorded_ordered_changing_world_observations(self):
+        from rustdiff import refpython, tick_world
+        exe = harness_binary()
+        if exe is None:
+            self.skipTest("no car-harness build")
+        try:
+            refpython.interpreter()
+        except (SystemExit, OSError, RuntimeError) as why:
+            self.skipTest(f"no bundled runtime: {why}")
+        fixtures = self.base / "fixtures"
+        bench_reference.make_fixtures(fixtures, (2,), bench_reference.REFERENCE)
+        expected = json.loads(tick_world.CORPUS.read_text(encoding="utf-8"))
+        actual = tick_world.measure_worlds(exe, fixtures)
+        self.assertEqual(set(actual), set(tick_world.SCENARIOS))
+        for action in actual:
+            with self.subTest(action=action, engine="rust"):
+                self.assertEqual(json.dumps(actual[action]["rust"], ensure_ascii=False),
+                                 json.dumps(expected[action]["rust"], ensure_ascii=False))
+            self.assertEqual(len(expected[action]["reference"]), 2, "both released set orders are frozen")
+            for order, observed in actual[action]["reference"].items():
+                with self.subTest(action=action, engine="reference", first=order):
+                    self.assertEqual(json.dumps(observed, ensure_ascii=False),
+                                     json.dumps(expected[action]["reference"][order], ensure_ascii=False))
+
+
+class TickProbeAnchorTests(unittest.TestCase):
+    def test_count_probe_keeps_resolve_body_and_restores_on_bad_anchor(self):
+        from unittest.mock import patch
+        from rustdiff import tick_time
+        original_read = Path.read_bytes
+        changed = {}
+
+        def read(path):
+            return changed[path] if path in changed else original_read(path)
+
+        def write(path, value):
+            changed[path] = value
+            return len(value)
+
+        with patch.object(Path, "read_bytes", read), patch.object(Path, "write_bytes", write):
+            originals = tick_time.instrument()
+            resolve = tick_time.CRATES / "car-codex/src/source/mod.rs"
+            self.assertNotIn(b"tick_probe::cached", changed[resolve])
+            tick_time.restore(originals)
+            self.assertEqual(changed, originals)
+            experimental = tick_time.instrument(experimental_cache=True)
+            self.assertIn(b"tick_probe::cached", changed[resolve])
+            tick_time.restore(experimental)
+            self.assertEqual(changed, originals)
+            broken = tick_time.CRATES / "car-codex/src/rollout/scan.rs"
+            changed[broken] = original_read(broken).replace(b"fn readline", b"fn moved_readline")
+            before = dict(changed)
+            with self.assertRaisesRegex(RuntimeError, "function anchor"):
+                tick_time.instrument()
+            for path, contents in changed.items():
+                self.assertEqual(contents, before[path] if path in before else original_read(path), str(path))
 
 
 if __name__ == "__main__":

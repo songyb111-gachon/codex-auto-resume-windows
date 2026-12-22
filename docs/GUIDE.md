@@ -71,7 +71,7 @@ edition and version, and where; asks only what the installer has a choice about 
 Windows sign-in on a first installation, and whether to change the edition when the other one is
 installed - shows how far the installer is and which step it is on, and ends by saying whether it
 finished, with the installer's exit code and its log, and offers to open the Dashboard. Run where its own
-version is installed already, it first offers Repair, which installs it again in place and keeps your settings,
+version is already installed, it first offers Repair, which installs it again in place and keeps your settings,
 everything waiting and the sign-in choice, or Remove, the uninstall with its question about the settings and the
 recovery history; a newer version updates as before, and `-Silent` asks neither. No console window
 opens. When it updates an installation whose Dashboard is open, it asks that Dashboard to close and opens it again
@@ -83,6 +83,11 @@ first: every program the installation runs is inside the archive. It loads DLLs 
 folder only, so a DLL lying beside it in Downloads is never loaded, and it stops if a `.config` file
 is beside it. Started from a command line, it passes switches such as `-SkipStartup` on to
 `Install.cmd`, and refuses anything but switches and plain words.
+
+If setup stops before it finishes, close anything holding the files and run the same installer again.
+For an unfinished first installation, the window asks about Windows sign-in again. For an update, it keeps
+your settings and pending recoveries and restarts a watcher the update stopped. If you were switching
+editions, confirm the switch again. Repair remains available for a completed installation of the same version.
 
 From v0.6.16, `-Silent` installs without a question and without waiting for a key:
 `CodexAutoResume-Setup-vX.Y.Z.exe -Silent`, which is how `winget` runs it. Nothing else changes: it prints what
@@ -275,8 +280,9 @@ When there is one newer than both the version you have and the newest release, a
 offer first, it asks whether to install it - and **Not now** is the button Enter presses. Saying yes
 installs that pre-release over the version you have, in the edition you have, after checking it
 against the checksum published beside it, and keeps your settings, your pause, everything waiting
-and the sign-in choice. Nothing else installs a pre-release: not the watcher, not the panel inside
-Codex and not Codex's tools, and `scripts/bootstrap.ps1 -Update` still installs releases only. From
+and the sign-in choice. The one other way to a pre-release is yours too: [Install another version...](#installing-another-version),
+which lists the pre-releases and installs the one you pick once you confirm it. The watcher, the panel inside
+Codex and Codex's tools install none, and `scripts/bootstrap.ps1 -Update` still installs releases only. From
 a command line, `-CheckOnly` prints the pre-release it found on a line of its own
 (`prerelease: v<version>`), and `-Version <version>` installs it. Where GitHub's list cannot be read, the
 answer says that pre-releases could not be checked, beside an answer about releases that does not depend on them;
@@ -532,8 +538,8 @@ Overview it is one line, ending in "..." where the card is too narrow; the other
 weekly limit is used up, **Why it is waiting** also says the day and time it resets, and that, if your account has a banked reset,
 Codex can use it (the desktop app's Settings > Usage & billing, or `/usage` in the CLI) - this product never knows whether it does.
 A reset that has already passed is not said: the reading is older than it. Nothing is read
-for this: usage is read only when a recovery is due, as it always was, and what is shown is the last
-of those readings - so it can be hours old, and its age says so. Only the numbers are kept, with the
+for this: usage is read when a recovery is due, when you ask (Retry now, Rescan), or to tell whether an error
+this version does not know was a limit, and what is shown is the last of those readings - so it can be hours old, and its age says so. Only the numbers are kept, with the
 time they were read: which window, how much is used, its length and its reset time. No account,
 plan or credit. (The advanced edition's two reset actions read usage on their own while one of their
 rules waits, and one of them keeps how many banked resets you have; its usage meter, when you turn it on,
@@ -826,7 +832,9 @@ ownership information. It never acquires a lock on the app's file.
   also fetches the edition's own measurement data, a file of its own, never the standard data above. It is trusted
   only so far: a measurement this release says failed stays failed, data for any Codex but your exact version is
   passed over, a failure in it adds the warning, a pass in it removes the "not measured" warning only for your exact
-  version, and data that has expired or is malformed anywhere is ignored whole. It hides and shows no capability.
+  version, and data that is malformed anywhere, is meant for a newer release or is older than what is in force is ignored whole.
+  Once it expires, its passes stop counting; its failures for your exact version stand, marked as old in Diagnostics, until newer
+  data takes its place. It hides and shows no capability.
 
   From v0.6.19 the Dashboard writes such a report of your own as well, in either edition:
   **Diagnostics > Compatibility report from this PC...** reads this installation's own records -
@@ -942,7 +950,7 @@ it off for one conversation, asking for a re-check, postponing a recovery. Previ
 the watcher, cancelling a recovery, giving a recovery its attempts back, letting a recovery that waits
 for you continue and clearing the history are all marked with MCP's `destructiveHint` to request approval. Codex and your approval settings
 decide whether to show a prompt; this project's tests check the annotations, and actual
-Codex approval behavior has not been observed for this release.
+Codex approval behavior has not been observed.
 
 The plugin is a thin front end over the same validated control layer the command line and the Start
 Menu window use: its tools call that layer directly, and the skill falls back to the commands below
@@ -1602,7 +1610,8 @@ has none, and then nothing is different.
 
 Both places are read, and every restriction either one makes holds: a switch set in either is set, the
 lower ceiling is the ceiling, and quiet hours set in either place hold, beside any quiet hours of your
-own. A value of the wrong type, out of its range or not in its form is ignored, as if it were not there.
+own. A QWORD is taken where the table says DWORD. A value of any other type, out of its range or not in
+its form is ignored, as if it were not there.
 A value that is there and cannot be read - access is denied, say, to it or to the whole key - is never
 taken for one that is not there: it holds the most it could. A switch is set, the ceiling is 1, and quiet
 hours whose times cannot be read send nothing at any hour, as `ForceObserveOnly` does.
@@ -1776,6 +1785,9 @@ real resume happen.
 
 Remove it from Windows **Settings > Apps**, run the setup program again and choose **Remove**, run
 `Uninstall.cmd` from a release archive, or ask Codex to uninstall auto resume.
+If a file is in use, close the app using it and try again from **Settings > Apps**.
+Choosing to delete settings and recovery history also deletes the app's backups of the recovery database,
+including copies made before a format change or when installing another version.
 `Uninstall.cmd` keeps your settings and pending recoveries by default (it deletes its main and
 error logs and, from v0.6.28, its `numbers.log`; `logs\launcher.log` and `logs\codex-start.log` stay), so reinstalling picks them up; `Uninstall.cmd -Purge` deletes those too, or you can delete the installation folder
 (by default `%USERPROFILE%\.codex-auto-resume\`) yourself. Asking Codex stops the watcher,
@@ -1877,8 +1889,8 @@ Design rules enforced in code:
   category listed as never recovered under
   [What is recovered, and what is not](#what-is-recovered-and-what-is-not).
 - **Values are data, not script.** Windows PowerShell runs the installer, the uninstaller and the
-  plugin's setup script. The tool's own code also uses it, each time with a fixed script, to list
-  the ChatGPT/Codex processes and raise notifications (and, until v0.6.27, to create the Start Menu shortcut). Values such
+  plugin's setup script. The tool's own code also uses it, each time with a fixed script, to raise Windows notifications
+  (and, until v0.6.24, to list the ChatGPT/Codex processes and, until v0.6.27, to create the Start Menu shortcut). Values such
   as a conversation title or a folder name reach those scripts as environment variables, which the
   scripts read as plain text and do not run. Releases v0.4.0 through v0.5.6 wrote those names into
   the script text, where a name containing a curly quote could run PowerShell; v0.5.7 and later
@@ -1945,8 +1957,9 @@ to wherever your other Git marketplaces are hosted:
   compatibility data* on the same page - and a *Check for updates* that github.com answered -
   fetches the Codex compatibility data with one `GET` to one fixed address on
   raw.githubusercontent.com, with nothing about your machine in it; this installation's own
-  validator keeps it only if it is valid, and it can only make the watcher more careful. None of
-  it happens unless you ask for it. What other people report about a Codex version is not fetched at
+  validator keeps it only if it is valid, and it can only make the watcher more careful. In the advanced edition the
+  same press makes one more `GET` like it, for that edition's measurement data. None of
+  it happens unless you ask for it (the advanced edition's weekly update check, off until you turn it on, asks for you). What other people report about a Codex version is not fetched at
   all: its counts come with the release, and your own report reaches GitHub only as a pull request
   you open with the separate reporter.
 - **Marketplace hosts, while an installer runs.** v0.6.0 names only
@@ -1992,9 +2005,10 @@ changing a language makes no network request. [PRIVACY.md](PRIVACY.md) has the d
   the thread was confirmed loaded, the interruption was reserved, one continuation was submitted through
   `codex queue`, and delivery was independently confirmed 30 seconds later. That is one run, not a
   track record. Transient-failure recovery has been exercised by tests, not yet by a real outage.
-- The notification-area popup has not been exercised with a real click on its icon in Explorer.
-- No translation has been reviewed by a native speaker: tests check that each one is complete, keeps its
-  placeholders and is current, and wording is not checked.
+- The notification-area popup has been opened with a real click on its icon in Explorer on one machine only, at 150 per cent
+  scale; its tests drive a real window of its own rather than the click.
+- One reader has reviewed the Russian labels ([CONTRIBUTORS.md](CONTRIBUTORS.md)); nobody is recorded as having reviewed any other
+  translation. Tests check that each one is complete, keeps its placeholders and is current, and wording is not checked.
 
 ## Testing
 

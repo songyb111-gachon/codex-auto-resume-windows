@@ -961,8 +961,34 @@ fn nowhere_paths() -> Result<car_config::Paths, Fault> {
     .map_err(Fault::class)
 }
 
-/// The binding of the code `session`: a `Scoped` over a state never opened, every read asked of the test's object.
-fn standin_binding(session: i64) -> Result<car_adv::capabilities::Binding, Fault> {
+/// The private state folder of one test's AutoSwitch, gone with it. v0.6.29's look keeps there which sets of waits it
+/// tried (engine/autoswitch/times.rs, state/marks.rs), which the reference keeps in the object and no `Scoped` of a test
+/// answers.
+struct Marks(PathBuf);
+
+impl Marks {
+    fn new(session: i64) -> Result<Marks, Fault> {
+        let folder =
+            std::env::temp_dir().join(format!("advserve-switch-{}-{session}", std::process::id()));
+        std::fs::create_dir_all(&folder).map_err(|_| Fault::class("OSError"))?;
+        Ok(Marks(folder))
+    }
+    fn paths(&self) -> Result<car_config::Paths, Fault> {
+        let home = self.0.to_string_lossy().into_owned();
+        let os = car_config::Os::here(false, Arc::new(crate::Links));
+        car_config::Paths::new(Some(&home), &home, &|_| None, os).map_err(Fault::class)
+    }
+}
+
+impl Drop for Marks {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The binding of the code `session`: a `Scoped` that is on, every read the test's object has asked of it, the rest a
+/// state in `marks`.
+fn standin_binding(session: i64, marks: &Marks) -> Result<car_adv::capabilities::Binding, Fault> {
     use car_adv::state::scoped::Scoped;
     use car_adv::state::standin::StandIn;
     let asker = Arc::new(AskStandIn { session });
@@ -971,7 +997,7 @@ fn standin_binding(session: i64) -> Result<car_adv::capabilities::Binding, Fault
         car_adv::registry::Registry::new(Vec::new()).map_err(|_| Fault::class("RegistryError"))?,
     );
     let mut state = car_adv::state::AdvancedState::new(
-        nowhere_paths()?,
+        marks.paths()?,
         registry,
         Box::new(move || match clock.call("now", Vec::new()) {
             Ok(Value::Int(whole)) => whole.as_i64().map_or(f64::NAN, |each| each as f64),
@@ -986,10 +1012,11 @@ fn standin_binding(session: i64) -> Result<car_adv::capabilities::Binding, Fault
     Ok(car_adv::capabilities::Binding::scope(
         swap::CAPABILITY,
         Arc::new(move |act: &mut dyn FnMut(&Scoped<'_>)| {
+            let on = || true;
             act(&Scoped {
                 state: &state,
                 capability: capability.clone(),
-                on: None,
+                on: Some(&on),
                 verdict: None,
                 armed: None,
             });
@@ -1001,6 +1028,7 @@ fn standin_binding(session: i64) -> Result<car_adv::capabilities::Binding, Fault
 struct Switch {
     code: RefCell<car_adv::engine::autoswitch::AutoSwitch>,
     binding: car_adv::capabilities::Binding,
+    _marks: Marks,
 }
 
 thread_local! {
@@ -1066,7 +1094,8 @@ fn autoswitch_new(session: i64, line: &Value) -> Result<Value, Fault> {
         },
     };
     let mut code = AutoSwitch::new(seams);
-    let binding = standin_binding(session)?;
+    let marks = Marks::new(session)?;
+    let binding = standin_binding(session, &marks)?;
     let _ = code.bind(binding.again());
     SWITCHES.with(|switches| {
         switches.borrow_mut().insert(
@@ -1074,6 +1103,7 @@ fn autoswitch_new(session: i64, line: &Value) -> Result<Value, Fault> {
             std::rc::Rc::new(Switch {
                 code: RefCell::new(code),
                 binding,
+                _marks: marks,
             }),
         )
     });

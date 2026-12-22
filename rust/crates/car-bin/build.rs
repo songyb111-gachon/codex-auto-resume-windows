@@ -1,5 +1,4 @@
-//! The setup program carries a manifest that asks for no elevation (BRIDGE.md section 4): Windows' installer detection
-//! would otherwise ask for administrator rights for a program whose name says setup.
+//! Every program carries the manifest of version_resource.rs (MANIFEST): no elevation, and paths past 260 characters.
 //!
 //! Every program of this crate that ships carries a version resource made from the manifest, as v0.6.26's C# programs
 //! did (build/make_gui.ps1's Get-VersionInfoSource; the tag's tests/test_reproducible.py VersionResourceTests): the
@@ -12,9 +11,6 @@ use std::path::PathBuf;
 include!("version_resource.rs");
 
 fn main() {
-    for argument in ["/MANIFEST:EMBED", "/MANIFESTUAC:level='asInvoker'"] {
-        println!("cargo:rustc-link-arg-bin=codex-auto-resume-setup={argument}");
-    }
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=version_resource.rs");
     let here = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));

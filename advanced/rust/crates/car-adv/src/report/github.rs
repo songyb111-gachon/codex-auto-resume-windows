@@ -253,15 +253,24 @@ fn drained(mut stream: impl std::io::Read + Send + 'static) -> std::thread::Join
     })
 }
 
+/// gh's input written whole and closed by a thread of its own, never waited for: one that gh does not read holds
+/// nothing but that thread, until gh ends and its pipe with it.
+fn fed(mut pipe: impl std::io::Write + Send + 'static, bytes: Vec<u8>) {
+    std::thread::spawn(move || {
+        // D15: a panic ends the writer; its pipe is closed either way
+        let _ = car_machine::caught::catch(|| pipe.write_all(&bytes));
+    });
+}
+
 impl Runner for ProcessRunner {
     /// `process.communicate(stdin, timeout=timeout)` (REVIEW-adv F3): one time limit over gh's output AND its exit -
     /// the readers joined with the time left, then the exit waited for with what is left of it - so a gh that exited
-    /// while a process it started still holds its pipes is not answered as done. On the limit: `kill()`, then
-    /// `communicate()` with no limit (the output read to its end, the exit reaped), then GhTimeout. The input is written
-    /// whole and closed before any wait, on this thread, as `_stdin_write` does.
+    /// while a process it started still holds its pipes is not answered as done. On the limit: `kill()`, the exit
+    /// reaped, then GhTimeout - what is left of the output is not waited for (the tag does, with no limit). The input is written
+    /// whole and closed by a thread of its own, so that a gh that does not read it is held to the same limit (its end
+    /// closes the pipe and ends that thread).
     fn run(&self, call: &Call) -> Result<Answer, RunError> {
         use car_platform::spawn::{Spawn, Stream, SystemStarter};
-        use std::io::Write;
         use std::time::{Duration, Instant};
         // The Rust lane's network guard (car-platform `realworld::NO_REAL_NETWORK`, seat guardfix): gh (the maintainer's
         // signed-in GitHub) and Codex's own sign-in and sign-out are not started; recorded by the program's file name
@@ -304,11 +313,8 @@ impl Runner for ProcessRunner {
         .into_iter()
         .flatten()
         .collect();
-        if let Some(mut pipe) = child.stdin.take() {
-            if let Some(bytes) = &call.stdin {
-                let _ = pipe.write_all(bytes);
-            }
-            drop(pipe);
+        if let Some(pipe) = child.stdin.take() {
+            fed(pipe, call.stdin.clone().unwrap_or_default());
         }
         let settled = (|| {
             for reader in &readers {
@@ -334,8 +340,8 @@ impl Runner for ProcessRunner {
             .into_iter()
             .map(|reader| reader.join().unwrap_or_default());
         let Some(status) = settled else {
+            // what gh started may hold its pipes for as long as it likes: the readers are left to end with it
             let _ = child.kill();
-            outputs.for_each(drop);
             let _ = child.wait();
             return Err(RunError::Timeout);
         };
@@ -807,25 +813,4 @@ pub fn inspect(
 }
 
 #[cfg(test)]
-mod tests {
-    /// Two bytes, then a panic, as a reader's own bug would.
-    struct Panicking(bool);
-
-    impl std::io::Read for Panicking {
-        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-            if std::mem::replace(&mut self.0, true) {
-                panic!("a reader's bug")
-            }
-            buffer[..2].copy_from_slice(b"ok");
-            Ok(2)
-        }
-    }
-
-    #[test]
-    fn a_reader_that_panics_answers_what_it_had_read() {
-        assert_eq!(
-            super::drained(Panicking(false)).join().ok(),
-            Some(b"ok".to_vec())
-        );
-    }
-}
+mod tests;

@@ -14,6 +14,9 @@
 //! Every member here is an intended difference from v0.6.26 (the stage-2 rule): with the NULL plug none of them is ever
 //! asked or answered (`Guarded::verify` asks only a plug that wants P23).
 
+/// Core's launch guard asked again by a channel (v0.6.29, FLOW-4): false, and nothing may be written to Codex any more.
+pub type Still<'a> = &'a dyn Fn() -> bool;
+
 /// The points core asks a plug at (`domain.plugwords.Point`), P23 added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Point {

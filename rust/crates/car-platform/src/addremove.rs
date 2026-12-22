@@ -274,7 +274,7 @@ fn str_repr(text: &Str, points: &mut Vec<u32>) {
 }
 
 /// `str.isprintable()` of one code point (the reference interpreter's table, `printable_gen.rs`).
-fn is_printable(point: u32) -> bool {
+pub fn is_printable(point: u32) -> bool {
     use crate::printable_gen::PRINTABLE;
     PRINTABLE
         .binary_search_by(|&(low, high)| {

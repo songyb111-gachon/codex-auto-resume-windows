@@ -197,14 +197,17 @@ class IntendedVerdicts(unittest.TestCase):
 class Nu13Parts(unittest.TestCase):
     def test_a_korean_catalog_is_the_tags_once_every_part_is_taken_out(self):
         from rustdiff import nu13
-        korean = [(ours, old) for ours, old in nu13.pairs() if ours.get(nu13.MAKER) != old.get(nu13.MAKER)]
-        self.assertEqual(len(korean), 1, "makerword changed the Checked sentence in Korean only")
-        ours, old = korean[0]
+        languages = sorted(each.stem for each in nu13.LOCALES.glob("*.json"))
+        changed = {language: pair for language, pair in zip(languages, nu13.pairs())
+                   if pair[0].get(nu13.MAKER) != pair[1].get(nu13.MAKER)}
+        self.assertEqual(sorted(changed), ["de", "ko", "ru", "uk"],
+                         "makerword changed the Checked sentence in Korean, v0.6.29's review (seat l10n) in the others")
+        ours, old = changed["ko"]
         made = nu13.explain(json.dumps(old, ensure_ascii=False), json.dumps(ours, ensure_ascii=False))
         self.assertEqual(made, {"local": [], "catalog_entries": len(nu13.ADDED), "compatible_sentence": 1,
                                 "moved_words": len(nu13.MOVED), "setup_words": len(nu13.SETUP), "maker_sentence": 1,
                                 "history_words": len(nu13.HISTORY), "logs76_words": len(nu13.LOGS76), "memnow_words": len(nu13.MEMNOW),
-                                "weekly_sentence": 1})
+                                "weekly_sentence": 1, "reviewed_words": True})
 
     def test_every_catalog_is_the_tags_once_the_saved_resets_sentence_is_put_back(self):
         # Seat resetname: the sentence changed in every language, once in each catalog and under a count of its own.
@@ -217,6 +220,15 @@ class Nu13Parts(unittest.TestCase):
                 self.assertIsNotNone(made, "something else than nu13's parts differs")
                 self.assertEqual(made["weekly_sentence"], 1)
                 self.assertEqual(made["maker_sentence"], int(ours[nu13.MAKER] != old[nu13.MAKER]))
+                self.assertTrue(made["reviewed_words"], "v0.6.29's review changed values in every catalog (seat l10n)")
+
+    def test_a_reviewed_value_is_put_back_only_under_its_own_key(self):
+        from rustdiff import nu13
+        key, pairs = next((key, pairs) for key, pairs in nu13.reviewed().items() if len(pairs) == 1)
+        (ours, old), = pairs
+        self.assertEqual(nu13.put_back_reviewed(json.dumps({key: ours})), (json.dumps({key: old}), True))
+        for beside in ({"other.key": ours}, {key: ours + "x"}, [ours]):
+            self.assertEqual(nu13.put_back_reviewed(json.dumps(beside)), (json.dumps(beside), False))
 
     def test_counts_are_explained_only_by_exactly_the_words_added(self):
         from rustdiff import nu13

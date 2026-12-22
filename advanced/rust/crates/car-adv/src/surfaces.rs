@@ -839,6 +839,8 @@ pub fn runs(runtime: &Runtime) -> Vec<Value> {
 /// `_KINDS`: {(Codex home, conversation id): (its kind or None, when it was read)}, for the life of the process.
 type Kinds = HashMap<(String, String), (Option<&'static str>, f64)>;
 
+mod session_rows;
+
 fn kinds() -> &'static Mutex<Kinds> {
     static KINDS: OnceLock<Mutex<Kinds>> = OnceLock::new();
     KINDS.get_or_init(|| Mutex::new(HashMap::new()))
@@ -882,33 +884,21 @@ pub fn rows(runtime: &Runtime) -> Map {
     }
     let kinds_wanted = states.state_of(capability::OTHER_SESSIONS) != ArmingState::Off;
     let compact_wanted = states.state_of(capability::COMPACT_CONTINUE) == ArmingState::Armed;
-    if !(kinds_wanted || compact_wanted) {
+    let background = [
+        "headless_run",
+        "compact_continue",
+        "model_fallback",
+        "goal_continuation",
+    ]
+    .iter()
+    .any(|id| states.state_of(id) == ArmingState::Armed);
+    if !(kinds_wanted || compact_wanted || background) {
         return shown;
     }
     let Ok(listed) = listed(runtime) else {
         return shown;
     };
-    if kinds_wanted {
-        let found = (|| -> Option<Map> {
-            let source = Reader::of(runtime)?;
-            let mut found = Map::new();
-            for row in &listed {
-                if pyval::truthy(&get(row, "home_key")) {
-                    continue;
-                }
-                let kind = kind_of(&source, &get(row, "thread_id"))?;
-                if let Some(kind) = kind {
-                    let key = crate::state::py::py_str(&get(row, "interruption_id"));
-                    found.insert(Str::new(&key), text(kind));
-                }
-            }
-            Some(found)
-        })()
-        .unwrap_or_default();
-        if !found.is_empty() {
-            shown.insert(Str::new("kinds"), Value::Object(found));
-        }
-    }
+    session_rows::add(runtime, &listed, &mut shown, kinds_wanted, background);
     if compact_wanted {
         let compacting: Vec<Value> = listed
             .iter()
@@ -1097,7 +1087,7 @@ fn kind_of(source: &Reader, thread: &Value) -> Option<Option<&'static str>> {
     }
     let mut found = None;
     if !source.taken(&thread, &BTreeSet::new())? {
-        for kind in ["cli", "ide"] {
+        for kind in ["cli", "agent_host", "ide"] {
             if source.taken(&thread, &BTreeSet::from([kind.to_owned()]))? {
                 found = Some(kind);
                 break;

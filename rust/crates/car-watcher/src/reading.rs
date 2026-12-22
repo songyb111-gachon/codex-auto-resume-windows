@@ -117,7 +117,7 @@ impl car_engine::Store for NoStore {
     fn usage_check_taken(&self, _: &str) -> Py<Value> {
         Err(NONE)
     }
-    fn usage_checked(&self, _: &str, _: f64, _: &str, _: &Value) -> Py<Option<Row>> {
+    fn usage_answered(&self, _: &str, _: f64, _: f64, _: &str) -> Py<Option<Row>> {
         Err(NONE)
     }
     fn early_check_asked(&self, _: f64) -> Py<bool> {

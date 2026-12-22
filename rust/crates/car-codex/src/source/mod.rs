@@ -35,8 +35,10 @@ use crate::values::{
 };
 use crate::workspace;
 
+mod batch;
 mod chain;
 mod failed;
+mod projections;
 mod queue;
 mod turns;
 mod written;
@@ -279,25 +281,14 @@ impl LocalSource {
     /// Discover on every read so a running watcher never stays attached to the pre-migration database.
     pub fn resolve(&self, kind: &str) -> Result<String> {
         let found = crate::paths::kind(kind).ok_or(Error::Python("KeyError"))?;
-        let path = match newest_generation(self.os(), &self.home, kind) {
-            Ok(path) => path,
-            Err(_) => return Err(Error::unavailable()),
-        };
-        if let Some(path) = path {
-            let supported = (|| -> Option<bool> {
-                let resolved = safe_path(self.os(), &path).ok()?;
-                let connection = sql::connect(Path::new(&resolved)).ok()?;
-                Self::schema_ok(&connection, found).ok()
-            })();
-            if supported == Some(true) {
+        if let Some(path) = self.discover(kind)? {
+            if self.check_file(&path, found, sql::BUSY_TIMEOUT)?.is_some() {
                 return Ok(name_of(&path));
             }
-        } else if kind == "history" && self.history_not_made() {
-            return Err(Error::history_not_yet());
+            Err(Self::unsupported(kind))
+        } else {
+            Err(self.missing(kind))
         }
-        Err(Error::source(&format!(
-            "No Codex {kind} database with the required schema"
-        )))
     }
 
     /// `_history_not_made()` (v0.6.26 final): whether a home with no history database is one Codex has not made it in
@@ -318,23 +309,7 @@ impl LocalSource {
     /// `_db(kind)`: a read-only connection to the newest generation of one of `DB_KINDS`, for the length of `body`.
     /// A failed read of Codex's files is the one refusal (`SourceError`), never what Codex's files said.
     fn with_db<T>(&self, kind: &str, body: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        let name = self.resolve(kind)?;
-        let run = || -> Result<T> {
-            let path = safe_path(self.os(), &child(&self.home, &name))?;
-            if !winpath::same_path(&parent_of(&path), &self.home) {
-                return Err(Error::source(
-                    "Codex database path is outside configured home",
-                ));
-            }
-            let connection = sql::connect(Path::new(&path))?;
-            body(&connection)
-        };
-        match run() {
-            Err(Error::Sqlite | Error::Os | Error::Python("ValueError")) => {
-                Err(Error::unavailable())
-            }
-            other => other,
-        }
+        batch::ReadBatch::once(self).read(kind, body)
     }
 }
 
@@ -345,8 +320,8 @@ fn sort_by_ordinal(placed: &mut [Map]) -> Result<()> {
     let mut failure: Option<&'static str> = None;
     placed.sort_by(|a, b| {
         let (x, y) = (
-            a.get("rollout_ordinal").unwrap_or(&Value::Null),
-            b.get("rollout_ordinal").unwrap_or(&Value::Null),
+            a.get("rollout_ordinal").unwrap_or(&car_machine::json::NULL),
+            b.get("rollout_ordinal").unwrap_or(&car_machine::json::NULL),
         );
         match (x, y) {
             (Value::Null, Value::Null) => return std::cmp::Ordering::Equal,
@@ -404,8 +379,8 @@ mod fixa_tests {
 
     fn turn(name: &str, ordinal: Value) -> Map {
         let mut row = Map::new();
-        row.insert(Str::from("turn_id"), Value::from(name));
-        row.insert(Str::from("rollout_ordinal"), ordinal);
+        row.insert(Str::lit("turn_id"), Value::from(name));
+        row.insert(Str::lit("rollout_ordinal"), ordinal);
         row
     }
 

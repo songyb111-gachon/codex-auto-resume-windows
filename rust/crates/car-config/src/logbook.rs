@@ -243,12 +243,16 @@ pub fn skipped(thread_id: &Value, turn_id: &Value, reason: &Value, kind: &Value)
     ))
 }
 
-/// `tail(path, count)`: the last `count` lines of a file, line ends dropped; none where it cannot be read.
+/// `tail(path, count)`: the last `count` lines of a file, line ends dropped; none where it cannot be read. A line ends
+/// at `\r\n`, at `\n` or at a `\r` alone, as Python's universal newlines read one (PLAT-6: a log cut off after a `\r`
+/// and written on).
 pub fn tail(path: &Path, count: i64) -> Vec<String> {
     let Ok(raw) = pyfile::read(path) else {
         return Vec::new();
     };
-    let decoded = String::from_utf8_lossy(&raw).replace("\r\n", "\n");
+    let decoded = String::from_utf8_lossy(&raw)
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
     let lines: Vec<&str> = decoded.split_inclusive('\n').collect();
     let count = count.max(0) as usize;
     if count == 0 {
@@ -256,7 +260,7 @@ pub fn tail(path: &Path, count: i64) -> Vec<String> {
     }
     lines[lines.len().saturating_sub(count)..]
         .iter()
-        .map(|line| line.trim_end_matches(['\r', '\n']).to_owned())
+        .map(|line| line.trim_end_matches('\n').to_owned())
         .collect()
 }
 
@@ -362,23 +366,30 @@ impl Logbook {
         self
     }
 
-    /// `doRollover`: the stream closed, the files moved down, the stream opened again.
+    /// `doRollover`: the stream closed, the files moved down, the stream opened again. A file that cannot be moved now
+    /// (a reader holds it) stops the rollover there, as an `os.rename` that raises stops Python's; the line is then
+    /// written to the log as it is, past the cap, and the next one tries again.
     fn rollover(&self, stream: &mut Option<File>) {
         *stream = None;
-        for i in (1..BACKUP_COUNT).rev() {
-            let (from, to) = (
-                format!("{}.{i}", self.file),
-                format!("{}.{}", self.file, i + 1),
-            );
-            if Path::new(&from).exists() {
-                let _ = fs::remove_file(&to);
-                let _ = (self.rename)(Path::new(&from), Path::new(&to));
-            }
-        }
-        let first = format!("{}.1", self.file);
-        let _ = fs::remove_file(&first);
-        let _ = (self.rename)(Path::new(&self.file), Path::new(&first));
+        let _ = self.move_down();
         *stream = append(&self.file);
+    }
+
+    /// The log and its backups each moved one place down, up to the first place that is free: only a full set drops its
+    /// oldest, and a rollover stopped half way has left a free place, so trying it again drops nothing more (PLAT-3).
+    fn move_down(&self) -> std::io::Result<()> {
+        let place = |i: u32| match i {
+            0 => self.file.clone(),
+            i => format!("{}.{i}", self.file),
+        };
+        let free = (1..=BACKUP_COUNT).find(|i| !Path::new(&place(*i)).exists());
+        if free.is_none() {
+            fs::remove_file(place(BACKUP_COUNT))?;
+        }
+        for i in (0..free.unwrap_or(BACKUP_COUNT)).rev() {
+            (self.rename)(Path::new(&place(i)), Path::new(&place(i + 1)))?;
+        }
+        Ok(())
     }
 
     /// `logger.info(line)`: one formatted line, rolled over first where it would reach the cap.
@@ -511,8 +522,8 @@ mod tests {
         let line = render(
             &thread,
             &Value::from("queued"),
-            &Value::Null,
-            &Value::Null,
+            &car_machine::json::NULL,
+            &car_machine::json::NULL,
             &Tokyo,
         )
         .unwrap();
@@ -524,7 +535,7 @@ mod tests {
             &thread,
             &Value::from("x"),
             &Value::from("newer_turn"),
-            &Value::Null,
+            &car_machine::json::NULL,
         )
         .unwrap();
         assert!(said.contains("failed turn ? not taken up (newer_turn): a newer turn"));

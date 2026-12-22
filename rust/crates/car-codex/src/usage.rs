@@ -3,14 +3,15 @@
 //! Never the account it belongs to, never a plan name, never a balance: the fields below and nothing else, so a
 //! reply that grows cannot start carrying something this product then logs.
 
+mod wire;
 use car_machine::domain::states;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
 
-fn entry(pairs: Vec<(&str, Value)>) -> Map {
+fn entry(pairs: Vec<(&'static str, Value)>) -> Map {
     let mut map = Map::new();
     for (key, value) in pairs {
-        map.insert(Str::from(key), value);
+        map.insert(Str::lit(key), value);
     }
     map
 }
@@ -19,12 +20,12 @@ fn unknown() -> Map {
     entry(vec![
         ("available", Value::Null),
         ("reset_at", Value::Null),
-        ("limit_type", Value::from("unknown")),
-        ("reason", Value::from("usage_snapshot_unknown")),
+        ("limit_type", Value::lit("unknown")),
+        ("reason", Value::lit("usage_snapshot_unknown")),
     ])
 }
 
-static NULL: Value = Value::Null;
+use car_machine::json::NULL;
 
 fn field<'a>(map: &'a Map, key: &str) -> &'a Value {
     map.get(key).unwrap_or(&NULL)
@@ -41,33 +42,16 @@ pub fn parse_usage(value: &Value) -> Py<Map> {
     let Value::Object(reply) = value else {
         return Ok(unknown());
     };
-    let legacy_holder;
-    let buckets: &Map = match reply.get("rateLimitsByLimitId") {
-        Some(Value::Object(found)) if !found.is_empty() => found,
-        _ => match reply.get("rateLimits") {
-            Some(Value::Object(legacy)) => {
-                legacy_holder = {
-                    let mut single = Map::new();
-                    single.insert(Str::from("legacy"), Value::Object(legacy.clone()));
-                    single
-                };
-                &legacy_holder
-            }
-            _ => {
-                legacy_holder = Map::new();
-                &legacy_holder
-            }
-        },
-    };
+    let buckets = wire::RateLimits::decode(reply).buckets;
     let mut windows: Vec<Value> = Vec::new();
     let mut blocked: Vec<Map> = Vec::new();
     let (mut spending, mut explicit_limit, mut named) = (false, false, !buckets.is_empty());
-    for (bucket_id, bucket) in buckets {
-        let Value::Object(bucket) = bucket else {
+    for (word, bucket) in &buckets {
+        let word = *word;
+        let Some(wire::Bucket(bucket)) = bucket.typed() else {
             return Ok(unknown());
         };
         named &= bucket.contains_key("primary") && bucket.contains_key("secondary");
-        let word = bucket_id.as_str().unwrap_or("");
         let safe_id = if ["codex", "premium", "legacy"].contains(&word) {
             word
         } else {
@@ -125,13 +109,14 @@ pub fn parse_usage(value: &Value) -> Py<Map> {
             }
         }
     }
-    let windows_value = Value::Array(windows.clone());
+    let any_windows = !windows.is_empty();
+    let windows_value = Value::Array(windows);
     if spending {
         return Ok(entry(vec![
             ("available", Value::Bool(false)),
             ("reset_at", Value::Null),
-            ("limit_type", Value::from("spend_or_credits")),
-            ("reason", Value::from("account_spend_or_credit_block")),
+            ("limit_type", Value::lit("spend_or_credits")),
+            ("reason", Value::lit("account_spend_or_credit_block")),
             ("windows", windows_value),
         ]));
     }
@@ -162,7 +147,7 @@ pub fn parse_usage(value: &Value) -> Py<Map> {
             ("limit_type", Value::from(kinds.join(","))),
             (
                 "reason",
-                Value::from("one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed"),
+                Value::lit("one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed"),
             ),
             ("windows", windows_value),
         ]));
@@ -171,19 +156,19 @@ pub fn parse_usage(value: &Value) -> Py<Map> {
         return Ok(entry(vec![
             ("available", Value::Bool(false)),
             ("reset_at", Value::Null),
-            ("limit_type", Value::from("unattributed")),
-            ("reason", Value::from("server_reports_rate_limit_reached")),
+            ("limit_type", Value::lit("unattributed")),
+            ("reason", Value::lit("server_reports_rate_limit_reached")),
             ("windows", windows_value),
         ]));
     }
-    if !windows.is_empty() {
+    if any_windows {
         return Ok(entry(vec![
             ("available", Value::Bool(true)),
             ("reset_at", Value::Null),
-            ("limit_type", Value::from("exposed_windows")),
+            ("limit_type", Value::lit("exposed_windows")),
             (
                 "reason",
-                Value::from("exposed_windows_available_specific_model_bucket_not_guaranteed"),
+                Value::lit("exposed_windows_available_specific_model_bucket_not_guaranteed"),
             ),
             ("windows", windows_value),
         ]));
@@ -194,8 +179,8 @@ pub fn parse_usage(value: &Value) -> Py<Map> {
         return Ok(entry(vec![
             ("available", Value::Null),
             ("reset_at", Value::Null),
-            ("limit_type", Value::from("unknown")),
-            ("reason", Value::from("usage_no_exposed_windows")),
+            ("limit_type", Value::lit("unknown")),
+            ("reason", Value::lit("usage_no_exposed_windows")),
             ("windows", Value::Array(Vec::new())),
         ]));
     }

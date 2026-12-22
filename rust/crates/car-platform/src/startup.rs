@@ -270,19 +270,35 @@ pub fn protocol_value(registry: &dyn Registry) -> Result<Option<String>, Startup
     }
 }
 
-/// Register the per-user URL protocol. Idempotent; true when something was written.
+/// The protocol key's own two values, each with what a registration holds. `URL Protocol` is what makes Windows treat
+/// the key as a protocol at all: with it gone, the command below it is never run.
+const PROTOCOL_VALUES: [(&str, &str); 2] = [("", "URL:Codex Auto Resume"), ("URL Protocol", "")];
+
+/// Whether the protocol key holds its own values as a registration writes them; a key or a value that is missing, or
+/// cannot be read, is not one that does, and the registration then writes them (or says why it cannot).
+fn protocol_marked(registry: &dyn Registry) -> bool {
+    let Ok(key) = Open::read(registry, Root::CurrentUser, PROTOCOL_KEY, KEY_READ) else {
+        return false;
+    };
+    PROTOCOL_VALUES
+        .iter()
+        .all(|(name, wanted)| key.query(name).ok().and_then(string_of).as_deref() == Some(*wanted))
+}
+
+/// Register the per-user URL protocol. Idempotent; true when something was written. A registration of which only the
+/// command survived is made whole again (PLAT-4).
 pub fn install_protocol(registry: &dyn Registry, command: &str) -> Result<bool, StartupError> {
-    if protocol_value(registry)?.as_deref() == Some(command) {
+    if protocol_value(registry)?.as_deref() == Some(command) && protocol_marked(registry) {
         return Ok(false);
     }
     let error = StartupError("Cannot register the URL protocol for the current user");
     {
         let key = Open::create(registry, Root::CurrentUser, PROTOCOL_KEY, KEY_SET_VALUE)
             .map_err(|_| error.clone())?;
-        key.set("", &Value::Str("URL:Codex Auto Resume".into()))
-            .map_err(|_| error.clone())?;
-        key.set("URL Protocol", &Value::Str(String::new()))
-            .map_err(|_| error.clone())?;
+        for (name, text) in PROTOCOL_VALUES {
+            key.set(name, &Value::Str(text.into()))
+                .map_err(|_| error.clone())?;
+        }
     }
     let key = Open::create(
         registry,

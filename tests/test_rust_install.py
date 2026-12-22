@@ -588,6 +588,8 @@ class InstallerProofs(unittest.TestCase):
         self.assertEqual([path.name for path in home.iterdir() if ".old-" in path.name or "migrating" in path.name
                           or "journal" in path.name], [])
         self.assertEqual(self.scratch.running_as(), "python")
+        self.assertFalse((home / ".codex-auto-resume-installing").exists())
+        self.assertFalse((home / "app/.codex-auto-resume-installing").exists())
         self.assertEqual(self.scratch.calls("engine")[-1], "setup --keep-state")
         self.assertIn("watcher-launcher.py", self.scratch.registered()["run"])
         self.assertEqual(self.scratch.snapshot(), kept)
@@ -696,7 +698,8 @@ class InstallerShapeTests(unittest.TestCase):
         ours, theirs = self.functions(self.rust), self.functions(self.reference)
         self.assertEqual(set(theirs) - set(ours), {"Get-ChosenPython", "Get-CompilePythons", "Invoke-Precompile"})
         self.assertEqual(set(ours) - set(theirs),
-                         {"Invoke-InstalledEngine", "Save-MigratedFile", "Undo-Migration", "Complete-Migration",
+                         {"Get-PendingInstall", "Save-PendingInstall", "Set-InstallTag", "Complete-InstallRecord",
+                          "Invoke-InstalledEngine", "Save-MigratedFile", "Undo-Migration", "Complete-Migration",
                           "Test-KnowsWatcherWasStopped", "Wait-WatcherEnded", "Resolve-MigratingCopies",
                           # A failed migration's put-back of the state and the advanced settings (seat migundo), with
                           # the bootstrap's three version functions (tests/test_rust_install_undo_state.py).
@@ -722,7 +725,7 @@ class InstallerShapeTests(unittest.TestCase):
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
         # Invoke-Codex and Get-InstalledPluginSource: the uninstall's wait on `codex plugin list --json` has a limit (seat
         # setupsmall, decision 6, tests/test_installer_codex_wait.py).
-        self.assertEqual(changed, {"Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher",
+        self.assertEqual(changed, {"Resolve-Canonical", "Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher",
                                    "Invoke-Codex", "Get-InstalledPluginSource"})
 
     def test_the_outside_gate_is_v0626s_byte_for_byte(self):

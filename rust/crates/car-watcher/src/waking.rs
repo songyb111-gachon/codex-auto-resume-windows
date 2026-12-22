@@ -6,8 +6,8 @@
 //! ticks holds (SetThreadExecutionState), counted once per stretch of waiting; the PC's own power settings are never
 //! changed (F1).
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states::WAITING;
@@ -22,10 +22,14 @@ pub trait Listener {
     fn stop(&mut self);
 }
 
-/// `win/power.py`, or a test's stand-in with the same four names.
+/// Reads this PC's two counts, or None: (seconds since it started, the time it slept counted; seconds it was awake).
+pub type Counts = Arc<dyn Fn() -> Option<(f64, f64)> + Send + Sync>;
+
+/// `win/power.py`, or a test's stand-in with the same names.
 pub trait PowerPort {
-    /// Seconds this PC has been awake, or None.
-    fn awake_seconds(&self) -> Option<f64>;
+    /// What reads the two counts. What the first gains on the second is the time asleep: no wall clock is in either, so
+    /// one put right, by a person or a time server, is no sleep and hides none.
+    fn counts(&self) -> Counts;
     /// `WakeListener(heard)`.
     fn listener(&self, heard: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Listener>;
     /// `keep_awake(on)`: whether Windows took the request.
@@ -49,8 +53,8 @@ impl Listener for Windows {
 }
 
 impl PowerPort for ThisPower {
-    fn awake_seconds(&self) -> Option<f64> {
-        car_platform::power::awake_seconds()
+    fn counts(&self) -> Counts {
+        Arc::new(car_platform::power::counts)
     }
     fn listener(&self, heard: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Listener> {
         Box::new(Windows(car_platform::power::WakeListener::new(move || {
@@ -65,9 +69,11 @@ impl PowerPort for ThisPower {
     }
 }
 
-/// What the engine is told after a sleep: `engine.after_sleep(since, slept)`.
+/// What the engine is told after a sleep: `engine.after_sleep(since, slept)`, and when this PC woke, by its wall clock now.
 pub trait Sleeper {
-    fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()>;
+    fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()>;
+    /// This PC woke, and another engine is told of the sleep: only forget what was read before it.
+    fn woken(&mut self) {}
 }
 
 /// `Waking(signal=, log=, port=, clock=)`: one watcher's listener, clock readings and keep-awake request.
@@ -76,17 +82,28 @@ pub struct Waking {
     signal: Arc<dyn Fn() -> Res<()> + Send + Sync>,
     clock: Box<dyn Fn() -> f64>,
     woke: Arc<AtomicBool>,
+    /// The two counts when Windows said this PC had woken from the last sleep it told of.
+    woken_at: Arc<Mutex<Option<(f64, f64)>>>,
     listener: Option<Box<dyn Listener>>,
-    /// (wall clock, time awake) at the last look, while listening.
-    reading: Option<(f64, f64)>,
+    counts: Counts,
+    /// The wall clock and the two counts at the last look, while listening.
+    reading: Option<(f64, (f64, f64))>,
     /// Since when this PC is asked to stay awake, while it is.
     pub awake_since: Option<f64>,
     stretch: Option<f64>,
     spent: bool,
 }
 
-fn reading_value(reading: (f64, f64)) -> Value {
-    Value::Array(vec![Value::Float(reading.0), Value::Float(reading.1)])
+fn counts_value(counts: (f64, f64)) -> Value {
+    Value::Array(vec![Value::Float(counts.0), Value::Float(counts.1)])
+}
+
+/// Two readings whose time asleep differs by less than this have no sleep between them.
+const SAME_SLEEP_SECONDS: f64 = 1.0;
+
+/// Of the two counts, the time this PC has slept since it started.
+fn asleep_in_all(counts: (f64, f64)) -> f64 {
+    counts.0 - counts.1
 }
 
 fn class(error: &'static str) -> Failed {
@@ -100,10 +117,12 @@ impl Waking {
         clock: Box<dyn Fn() -> f64>,
     ) -> Waking {
         Waking {
+            counts: port.counts(),
             port,
             signal,
             clock,
             woke: Arc::new(AtomicBool::new(false)),
+            woken_at: Arc::default(),
             listener: None,
             reading: None,
             awake_since: None,
@@ -128,14 +147,21 @@ impl Waking {
         let Some(engine) = engine else {
             return Ok(0.0);
         };
-        let now = self
-            .port
-            .awake_seconds()
-            .map(|awake| ((self.clock)(), awake));
-        let woke = self.woke.load(Ordering::SeqCst);
+        // Taken before anything is looked at: a wake from here on is told at the next look, and so is this one if the
+        // engine could not be.
+        let woke = self.woke.swap(false, Ordering::SeqCst);
+        let told = self.tell(engine, woke, log);
+        if woke && told.is_err() {
+            self.woke.store(true, Ordering::SeqCst);
+        }
+        told
+    }
+
+    fn tell(&mut self, engine: &mut dyn Sleeper, woke: bool, log: &dyn Fn(&str)) -> Res<f64> {
+        let now = (self.counts)().map(|counts| ((self.clock)(), counts));
         let slept = match (self.reading, now) {
             (Some(before), Some(after)) => {
-                power::asleep(&reading_value(before), &reading_value(after)).map_err(class)?
+                power::asleep(&counts_value(before.1), &counts_value(after.1)).map_err(class)?
             }
             _ => 0.0,
         };
@@ -150,19 +176,45 @@ impl Waking {
                 Some(before) => before.0,
                 None => (self.clock)(),
             };
-            engine.after_sleep(since, slept)?;
+            let at = (self.clock)();
+            let woke = now.map_or(at, |(at, counts)| self.woke_when(at, counts));
+            engine.after_sleep(since, slept, woke)?;
         }
-        self.woke.store(false, Ordering::SeqCst);
         self.reading = now;
         Ok(slept)
+    }
+
+    /// When this PC woke, by a wall clock that reads `at` with the counts at `now`: as long ago as it has been awake
+    /// since Windows said so. `at` where the look came first, for then the sleep has only just ended.
+    fn woke_when(&self, at: f64, now: (f64, f64)) -> f64 {
+        match *self
+            .woken_at
+            .lock()
+            .unwrap_or_else(|held| held.into_inner())
+        {
+            Some(woken) if asleep_in_all(now) - asleep_in_all(woken) < SAME_SLEEP_SECONDS => {
+                at - (now.1 - woken.1).max(0.0)
+            }
+            _ => at,
+        }
     }
 
     fn listen(&mut self) {
         if self.listener.is_none() {
             let woke = Arc::clone(&self.woke);
+            let (woken_at, counts) = (Arc::clone(&self.woken_at), Arc::clone(&self.counts));
             let signal = Arc::clone(&self.signal);
-            // `_heard`: on a thread of Windows' own, so a flag and the wake event, and nothing else.
+            // `_heard`: on a thread of Windows' own, so the two counts, a flag and the wake event, and nothing else.
             let heard: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+                if let Some(now) = counts() {
+                    let mut woken = woken_at.lock().unwrap_or_else(|held| held.into_inner());
+                    // Windows says a wake twice where a person comes later: the first of a sleep is when it ended.
+                    if woken.is_none_or(|before| {
+                        asleep_in_all(now) - asleep_in_all(before) >= SAME_SLEEP_SECONDS
+                    }) {
+                        *woken = Some(now);
+                    }
+                }
                 woke.store(true, Ordering::SeqCst);
                 crate::fail::quietly(|| {
                     let _ = signal();
@@ -181,6 +233,10 @@ impl Waking {
         }
         self.reading = None;
         self.woke.store(false, Ordering::SeqCst);
+        *self
+            .woken_at
+            .lock()
+            .unwrap_or_else(|held| held.into_inner()) = None;
     }
 
     /// `after(store, values, ok=, paused=)`: keep this PC awake, or let it go, after a tick. Since when it is kept

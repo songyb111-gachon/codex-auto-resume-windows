@@ -16,6 +16,7 @@
 
 use std::collections::BTreeSet;
 
+use car_machine::domain::states::RecordState;
 use car_machine::json::Value;
 use car_policy::classify::failures::{ADMISSIBLE, reset_verified};
 use car_policy::classify::gates::{FORCEABLE, SEND_NOW, own_budget_only};
@@ -37,7 +38,7 @@ use crate::policy::thread_enabled;
 use crate::session::{Store, read_settings};
 use crate::validate::{claim_cost, is_usage, now as check_now, uuid, uuid_text, validated_record};
 use crate::value::{
-    Row, execute, get, int, integer, or, scalar, set, string, text_of, truthy, tuples,
+    Row, execute, get, int, integer, or, scalar, set_lit, string, text_of, truthy, tuples,
 };
 
 mod release;
@@ -77,31 +78,8 @@ fn refused(name: &str, reason: &str) -> Claimed {
     (false, Some(name.to_string()), Some(reason.to_string()))
 }
 
-/// `correlate`'s keywords.
-#[derive(Clone, Debug)]
-pub struct Correlate {
-    pub client_id: Value,
-    pub status: Value,
-    pub state: String,
-    pub reason: Value,
-    pub after_user_work: bool,
-    pub user_joined: bool,
-    pub extra_event: Option<String>,
-}
-
-impl Default for Correlate {
-    fn default() -> Self {
-        Correlate {
-            client_id: Value::Null,
-            status: Value::Null,
-            state: "turn_started".into(),
-            reason: Value::Null,
-            after_user_work: false,
-            user_joined: false,
-            extra_event: None,
-        }
-    }
-}
+mod options;
+pub use options::Correlate;
 
 pub const FLAG_AFTER_USER_WORK: i64 = 1;
 pub const FLAG_USER_JOINED: i64 = 2;
@@ -337,7 +315,7 @@ impl Store {
             let on = |name: &str| matches!(get(&settings, name), Value::Bool(true));
             let permitted = match &row {
                 Some(row) => {
-                    text_of(row, "state") == Some("submitting")
+                    text_of(row, "state") == Some(RecordState::Submitting.as_str())
                         && !matches!(get(row, "submitted_at"), Value::Null)
                         && matches!(get(row, "queue_id"), Value::Null)
                         && !truthy(get(row, "cancel_requested"))
@@ -472,7 +450,7 @@ impl Store {
             event(connection, now, "claim", Event {
                 record: Some(&row),
                 from_state: text_of(&row, "state"),
-                to_state: Some("submitting"),
+                to_state: Some(RecordState::Submitting.as_str()),
                 ..Event::default()
             })?;
             Ok((true, None, None))
@@ -514,7 +492,7 @@ impl Store {
             },
         );
         let mut unscheduled = row.clone();
-        set(&mut unscheduled, "next_retry_at", Value::Null);
+        set_lit(&mut unscheduled, "next_retry_at", Value::Null);
         vector.set(
             "schedule",
             gate_schedule(&unscheduled, now, options.quiet_until, false, false),
@@ -560,7 +538,7 @@ impl Store {
             Event {
                 record: Some(row),
                 from_state: text_of(row, "state"),
-                to_state: Some("submitting"),
+                to_state: Some(RecordState::Submitting.as_str()),
                 ..Event::default()
             },
         )?;
@@ -653,7 +631,10 @@ impl Store {
     ) -> Result<bool> {
         check_now(now)?;
         uuid(&string(recovery_turn_id), "recovery_turn_id")?;
-        if !matches!(options.state.as_str(), "turn_started" | "handed_over") {
+        if !matches!(
+            RecordState::parse(&options.state),
+            Some(RecordState::TurnStarted | RecordState::HandedOver)
+        ) {
             return Err(Error::store("Invalid correlation state"));
         }
         let client = if ids::is_client_id(&options.client_id) {
@@ -671,18 +652,18 @@ impl Store {
                 return Ok(false);
             }
             let mut updated = row.clone();
-            let handed = options.state == "handed_over";
-            set(&mut updated, "state", string(&options.state));
-            set(&mut updated, "recovery_turn_id", string(recovery_turn_id));
-            set(&mut updated, "recovery_client_id", client.clone());
-            set(&mut updated, "recovery_turn_status", crate::value::optional(turn_status(&options.status).as_deref()));
-            set(&mut updated, "resumed_at", Value::Float(now));
-            set(&mut updated, "turn_started_at", Value::Float(now));
-            set(&mut updated, "last_error", options.reason.clone());
-            set(&mut updated, "first_queued_at", or(get(&row, "first_queued_at"), get(&row, "submitted_at")));
-            set(&mut updated, "after_user_work", Value::Bool(truthy(get(&row, "after_user_work")) || options.after_user_work));
-            set(&mut updated, "user_joined", Value::Bool(truthy(get(&row, "user_joined")) || options.user_joined));
-            set(&mut updated, "outcome_at", if handed { Value::Float(now) } else { Value::Null });
+            let handed = options.state == RecordState::HandedOver.as_str();
+            set_lit(&mut updated, "state", string(&options.state));
+            set_lit(&mut updated, "recovery_turn_id", string(recovery_turn_id));
+            set_lit(&mut updated, "recovery_client_id", client.clone());
+            set_lit(&mut updated, "recovery_turn_status", crate::value::optional(turn_status(&options.status).as_deref()));
+            set_lit(&mut updated, "resumed_at", Value::Float(now));
+            set_lit(&mut updated, "turn_started_at", Value::Float(now));
+            set_lit(&mut updated, "last_error", options.reason.clone());
+            set_lit(&mut updated, "first_queued_at", or(get(&row, "first_queued_at"), get(&row, "submitted_at")));
+            set_lit(&mut updated, "after_user_work", Value::Bool(truthy(get(&row, "after_user_work")) || options.after_user_work));
+            set_lit(&mut updated, "user_joined", Value::Bool(truthy(get(&row, "user_joined")) || options.user_joined));
+            set_lit(&mut updated, "outcome_at", if handed { Value::Float(now) } else { Value::Null });
             let updated = validated_record(updated)?;
             let after = truthy(get(&updated, "after_user_work"));
             let joined = truthy(get(&updated, "user_joined"));

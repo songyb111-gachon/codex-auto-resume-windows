@@ -99,8 +99,12 @@ class AutoSwitchDiff(AdvAccountDiff):
         base = {"home": "st", "codex": "codex", "saved": saved(TGT, CUR)}
         cases = []
 
+        # Armed as the watcher has it (v0.6.29, seat fixadv): a home with no row of its own has no state file yet, and
+        # whether one is made before the first count is not what this is about.
+        armed = [["move", ["account_auto_switch", "armed"], {"actor": "dashboard", "at": 100.0}]]
+
         def look(seams, steps, *, spec=None, seen=None, seeds=()):
-            cases.append(["ec.look", "st", list(seeds), spec or base, seams, seen or view, steps, AUTO_WANTED])
+            cases.append(["ec.look", "st", armed + list(seeds), spec or base, seams, seen or view, steps, AUTO_WANTED])
         look(happy, [NOW])
         look(happy, [NOW], seen={"settings": [{"enabled": False}], "records": [waiting]})
         look(happy, [NOW], seen={"settings": [{"enabled": True, "observe_only": True}], "records": [waiting]})
@@ -144,6 +148,10 @@ class AutoSwitchDiff(AdvAccountDiff):
                      ["schedule", NOW + 10, record, "x"]])
         look(happy, [["schedule", NOW, {"category": "usage_limit", "state": "waiting_for_usage"}, NOW + 5]],
              seeds=[["stamp", ["account_auto_switch", "auto_switched_at", int(NOW) - 100], {}]])
+        # Ten switches more than a day old: one more is made, and the times kept are the last ten whatever their age
+        # (v0.6.29: a clock that jumps a day ahead for a moment must not forget today's).
+        look(happy, [NOW], spec=dict(base, raw={"switch.times": {"hex": (b"SEALED:" + (
+            '{"times": [%s]}' % ", ".join(str(int(NOW) - 90000 - index) for index in range(10))).encode()).hex()}}))
         RECORD.append("autoswitch: %d cases" % len(cases))
 
         def setup(root):

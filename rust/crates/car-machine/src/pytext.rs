@@ -49,6 +49,11 @@ pub fn strip(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
+/// `str.split()` with no argument, in the order of its nonempty words.
+pub fn split(text: &str) -> impl Iterator<Item = &str> {
+    text.split(is_space).filter(|word| !word.is_empty())
+}
+
 /// The value of a decimal digit of any script (`unicodedata.decimal(c, None)`).
 pub fn decimal_value(c: char) -> Option<u32> {
     let point = c as u32;
@@ -65,6 +70,20 @@ pub fn is_digit(c: char) -> bool {
     decimal_value(c).is_some()
 }
 
+/// The most decimal digits `int(text)` reads (`sys.get_int_max_str_digits()`); underscores are not counted, zeros in
+/// front are. A base that is a power of two has no such limit.
+const MOST_DECIMAL_DIGITS: usize = 4300;
+
+/// White space as `int()` and `float()` take it off a text's ends: C's own among the ASCII characters - so not U+001C
+/// to U+001F, which `str.isspace` counts - and `str.isspace` beyond them.
+fn is_number_space(c: char) -> bool {
+    if c.is_ascii() {
+        matches!(c, '\t'..='\r' | ' ')
+    } else {
+        is_space(c)
+    }
+}
+
 /// An integer as `int(text, base)` reads it: its sign and its magnitude, `None` when that is past 128 bits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Parsed {
@@ -72,14 +91,14 @@ pub struct Parsed {
     pub magnitude: Option<u128>,
 }
 
-/// `int(text, base)` for base 10 or 16, as CPython reads a `str`: Unicode white space and decimal digits first
+/// `int(text, base)` for base 10 or 16, as CPython reads a `str`: white space and decimal digits beyond ASCII first
 /// turned into ASCII's, then a sign, a `0x` for base 16, digits with single underscores between them, and
-/// white space; anything else is a ValueError (`None`).
+/// white space; anything else, and more than 4,300 decimal digits, is a ValueError (`None`).
 pub fn parse_int(text: &str, base: u32) -> Option<Parsed> {
     let chars: Vec<char> = text
         .chars()
         .map(|c| {
-            if is_space(c) {
+            if is_number_space(c) {
                 ' '
             } else if let Some(value) = decimal_value(c) {
                 char::from_digit(value, 10).unwrap_or('?')
@@ -131,7 +150,7 @@ pub fn parse_int(text: &str, base: u32) -> Option<Parsed> {
         previous = c;
         at += 1;
     }
-    if digits == 0 || previous == '_' {
+    if digits == 0 || previous == '_' || (base == 10 && digits > MOST_DECIMAL_DIGITS) {
         return None;
     }
     while chars.get(at) == Some(&' ') {
@@ -206,7 +225,8 @@ fn int_to_float(int: &Int) -> Result<f64, &'static str> {
 
 /// `float(text)` for a `str`.
 pub fn float_from_text(text: &str) -> Result<f64, &'static str> {
-    let ascii: String = strip(text)
+    let ascii: String = text
+        .trim_matches(is_number_space)
         .chars()
         .map(|c| match decimal_value(c) {
             Some(value) if !c.is_ascii() => char::from_digit(value, 10).unwrap_or('?'),
@@ -325,5 +345,24 @@ mod tests {
         assert!(is_space('\u{1c}'));
         assert!(!is_space('a'));
         assert_eq!(strip("\u{a0} a \u{3000}"), "a");
+        assert_eq!(
+            split("1.5\u{1c}rescan").collect::<Vec<_>>(),
+            vec!["1.5", "rescan"]
+        );
+        assert_eq!(split(" \u{3000}\u{1f}").count(), 0);
+        assert_eq!(decimal_value('\u{0660}'), Some(0));
+        assert_eq!(decimal_value('\u{0669}'), Some(9));
+        assert_eq!(decimal_value('a'), None);
+        assert_eq!(float_from_text("1_700_000_148.5"), Ok(1_700_000_148.5));
+        assert_eq!(float_from_text(" 12\n"), Ok(12.0));
+        assert_eq!(float_from_text("1__0"), Err("ValueError"));
+        assert_eq!(float_from_text("_1"), Err("ValueError"));
+        assert_eq!(float_from_text("\u{0661}.\u{0662}"), Ok(1.2));
+        assert_eq!(
+            float_from_text("-0").unwrap().to_bits(),
+            (-0.0f64).to_bits()
+        );
+        assert!(float_from_text("-Infinity").unwrap().is_infinite());
+        assert!(float_from_text("NaN").unwrap().is_nan());
     }
 }

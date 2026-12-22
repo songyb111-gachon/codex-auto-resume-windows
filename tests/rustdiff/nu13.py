@@ -50,11 +50,18 @@ takes View logs, counted apart (`memnow_words`), and `judge` judges that count u
 `memnow-words-*`, DECISIONS.md "Diagnostics shows the watcher's memory now beside its peak").
 
 Seat resetname (v0.6.28, the maintainer 2026-12-20: "공식 명칭대로 해줘") changed one value in every catalog, the sentence shown
-where a weekly limit is used up (`WEEKLY`, usage.weekly_credit; gen_catalogs.CHANGED_EVERYWHERE): it calls Codex's saved
+where a weekly limit is used up (`WEEKLY`, usage.weekly_credit): it calls Codex's saved
 usage-limit reset by its official name. `take_out` puts the tag's value back where ours stands, as it does for the Checked
 sentence, counted apart (`weekly_sentence`), and `judge` judges that count under `<label> [resetname]` (intended.json
 `resetname-weekly-*`, DECISIONS.md "The saved usage-limit reset is called by its official name (the maintainer, 2026-12-20)").
 A value changed in place moves no count, so `settle_counts` has none of it.
+
+Seat l10n (v0.6.29) changed values in place all over the catalogs: ten reviewers read every translation whole, and the
+English sentences were held against the code. `put_back_reviewed` puts the tag's value back wherever a stream carries a
+key with this checkout's value - `"<key>": "<value>"`, at every level and spelling, so a word that stands somewhere else
+is never touched - and `judge` judges that it did so under `<label> [l10n]` (intended.json `l10n-reviewed-*`). It is said
+as true or false, not counted: the next reviewed sentence moves no entry, and a value that is not this checkout's
+catalog's is not put back and still fails the caller.
 
 `settle_counts(test, label, pairs)` (seat gate1fix) is for an answer that counts a catalog's words rather than carrying
 them (the popup's `words.vocabulary`, the tray's `set_strings`): each Rust count must be the reference's plus exactly this
@@ -75,7 +82,7 @@ ADDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat
 CHANGED = "compat.meaning.COMPATIBLE"
 # Seat makerword: the Korean "maintainer" in the Checked sentence (the one other value a catalog changed).
 MAKER = "compat.meaning.CHECKED"
-# Seat resetname: the saved usage-limit reset by its official name, in every catalog (gen_catalogs.CHANGED_EVERYWHERE).
+# Seat resetname: the saved usage-limit reset by its official name, in every catalog.
 WEEKLY = "usage.weekly_credit"
 # Seat catjson: the betas' words moved from car-words' beta.rs into every catalog (gen_catalogs.MOVED).
 MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
@@ -103,6 +110,7 @@ SEPARATORS = (", ", ",", ",\n  ", ",\n    ", ",\r\n  ")
 COLONS = (": ", ":")
 
 _PAIRS: list | None = None
+_REVIEWED: dict | None = None
 
 
 def pairs() -> list:
@@ -242,9 +250,64 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
         maker += put_back(ours, old, MAKER, want, box)
         weekly += put_back(ours, old, WEEKLY, want, box)
         got = box[0]
-    return got, {"local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved,
+    got, reviewed = put_back_reviewed(got, want)
+    return got, {"reviewed_words": reviewed, "local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved,
                  "setup_words": setup, "maker_sentence": maker, "history_words": history, "logs76_words": logs76,
                  "memnow_words": memnow, "weekly_sentence": weekly}
+
+
+def reviewed() -> dict:
+    """{key: [(this checkout's value, the tag's)]} of the values changed in place, the languages in `pairs`' order."""
+    global _REVIEWED
+    if _REVIEWED is None:
+        _REVIEWED = {}
+        for ours, old in pairs():
+            for key, value in ours.items():
+                if key in old and value != old[key] and key not in (CHANGED, MAKER, WEEKLY):
+                    _REVIEWED.setdefault(key, []).append((value, old[key]))
+    return _REVIEWED
+
+
+def put_back_reviewed(got: str, want=None) -> tuple[str, bool]:
+    """`got` with the tag's value where a reviewed key stands with this checkout's, and whether there was one. Two
+    languages may say the same: with `want` the tag's value has to stand there under that key."""
+    changed = False
+    for level in LEVELS:
+        mark = quote(level)
+        parts, at = [], 0
+        for found in re.finditer(re.escape(mark) + r"([a-z_]+\.[A-Za-z0-9_.:-]+)" + re.escape(mark) + r": ?", got):
+            for value, was in reviewed().get(found.group(1), ()):
+                for modes in itertools.product((False, True), repeat=level + 1):
+                    new, old = spelled(value, level, modes), spelled(was, level, modes)
+                    if got.startswith(new, found.end()) and (want is None or found.group() + old in want):
+                        break
+                else:
+                    continue
+                parts += [got[at:found.end()], old]
+                at, changed = found.end() + len(new), True
+                break
+        if parts:
+            got = "".join(parts) + got[at:]
+    return got, changed
+
+
+def settle_sentence(test, case, reference, rust) -> bool:
+    """True where the two answers of one `words.text` case (key, language, fields) are a reviewed value filled the same way,
+    the tag's on one side and this checkout's on the other; `intended.held` has judged it. Every such case is one fact, so
+    they share one name in intended.json."""
+    from codex_auto_resume import l10n
+    from rustdiff import intended
+    if case[0] != "words.text" or case[1] not in reviewed():
+        return False
+    _name, key, locale, fields = case
+    languages = sorted(each.stem for each in LOCALES.glob("*.json"))
+    if locale not in languages:
+        return False
+    ours, old = pairs()[languages.index(locale)]
+    if reference != {"ok": l10n.fill(old[key], **fields)} or rust != {"ok": l10n.fill(ours[key], **fields)}:
+        return False
+    intended.held(test, "a reviewed sentence [l10n]", NO_REVIEWED, {"reviewed_words": True})
+    return True
 
 
 def put_back(ours: dict, old: dict, key: str, want, box: list) -> int:
@@ -291,13 +354,14 @@ NO_HISTORY = {"history_words": 0}
 NO_LOGS76 = {"logs76_words": 0}
 NO_MEMNOW = {"memnow_words": 0}
 NO_WEEKLY = {"weekly_sentence": 0}
+NO_REVIEWED = {"reviewed_words": False}
 
 
 def judge(test, label: str, made: dict) -> None:
     """`made` (take_out's summary) through `intended.held`, each part that is not nothing under its own label: NU13's under
     `<label> [nu13]`, the moved words' count under `[catjson]`, the installer's words' under `[setup]`, the Korean
-    Checked sentence under `[makerword]`, History's filter words under `[hist76]` and the saved reset's sentence under
-    `[resetname]`."""
+    Checked sentence under `[makerword]`, History's filter words under `[hist76]`, the saved reset's sentence under
+    `[resetname]` and the values v0.6.29's review changed under `[l10n]`."""
     from rustdiff import intended
     made = dict(made)
     parts = [("catjson", UNMOVED, {"moved_words": made.pop("moved_words")}),
@@ -306,7 +370,8 @@ def judge(test, label: str, made: dict) -> None:
              ("hist76", NO_HISTORY, {"history_words": made.pop("history_words", 0)}),
              ("logs76", NO_LOGS76, {"logs76_words": made.pop("logs76_words", 0)}),
              ("memnow", NO_MEMNOW, {"memnow_words": made.pop("memnow_words", 0)}),
-             ("resetname", NO_WEEKLY, {"weekly_sentence": made.pop("weekly_sentence", 0)})]
+             ("resetname", NO_WEEKLY, {"weekly_sentence": made.pop("weekly_sentence", 0)}),
+             ("l10n", NO_REVIEWED, {"reviewed_words": made.pop("reviewed_words", False)})]
     if made != NOTHING:
         intended.held(test, "%s [nu13]" % label, NOTHING, made)
     for name, nothing, found in parts:

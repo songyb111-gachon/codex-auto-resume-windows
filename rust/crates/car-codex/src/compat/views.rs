@@ -209,7 +209,7 @@ pub fn reported_for(registry: &Registry, view: &Value) -> Py<Value> {
         _ => Value::Object(Map::new()),
     };
     if !pyval::is(get(view, "status"), "ok") || !pyval::truthy(get(&engine, "found")) {
-        reported::lookup(&Value::Null, &registry.reported)
+        reported::lookup(&car_machine::json::NULL, &registry.reported)
     } else {
         reported::lookup(get(&engine, "version"), &registry.reported)
     }

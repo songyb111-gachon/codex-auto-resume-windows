@@ -616,6 +616,14 @@ def normal_paths(value):
     return [str(part).lower() for part in value] if isinstance(value, list) else value
 
 
+def tables_of(state) -> dict:
+    """`advstore.dump`'s answer with each table's rows under its own name."""
+    found = dict(state or {})
+    tables = found.pop("tables", None) or {}
+    found.update({"table " + name: table["rows"] for name, table in tables.items()})
+    return found
+
+
 class AdvUsageDiff(unittest.TestCase):
     """A diff of S7.2d's modules: `same(...)` runs one request through both sides on one scratch home and holds every
     answer, the world's log and the advanced state left equal."""
@@ -653,10 +661,19 @@ class AdvUsageDiff(unittest.TestCase):
             left.append((answers, advstore.dump(state) if state.is_file() else None))
         (want, want_state), (got, got_state) = left
         self.assertEqual(len(want), len(got), label)
+        from rustdiff import intended
         for index, (one, other) in enumerate(zip(want, got)):
-            if diffs.encode(one) != diffs.encode(other):
-                self.fail("%s: op %d differs at %s\n  op        %s\n  reference %s\n  rust      %s" % (
-                    label, index, advdiff.first_difference(one, other), json.dumps(ops[index], ensure_ascii=False)[:700],
-                    json.dumps(one, ensure_ascii=False)[:900], json.dumps(other, ensure_ascii=False)[:900]))
-        self.assertEqual(want_state, got_state, "%s: the advanced state left differs" % label)
+            # v0.6.29 (seat fixadv): through the intended differences' rails, as advaccount's and advcodex's; each case
+            # named by its label, its place and its op.
+            intended.held_where_named(
+                self, label, [index, ops[index]], one, other, diffs.encode(one) == diffs.encode(other),
+                "%s: op %d differs at %s\n  op        %s" % (
+                    label, index, advdiff.first_difference(one, other), json.dumps(ops[index], ensure_ascii=False)[:700]))
+        # The state left: only the tables that differ, so an entry names what it is about.
+        one, other = tables_of(want_state), tables_of(got_state)
+        apart = [name for name in sorted(set(one) | set(other)) if one.get(name) != other.get(name)]
+        intended.held_where_named(
+            self, label + ", the state left", ops, {name: one.get(name) for name in apart},
+            {name: other.get(name) for name in apart}, want_state == got_state,
+            "%s: the advanced state left differs" % label)
         return want

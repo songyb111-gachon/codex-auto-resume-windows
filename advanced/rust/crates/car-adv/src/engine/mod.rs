@@ -51,3 +51,6 @@ pub mod usage;
 pub mod usagestop;
 pub mod wake;
 pub mod wrapwords;
+
+#[cfg(test)]
+mod bughunt_adve;

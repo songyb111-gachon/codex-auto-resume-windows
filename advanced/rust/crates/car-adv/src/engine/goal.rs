@@ -29,11 +29,11 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::vocab_gen::domain_states::TERMINAL;
 use car_policy::classify::failures::reset_verified_value;
 use car_policy::classify::vocab_gen::failures;
-use car_policy::plug::{Alternative, Channel, Route};
+use car_policy::plug::{Alternative, Channel, Route, Still};
 
 use super::goaltry::{Came, GoalNow, GoalTries, Phase, Why, decide, goal_digest, key_of};
 use super::markerfree::{
-    LaunchGuard, Open, Opened, no_session, not_started, opened_in, prompt_passes, queue_id,
+    LaunchGuard, Look, Open, Opened, no_session, not_started, opened_in, prompt_passes, queue_id,
     text_input,
 };
 use crate::capabilities::{Code, Raised, Said, Spoke};
@@ -247,8 +247,8 @@ impl GoalHands {
 
     /// `_opened(launch_guard, first)`: a session entered (and `first` written with its opening), or what core is told
     /// (nothing was asked of Codex) - markerfree's [`opened_in`].
-    fn opened(&self, guard: Option<&mut dyn LaunchGuard>, first: Option<(&str, Value)>) -> Opened {
-        opened_in(&self.world.open, CAPABILITY, guard, first)
+    fn opened(&self, look: Look, first: Option<(&str, Value)>) -> Opened {
+        opened_in(&self.world.open, CAPABILITY, look, first)
     }
 
     /// `resume(thread_id, still_unloaded=...)`: the paused goal set active again; never raises.
@@ -273,7 +273,7 @@ impl GoalHands {
         else {
             return not_started("queue_preflight_failed");
         };
-        let mut channel = match self.opened(guard, None) {
+        let mut channel = match self.opened(Look::Within(guard), None) {
             Ok((channel, _)) => channel,
             Err(told) => return told,
         };
@@ -322,22 +322,22 @@ impl GoalHands {
         prompt: &Str,
         client_id: Option<&str>,
         attempt: Option<&Try>,
+        still: Still,
     ) -> Value {
-        self.send_in(thread_id, prompt, client_id, None, attempt)
+        self.send_in(thread_id, prompt, client_id, Look::Again(still), attempt)
     }
 
-    /// [`GoalHands::send`] with a launch guard handed in (a test seam, markerfree's [`LaunchGuard`]): the set written
-    /// inside it, with the session's start. A try's entry is written before the guard is entered (a JSON file, never
-    /// advanced.sqlite: fix72).
+    /// [`GoalHands::send`] by the look it is given (markerfree's [`Look`]), the set right after it. A try's entry is
+    /// written before the guard is entered (a JSON file, never advanced.sqlite: fix72).
     pub fn send_in(
         &self,
         thread_id: &str,
         prompt: &Str,
         client_id: Option<&str>,
-        guard: Option<&mut dyn LaunchGuard>,
+        look: Look,
         attempt: Option<&Try>,
     ) -> Value {
-        let told = self.sent(thread_id, prompt, client_id, guard, attempt);
+        let told = self.sent(thread_id, prompt, client_id, look, attempt);
         if let (Some(attempt), Some(tries)) = (attempt, &self.world.tries)
             && is(field(&told, "outcome"), "not_started")
         {
@@ -351,7 +351,7 @@ impl GoalHands {
         thread_id: &str,
         prompt: &Str,
         client_id: Option<&str>,
-        guard: Option<&mut dyn LaunchGuard>,
+        look: Look,
         attempt: Option<&Try>,
     ) -> Value {
         let thread = word(thread_id);
@@ -386,7 +386,7 @@ impl GoalHands {
                 return not_started("queue_preflight_failed");
             }
         }
-        let (mut channel, pending) = match self.opened(guard, Some((SET, set_params(thread_id)))) {
+        let (mut channel, pending) = match self.opened(look, Some((SET, set_params(thread_id)))) {
             Ok(opened) => opened,
             Err(told) => return told,
         };
@@ -465,9 +465,9 @@ impl GoalChannel {
 }
 
 impl Channel for GoalChannel {
-    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value {
+    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>, still: Still) -> Value {
         self.hands
-            .send(thread_id, prompt, client_id, self.attempt.as_ref())
+            .send(thread_id, prompt, client_id, self.attempt.as_ref(), still)
     }
 }
 

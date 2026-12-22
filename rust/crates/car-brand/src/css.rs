@@ -121,8 +121,12 @@ pub fn css_scale() -> Py<String> {
 
 /// `css_corner()`: Soft's corner where the panel's engine draws `corner-shape`.
 pub fn css_corner() -> Py<String> {
-    if design_smoothing(Some("soft"))? == 0.0 {
-        return Ok("--corner-shape: round;".to_owned());
+    Ok(corner_css(design_smoothing(Some("soft"))?))
+}
+
+fn corner_css(smoothing: f64) -> String {
+    if smoothing == 0.0 {
+        return "--corner-shape: round;".to_owned();
     }
     let mut parts = vec![format!(
         "--corner-shape: superellipse({});",
@@ -134,7 +138,7 @@ pub fn css_corner() -> Py<String> {
             css_length(RADII.at(role).f() * CSS_CORNER.at("reach").f())
         ));
     }
-    Ok(parts.join(" "))
+    parts.join(" ")
 }
 
 /// `css_glow_geometry(dot)`: where the glow of a light `dot` px in radius reaches, and where its stops lie.

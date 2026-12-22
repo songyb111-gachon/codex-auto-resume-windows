@@ -34,11 +34,12 @@ impl LocalSource {
             )?)
         })?;
         let mut result = Vec::new();
-        for row in &rows {
+        let mut candidates = batch::Candidates::new(&rows);
+        for (position, row) in rows.iter().enumerate() {
             // A turn recorded under another id is read as its conversation's (`owner`); no owner, no failure.
             let dict = row.dict();
             let (owner, why, index) = if judge(&dict, needs_you, admissible, shapes)?.is_some() {
-                self.owner(row.get("thread_id").text(), row.get("turn_id").text())?
+                candidates.owner(self, position, row.get("turn_id").text())?
             } else {
                 (None, None, 0)
             };
@@ -227,7 +228,8 @@ impl LocalSource {
             } else {
                 thread_value.clone()
             };
-            let turns_id = if !pyval::eq(&owner, &Value::Null) && !pyval::eq(&owner, &thread_value)
+            let turns_id = if !pyval::eq(&owner, &car_machine::json::NULL)
+                && !pyval::eq(&owner, &thread_value)
             {
                 thread_value.clone()
             } else {
@@ -570,9 +572,12 @@ impl LocalSource {
         } else {
             failures::USAGE_LIMIT
         };
-        let usage = eligible
-            .as_ref()
-            .is_some_and(|found| pyval::is(found.get("category").unwrap_or(&Value::Null), wanted));
+        let usage = eligible.as_ref().is_some_and(|found| {
+            pyval::is(
+                found.get("category").unwrap_or(&car_machine::json::NULL),
+                wanted,
+            )
+        });
         let (Some(row), Some(held), true) = (&row, held, usage) else {
             return Ok(unknown_reset());
         };

@@ -37,7 +37,7 @@ pub fn detail(now: &Value) -> Py<Value> {
 /// `_row(record)`: one made-up record as a list row, in the keys a Pending or History row has.
 fn row(record: &Value) -> Py<Value> {
     let on = Value::Bool(true);
-    let described = public::describe(record, &on, &on, &Value::Null)?;
+    let described = public::describe(record, &on, &on, &car_machine::json::NULL)?;
     let take = |key: &str| match record {
         Value::Object(map) => map.get(key).cloned().unwrap_or(Value::Null),
         _ => Value::Null,
@@ -99,13 +99,13 @@ pub fn rows(now: &Value) -> Py<Value> {
     let now = to_float(now)?;
     let due = now + DEMO_SECONDS as f64;
     let mut waiting = Map::new();
-    waiting.insert(Str::from("state"), Value::from("waiting_reset"));
-    waiting.insert(Str::from("detected_at"), Value::Float(now));
-    waiting.insert(Str::from("reset_at"), Value::Float(due));
-    waiting.insert(Str::from("next_retry_at"), Value::Float(due));
+    waiting.insert(Str::lit("state"), Value::from("waiting_reset"));
+    waiting.insert(Str::lit("detected_at"), Value::Float(now));
+    waiting.insert(Str::lit("reset_at"), Value::Float(due));
+    waiting.insert(Str::lit("next_retry_at"), Value::Float(due));
     let mut finished = waiting.clone();
-    finished.insert(Str::from("state"), Value::from("recovered"));
-    finished.insert(Str::from("outcome_at"), Value::Float(due));
+    finished.insert(Str::lit("state"), Value::from("recovered"));
+    finished.insert(Str::lit("outcome_at"), Value::Float(due));
     Ok(object(vec![
         ("seconds", Value::from(DEMO_SECONDS)),
         ("pending", row(&Value::Object(waiting))?),

@@ -76,14 +76,7 @@ pub(crate) fn hook(code: &mut dyn Code, point: Point, args: &[&Value]) -> Spoke 
     }
 }
 
-/// `getattr(NULL, HOOKS[point])(*arguments)`: DEFER - and at P5 the backend it was handed.
-pub(crate) fn null_answer(point: Point) -> Said {
-    if point == Point::Sender {
-        Said::Backend
-    } else {
-        Said::Defer
-    }
-}
+pub(crate) use super::values::null_answer;
 
 /// `_own_record(record)`: a record of this edition's own (P2) rather than one of core's.
 pub(crate) fn own_record(record: &Value) -> bool {
@@ -289,6 +282,12 @@ impl Runtime {
             }
             return Ok(null_answer(point));
         };
+        if point == Point::Unloaded
+            && let Some(record) = record
+            && !self.route_allowed(record, &chosen)
+        {
+            return Ok(Said::Defer);
+        }
         if point == Point::Schedule
             && let Some(record) = record
         {

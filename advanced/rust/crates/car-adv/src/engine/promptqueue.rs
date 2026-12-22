@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Channel, HookFailed, View};
+use car_policy::plug::{Alternative, Channel, HookFailed, Still, View};
 
 use super::emptyreply::{enabled, thread_key, word};
 use super::markerfree::{Open, no_session, send, text_input};
@@ -230,7 +230,7 @@ pub fn image_input(images: Vec<String>) -> impl FnOnce(&Str) -> Value {
 }
 
 impl Channel for ImageChannel {
-    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value {
+    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>, still: Still) -> Value {
         send(
             &self.open,
             CAPABILITY,
@@ -238,6 +238,7 @@ impl Channel for ImageChannel {
             prompt,
             client_id,
             image_input(self.images.clone()),
+            still,
         )
     }
     // A picture channel is made fresh, never bound: its `pools()` is MarkerFreeContinuation's with no view - why not.
@@ -474,8 +475,7 @@ impl PromptQueue {
         Ok(fresh.and_then(|fresh| handed(&Value::Object(fresh))))
     }
 
-    /// `_catch_up(handle, row, due, now)`: the latest occurrence that fell, the earlier counted as used; None where the
-    /// series ended.
+    /// `_catch_up(handle, row, due, now)`: the latest occurrence that fell, the earlier ones used; None: series ended.
     fn catch_up(
         &self,
         scoped: &Scoped<'_>,

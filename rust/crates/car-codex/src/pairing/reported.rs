@@ -116,3 +116,51 @@ pub(super) fn extension_under(text: &[u32], prefix: &str) -> bool {
         .last()
         .is_some_and(|last| refold::exactly(last, 0, "codex.exe"))
 }
+
+/// The first folder under VS Code's Codex SDK cache is its version. An
+/// unversioned executable still identifies the holder but cannot lift a wait.
+pub fn agent_host_version(system: &dyn System, path: &str) -> Option<String> {
+    let roaming = system.env("APPDATA").filter(|root| !root.is_empty())?;
+    let text = points(path);
+    for code in ["Code", "Code - Insiders"] {
+        let root =
+            car_config::winpath::join(&roaming, &format!(r"{code}\agent-host\sdk-cache\codex"));
+        for base in std::iter::once(root.clone()).chain(system.resolve(&root)) {
+            if base.is_empty() {
+                continue;
+            }
+            let Some(at) = refold::literal(&text, 0, &base) else {
+                continue;
+            };
+            let Some(parts) = components(&text[at..]) else {
+                continue;
+            };
+            if !parts
+                .last()
+                .is_some_and(|last| refold::exactly(last, 0, "codex.exe"))
+                || parts.iter().any(|part| {
+                    part == &points(".")
+                        || part == &points("..")
+                        || part.iter().any(|c| matches!(*c, 0 | 47 | 58))
+                })
+            {
+                continue;
+            }
+            let version: String = parts[0].iter().filter_map(|&c| char::from_u32(c)).collect();
+            return Some(
+                if parts.len() > 1
+                    && version.len() <= 80
+                    && version.starts_with(|c: char| c.is_ascii_digit())
+                    && version
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b".-+".contains(&c))
+                {
+                    version
+                } else {
+                    String::new()
+                },
+            );
+        }
+    }
+    None
+}
