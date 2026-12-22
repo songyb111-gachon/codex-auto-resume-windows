@@ -708,8 +708,10 @@ class ScriptDiff(StoreBase):
                                  len(shape["tables"]["events"]["rows"]), reference.TAG, len(READS)))
 
     def test_the_journal_is_pruned_alike(self):
-        """Every 256th entry prunes: first by age (300 entries a day apart), then by count (5,200 at one time, past
-        EVENT_LIMIT) - entries of no record, so nothing running keeps them."""
+        """First by age (300 entries a day apart), then by count (5,200 at one time, past EVENT_LIMIT) - entries of no
+        record, so nothing running keeps them. The reference prunes at every 256th entry; car-store holds both bounds after
+        every write (PROM-3, standard D4), so its journal is the newest EVENT_LIMIT entries of the reference's and the rest
+        of the file is the same."""
         theirs, mine = self.home("ref"), self.home("rust")
         tiers = ("automatic", "objection_window")
         ops = [op("set_thread_tier", THIRD, tiers[index % 2], N + 86400 * index) for index in range(300)]
@@ -717,11 +719,14 @@ class ScriptDiff(StoreBase):
         ops += [op("events", limit=5000)]
         self.ops = ops
         self.both("script", (theirs, mine), label="prune", open={"clock": CLOCK}, ops=ops)
-        shape = self.same_files(theirs, mine, "prune")
-        events = shape["tables"]["events"]["rows"]
-        self.assertLess(len(events), 5500 - 100)
-        RECORD.append("journal: 5,500 entries pruned by age and by count to the same %d (first kept id %s)"
-                      % (len(events), events[0][0][1]))
+        expected, actual = dump(theirs / "state.sqlite"), dump(mine / "state.sqlite")
+        events = expected["tables"]["events"]["rows"]
+        self.assertTrue(5000 < len(events) < 5500 - 100, len(events))
+        expected["tables"]["events"]["rows"] = events[-5000:]
+        self.assertTrue(expected == actual, "prune: more than the older entries differs")
+        self.assertEqual(backups(theirs), backups(mine), "prune: the forensic copies differ")
+        RECORD.append("journal: 5,500 entries pruned by age and by count to %d by the reference and to the newest 5,000 of "
+                      "them by car-store" % len(events))
 
 
 def _rich_state(home: Path, profile: Path) -> None:
