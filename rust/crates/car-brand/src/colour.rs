@@ -90,14 +90,20 @@ fn linear(byte: i64) -> f64 {
 
 /// The relative luminance WCAG measures (`luminance`).
 pub fn luminance(value: &str) -> Py<f64> {
-    let [red, green, blue] = rgb(value)?;
-    Ok(0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue))
+    Ok(luminance_rgb(rgb(value)?))
+}
+
+fn luminance_rgb([red, green, blue]: [i64; 3]) -> f64 {
+    0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
 }
 
 /// WCAG contrast ratio (`contrast`).
 pub fn contrast(one: &str, other: &str) -> Py<f64> {
-    let (first, second) = (luminance(one)?, luminance(other)?);
+    Ok(contrast_luminance(luminance(one)?, luminance(other)?))
+}
+
+fn contrast_luminance(first: f64, second: f64) -> f64 {
     let lighter = crate::pyfmt::max(first, second);
     let darker = crate::pyfmt::min(first, second);
-    Ok((lighter + 0.05) / (darker + 0.05))
+    (lighter + 0.05) / (darker + 0.05)
 }

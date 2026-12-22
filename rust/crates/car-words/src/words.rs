@@ -22,13 +22,13 @@ pub const LOW_LEFT: i64 = 10;
 
 /// A non-negative Python int, `max(0, int(x))`, as its decimal digits (`"0"` for zero): Python's int has no
 /// bound, so `countdown(1e300)` writes every one of its 301 digits of hours.
-struct Whole(String);
+pub struct Whole(String);
 
 impl Whole {
     /// `max(0, int(value))`: a bool or an int as it is, a float truncated toward zero (a NaN is a ValueError, an
     /// infinity an OverflowError), a text as `int(text)` reads it (white space, a sign, underscores between digits
     /// and any script's decimal digits; past 4,300 digits a ValueError); anything else a TypeError.
-    fn of(value: &Value) -> Py<Whole> {
+    pub fn of(value: &Value) -> Py<Whole> {
         let (negative, digits) = match value {
             Value::Bool(on) => (false, u8::from(*on).to_string()),
             Value::Int(int) => {
@@ -38,17 +38,7 @@ impl Whole {
                     None => (false, text),
                 }
             }
-            Value::Float(x) => {
-                if x.is_nan() {
-                    return Err("ValueError");
-                }
-                if x.is_infinite() {
-                    return Err("OverflowError");
-                }
-                // `{:.0}` of a whole f64 writes its exact digits.
-                let text = format!("{:.0}", x.trunc().abs());
-                (x.is_sign_negative(), text)
-            }
+            Value::Float(x) => return Self::from_float(*x),
             Value::Str(text) => {
                 let text = text.as_str().ok_or("ValueError")?;
                 pytext::parse_int(text, 10).ok_or("ValueError")?;
@@ -69,6 +59,22 @@ impl Whole {
             "0".to_owned()
         } else {
             digits.to_owned()
+        }))
+    }
+
+    fn from_float(x: f64) -> Py<Whole> {
+        if x.is_nan() {
+            return Err("ValueError");
+        }
+        if x.is_infinite() {
+            return Err("OverflowError");
+        }
+        // The exact whole digits, with Python's truncation and non-negative clamp.
+        let digits = format!("{:.0}", x.trunc().abs());
+        Ok(Whole(if x.is_sign_negative() {
+            "0".to_owned()
+        } else {
+            digits
         }))
     }
 
@@ -98,28 +104,30 @@ impl Whole {
 
 /// `countdown(seconds)`: a short, locale-neutral duration: `45s`, `12:04`, `3:05:00`.
 pub fn countdown(seconds: &Value) -> Py<String> {
-    let seconds = Whole::of(seconds)?;
+    Ok(countdown_whole(Whole::of(seconds)?))
+}
+
+fn countdown_whole(seconds: Whole) -> String {
     let (hours, rest) = seconds.divmod(3600);
     let (minutes, secs) = (rest / 60, rest % 60);
-    Ok(if hours.0 != "0" {
+    if hours.0 != "0" {
         format!("{}:{minutes:02}:{secs:02}", hours.0)
     } else if minutes > 0 {
         format!("{minutes}:{secs:02}")
     } else {
         format!("{secs}s")
-    })
+    }
 }
 
 /// `age(seconds, say)`: how long ago, in the largest unit that is not zero.
-pub fn age(seconds: &Value, say: Say) -> Py<String> {
-    let total = Whole::of(seconds)?;
+pub fn age(total: Whole, say: Say) -> String {
     let Some(small) = total.small() else {
         // Past a u64 only the days are named.
         let count = say("time.days", &[("n", total.divmod(86400).0.0)]);
-        return Ok(say("time.ago", &[("time", count)]));
+        return say("time.ago", &[("time", count)]);
     };
     if small < 5 {
-        return Ok(say("time.just_now", &[]));
+        return say("time.just_now", &[]);
     }
     for (limit, key, unit) in [
         (Some(60), "time.seconds", 1),
@@ -129,10 +137,10 @@ pub fn age(seconds: &Value, say: Say) -> Py<String> {
     ] {
         if limit.is_none_or(|limit| small < limit) {
             let count = say(key, &[("n", (small / unit).to_string())]);
-            return Ok(say("time.ago", &[("time", count)]));
+            return say("time.ago", &[("time", count)]);
         }
     }
-    Ok(say("time.just_now", &[]))
+    say("time.just_now", &[])
 }
 
 /// `clock_time(at, now)`: a moment later today as the clock shows it, and any other with its date. The broken-down
@@ -256,13 +264,12 @@ pub fn usage_line(
     let Value::Object(map) = reading else {
         return Ok(None);
     };
-    let windows = map.get("windows").unwrap_or(&Value::Null);
-    let read_at = map.get("read_at").unwrap_or(&Value::Null);
+    let windows = map.get("windows").unwrap_or(&car_machine::json::NULL);
+    let read_at = map.get("read_at").unwrap_or(&car_machine::json::NULL);
     if !pyval::truthy(windows) || !pyval::truthy(read_at) {
         return Ok(None);
     }
-    let how_long = Value::Float(pyval::minus(now, read_at)?);
-    let ago = age(&how_long, say)?;
+    let ago = age(Whole::from_float(pyval::minus(now, read_at)?)?, say);
     let lines = usage_windows(windows, say, now, local, keep)?;
     Ok(Some(say("usage.line", &[("age", ago), ("windows", lines)])))
 }

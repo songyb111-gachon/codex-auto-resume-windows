@@ -43,8 +43,10 @@ use ownvalues::Own;
 use vocab_gen::settings as words;
 
 mod fields;
+mod typed;
 use FieldDefault as D;
 pub use fields::*;
+pub use typed::Settings;
 
 pub const CONFIG_VERSION: i64 = 2;
 /// The most a settings file may hold (v0.6.23): 4 MiB.
@@ -157,7 +159,7 @@ pub fn coerce(os: &dyn Os, raw: &Value) -> Map {
             if let Some(found) = given.get(field.name) {
                 let coerced = coerce_field(os, field, found);
                 values.insert(
-                    Str::from(field.name),
+                    Str::lit(field.name),
                     storable(coerced, field.default.value()),
                 );
             }
@@ -360,15 +362,15 @@ fn fold(mut raw: Map) -> Map {
         .get("design")
         .is_some_and(|design| pyval::is(design, FOLDED_DESIGN))
     {
-        raw.insert(Str::from("design"), Value::from(words::DEFAULT_DESIGN));
-        raw.insert(Str::from("reduce_motion"), Value::Bool(true));
+        raw.insert(Str::lit("design"), Value::from(words::DEFAULT_DESIGN));
+        raw.insert(Str::lit("reduce_motion"), Value::Bool(true));
     }
     if let Some(Value::Str(style)) = raw.get("continuation_style")
         && let Some((_, became)) = continuation::FOLDED_STYLES
             .iter()
             .find(|(folded, _)| style.as_str() == Some(folded))
     {
-        raw.insert(Str::from("continuation_style"), Value::from(*became));
+        raw.insert(Str::lit("continuation_style"), Value::from(*became));
     }
     raw
 }
@@ -391,7 +393,7 @@ pub fn migrate(raw: &Value) -> Map {
             .iter()
             .filter_map(|field| {
                 raw.get(field.name)
-                    .map(|value| (Str::from(field.name), value.clone()))
+                    .map(|value| (Str::lit(field.name), value.clone()))
             })
             .collect();
         return fold(kept);
@@ -480,7 +482,7 @@ pub fn kept(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
 /// The bytes `save` writes for a complete settings dict: with config_version, indent 2, keys sorted, UTF-8.
 pub fn file_bytes(complete: &Map) -> Result<Vec<u8>, SettingsError> {
     let mut payload = complete.clone();
-    payload.insert(Str::from("config_version"), Value::from(CONFIG_VERSION));
+    payload.insert(Str::lit("config_version"), Value::from(CONFIG_VERSION));
     match json::to_string(
         &Value::Object(payload),
         &Options::wire().indent(2).sort_keys(true),
@@ -536,7 +538,7 @@ pub(crate) fn temporary_named(
 
 /// `save(path, values)`: persist a complete settings dict atomically; what was written.
 pub fn save(os: &dyn Os, path: &Path, values: &Value) -> Result<Map, SettingsError> {
-    let complete = coerce(os, values);
+    let complete = Settings::read(os, values).into_map();
     let folder = path.parent().unwrap_or(Path::new("."));
     if let Err(error) = std::fs::create_dir_all(folder) {
         return Err(SettingsError::Raised(os_error_class(&error)));

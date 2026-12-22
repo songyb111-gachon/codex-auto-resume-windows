@@ -176,9 +176,9 @@ pub fn quiet_window(text: &Value) -> Option<Map> {
         return None;
     }
     let mut window = Map::new();
-    window.insert(Str::from("quiet_hours_start"), Value::from(start));
-    window.insert(Str::from("quiet_hours_end"), Value::from(end));
-    window.insert(Str::from("quiet_hours_days"), Value::from(days));
+    window.insert(Str::lit("quiet_hours_start"), Value::from(start));
+    window.insert(Str::lit("quiet_hours_end"), Value::from(end));
+    window.insert(Str::lit("quiet_hours_days"), Value::from(days));
     Some(window)
 }
 
@@ -260,7 +260,7 @@ pub fn fields(managed: &Managed) -> Vec<&'static str> {
 pub fn ceilings(managed: &Managed) -> Map {
     let mut held = Map::new();
     if let Some(most) = managed.max_recovery_attempts {
-        held.insert(Str::from("max_recovery_attempts"), Value::from(most));
+        held.insert(Str::lit("max_recovery_attempts"), Value::from(most));
     }
     held
 }
@@ -272,7 +272,7 @@ pub fn clamp(values: &Map, managed: &Managed) -> Map {
     }
     let mut held = values.clone();
     if managed.force_observe_only {
-        held.insert(Str::from("observe_only"), Value::Bool(true));
+        held.insert(Str::lit("observe_only"), Value::Bool(true));
     }
     if let (Some(most), Some(Value::Int(own))) = (
         managed.max_recovery_attempts,
@@ -283,7 +283,7 @@ pub fn clamp(values: &Map, managed: &Managed) -> Map {
             .and_then(|found| pyval::compare(found, Num::Whole(i128::from(most))))
             .is_some_and(|order| order.is_le());
         held.insert(
-            Str::from("max_recovery_attempts"),
+            Str::lit("max_recovery_attempts"),
             if lower { own_value } else { Value::from(most) },
         );
     }

@@ -88,7 +88,7 @@ pub fn coerce_keys(value: &Value, default: &Value) -> Value {
 fn policy(values: &Value) -> &'static str {
     let raw = match values {
         Value::Object(map) => get(map, "project_policy"),
-        _ => &Value::Null,
+        _ => &car_machine::json::NULL,
     };
     POLICIES
         .iter()

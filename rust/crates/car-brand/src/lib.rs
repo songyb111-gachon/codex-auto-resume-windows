@@ -12,6 +12,8 @@
 //!
 //! Pure std: no dependency. A fallible call answers `Py<T>`, the error being the Python exception's class name.
 
+#![deny(unsafe_code)]
+
 pub mod checkbox;
 pub mod colour;
 pub mod css;

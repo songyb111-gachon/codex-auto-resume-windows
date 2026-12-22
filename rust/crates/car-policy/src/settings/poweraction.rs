@@ -245,17 +245,17 @@ pub fn read_document(value: &Value, now: &Value) -> Py<Value> {
         return Ok(Value::Null);
     }
     let mut out = Map::new();
-    out.insert(Str::from("format"), Value::from(FORMAT));
-    out.insert(Str::from("armed"), armed.clone());
-    out.insert(Str::from("shown"), shown.clone());
-    out.insert(Str::from("last"), last.clone());
+    out.insert(Str::lit("format"), Value::from(FORMAT));
+    out.insert(Str::lit("armed"), armed.clone());
+    out.insert(Str::lit("shown"), shown.clone());
+    out.insert(Str::lit("last"), last.clone());
     Ok(Value::Object(out))
 }
 
 /// `blank()`: a file with nothing armed, shown or remembered.
 pub fn blank() -> Value {
     let mut out = Map::new();
-    out.insert(Str::from("format"), Value::from(FORMAT));
+    out.insert(Str::lit("format"), Value::from(FORMAT));
     for key in ["armed", "shown", "last"] {
         out.insert(Str::from(key), Value::Null);
     }
@@ -299,9 +299,9 @@ pub fn view(document: &Value) -> Py<Value> {
         map.insert(Str::from(TASKS_KEY), Value::Bool(true));
     }
     let mut out = Map::new();
-    out.insert(Str::from("armed"), viewed);
+    out.insert(Str::lit("armed"), viewed);
     out.insert(
-        Str::from("shown"),
+        Str::lit("shown"),
         if matches!(shown, Value::Null) {
             Value::Null
         } else {
@@ -309,7 +309,7 @@ pub fn view(document: &Value) -> Py<Value> {
         },
     );
     out.insert(
-        Str::from("last"),
+        Str::lit("last"),
         if matches!(last, Value::Null) {
             Value::Null
         } else {

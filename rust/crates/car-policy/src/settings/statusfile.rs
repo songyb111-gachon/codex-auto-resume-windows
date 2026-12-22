@@ -87,13 +87,13 @@ pub fn content(
     let mut used = Value::Null;
     if let Value::Object(_) = reading {
         let mut reply = Map::new();
-        reply.insert(Str::from("windows"), get(reading, "windows")?.clone());
+        reply.insert(Str::lit("windows"), get(reading, "windows")?.clone());
         let windows = usage::windows_of(&Value::Object(reply))?;
         let read_at = time(get(reading, "read_at")?)?;
         if let (Some(windows), Some(read_at)) = (windows, read_at) {
             let mut kept = Map::new();
-            kept.insert(Str::from("read_at"), Value::Float(read_at));
-            kept.insert(Str::from("windows"), Value::Array(windows));
+            kept.insert(Str::lit("read_at"), Value::Float(read_at));
+            kept.insert(Str::lit("windows"), Value::Array(windows));
             used = Value::Object(kept);
         }
     }
@@ -115,33 +115,30 @@ pub fn content(
         None => Value::Null,
     };
     let mut out = Map::new();
-    out.insert(Str::from("format"), Value::from(FORMAT));
+    out.insert(Str::lit("format"), Value::from(FORMAT));
+    out.insert(Str::lit("written_at"), Value::Float(pytext::to_float(now)?));
+    out.insert(Str::lit("version"), Value::from(pytext::py_str(version)));
     out.insert(
-        Str::from("written_at"),
-        Value::Float(pytext::to_float(now)?),
-    );
-    out.insert(Str::from("version"), Value::from(pytext::py_str(version)));
-    out.insert(
-        Str::from("watcher"),
+        Str::lit("watcher"),
         Value::from(if pyval::truthy(running) {
             "running"
         } else {
             "stopped"
         }),
     );
-    out.insert(Str::from("recovery"), Value::from(recovery));
+    out.insert(Str::lit("recovery"), Value::from(recovery));
     out.insert(
-        Str::from("engine"),
+        Str::lit("engine"),
         if pyval::in_tuple(engine, ENGINE_WORDS) {
             engine.clone()
         } else {
             Value::from("unknown")
         },
     );
-    out.insert(Str::from("pending"), Value::from(pending));
-    out.insert(Str::from("states"), Value::Object(by_code));
-    out.insert(Str::from("next_check_at"), next);
-    out.insert(Str::from("usage"), used);
+    out.insert(Str::lit("pending"), Value::from(pending));
+    out.insert(Str::lit("states"), Value::Object(by_code));
+    out.insert(Str::lit("next_check_at"), next);
+    out.insert(Str::lit("usage"), used);
     clean(&Value::Object(out))
 }
 
@@ -233,7 +230,7 @@ pub fn clean(value: &Value) -> Py<Value> {
                 return Err("ValueError");
             }
             let mut reply = Map::new();
-            reply.insert(Str::from("windows"), used["windows"].clone());
+            reply.insert(Str::lit("windows"), used["windows"].clone());
             let kept = usage::windows_of(&Value::Object(reply))?;
             if !kept.is_some_and(|kept| pyval::eq(&Value::Array(kept), &used["windows"])) {
                 return Err("ValueError");

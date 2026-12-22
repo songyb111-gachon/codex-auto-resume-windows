@@ -12,3 +12,11 @@ workspace = true
 car-machine = { path = "../car-machine" }
 # The catalogs keep the order their files give (a dict's order); the same crate and version car-machine reads JSON with.
 indexmap = "2"
+
+[build-dependencies]
+car-machine = { path = "../car-machine" }
+indexmap = "2"
+serde_json = { version = "1", default-features = false, features = ["std", "preserve_order"] }
+
+[dev-dependencies]
+serde_json = { version = "1", default-features = false, features = ["std", "preserve_order"] }

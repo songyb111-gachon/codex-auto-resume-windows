@@ -70,12 +70,14 @@ pub fn icon_level_colour(colour: [i64; 3], level: f64) -> Py<[i64; 3]> {
     let level = 0.max(top.min(level.trunc() as i64));
     let amount = motion("dim").f() * (top - level) as f64 / top as f64;
     let target = rgb(icon_dim_toward())?;
-    let mut out = [0i64; 3];
-    for index in 0..3 {
-        out[index] = (colour[index] as f64 + (target[index] - colour[index]) as f64 * amount + 0.5)
-            .floor() as i64;
-    }
-    Ok(out)
+    Ok(dim_colour(colour, target, amount))
+}
+
+fn dim_colour(colour: [i64; 3], target: [i64; 3], amount: f64) -> [i64; 3] {
+    std::array::from_fn(|index| {
+        (colour[index] as f64 + (target[index] - colour[index]) as f64 * amount + 0.5).floor()
+            as i64
+    })
 }
 
 /// `_breath_level(elapsed_ms, cycle_ms)`: full brightness at the start of a cycle, dimmest halfway, full again.

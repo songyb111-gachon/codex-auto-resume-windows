@@ -39,7 +39,7 @@ impl FieldDefault {
             FieldDefault::Bool(on) => Value::Bool(on),
             FieldDefault::Int(number) => Value::from(number),
             FieldDefault::Float(number) => Value::Float(number),
-            FieldDefault::Str(text) => Value::from(text),
+            FieldDefault::Str(text) => Value::lit(text),
             FieldDefault::EmptyList => Value::Array(Vec::new()),
         }
     }
@@ -284,7 +284,7 @@ pub fn is_custom_text(name: &str) -> bool {
 pub fn defaults() -> Map {
     FIELDS
         .iter()
-        .map(|field| (Str::from(field.name), field.default.value()))
+        .map(|field| (Str::lit(field.name), field.default.value()))
         .collect()
 }
 

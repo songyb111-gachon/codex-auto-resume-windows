@@ -16,7 +16,11 @@ pub use crate::tables_gen::{CSS_CORNER, DESIGN_SMOOTHING, HALF_STEPS, PROFILE_LI
 
 /// `design_smoothing(design)`: how much a design smooths its corners.
 pub fn design_smoothing(design: Option<&str>) -> Py<f64> {
-    Ok(DESIGN_SMOOTHING.at(design_name(design)?).f())
+    Ok(smoothing_for(design_name(design)?))
+}
+
+fn smoothing_for(design: &str) -> f64 {
+    DESIGN_SMOOTHING.at(design).f()
 }
 
 /// One corner (`Corner`): radius and smoothing as drawn, p its length along each side, a b c d the Bezier's
