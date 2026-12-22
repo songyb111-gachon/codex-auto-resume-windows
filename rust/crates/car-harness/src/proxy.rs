@@ -582,16 +582,18 @@ impl car_engine::Store for AskStore {
     fn usage_check_taken(&self, interruption_id: &str) -> Py<Value> {
         store("usage_check_taken", vec![s(interruption_id)])
     }
-    fn usage_checked(
+    /// The reference's two calls: its store has only those.
+    fn usage_answered(
         &self,
         interruption_id: &str,
+        _asked: f64,
         now: f64,
         read: &str,
-        source: &Value,
     ) -> Py<Option<Map>> {
+        let source = self.usage_check_taken(interruption_id)?;
         opt_map(store(
             "usage_checked",
-            vec![s(interruption_id), f(now), s(read), source.clone()],
+            vec![s(interruption_id), f(now), s(read), source],
         ))
     }
     fn early_check_asked(&self, now: f64) -> Py<bool> {

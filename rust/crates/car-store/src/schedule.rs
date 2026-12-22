@@ -50,6 +50,23 @@ fn read_ascii(path: &std::path::Path) -> Option<String> {
         .then(|| String::from_utf8(bytes).expect("ascii"))
 }
 
+/// Whether the journal has an answer of `interruption_id` to a request of `asked`, by a clock that reads `now`: one from
+/// later than now is from before the clock was put back.
+fn answered_since(
+    connection: &Connection,
+    interruption_id: &str,
+    asked: f64,
+    now: f64,
+) -> rusqlite::Result<bool> {
+    let sql = "SELECT count(*) FROM events WHERE code='usage_checked' AND interruption_id=? AND at > ? AND at <= ?";
+    let given = [
+        string(interruption_id),
+        Value::Float(asked),
+        Value::Float(now),
+    ];
+    Ok(asked > 0.0 && integer(connection, sql, &given)? > 0)
+}
+
 fn usage_request_time(path: &std::path::Path) -> f64 {
     read_ascii(path)
         .and_then(|said| {
@@ -364,20 +381,14 @@ impl Store {
     pub fn usage_not_checked(&self, interruption_id: &str, now: f64, why: &str) -> Result<()> {
         check_now(now)?;
         let source = self.usage_check_source(interruption_id);
-        let asked = self.usage_check_asked(interruption_id).unwrap_or(0.0);
+        let asked = self.usage_check_asked(interruption_id);
         let index = NOT_CHECKED
             .iter()
             .position(|word| *word == why)
             .unwrap_or(NOT_CHECKED.len() - 1);
         self.transaction(|connection| {
-            let answered = asked > 0.0
-                && integer(
-                    connection,
-                    "SELECT count(*) FROM events WHERE code='usage_checked' AND interruption_id=? AND at > ?",
-                    &[string(interruption_id), Value::Float(asked)],
-                )? > 0;
             if let Some(row) = self.row(connection, interruption_id)?
-                && !answered
+                && !answered_since(connection, interruption_id, asked.unwrap_or(0.0), now)?
             {
                 let state = text_of(&row, "state");
                 event(
@@ -400,22 +411,54 @@ impl Store {
             }
             Ok(())
         })?;
-        self.usage_check_taken(interruption_id);
+        self.usage_check_over(interruption_id, asked);
         Ok(())
     }
 
-    /// What a reading said, written of the record it was asked for, and only then the request taken. The record after,
-    /// or None.
+    /// The request of `asked` taken, now that it is answered. One written over it since, by a second click in another
+    /// process, is a request of its own and stands.
+    fn usage_check_over(&self, interruption_id: &str, asked: Option<f64>) {
+        let bits = |at: Option<f64>| at.map(f64::to_bits); // a file that says nan is a request too
+        if bits(self.usage_check_asked(interruption_id)) == bits(asked) {
+            self.usage_check_taken(interruption_id);
+        }
+    }
+
+    /// Whether the request of `asked` was answered before - the watcher ended before its file went, or the file could
+    /// not be deleted. It is then taken: one request is one reading.
+    pub fn usage_check_done(&self, interruption_id: &str, asked: f64, now: f64) -> Result<bool> {
+        let done =
+            self.read(|connection| Ok(answered_since(connection, interruption_id, asked, now)?))?;
+        if done {
+            self.usage_check_over(interruption_id, Some(asked));
+        }
+        Ok(done)
+    }
+
+    /// Whether a person's Retry now brought the record's next look to `at`.
+    pub fn retried_at(&self, interruption_id: &str, at: f64) -> Result<bool> {
+        self.read(|connection| {
+            Ok(integer(
+                connection,
+                "SELECT count(*) FROM events WHERE code='retry_now' AND interruption_id=? AND at=?",
+                &[string(interruption_id), Value::Float(at)],
+            )? > 0)
+        })
+    }
+
+    /// What a reading said, written of the record it was asked for, and only then the request of `asked` taken. The
+    /// record after, or None.
     pub fn usage_answered(
         &self,
         interruption_id: &str,
+        asked: f64,
         now: f64,
         read: &str,
     ) -> Result<Option<Row>> {
         let source = self.usage_check_source(interruption_id);
         let source = source.as_deref().unwrap_or(USAGE_BY_RETRY);
         let row = self.usage_checked(interruption_id, now, read, source)?;
-        self.usage_check_taken(interruption_id);
+        self.usage_check_over(interruption_id, Some(asked));
         Ok(row)
     }
 

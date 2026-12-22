@@ -193,17 +193,21 @@ impl Store for Caught<dyn Store> {
     fn usage_check_taken(&self, interruption_id: &str) -> Py<Value> {
         car_scheduler::caught(|| self.0.usage_check_taken(interruption_id))
     }
-    fn usage_checked(
+    fn usage_answered(
         &self,
         interruption_id: &str,
+        asked: f64,
         now: f64,
         read: &str,
-        source: &Value,
     ) -> Py<Option<Row>> {
-        car_scheduler::caught(|| self.0.usage_checked(interruption_id, now, read, source))
+        car_scheduler::caught(|| self.0.usage_answered(interruption_id, asked, now, read))
     }
-    fn usage_answered(&self, interruption_id: &str, now: f64, read: &str) -> Py<Option<Row>> {
-        car_scheduler::caught(|| self.0.usage_answered(interruption_id, now, read))
+    fn usage_check_done(&self, interruption_id: &str, asked: f64, now: f64) -> bool {
+        car_scheduler::caught(|| Ok(self.0.usage_check_done(interruption_id, asked, now)))
+            .unwrap_or(false)
+    }
+    fn retried_at(&self, interruption_id: &str, at: f64) -> bool {
+        car_scheduler::caught(|| Ok(self.0.retried_at(interruption_id, at))).unwrap_or(true)
     }
     fn early_check_asked(&self, now: f64) -> Py<bool> {
         car_scheduler::caught(|| self.0.early_check_asked(now))

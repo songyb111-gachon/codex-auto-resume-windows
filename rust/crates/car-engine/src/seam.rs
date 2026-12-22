@@ -112,19 +112,22 @@ pub trait Store: car_scheduler::Store {
     fn usage_checks_asked(&self, now: f64) -> Py<Row>;
     fn usage_not_checked(&self, interruption_id: &str, now: f64, why: &str) -> Py<()>;
     fn usage_check_taken(&self, interruption_id: &str) -> Py<Value>;
-    fn usage_checked(
+    /// What a reading said, written of the record, and the request of `asked` it answers taken once it is: the
+    /// product's store keeps the request while the answer cannot be written, and one made since.
+    fn usage_answered(
         &self,
         interruption_id: &str,
+        asked: f64,
         now: f64,
         read: &str,
-        source: &Value,
     ) -> Py<Option<Row>>;
-    /// What a reading said, written of the record, and the request it answers taken once it is: the product's store
-    /// keeps the request while the answer cannot be written. By default the reference's two calls, for a store that has
-    /// only those (a test's, over the engine proxy).
-    fn usage_answered(&self, interruption_id: &str, now: f64, read: &str) -> Py<Option<Row>> {
-        let source = self.usage_check_taken(interruption_id)?;
-        self.usage_checked(interruption_id, now, read, &source)
+    /// Whether the request of `asked` was answered before, its file left behind: it is taken, and nothing is read.
+    fn usage_check_done(&self, _interruption_id: &str, _asked: f64, _now: f64) -> bool {
+        false
+    }
+    /// Whether a person's Retry now set the record's next look to `at`; where that cannot be read, that one did.
+    fn retried_at(&self, _interruption_id: &str, _at: f64) -> bool {
+        false
     }
     fn early_check_asked(&self, now: f64) -> Py<bool>;
     fn early_check_taken(&self) -> Py<()>;

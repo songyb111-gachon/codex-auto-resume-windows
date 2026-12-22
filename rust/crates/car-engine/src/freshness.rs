@@ -30,6 +30,17 @@ const LAGS_KEPT: usize = 512;
 /// A lag seen within this is still looked at: twice the longest wait between two ticks (car-watcher's MAX_POLL).
 const LAG_LOOKED_AT: f64 = 2.0 * 3600.0;
 
+/// Whether two readings of a request's time are of one request (a file may say nan).
+fn same_time(one: &Value, other: &Value) -> bool {
+    let bits = |at: &Value| py::arithmetic(at).map(f64::to_bits);
+    bits(one) == bits(other)
+}
+
+/// A time of `row`, 0 where it has none.
+fn time_in(row: &Row, name: &str) -> f64 {
+    py::arithmetic(get(row, name)).unwrap_or(0.0)
+}
+
 impl Engine {
     /// `engine._usage_cache = None`: the next look reads usage again (what a scenario does between two readings).
     pub fn clear_usage_cache(&mut self) {
@@ -124,6 +135,10 @@ impl Engine {
         if matches!(asked, Value::Null) {
             return Ok(Some(row));
         }
+        let asked_at = py::arithmetic(&asked).unwrap_or(0.0);
+        if self.store.usage_check_done(&key, asked_at, now) {
+            return Ok(Some(row));
+        }
         if let Some(why) = self.not_served(&row, now, quiet_until, Some(vector), &asked)? {
             let said = self.store.usage_not_checked(&key, now, &why);
             if said.is_err() {
@@ -141,7 +156,7 @@ impl Engine {
             Value::Bool(false) => "usage_unavailable",
             _ => "usage_unknown",
         };
-        let answered = self.store.usage_answered(&key, now, read);
+        let answered = self.store.usage_answered(&key, asked_at, now, read);
         if answered.is_err() {
             self.usage_unwritten.insert(key);
         }
@@ -189,7 +204,8 @@ impl Engine {
     /// serve, taken and said not checked, with why. The requests are of every home in one folder, and each home's engine
     /// looks in its turn: one for another home's recovery is left to that home's engine, or to the watcher where none
     /// runs (car-watcher's `Homes::requests_left`).
-    /// One whose answer could not be written stands for the next look, which serves it or says the watcher was busy.
+    /// One whose answer could not be written stands for the next look, which serves it or says the watcher was busy, and
+    /// so does one made since, over the one that stood.
     pub(crate) fn usage_checks_left(&mut self, before: &Map) {
         let unwritten = std::mem::take(&mut self.usage_unwritten);
         if before.is_empty() {
@@ -199,9 +215,9 @@ impl Engine {
             let now = self.now();
             let standing = self.store.usage_checks_asked(now)?;
             let keys: Vec<String> = before
-                .keys()
-                .filter(|key| standing.contains_key(*key))
-                .filter_map(|key| key.as_str().map(str::to_owned))
+                .iter()
+                .filter(|(key, asked)| standing.get(*key).is_some_and(|now| same_time(now, asked)))
+                .filter_map(|(key, _)| key.as_str().map(str::to_owned))
                 .filter(|key| !unwritten.contains(key))
                 .collect();
             for key in keys {
@@ -450,7 +466,22 @@ impl Engine {
         let mut due = Vec::new();
         for row in self.store.records_in(WAITING, None)? {
             let whole = Value::Object(row.clone());
-            if power::fell_due(&whole, &Value::Float(since), &Value::Float(woke))? {
+            let asleep = if power::fell_due(&whole, &Value::Float(since), &Value::Float(woke))? {
+                true
+            } else {
+                // Retry now, pressed since the wake, wrote its own time over the one the task had, which may have come
+                // while the PC slept - not where its reset or a person's postponement was still to come then.
+                power::fell_due(&whole, &Value::Float(woke), &Value::Float(now))?
+                    && time_in(&row, "not_before") <= woke
+                    && match time_in(&row, "reset_at") {
+                        0.0 => true,
+                        reset => reset + self.options.reset_grace_seconds <= woke,
+                    }
+                    && self
+                        .store
+                        .retried_at(&s(&row, "interruption_id"), time_in(&row, "next_retry_at"))
+            };
+            if asleep {
                 due.push(s(&row, "interruption_id"));
             }
         }
