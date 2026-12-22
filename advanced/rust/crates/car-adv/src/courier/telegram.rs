@@ -192,10 +192,7 @@ impl Poller {
     }
 
     fn pairing_now(&self) -> bool {
-        let row = self.pairing_row();
-        car_machine::pyval::truthy(sql::get(&row, "code_digest"))
-            && crate::state::py::as_f64(sql::get(&row, "code_expires_at")).unwrap_or(0.0)
-                > (self.clock)()
+        keep::pairing_now(self.runtime.state(), (self.clock)())
     }
 
     fn offset(&self) -> i64 {
@@ -203,10 +200,17 @@ impl Poller {
     }
 
     /// The place in the bot's messages moved on from `from`, where that read began; false, and nothing moved, where it
-    /// is no longer there: another bot was kept, or a pairing read the messages meanwhile.
-    fn keep_offset(&self, from: i64, offset: i64) -> Result<bool, crate::state::Error> {
+    /// is no longer there, or no longer `kept`'s bot's and chat's: another one was kept, or a pairing read meanwhile.
+    fn keep_offset(
+        &self,
+        kept: (&str, &Value),
+        from: i64,
+        offset: i64,
+    ) -> Result<bool, crate::state::Error> {
         self.runtime.state().writing(|connection| {
-            if place(&keep::pairing_in(connection)?.unwrap_or_default()) != from {
+            if !self.ours(kept.0, kept.1)
+                || place(&keep::pairing_in(connection)?.unwrap_or_default()) != from
+            {
                 return Ok(false);
             }
             sql::exec(
@@ -223,6 +227,21 @@ impl Poller {
     fn ours(&self, token: &str, chat: &Value) -> bool {
         self.kept()
             .is_some_and(|(kept, paired)| kept == token && sql::py_eq(&paired, chat))
+    }
+
+    /// Whether a command of `chat`'s is obeyed now: it and its bot are the ones kept, and no pairing is under way.
+    fn stands(&self, token: &str, chat: &Value) -> bool {
+        self.ours(token, chat) && !self.pairing_now()
+    }
+
+    /// `chat`'s name kept as `named` has it, while it is still the chat kept.
+    fn keep_name(&self, token: &str, chat: &Value, named: &Value) {
+        let _ = self.runtime.state().writing(|_| {
+            if self.ours(token, chat) {
+                keep::keep_chat_name(&self.secrets(), named);
+            }
+            Ok(())
+        });
     }
 
     /// `once(stop)`: one read of the bot and every message it brought, answered; the seconds to wait before the next.
@@ -276,7 +295,7 @@ impl Poller {
                     if let Some(first) = first_update_id(&reply)
                         && first >= offset
                     {
-                        self.keep_offset(offset, first.saturating_add(1))?;
+                        self.keep_offset((&token, &chat), offset, first.saturating_add(1))?;
                     }
                 } else {
                     self.alone = true;
@@ -293,7 +312,7 @@ impl Poller {
                 offset = number.saturating_add(1);
             }
         }
-        if !self.keep_offset(start, offset)? {
+        if !self.keep_offset((&token, &chat), start, offset)? {
             return Ok(0.0);
         }
         let mut ignored = false;
@@ -324,13 +343,17 @@ impl Poller {
                 ignored = true;
                 continue;
             }
-            if !self.ours(&token, &chat) {
+            if !self.stands(&token, &chat) {
                 break;
             }
-            keep::keep_chat_name(&self.secrets(), message.get("chat").unwrap_or(&Value::Null));
+            self.keep_name(&token, &chat, message.get("chat").unwrap_or(&Value::Null));
             let text = message.get("text").cloned().unwrap_or(Value::Null);
             if self.elsewhere(&token, &text) {
                 continue;
+            }
+            // asking a bot its own name can take as long as any request does
+            if !self.stands(&token, &chat) {
+                break;
             }
             self.offered = None;
             self.listed = self

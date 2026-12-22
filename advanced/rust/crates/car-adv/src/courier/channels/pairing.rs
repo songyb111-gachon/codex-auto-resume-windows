@@ -36,7 +36,7 @@ enum Read {
 
 /// One reply's messages held to the code `digest`, in one transaction with what they change - the chat, the place in
 /// the messages, the codes counted - so that a reply waited for a code, a bot or a pairing since replaced changes
-/// nothing. `read_at` is when it arrived, None where it held no message.
+/// nothing. `read_at` is when it arrived, None where it held no message; `live`, whether that was in the code's time.
 fn read_codes(
     runtime: &dyn Runtime,
     secrets: &Secrets<'_>,
@@ -44,8 +44,9 @@ fn read_codes(
     digest: &Value,
     updates: &[Map],
     read_at: Option<f64>,
+    live: bool,
 ) -> Result<Read, Raised> {
-    let mut chat_kept: Option<(keep::Before, Value)> = None;
+    let mut chat_kept: Option<keep::Before> = None;
     let mut refused = false;
     let done = runtime.state().writing(|connection| {
         let row = keep::pairing_in(connection)?.unwrap_or_default();
@@ -54,9 +55,6 @@ fn read_codes(
         {
             return Ok(Read::NotOurs);
         }
-        // a code counts until it expires, and not after - however late the reply that brings it
-        let expires = crate::state::py::as_f64(sql::get(&row, "code_expires_at"));
-        let live = read_at.is_some_and(|at| expires.is_some_and(|expires| at < expires));
         let mut offset = or_zero(sql::get(&row, "update_offset"));
         let mut bad = or_zero(sql::get(&row, "bad_codes"));
         let mut read = None;
@@ -93,8 +91,9 @@ fn read_codes(
                 let own = [(keep::CHAT_NAME, None)];
                 match keep::change(secrets, ("telegram_chat", &id), &own) {
                     Ok(before) => {
-                        let named = message.get("chat").cloned().unwrap_or(Value::Null);
-                        chat_kept = Some((before, named));
+                        chat_kept = Some(before);
+                        let named = message.get("chat").unwrap_or(&Value::Null);
+                        keep::keep_chat_name(secrets, named);
                     }
                     Err(_) => {
                         refused = true;
@@ -135,16 +134,11 @@ fn read_codes(
             }
         }
     });
-    match (done, chat_kept) {
-        (Ok(read), kept) => {
-            if let Some((_, named)) = kept {
-                keep::keep_chat_name(secrets, &named);
-            }
-            Ok(read)
-        }
-        (Err(_), _) if refused => Err(Raised::Send(Failure::raised("SecretError"))),
-        (Err(error), kept) => {
-            if let Some((before, _)) = kept {
+    match done {
+        Ok(read) => Ok(read),
+        Err(_) if refused => Err(Raised::Send(Failure::raised("SecretError"))),
+        Err(error) => {
+            if let Some(before) = chat_kept {
                 before.put_back(secrets);
             }
             Err(error.into())
@@ -234,6 +228,9 @@ fn pair_one(
         _ => return Ok(Some(EXIT_REFUSED)),
     };
     let deadline = expires.min(start + PAIR_SECONDS);
+    // the code's time is real time too: a clock set back does not give it more
+    let began = std::time::Instant::now();
+    let over = || began.elapsed().as_secs_f64() >= deadline - start;
     let mut offset = or_zero(sql::get(&row, "update_offset"));
     let ended = |offset: i64, code: i32| -> Result<Option<i32>, Raised> {
         let bad =
@@ -245,7 +242,7 @@ fn pair_one(
         states.is_ok_and(|states| states.state_of(CAPABILITY) == ArmingState::Off)
     };
     let was_off = off();
-    while clock() < deadline {
+    while clock() < deadline && !over() {
         let wait = (deadline - clock()).clamp(1.0, PAIR_POLL) as i64;
         let url = format!(
             "{TELEGRAM_API}{token}/getUpdates?timeout={wait}&offset={}",
@@ -256,6 +253,11 @@ fn pair_one(
             Err(Failure::Failed { word, status }) => {
                 if outbox::REFUSING.contains(&word) && status != Some(CONFLICT) {
                     return ended(offset, EXIT_REFUSED);
+                }
+                // a bot that does not answer is not waited for once its code or itself was replaced
+                let row = keep::pairing(runtime.state())?.unwrap_or_default();
+                if !sql::py_eq(sql::get(&row, "code_digest"), &digest) {
+                    return Ok(None);
                 }
                 sleep(2.0);
                 continue;
@@ -269,7 +271,9 @@ fn pair_one(
             return ended(offset, EXIT_REFUSED);
         }
         let read_at = (!updates.is_empty()).then(clock);
-        match read_codes(runtime, secrets, &token, &digest, &updates, read_at)? {
+        // it counts until it expires, and not after - however late the reply that brings it
+        let live = read_at.is_some_and(|at| at < deadline) && !over();
+        match read_codes(runtime, secrets, &token, &digest, &updates, read_at, live)? {
             Read::On(at) => offset = at,
             Read::Paired => return Ok(Some(EXIT_DONE)),
             Read::TooMany => {
