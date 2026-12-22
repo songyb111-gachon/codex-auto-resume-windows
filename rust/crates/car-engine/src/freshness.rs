@@ -305,7 +305,9 @@ impl Engine {
         }
         let now = self.now();
         if matches!(get(&found, "fresh"), Value::Bool(true)) {
-            self.stale_since.remove(thread_id);
+            if self.stale_since.remove(thread_id).is_some() {
+                self.forget_lags(now);
+            }
             return Some(true);
         }
         self.stale_since.entry(thread_id.to_owned()).or_insert(now);
@@ -335,7 +337,7 @@ impl Engine {
         for (seen, thread) in seen.into_iter().take(over) {
             self.stale_since.remove(&thread);
             self.stale_seen.remove(&thread);
-            self.stale_cleared_at = self.stale_cleared_at.max(seen.min(now));
+            self.stale_cleared_at = self.stale_cleared_at.max(seen);
         }
     }
 

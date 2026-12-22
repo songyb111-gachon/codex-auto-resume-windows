@@ -645,8 +645,16 @@ pub fn settle<H: Host>(host: &mut H, row: &Row) -> Py<()> {
         )?;
         return Ok(());
     }
-    // Looked at on every pass of the window, so a lag anywhere in it is known.
-    host.projection_now(&thread);
+    // Looked at on every pass of the window, so a lag anywhere in it is known - to a watcher started after it too: the
+    // row keeps that its history was behind, which is never released below.
+    if host.projection_now(&thread) == Some(false)
+        && truthy(get(row, "withdraw_deleted"))
+        && has_value(RELEASABLE_WITHDRAWALS, get(row, "withdraw_reason"))
+    {
+        let behind = row_of(vec![("withdraw_reason", Value::from("projection_stale"))]);
+        host.watch_store()
+            .update(&key, &behind, Some(now), None, 0)?;
+    }
     let withdrawn = get(row, "withdrawn_at");
     let withdrawn_at = required(withdrawn, number(withdrawn)).map_err(|fault| fault.class())?;
     if now - withdrawn_at < host.option("delivery_timeout_seconds") {

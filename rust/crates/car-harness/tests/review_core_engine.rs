@@ -257,3 +257,151 @@ fn a_queued_continuation_keeps_its_delivery_window() {
         assert!(!ended(w));
     });
 }
+
+/// The watcher ends and another starts over the same state and the same Codex.
+fn restarted(w: &mut World) {
+    let aside = world::Side::at(&w.store.state_dir.join("aside"), w.clock.now());
+    let mut next = aside.engine(
+        &w.store,
+        Arc::new(Guarded::null()),
+        Box::new(|_, _, _| {}),
+        Box::new(|_, _| Ok(())),
+    );
+    std::mem::swap(&mut next.source, &mut w.engine.source);
+    std::mem::swap(&mut next.backend, &mut w.engine.backend);
+    std::mem::swap(&mut next.clock, &mut w.engine.clock);
+    w.engine = next;
+}
+
+/// A continuation Codex says it deleted for a Pause, `lag` seconds behind its rollout as the watch looks, the watcher
+/// started again before the delivery window ends if `again`. What it becomes.
+fn taken_back(lag: bool, again: bool) -> String {
+    let mut became = String::new();
+    let shown = std::panic::AssertUnwindSafe(&mut became);
+    scratch(&format!("restart-{lag}-{again}"), move |w| {
+        let shown = shown;
+        let target = w.conversation();
+        let start = w.clock.now();
+        w.sim
+            .outcome
+            .store(world::QUEUED, std::sync::atomic::Ordering::SeqCst);
+        w.codex(|home| home.fail_usage(&target, start, start + 600.0));
+        w.tick(1.0);
+        w.tick(700.0);
+        w.store.set_enabled(false, w.clock.now()).unwrap();
+        w.watch(1.0);
+        assert_eq!(w.state(&target).0, "withdrawn_unconfirmed");
+        let history = w.codex(|home| home.root.join("thread_history_1.sqlite"));
+        let moved = |by: i64| {
+            let changed = rusqlite::Connection::open(&history).unwrap().execute(
+                "UPDATE thread_history_projection_state
+                 SET next_rollout_byte_offset = next_rollout_byte_offset + ?1 WHERE thread_id = ?2",
+                rusqlite::params![by, target],
+            );
+            assert_eq!(changed.unwrap(), 1);
+        };
+        if lag {
+            moved(-1);
+        }
+        w.watch(2.0);
+        assert_eq!(w.state(&target).0, "withdrawn_unconfirmed");
+        if lag {
+            moved(1);
+        }
+        if again {
+            restarted(w);
+        }
+        w.watch(w.engine.options.delivery_timeout_seconds);
+        *shown.0 = w.state(&target).0;
+    });
+    became
+}
+
+/// What the watch saw of a withdrawal outlives the watcher: behind once is behind for the watcher started after it,
+/// and a restart alone costs no recovery.
+#[test]
+fn a_lag_seen_before_a_restart_still_denies_the_release() {
+    assert_eq!(taken_back(true, false), "submission_unknown");
+    assert_eq!(taken_back(true, true), "submission_unknown");
+    assert_eq!(taken_back(false, true), "waiting_poll");
+}
+
+/// The wall clock put back, then so many others behind that the lag is forgotten: it was behind when it was, not when
+/// the clock says now.
+#[test]
+fn a_lag_forgotten_after_the_clock_went_back_keeps_its_time() {
+    scratch("back", |w| {
+        let target = w.new_conversation();
+        let withdrawn = w.clock.now();
+        w.clock.turn(1.0);
+        assert_eq!(w.engine.projection_now(&target), Some(false));
+        w.clock.turn(-61.0);
+        for _ in 0..520 {
+            let other = w.new_conversation();
+            assert_eq!(w.engine.projection_now(&other), Some(false));
+        }
+        w.codex(|home| home.add_thread(&target));
+        w.clock.turn(300.0);
+        assert!(!w.engine.fresh_throughout(&target, withdrawn));
+        assert!(w.engine.fresh_throughout(&target, w.clock.now()));
+    });
+}
+
+/// Many behind at once are all remembered while they are; as they catch up the memory is bounded again.
+#[test]
+fn many_lags_at_once_are_bounded_as_they_end() {
+    scratch("many", |w| {
+        let before = w.clock.now();
+        w.clock.turn(1.0);
+        let all: Vec<String> = (0..530).map(|_| w.new_conversation()).collect();
+        for id in &all {
+            assert_eq!(w.engine.projection_now(id), Some(false));
+        }
+        for id in &all {
+            w.codex(|home| home.add_thread(id));
+            assert_eq!(w.engine.projection_now(id), Some(true));
+        }
+        let sizes: std::collections::HashMap<_, _> = w.engine.probe_sizes().into_iter().collect();
+        assert_eq!((sizes["stale_since"], sizes["stale_seen"]), (0, 512));
+        assert!(all.iter().all(|id| !w.engine.fresh_throughout(id, before)));
+    });
+}
+
+/// A continuation gone from Codex's queue without a trace is never queued for opening again: its times go, though the
+/// recovery stays uncertain for good.
+#[test]
+fn an_item_gone_from_the_queue_leaves_no_window() {
+    scratch("gone", |w| {
+        let target = w.conversation();
+        let start = w.clock.now();
+        w.sim
+            .outcome
+            .store(world::QUEUED, std::sync::atomic::Ordering::SeqCst);
+        w.codex(|home| home.fail_usage(&target, start, start + 600.0));
+        w.tick(1.0);
+        w.tick(700.0);
+        let row = w.store.get(&w.record(&target)).unwrap().unwrap();
+        let now = w.clock.now();
+        let loaded = Value::from("loaded");
+        let kept = |w: &World| {
+            let sizes: std::collections::HashMap<_, _> =
+                w.engine.probe_sizes().into_iter().collect();
+            sizes["loaded_since"]
+        };
+        assert_eq!(w.engine.open_reason(&row, &loaded, now).unwrap(), None);
+        let uncertain = |queue: &str| {
+            rusqlite::Connection::open(&w.store.path)
+                .unwrap()
+                .execute_batch(&format!(
+                    "UPDATE interruptions SET state='submission_unknown'{queue}"
+                ))
+                .unwrap()
+        };
+        uncertain("");
+        w.engine.observe_projections().unwrap();
+        assert_eq!(kept(w), 1, "it still owns its row in the queue");
+        uncertain(", queue_id=NULL");
+        w.engine.observe_projections().unwrap();
+        assert_eq!(kept(w), 0);
+    });
+}
