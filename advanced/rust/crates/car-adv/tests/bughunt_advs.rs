@@ -562,7 +562,6 @@ fn changing_bots_refreshes_the_name_used_for_addressed_commands() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-10"]
 fn seven_local_days_across_spring_forward() {
     let now = 1_773_030_600.0;
     let tm = Spring.localtime(now).unwrap();
@@ -574,7 +573,6 @@ fn seven_local_days_across_spring_forward() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-11"]
 fn damaged_journal_time_rounds_like_python() {
     let rounded = car_adv::watchlog::minute(&Value::Float(1e20));
     assert_eq!(
@@ -1342,4 +1340,100 @@ fn a_pause_during_a_pass_leaves_the_rest_waiting() {
     assert_eq!(sent.unwrap(), 1);
     let waits = ("waiting".to_owned(), 0);
     assert_eq!(rows(&home), [("sent".to_owned(), 1), waits.clone(), waits]);
+}
+
+/// Local time `before` hours from UTC until `change`, `after` hours from then on.
+struct Changing(i64, i64, i64);
+impl LocalClock for Changing {
+    fn localtime(&self, seconds: f64) -> car_machine::pyval::Py<Tm> {
+        let utc = seconds as i64;
+        let local = utc + 3600 * if utc < self.0 { self.1 } else { self.2 };
+        let day = car_adv::state::journal::utc_day(local as f64);
+        let part = |range: std::ops::Range<usize>| day[range].parse().unwrap();
+        Ok(Tm {
+            year: part(0..4),
+            mon: part(5..7),
+            mday: part(8..10),
+            hour: local.rem_euclid(86400) / 3600,
+            min: local.rem_euclid(3600) / 60,
+            sec: local.rem_euclid(60),
+            wday: 0,
+        })
+    }
+    fn mktime(
+        &self,
+        _: i64,
+        _: i64,
+        _: i64,
+        _: i64,
+        _: i64,
+        _: i64,
+    ) -> car_machine::pyval::Py<f64> {
+        unreachable!()
+    }
+}
+
+/// ADVS-10 in autumn, at every half hour of the days about each change, over a year's end and in a leap year: the
+/// first of N days is N - 1 days of the calendar before today.
+#[test]
+fn the_first_of_so_many_days_is_a_day_of_the_calendar() {
+    let first = |clock: &Changing, now: i64, days| {
+        car_adv::control::analytics::first_day(clock, now as f64, days).unwrap()
+    };
+    let autumn = Changing(1_793_512_800, -4, -5); // 2026-11-01 06:00 UTC
+    let late = 1_793_680_200; // 2026-11-02 23:30 there
+    assert_eq!(first(&autumn, late, 1), "2026-11-02");
+    assert_eq!(first(&autumn, late, 7), "2026-10-27");
+    let spring = Changing(1_772_953_200, -5, -4);
+    for (clock, change) in [(&autumn, 1_793_512_800), (&spring, 1_772_953_200)] {
+        for half in -96..96 {
+            let now = change + half * 1800;
+            let tm = clock.localtime(now as f64).unwrap();
+            for days in [7, 30, 90] {
+                let noon = now - (tm.hour * 3600 + tm.min * 60) + 43_200;
+                // noon of the first day, an hour's change to either side, is still that day
+                let expected = clock.localtime((noon - (days - 1) * 86400) as f64).unwrap();
+                let said = format!(
+                    "{:04}-{:02}-{:02}",
+                    expected.year, expected.mon, expected.mday
+                );
+                assert_eq!(first(clock, now, days), said, "{half} {days}");
+            }
+        }
+    }
+    let fixed = Changing(0, 9, 9);
+    assert_eq!(first(&fixed, 1_767_225_600, 7), "2025-12-26"); // 2026-01-01 09:00 there
+    assert_eq!(first(&fixed, 1_709_251_200, 2), "2024-02-29"); // 2024-03-01 09:00 there
+}
+
+/// ADVS-11 for the other damaged times, and the ordinary ones unchanged; a log that holds one is still read.
+#[test]
+fn any_time_is_rounded_down_to_its_minute() {
+    let said = |at: Value| car_machine::pytext::py_str(&car_adv::watchlog::minute(&at));
+    for (at, expected) in [
+        (0.0, "0"),
+        (59.9, "0"),
+        (60.0, "60"),
+        (1_800_000_059.5, "1800000000"),
+        (-0.5, "-60"),
+        (-60.0, "-60"),
+        (-1e20, "-100000000000000005120"),
+        (9.3e18, "9300000000000000000"),
+    ] {
+        assert_eq!(said(Value::Float(at)), expected, "{at}");
+    }
+    assert_eq!(said(Value::Float(1e300)).len(), 301);
+    assert_eq!(said(Value::from(i64::MIN)), "-9223372036854775860");
+    assert_eq!(said(Value::from(119)), "60");
+    assert_eq!(said(Value::Float(f64::INFINITY)), "None");
+    let line = |at: f64| {
+        let Value::Object(line) = object([("answer", "tick".into()), ("at", Value::Float(at))])
+        else {
+            unreachable!()
+        };
+        line
+    };
+    let shown = car_adv::watchlog::entries(&[line(1e20), line(120.0)]);
+    assert_eq!(shown[0].get("count"), Some(&2.into()));
+    assert_eq!(shown[0].get("last"), Some(&120.into()));
 }

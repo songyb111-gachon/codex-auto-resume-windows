@@ -63,12 +63,16 @@ fn verdict(runtime: &Runtime) -> Value {
     }
 }
 
-/// `first_day(now, days)`: the first local day of the last `days` days up to `now`'s.
+/// `first_day(now, days)`: the first local day of the last `days` days up to `now`'s. Days of the calendar: one of 23 or
+/// 25 hours, where the clocks change, is one day.
 pub fn first_day(local: &dyn LocalClock, now: f64, days: i64) -> Result<String> {
     let tm = local
-        .localtime(now - ((days - 1) * 86400) as f64)
+        .localtime(now)
         .map_err(|_| Error::python("OSError", "localtime"))?;
-    Ok(format!("{:04}-{:02}-{:02}", tm.year, tm.mon, tm.mday))
+    let today = crate::pytime::days_from_civil(tm.year, tm.mon, tm.mday);
+    Ok(crate::state::journal::utc_day(
+        ((today - (days - 1)) * 86400) as f64,
+    ))
 }
 
 /// `_Labels(homes)`: labels resolved at display time, never stored.
