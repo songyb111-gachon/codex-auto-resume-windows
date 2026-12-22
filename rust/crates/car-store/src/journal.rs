@@ -9,13 +9,13 @@ use crate::machine::vocab::{STATES, TERMINAL};
 use crate::machine::{actor_code, event_code, has, reason_code};
 use crate::session::Store;
 use crate::value::{
-    Row, float_or_null, get, int, integer, marks, number, optional, rows, string, text, tuples,
-    words_but,
+    Row, float_or_null, get, int, integer, marks, number, optional, rows, string, text, words_but,
 };
 
 /// The journal is bounded both ways, and never loses the story of a record still running.
 pub const EVENT_LIMIT: i64 = 5000;
 pub const EVENT_MAX_AGE: f64 = 90.0 * 86400.0;
+pub const PRUNE_EVERY: i64 = 256;
 
 /// One journal entry's fields beside its time and code (`_event`'s keywords).
 #[derive(Clone, Debug)]
@@ -97,17 +97,8 @@ pub fn event(connection: &Connection, at: f64, code: &str, entry: Event<'_>) -> 
         "INSERT INTO events (at, interruption_id, chain_origin_id, code, from_state, to_state, reason, actor, turn_ref, flags, value) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         &parameters,
     )?;
-    // Both bounds hold after every write (standard D4). What this reads is one pass over the few entries' index; a prune
-    // is made only where a bound is passed.
-    let (count, oldest) = {
-        let found = tuples(connection, "SELECT count(*), min(at) FROM events", &[])?;
-        let row = found.first();
-        let part = |index: usize| row.and_then(|row| number(row.get(index)?));
-        (part(0).unwrap_or(0.0), part(1).unwrap_or(0.0))
-    };
-    if count > EVENT_LIMIT as f64
-        || oldest < finite(Some(at), Some(0.0)).unwrap_or(0.0) - EVENT_MAX_AGE
-    {
+    let event_id = integer(connection, "SELECT last_insert_rowid()", &[])?;
+    if event_id % PRUNE_EVERY == 0 {
         prune(connection, at)?;
     }
     Ok(())
