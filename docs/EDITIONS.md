@@ -1132,21 +1132,31 @@ marker proves its arrival.
 
 ### Recover CLI, TUI and VS Code conversations
 
-**What it does.** Also finds the failures of conversations you run in a terminal (the Codex CLI and TUI) or
-in the VS Code extension, and recovers them as it recovers the Codex app's. While another Codex session
-holds such a conversation, the continuation goes through `codex queue` for that session to take; if that
-session ends first, the continuation is taken back and waits again. With Run a conversation here while Codex
-is closed also on, a conversation nothing holds is run here.
+**What it does.** Also recovers failed turns in a terminal (Codex CLI and TUI), the VS Code extension
+and the Agents window in VS Code. Before it sends one continuation with its marker through `codex queue`,
+the program checks that the same session still holds the conversation.
+If the session ends first, the program takes the message back and the recovery waits again. A message
+it cannot take back is never sent twice.
 
-**When it helps.** When you work in a terminal or in VS Code and want those conversations to go on after a
-usage limit or a failure as the app's do. The standard edition looks only at the app's conversations, and a
-conversation held by another session waits with a reason of its own.
+If nothing holds the conversation, you can also enable *Run a conversation here while Codex is closed*.
+The program never uses its own server to run a conversation started in the Agents window. The
+same goes for any conversation whose saved permission profile starts with `vscode-workspace`, wherever
+it started. Only VS Code defines those profiles. The program leaves the permissions unchanged.
 
-**What it risks.** The words Codex uses to tell these conversations apart (MO) were measured on
-`codex-cli 0.163.0-alpha.10.2` and may differ in another version of Codex: a wrong word finds nothing, never the wrong conversation. A session that ends with
-the continuation still queued leaves it to be taken back, and one that cannot be taken back is never sent
-twice. A session that did not take a queued message within five minutes turns this off; kept on, it stays on and
-the page notes it, and the message is still taken back and waits again.
+**When it helps.** When you work in a terminal or in VS Code and want a conversation to continue after
+a usage limit or a failure. The standard edition looks only at the Codex app's conversations. If the
+Agents window does not pick up queued messages, start a new conversation in the VS Code extension or
+the Codex app.
+
+**What it risks.** **The Agents window is unmeasured.** We have not yet checked in a live session
+whether it takes queued messages. If it does not take one within five minutes, the program takes the
+message back. Only recoveries for the Agents window wait, and Pending tells you why. They wait until
+you turn this option off and on again or the version of Codex in VS Code changes. Terminal and
+extension recoveries stay on.
+
+If a terminal or the extension misses that deadline, the program takes the message back and turns
+this option off. If you chose to keep it on, the page reports the miss and the option stays on.
+If the labels Codex uses to identify these sessions change, the program may miss a conversation.
 
 **Departs from** [A15](STANDARDS.md#a-what-it-may-send-to-codex-and-when) (only the desktop app's
 conversations are detected), A11 (it sends while a Codex session other than the app holds the
@@ -1154,7 +1164,8 @@ conversation) and B6 (it reads from such a conversation's first line which Codex
 work wins, and Pause and Cancel take a queued continuation back.
 
 **Ceilings.** 48 a day, and 5 in any one conversation. **Measurement M5: made** on `codex-cli
-0.163.0-alpha.10.2`. **MO: passed** there too; on any other version, a warning.
+0.163.0-alpha.10.2`. **MO: passed** there too. Other versions carry a warning. Neither measurement
+covers the Agents window.
 
 ### Continue a turn that ended with no reply
 
@@ -1380,10 +1391,12 @@ for itself: subagents (Tell a parent which of its subagents stopped handles thos
 which is theirs and is taken up in both editions, whatever this switch says (a turn Codex queued, a goal's
 turn, or one whose start Codex did not record is not). A conversation with a label Codex adds later is taken
 up too, instead of left alone. A conversation the Codex app records as its own is taken up whichever program its
-first line names - a fork of a `codex exec` run, or a program Codex adds later - except the VS Code extension's; the
-standard edition takes up only those a program it knows wrote: the app itself, a terminal's Codex that the app took
-over or forked, and a fork of a `codex exec` run. Archived conversations, those of another Codex home, and those of a
-terminal or VS Code are still never taken up, nor is a `codex exec` run of its own.
+first line names, with two exceptions. This option always excludes conversations started in the VS Code
+extension or the Agents window in VS Code. To include them, turn on *Recover CLI, TUI and VS Code
+conversations*.
+The standard edition takes up the app's own conversations, those it took over or forked from a terminal
+and those it forked from a `codex exec` run. This option still excludes archived conversations, those of
+another Codex home, a terminal's own conversations and standalone `codex exec` runs.
 
 **When it helps.** When a conversation of yours carries a label the standard edition does not know, so its
 failures are left alone.

@@ -286,10 +286,26 @@ impl Backend for Transport {
     }
 
     fn session_holder(&self) -> Value {
-        match &self.held().session_holder {
-            Some((pid, created)) => Value::Array(vec![pid.clone(), created.clone()]),
-            None => Value::Null,
+        let backend = self.held();
+        let Some((pid, created)) = &backend.session_holder else {
+            return Value::Null;
+        };
+        let mut identity = vec![pid.clone(), created.clone()];
+        // The very inventory checked by session_kind. Keep the SDK version
+        // beside the identity through the second check under the lock.
+        if let Some(version) = backend.rows().into_iter().flatten().find_map(|row| {
+            let Value::Object(row) = row else { return None };
+            if row.get("pid")? != pid {
+                return None;
+            }
+            let Value::Str(path) = row.get("path")? else {
+                return None;
+            };
+            car_codex::pairing::agent_host_version(backend.system.as_ref(), path.as_str()?)
+        }) {
+            identity.push(Value::from(version));
         }
+        Value::Array(identity)
     }
 
     fn engine_version(&self) -> Value {

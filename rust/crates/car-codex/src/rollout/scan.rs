@@ -54,6 +54,73 @@ fn bucket_name(text: &Str) -> bool {
             .all(|each| each.is_ascii_alphanumeric() || matches!(each, '_' | '-'))
 }
 
+/// Only saved configuration fields count. A message quoting a profile
+/// name cannot change the decision. An unreadable context is not permission
+/// to run a turn. Stream one bounded line at a time.
+const PROFILE_KEYS: [&str; 4] = [
+    "active_permission_profile",
+    "activePermissionProfile",
+    "permission_profile",
+    "permissionProfile",
+];
+
+fn vscode_profile(payload: &Map) -> Option<bool> {
+    let mut profiles = PROFILE_KEYS
+        .iter()
+        .filter_map(|key| payload.get(*key))
+        .peekable();
+    profiles.peek()?;
+    Some(profiles.any(|profile| {
+        let id = match profile {
+            Value::Object(profile) => profile.get("id"),
+            value => Some(value),
+        };
+        matches!(id, Some(Value::Str(id)) if id.as_bytes().starts_with(b"vscode-workspace"))
+    }))
+}
+
+pub fn requires_vscode(path: &str) -> Option<bool> {
+    let mut stream = BufReader::new(car_machine::pyfile::open(path).ok()?);
+    let mut first = true;
+    let mut saved = false;
+    loop {
+        let line = readline(&mut stream, MAX_ITEM_BYTES + 1).ok()?;
+        if line.is_empty() {
+            return (!first).then_some(saved);
+        }
+        if !line.ends_with(b"\n") {
+            return None;
+        }
+        if !first && !contains(&line, b"turn_context") && !contains(&line, b"session_meta") {
+            continue;
+        }
+        let event = json_text(std::str::from_utf8(&line).ok()?)?
+            .into_object()
+            .ok()?;
+        let kind = event.get("type")?;
+        let meta = pyval::is(kind, "session_meta");
+        if first && !meta {
+            return None;
+        }
+        first = false;
+        if meta || pyval::is(kind, "turn_context") {
+            let Value::Object(payload) = event.get("payload")? else {
+                return None;
+            };
+            if meta
+                && payload
+                    .get("originator")
+                    .is_some_and(|v| pyval::is(v, crate::values::AGENT_HOST))
+            {
+                return Some(true);
+            }
+            if let Some(required) = vscode_profile(payload) {
+                saved = required;
+            }
+        }
+    }
+}
+
 /// `bytes.splitlines()`: the lines of a byte string, broken at `\n`, `\r` and `\r\n`.
 fn split_lines(data: &[u8]) -> Vec<&[u8]> {
     let mut lines = Vec::new();

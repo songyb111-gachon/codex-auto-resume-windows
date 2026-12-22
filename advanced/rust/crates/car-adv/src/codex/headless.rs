@@ -782,7 +782,7 @@ pub fn live_session(
     Box::new(move |capability: &str| {
         let made = backend().ok_or(())?;
         super::session::Session::new(made, None, Some(capability), live_config(None))
-            .map(|session| Box::new(session) as Box<dyn Channel>)
+            .map(|session| Box::new(session.for_recovery()) as Box<dyn Channel>)
             .map_err(|_| ())
     })
 }

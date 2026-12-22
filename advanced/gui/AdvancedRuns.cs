@@ -116,6 +116,13 @@ namespace CodexAutoResume
             string kind = Str(Map(said, "kinds"), key);
             if (kind == "cli") cells[0] += " · " + Word("page.row.kind.cli", "CLI");
             else if (kind == "ide") cells[0] += " · " + Word("page.row.kind.ide", "VS Code");
+            else if (kind == "agent_host") cells[0] += " · " + Word("page.row.kind.agent_host", "VS Code Agents window");
+            if (pending && Listed(said, "agent_host_wait", key))
+                cells[1] = Word("page.row.agent_host_wait", "The Agents window did not take a message. Turn the option off and on again.");
+            else if (pending && Listed(said, "agent_host_held", key))
+                cells[1] = Word("page.row.agent_host_held", "This conversation is open in the VS Code Agents window.");
+            else if (pending && Listed(said, "vscode_required", key))
+                cells[1] = Word("page.row.vscode_required", "This conversation requires VS Code and cannot run here.");
             // A full conversation waiting for the person's /compact in the Codex app says so in its status (compact_continue).
             if (pending && Listed(said, "compacting", key))
                 cells[1] += " · " + Word("page.row.compact", "Run /compact in Codex; it continues after");

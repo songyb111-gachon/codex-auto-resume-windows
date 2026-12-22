@@ -69,7 +69,7 @@ pub fn capability_open(paths: &Paths) -> Open {
     let opener: Opener = Box::new(move |capability: &str| {
         let made = backend(&paths).ok_or(())?;
         crate::codex::session::Session::new(made, None, Some(capability), Vec::new())
-            .map(|session| Box::new(session) as Box<dyn Channel>)
+            .map(|session| Box::new(session.for_recovery()) as Box<dyn Channel>)
             .map_err(|_| ())
     });
     Arc::new(Mutex::new(opener))

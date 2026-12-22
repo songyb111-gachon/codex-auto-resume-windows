@@ -228,6 +228,7 @@ pub struct Session {
     events: Events,
     counts: Arc<Mutex<Counts>>,
     subscribed: Vec<Value>,
+    recovery: bool,
     reader: Option<std::thread::JoinHandle<()>>,
     own: Option<(Value, Value)>,
 }
@@ -257,9 +258,17 @@ impl Session {
             events: Arc::default(),
             counts: Arc::default(),
             subscribed: Vec::new(),
+            recovery: false,
             reader: None,
             own: None,
         })
+    }
+
+    /// Live recovery requires a readable conversation. The lower-level
+    /// protocol also serves probes that have no conversation database.
+    pub(crate) fn for_recovery(mut self) -> Self {
+        self.recovery = true;
+        self
     }
 
     fn start(&mut self) -> Result<(), SessionError> {
@@ -476,6 +485,14 @@ impl Channel for Session {
             && let Some(thread) = map.get("threadId")
             && pyval::truthy(thread)
         {
+            // Also covers a retry or model restoration outside P16. Never ask
+            // a server of ours to interpret a VS Code-only saved profile.
+            if self.recovery
+                && crate::runtime::agent_host::requires_vscode(&self.backend.codex_home, thread)
+                    != Some(false)
+            {
+                return Err(SessionError::Refused);
+            }
             self.subscribed.push(thread.clone());
         }
         let mut request = Map::new();
@@ -591,6 +608,62 @@ mod reader_ended_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recovery_refuses_host_and_workspace_profile_before_writing_a_request() {
+        let home =
+            std::env::temp_dir().join(format!("car-v0629-agentwin-guard-{}", std::process::id()));
+        let id = "0a1b2c3d-0001-7000-8000-00000000000a";
+        let sessions = home.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        let path = sessions.join(format!("rollout-{id}.jsonl"));
+        let db = rusqlite::Connection::open(home.join("state_5.sqlite")).unwrap();
+        db.execute_batch("CREATE TABLE threads (id TEXT, rollout_path TEXT, source TEXT, thread_source TEXT, archived INTEGER, history_mode TEXT)").unwrap();
+        db.execute(
+            "INSERT INTO threads VALUES (?,?,'vscode','user',0,'paginated')",
+            [id, path.to_str().unwrap()],
+        )
+        .unwrap();
+        drop(db);
+        let backend = Backend::new(
+            Arc::new(car_codex::system::Platform::new()),
+            home.to_str().unwrap(),
+            r"C:\no-such-folder\codex.exe",
+            false,
+            "0.6.29",
+        );
+        let mut session = Session::new(backend, None, Some("headless_run"), Vec::new())
+            .unwrap()
+            .for_recovery();
+        for (origin, profile, refused) in [
+            ("vscode_agent_host", ":workspace", true),
+            ("Codex Desktop", "vscode-workspace-network", true),
+            ("codex_vscode", ":workspace", false),
+        ] {
+            let raw = format!(
+                r#"{{"type":"session_meta","payload":{{"originator":"{origin}","id":"{id}"}}}}
+{{"type":"turn_context","payload":{{"active_permission_profile":{{"id":"{profile}"}}}}}}
+"#
+            );
+            std::fs::write(&path, raw).unwrap();
+            let mut params = Map::new();
+            params.insert("threadId".into(), Value::from(id));
+            let result = session.submit("thread/resume", Some(Value::Object(params)));
+            // A permitted request reaches the missing pipe. Neither case starts a process.
+            assert_eq!(
+                result,
+                Err(if refused {
+                    SessionError::Refused
+                } else {
+                    SessionError::Adapter("protocol_unavailable")
+                })
+            );
+        }
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_file(home.join("state_5.sqlite")).unwrap();
+        std::fs::remove_dir(sessions).unwrap();
+        std::fs::remove_dir(home).unwrap();
+    }
 
     /// A pipe whose read panics, as a reader's own bug would.
     struct Panicking;
