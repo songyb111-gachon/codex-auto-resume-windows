@@ -1337,7 +1337,7 @@
   "usage.minutes": "{n}분",
   "usage.weekly": "주간",
   "usage.weekly_block": "주간 한도를 모두 썼습니다. {time}에 재설정됩니다.",
-  "usage.weekly_credit": "계정에 사용 한도 초기화가 있으면 Codex 데스크톱 앱의 설정이나 CLI의 /usage에서 사용할 수 있습니다.",
+  "usage.weekly_credit": "계정에 사용 한도 초기화가 있으면 Codex 데스크톱 앱의 설정 > 사용량 및 청구나 CLI의 /usage에서 사용할 수 있습니다.",
   "usage.window": "{window} {percent}% 남음",
   "usage.window_resets": "{window} {percent}% 남음, {time}에 재설정",
   "warn.high_limits": "제한이 높습니다. 계속 실패하는 작업이 멈추기 전까지 여러 번 이어질 수 있고, 이어서 할 때마다 Codex 사용량을 씁니다.",

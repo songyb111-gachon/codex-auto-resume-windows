@@ -94,6 +94,8 @@ class Leaves(diffs.Base):
         cases, expected, actual = self.answers(script, *arguments, label=label, expect_ops=expect_ops, chunk=chunk)
         for index, (want, got) in enumerate(zip(expected, actual)):
             if diffs.encode(want) != diffs.encode(got):
+                if nu13.settle_sentence(self, cases[index], want, got):
+                    continue
                 if nu13.settle(self, intended.case_digest(label, cases[index]), want, got):
                     continue
                 # A difference fails unless an entry of intended.json names this case (its name is "<label>: <the case
