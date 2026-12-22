@@ -36,6 +36,8 @@ pub const NOTICES_KEPT: usize = 16;
 /// A start after the reset that failed is asked again after this long, doubled at each failure up to BACKOFF_MOST.
 pub const BACKOFF_SECONDS: f64 = 300.0;
 pub const BACKOFF_MOST: f64 = 3600.0;
+/// How long a stop whose running turns cannot be told is tried again, each tick, before a notice says so.
+pub const OWED_FOR: f64 = 300.0;
 pub const RESET_MESSAGE: &str = "reset_message";
 pub const MESSAGE_INSTEAD: &str = "message_instead";
 pub const CARRY: &str = "carry";
@@ -103,11 +105,11 @@ impl Gate for Given {
     }
 }
 
-/// `launch()`: core's guard, then the message's launch written inside it (`resets.carry_message`).
+/// `launch()`: core's guard, then the launch written inside it, before the one request: a carried message's
+/// (`resets.carry_message`) or the continuation's own (`launch_continuation`).
 struct Launch<'a> {
     permitted: bool,
-    resets: &'a Resets,
-    rule_id: Value,
+    write: &'a dyn Fn() -> bool,
     launched: bool,
 }
 
@@ -115,7 +117,7 @@ impl Gate for Launch<'_> {
     fn enter(&mut self) -> Result<Value, GateRaised> {
         let mut permitted = self.permitted;
         if permitted {
-            permitted = matches!(self.resets.carry_message(&self.rule_id), Ok(true));
+            permitted = (self.write)();
             if permitted {
                 self.launched = true;
             }
@@ -164,6 +166,15 @@ pub struct StopInner {
     pub stopped: Vec<(Value, Value, Value)>,
     pub unsure: Vec<(Value, bool)>,
     pub missing: Vec<(Value, f64)>,
+    /// The stop of a window newly held whose running turns could not all be told yet.
+    owed: Option<Owed>,
+}
+
+/// A stop still owed: its window, since when, and the conversations asked already.
+struct Owed {
+    window: Row,
+    since: f64,
+    asked: Vec<String>,
 }
 
 /// `UsageStop(paths)`: usage_pause's code - the pause's holding, the forced stop and its continuation after the reset.
@@ -265,6 +276,7 @@ impl UsageStop {
                 stopped: Vec::new(),
                 unsure: Vec::new(),
                 missing: Vec::new(),
+                owed: None,
             })),
         }
     }
@@ -327,14 +339,12 @@ impl StopInner {
         let marked = self.core.mark();
         let newly = self.once(marked);
         if !newly.is_empty() {
-            if let Ok(found) = self.running(view) {
-                for one in found {
-                    if !targets
-                        .iter()
-                        .any(|held| held.0 == one.0 && held.1 == one.1)
-                    {
-                        targets.push(one);
-                    }
+            for one in self.due(view, &newly).0 {
+                if !targets
+                    .iter()
+                    .any(|held| held.0 == one.0 && held.1 == one.1)
+                {
+                    targets.push(one);
                 }
             }
             if window.is_none() {
@@ -342,7 +352,7 @@ impl StopInner {
             }
         }
         if !targets.is_empty() {
-            self.stop_all(&targets, window.as_ref(), guards)?;
+            self.stop_all(&targets, window.as_ref(), view, guards)?;
         }
         let _ = self.after_reset(view, guards);
         Ok(Value::Null)
@@ -373,34 +383,81 @@ impl StopInner {
         fresh
     }
 
-    /// `_running(view)`: (thread, turn) of each conversation switched on, of the kind core recovers, whose latest turn
-    /// runs.
-    pub fn running(&self, view: &dyn View) -> Result<Vec<(String, TurnSeen)>, Raised> {
-        let home = codex_home(self.world(), &self.core.paths, self.home.as_deref())?;
-        let source = self.source()?;
-        let mut found = Vec::new();
-        for thread in self.world().codex.running(&home, &self.core.paths)? {
-            let Ok(Some(Some(turn))) = enabled_latest(self.world(), view, &source, &thread) else {
-                continue;
-            };
-            if turn.status == "inProgress" {
-                found.push((thread, turn));
+    /// The turns to stop now: those running as a window becomes held, and - where they could not all be told then - the
+    /// rest at a later tick while it is held, until OWED_FOR has passed and the person is told (bug hunt ADVE-8).
+    fn due(&mut self, view: &dyn View, newly: &[Row]) -> (Targets, Option<Row>) {
+        let now = self
+            .bound()
+            .map_or_else(crate::state::session::wall_clock, Bound::now);
+        if let Some(window) = newly.first() {
+            self.owed = Some(Owed {
+                window: window.clone(),
+                since: now,
+                asked: Vec::new(),
+            });
+        } else if self.owed.is_none() || matches!(self.core.holding(), Ok(false)) {
+            self.owed = None;
+            return (Vec::new(), None);
+        }
+        let Some(mut owed) = self.owed.take() else {
+            return (Vec::new(), None);
+        };
+        let window = Some(owed.window.clone());
+        let (mut found, all) = self.running(view).unwrap_or_default();
+        found.retain(|(thread, _)| !owed.asked.contains(thread));
+        if !all {
+            if (0.0..OWED_FOR).contains(&(now - owed.since)) {
+                owed.asked
+                    .extend(found.iter().map(|(thread, _)| thread.clone()));
+                self.owed = Some(owed);
+            } else {
+                self.not_stopped(&owed.window);
             }
         }
-        Ok(found)
+        (found, window)
     }
 
-    /// `stop_all(targets, window, guard)`: each running turn stopped through the app inside core's guard; what came of
+    /// `_running(view)`: (thread, turn) of each conversation switched on, of the kind core recovers, whose latest turn
+    /// runs - and whether every one of them could be told.
+    pub fn running(&self, view: &dyn View) -> Result<(Targets, bool), Raised> {
+        let home = codex_home(self.world(), &self.core.paths, self.home.as_deref())?;
+        let source = self.source()?;
+        let (mut found, mut all) = (Vec::new(), true);
+        for thread in self.world().codex.running(&home, &self.core.paths)? {
+            match enabled_latest(self.world(), view, &source, &thread) {
+                Ok(Some(Some(turn))) if turn.status == "inProgress" => found.push((thread, turn)),
+                Ok(_) => {}
+                Err(_) => all = false,
+            }
+        }
+        Ok((found, all))
+    }
+
+    /// `stop_all(targets, window, view, guard)`: each running turn stopped through the app inside core's guard; what came of
     /// each journalled and, where it matters, said in a notice; each one stopped remembered for its continuation.
     pub fn stop_all(
         &mut self,
         targets: &[(String, TurnSeen)],
         window: Option<&Row>,
+        view: &dyn View,
         guards: &mut Guards<'_>,
     ) -> Result<(), Raised> {
         let empty = Map::new();
         let window = window.unwrap_or(&empty);
         for (thread, turn) in targets {
+            if self.turned_off()? {
+                return Ok(());
+            }
+            // Asked again right before the stop, and before the guard: a read of core's inside it would end the guard's
+            // own transaction. Switched off since the tick: not stopped; not known: not stopped, and said.
+            match view.thread_enabled(thread) {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(_) => {
+                    self.not_stopped(window);
+                    continue;
+                }
+            }
             let ipc = self.world().ipc.clone();
             let thread_value = Value::from(thread.as_str());
             let word = match guarded(guards, |permitted| {
@@ -414,8 +471,7 @@ impl StopInner {
                 continue;
             }
             if word != STOPPED && word != UNCONFIRMED {
-                self.count("not_stopped");
-                self.notice("not_stopped", window);
+                self.not_stopped(window);
                 continue;
             }
             self.count(if word == STOPPED {
@@ -429,6 +485,18 @@ impl StopInner {
             }
         }
         Ok(())
+    }
+
+    /// Whether this capability was turned off since the tick that brought the errand.
+    fn turned_off(&self) -> Result<bool, Raised> {
+        self.bound().map_or(Ok(false), |bound| {
+            bound.call(|scoped| scoped.handle().turned_off())
+        })
+    }
+
+    fn not_stopped(&mut self, window: &Row) {
+        self.count("not_stopped");
+        self.notice("not_stopped", window);
     }
 
     /// `_continue_on()`: whether Continue after the reset (the wrap-up's choice) is on; off where it cannot be read.
@@ -595,7 +663,11 @@ impl StopInner {
             let thread = car_machine::pytext::py_str(&thread_value);
             let record = record_key(&row);
             let doubted = cell(&row, "launching_at").clone();
-            let unsure = find(&self.unsure, &record).is_some() || is_time(&doubted);
+            let words = cell(&row, "words");
+            let worded = car_machine::pyval::truthy(words);
+            // A carried message in doubt has no words left. With them the mark is a start of its own whose answer was
+            // not seen: asked again after the wait of a failure, not at once.
+            let unsure = find(&self.unsure, &record).is_some() || (is_time(&doubted) && !worded);
             if !reset_since(&rows, cell(&row, "chain"), cell(&row, "created_at"), now)?
                 || (held && !unsure)
             {
@@ -675,8 +747,19 @@ impl StopInner {
             if !FINAL.contains(&latest.status.as_str()) || found == QUEUED {
                 continue;
             }
-            let words = cell(&row, "words");
-            let worded = car_machine::pyval::truthy(words);
+            let (failures, again) = match find(&self.backoff, &record).copied() {
+                Some(kept) => kept,
+                None if is_time(&doubted) => {
+                    // Written by a watcher that has ended. A mark ahead of the clock counts from now.
+                    let kept = (1, num(&doubted)?.min(now) + BACKOFF_SECONDS);
+                    put(&mut self.backoff, &record, kept);
+                    kept
+                }
+                None => (0, 0.0),
+            };
+            if is_time(&doubted) && now < again {
+                continue;
+            }
             if found == CONTINUE && !(going && worded) && worded {
                 let _ = bound.call(|scoped| {
                     scoped.handle().continuations_writing()?;
@@ -692,9 +775,11 @@ impl StopInner {
             if found == CONTINUE && !(going && worded) {
                 continue;
             }
-            let (failures, again) = find(&self.backoff, &record).copied().unwrap_or((0, 0.0));
             if now < again {
                 continue;
+            }
+            if self.turned_off()? {
+                return Ok(());
             }
             if found == CARRY {
                 if let Some(rule) = rule {
@@ -709,8 +794,25 @@ impl StopInner {
                 car_machine::pytext::py_str(words)
             ));
             let ipc = self.world().ipc.clone();
+            let mark = |launch: bool| {
+                bound.call(|scoped| {
+                    scoped.handle().continuations_writing()?;
+                    let id = cell(&row, "answer_id");
+                    if launch {
+                        scoped.state.launch_continuation(id, &scoped.capability)
+                    } else {
+                        scoped.state.unlaunch_continuation(id, &scoped.capability)
+                    }
+                })
+            };
+            let write = || matches!(mark(true), Ok(true));
             let word = match guarded(guards, |permitted| {
-                ipc.start_turn(&thread_value, &text, &mut Given(permitted))
+                let mut gate = Launch {
+                    permitted,
+                    write: &write,
+                    launched: false,
+                };
+                ipc.start_turn(&thread_value, &text, &mut gate)
             })? {
                 Some(Ok(word)) => word,
                 Some(Err(raised)) => return Err(raised),
@@ -718,6 +820,9 @@ impl StopInner {
             };
             if word == HELD {
                 continue;
+            }
+            if REFUSED_STARTS.contains(&word.as_str()) {
+                let _ = mark(false);
             }
             if word == UNCONFIRMED {
                 self.backoff_after(&record, failures, now);
@@ -812,11 +917,11 @@ impl StopInner {
         ));
         let ipc = self.world().ipc.clone();
         let mut launched = false;
+        let write = || matches!(resets.carry_message(cell(rule, "rule_id")), Ok(true));
         let asked = guarded(guards, |permitted| {
             let mut gate = Launch {
                 permitted,
-                resets: &resets,
-                rule_id: cell(rule, "rule_id").clone(),
+                write: &write,
                 launched: false,
             };
             let word = ipc.start_turn(&thread_value, &text, &mut gate);
@@ -1001,14 +1106,11 @@ impl StopInner {
         self.bound()?;
         let marked = self.core.mark();
         let newly = self.once(marked);
-        let mut targets = Vec::new();
-        if !newly.is_empty() {
-            targets = self.running(view).unwrap_or_default();
-        }
+        let (targets, window) = self.due(view, &newly);
         if targets.is_empty() && self.waiting().is_empty() {
             return None;
         }
-        Some((targets, newly.first().cloned()))
+        Some((targets, window))
     }
 }
 
