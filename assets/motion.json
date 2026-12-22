@@ -110,7 +110,7 @@
       "passed": true,
       "worst": 0
     },
-    "window": "2b3d93d4c9c850bc7ca8184c85f1292bf26d4d4b32f4061482f5f1e5b5aeb82a"
+    "window": "150b097d2a60e6e30e7eff136bdf1138bbaa835c396b89bc6d3c1ead72cb98ab"
   },
   "images": {
     "assets/logo-motion-dark.png": {
@@ -164,61 +164,61 @@
       "size": "776x578"
     },
     "docs/images/readme-motion-ko.png": {
-      "bytes": 9511607,
+      "bytes": 9512068,
       "frames": 1908,
       "ms": 47597,
       "scenes": {
-        "S0": 257617,
-        "S1": 268447,
+        "S0": 257624,
+        "S1": 268453,
         "S10": 142676,
         "S11": 622614,
-        "S12": 443972,
-        "S12b": 1034130,
-        "S13": 68175,
+        "S12": 443982,
+        "S12b": 1034161,
+        "S13": 68189,
         "S14": 31299,
-        "S15": 307323,
+        "S15": 307332,
         "S15b": 537754,
         "S16": 61661,
         "S1m": 672991,
-        "S2a": 396969,
-        "S2b": 879894,
-        "S2c": 1628156,
-        "S5": 222518,
-        "S6": 211777,
-        "S7": 247677,
-        "S8": 205696,
-        "S9": 1270158
+        "S2a": 396975,
+        "S2b": 879844,
+        "S2c": 1628206,
+        "S5": 222526,
+        "S6": 211784,
+        "S7": 247984,
+        "S8": 205700,
+        "S9": 1270210
       },
-      "sha256": "90d9e5d706829a8308d00b7beef4e8358969dce74ed0f409a03a57e5d845e2af",
+      "sha256": "c391d12975984a5df6e2ca0d06169758fb1ad45373a39cc33e92e7137d896318",
       "size": "1500x927"
     },
     "docs/images/readme-motion.png": {
-      "bytes": 9687568,
+      "bytes": 9688158,
       "frames": 1913,
       "ms": 47817,
       "scenes": {
-        "S0": 272749,
-        "S1": 291511,
+        "S0": 272756,
+        "S1": 291520,
         "S10": 155385,
         "S11": 629266,
-        "S12": 482368,
-        "S12b": 994090,
-        "S13": 67425,
+        "S12": 482390,
+        "S12b": 994112,
+        "S13": 67431,
         "S14": 32796,
-        "S15": 309386,
+        "S15": 309393,
         "S15b": 512519,
         "S16": 58688,
         "S1m": 713570,
-        "S2a": 393781,
-        "S2b": 901930,
-        "S2c": 1661026,
-        "S5": 241913,
-        "S6": 235531,
-        "S7": 284808,
-        "S8": 227249,
-        "S9": 1221474
+        "S2a": 393793,
+        "S2b": 902020,
+        "S2c": 1661124,
+        "S5": 241920,
+        "S6": 235540,
+        "S7": 285025,
+        "S8": 227258,
+        "S9": 1221549
       },
-      "sha256": "885607c1417dcbedd69591a1e26c8f61950a168916a744dffa1d50b84839468b",
+      "sha256": "2a1f381d25e9e89af0c4eddea90bbc3d20c253f523f9e0487d4795b51cc2b85d",
       "size": "1500x927"
     },
     "docs/images/tray-popup-motion-ko.png": {
@@ -259,13 +259,13 @@
     }
   },
   "inputs": {
-    "<motion:card-en>": "fa2362bc89ce050f01737d4746e74acc6d2247d4d9d9aa381c72f8b2399c0152",
-    "<motion:card-ko>": "5c8e9cfb5aef2c7525ef373c78fba165504bbb4097f25a73d352cfdbf796e954",
+    "<motion:card-en>": "ca6b6aeace7ba0e4bc1ea21895dc393854f6085c5f67ea9868fbe453d88ce6dc",
+    "<motion:card-ko>": "039c9c6e42bff5e291fd49645b7b9cb5fbd427fa014bad96e382f1c80027da72",
     "<motion:logo-dark>": "73b58c2fc727180a069201c63d248f67a4e07832a224e1462de7462db9517376",
     "<motion:logo-light>": "038c028702f5f4f9ed0937721a8213d022d050967ce58bac0c81df0c20a669e4",
-    "<motion:popup-en>": "102104c7d73e22c2477a07511d2e6c1819c9d45f077bde947912e53beede2d7d",
-    "<motion:popup-ko>": "f380769b36df38d4a2d93b0c063b4df7ca7e1b385b9d4fdaef176c406ce75119",
-    "<motion:readme-en>": "c5d0fc9962c499f3d92a09a83d9a506f051e91bfcec5c8fa10f4888de83913ea",
-    "<motion:readme-ko>": "c2997ce8e3e06d0a3a4e9b8b06941a146775043e5ff09b821027dd1733823793"
+    "<motion:popup-en>": "7868907e1dacdf1ea9e0647a5458a0e40e7a8a1a797d211dfbf5ad9a36859aef",
+    "<motion:popup-ko>": "f2a2d0f2b80d4fdc8b14b653edd42daa32dd1d7b539ea5a6104784f55afe2818",
+    "<motion:readme-en>": "7a0f5ab0baf2e1364bc352ec1228333a023de927825dfe164322090afac1993f",
+    "<motion:readme-ko>": "80f6e6a988f33a8e31b45c6368bfc19051315ba5b38a9544f77a26ce8060f31a"
   }
 }
