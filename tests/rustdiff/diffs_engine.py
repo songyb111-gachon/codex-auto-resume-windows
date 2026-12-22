@@ -511,15 +511,30 @@ def _unlinked(value):
 
 
 def _without_links(trace):
-    """`trace` with every interruptions row's COLUMNS taken out, and the fields of every record a call carries."""
+    """`trace` with every interruptions row's COLUMNS taken out, and the fields of every record a call or a notice
+    carries."""
     found = json.loads(json.dumps(trace))
     for step in found:
         for row in _interruptions(step):
             for column in COLUMNS.values():
                 row[column] = None
-        if "calls" in step:
-            step["calls"] = _unlinked(step["calls"])
+        for place in ("calls", "notify"):
+            if place in step:
+                step[place] = _unlinked(step[place])
     return found
+
+
+def _notices_say_the_record(trace) -> bool:
+    """Whether every record a notice carries has in COLUMNS what a row of the table has at that step, so that a notice
+    may differ from the reference's only as the table does."""
+    for step in trace:
+        held = {name: {str(row[column][1]) for row in _interruptions(step)} for name, column in COLUMNS.items()}
+        for notice in step.get("notify") or []:
+            for part in notice if isinstance(notice, list) else [notice]:
+                for name in COLUMNS:
+                    if isinstance(part, dict) and name in part and str(part[name]) not in held[name]:
+                        return False
+    return True
 
 
 def links(trace, column=CHAIN_COLUMN) -> list:
@@ -538,7 +553,7 @@ def links_only(test, name: str, expected, actual) -> bool:
     intended.json and True returned; otherwise False, and the caller reports the first difference as before."""
     if not (isinstance(expected, list) and isinstance(actual, list) and len(expected) == len(actual)):
         return False
-    if _without_links(expected) != _without_links(actual):
+    if _without_links(expected) != _without_links(actual) or not _notices_say_the_record(actual):
         return False
     for word, column in COLUMNS.items():
         if links(expected, column) != links(actual, column):
