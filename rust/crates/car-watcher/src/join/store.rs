@@ -283,6 +283,9 @@ impl car_engine::Store for EngineStore {
         let source = car_policy::classify::value::text(source).unwrap_or_default();
         py(self.0.usage_checked(interruption_id, now, read, source))
     }
+    fn usage_answered(&self, interruption_id: &str, now: f64, read: &str) -> Py<Option<Map>> {
+        py(self.0.usage_answered(interruption_id, now, read))
+    }
     fn early_check_asked(&self, now: f64) -> Py<bool> {
         Ok(self.0.early_check_asked(now))
     }

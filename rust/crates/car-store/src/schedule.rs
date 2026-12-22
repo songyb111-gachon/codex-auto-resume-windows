@@ -13,7 +13,7 @@ use crate::machine::vocab::{TERMINAL, WAITING};
 use crate::machine::{has, ids, own_postponement, raised};
 use crate::session::Store;
 use crate::validate::{now as check_now, timestamp, uuid_text};
-use crate::value::{Row, execute, get, number, or_zero, string, text_of, truthy};
+use crate::value::{Row, execute, get, integer, number, or_zero, string, text_of, truthy};
 
 /// The folder beside the state a person's usage-check request is written in.
 pub const USAGE_CHECKS: &str = "usage-checks";
@@ -358,16 +358,27 @@ impl Store {
         Some(usage_request_time(&path))
     }
 
-    /// `usage_not_checked(interruption_id, now, why)`: a request the watcher could not serve, taken and journaled.
+    /// `usage_not_checked(interruption_id, now, why)`: a request the watcher could not serve, journaled and taken. The
+    /// request goes only once its answer is written: a store that is busy leaves it for the next look. One that stands
+    /// although it was answered (the watcher ended, or the file could not be deleted, in between) keeps that answer.
     pub fn usage_not_checked(&self, interruption_id: &str, now: f64, why: &str) -> Result<()> {
         check_now(now)?;
-        let source = self.usage_check_taken(interruption_id);
+        let source = self.usage_check_source(interruption_id);
+        let asked = self.usage_check_asked(interruption_id).unwrap_or(0.0);
         let index = NOT_CHECKED
             .iter()
             .position(|word| *word == why)
             .unwrap_or(NOT_CHECKED.len() - 1);
         self.transaction(|connection| {
-            if let Some(row) = self.row(connection, interruption_id)? {
+            let answered = asked > 0.0
+                && integer(
+                    connection,
+                    "SELECT count(*) FROM events WHERE code='usage_checked' AND interruption_id=? AND at > ?",
+                    &[string(interruption_id), Value::Float(asked)],
+                )? > 0;
+            if let Some(row) = self.row(connection, interruption_id)?
+                && !answered
+            {
                 let state = text_of(&row, "state");
                 event(
                     connection,
@@ -388,18 +399,47 @@ impl Store {
                 )?;
             }
             Ok(())
-        })
+        })?;
+        self.usage_check_taken(interruption_id);
+        Ok(())
     }
 
-    /// `usage_check_taken(interruption_id)`: the request taken; who asked it, or None.
-    pub fn usage_check_taken(&self, interruption_id: &str) -> Option<String> {
+    /// What a reading said, written of the record it was asked for, and only then the request taken. The record after,
+    /// or None.
+    pub fn usage_answered(
+        &self,
+        interruption_id: &str,
+        now: f64,
+        read: &str,
+    ) -> Result<Option<Row>> {
+        let source = self.usage_check_source(interruption_id);
+        let source = source.as_deref().unwrap_or(USAGE_BY_RETRY);
+        let row = self.usage_checked(interruption_id, now, read, source)?;
+        self.usage_check_taken(interruption_id);
+        Ok(row)
+    }
+
+    /// The file of a standing request.
+    fn usage_request(&self, interruption_id: &str) -> Option<PathBuf> {
         if !ids::is_digest_text(interruption_id) {
             return None;
         }
         let entry = self.usage_checks().ok()?.join(interruption_id);
-        if !entry.is_file() || self.links.is_symlink(&entry) {
-            return None;
+        (entry.is_file() && !self.links.is_symlink(&entry)).then_some(entry)
+    }
+
+    /// `usage_check_taken(interruption_id)`: the request taken; who asked it, or None.
+    pub fn usage_check_taken(&self, interruption_id: &str) -> Option<String> {
+        let source = self.usage_check_source(interruption_id)?;
+        match car_machine::pyfile::unlink(self.usage_request(interruption_id)?) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => None,
+            _ => Some(source),
         }
+    }
+
+    /// Who asked the request that stands, or None.
+    fn usage_check_source(&self, interruption_id: &str) -> Option<String> {
+        let entry = self.usage_request(interruption_id)?;
         let words: Vec<String> = read_ascii(&entry)
             .map(|said| {
                 car_machine::pytext::split(&said)
@@ -407,10 +447,6 @@ impl Store {
                     .collect()
             })
             .unwrap_or_default();
-        match car_machine::pyfile::unlink(&entry) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return None,
-            _ => {}
-        }
         Some(
             if words.get(1).map(String::as_str) == Some(USAGE_BY_RESCAN) {
                 USAGE_BY_RESCAN

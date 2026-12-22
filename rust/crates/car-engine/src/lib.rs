@@ -174,6 +174,8 @@ pub struct Engine {
     pub(crate) seen_queued: HashSet<String>,
     pub(crate) seen_queued_cleared_at: f64,
     pub(crate) resent_looked_at: Option<f64>,
+    /// The requests to read usage whose answer this tick could not write: they stand for the next look.
+    pub(crate) usage_unwritten: HashSet<String>,
     pub(crate) loaded_cache: HashMap<String, (f64, Value)>,
     pub(crate) watch_offset: u64,
     pub(crate) once_sent: HashMap<String, Value>,
@@ -321,6 +323,7 @@ impl Engine {
             seen_queued: HashSet::new(),
             seen_queued_cleared_at: f64::NEG_INFINITY,
             resent_looked_at: None,
+            usage_unwritten: HashSet::new(),
             loaded_cache: HashMap::new(),
             watch_offset: 0,
             once_sent: HashMap::new(),

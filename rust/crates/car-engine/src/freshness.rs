@@ -120,10 +120,12 @@ impl Engine {
             return Ok(Some(row));
         }
         if let Some(why) = self.not_served(&row, now, quiet_until, Some(vector), &asked)? {
-            self.store.usage_not_checked(&key, now, &why)?;
-            return Ok(Some(row));
+            let said = self.store.usage_not_checked(&key, now, &why);
+            if said.is_err() {
+                self.usage_unwritten.insert(key);
+            }
+            return said.map(|()| Some(row));
         }
-        let source = self.store.usage_check_taken(&key)?;
         // A reading of the last 30 seconds answers it (C9): a Rescan's requests, one per recovery, are one reading.
         let available = match self.usage() {
             Ok(read) => field(&read, "available").cloned().unwrap_or(Value::Null),
@@ -134,7 +136,11 @@ impl Engine {
             Value::Bool(false) => "usage_unavailable",
             _ => "usage_unknown",
         };
-        self.store.usage_checked(&key, now, read, &source)
+        let answered = self.store.usage_answered(&key, now, read);
+        if answered.is_err() {
+            self.usage_unwritten.insert(key);
+        }
+        answered
     }
 
     /// `_not_served(row, now, quiet_until, vector, asked)`: why a person's request to read usage cannot be served.
@@ -178,7 +184,9 @@ impl Engine {
     /// serve, taken and said not checked, with why. The requests are of every home in one folder, and each home's engine
     /// looks in its turn: one for another home's recovery is left to that home's engine, or to the watcher where none
     /// runs (car-watcher's `Homes::requests_left`).
+    /// One whose answer could not be written stands for the next look, which serves it or says the watcher was busy.
     pub(crate) fn usage_checks_left(&mut self, before: &Map) {
+        let unwritten = std::mem::take(&mut self.usage_unwritten);
         if before.is_empty() {
             return;
         }
@@ -189,6 +197,7 @@ impl Engine {
                 .keys()
                 .filter(|key| standing.contains_key(*key))
                 .filter_map(|key| key.as_str().map(str::to_owned))
+                .filter(|key| !unwritten.contains(key))
                 .collect();
             for key in keys {
                 let Some(row) = self.store.get(&key)? else {

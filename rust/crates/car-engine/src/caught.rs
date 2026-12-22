@@ -202,6 +202,9 @@ impl Store for Caught<dyn Store> {
     ) -> Py<Option<Row>> {
         car_scheduler::caught(|| self.0.usage_checked(interruption_id, now, read, source))
     }
+    fn usage_answered(&self, interruption_id: &str, now: f64, read: &str) -> Py<Option<Row>> {
+        car_scheduler::caught(|| self.0.usage_answered(interruption_id, now, read))
+    }
     fn early_check_asked(&self, now: f64) -> Py<bool> {
         car_scheduler::caught(|| self.0.early_check_asked(now))
     }

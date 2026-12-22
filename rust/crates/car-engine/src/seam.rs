@@ -119,6 +119,13 @@ pub trait Store: car_scheduler::Store {
         read: &str,
         source: &Value,
     ) -> Py<Option<Row>>;
+    /// What a reading said, written of the record, and the request it answers taken once it is: the product's store
+    /// keeps the request while the answer cannot be written. By default the reference's two calls, for a store that has
+    /// only those (a test's, over the engine proxy).
+    fn usage_answered(&self, interruption_id: &str, now: f64, read: &str) -> Py<Option<Row>> {
+        let source = self.usage_check_taken(interruption_id)?;
+        self.usage_checked(interruption_id, now, read, &source)
+    }
     fn early_check_asked(&self, now: f64) -> Py<bool>;
     fn early_check_taken(&self) -> Py<()>;
     /// `with store.errand_guard(held=held) as permitted:` (P8's errand, store/plugclaims.py): `body` runs inside the

@@ -74,7 +74,6 @@ fn quiet(w: &mut World, start: &str, end: &str) {
 }
 
 #[test]
-#[ignore = "bug hunt: FLOW-2"]
 fn busy_writer_does_not_erase_retry_feedback() {
     let mut w = scratch("busy");
     let thread = limit(&mut w, BASE + 3600.0);
@@ -99,6 +98,89 @@ fn busy_writer_does_not_erase_retry_feedback() {
             .contains_key(key.as_str()),
         "Retry now was consumed but Pending has no result or refusal"
     );
+}
+
+/// The state is free again before the tick ends: the request is not said held, it is served at the next look.
+#[test]
+fn a_reading_that_could_not_be_written_is_made_at_the_next_look() {
+    let mut w = scratch("unwritten");
+    let thread = limit(&mut w, BASE + 3600.0);
+    let key = w.record(&thread);
+    assert!(w.store.ask_usage_check(&key, BASE + 1.0, "retry").unwrap());
+    let writer = rusqlite::Connection::open(&w.store.path).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let mut writer = Some(writer);
+    w.engine.log_sink = Box::new(move |_, event, _| {
+        if event == "eligibility_check_failed_no_submission" {
+            drop(writer.take());
+        }
+    });
+    w.tick(1.0);
+    assert!(w.store.usage_check_asked(&key).is_some());
+    assert!(w.store.usage_checks_shown(BASE).unwrap().is_empty());
+    w.tick(15.0);
+    assert!(w.store.usage_check_asked(&key).is_none());
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 1);
+}
+
+/// What `usage_checks_shown` says of `key`: (read, why).
+fn said(w: &World, key: &str) -> (Value, Value) {
+    match w.store.usage_checks_shown(BASE).unwrap().get(key) {
+        Some(Value::Object(entry)) => (
+            entry.get("read").cloned().unwrap(),
+            entry.get("why").cloned().unwrap(),
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Busy for longer than a request is good for: nothing is read late, and the person is told so once.
+#[test]
+fn a_request_the_state_was_too_busy_for_is_said_busy() {
+    let mut w = scratch("late");
+    let thread = limit(&mut w, BASE + 3600.0);
+    let key = w.record(&thread);
+    assert!(w.store.ask_usage_check(&key, BASE + 1.0, "retry").unwrap());
+    let writer = rusqlite::Connection::open(&w.store.path).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    w.tick(1.0);
+    drop(writer);
+    w.tick(200.0);
+    assert!(w.store.usage_check_asked(&key).is_none());
+    let busy = (Value::from("not_checked"), Value::from("busy"));
+    assert_eq!(said(&w, &key), busy);
+    assert_eq!(w.state(&thread).0, "waiting_reset");
+}
+
+/// The watcher ended between the answer and the request's file going: the answer stands, and the file goes.
+#[test]
+fn a_request_already_answered_keeps_its_answer() {
+    let mut w = scratch("answered");
+    let thread = limit(&mut w, BASE + 3600.0);
+    let key = w.record(&thread);
+    assert!(w.store.ask_usage_check(&key, BASE + 1.0, "retry").unwrap());
+    let file = w
+        .store
+        .state_dir
+        .join(car_store::schedule::USAGE_CHECKS)
+        .join(&key);
+    let request = std::fs::read(&file).unwrap();
+    w.tick(1.0);
+    let available = (Value::from("available"), Value::Null);
+    assert_eq!(said(&w, &key), available);
+    std::fs::write(&file, &request).unwrap();
+    w.tick(1.0);
+    assert!(!file.exists());
+    assert_eq!(said(&w, &key), available);
+    // Asked again later, it is a request of its own.
+    assert!(
+        w.store
+            .ask_usage_check(&key, w.clock.now(), "retry")
+            .unwrap()
+    );
+    w.tick(1.0);
+    let held = (Value::from("not_checked"), Value::from("held"));
+    assert_eq!(said(&w, &key), held);
 }
 
 #[test]
