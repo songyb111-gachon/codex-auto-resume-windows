@@ -172,7 +172,6 @@ fn a_quiet_break_between_two_readings_is_not_time_without_usage() {
 }
 
 #[test]
-#[ignore = "bug hunt: FLOW-4"]
 fn clock_crossing_into_quiet_before_launch_stops_the_send() {
     let mut w = scratch("clock");
     let thread = limit(&mut w, BASE + 60.0);
@@ -186,6 +185,31 @@ fn clock_crossing_into_quiet_before_launch_stops_the_send() {
     w.tick(BASE + 199.0 - w.clock.now());
     assert!(w.engine.quiet_until(w.clock.now()).unwrap().is_some());
     assert_eq!(w.sim.sends.load(Ordering::SeqCst), 0);
+    // It waits the quiet hours out as any other recovery, spends nothing on the launch that was refused, and goes once.
+    w.tick(60.0);
+    let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
+    let morning = w.engine.quiet_until(w.clock.now()).unwrap().unwrap();
+    assert_eq!(row.get("next_retry_at"), Some(&Value::Float(morning)));
+    assert_eq!(row.get("submitted_at"), Some(&Value::Null));
+    w.tick(morning - w.clock.now());
+    w.tick(60.0);
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_clock_that_only_nears_quiet_hours_stops_nothing() {
+    let mut w = scratch("near");
+    limit(&mut w, BASE + 60.0);
+    quiet(&mut w, "17:10", "08:00");
+    let clock = w.clock.clone();
+    w.engine.log_sink = Box::new(move |_, event, _| {
+        if event == "queue_submission_started" {
+            clock.turn(0.5);
+        }
+    });
+    w.tick(BASE + 199.0 - w.clock.now());
+    assert!(w.engine.quiet_until(w.clock.now()).unwrap().is_none());
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 1);
 }
 
 // The local clock repeats 01:00 through 01:59. Try both choices of mktime for that hour.

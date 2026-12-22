@@ -82,7 +82,9 @@ impl LaunchGuard for RecordGuard<'_> {
     fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
         self.engine
             .store
-            .record_guard(self.record, &self.engine.plug, self.now, body)
+            .record_guard(self.record, &self.engine.plug, self.now, &mut |permitted| {
+                body(self.engine.launch_now(permitted))
+            })
     }
 }
 

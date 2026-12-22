@@ -84,15 +84,20 @@ fn reason_of(vector: &Vector, name: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The launch guard of one record: `store.submission_guard(key)`, entered when the send enters it.
+/// The launch guard of one record: `store.submission_guard(key)`, entered when the send enters it, and the last look at
+/// quiet hours inside it (`Engine::launch_now`).
 pub struct SubmissionGuard<'a> {
-    pub store: &'a dyn crate::Store,
+    pub engine: &'a Engine,
     pub key: String,
 }
 
 impl LaunchGuard for SubmissionGuard<'_> {
     fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
-        self.store.submission_guard(&self.key, body)
+        self.engine
+            .store
+            .submission_guard(&self.key, &mut |permitted| {
+                body(self.engine.launch_now(permitted))
+            })
     }
     fn key(&self) -> Option<&str> {
         Some(&self.key)
@@ -681,7 +686,7 @@ impl Engine {
         }
         let response = {
             let guard = SubmissionGuard {
-                store: self.store.as_ref(),
+                engine: self,
                 key: key.clone(),
             };
             let words = Str::from(words.as_str());

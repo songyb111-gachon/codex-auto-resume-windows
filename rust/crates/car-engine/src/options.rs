@@ -367,6 +367,13 @@ impl Engine {
         Ok(ends.into_iter().reduce(f64::max))
     }
 
+    /// The last look at quiet hours before a launch, taken inside the store's write lock beside the consent read there
+    /// (`permitted`): the look before it (`presend_problem`) can be minutes old by then - a busy store, a clock set
+    /// ahead, a PC that slept (FLOW-4). What cannot be told is not a launch.
+    pub(crate) fn launch_now(&self, permitted: bool) -> bool {
+        permitted && matches!(self.quiet_until(self.now()), Ok(None))
+    }
+
     /// The seconds between `from` and `to` that lie outside quiet hours, as the quiet hours are set now, counted no
     /// further than `most`. A window starts and ends on a minute, so the time outside one is walked a minute at a time
     /// and the time inside one in a single step: a day outside is 1,440 looks at most, however long ago `from` is.

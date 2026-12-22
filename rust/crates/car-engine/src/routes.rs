@@ -237,7 +237,7 @@ impl Engine {
                 // session started stops it here, before anything changes in Codex.
                 let mut permitted = false;
                 let entered = self.store.submission_guard(&key, &mut |allowed| {
-                    permitted = allowed;
+                    permitted = self.launch_now(allowed);
                     Value::Null
                 });
                 if entered.is_err() {
@@ -268,7 +268,9 @@ impl Engine {
             // `plughands.Route.resume(thread, launch_guard=store.submission_guard(key), ...)`: the guard entered
             // first - a raise is the route's raise - and the route called only where it permitted the launch.
             let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                let permitted = self.store.submission_guard(&key, &mut Value::Bool)?;
+                let permitted = self
+                    .store
+                    .submission_guard(&key, &mut |allowed| Value::Bool(self.launch_now(allowed)))?;
                 if !matches!(permitted, Value::Bool(true)) {
                     return Ok(crate::plugrecords::refused_launch());
                 }

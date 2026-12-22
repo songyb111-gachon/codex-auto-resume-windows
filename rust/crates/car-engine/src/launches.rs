@@ -39,7 +39,9 @@ pub type Opener = Arc<dyn Fn() -> Py<Box<dyn WorkerStore>> + Send + Sync>;
 /// The bound send handed to a worker: called once with the worker's launch guard.
 pub type Call = Box<dyn FnOnce(&dyn LaunchGuard) -> Py<Value> + Send>;
 
-/// The worker's own store's guard for one key.
+/// The worker's own store's guard for one key. It reads consent alone: the engine's clock and its quiet hours stay on the
+/// tick thread, whose own guards look at them again inside the lock (`Engine::launch_now`). No program of ours opens a
+/// pool (nothing but a test calls `Engine::set_opener`); one that does has to hand its workers that look too.
 struct WorkerGuard<'a> {
     store: &'a dyn WorkerStore,
     key: Option<String>,
