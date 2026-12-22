@@ -216,6 +216,16 @@ pub struct Words {
     pub local: Arc<dyn LocalClock + Send + Sync>,
 }
 
+/// A list the paired chat was sent: by which bot, to which chat, of which recoveries, and how many of them it showed.
+/// `task N` means that list, in that chat, and none of the places it did not show.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Listed {
+    pub token: String,
+    pub chat: Value,
+    pub snapshot: String,
+    pub shown: usize,
+}
+
 /// `Poller(runtime, secrets=, opener=, layer=, clock=, locale=)`: one bot read at a time, and what the paired chat
 /// last listed.
 pub struct Poller {
@@ -225,11 +235,21 @@ pub struct Poller {
     pub layer: Arc<dyn Layer + Send + Sync>,
     pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
     pub words: Words,
-    pub listed: Option<String>,
-    pub offered: Option<String>,
+    pub listed: Option<Listed>,
+    /// The list an answer being made shows: its snapshot and how many recoveries it names. [`Listed`] once it was sent.
+    pub offered: Option<(String, usize)>,
     pub ignored_at: Option<f64>,
-    pub name: Option<String>,
+    /// The bot whose name was asked, by its token, and that name.
+    pub name: Option<(String, String)>,
     pub alone: bool,
+}
+
+/// The place in the bot's messages a `remote` row keeps.
+fn place(row: &Map) -> i64 {
+    match sql::get(row, "update_offset") {
+        Value::Int(found) => found.as_i64().filter(|found| *found >= 0).unwrap_or(0),
+        _ => 0,
+    }
 }
 
 impl Poller {
@@ -273,22 +293,30 @@ impl Poller {
     }
 
     fn offset(&self) -> i64 {
-        match sql::get(&self.pairing_row(), "update_offset") {
-            Value::Int(found) => found.as_i64().filter(|found| *found >= 0).unwrap_or(0),
-            _ => 0,
-        }
+        place(&self.pairing_row())
     }
 
-    fn keep_offset(&self, offset: i64) -> Result<(), crate::state::Error> {
+    /// The place in the bot's messages moved on from `from`, where that read began; false, and nothing moved, where it
+    /// is no longer there: another bot was kept, or a pairing read the messages meanwhile.
+    fn keep_offset(&self, from: i64, offset: i64) -> Result<bool, crate::state::Error> {
         self.runtime.state().writing(|connection| {
+            if place(&keep::pairing_in(connection)?.unwrap_or_default()) != from {
+                return Ok(false);
+            }
             sql::exec(
                 connection,
                 "INSERT INTO remote (channel, paired_at, bad_codes, update_offset) VALUES ('telegram', NULL, 0, ?) \
                  ON CONFLICT(channel) DO UPDATE SET update_offset = excluded.update_offset",
                 &[int(offset)],
             )?;
-            Ok(())
+            Ok(true)
         })
+    }
+
+    /// Whether what `token`'s bot brought from `chat` is still obeyed: they are the two kept now.
+    fn ours(&self, token: &str, chat: &Value) -> bool {
+        self.kept()
+            .is_some_and(|(kept, paired)| kept == token && sql::py_eq(&paired, chat))
     }
 
     /// `once(stop)`: one read of the bot and every message it brought, answered; the seconds to wait before the next.
@@ -327,6 +355,14 @@ impl Poller {
         if stop.is_some_and(Stop::is_set) {
             return Ok(0.0);
         }
+        // A read is held open for most of a minute: what it brought is the bot's and the chat's it was asked for.
+        // Forgotten, replaced or being paired again since, it is left where it is, for whoever reads next.
+        if !self.ours(&token, &chat) {
+            return Ok(0.0);
+        }
+        if self.pairing_now() {
+            return Ok(IDLE);
+        }
         let found = match readable(&reply) {
             Ok(Some(found)) => found,
             _ => {
@@ -334,7 +370,7 @@ impl Poller {
                     if let Some(first) = first_update_id(&reply)
                         && first >= offset
                     {
-                        self.keep_offset(first.saturating_add(1))?;
+                        self.keep_offset(offset, first.saturating_add(1))?;
                     }
                 } else {
                     self.alone = true;
@@ -351,7 +387,9 @@ impl Poller {
                 offset = number.saturating_add(1);
             }
         }
-        self.keep_offset(offset)?;
+        if !self.keep_offset(start, offset)? {
+            return Ok(0.0);
+        }
         let mut ignored = false;
         let now = (self.clock)();
         for update in &found {
@@ -380,18 +418,30 @@ impl Poller {
                 ignored = true;
                 continue;
             }
+            if !self.ours(&token, &chat) {
+                break;
+            }
             keep::keep_chat_name(&self.secrets(), message.get("chat").unwrap_or(&Value::Null));
             let text = message.get("text").cloned().unwrap_or(Value::Null);
             if self.elsewhere(&token, &text) {
                 continue;
             }
             self.offered = None;
+            self.listed = self
+                .listed
+                .take()
+                .filter(|listed| listed.token == token && sql::py_eq(&listed.chat, &chat));
             let said = self.answer(&text);
             if self.reply(&token, &chat, &said).is_err() {
                 continue;
             }
-            if self.offered.is_some() {
-                self.listed = self.offered.clone();
+            if let Some((snapshot, shown)) = self.offered.take() {
+                self.listed = Some(Listed {
+                    token: token.clone(),
+                    chat: chat.clone(),
+                    snapshot,
+                    shown,
+                });
             }
         }
         if ignored
@@ -409,9 +459,10 @@ impl Poller {
         })
     }
 
-    /// `own_name(token)`: this bot's name (getMe), lower case - asked once and kept - or None.
+    /// `own_name(token)`: this bot's name (getMe), lower case - asked once for a bot and kept - or None.
     pub fn own_name(&mut self, token: &str) -> Option<String> {
-        if self.name.is_none() {
+        if self.name.as_ref().is_none_or(|(bot, _)| bot != token) {
+            self.name = None;
             let reply = http::get(
                 &format!("{TELEGRAM_API}{token}/getMe"),
                 http::TIMEOUT as f64,
@@ -432,13 +483,12 @@ impl Poller {
                 None
             };
             self.name = match name {
-                Some(Value::Str(name)) if !name.is_empty() => {
-                    address::text_of(&Value::Str(name)).map(|name| name.to_lowercase())
-                }
+                Some(Value::Str(name)) if !name.is_empty() => address::text_of(&Value::Str(name))
+                    .map(|name| (token.to_owned(), name.to_lowercase())),
                 _ => None,
             };
         }
-        self.name.clone()
+        self.name.as_ref().map(|(_, name)| name.clone())
     }
 
     /// `elsewhere(token, text)`: a command addressed by name to another bot (or to a name this one cannot confirm).
@@ -586,7 +636,14 @@ impl Poller {
             .split_once(' ')
             .map_or("", |(_, number)| number)
             .to_owned();
-        let listed = self.listed.clone().map_or(Value::Null, Value::from);
+        let listed = self.listed.as_ref();
+        let shown = listed.map_or(0, |listed| listed.shown);
+        let listed = listed.map_or(Value::Null, |listed| Value::from(listed.snapshot.as_str()));
+        if remote_layer::alias_place(alias).is_some_and(|place| place > shown) {
+            // a place the list had and did not show: the same list again would not show it either
+            remote_layer::resolve(self.layer.as_ref(), &Value::from(alias), &listed)?;
+            return Err(Failed::Raised("NotShown".to_owned()));
+        }
         if command == "/cancel" {
             remote_layer::cancel(self.layer.as_ref(), &Value::from(alias), &listed)?;
             self.count_or_raise(TELEGRAM, "cancelled")?;
@@ -640,8 +697,11 @@ impl Poller {
             ),
             _ => (Value::Null, Vec::new()),
         };
-        self.offered = crate::state::py::text(&snapshot).map(str::to_owned);
+        let offered = |shown: usize| {
+            crate::state::py::text(&snapshot).map(|snapshot| (snapshot.to_owned(), shown))
+        };
         if rows.is_empty() {
+            self.offered = offered(0);
             return Ok(self.word("page.remote.answer.list_none", "Nothing waits.", &[]));
         }
         let mut lines = Vec::new();
@@ -672,6 +732,8 @@ impl Poller {
                 ],
             ));
         }
+        // only a list that is said is one a `task N` can mean
+        self.offered = offered(lines.len());
         Ok(lines.join("\n"))
     }
 

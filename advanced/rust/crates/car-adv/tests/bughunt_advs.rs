@@ -428,7 +428,6 @@ fn delayed_drain_observes_the_hourly_send_limit() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-4"]
 fn code_sent_after_expiry_does_not_pair() {
     let home = Home::new("late");
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
@@ -448,7 +447,6 @@ fn code_sent_after_expiry_does_not_pair() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-5"]
 fn new_bot_does_not_skip_updates_before_the_previous_bots_offset() {
     let home = Home::new("offset");
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
@@ -480,7 +478,6 @@ fn new_bot_does_not_skip_updates_before_the_previous_bots_offset() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-6"]
 fn replacing_a_code_invalidates_an_outstanding_pair_request() {
     let home = Home::new("code");
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
@@ -501,7 +498,6 @@ fn replacing_a_code_invalidates_an_outstanding_pair_request() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-7"]
 fn forget_during_poll_stops_the_former_chat_from_pausing() {
     let home = Arc::new(Home::new("forget"));
     let vault = Arc::new(Vault::default());
@@ -523,7 +519,6 @@ fn forget_during_poll_stops_the_former_chat_from_pausing() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-8"]
 fn cancel_only_a_task_the_chat_was_shown() {
     let home = Arc::new(Home::new("listed"));
     let tasks = Arc::new(Tasks::default());
@@ -543,7 +538,6 @@ fn cancel_only_a_task_the_chat_was_shown() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-9"]
 fn changing_bots_refreshes_the_name_used_for_addressed_commands() {
     let home = Arc::new(Home::new("name"));
     let vault = Arc::new(Vault::default());
@@ -591,7 +585,6 @@ fn damaged_journal_time_rounds_like_python() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-12"]
 fn pairing_an_unnamed_chat_does_not_keep_the_previous_title() {
     let home = Home::new("title");
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
@@ -617,7 +610,6 @@ fn pairing_an_unnamed_chat_does_not_keep_the_previous_title() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-13"]
 fn a_different_paired_chat_needs_its_own_list_before_cancel() {
     let home = Arc::new(Home::new("snapshot"));
     let vault = Arc::new(Vault::default());
@@ -711,7 +703,6 @@ fn failed_outbox_writes_cannot_send_a_fourth_copy() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-16"]
 fn failed_pair_launch_keeps_existing_remote_commands_working() {
     let home = Arc::new(Home::new("start"));
     let vault = Arc::new(Vault::default());
@@ -734,7 +725,6 @@ fn failed_pair_launch_keeps_existing_remote_commands_working() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-17"]
 fn refused_list_does_not_authorize_a_cancel() {
     let home = Arc::new(Home::new("unreadable-time"));
     let tasks = Arc::new(Tasks {
@@ -966,4 +956,229 @@ fn a_pair_saved_while_the_old_one_is_read_is_never_mixed() {
         });
         assert_eq!(drain(&home, &secrets, &service), 1);
     }
+}
+
+fn updates(entries: &[(u64, u64, &str)]) -> http::Answer {
+    let entries: Vec<String> = entries
+        .iter()
+        .map(|(id, chat, text)| {
+            format!(
+                r#"{{"update_id":{id},"message":{{"chat":{{"id":{chat}}},"date":{NOW},"text":"{text}"}}}}"#
+            )
+        })
+        .collect();
+    accepted(&format!(
+        r#"{{"ok":true,"result":[{}]}}"#,
+        entries.join(",")
+    ))
+}
+fn chat(secrets: &Secrets<'_>) -> Option<String> {
+    keep::read(secrets, "telegram_chat").unwrap()
+}
+fn code_kept(home: &Home) -> Option<Value> {
+    let row = keep::pairing(&home.0).unwrap()?;
+    row.get("code_digest")
+        .cloned()
+        .filter(|code| *code != Value::Null)
+}
+
+/// ADVS-4: a code counts up to its last second; after it nothing in a reply does, not even five wrong ones (which would
+/// turn the remote control off: `trip` is unreachable here).
+#[test]
+fn a_code_counts_until_it_expires_and_nothing_after() {
+    let home = Home::new("last-second");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    assert!(save(&home, &secrets, bot(BOT)));
+    let end = NOW + keep::PAIR_SECONDS as u64;
+    let clock = AtomicU64::new(NOW);
+    let service = Service(|_: &http::Request| {
+        clock.store(end, Ordering::Relaxed);
+        updates(&[
+            (1, 9, "000001"),
+            (2, 9, "000002"),
+            (3, 9, "000003"),
+            (4, 9, "000004"),
+            (5, 9, "000005"),
+            (6, 42, "123456"),
+        ])
+    });
+    assert_eq!(pair_with(&home, &secrets, &service, &clock), 9);
+    assert_eq!((chat(&secrets), code_kept(&home)), (None, None));
+    clock.store(NOW, Ordering::Relaxed);
+    let service = Service(|_: &http::Request| {
+        clock.store(end - 1, Ordering::Relaxed);
+        updates(&[(7, 42, "123456")])
+    });
+    assert_eq!(pair_with(&home, &secrets, &service, &clock), 0);
+    assert_eq!(chat(&secrets).as_deref(), Some("42"));
+}
+
+/// ADVS-6: the courier that listened for the first code goes on for the one that took its place - a second courier
+/// finds the first one's mutex held and ends at once, so no other would.
+#[test]
+fn the_code_that_took_the_first_ones_place_pairs() {
+    let home = Home::new("second-code");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    assert!(save(&home, &secrets, bot(BOT)));
+    let now = AtomicU64::new(NOW);
+    let reads = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        if reads.fetch_add(1, Ordering::Relaxed) == 0 {
+            card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| true);
+            return accepted(r#"{"ok":true,"result":[]}"#);
+        }
+        updates(&[(10, 41, "123456"), (11, 42, "654321")])
+    });
+    assert_eq!(pair_with(&home, &secrets, &service, &now), 0);
+    assert_eq!(chat(&secrets).as_deref(), Some("42"));
+}
+
+/// ADVS-5 and 6, one step earlier: another bot saved while the first one's reply is waited for is not paired by it.
+#[test]
+fn a_bot_saved_during_a_pairing_is_not_paired_by_the_old_bots_reply() {
+    let home = Home::new("bot-during");
+    let vault = Arc::new(Vault::default());
+    let secrets = Secrets::new(home.registry(), vault.clone());
+    assert!(save(&home, &secrets, bot(BOT)));
+    let service = Service(|r: &http::Request| {
+        assert!(r.url.contains(BOT));
+        assert!(save(&home, &secrets, bot(OTHER)));
+        update(980, 42, NOW, "123456")
+    });
+    let exit = pair_with(&home, &secrets, &service, &AtomicU64::new(NOW));
+    assert_ne!(exit, 0);
+    assert_eq!((chat(&secrets), code_kept(&home)), (None, None));
+    let row = keep::pairing(&home.0).unwrap().unwrap();
+    assert_eq!(row.get("update_offset"), Some(&Value::Null));
+    // forgotten meanwhile, no chat is left behind either
+    assert!(save(&home, &secrets, bot(BOT)));
+    let service = Service(|_: &http::Request| {
+        card::forget(&home, &"telegram".into(), &secrets);
+        update(981, 42, NOW, "123456")
+    });
+    assert_ne!(
+        pair_with(&home, &secrets, &service, &AtomicU64::new(NOW)),
+        0
+    );
+    assert_eq!(chat(&secrets), None);
+}
+
+/// ADVS-12 with the name refused: the chat is paired, and no name says it is another.
+#[test]
+fn a_chat_whose_name_cannot_be_kept_is_paired_without_one() {
+    let home = Home::new("name-refused");
+    let vault = Arc::new(Vault::default());
+    let secrets = Secrets::new(home.registry(), vault.clone());
+    assert!(save(&home, &secrets, bot(BOT)));
+    let titled = |id: u64, chat: u64, title: &str| {
+        accepted(&format!(
+            r#"{{"ok":true,"result":[{{"update_id":{id},"message":{{"chat":{{"id":{chat},"title":"{title}"}},"text":"123456"}}}}]}}"#
+        ))
+    };
+    let now = AtomicU64::new(NOW);
+    let first = Service(|_: &http::Request| titled(10, 42, "Example Group"));
+    assert_eq!(pair_with(&home, &secrets, &first, &now), 0);
+    let second = Service(|_: &http::Request| {
+        // the old name out and the new chat in; the new name refused
+        *vault.refuse.lock().unwrap() = Some((2, true));
+        titled(11, 43, "Second Group")
+    });
+    assert_eq!(pair_with(&home, &secrets, &second, &now), 0);
+    assert_eq!(chat(&secrets).as_deref(), Some("43"));
+    assert_eq!(keep::chat_name(&secrets).unwrap(), None);
+}
+
+/// ADVS-7 one step later, and ADVS-5 from the resident's side: a bot replaced, or a pairing begun, while the resident's
+/// read is held open - what it brought is not obeyed, and its place in the messages is not written over the new one's.
+#[test]
+fn a_read_held_open_across_a_change_moves_nothing() {
+    for change in ["bot", "pair"] {
+        let home = Arc::new(Home::new(&format!("across-{change}")));
+        let vault = Arc::new(Vault::default());
+        let tasks = Arc::new(Tasks::default());
+        let (held, backend) = (home.clone(), vault.clone());
+        let service = Service(move |r: &http::Request| {
+            assert!(r.url.contains("/getUpdates"));
+            let secrets = Secrets::new(held.registry(), backend.clone());
+            if change == "bot" {
+                assert!(save(&held, &secrets, bot(OTHER)));
+            } else {
+                card::begin_pair(&*held, &secrets, &|| "123456".into(), &|_| true);
+            }
+            updates(&[(980, 42, "/pause"), (981, 42, "123456")])
+        });
+        let mut poller = resident(home.clone(), vault, tasks.clone(), service);
+        poller.once(None).unwrap();
+        assert!(!tasks.paused.load(Ordering::Relaxed), "{change}");
+        let row = keep::pairing(&home.0).unwrap().unwrap_or_default();
+        let place = row.get("update_offset").cloned().unwrap_or(Value::Null);
+        assert_eq!(place, Value::Null, "{change}");
+        assert_eq!(code_kept(&home).is_some(), change == "pair");
+    }
+}
+
+/// ADVS-7 between two messages of one read.
+#[test]
+fn a_chat_forgotten_between_two_of_its_messages_is_not_obeyed_after() {
+    let home = Arc::new(Home::new("between"));
+    let vault = Arc::new(Vault::default());
+    let tasks = Arc::new(Tasks::default());
+    let (held, backend) = (home.clone(), vault.clone());
+    let service = Service(move |r: &http::Request| {
+        if r.url.contains("/getUpdates") {
+            return updates(&[(10, 42, "hello"), (11, 42, "/pause")]);
+        }
+        let secrets = Secrets::new(held.registry(), backend.clone());
+        card::forget(&*held, &"telegram".into(), &secrets);
+        accepted("")
+    });
+    let mut poller = resident(home, vault, tasks.clone(), service);
+    poller.once(None).unwrap();
+    assert!(!tasks.paused.load(Ordering::Relaxed));
+}
+
+/// ADVS-8: the last place shown is taken, the next is not, and neither is any after a new process that sent no list.
+#[test]
+fn every_place_shown_can_be_cancelled_and_none_beyond() {
+    let home = Arc::new(Home::new("places"));
+    let vault = Arc::new(Vault::default());
+    let tasks = Arc::new(Tasks::default());
+    let service = |_: &http::Request| update(10, 42, NOW, "/list");
+    let mut poller = resident(home.clone(), vault.clone(), tasks.clone(), Service(service));
+    poller.once(None).unwrap();
+    assert_eq!(
+        poller.answer(&"/cancel task 20".into()),
+        "task 20 is cancelled."
+    );
+    assert_eq!(
+        poller.answer(&"/cancel task 21".into()),
+        "That could not be done."
+    );
+    assert_eq!(
+        poller.answer(&"/cancel task 22".into()),
+        "The list has changed. Send /list again."
+    );
+    let mut again = resident(home, vault, tasks.clone(), Service(service));
+    assert_eq!(
+        again.answer(&"/cancel task 1".into()),
+        "The list has changed. Send /list again."
+    );
+    assert_eq!(*tasks.cancelled.lock().unwrap(), ["fixture-20".into()]);
+}
+
+/// ADVS-16 with a code given before: it is the one under way again, and pairs.
+#[test]
+fn a_launch_that_fails_leaves_the_code_given_before() {
+    let home = Home::new("before");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    assert!(save(&home, &secrets, bot(BOT)));
+    let service = Service(|_: &http::Request| {
+        card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| false);
+        updates(&[(10, 41, "654321"), (11, 42, "123456")])
+    });
+    assert_eq!(
+        pair_with(&home, &secrets, &service, &AtomicU64::new(NOW)),
+        0
+    );
+    assert_eq!(chat(&secrets).as_deref(), Some("42"));
 }
