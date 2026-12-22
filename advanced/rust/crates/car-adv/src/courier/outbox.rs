@@ -116,6 +116,24 @@ pub fn enqueue(
     })
 }
 
+/// Whether a row of one of `events` was raised at `since` or later, whatever came of it.
+pub fn raised_since(state: &AdvancedState, events: &[CourierEvent], since: f64) -> Result<bool> {
+    let rows = state.read(|connection| match connection {
+        None => Ok(Vec::new()),
+        Some(connection) => sql::all(
+            connection,
+            "SELECT event FROM outbox WHERE at >= ?",
+            &[float(since)],
+        ),
+    })?;
+    let one = |row: &Row| {
+        events
+            .iter()
+            .any(|each| *sql::get(row, "event") == string(each.as_str()))
+    };
+    Ok(rows.iter().any(one))
+}
+
 fn at_of(row: &Row) -> f64 {
     py::as_f64(sql::get(row, "at")).unwrap_or(f64::NAN)
 }

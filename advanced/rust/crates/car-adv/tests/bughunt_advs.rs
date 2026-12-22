@@ -2063,3 +2063,220 @@ fn a_pause_during_the_pass_stops_the_feed_after_it() {
     let _ = world.courier(&["--feed"]);
     assert_eq!(asked.load(Ordering::Relaxed), 1);
 }
+
+// ------------------------------------------------------------------------------------ WADV2-2: the watcher's own end
+/// Push notices as the watcher `pid` has them, over `home`'s state and core's heartbeat in `store`; the courier's starts
+/// counted.
+struct Watcher {
+    code: car_adv::engine::push::PushNotices,
+    started: Arc<AtomicU64>,
+}
+const OWN: i64 = 700;
+const SIGN_IN: &str = "00000000000abcde";
+impl Watcher {
+    fn new(home: &Arc<Home>, store: &Arc<Mutex<car_store::Store>>, paused: bool) -> Watcher {
+        use car_adv::capabilities::{Binding, Code};
+        use car_adv::engine::push;
+        use car_adv::state::scoped::Scoped;
+        let started = Arc::new(AtomicU64::new(0));
+        let count = started.clone();
+        let mut code = push::PushNotices::new(
+            home.0.paths.clone(),
+            Arc::new(move |_| Some(paused)),
+            Arc::new(move |_, _| {
+                count.fetch_add(1, Ordering::Relaxed);
+                true
+            }),
+        );
+        let store = store.clone();
+        code.before = Some(Arc::new(move |_| {
+            let status = store.lock().unwrap().watcher_status().unwrap()?;
+            push::ended(&status, OWN, Some(SIGN_IN), Some(NOW as f64 - 5000.0))
+        }));
+        let home = home.clone();
+        let binding = Binding::scope(
+            PUSH,
+            Arc::new(move |act: &mut dyn FnMut(&Scoped<'_>)| {
+                let (on, verdict, armed) = (|| true, |_: &Value| Value::Null, |_: &Value| true);
+                act(&Scoped {
+                    state: &home.0,
+                    capability: PUSH.into(),
+                    on: Some(&on),
+                    verdict: Some(&verdict),
+                    armed: Some(&armed),
+                });
+                true
+            }),
+        );
+        let _ = code.bind(binding);
+        Watcher { code, started }
+    }
+    fn tick(&mut self) {
+        use car_adv::capabilities::{Code, Said};
+        struct Nothing;
+        impl car_policy::plug::View for Nothing {}
+        if let Ok(Said::Errand(errand)) = self.code.tick(&Nothing) {
+            errand.run(&Nothing, &mut |_| Ok(Value::Null)).unwrap();
+        }
+    }
+}
+/// A home whose person has push notices of `events` on by ntfy, and core's state beside it.
+fn pushed(
+    case: &str,
+    events: &[car_adv::vocabulary::CourierEvent],
+) -> (Arc<Home>, Arc<Mutex<car_store::Store>>) {
+    let home = Arc::new(Home::new(case));
+    let bits: i64 = events
+        .iter()
+        .map(|each| car_adv::engine::push::bit(*each))
+        .sum();
+    for (key, value) in [("ntfy", 1), ("push_events", bits)] {
+        let meta = home.0.meta().unwrap();
+        let generation = meta.get("generation").unwrap();
+        let (value, actor) = (value.into(), "dashboard".into());
+        home.0
+            .set_option(
+                &PUSH.into(),
+                &key.into(),
+                &value,
+                generation,
+                &actor,
+                &Value::Null,
+            )
+            .unwrap();
+    }
+    let folder = Path::new(&home.0.paths.state_dir).to_path_buf();
+    let store = car_store::Store::open(&folder, Arc::new(car_control::host::Probe)).unwrap();
+    (home, Arc::new(Mutex::new(store)))
+}
+fn beat(store: &Mutex<car_store::Store>, pid: i64, at: f64) {
+    let beat = car_store::watcher::Beat {
+        pid,
+        session_id: "session".into(),
+        started_at: Value::Float(at - 60.0),
+        ok: true,
+        engine_state: "ok".into(),
+        code_version: "0".into(),
+        usage: None,
+        awake_since: Value::Null,
+        memory_peak: Value::Null,
+        sign_in: SIGN_IN.into(),
+        booted_at: Value::Float(NOW as f64 - 5000.0),
+        homes: Value::Null,
+    };
+    store.lock().unwrap().heartbeat(at, &beat).unwrap();
+}
+fn told(home: &Home) -> Vec<String> {
+    let connection = rusqlite::Connection::open(&home.0.path).unwrap();
+    let mut asked = connection
+        .prepare("SELECT event FROM outbox ORDER BY item_id")
+        .unwrap();
+    let found = asked.query_map([], |row| row.get(0));
+    found.unwrap().map(Result::unwrap).collect()
+}
+
+/// A watcher that starts tells once how the one before it ended, and starts the courier for it in that same tick.
+#[test]
+fn a_starting_watcher_tells_once_how_the_one_before_it_ended() {
+    use car_adv::vocabulary::CourierEvent::{Recovered, Restarted, StoppedUnexpectedly};
+    let last = NOW as f64 - 30.0;
+    let (both, stop) = ([StoppedUnexpectedly, Restarted], [StoppedUnexpectedly]);
+    // what is picked, how it ended (a mark, or a crash and whether crash_restart started it again), what is told
+    type Case<'a> = (
+        &'a str,
+        &'a [car_adv::vocabulary::CourierEvent],
+        Option<&'a str>,
+        Option<bool>,
+        &'a [&'a str],
+    );
+    let cases: [Case; 9] = [
+        ("crashed", &both, None, None, &["stopped_unexpectedly"]),
+        ("left", &both, None, Some(false), &["stopped_unexpectedly"]),
+        ("again", &both, None, Some(true), &["restarted"]),
+        (
+            "again-stop",
+            &stop,
+            None,
+            Some(true),
+            &["stopped_unexpectedly"],
+        ),
+        ("guard", &both, Some("memory_guard"), None, &["restarted"]),
+        ("guard-stop", &stop, Some("memory_guard"), None, &[]),
+        ("clean", &both, Some("clean"), None, &[]),
+        ("clean-row", &both, Some("clean"), Some(true), &[]),
+        ("unpicked", &[Recovered], None, Some(true), &[]),
+    ];
+    for (case, events, mark, restarted, expected) in cases {
+        let (home, store) = pushed(case, events);
+        // an old restart is of another end
+        home.0
+            .restart_noted(&1.into(), &true.into(), &Value::Float(last - 900.0))
+            .unwrap();
+        beat(&store, 600, last);
+        if let Some(mark) = mark {
+            store
+                .lock()
+                .unwrap()
+                .watcher_ended(last + 1.0, mark)
+                .unwrap();
+        }
+        if let Some(restarted) = restarted {
+            let at = Value::Float(last + 6.0);
+            home.0
+                .restart_noted(&1.into(), &restarted.into(), &at)
+                .unwrap();
+        }
+        let mut watcher = Watcher::new(&home, &store, false);
+        watcher.tick();
+        assert_eq!(told(&home), expected, "{case}");
+        assert_eq!(
+            watcher.started.load(Ordering::Relaxed),
+            expected.len() as u64,
+            "{case}"
+        );
+        // the next ticks, and the next watcher where this one ended before its first heartbeat
+        watcher.tick();
+        Watcher::new(&home, &store, false).tick();
+        assert_eq!(told(&home), expected, "{case} again");
+    }
+}
+
+/// Nothing is told while recovery is paused, of a watcher that went with Windows, or of the one that asks itself.
+#[test]
+fn an_end_that_is_no_news_is_not_told() {
+    use car_adv::vocabulary::CourierEvent::{Restarted, StoppedUnexpectedly};
+    let (home, store) = pushed("no-news", &[StoppedUnexpectedly, Restarted]);
+    Watcher::new(&home, &store, false).tick();
+    beat(&store, 600, NOW as f64 - 30.0);
+    Watcher::new(&home, &store, true).tick();
+    let status = store.lock().unwrap().watcher_status().unwrap().unwrap();
+    let ended = car_adv::engine::push::ended;
+    let boot = NOW as f64 - 5000.0;
+    assert_eq!(
+        ended(&status, OWN, Some(SIGN_IN), Some(NOW as f64 - 10.0)),
+        None
+    );
+    assert_eq!(
+        ended(&status, OWN, Some("00000000000abcdf"), Some(boot)),
+        None
+    );
+    assert!(ended(&status, OWN, Some(SIGN_IN), Some(boot)).is_some());
+    beat(&store, OWN, NOW as f64 - 5.0);
+    Watcher::new(&home, &store, false).tick();
+    assert_eq!(told(&home), [""; 0]);
+}
+
+/// The memory guard's stop is told by the watcher after it, not by the one that is about to end.
+#[test]
+fn the_memory_guards_stop_waits_for_the_next_start() {
+    use car_adv::capabilities::{Code, Said};
+    use car_adv::vocabulary::CourierEvent::{Restarted, StoppedUnexpectedly};
+    let (home, store) = pushed("guard-notice", &[StoppedUnexpectedly, Restarted]);
+    let mut watcher = Watcher::new(&home, &store, false);
+    let facts = object([
+        ("kind", "memory_stopped".into()),
+        ("at", Value::Float(NOW as f64)),
+    ]);
+    assert!(matches!(watcher.code.notice(&facts), Ok(Said::Defer)));
+    assert_eq!(told(&home), [""; 0]);
+}
