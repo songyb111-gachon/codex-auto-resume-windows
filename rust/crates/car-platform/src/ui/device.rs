@@ -8,7 +8,8 @@
 //! hold, and the canvas draws with WARP, Windows' software device, for the rest of its life ([`LossRule`]).
 //!
 //! The swap chain keeps two buffers and turns them over, so the one drawn on holds the frame before last: what changed
-//! in the last frame is drawn again with what changes in this one.
+//! in the last frame is drawn again with what changes in this one. (Windows was seen to carry the rest over by itself,
+//! with WARP on Windows 11; no card's driver is taken at that word.)
 //!
 //! The host process of the notification area makes no [`Canvas`]: it draws on [`super::painter::Bitmap`].
 

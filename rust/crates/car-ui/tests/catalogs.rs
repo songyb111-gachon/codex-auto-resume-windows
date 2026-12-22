@@ -3,7 +3,7 @@
 mod common;
 
 use car_platform::ui::Drawing;
-use car_platform::ui::text::Setting;
+use car_platform::ui::text::{Paragraph, Setting};
 use car_ui::layout::{Flow, Measuring};
 use car_ui::theme::{Role, TextSize};
 use car_ui::tree::{Label, Room};
@@ -11,6 +11,24 @@ use car_words::l10n::{LOCALES, catalog};
 
 /// The narrowest a card's inside gets in the smallest window, and a wide one.
 const ROOMS: [f32; 2] = [232.0, 560.0];
+
+/// No line of a Korean sentence ends inside a word: beside a Korean letter it ends at a space or not at all. (Between two
+/// placeholders, `{status}{category}`, there is no word yet.)
+fn whole_words(made: &Paragraph) {
+    let korean = |c: char| ('\u{AC00}'..='\u{D7A3}').contains(&c);
+    for line in made.lines().iter().filter(|line| line.wrapped) {
+        let (above, below) = (
+            made.slice(line.range.clone()),
+            made.slice(line.range.end..usize::MAX),
+        );
+        let (last, next) = (above.chars().next_back(), below.chars().next());
+        let (last, next) = (last.unwrap(), next.unwrap());
+        assert!(
+            last.is_whitespace() || next.is_whitespace() || !(korean(last) || korean(next)),
+            "{above:?} | {below:?}"
+        );
+    }
+}
 
 #[test]
 fn no_text_of_any_catalog_is_wider_than_its_room() {
@@ -27,6 +45,11 @@ fn no_text_of_any_catalog_is_wider_than_its_room() {
                         .paragraph(text, &Setting::words(style, room * size))
                         .unwrap();
                     measured += 1;
+                    assert_eq!(made.text(), text);
+                    assert_eq!(made.slice(0..usize::MAX), text);
+                    if *language == "ko" {
+                        whole_words(&made);
+                    }
                     if made.is_cut() || made.narrowest().unwrap() > room * size {
                         found.push(format!("{language} at {size} in {room}: {text}"));
                     }

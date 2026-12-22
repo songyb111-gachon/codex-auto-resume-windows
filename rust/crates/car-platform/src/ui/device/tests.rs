@@ -108,6 +108,33 @@ fn a_frame_of_parts_is_the_frame_drawn_whole() {
 }
 
 #[test]
+fn what_changed_in_the_last_frame_is_drawn_again() {
+    let stamp = stamp();
+    let mut canvas = canvas(Driver::Warp, Host::Composition);
+    let whole = Rect::new(0.0, 0.0, 80.0, 80.0 / 1.5);
+    let at = |x| Rect::new(x, 40.0, 8.0, 8.0);
+    let mut asked = |changed: &[Rect]| {
+        let mut areas = Vec::new();
+        let shown = canvas.draw(AT, changed, &mut |painter, area| {
+            areas.push(area);
+            scene(&stamp, 4.0)(painter, area);
+        });
+        shown.unwrap();
+        areas
+    };
+    assert_eq!(asked(&[]), [whole], "the first");
+    assert_eq!(
+        asked(&[at(0.0)]),
+        [whole],
+        "the other buffer has nothing yet"
+    );
+    assert_eq!(asked(&[at(20.0)]), [at(0.0), at(20.0)]);
+    assert_eq!(asked(&[at(40.0)]), [at(20.0), at(40.0)]);
+    assert_eq!(asked(&[]), [at(40.0)]);
+    assert_eq!(asked(&[]), [], "nothing is left to draw");
+}
+
+#[test]
 fn a_new_size_and_a_new_scale_are_drawn_whole() {
     let stamp = stamp();
     let mut canvas = canvas(Driver::Warp, Host::Composition);

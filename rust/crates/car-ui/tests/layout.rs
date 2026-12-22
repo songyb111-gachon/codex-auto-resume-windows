@@ -73,6 +73,21 @@ fn nothing() -> Recorded {
     Recorded::read("").unwrap()
 }
 
+#[test]
+fn a_thing_is_no_wider_than_it_may_be_unless_its_word_is() {
+    for place in [Place::Fill, Place::Start] {
+        let mut tree = Tree::new(Style::of(Kind::Column { gap: 0.0, place }), None);
+        let root = tree.root();
+        let narrow = Style::default().widest(80.0);
+        let word = tree.add(root, narrow, block(120.0, 10.0)).unwrap();
+        let short = tree.add(root, narrow, block(30.0, 10.0)).unwrap();
+        arrange(&mut tree, &nothing(), room(300, 100));
+        assert_eq!(tree.pixels(word).w, 120, "{place:?}");
+        let filled = if place == Place::Fill { 80 } else { 30 };
+        assert_eq!(tree.pixels(short).w, filled, "{place:?}");
+    }
+}
+
 /// A page with Korean and English labels in a row, a column and a wrap.
 fn worded() -> Tree {
     let mut tree = Tree::new(

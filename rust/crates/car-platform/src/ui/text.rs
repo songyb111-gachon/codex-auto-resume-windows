@@ -35,6 +35,8 @@ use crate::typeface::{SCRIPT_FACES, SEGOE};
 const UNBOUNDED: f32 = 1_000_000.0;
 /// How many laid-out paragraphs are kept; past it the half that was not asked for the longest goes.
 pub const KEPT: usize = 1024;
+/// How many ways of setting a line are kept; past it they are made again.
+const FORMATS: usize = 64;
 
 /// How heavy a role is drawn. CSS's 400 and 500 are both `Regular`, as in the C# window (`Soft.Weighted`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -588,7 +590,10 @@ impl Typesetter {
             }
             format
         };
-        // A handful of roles, each in two or three ways; a text size that changes starts them again (`forget`).
+        // A handful of roles, each in two or three ways; those of a text size that is no more go with the rest.
+        if formats.len() >= FORMATS {
+            formats.clear();
+        }
         formats.push(Format {
             style,
             fit,
