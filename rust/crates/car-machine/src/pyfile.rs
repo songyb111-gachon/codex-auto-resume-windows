@@ -72,6 +72,25 @@ pub fn open(path: impl AsRef<Path>) -> std::io::Result<File> {
     options().read(true).open(path)
 }
 
+/// ERROR_SHARING_VIOLATION: another handle holds the file. ERROR_ACCESS_DENIED: it may not be opened, or is being deleted.
+pub const IN_USE: i32 = 32;
+pub const DENIED: i32 = 5;
+
+/// `path` made and opened so that nobody else can open it, and deleted by Windows as it is closed, whoever closes it.
+pub fn sole(path: &Path) -> std::io::Result<File> {
+    let mut options = OpenOptions::new();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // GENERIC_WRITE | DELETE, shared with no one, FILE_FLAG_DELETE_ON_CLOSE.
+        options
+            .access_mode(0x4000_0000 | 0x0001_0000)
+            .share_mode(0)
+            .custom_flags(0x0400_0000);
+    }
+    options.write(true).create(true).truncate(false).open(path)
+}
+
 /// The Python class of an OSError raised for `error` (winerror -> errno -> class, as CPython maps them).
 pub fn os_error_class(error: &std::io::Error) -> &'static str {
     if let Some(code) = error.raw_os_error() {

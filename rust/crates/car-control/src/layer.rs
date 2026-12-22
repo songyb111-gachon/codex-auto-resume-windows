@@ -124,6 +124,12 @@ impl Control {
         }
     }
 
+    /// The settings held for an edit made from what is stored: a list or a table with one entry changed (PLAT-5).
+    pub(crate) fn hold_settings(&self) -> Res<settings::Held> {
+        settings::hold(&self.settings_path())
+            .map_err(|error| Failure::Control(ControlError::new(error.message(), "request_failed")))
+    }
+
     /// `update_settings(changes)`.
     pub fn update_settings(&self, changes: &Value) -> Res<Map> {
         let held = self.managed();
@@ -137,6 +143,8 @@ impl Control {
                 other(error)
             }
         };
+        // What is refused or merged below follows from the file as it is, up to the save (PLAT-5).
+        let whole = settings::hold(&path).map_err(refused)?;
         if held.active() {
             // Checked as ever first, so a wrong value is refused in the validator's own words; then a setting a
             // key decides keeps what the key says (managed.admit).
@@ -158,6 +166,7 @@ impl Control {
         self.strict_homes(&changes).map_err(refused)?;
         let changes = self.keep_unlisted_kinds(changes).map_err(refused)?;
         let saved = settings::update(&*os, &path, &changes).map_err(refused)?;
+        drop(whole);
         let saved = managed::clamp(&saved, &held);
         let named = matches!(&changes, Value::Object(map) if map.contains_key("observe_only"));
         if named || held.force_observe_only {
@@ -317,6 +326,7 @@ impl Control {
                 other(error)
             }
         };
+        let whole = settings::hold(&path).map_err(refused)?;
         // The Codex homes are where to watch, not a preference: Restore defaults keeps them.
         let kept = match settings::kept(&*os, &path) {
             Ok(found) => {
@@ -349,6 +359,7 @@ impl Control {
             values.insert(name, value);
         }
         let saved = settings::save(&*os, &path, &Value::Object(values)).map_err(refused)?;
+        drop(whole);
         let saved = managed::clamp(&saved, &self.managed());
         self.observe_only(&saved)?;
         Ok(saved)
@@ -415,6 +426,7 @@ impl Control {
     /// for it, or None - or text of nothing but spaces - to take it away.
     pub fn set_conversation_message(&self, thread: &Value, text: &Value) -> Res<Value> {
         let thread = crate::error::thread_id(thread)?;
+        let _whole = self.hold_settings()?;
         let mut held: Map = match self.stored_settings()?.get(CONVERSATION_MESSAGES) {
             Some(Value::Object(map)) => map.clone(),
             _ => Map::new(),

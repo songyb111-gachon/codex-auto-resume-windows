@@ -274,6 +274,7 @@ impl Control {
         let Some(named) = named else {
             return refuse("name the folder to set aside", "request_failed");
         };
+        let _whole = self.hold_settings()?;
         let stored = self
             .stored_settings()?
             .get(DISMISSED)

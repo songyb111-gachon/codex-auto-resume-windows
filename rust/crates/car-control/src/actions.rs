@@ -753,6 +753,7 @@ impl Control {
                 "project_unreadable",
             );
         }
+        let whole = self.hold_settings()?;
         let stored = Value::Object(self.stored_settings()?);
         let changes = match projects::rule(&stored, &project, always) {
             Ok(changes) => changes,
@@ -765,6 +766,7 @@ impl Control {
             Err(class) => return Err(Failure::Other(class.to_owned())),
         };
         let saved = Value::Object(self.update_settings(&changes)?);
+        drop(whole);
         let allowed = projects::allows(&saved, &project);
         let mut held = Value::from(0);
         if !allowed {
