@@ -34,7 +34,7 @@ safer choice.
   else held the recovery; they now check that home. A *Retry now* pressed while the watcher's own file was busy is no longer lost
   without a word, and after a launch that did not start, Pending no longer says that a continuation went.
 - **Setup, an update or a removal that was cut off can be run again.** A first installation finishes as one, an update starts the
-  watcher it had stopped, and a switch to the advanced edition ends with every advanced feature off. Where a file in use stops a
+  watcher it had stopped, and running a switch to the advanced edition again turns every advanced feature off. Where a file in use stops a
   removal, close it and remove again from Windows' *Settings > Apps*. Choosing to delete your settings and history now also deletes
   the copies of that history the app had made, and a folder with square brackets in its name can be installed into.
 - **The diagnostics file holds fewer names, paths and addresses.** Part of a path with spaces, a Windows user name in other capitals or an
