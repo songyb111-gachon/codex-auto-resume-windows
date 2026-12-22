@@ -14,7 +14,7 @@
 //
 // The card's own pieces stand here too, so AdvancedAccounts.cs keeps to the page's: the heading with Read usage at its
 // right (AccountsHeading), a saved account's row with "in use" beside it in the accent (AccountsRow), under it the two
-// meters - "5-hour" and "Weekly" - each with its words after it (AccountsMeters), and under them, on the rows that offer
+// meters - "5-hour" and "7-day" - each with its words after it (AccountsMeters), and under them, on the rows that offer
 // it, Switch to this account (AccountsSwitchLine, v0.6.22 final). Every colour is the theme's; nothing is
 // drawn the page does not draw already but the groove's bar.
 //
@@ -231,7 +231,7 @@ namespace CodexAutoResume
             string id = Str(row, "id");
             AccountsMeterLine(meters, 0, Word("page.accounts.five_hour", "5-hour"), Get(row, "five_hour") as Dictionary<string, object>,
                               id == null ? null : id + "/five_hour");
-            AccountsMeterLine(meters, 1, Word("page.accounts.weekly", "Weekly"), Get(row, "weekly") as Dictionary<string, object>,
+            AccountsMeterLine(meters, 1, Word("page.accounts.weekly", "7-day"), Get(row, "weekly") as Dictionary<string, object>,
                               id == null ? null : id + "/weekly");
             return meters;
         }
