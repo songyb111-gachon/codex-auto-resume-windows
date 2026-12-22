@@ -399,6 +399,18 @@ pub fn drain(
     seams: &Seams<'_>,
     now: Option<f64>,
 ) -> Result<i64, Raised> {
+    drain_while(runtime, secrets, seams, now, &|| true)
+}
+
+/// [`drain`], `go_on` asked before each send as push_notices' own state is: a pass over a full outbox lasts minutes, and
+/// what is turned off or paused during it sends nothing more. What waits then waits on.
+pub fn drain_while(
+    runtime: &dyn Runtime,
+    secrets: &Secrets<'_>,
+    seams: &Seams<'_>,
+    now: Option<f64>,
+    go_on: &dyn Fn() -> bool,
+) -> Result<i64, Raised> {
     let state = runtime.state();
     let now = now.unwrap_or_else(|| runtime.clock());
     for channel in outbox::expire(state, now)? {
@@ -423,19 +435,42 @@ pub fn drain(
             &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
         )?;
     }
+    for channel in outbox::spent(state, now)? {
+        counted(
+            runtime,
+            CAPABILITY,
+            &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
+        )?;
+    }
+    // the pass's own time goes on as the state's clock does: each send is dated when it went, not when the pass began
+    let began = state.clock_now();
+    let moment = || now + (state.clock_now() - began).max(0.0);
+    let on = || {
+        let states = runtime.states();
+        states.is_ok_and(|states| states.state_of(CAPABILITY) == ArmingState::Armed)
+    };
     let mut sent = 0;
     for row in outbox::due(state, now)? {
+        if !on() || !go_on() || outbox::sent_lately(state, moment())? >= outbox::HOURLY {
+            break;
+        }
         let channel = car_machine::pytext::py_str(sql::get(&row, "channel"));
         let item = sql::get(&row, "item_id").clone();
         let options = state.options(&string(CAPABILITY))?;
         if !sql::py_eq(sql::get(&options, &channel), &int(ON)) {
-            drop_row(runtime, &item, &channel, now)?;
+            drop_row(runtime, &row, &channel, now)?;
             continue;
         }
-        match send(&channel, &row, secrets, seams) {
+        let Some(tries) = outbox::try_now(state, &item)? else {
+            continue;
+        };
+        let answer = send(&channel, &row, secrets, seams);
+        // one reading of the clock: the day a refusal is counted in is the day it is looked up in
+        let at = moment();
+        match answer {
             Ok(_) => {}
             Err(failure) if failure == Failure::NotSaved || failure.is_value_error() => {
-                drop_row(runtime, &item, &channel, now)?;
+                drop_row(runtime, &row, &channel, at)?;
                 continue;
             }
             Err(Failure::Failed { word, .. }) => {
@@ -444,12 +479,16 @@ pub fn drain(
                 } else {
                     "timeout"
                 };
-                counted(runtime, CAPABILITY, &format!("refused_{channel}_{word}"))?;
-                if outbox::settle(state, &item, false, now)? == "dropped" {
+                state.counted(
+                    &string(CAPABILITY),
+                    &string(&format!("refused_{channel}_{word}")),
+                    &Value::Float(at),
+                )?;
+                if outbox::tried(state, &item, tries, false, at)? == "dropped" {
                     counted(runtime, CAPABILITY, &format!("dropped_{channel}"))?;
                 }
                 if outbox::REFUSING.contains(&word)
-                    && outbox::refusals_today(state, &Value::from(channel.as_str()), now)?
+                    && outbox::refusals_today(state, &Value::from(channel.as_str()), at)?
                         >= outbox::TRIPWIRE
                 {
                     let tripped = (|| -> Result<(), crate::state::Error> {
@@ -471,24 +510,29 @@ pub fn drain(
             }
             Err(other) => return Err(Raised::Send(other)),
         }
-        outbox::settle(state, &item, true, now)?;
+        outbox::tried(state, &item, tries, true, at)?;
         counted(runtime, CAPABILITY, &format!("sent_{channel}"))?;
         sent += 1;
     }
     Ok(sent)
 }
 
+/// A row dropped for what it needed and did not have; its tries stay the ones it had before this pass.
 fn drop_row(
     runtime: &dyn Runtime,
-    item: &Value,
+    row: &Row,
     channel: &str,
     now: f64,
 ) -> Result<(), crate::state::Error> {
     runtime.state().writing(|connection| {
         sql::exec(
             connection,
-            "UPDATE outbox SET state = 'dropped', finished_at = ? WHERE item_id = ? AND state = 'waiting'",
-            &[float(now), item.clone()],
+            "UPDATE outbox SET state = 'dropped', tries = ?, finished_at = ? WHERE item_id = ? AND state = 'waiting'",
+            &[
+                sql::get(row, "tries").clone(),
+                float(now),
+                sql::get(row, "item_id").clone(),
+            ],
         )?;
         Ok(())
     })?;

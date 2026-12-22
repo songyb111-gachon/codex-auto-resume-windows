@@ -407,7 +407,6 @@ fn failed_replacement_never_sends_old_token_to_new_url() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-3"]
 fn delayed_drain_observes_the_hourly_send_limit() {
     let home = Home::new("hour");
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
@@ -636,7 +635,6 @@ fn a_different_paired_chat_needs_its_own_list_before_cancel() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-14"]
 fn a_success_status_followed_by_a_cut_body_does_not_duplicate_a_post() {
     let home = Home::new("cut");
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
@@ -667,7 +665,6 @@ fn a_success_status_followed_by_a_cut_body_does_not_duplicate_a_post() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-15"]
 fn failed_outbox_writes_cannot_send_a_fourth_copy() {
     let home = Home::new("unwritten");
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
@@ -746,7 +743,6 @@ fn refused_list_does_not_authorize_a_cancel() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-18"]
 fn refusals_crossing_midnight_trip_the_channel_on_the_twentieth() {
     let mut home = Home::new("midnight");
     let midnight = NOW - NOW % 86400 + 86400;
@@ -789,7 +785,6 @@ fn refusals_crossing_midnight_trip_the_channel_on_the_twentieth() {
 }
 
 #[test]
-#[ignore = "bug hunt: ADVS-19"]
 fn turning_push_off_stops_subsequent_posts_in_the_same_pass() {
     use car_adv::state::arming::Move;
     let home = Home::new("off");
@@ -1181,4 +1176,170 @@ fn a_launch_that_fails_leaves_the_code_given_before() {
         0
     );
     assert_eq!(chat(&secrets).as_deref(), Some("42"));
+}
+
+fn rows(home: &Home) -> Vec<(String, i64)> {
+    let connection = rusqlite::Connection::open(&home.0.path).unwrap();
+    let mut asked = connection
+        .prepare("SELECT state, tries FROM outbox ORDER BY item_id")
+        .unwrap();
+    let found = asked.query_map([], |row| Ok((row.get(0)?, row.get(1)?)));
+    found.unwrap().map(Result::unwrap).collect()
+}
+/// One pass at `now`, the state's own clock on `clock`.
+fn pass_at(home: &Home, secrets: &Secrets<'_>, service: &dyn http::Opener, now: f64) -> i64 {
+    let catalogs = Catalogs::new(&home.1, Box::new(|| "en".into()));
+    let seams = channels::Seams {
+        opener: service,
+        smtp: &|| unreachable!(),
+        words: channels::Words {
+            catalogs: &catalogs,
+            locale: Some("en"),
+            local: &Crt,
+        },
+    };
+    channels::drain(home, secrets, &seams, Some(now)).unwrap()
+}
+fn hooked(home: &Home, secrets: &Secrets<'_>) {
+    enable_webhook(home);
+    assert!(save(
+        home,
+        secrets,
+        webhook("https://first.example/a", "first")
+    ));
+}
+
+/// ADVS-3: what the hour has no room for waits, asks for no courier until there is room, and goes then; and the hour is
+/// counted from when each went, not from when its pass began.
+#[test]
+fn what_the_hour_has_no_room_for_goes_in_the_next() {
+    let mut home = Home::new("next-hour");
+    let clock = Arc::new(AtomicU64::new(NOW));
+    let read = clock.clone();
+    home.0.clock = Box::new(move || read.load(Ordering::Relaxed) as f64);
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    let now = NOW as f64;
+    for _ in 0..30 {
+        assert_eq!(enqueue(&home, now - 3601.0), 1);
+    }
+    for _ in 0..5 {
+        assert_eq!(enqueue(&home, now), 1);
+    }
+    // each send takes ten seconds: the last of the thirty goes 290 s after the pass began
+    let service = Service(|_: &http::Request| {
+        clock.fetch_add(10, Ordering::Relaxed);
+        accepted("")
+    });
+    assert_eq!(pass_at(&home, &secrets, &service, now), 30);
+    assert_eq!(rows(&home)[30..], vec![("waiting".to_owned(), 0); 5]);
+    assert!(!outbox::waiting(&home.0, now + 301.0).unwrap());
+    assert_eq!(pass_at(&home, &secrets, &service, now + 301.0), 0);
+    let service = Service(|_: &http::Request| accepted(""));
+    // an hour after the pass began only those that went at its start are an hour old
+    assert_eq!(pass_at(&home, &secrets, &service, now + 3625.0), 2);
+    assert!(outbox::waiting(&home.0, now + 3900.0).unwrap());
+    assert_eq!(pass_at(&home, &secrets, &service, now + 3900.0), 3);
+    assert_eq!(rows(&home), vec![("sent".to_owned(), 1); 35]);
+    // and one that is never sent is dropped at seven days, room or none
+    assert_eq!(enqueue(&home, now + 3900.0), 1);
+    assert!(outbox::waiting(&home.0, now + 3900.0 + outbox::MAX_AGE).unwrap());
+}
+
+/// ADVS-14 for the other answers: a body cut, or a time that ran out, after a success is a success; after anything else
+/// it is not, and an answer with no status is none.
+#[test]
+fn only_the_status_says_whether_a_post_was_taken() {
+    let answers = [
+        (Some(204), Err(http::Fault::Timeout), false, true),
+        (Some(200), Ok(vec![b'x']), true, true),
+        (
+            Some(200),
+            Err(http::Fault::Raised("Odd".into())),
+            false,
+            true,
+        ),
+        (Some(302), Ok(vec![]), false, false),
+        (Some(500), Err(http::Fault::Timeout), false, false),
+        (None, Ok(vec![]), false, false),
+    ];
+    for (status, body, expired, taken) in answers {
+        let said = format!("{status:?} {body:?} {expired}");
+        let service = Service(|_: &http::Request| http::Answer {
+            status,
+            body: body.clone(),
+            expired,
+        });
+        let posted = http::post("https://first.example/a", b"x", &[], 1.0, &service);
+        assert_eq!(posted.is_ok(), taken, "{said}");
+    }
+    // what is asked for its body still needs it whole
+    let service = Service(|_: &http::Request| http::Answer {
+        status: Some(200),
+        body: Err(http::Fault::Timeout),
+        expired: false,
+    });
+    assert!(http::get("https://first.example/a", 1.0, &service, 10).is_err());
+}
+
+/// ADVS-15 one step later: a courier that ended during the last try leaves no row that waits for a fourth, or for seven
+/// days; a try whose outcome alone cannot be written is still one of the three.
+#[test]
+fn a_try_is_counted_before_it_is_made() {
+    let home = Home::new("counted");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    assert_eq!(enqueue(&home, home.clock() - 300.0), 1);
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        posts.fetch_add(1, Ordering::Relaxed);
+        accepted("")
+    });
+    let sql = |text: &str| {
+        let connection = rusqlite::Connection::open(&home.0.path).unwrap();
+        connection.execute_batch(text).unwrap();
+    };
+    sql("CREATE TRIGGER no_outcome BEFORE UPDATE OF state ON outbox
+         BEGIN SELECT RAISE(ABORT, 'no outcome'); END;");
+    for _ in 0..5 {
+        let _ = pass(&home, &secrets, &service);
+        home.0.close();
+    }
+    assert_eq!(posts.load(Ordering::Relaxed), 3);
+    assert_eq!(rows(&home), [("waiting".to_owned(), 3)]);
+    sql("DROP TRIGGER no_outcome;");
+    assert_eq!(drain(&home, &secrets, &service), 0);
+    assert_eq!(posts.load(Ordering::Relaxed), 3);
+    assert_eq!(rows(&home), [("dropped".to_owned(), 3)]);
+}
+
+/// ADVS-19: a pause during the pass stops it too, and what it did not reach waits.
+#[test]
+fn a_pause_during_a_pass_leaves_the_rest_waiting() {
+    let home = Home::new("paused");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    for _ in 0..3 {
+        assert_eq!(enqueue(&home, home.clock()), 1);
+    }
+    let paused = AtomicBool::new(false);
+    let service = Service(|_: &http::Request| {
+        paused.store(true, Ordering::Relaxed);
+        accepted("")
+    });
+    let catalogs = Catalogs::new(&home.1, Box::new(|| "en".into()));
+    let seams = channels::Seams {
+        opener: &service,
+        smtp: &|| unreachable!(),
+        words: channels::Words {
+            catalogs: &catalogs,
+            locale: Some("en"),
+            local: &Crt,
+        },
+    };
+    let go_on = || !paused.load(Ordering::Relaxed);
+    let sent = channels::drain_while(&home, &secrets, &seams, Some(home.clock()), &go_on);
+    assert_eq!(sent.unwrap(), 1);
+    let waits = ("waiting".to_owned(), 0);
+    assert_eq!(rows(&home), [("sent".to_owned(), 1), waits.clone(), waits]);
 }

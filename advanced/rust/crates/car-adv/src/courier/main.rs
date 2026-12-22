@@ -323,7 +323,15 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
             .map_err(|_| ());
     }
     if push == ArmingState::Armed && paused == Some(false) {
-        channels::drain(runtime.as_ref(), &secrets, &seams, Some(world.clock())).map_err(|_| ())?;
+        let go_on = || world.paused(paths) == Some(false);
+        channels::drain_while(
+            runtime.as_ref(),
+            &secrets,
+            &seams,
+            Some(world.clock()),
+            &go_on,
+        )
+        .map_err(|_| ())?;
     } else if has_push && let Ok(dropped) = outbox::expire(runtime.state(), world.clock()) {
         for channel in dropped {
             let code = format!("dropped_{}", car_machine::pytext::py_str(&channel));
