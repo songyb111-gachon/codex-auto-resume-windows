@@ -15,9 +15,12 @@ options table isolate a missed handoff across watcher restarts. Turning
 the option off clears them. Without a readable version, use the off/on
 reset. No permission or Codex configuration is written.
 
-The background routes check the rollout originator and saved profile.
-The server checks again before sending a resume request, including model
-restoration. A VS Code-only profile can belong to a conversation started
+The background routes check the rollout's originator and the profile its
+last turn was saved with, read from the end of the file and kept while its
+size and time stand. The server session checks again before it sends a
+resume request, including model restoration. A file that cannot be read, a
+line too long to read (a picture) or a last line cut off keeps no
+conversation back: 36 of 104 conversation files of one PC hold such a line. A VS Code-only profile can belong to a conversation started
 elsewhere. For a new conversation, start in the extension or the Codex app.
 
 ## Live measurement still required

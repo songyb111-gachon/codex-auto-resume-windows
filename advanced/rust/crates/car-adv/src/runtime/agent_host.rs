@@ -1,4 +1,8 @@
 //! VS Code's Agent Host has its own Codex engine and its own permission profiles.
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::SystemTime;
+
 use car_codex::source::LocalSource;
 use car_machine::json::Value;
 use car_policy::plug::Alternative;
@@ -27,10 +31,33 @@ fn stamp(version: &str) -> i64 {
     (i64::from_le_bytes(bytes[..8].try_into().expect("eight bytes")) & (i64::MAX >> 1)) + 2
 }
 
+/// What each file said, kept while its size and time stay as they were: a waiting conversation is asked about at every
+/// look and at every refresh of the page, and one here is over a gigabyte.
+type Read = HashMap<String, (u64, SystemTime, Option<bool>)>;
+const READ_FILES: usize = 256;
+
 pub(crate) fn requires_vscode(home: &str, thread: &Value) -> Option<bool> {
+    static READ: OnceLock<Mutex<Read>> = OnceLock::new();
     let source = LocalSource::new(codex_os(), home, None).ok()?;
     let path = source.rollout_path(text(thread)?).ok()??;
-    car_codex::rollout::requires_vscode(&path)
+    let found = std::fs::metadata(&path).ok()?;
+    let (size, written) = (found.len(), found.modified().ok()?);
+    let read = READ.get_or_init(Mutex::default);
+    if let Some((held, at, said)) = read
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&path)
+        && (*held, *at) == (size, written)
+    {
+        return *said;
+    }
+    let said = car_codex::rollout::requires_vscode(&path);
+    let mut kept = read.lock().unwrap_or_else(PoisonError::into_inner);
+    if kept.len() >= READ_FILES {
+        kept.clear();
+    }
+    kept.insert(path, (size, written, said));
+    said
 }
 
 impl Runtime {

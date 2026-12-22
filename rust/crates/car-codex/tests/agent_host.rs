@@ -168,3 +168,66 @@ fn a_host_origin_or_a_saved_workspace_profile_requires_vscode() {
         assert_eq!(after, raw);
     }
 }
+
+/// Of 104 conversation files on one PC, 36 held a line over MAX_ITEM_BYTES - a picture - and one was over a gigabyte.
+/// None of that says anything of where a conversation can run, and none of it may keep an ordinary one back.
+#[test]
+fn a_picture_a_cut_line_or_a_long_conversation_keeps_nothing_back() {
+    let meta = |origin: &str| {
+        format!("{{\"type\":\"session_meta\",\"payload\":{{\"originator\":\"{origin}\"}}}}\n")
+    };
+    let context = |id: &str| {
+        format!(
+            "{{\"type\":\"turn_context\",\"payload\":{{\"active_permission_profile\":{{\"id\":\"{id}\"}}}}}}\n"
+        )
+    };
+    let app = meta("Codex Desktop");
+    let (plain, only) = (context(":workspace"), context("vscode-workspace"));
+    let picture = format!(
+        "{{\"type\":\"response_item\",\"payload\":{{\"image\":\"{}\"}}}}\n",
+        "A".repeat(car_codex::values::MAX_ITEM_BYTES + 200_000)
+    );
+    // More than the part of the file that is read first.
+    let long = format!(
+        "{{\"type\":\"event_msg\",\"pad\":\"{}\"}}\n",
+        "b".repeat(900_000)
+    )
+    .repeat(6);
+    let cut = "{\"type\":\"turn_context\",\"payl";
+    for (name, body, expected) in [
+        ("picture", format!("{app}{plain}{picture}"), Some(false)),
+        ("picture-only", format!("{app}{only}{picture}"), Some(true)),
+        ("cut", format!("{app}{plain}{cut}"), Some(false)),
+        ("cut-only", format!("{app}{only}{cut}"), Some(true)),
+        (
+            "damaged",
+            format!("{app}{plain}no \"turn_context\" here\n"),
+            Some(false),
+        ),
+        ("long", format!("{app}{plain}{long}"), Some(false)),
+        ("long-only", format!("{app}{only}{long}"), Some(true)),
+        (
+            "long-host",
+            format!("{}{long}", meta("vscode_agent_host")),
+            Some(true),
+        ),
+        ("left", format!("{app}{only}{plain}"), Some(false)),
+        ("entered", format!("{app}{plain}{only}"), Some(true)),
+        ("no-turn", app.clone(), Some(false)),
+        ("empty", String::new(), None),
+        ("no-first-line", format!("{plain}{only}"), Some(true)),
+    ] {
+        let path = std::env::temp_dir().join(format!(
+            "car-v0629-agentwin-{name}-{}.jsonl",
+            std::process::id()
+        ));
+        std::fs::write(&path, body).unwrap();
+        let verdict = car_codex::rollout::requires_vscode(path.to_str().unwrap());
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(verdict, expected, "{name}");
+    }
+    assert_eq!(
+        car_codex::rollout::requires_vscode(r"C:\no-such-folder\rollout.jsonl"),
+        None
+    );
+}

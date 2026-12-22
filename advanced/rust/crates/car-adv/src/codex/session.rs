@@ -264,8 +264,8 @@ impl Session {
         })
     }
 
-    /// Live recovery requires a readable conversation. The lower-level
-    /// protocol also serves probes that have no conversation database.
+    /// A session that recovers a conversation: it never resumes one that only VS Code can run (#83). The probes, which
+    /// make conversations of their own, do not ask.
     pub(crate) fn for_recovery(mut self) -> Self {
         self.recovery = true;
         self
@@ -489,7 +489,7 @@ impl Channel for Session {
             // a server of ours to interpret a VS Code-only saved profile.
             if self.recovery
                 && crate::runtime::agent_host::requires_vscode(&self.backend.codex_home, thread)
-                    != Some(false)
+                    == Some(true)
             {
                 return Err(SessionError::Refused);
             }
@@ -635,14 +635,18 @@ mod tests {
         let mut session = Session::new(backend, None, Some("headless_run"), Vec::new())
             .unwrap()
             .for_recovery();
+        // A picture's line, longer than any this product reads, keeps no conversation back.
+        let picture = "A".repeat(car_codex::values::MAX_ITEM_BYTES + 9);
         for (origin, profile, refused) in [
             ("vscode_agent_host", ":workspace", true),
             ("Codex Desktop", "vscode-workspace-network", true),
+            ("Codex Desktop", ":workspace", false),
             ("codex_vscode", ":workspace", false),
         ] {
             let raw = format!(
                 r#"{{"type":"session_meta","payload":{{"originator":"{origin}","id":"{id}"}}}}
 {{"type":"turn_context","payload":{{"active_permission_profile":{{"id":"{profile}"}}}}}}
+{{"type":"response_item","payload":{{"image":"{picture}"}}}}
 "#
             );
             std::fs::write(&path, raw).unwrap();
