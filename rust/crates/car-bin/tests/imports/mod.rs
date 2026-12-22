@@ -1,6 +1,5 @@
-//! What a built image imports, for the tests of both editions that hold the programs without a window to no drawing:
-//! car-bin's and car-adv-bin's `headless_imports.rs`, car-host's `abi_exports.rs` and car-adv-host's
-//! `headless_imports.rs`.
+//! What a built image imports, for the tests that hold a program or a core without a window to no drawing: this
+//! crate's `headless_imports.rs`, car-host's `abi_exports.rs`, and the other workspace's own two.
 
 #![allow(dead_code)] // each test file is a program of its own and uses its part of this
 
