@@ -22,7 +22,7 @@ use car_store::Store;
 use crate::afterwork::AfterWork;
 use crate::fail::{Failed, Res, guarded};
 use crate::health::Health;
-use crate::homes::Homes;
+use crate::homes::{EveryHome, Homes, HomesApp};
 use crate::waking::Waking;
 
 mod selfcheck;
@@ -740,28 +740,40 @@ fn tick_body(
     }
     let engine = engine.as_mut().expect("built above");
     // Before any gate runs: what fell due during a long sleep waits for a person first.
-    if let Some(waking) = waking {
-        let values = world.values();
-        let seen: &dyn World = world;
-        let log = |line: &str| seen.info(line);
-        let mut sleeper = crate::homes::EveryHome {
-            default: &mut **engine,
-            homes: &mut state.homes,
+    let mut waking = waking;
+    let mut slept_first = |world: &dyn HomesApp, engine: &mut dyn TickEngine, homes: &mut Homes| {
+        let Some(waking) = waking.as_deref_mut() else {
+            return Ok(());
         };
-        waking.before(Some(&mut sleeper), &values, &log)?;
-    }
+        let mut every = EveryHome {
+            default: engine,
+            homes,
+        };
+        let log = |line: &str| world.info(line);
+        waking
+            .before(Some(&mut every), &world.values(), &log)
+            .map(|_| ())
+    };
+    slept_first(world, &mut **engine, &mut state.homes)?;
     engine.tick()?;
     #[cfg(feature = "soak-probe")]
     crate::probe::after_tick(&engine.probe_sizes(), store);
     // ok = True is the caller's, once this returns.
-    other_homes(world, state, store)
+    other_homes(world, state, store, &mut |world, homes| {
+        slept_first(world, &mut **engine, homes)
+    })
 }
 
-/// `_other_homes(store)`: the other Codex homes' tick, after the default home's.
-fn other_homes(world: &mut dyn World, state: &mut Loop, store: &Rc<Store>) -> Res<()> {
+/// `_other_homes(store)`: the other Codex homes' tick, after the default home's, `first` before each.
+fn other_homes(
+    world: &mut dyn World,
+    state: &mut Loop,
+    store: &Rc<Store>,
+    first: &mut dyn FnMut(&dyn HomesApp, &mut Homes) -> Res<()>,
+) -> Res<()> {
     let result = guarded(|| {
         state.homes.sync(world, store)?;
-        state.homes.tick(world);
+        state.homes.tick(world, first)?;
         state.homes.requests_left(store, world.now())
     });
     match result {

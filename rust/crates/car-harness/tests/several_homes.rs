@@ -16,10 +16,11 @@ use std::sync::atomic::Ordering;
 use car_machine::json::Value;
 use car_policy::plug::Guarded;
 use car_store::Store;
-use car_watcher::fail::Res;
-use car_watcher::homes::{EveryHome, HeldLock, HomeBackend, HomeRun, Homes};
+use car_watcher::fail::{Failed, Res};
+use car_watcher::homes::{EveryHome, HeldLock, HomeBackend, HomeRun, Homes, HomesApp};
 use car_watcher::join::engine::Driven;
 use car_watcher::waking::Sleeper;
+use car_watcher::watchloop::{Adapter, TickEngine};
 use world::{BASE, Side, World};
 
 struct Held;
@@ -211,4 +212,100 @@ impl Sleeper for Told<'_> {
         self.0.after_sleep(since, slept, woke).unwrap();
         Ok(())
     }
+}
+
+/// The watcher as `Homes::tick` asks it: nothing but a failure, and there is none.
+struct App;
+impl HomesApp for App {
+    fn values(&self) -> Value {
+        Value::Null
+    }
+    fn info(&self, _: &str) {}
+    fn record_failure(&self, label: &str, failed: &Failed) {
+        panic!("{label}: {}", failed.class);
+    }
+    fn now(&mut self) -> f64 {
+        unreachable!()
+    }
+    fn monotonic(&mut self) -> f64 {
+        unreachable!()
+    }
+    fn path_os(&self) -> Arc<dyn car_policy::settings::os::Os + Send + Sync> {
+        unreachable!()
+    }
+    fn default_codex_exe(&mut self) -> Option<String> {
+        unreachable!()
+    }
+    fn default_app_identity(&mut self) -> Res<Value> {
+        unreachable!()
+    }
+    fn default_lock_identity(&self) -> Option<String> {
+        unreachable!()
+    }
+    fn codex_home(&self) -> String {
+        unreachable!()
+    }
+    fn extra_home_lock(&mut self, _: &str) -> Result<Box<dyn HeldLock>, Adapter> {
+        unreachable!()
+    }
+    fn home_backend(&mut self, _: &str, _: &str) -> Res<Box<dyn HomeBackend>> {
+        unreachable!()
+    }
+    fn home_engine(
+        &mut self,
+        _: &Rc<Store>,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: Rc<RefCell<Box<dyn HeldLock>>>,
+    ) -> Res<Box<dyn TickEngine>> {
+        unreachable!()
+    }
+}
+
+/// The PC sleeps while one home is looked at: the home after it holds what fell due then, before it can send it.
+#[test]
+fn a_sleep_between_two_homes_is_told_before_the_second_looks() {
+    let mut w = World::new("several-between", &|_, _, _| Arc::new(Guarded::null()));
+    let store = w.store.clone();
+    let mut settings = car_policy::settings::defaults();
+    settings.insert("ask_after_sleep_minutes".into(), Value::from("m30"));
+    w.engine.policy_values = settings;
+    let sides = ["one", "two"].map(|name| Side::at(&store.state_dir.join(name), BASE));
+    let mut homes = Homes::new();
+    for (side, key) in sides.iter().zip(["a", "b"]) {
+        homes.runs.push(run(side, &store, &key.repeat(64)));
+    }
+    let due = limit(&sides[1], 1, BASE + 600.0);
+    for run in &mut homes.runs {
+        run.engine.tick().unwrap();
+    }
+    let since = sides[1].clock.now();
+    let mut looks = 0;
+    homes
+        .tick(&mut App, &mut |_, homes| {
+            looks += 1;
+            if looks == 1 {
+                return Ok(()); // awake until here: the first home's look is the one the PC sleeps in
+            }
+            w.clock.turn(3600.0);
+            sides[1].clock.turn(3600.0);
+            let mut default = Told(&mut w.engine);
+            EveryHome {
+                default: &mut default,
+                homes,
+            }
+            .after_sleep(since, 3600.0, since + 3600.0)
+        })
+        .unwrap();
+    assert_eq!(looks, 2);
+    assert_eq!(field(&store, &due, "hold"), "after_sleep");
+    assert_eq!(sides[1].sim.sends.load(Ordering::SeqCst), 0);
+    // Without the look between them it would have been sent: let go, it is.
+    let key = field(&store, &due, "interruption_id");
+    let now = sides[1].clock.now();
+    assert!(store.release_hold(&key, &due, now, "gui").unwrap().0);
+    sides[1].clock.turn(61.0);
+    homes.tick(&mut App, &mut |_, _| Ok(())).unwrap();
+    assert_eq!(sides[1].sim.sends.load(Ordering::SeqCst), 1);
 }

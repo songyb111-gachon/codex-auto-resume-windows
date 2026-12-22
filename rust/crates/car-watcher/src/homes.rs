@@ -364,13 +364,20 @@ impl Homes {
         Ok("watched")
     }
 
-    /// `tick()`: each home's engine; what fails costs that home alone.
-    pub fn tick(&mut self, app: &mut dyn HomesApp) {
-        for run in &mut self.runs {
-            if let Err(failed) = guarded(|| run.engine.tick()) {
+    /// `tick()`: each home's engine; what fails costs that home alone. `first` is done before each: a look may take as
+    /// long as a send does, and this PC may have slept since the one before.
+    pub fn tick(
+        &mut self,
+        app: &mut dyn HomesApp,
+        first: &mut dyn FnMut(&dyn HomesApp, &mut Homes) -> Res<()>,
+    ) -> Res<()> {
+        for index in 0..self.runs.len() {
+            first(&*app, self)?;
+            if let Err(failed) = guarded(|| self.runs[index].engine.tick()) {
                 app.record_failure("tick of another Codex home", &failed);
             }
         }
+        Ok(())
     }
 
     /// A person's request to read usage for a recovery of a home no engine of this watcher looks at (its lock is another
