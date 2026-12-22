@@ -66,7 +66,9 @@ NO_WINDOW = 0x08000000
 WAIT_OBJECT_0, WAIT_ABANDONED, WAIT_TIMEOUT = 0, 0x80, 0x102
 SYNCHRONIZE, EVENT_MODIFY_STATE = 0x00100000, 0x0002
 OWNER_TEXT = "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\n"
-OCCUPIED_NAMES = ("app", "runtime", "config", "logs")
+# car-bin setup/claim.rs: compared as Windows compares names.
+OCCUPIED_NAMES = ("app", "runtime", "config", "logs", "runtimes", "uninstall", "accounts", "codexautoresumesettings.exe",
+                  "codex-auto-resume.ico", "watcher-launcher.py", "runtime.json")
 ENTRY_NAMES = {"standard": "CodexAutoResume", "advanced": "CodexAutoResumeAdvanced"}
 
 _kernel = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -443,7 +445,7 @@ def command(role: str, words: list) -> int:
             return 0
         try:
             occupied = sorted(entry.name for entry in home.iterdir()
-                              if entry.name in OCCUPIED_NAMES or ".old-" in entry.name)
+                              if entry.name.lower() in OCCUPIED_NAMES or ".old-" in entry.name.lower())
         except OSError:
             occupied = []
         if occupied or not paths.claim_home():

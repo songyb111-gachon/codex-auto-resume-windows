@@ -17,6 +17,9 @@ use car_machine::pyval;
 use crate::argparse::Namespace;
 use crate::cli::{self, App, CliError, Io, Machine, progress};
 
+mod claim;
+pub use claim::OCCUPIED_NAMES;
+
 pub const PLUGIN_NAME: &str = "codex-auto-resume";
 pub const LAUNCHER_NAME: &str = "watcher-launcher.py";
 pub const RUNTIME_CONFIG: &str = "runtime.json";
@@ -27,7 +30,6 @@ pub const ENV_SAYS_LEFT_STOPPED: &str = "CODEX_AUTO_RESUME_SETUP_SAYS_LEFT_STOPP
 pub const ENV_SAYS_STARTED_AGAIN: &str = "CODEX_AUTO_RESUME_SETUP_SAYS_STARTED_AGAIN";
 pub const ENV_ENGLISH: &str = "CODEX_AUTO_RESUME_SETUP_ENGLISH";
 pub const RUNTIME_DIR_NAME: &str = ".codex-auto-resume";
-pub const OCCUPIED_NAMES: &[&str] = &["app", "runtime", "config", "logs"];
 pub const CHECK: &str = "\u{2713}";
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_ERROR: i32 = 1;
@@ -518,36 +520,6 @@ fn cmd_verify_home(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
     Ok(EXIT_OK)
 }
 
-fn cmd_claim_home(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine)?;
-    let paths = machine.paths(Some(&home)).map_err(CliError)?;
-    if paths.owns_home().map_err(recursion)? {
-        io.say("owned");
-        io.say(&paths.home);
-        return Ok(EXIT_OK);
-    }
-    let mut occupied: Vec<String> = match std::fs::read_dir(&home) {
-        Ok(entries) => entries
-            .filter_map(Result::ok)
-            .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .filter(|name| OCCUPIED_NAMES.contains(&name.as_str()) || name.contains(".old-"))
-            .collect(),
-        Err(_) => Vec::new(),
-    };
-    occupied.sort();
-    if !occupied.is_empty() || !paths.claim_home() {
-        io.say("not-owned");
-        io.say(&home);
-        for name in occupied {
-            io.say(&name);
-        }
-        return Ok(EXIT_ERROR);
-    }
-    io.say("claimed");
-    io.say(&paths.home);
-    Ok(EXIT_OK)
-}
-
 fn cmd_uninstall(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, CliError> {
     let home = runtime_home(machine)?;
     let mut argv = vec!["--quiet", "uninstall"];
@@ -643,7 +615,7 @@ pub fn run(machine: &Machine, args: &Namespace, io: &mut Io) -> i32 {
         "uninstall" => cmd_uninstall(machine, args, io),
         "verify-home" => cmd_verify_home(machine, io),
         "watcher-running" => cmd_watcher_running(machine, io),
-        "claim-home" => cmd_claim_home(machine, io),
+        "claim-home" => claim::cmd_claim_home(machine, io),
         "downgrade-state" => home().map(|home| {
             let to = args.get("to").int().unwrap_or(0).to_string();
             let mut argv = vec!["--quiet", "downgrade-state", "--to", to.as_str()];
