@@ -167,7 +167,6 @@ impl LocalClock for FallBack {
 }
 
 #[test]
-#[ignore = "bug hunt: FLOW-5"]
 fn both_occurrences_of_one_thirty_are_quiet() {
     use car_policy::classify::quiet::quiet_until;
     let mut settings = car_machine::json::Map::new();
@@ -192,7 +191,114 @@ fn both_occurrences_of_one_thirty_are_quiet() {
 }
 
 #[test]
-#[ignore = "bug hunt: FLOW-6"]
+fn whatever_the_clock_reads_as_inside_is_quiet_across_both_changes() {
+    use car_policy::classify::quiet::quiet_until;
+    let change = UtcClock.mktime(2026, 11, 1, 1, 0, 0).unwrap();
+    let ahead = UtcClock.mktime(2027, 3, 14, 2, 0, 0).unwrap();
+    let clocks: [(&str, f64, Box<dyn LocalClock>); 4] = [
+        (
+            "first",
+            change,
+            Box::new(FallBack {
+                change,
+                later: false,
+            }),
+        ),
+        (
+            "second",
+            change,
+            Box::new(FallBack {
+                change,
+                later: true,
+            }),
+        ),
+        (
+            "on",
+            ahead,
+            Box::new(SpringAhead {
+                change: ahead,
+                back: false,
+            }),
+        ),
+        (
+            "back",
+            ahead,
+            Box::new(SpringAhead {
+                change: ahead,
+                back: true,
+            }),
+        ),
+    ];
+    for (start, end) in [
+        ("01:15", "01:45"),
+        ("22:00", "01:30"),
+        ("01:30", "03:00"),
+        ("01:40", "01:20"),
+        ("02:30", "08:00"),
+        ("23:00", "02:30"),
+        ("02:15", "02:45"),
+        ("22:00", "07:00"),
+    ] {
+        let mut settings = car_machine::json::Map::new();
+        settings.insert(Str::from("quiet_hours_start"), Value::from(start));
+        settings.insert(Str::from("quiet_hours_end"), Value::from(end));
+        let settings = Value::Object(settings);
+        let minute = |text: &str| -> i64 {
+            text[..2].parse::<i64>().unwrap() * 60 + text[3..].parse::<i64>().unwrap()
+        };
+        let (from, to) = (minute(start), minute(end));
+        for (name, at, clock) in &clocks {
+            for step in -600..600_i32 {
+                let now = at + f64::from(step) * 60.0;
+                let wall = clock.localtime(now).unwrap();
+                let read = wall.hour * 60 + wall.min;
+                let inside = if from < to {
+                    from <= read && read < to
+                } else {
+                    from <= read || read < to
+                };
+                let said = quiet_until(&Value::Float(now), &settings, clock.as_ref()).unwrap();
+                let place = format!("{start} to {end}, {name}, {read} at {step}");
+                assert!(!inside || said.is_some(), "{place}: not quiet");
+                if step.abs() > 180 {
+                    assert_eq!(said.is_some(), inside, "{place}");
+                }
+                if let Some(until) = said {
+                    assert!(until > now, "{place}: already over");
+                    let then = clock.localtime(until).unwrap();
+                    let left_out = *at == ahead && (120..180).contains(&to);
+                    let off = (then.hour * 60 + then.min - to).abs();
+                    assert!(
+                        off == 0 || left_out && off <= 60,
+                        "{place}: ends at {then:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Between two rounds of a quiet quarter the clock reads a time outside it, and nothing is held.
+#[test]
+fn the_time_between_two_rounds_of_a_quiet_hour_is_not_quiet() {
+    use car_policy::classify::quiet::quiet_until;
+    let mut settings = car_machine::json::Map::new();
+    settings.insert(Str::from("quiet_hours_start"), Value::from("01:15"));
+    settings.insert(Str::from("quiet_hours_end"), Value::from("01:45"));
+    let settings = Value::Object(settings);
+    let change = UtcClock.mktime(2026, 11, 1, 1, 0, 0).unwrap();
+    for later in [false, true] {
+        let clock = FallBack { change, later };
+        let ask = |at: f64| quiet_until(&Value::Float(change + at), &settings, &clock).unwrap();
+        assert_eq!(ask(-1800.0), Some(change - 900.0));
+        assert_eq!(ask(-900.0), None, "01:45, the first time round");
+        assert_eq!(ask(0.0), None, "01:00, the second time round");
+        assert_eq!(ask(900.5), Some(change + 2700.0));
+        assert_eq!(ask(2700.0), None);
+    }
+}
+
+#[test]
 fn a_later_live_reset_starts_its_own_after_reset_day() {
     let mut w = scratch("reset");
     let first = BASE + 60.0;

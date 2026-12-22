@@ -72,7 +72,32 @@ fn seconds(now: &Value) -> Py<f64> {
     }
 }
 
+/// `reads_until(now, today, end)`: the first moment after `now` the clock reads minute `end`, today or `tomorrow` - or
+/// `ends`, what mktime makes of it, where the clock is changed before then (or never reads it).
+fn reads_until(
+    clock: &dyn LocalClock,
+    now: f64,
+    today: &car_machine::localclock::Tm,
+    (end, tomorrow): (i64, bool),
+    ends: f64,
+) -> Py<f64> {
+    let read = today.hour * 3600 + today.min * 60 + today.sec;
+    let ahead = end * 60 + if tomorrow { 86400 } else { 0 } - read;
+    let straight = now.floor() + ahead as f64;
+    let then = clock.localtime(straight)?;
+    Ok(if then.hour * 60 + then.min == end || ends <= now {
+        straight
+    } else {
+        ends
+    })
+}
+
 /// `quiet_until(now, values)`: the end of the quiet hours `now` falls in, or None.
+///
+/// Quiet hours are the clock's: they run from the moment the clock reads their start to the moment it reads their end
+/// (as mktime makes the two), and `now` is in them too whenever the clock reads a time between the two - so both times
+/// round where the hour comes twice in autumn, of which mktime names only one, and from the first minute after the hour
+/// that is left out in spring where they start in it (FLOW-5).
 pub fn quiet_until(now: &Value, values: &Value, clock: &dyn LocalClock) -> Py<Option<f64>> {
     let Some((start, end, weekdays)) = window(values) else {
         return Ok(None);
@@ -87,15 +112,22 @@ pub fn quiet_until(now: &Value, values: &Value, clock: &dyn LocalClock) -> Py<Op
         if !weekdays.contains(&clock.localtime(local(clock, day, 12 * 60)?)?.wday) {
             continue;
         }
+        // What the clock reads now lies between the start and the end, of the hours that start on `day`.
+        let past_midnight = end <= start;
+        let read = today.hour * 60 + today.min;
+        let reads = match back {
+            0 => start <= read && (past_midnight || read < end),
+            _ => past_midnight && read < end,
+        };
         let begins = local(clock, day, start)?;
-        let ends = local(
-            clock,
-            (day.0, day.1, day.2 + if end > start { 0 } else { 1 }),
-            end,
-        )?;
+        let ends = local(clock, (day.0, day.1, day.2 + i64::from(past_midnight)), end)?;
         let begun = pyval::less_or_equal(&Value::Float(begins), now)?;
         if begun && pyval::less(now, &Value::Float(ends))? {
             return Ok(Some(ends));
+        }
+        if reads {
+            let tomorrow = past_midnight && back == 0;
+            return reads_until(clock, moment, &today, (end, tomorrow), ends).map(Some);
         }
     }
     Ok(None)
