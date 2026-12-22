@@ -1662,7 +1662,7 @@ function Get-PendingInstall {
         -not (Test-Path -LiteralPath (Join-Path $app $name) -PathType Leaf)) { return }
     $line = [IO.File]::ReadAllText($path)
     if ($line -cnotmatch '\A(first|first-advanced|standard|advanced) (running|stopped) (on|off) ([0-9A-Za-z.+-]*)\z') {
-        throw 'The unfinished installation record cannot be read. No program files were replaced.'
+        throw 'The unfinished installation record cannot be read. No program files were replaced. Uninstall, which keeps your settings, and install again.'
     }
     $returning = $Matches[1] -ceq 'first-advanced'
     $from = if ($returning) { 'first' } else { $Matches[1] }
@@ -2872,6 +2872,7 @@ function Start-StoppedWatcher {
             return
         }
     }
+    $script:WatcherLeftStopped = $true
     Warn 'The watcher that was stopped for this update is not running, so nothing is being recovered now.'
     Write-Host '       Open Start Menu > Codex Auto Resume and use Start watcher, or sign out and back in.'
 }
@@ -2893,6 +2894,9 @@ $script:PendingMigration = $null
 # the advanced one, which turns every advanced feature off (Restore-AdvancedSettings reads both).
 $script:AdvancedCopy = $null
 $script:MigrationEditionFrom = $false
+# An update that failed and put the whole installation back leaves a finished one, unless its watcher stayed stopped.
+$script:PutBackWhole = $false
+$script:WatcherLeftStopped = $false
 try {
     $upgrade = Test-Path -LiteralPath $AppDir
     $pendingPath = Join-Path $OwnedHome '.codex-auto-resume-installing'
@@ -3165,6 +3169,8 @@ try {
             Write-Host '       Close the ChatGPT/Codex app and run this installer again.'
             exit 1
         }
+        # What was put back is finished only where it was before this run: not the tree an earlier run left.
+        $script:PutBackWhole = $upgrade -and -not $pending
         if ($upgrade) { Fail 'The existing installation was put back; nothing was changed.' }
         else { Fail 'The first installation did not finish.' }
         Write-Host '       Close the ChatGPT/Codex app and run this installer again.'
@@ -3521,7 +3527,8 @@ try {
             if ($undone -ceq 'restored') { Write-Host 'Nothing was changed: the version that was installed is installed again.' }
         } catch { }
     }
-    try { Start-StoppedWatcher } catch { }
+    try { Start-StoppedWatcher } catch { $script:WatcherLeftStopped = $true }
+    if ($script:PutBackWhole -and -not $script:WatcherLeftStopped) { try { Complete-InstallRecord } catch { } }
     # Every way out once the Dashboard was asked to close - a stop, a put-back installation, an error - opens it again.
     try { Open-ClosedDashboard } catch { }
 }

@@ -116,6 +116,25 @@ class Installs(unittest.TestCase):
     def setups(self) -> list:
         return [words for words in self.scratch.calls("core") if words.split(" ")[0] == "setup"]
 
+    def install_with_a_held_file(self, stage: Path) -> subprocess.CompletedProcess:
+        """The copy fails part way: one file of the archive is held open by another program."""
+        held = stage / "payload" / "app" / "LICENSE"
+        self.assertTrue(held.is_file(), sorted(path.name for path in held.parent.iterdir()))
+        # Held open by another program (a virus scan): its copy fails, and with it the whole step.
+        holder = subprocess.Popen(
+            [str(proofs.POWERSHELL), "-NoProfile", "-NonInteractive", "-Command",
+             "$f = [IO.File]::Open('%s', 'Open', 'Read', 'None'); [Console]::Out.WriteLine('held'); "
+             "$null = [Console]::In.ReadLine(); $f.Close()" % str(held).replace("'", "''")],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, creationflags=proofs.NO_WINDOW)
+        try:
+            self.assertEqual(holder.stdout.readline().strip(), "held")
+            first = self.scratch.install(stage, "-Silent")
+        finally:
+            holder.communicate("\n", timeout=60)
+        self.assertEqual(first.returncode, 1, self.said(first))
+        self.assertIn("Could not replace the installation", first.stdout, self.said(first))
+        return first
+
     def cut_off_at_setup(self, stage: Path, *switches: str) -> None:
         """The installer ends while its `setup` runs: a restart of the PC, a closed console, a kill."""
         wrapper = self.scratch.folder / "bughunt_core.py"
@@ -272,22 +291,7 @@ class FirstInstallHalfCopied(Installs):
 
     def half_copy(self, edition: str):
         stage = self.stage(edition)
-        held = stage / "payload" / "app" / "LICENSE"
-        self.assertTrue(held.is_file(), sorted(path.name for path in held.parent.iterdir()))
-        # Held open by another program (a virus scan): its copy fails, and with it the whole step.
-        holder = subprocess.Popen(
-            [str(proofs.POWERSHELL), "-NoProfile", "-NonInteractive", "-Command",
-             "$f = [IO.File]::Open('%s', 'Open', 'Read', 'None'); [Console]::Out.WriteLine('held'); "
-             "$null = [Console]::In.ReadLine(); $f.Close()" % str(held).replace("'", "''")],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, creationflags=proofs.NO_WINDOW)
-        try:
-            self.assertEqual(holder.stdout.readline().strip(), "held")
-            first = self.scratch.install(stage, "-Silent")
-        finally:
-            holder.communicate("\n", timeout=60)
-        self.assertEqual(first.returncode, 1, self.said(first))
-        self.assertIn("Could not replace the installation", first.stdout, self.said(first))
-        return stage, first
+        return stage, self.install_with_a_held_file(stage)
 
     def test_a_failed_first_copy_leaves_no_half_program_and_does_not_say_one_was_put_back(self):
         _, first = self.half_copy("standard")
@@ -315,6 +319,33 @@ class UpdateRunAgain(Installs):
         again = self.scratch.install(stage, "-Silent")
         self.assertEqual(again.returncode, 0, self.said(again))
         self.assertEqual(self.scratch.running_as(), "rust", self.said(again))
+
+
+class UpdatePutBack(Installs):
+    """An update whose copy fails puts the installation back whole. That one is finished: a record left there would have
+    Install another version refuse on an installation nothing is wrong with."""
+
+    def records(self) -> list:
+        name = ".codex-auto-resume-installing"
+        return [str(path) for path in (self.scratch.home / name, self.scratch.home / "app" / name) if path.exists()]
+
+    def test_an_installation_put_back_whole_is_a_finished_one(self):
+        stage = self.stage("standard")
+        self.assertEqual(self.scratch.install(stage, "-Silent", "-SkipStartup").returncode, 0)
+        failed = self.install_with_a_held_file(stage)
+        self.assertIn("The existing installation was put back", failed.stdout, self.said(failed))
+        self.assertEqual(self.scratch.running_as(), "rust", self.said(failed))
+        self.assertEqual(self.records(), [], self.said(failed))
+
+    def test_an_unfinished_one_put_back_stays_unfinished(self):
+        stage = self.stage("standard")
+        self.assertEqual(self.scratch.install(stage, "-Silent", "-SkipStartup").returncode, 0)
+        self.assertEqual(self.scratch.install(stage, "-Silent", CAR_DOUBLE_FAIL="core:setup").returncode, 1)
+        failed = self.install_with_a_held_file(stage)
+        self.assertEqual(len(self.records()), 2, self.said(failed))
+        again = self.scratch.install(stage, "-Silent")
+        self.assertEqual(again.returncode, 0, self.said(again))
+        self.assertEqual((self.scratch.running_as(), self.records()), ("rust", []), self.said(again))
 
 
 class EditionChangeRunAgain(Installs):
