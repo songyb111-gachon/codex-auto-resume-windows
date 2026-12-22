@@ -133,6 +133,7 @@ dependencies = [
  "schannel",
  "serde_json",
  "windows",
+ "windows-numerics",
 ]
 
 [[package]]

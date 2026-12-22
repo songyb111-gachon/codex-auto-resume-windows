@@ -1,0 +1,213 @@
+//! What `ui::device` is held to. Nothing here is on the screen.
+
+use super::super::painter::Stamp;
+use super::super::{Colour, Point};
+use super::*;
+
+const GROUND: Colour = Colour::rgb(240, 240, 240);
+const AT: Duration = Duration::from_secs(5);
+
+fn canvas(driver: Driver, host: Host) -> Canvas {
+    Canvas::new(&Drawing::new().unwrap(), host, driver, 120, 80, 1.5)
+}
+
+/// A scene that has one of each thing a target owns: a brush, a shadow, a shape's edge.
+fn scene(stamp: &Stamp, box_at: f32) -> impl FnMut(&Painter<'_>, Rect) {
+    move |painter, area| {
+        painter.fill(area, GROUND);
+        painter.stamp(stamp, Pixels::new(4, 4, 60, 40));
+        painter.fill_circle(Point::new(60.0, 30.0), 9.0, Colour::rgb(200, 40, 40));
+        painter.fill(Rect::new(box_at, 40.0, 8.0, 8.0), Colour::rgb(20, 90, 200));
+    }
+}
+
+fn stamp() -> Stamp {
+    let bytes = (0..49u8).flat_map(|n| [n, n / 2, n, 2 * n]).collect();
+    Stamp::new(7, 7, bytes, (3, 3), (3, 3)).unwrap()
+}
+
+#[test]
+fn three_losses_within_a_minute_and_no_fewer() {
+    let mut rule = LossRule::default();
+    let at = |rule: &mut LossRule, seconds| rule.lost(Duration::from_secs(seconds));
+    assert!(!at(&mut rule, 0));
+    assert!(!at(&mut rule, 50));
+    assert!(!at(&mut rule, 61), "the first was more than a minute ago");
+    assert!(at(&mut rule, 110), "50, 61 and 110");
+}
+
+#[test]
+fn a_lost_device_is_made_again_and_draws_the_same() {
+    let stamp = stamp();
+    let mut canvas = canvas(Driver::Warp, Host::Composition);
+    canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    let before = canvas.pixels().unwrap();
+    assert!(before.as_chunks::<4>().0.contains(&[200, 90, 20, 255]));
+    assert_eq!((canvas.rebuilt(), canvas.stamps()), (0, 1));
+
+    canvas.force_loss();
+    let mut asked = Vec::new();
+    canvas
+        .draw(
+            AT,
+            &[Rect::new(4.0, 40.0, 8.0, 8.0)],
+            &mut |painter, area| {
+                asked.push(area);
+                scene(&stamp, 4.0)(painter, area);
+            },
+        )
+        .unwrap();
+    assert_eq!(canvas.rebuilt(), 1);
+    assert_eq!(
+        *asked.last().unwrap(),
+        Rect::new(0.0, 0.0, 80.0, 80.0 / 1.5)
+    );
+    assert_eq!(canvas.pixels().unwrap(), before);
+    assert_eq!(canvas.stamps(), 1);
+}
+
+#[test]
+fn three_losses_in_a_minute_go_to_the_software_device() {
+    let stamp = stamp();
+    // A PC with no card starts on WARP by itself; the rule is what this is about.
+    let mut canvas = canvas(Driver::Hardware, Host::Composition);
+    for loss in 1..=3u64 {
+        canvas.force_loss();
+        canvas
+            .draw(Duration::from_secs(loss), &[], &mut scene(&stamp, 4.0))
+            .unwrap();
+    }
+    assert_eq!(canvas.rebuilt(), 3);
+    assert_eq!(canvas.driver(), Driver::Warp);
+    canvas
+        .draw(Duration::from_secs(9), &[], &mut scene(&stamp, 4.0))
+        .unwrap();
+    assert_eq!(canvas.rebuilt(), 3);
+}
+
+#[test]
+fn a_frame_of_parts_is_the_frame_drawn_whole() {
+    let stamp = stamp();
+    let mut parts = canvas(Driver::Warp, Host::Composition);
+    parts.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    for step in 1..=6u8 {
+        let (from, to) = (3.0 + f32::from(step), 4.0 + f32::from(step));
+        let changed = [
+            Rect::new(from, 40.0, 8.0, 8.0),
+            Rect::new(to, 40.0, 8.0, 8.0),
+        ];
+        parts.wait(1000);
+        parts.draw(AT, &changed, &mut scene(&stamp, to)).unwrap();
+        let mut whole = canvas(Driver::Warp, Host::Composition);
+        whole.draw(AT, &[], &mut scene(&stamp, to)).unwrap();
+        assert!(
+            parts.pixels().unwrap() == whole.pixels().unwrap(),
+            "step {step}: a buffer kept what an older frame drew"
+        );
+    }
+}
+
+#[test]
+fn a_new_size_and_a_new_scale_are_drawn_whole() {
+    let stamp = stamp();
+    let mut canvas = canvas(Driver::Warp, Host::Composition);
+    canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    for (width, height, scale) in [(200, 90, 1.5), (90, 60, 1.0), (1, 1, 1.0)] {
+        canvas.resize(width, height, scale);
+        canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+        let pixels = canvas.pixels().unwrap();
+        assert_eq!(pixels.len() as u32, width * height * 4);
+        assert_eq!(pixels[..4], [240, 240, 240, 255]);
+    }
+    assert_eq!(canvas.rebuilt(), 0);
+}
+
+#[test]
+fn a_hidden_window_holds_no_device() {
+    let stamp = stamp();
+    let mut canvas = canvas(Driver::Warp, Host::Composition);
+    canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    assert!(canvas.is_live());
+    canvas.release();
+    assert!(!canvas.is_live() && canvas.stamps() == 0);
+    canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    assert_eq!(canvas.rebuilt(), 0, "hiding is not a loss");
+}
+
+#[test]
+fn a_panic_while_drawing_leaves_no_half_drawn_target() {
+    let stamp = stamp();
+    let mut canvas = canvas(Driver::Warp, Host::Composition);
+    canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    let before = canvas.pixels().unwrap();
+    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = canvas.draw(AT, &[Rect::new(0.0, 0.0, 9.0, 9.0)], &mut |_, _| {
+            panic!("a paint that panics")
+        });
+    }));
+    assert!(caught.is_err() && !canvas.is_live());
+    canvas.release();
+    canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+    assert!(canvas.pixels().unwrap() == before);
+}
+
+#[test]
+fn areas_that_meet_are_one() {
+    let one = Pixels::new(0, 0, 10, 10);
+    let apart = Pixels::new(50, 50, 5, 5);
+    assert_eq!(
+        merged([one, apart, Pixels::new(5, 5, 10, 10)].into_iter()),
+        [apart, Pixels::new(0, 0, 15, 15)]
+    );
+    // Two that do not meet, joined by a third.
+    let far = Pixels::new(20, 0, 10, 10);
+    assert_eq!(
+        merged([one, far, Pixels::new(8, 0, 14, 4)].into_iter()),
+        [Pixels::new(0, 0, 30, 10)]
+    );
+}
+
+/// The same on a window's own chain. The window is message-only and never shown; still it is one, so this runs
+/// alone, through the desktop's lock:
+/// `gui_lock.sh cargo test -p car-platform --features ui --lib ui::device -- --ignored`.
+#[test]
+#[ignore = "opens a (message-only) window: run it through gui_lock.sh"]
+fn a_window_that_is_never_shown_recovers_too() {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, HWND_MESSAGE, WINDOW_EX_STYLE, WS_OVERLAPPED,
+    };
+    use windows::core::w;
+    // SAFETY: a window of a class Windows registers itself, message-only, destroyed below on this same thread.
+    let window = unsafe {
+        CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("Static"),
+            w!(""),
+            WS_OVERLAPPED,
+            0,
+            0,
+            120,
+            80,
+            Some(HWND_MESSAGE),
+            None,
+            None,
+            None,
+        )
+    }
+    .unwrap();
+    let stamp = stamp();
+    for driver in [Driver::Hardware, Driver::Warp] {
+        let mut canvas = canvas(driver, Host::Window(window.0 as isize));
+        canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+        let before = canvas.pixels().unwrap();
+        canvas.force_loss();
+        canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+        assert_eq!(canvas.rebuilt(), 1);
+        assert!(canvas.pixels().unwrap() == before);
+        canvas.resize(150, 90, 1.5);
+        canvas.draw(AT, &[], &mut scene(&stamp, 4.0)).unwrap();
+        assert_eq!(canvas.driver(), driver);
+    }
+    // SAFETY: the window made above, on its own thread.
+    unsafe { DestroyWindow(window) }.unwrap();
+}
