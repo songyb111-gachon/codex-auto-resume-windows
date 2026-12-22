@@ -184,7 +184,7 @@ impl AutoSwitch {
         now: f64,
         manual: bool,
     ) -> Result<(&'static str, Vec<Value>), Fault> {
-        put_in(&mut lock(&self.inner), target, now, manual)
+        put_in(&mut lock(&self.inner), target, now, manual, &mut || true)
     }
 
     /// `choose(store, now)` (the advanced proxy's test seam, seat proxy5c: the reference's method a test calls by name):
@@ -270,11 +270,13 @@ fn busy(inner: &Inner) -> Result<bool, Fault> {
 }
 
 /// `_restart_now(between, away=)`: codex/restart.restart for a switch or a later look's put-back - None where it may
-/// not restart now (something runs or is queued, or someone uses this PC), looked at again right before the close.
+/// not restart now (something runs or is queued, someone uses this PC, or it is `still` wanted no more), looked at
+/// again right before the close.
 fn restart_now(
     seams: &mut Hands,
     between: &mut dyn FnMut() -> Result<(), Fault>,
     away: bool,
+    still: &mut dyn FnMut() -> bool,
 ) -> Result<Option<(Value, Value)>, Fault> {
     if (seams.busy)()? {
         return Ok(None);
@@ -285,6 +287,9 @@ fn restart_now(
         Value::Float(IDLE)
     };
     if !number(Some(&idle)) || pyval::less(&idle, &Value::Float(IDLE)).unwrap_or(true) {
+        return Ok(None);
+    }
+    if !still() {
         return Ok(None);
     }
     if let Some(restart) = seams.restart.as_mut() {
@@ -356,6 +361,17 @@ fn why_not(
 
 /// `_recent(now)`: the switch times within the last DAY seconds, or None where they were kept and cannot be read.
 fn recent(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<Option<Vec<i64>>, Fault> {
+    Ok(kept_times(inner, scoped, now)?.map(|times| {
+        times
+            .into_iter()
+            .filter(|at| (0.0..DAY).contains(&(now - *at as f64)))
+            .collect()
+    }))
+}
+
+/// The switch times kept, none of them ahead of the clock. One that is was made before the clock was set back: it was
+/// still a switch, and when is not known, so it is kept as made now - it counts, and for one day (bug hunt ADVE-10).
+fn kept_times(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<Option<Vec<i64>>, Fault> {
     let attempts = match replaced("store.attempts", &[]) {
         Some(found) => found,
         None => inner.seams.store.attempts().map_err(Fault::from),
@@ -409,15 +425,21 @@ fn recent(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<Option<Vec
             made
         }
     };
-    Ok(Some(
-        times
-            .iter()
-            .filter(|value| {
-                pyval::minus(&Value::Float(now), value).is_ok_and(|age| (0.0..DAY).contains(&age))
-            })
-            .filter_map(crate::state::py::small)
-            .collect(),
-    ))
+    let whole = now.trunc() as i64;
+    let mut ahead = false;
+    let times: Vec<i64> = times
+        .iter()
+        .filter(|value| matches!(value, Value::Int(_)))
+        .map(|value| {
+            let at = crate::state::py::small(value).filter(|at| *at as f64 <= now);
+            ahead |= at.is_none();
+            at.unwrap_or(whole)
+        })
+        .collect();
+    if ahead {
+        keep(inner, &times);
+    }
+    Ok(Some(times))
 }
 
 fn keep(inner: &Inner, times: &[i64]) {
@@ -439,9 +461,10 @@ fn today(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<usize, Faul
     }
 }
 
-/// `_attempted(now)`: one more switch counted toward the ceiling.
+/// `_attempted(now)`: one more switch counted toward the ceiling. The last PER_DAY are kept whatever their age: a clock
+/// a day ahead for a moment must not forget today's.
 fn attempted(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<(), Fault> {
-    let times = match recent(inner, scoped, now)? {
+    let times = match kept_times(inner, scoped, now)? {
         None => vec![now.trunc() as i64; PER_DAY],
         Some(mut found) => {
             found.push(now.trunc() as i64);
@@ -560,8 +583,9 @@ fn recover_now(inner: &mut Inner, home: &std::path::Path) -> Result<Option<&'sta
         hands,
         ..
     } = &mut inner.seams;
-    let mut restart =
-        |between: &mut dyn FnMut() -> Result<(), Fault>| restart_now(hands, between, true);
+    let mut restart = |between: &mut dyn FnMut() -> Result<(), Fault>| {
+        restart_now(hands, between, true, &mut || true)
+    };
     let world = world.world();
     swap::recover(
         &world,
@@ -570,6 +594,16 @@ fn recover_now(inner: &mut Inner, home: &std::path::Path) -> Result<Option<&'sta
         &|| read_real(),
         Some(&mut restart as &mut swap::Restart),
     )
+}
+
+/// The number a set of waiting recoveries is remembered by across a restart: the same for the same ids in any order,
+/// never 0.
+fn set_number(episode: &[Value]) -> i64 {
+    let mut ids: Vec<String> = episode.iter().map(car_machine::pytext::py_str).collect();
+    ids.sort();
+    let digest = car_machine::hash::sha256(ids.join("\n").as_bytes());
+    let head = i64::from_le_bytes(digest[..8].try_into().expect("eight bytes"));
+    (head & (i64::MAX >> 1)) + 1
 }
 
 /// `look(view, now)`: one look; see the module. What it did is in the journal and the stamps.
@@ -627,15 +661,26 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
             episode.push(key);
         }
     }
-    let same = inner.episode.as_ref().is_some_and(|kept| {
-        kept.len() == episode.len()
-            && kept
-                .iter()
-                .all(|each| episode.iter().any(|other| pyval::eq(each, other)))
-    });
+    let set = set_number(&episode);
+    let same = match &inner.episode {
+        Some(kept) => {
+            kept.len() == episode.len()
+                && kept
+                    .iter()
+                    .all(|each| episode.iter().any(|other| pyval::eq(each, other)))
+        }
+        // This watcher tried none yet; the one before it may have tried this very set (bug hunt ADVE-9).
+        None => scoped.state.switch_tried().map_err(state_fault)? == set,
+    };
     if same {
+        inner.episode = Some(episode);
         return Ok(()); // one attempt for each set of waiting records
     }
+    // Kept before anything is tried: where it cannot be, nothing is, and the next look asks again.
+    scoped
+        .state
+        .note_switch_tried(Some(set))
+        .map_err(state_fault)?;
     inner.episode = Some(episode);
     let unread = recent(inner, scoped, now)?.is_none();
     if today(inner, scoped, now)? >= PER_DAY {
@@ -672,7 +717,15 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
         inner.notice = Some(Value::Object(notice));
         return Ok(());
     };
-    let (outcome, closed) = put_in(inner, &target, now, false)?;
+    // The search read every saved account, one after another. What it was for is looked at again after it, and once more
+    // right before the app is closed: recovery paused, this switch turned off, or nothing waiting any more, and there is
+    // nothing to switch for. Nothing was tried, so the set stays one that may be.
+    let mut still = || still_wanted(scoped, view, now);
+    if !still() {
+        inner.episode = None;
+        return scoped.state.note_switch_tried(None).map_err(state_fault);
+    }
+    let (outcome, closed) = put_in(inner, &target, now, false, &mut still)?;
     // A switch that leaves a wait is told once, here: the looks after it only count the day's repeats.
     let left = if REPEATING.contains(&outcome) {
         intent_of(inner)?
@@ -692,12 +745,27 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     Ok(())
 }
 
-/// `put_in(target, now, manual=)`: the switch itself through this capability's restart hands.
+/// Whether a switch is still wanted: this switch on, recovery neither paused nor only observed, and a recovery still
+/// waiting for a usage limit. What cannot be read is no reason to close the app.
+fn still_wanted(scoped: &Scoped<'_>, view: &dyn View, now: f64) -> bool {
+    let running = view.settings().is_ok_and(|settings| {
+        matches!(get(&settings, "enabled"), Some(Value::Bool(true)))
+            && !get(&settings, "observe_only").is_some_and(pyval::truthy)
+    });
+    running
+        && scoped.handle().is_on()
+        && matches!(scoped.handle().turned_off(), Ok(false))
+        && waiting(view, now).is_ok_and(|rows| !rows.is_empty())
+}
+
+/// `put_in(target, now, manual=)`: the switch itself through this capability's restart hands; `still`: whether it is
+/// still wanted, asked right before the app is closed.
 fn put_in(
     inner: &mut Inner,
     target: &Value,
     now: f64,
     manual: bool,
+    still: &mut dyn FnMut() -> bool,
 ) -> Result<(&'static str, Vec<Value>), Fault> {
     let home = (inner.seams.home)()?;
     if let Some(found) = replaced("swap.switch", &[target.clone(), Value::Float(now)]) {
@@ -714,7 +782,7 @@ fn put_in(
         ..
     } = &mut inner.seams;
     let mut restart = |between: &mut dyn FnMut() -> Result<(), Fault>| {
-        let found = restart_now(hands, between, !manual)?;
+        let found = restart_now(hands, between, !manual, still)?;
         if let Some((_, how)) = &found
             && !matches!(how, Value::Null)
         {
