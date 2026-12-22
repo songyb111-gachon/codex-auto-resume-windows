@@ -17,6 +17,7 @@ use std::rc::Rc;
 use car_store::Store;
 
 use crate::fail::{Failed, Res, guarded};
+use crate::waking::Sleeper;
 use crate::watchloop::{Adapter, TickEngine};
 
 /// How often a home that could not be watched is tried again, and how often a watched one is asked whether the
@@ -101,6 +102,25 @@ pub struct Homes {
     tried: Vec<(String, f64)>,
     swept: bool,
     exe: Option<String>,
+}
+
+/// Every engine of one watcher as `Waking` tells them of a sleep: the default home's holds what fell due in every home,
+/// under one notice, and each other one forgets what it read before.
+pub struct EveryHome<'a> {
+    pub default: &'a mut dyn Sleeper,
+    pub homes: &'a mut Homes,
+}
+
+impl Sleeper for EveryHome<'_> {
+    fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()> {
+        self.woken();
+        self.default.after_sleep(since, slept)
+    }
+    fn woken(&mut self) {
+        for run in &mut self.homes.runs {
+            run.engine.woken();
+        }
+    }
 }
 
 /// `Path(text)`'s `str`.

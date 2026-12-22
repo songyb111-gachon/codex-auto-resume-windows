@@ -68,6 +68,8 @@ impl PowerPort for ThisPower {
 /// What the engine is told after a sleep: `engine.after_sleep(since, slept)`.
 pub trait Sleeper {
     fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()>;
+    /// This PC woke, and another engine is told of the sleep: only forget what was read before it.
+    fn woken(&mut self) {}
 }
 
 /// `Waking(signal=, log=, port=, clock=)`: one watcher's listener, clock readings and keep-awake request.

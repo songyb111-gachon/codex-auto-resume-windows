@@ -401,10 +401,16 @@ impl Engine {
         Ok(true)
     }
 
-    /// `after_sleep(since, slept)`: this PC has woken (v0.6.11). Returns how many were held.
-    pub fn after_sleep(&mut self, since: f64, slept: f64) -> Py<i64> {
+    /// This PC has woken: what was read before it says nothing of now.
+    pub fn woken(&mut self) {
         self.usage_cache = None;
         self.loaded_cache.clear();
+    }
+
+    /// `after_sleep(since, slept)`: this PC has woken (v0.6.11). Returns how many were held. It is told once, by one
+    /// engine, and the PC slept for every home: the recoveries of all of them are looked at, and one notice counts them.
+    pub fn after_sleep(&mut self, since: f64, slept: f64) -> Py<i64> {
+        self.woken();
         let Some(threshold) = power::sleep_threshold(&self.values()) else {
             return Ok(0);
         };
@@ -413,7 +419,7 @@ impl Engine {
         }
         let now = self.now();
         let mut due = Vec::new();
-        for row in self.records(WAITING)? {
+        for row in self.store.records_in(WAITING, None)? {
             let whole = Value::Object(row.clone());
             if power::fell_due(&whole, &Value::Float(since), &Value::Float(now))? {
                 due.push(s(&row, "interruption_id"));

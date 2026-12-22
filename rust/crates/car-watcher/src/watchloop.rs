@@ -744,8 +744,11 @@ fn tick_body(
         let values = world.values();
         let seen: &dyn World = world;
         let log = |line: &str| seen.info(line);
-        let sleeper: &mut dyn crate::waking::Sleeper = &mut **engine;
-        waking.before(Some(sleeper), &values, &log)?;
+        let mut sleeper = crate::homes::EveryHome {
+            default: &mut **engine,
+            homes: &mut state.homes,
+        };
+        waking.before(Some(&mut sleeper), &values, &log)?;
     }
     engine.tick()?;
     #[cfg(feature = "soak-probe")]

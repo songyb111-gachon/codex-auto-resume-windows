@@ -134,7 +134,6 @@ fn expired_delivery_windows_do_not_accumulate() {
 }
 
 #[test]
-#[ignore = "correctness review: CORE-6"]
 fn sleep_hold_covers_an_extra_home_before_it_can_send() {
     scratch("sleep", |w| {
         let start = w.clock.now();

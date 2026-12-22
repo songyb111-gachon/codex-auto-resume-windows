@@ -17,8 +17,9 @@ use car_machine::json::Value;
 use car_policy::plug::Guarded;
 use car_store::Store;
 use car_watcher::fail::Res;
-use car_watcher::homes::{HeldLock, HomeBackend, HomeRun, Homes};
+use car_watcher::homes::{EveryHome, HeldLock, HomeBackend, HomeRun, Homes};
 use car_watcher::join::engine::Driven;
+use car_watcher::waking::Sleeper;
 use world::{BASE, Side, World};
 
 struct Held;
@@ -137,4 +138,77 @@ fn each_home_answers_its_own_retry_and_an_unwatched_home_is_said() {
     assert_eq!(said, [read.clone(), read, unread]);
     assert_eq!(extra.sim.sends.load(Ordering::SeqCst), 1);
     assert_eq!(left.sim.sends.load(Ordering::SeqCst), 0);
+}
+
+/// A long sleep in which a reset of the default home and two of another fell due: all three wait for a person, and
+/// one notice says so of them together.
+#[test]
+fn one_notice_holds_what_fell_due_in_every_home() {
+    let mut w = World::new("several-slept", &|_, _, _| Arc::new(Guarded::null()));
+    let store = w.store.clone();
+    let extra = Side::at(&store.state_dir.join("extra"), BASE);
+    let mut homes = Homes::new();
+    homes.runs.push(run(&extra, &store, &"a".repeat(64)));
+    let own = w.conversation();
+    w.codex(|home| home.fail_usage(&own, BASE, BASE + 600.0));
+    let threads = [
+        own,
+        limit(&extra, 1, BASE + 600.0),
+        limit(&extra, 2, BASE + 900.0),
+        limit(&extra, 3, BASE + 9000.0),
+    ];
+    w.tick(3.0);
+    homes.runs[0].engine.tick().unwrap();
+    let told = Rc::new(RefCell::new(Vec::new()));
+    let telling = Rc::clone(&told);
+    w.engine.notify_sink = Box::new(move |event, payload| {
+        telling
+            .borrow_mut()
+            .push((event.to_owned(), payload.get("count").cloned()));
+        Ok(())
+    });
+    let mut settings = car_policy::settings::defaults();
+    settings.insert("ask_after_sleep_minutes".into(), Value::from("m30"));
+    w.engine.policy_values = settings;
+    let since = w.clock.now();
+    w.clock.turn(3600.0);
+    extra.clock.turn(3600.0);
+    let mut default = Told(&mut w.engine);
+    EveryHome {
+        default: &mut default,
+        homes: &mut homes,
+    }
+    .after_sleep(since, 3600.0)
+    .unwrap();
+    assert_eq!(
+        *told.borrow(),
+        [("after_sleep".to_owned(), Some(Value::from(3)))]
+    );
+    let holds = threads
+        .each_ref()
+        .map(|thread| field(&store, thread, "hold"));
+    assert_eq!(holds, ["after_sleep", "after_sleep", "after_sleep", ""]);
+    w.tick(1.0);
+    homes.runs[0].engine.tick().unwrap();
+    assert_eq!(w.sim.sends.load(Ordering::SeqCst), 0);
+    assert_eq!(extra.sim.sends.load(Ordering::SeqCst), 0);
+    // Let go by a person, the other home's recovery is its own engine's to continue.
+    let key = field(&store, &threads[1], "interruption_id");
+    assert!(
+        store
+            .release_hold(&key, &threads[1], extra.clock.now(), "gui")
+            .unwrap()
+            .0
+    );
+    extra.clock.turn(61.0);
+    homes.runs[0].engine.tick().unwrap();
+    assert_eq!(extra.sim.sends.load(Ordering::SeqCst), 1);
+}
+
+struct Told<'a>(&'a mut car_engine::Engine);
+impl Sleeper for Told<'_> {
+    fn after_sleep(&mut self, since: f64, slept: f64) -> Res<()> {
+        self.0.after_sleep(since, slept).unwrap();
+        Ok(())
+    }
 }
