@@ -492,36 +492,57 @@ CHAIN_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interru
     "chain_continuations")
 
 
+# FLOW-6 (v0.6.29): a later reset read while a usage limit waits is written into its record, so the rest of a trace may
+# differ in `reset_at` alone: held to intended.json the same way (case "<scenario>: reset_at", entry FLOW-6).
+RESET_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interruptions"]["columns"]].index("reset_at")
+COLUMNS = {"chain_continuations": CHAIN_COLUMN, "reset_at": RESET_COLUMN}
+
+
 def _interruptions(step) -> list:
     return ((step.get("state") or {}).get("tables") or {}).get("interruptions") or []
 
 
 def _unlinked(value):
-    """`value` with every mapping's chain_continuations taken out (a record handed to a plug, a log's fields)."""
+    """`value` with every mapping's COLUMNS taken out (a record handed to a plug, a log's fields)."""
     if isinstance(value, dict):
-        return {key: None if key == "chain_continuations" else _unlinked(each) for key, each in value.items()}
+        return {key: None if key in COLUMNS else _unlinked(each) for key, each in value.items()}
     if isinstance(value, list):
         return [_unlinked(each) for each in value]
     return value
 
 
 def _without_links(trace):
-    """`trace` with every interruptions row's chain_continuations taken out, and the field of every record a call
+    """`trace` with every interruptions row's COLUMNS taken out, and the fields of every record a call or a notice
     carries."""
     found = json.loads(json.dumps(trace))
     for step in found:
         for row in _interruptions(step):
-            row[CHAIN_COLUMN] = None
-        if "calls" in step:
-            step["calls"] = _unlinked(step["calls"])
+            for column in COLUMNS.values():
+                row[column] = None
+        for place in ("calls", "notify"):
+            if place in step:
+                step[place] = _unlinked(step[place])
     return found
 
 
-def links(trace) -> list:
-    """[step, [each row's chain_continuations]] at every step where the column changes."""
+def _notices_say_the_record(trace) -> bool:
+    """Whether every record a notice carries has in COLUMNS what a row of the table has at that step, so that a notice
+    may differ from the reference's only as the table does."""
+    for step in trace:
+        held = {name: {str(row[column][1]) for row in _interruptions(step)} for name, column in COLUMNS.items()}
+        for notice in step.get("notify") or []:
+            for part in notice if isinstance(notice, list) else [notice]:
+                for name in COLUMNS:
+                    if isinstance(part, dict) and name in part and str(part[name]) not in held[name]:
+                        return False
+    return True
+
+
+def links(trace, column=CHAIN_COLUMN) -> list:
+    """[step, [each row's value of `column`]] at every step where the column changes."""
     found, last = [], None
     for index, step in enumerate(trace):
-        now = [row[CHAIN_COLUMN][1] for row in _interruptions(step)]
+        now = [row[column][1] for row in _interruptions(step)]
         if now != last:
             found.append([index, now])
             last = now
@@ -552,15 +573,17 @@ def pace_only(test, name: str, expected, actual) -> bool:
 
 
 def links_only(test, name: str, expected, actual) -> bool:
-    """Whether two traces differ only in the chain_continuations column (issue #73): then that difference is judged
-    by intended.json and True returned; otherwise False, and the caller reports the first difference as before."""
+    """Whether two traces differ only in COLUMNS (issue #73, FLOW-6): then each column that differs is judged by
+    intended.json and True returned; otherwise False, and the caller reports the first difference as before."""
     if not (isinstance(expected, list) and isinstance(actual, list) and len(expected) == len(actual)):
         return False
     if pace_only(test, name, expected, actual):
         return True
-    if _without_links(expected) != _without_links(actual):
+    if _without_links(expected) != _without_links(actual) or not _notices_say_the_record(actual):
         return False
-    intended.held(test, "%s: chain_continuations" % name, links(expected), links(actual))
+    for word, column in COLUMNS.items():
+        if links(expected, column) != links(actual, column):
+            intended.held(test, "%s: %s" % (name, word), links(expected, column), links(actual, column))
     return True
 
 

@@ -7,6 +7,7 @@ use car_machine::domain::states::{BOOT_MARGIN, ended_by_boot};
 use car_machine::json::Value;
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::domain_states::OBSERVING;
+use car_policy::classify::failures::USAGE_LIMIT;
 
 use crate::impossible::usage_reason;
 use crate::py::{self, field, get, s, text, text_of, truthy};
@@ -244,12 +245,54 @@ impl Engine {
     }
 
     // --------------------------------------------------------------- attempt
-    /// `_usage_wait(row, limits, now)`: wait for usage, and give up on a limit that is never going to lift. Only time
-    /// between two probes that both said "unavailable, no reset known" is counted, capped per interval.
+    /// A reset later than the record's own that a reading of an exhausted limit names, to be written into the record as
+    /// it is read (standard A12, FLOW-6). Where one exhausted window names no reset the reading as a whole names none, but
+    /// nothing comes back before the latest that another does. That is for a usage limit that came with a reset: one that
+    /// came with none is given its week, and any other kind waits on usage beside its own schedule, which a reset of the
+    /// record's would hold back.
+    pub(crate) fn later_reset(&self, row: &Row, limits: &Value) -> Py<Row> {
+        let known = get(row, "reset_at");
+        if !matches!(field(limits, "available")?, Value::Bool(false))
+            || text_of(row, "category") != Some(USAGE_LIMIT)
+            || !truthy(known)
+        {
+            return Ok(Row::new());
+        }
+        let mut latest = known;
+        let whole = field(limits, "reset_at")?;
+        if truthy(whole) {
+            latest = pyval::max(&[latest, whole])?;
+        } else if let Value::Object(limits) = limits
+            && let Value::Array(windows) = get(limits, "windows")
+        {
+            for window in windows {
+                let reset = field(window, "reset_at")?;
+                if truthy(reset) && !pyval::less(field(window, "used_percent")?, &Value::from(100))?
+                {
+                    latest = pyval::max(&[latest, reset])?;
+                }
+            }
+        }
+        Ok(if pyval::eq(latest, known) {
+            Row::new()
+        } else {
+            py::row(vec![("reset_at", latest.clone())])
+        })
+    }
+
+    /// `_usage_wait(row, limits, now)`: wait for usage, and give up on a limit that is never going to lift.
+    ///
+    /// What the deadline counts, in both its forms: time outside quiet hours alone (FLOW-3) - nothing is read or sent
+    /// in them, so they are no sign that a limit stays.
+    /// - With no reset known: the time between two probes that both said "unavailable, no reset known", capped per
+    ///   interval, up to a week (`usage_never_available_seconds`).
+    /// - With a reset known: the time since that reset, up to a day (`usage_after_reset_seconds`). The reset is the
+    ///   newest Codex has reported ([`later_reset`](Engine::later_reset)), whether or not the readings after it name one.
     pub(crate) fn usage_wait(&mut self, row: &Row, limits: &Value, now: f64) -> Py<()> {
         let available = field(limits, "available")?.clone();
         let probe_reset = field(limits, "reset_at")?.clone();
-        let candidates: Vec<&Value> = [get(row, "reset_at"), &probe_reset]
+        let later = self.later_reset(row, limits)?;
+        let candidates: Vec<&Value> = [get(row, "reset_at"), &probe_reset, get(&later, "reset_at")]
             .into_iter()
             .filter(|value| truthy(value))
             .collect();
@@ -260,12 +303,12 @@ impl Engine {
         };
         let unavailable = matches!(available, Value::Bool(false));
         let poll = self.options.conservative_poll_seconds;
-        let extra;
+        let mut extra;
         if unavailable && reset.is_none() {
             let mut gap = 0.0;
             let probed = get(row, "usage_probe_at");
             if truthy(probed) {
-                gap = (now - py::num(probed)?).max(0.0).min(1.5 * poll);
+                gap = self.open_seconds(py::num(probed)?, now, 1.5 * poll)?;
             }
             let total = py::num(get(row, "usage_unavailable_seconds"))? + gap;
             if total >= self.options.usage_never_available_seconds {
@@ -291,9 +334,11 @@ impl Engine {
             } else {
                 Row::new()
             };
+            let day = self.options.usage_after_reset_seconds;
             if unavailable
                 && let Some(reset) = &reset
-                && now >= py::num(reset)? + self.options.usage_after_reset_seconds
+                && now >= py::num(reset)? + day
+                && self.open_seconds(py::num(reset)?, now, day)? >= day
             {
                 return self.transition(
                     row,
@@ -304,6 +349,7 @@ impl Engine {
                     extra,
                 );
             }
+            extra.extend(later);
         }
         let wait = if truthy(&probe_reset) {
             60.0_f64.max(py::num(&probe_reset)? + self.options.reset_grace_seconds - now)

@@ -459,11 +459,11 @@ fn run(case: &str, claimed: bool, send_in_the_guard: bool) -> (Trace, Duration) 
         let told = if send_in_the_guard {
             store
                 .submission_guard(INTERRUPTION, |_permitted| {
-                    channel.send(THREAD, &words, Some(CLIENT))
+                    channel.send(THREAD, &words, Some(CLIENT), &|| true)
                 })
                 .expect("core's launch guard")
         } else {
-            channel.send(THREAD, &words, Some(CLIENT))
+            channel.send(THREAD, &words, Some(CLIENT), &|| true)
         };
         short(&told)
     });

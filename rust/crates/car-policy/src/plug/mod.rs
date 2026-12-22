@@ -1,10 +1,9 @@
 //! The plug: the one way an edition's own code reaches core, and what core does with none (`domain/plug.py`).
 //!
 //! Core never names the advanced edition's code. It asks a [`Plug`] at a fixed list of points (P2-P22, and P23 from the
-//! v0.6.27 betas: [`beta`]; there is no P1),
-//! and in the standard edition the plug is [`NullPlug`], which answers every question the way core answers it alone.
-//! Core holds a plug only as [`Guarded`], which asks every hook through one `consult` and checks every value a hook
-//! hands back before core takes it:
+//! v0.6.27 betas: [`beta`]; there is no P1), and in the standard edition the plug is [`NullPlug`], which answers every
+//! question as core alone does. Core holds a plug only as [`Guarded`], which asks every hook through one `consult` and
+//! checks every value a hook hands back before core takes it:
 //!
 //! * Only core acts. A hook answers; at a decision point it answers [`Answer::Defer`] or a member of that point's closed
 //!   set ([`alternatives`]), and core carries the member out itself.
@@ -41,7 +40,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use car_machine::json::{Str, Value};
 use car_machine::vocab::Node;
 
-pub use beta::{Alternative, Point};
+pub use beta::{Alternative, Point, Still};
 pub use vocab_gen::domain_plughands::{RecordMove, RecordPurpose, SessionKind, Widening};
 pub use vocab_gen::domain_plugwords::{Edition, FailureForm, PlugFailure, Surface};
 
@@ -137,9 +136,10 @@ pub trait Ledger {
     }
 }
 
-/// A channel a plug named at P5: core calls `send` once, after its claim and inside its launch guard.
+/// A channel a plug named at P5: core calls `send` once, after its claim and inside its launch guard, which a channel
+/// that takes time to reach Codex asks again (`still`) right before its first request (FLOW-4).
 pub trait Channel: Send {
-    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value;
+    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>, still: Still) -> Value;
     /// Whether this send may wait for its receipt on a worker beside others (P12); held to `true` itself.
     fn pools(&self) -> Result<bool, HookFailed> {
         Ok(false)

@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use car_adv::capabilities::{Code, Said};
 use car_adv::codex::session::{self, Channel, SessionError, Submitted};
 use car_adv::engine::goal::GoalContinuation;
-use car_adv::engine::markerfree::{self, GuardRaised, LaunchGuard, Open};
+use car_adv::engine::markerfree::{self, GuardRaised, LaunchGuard, Look, Open};
 use car_machine::json::{Map, Value};
 
 use crate::proxied::int;
@@ -236,7 +236,13 @@ fn goal_call(name: &str, line: &Value) -> Result<Value, Fault> {
                 Value::Str(client) => Some(client.as_str().unwrap_or_default().to_owned()),
                 _ => Some(String::new()),
             };
-            Ok(hands.send_in(&thread, prompt, client.as_deref(), guard, None))
+            Ok(hands.send_in(
+                &thread,
+                prompt,
+                client.as_deref(),
+                Look::Within(guard),
+                None,
+            ))
         }
         "m2b_passed" => Ok(m2b(line)),
         _ => Err(Fault::new(
@@ -294,7 +300,7 @@ fn markerfree_call(name: &str, line: &Value) -> Result<Value, Fault> {
                 prompt,
                 client.as_deref(),
                 markerfree::text_input,
-                guard,
+                Look::Within(guard),
             ))
         }
         _ => Err(Fault::new(

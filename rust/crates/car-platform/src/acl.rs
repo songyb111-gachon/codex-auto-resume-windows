@@ -24,7 +24,7 @@ use windows::Win32::System::WindowsProgramming::GetComputerNameW;
 use windows::core::{PCWSTR, PWSTR};
 
 use crate::kernel::{sid_text, user_sid};
-use crate::paths::{from_wide, wide_os};
+use crate::paths::{from_wide, wide_file};
 use car_machine::vocab_gen::domain_vocabulary::StateAccess;
 
 const ACCESS_ALLOWED_ACE_TYPE: u8 = 0;
@@ -92,7 +92,7 @@ fn dacl_entries(dacl: *const ACL) -> Option<Vec<Entry>> {
 /// (identifier, access mask) for each entry of the folder's access list that lets someone in - or None when the list
 /// cannot be read. An empty list is a folder nobody may open.
 pub fn allowed_entries(path: &std::path::Path) -> Option<Vec<Entry>> {
-    let name = wide_os(path.as_os_str());
+    let name = wide_file(path);
     let mut descriptor = PSECURITY_DESCRIPTOR::default();
     let mut dacl: *mut ACL = std::ptr::null_mut();
     // SAFETY: out pointers of this frame; the descriptor the call allocates is owned (freed when the block ends) and

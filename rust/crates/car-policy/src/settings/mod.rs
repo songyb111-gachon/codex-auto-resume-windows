@@ -536,6 +536,102 @@ pub(crate) fn temporary_named(
     Err(last.unwrap_or_else(|| std::io::Error::other("no temporary name")))
 }
 
+/// How long a save waits for another program's: a save takes milliseconds, and a person is waiting for this one.
+const SAVE_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The settings file held for one edit, from its read to its replacement: until this is dropped no other edit reads it
+/// (PLAT-5). Every program of ours that writes the file does so through [`save`] or [`update`], and both hold it.
+pub struct Held {
+    file: Option<std::fs::File>,
+    path: std::path::PathBuf,
+    /// Held by the thread that holds it, whose own edits inside this one pass.
+    _thread: std::marker::PhantomData<*const ()>,
+}
+
+thread_local! {
+    static HOLDING: std::cell::RefCell<Vec<std::path::PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        if self.file.is_some() {
+            HOLDING.with_borrow_mut(|held| held.retain(|path| *path != self.path));
+        }
+    }
+}
+
+/// Holds the settings file at `path` for an edit that reads it before it calls [`save`] or [`update`]. The edit waits
+/// while another program or thread holds it, and is refused as a save that cannot be written once that has lasted
+/// [`SAVE_WAIT`]: nothing is changed, and the person is told their setting was not saved. The hold is an open file
+/// beside the settings, `settings.json.lock`, which no one else can open and which Windows deletes as it is closed - so
+/// a program that ends in the middle holds nothing. One left there read-only is made writable and held. Where the file
+/// cannot be made at all (no folder yet, one that is not writable) no one holds it, and the save says what is wrong.
+pub fn hold(path: &Path) -> Result<Held, SettingsError> {
+    let mut held = Held {
+        file: None,
+        path: path.to_path_buf(),
+        _thread: std::marker::PhantomData,
+    };
+    if HOLDING.with_borrow(|holding| holding.contains(&held.path)) {
+        return Ok(held);
+    }
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".lock");
+    let name = Path::new(&name);
+    let since = std::time::Instant::now();
+    loop {
+        match car_machine::pyfile::sole(name) {
+            Ok(file) => {
+                held.file = Some(file);
+                HOLDING.with_borrow_mut(|holding| holding.push(held.path.clone()));
+                return Ok(held);
+            }
+            Err(error) => {
+                let waited = since.elapsed();
+                let most = match error.raw_os_error() {
+                    Some(car_machine::pyfile::IN_USE) => SAVE_WAIT,
+                    // One just let go of, still on its way out, answers so for a moment too.
+                    Some(car_machine::pyfile::DENIED) => SAVE_WAIT / 10,
+                    _ => std::time::Duration::ZERO,
+                };
+                let there = std::fs::symlink_metadata(name);
+                if waited >= most {
+                    return match there {
+                        Err(gone) if gone.kind() == std::io::ErrorKind::NotFound => Ok(held),
+                        _ => Err(SettingsError::refused("cannot save settings")),
+                    };
+                }
+                if let Ok(there) = there
+                    && there.is_file()
+                    && there.permissions().readonly()
+                {
+                    let mut access = there.permissions();
+                    #[allow(clippy::permissions_set_readonly_false)]
+                    access.set_readonly(false);
+                    let _ = std::fs::set_permissions(name, access);
+                }
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+/// Observe only as the settings file at `path` says it now, under `policy`'s keys, given to `write` with the file held:
+/// no save comes between the reading and the writing, so the file and the state end up saying the same. `known`, what was
+/// read before, answers for a file that cannot be read now.
+pub fn observed<T>(
+    os: &dyn Os,
+    path: &Path,
+    policy: &managed::Managed,
+    known: &Map,
+    write: impl FnOnce(bool) -> T,
+) -> T {
+    let _held = hold(path);
+    let now = read(os, path).map(|stored| managed::clamp(&stored, policy));
+    let values = now.as_ref().unwrap_or(known);
+    write(values.get("observe_only").is_some_and(pyval::truthy))
+}
+
 /// `save(path, values)`: persist a complete settings dict atomically; what was written.
 pub fn save(os: &dyn Os, path: &Path, values: &Value) -> Result<Map, SettingsError> {
     let complete = Settings::read(os, values).into_map();
@@ -543,6 +639,7 @@ pub fn save(os: &dyn Os, path: &Path, values: &Value) -> Result<Map, SettingsErr
     if let Err(error) = std::fs::create_dir_all(folder) {
         return Err(SettingsError::Raised(os_error_class(&error)));
     }
+    let _held = hold(path)?;
     let data = file_bytes(&complete)?;
     if data.len() as u64 > MAX_SETTINGS_BYTES {
         return Err(SettingsError::refused(format!(
@@ -567,6 +664,9 @@ pub fn save(os: &dyn Os, path: &Path, values: &Value) -> Result<Map, SettingsErr
 /// `update(path, changes)`: validate and merge an edit into the stored settings.
 pub fn update(os: &dyn Os, path: &Path, changes: &Value) -> Result<Map, SettingsError> {
     let clean = validate_update(os, changes)?;
+    // The first save of all makes the folder, and holds the file in it like any other.
+    let _ = path.parent().map(std::fs::create_dir_all);
+    let _held = hold(path)?;
     let mut merged = kept(os, path)?;
     for (name, value) in clean {
         merged.insert(name, value);

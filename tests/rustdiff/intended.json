@@ -902622,5 +902622,137 @@
    }
   },
   "summary": "After a launch that did not start, the conversation's spacing is said as `not_due`, not as a continuation that went."
+ },
+ {
+  "id": "FLOW-6-newer-reset-corpus",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixlim: a usage limit that waits keeps the newest reset Codex has reported, in its record and in what a person is told, and is given up a day after that one (FLOW-6)."
+  },
+  "family": "diffs_engine",
+  "test": "EngineTraceDiff.test_corpus",
+  "cases": {
+   "t28_not_restored_after_reset: reset_at": {
+    "reference": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       "1788631600.0"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       "1788631600.0"
+      ]
+     ],
+     [
+      6,
+      [
+       "1788631700.0"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "A usage limit that waits writes a later reset into its record as soon as Codex reports one (bug hunt FLOW-6), where v0.6.26 kept the first reset and forgot the later one with the next reading that names none: the wait, the countdown shown and the day after which the record is given up then start from the newest reset. A notice about the record says the same time. A limit that came with no reset, and every other step of these traces, are v0.6.26's."
+ },
+ {
+  "id": "FLOW-6-newer-reset-inputs",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixlim: a usage limit that waits keeps the newest reset Codex has reported, in its record and in what a person is told, and is given up a day after that one (FLOW-6)."
+  },
+  "family": "diffs_engine_inputs",
+  "test": "EngineInputsDiff.test_clock_set_back",
+  "cases": {
+   "s4_clock_set_back: reset_at": {
+    "reference": [
+     [
+      0,
+      []
+     ],
+     [
+      3,
+      [
+       "1788631600.0"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      []
+     ],
+     [
+      3,
+      [
+       "1788631600.0"
+      ]
+     ],
+     [
+      6,
+      [
+       "1788635200.0"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "A usage limit that waits writes a later reset into its record as soon as Codex reports one (bug hunt FLOW-6), where v0.6.26 kept the first reset and forgot the later one with the next reading that names none: the wait, the countdown shown and the day after which the record is given up then start from the newest reset. A notice about the record says the same time. A limit that came with no reset, and every other step of these traces, are v0.6.26's."
+ },
+ {
+  "id": "FLOW-6-newer-reset-plug",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixlim: a usage limit that waits keeps the newest reset Codex has reported, in its record and in what a person is told, and is given up a day after that one (FLOW-6)."
+  },
+  "family": "diffs_engine_plug",
+  "test": "EnginePlugDiff.test_corpus_with_a_deferring_plug",
+  "cases": {
+   "pd_t28_not_restored_after_reset: reset_at": {
+    "reference": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       "1788631600.0"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       "1788631600.0"
+      ]
+     ],
+     [
+      6,
+      [
+       "1788631700.0"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "A usage limit that waits writes a later reset into its record as soon as Codex reports one (bug hunt FLOW-6), where v0.6.26 kept the first reset and forgot the later one with the next reading that names none: the wait, the countdown shown and the day after which the record is given up then start from the newest reset. A notice about the record says the same time. A limit that came with no reset, and every other step of these traces, are v0.6.26's."
  }
 ]

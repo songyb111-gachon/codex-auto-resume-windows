@@ -19,9 +19,10 @@ use car_policy::classify::gates::{
 };
 use car_policy::plug::{Alternative, Answer, Point, QUEUED, Sender};
 
+use crate::launches::SubmissionGuard;
 use crate::options::{LimitsMap, limits_of};
 use crate::py::{self, field, get, s, text_of, truthy};
-use crate::seam::{Claim, LaunchGuard};
+use crate::seam::Claim;
 use crate::{Engine, Row, UNSENT};
 
 /// What the app said of a conversation it does not hold, and the reason a record waits with (else UNKNOWN).
@@ -82,21 +83,6 @@ fn reason_of(vector: &Vector, name: &str) -> String {
         .get(name)
         .map(|gate| gate.1.clone())
         .unwrap_or_default()
-}
-
-/// The launch guard of one record: `store.submission_guard(key)`, entered when the send enters it.
-pub struct SubmissionGuard<'a> {
-    pub store: &'a dyn crate::Store,
-    pub key: String,
-}
-
-impl LaunchGuard for SubmissionGuard<'_> {
-    fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
-        self.store.submission_guard(&self.key, body)
-    }
-    fn key(&self) -> Option<&str> {
-        Some(&self.key)
-    }
 }
 
 impl Engine {
@@ -474,13 +460,14 @@ impl Engine {
         let usage = self.usage()?;
         if !matches!(field(&usage, "available")?, Value::Bool(true)) {
             if !resend && !self.parked(&current, vector)? {
+                let later = self.later_reset(&current, &usage)?;
                 self.transition(
                     &current,
                     "waiting_for_usage",
                     Some("usage_recheck_failed"),
                     Some(900.0),
                     None,
-                    Row::new(),
+                    later,
                 )?;
             }
             return Ok(());
@@ -675,7 +662,7 @@ impl Engine {
         }
         let response = {
             let guard = SubmissionGuard {
-                store: self.store.as_ref(),
+                engine: self,
                 key: key.clone(),
             };
             let words = Str::from(words.as_str());

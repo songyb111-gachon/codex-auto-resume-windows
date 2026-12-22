@@ -119,8 +119,17 @@ pub fn host_name() -> Option<String> {
 /// it lists them); None where the lookup fails (Python's `socket.gaierror`, an OSError).
 pub fn ipv4_addresses(name: &str) -> Option<Vec<[u8; 4]>> {
     use windows::Win32::Networking::WinSock::{
-        ADDRINFOW, AF_INET, FreeAddrInfoW, GetAddrInfoW, SOCKADDR_IN, WSADATA, WSAStartup,
+        ADDRINFOW, AF_INET, FreeAddrInfoW, GetAddrInfoW, SOCKADDR_IN, WSACleanup, WSADATA,
+        WSAStartup,
     };
+    /// One `WSAStartup` given back when dropped, whichever way the lookup ends.
+    struct Started;
+    impl Drop for Started {
+        fn drop(&mut self) {
+            // SAFETY: made only after a WSAStartup that succeeded, and dropped once.
+            unsafe { WSACleanup() };
+        }
+    }
     let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
     let hints = ADDRINFOW {
         ai_family: i32::from(AF_INET.0),
@@ -134,6 +143,7 @@ pub fn ipv4_addresses(name: &str) -> Option<Vec<[u8; 4]>> {
         if WSAStartup(0x0202, &mut data) != 0 {
             return None;
         }
+        let _started = Started;
         if GetAddrInfoW(
             windows::core::PCWSTR(wide.as_ptr()),
             windows::core::PCWSTR::null(),

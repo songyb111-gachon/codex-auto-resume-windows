@@ -312,3 +312,29 @@ fn the_reader_sees_what_it_is_written_to_see() {
         .expect("the built setup program");
     assert_eq!(Pe::read(&setup).subsystem(), 2, "a GUI program reads 2");
 }
+
+/// RT_MANIFEST (24) of every program this crate ships: it asks for no elevation (Windows' installer detection would,
+/// for a program whose name says setup) and takes a path past 260 characters where Windows allows it, as python.exe's
+/// own manifest did (FLOW-7, PLAT-7, PLAT-8).
+#[test]
+fn every_program_runs_as_the_user_and_takes_a_long_path() {
+    for program in [
+        env!("CARGO_BIN_EXE_codex-auto-resume"),
+        env!("CARGO_BIN_EXE_codex-auto-resume-setup"),
+        env!("CARGO_BIN_EXE_codex-auto-resume-mcp"),
+        env!("CARGO_BIN_EXE_codex-auto-resume-link"),
+    ] {
+        let image = std::fs::read(program).unwrap();
+        let manifest = Pe::read(&image).resource(24).expect("a manifest");
+        let text = std::str::from_utf8(manifest).unwrap();
+        assert!(text.starts_with("<?xml version=\"1.0\""), "{program}");
+        assert!(text.contains(r#"<requestedExecutionLevel level="asInvoker" uiAccess="false" />"#));
+        assert!(text.contains(
+            r#"<longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>"#
+        ));
+        assert!(
+            !text.contains('\r'),
+            "{program}: the bytes follow the checkout"
+        );
+    }
+}

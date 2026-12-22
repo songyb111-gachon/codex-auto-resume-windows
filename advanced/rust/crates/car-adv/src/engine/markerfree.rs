@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::domain::ids;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Channel, HookFailed};
+use car_policy::plug::{Alternative, Channel, HookFailed, Still};
 
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::headless::Opener;
@@ -105,20 +105,33 @@ pub trait LaunchGuard {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GuardRaised;
 
+/// Core's launch guard as a send meets it once more after its session is open, which takes seconds.
+pub enum Look<'a> {
+    /// The guard asked again, right before the first request is written.
+    Again(Still<'a>),
+    /// A guard handed in whole, the opening and the first request inside it (a test seam), or none.
+    Within(Option<&'a mut dyn LaunchGuard>),
+}
+
 /// What [`opened_in`] gives: the session entered and the first request's answer to wait for, or what core is told.
 pub type Opened = Result<(Box<dyn session::Channel>, Option<session::Submitted>), Value>;
 
 /// The reference's `_opened(launch_guard, first)` (goal) and `send`'s own `with` (marker free): consent held at the
-/// guard, a session opened and entered, and `first` - (method, params) - written inside the guard with the opening; or
-/// what core is told: consent refused at the guard, or no session (nothing was asked of Codex). A guard that fails as it
+/// guard, a session opened and entered, and `first` - (method, params) - written inside the guard with the opening, or
+/// once the guard asked again still permits it ([`Look::Again`]); or what core is told: consent refused at the guard, or
+/// no session (nothing was asked of Codex). A guard that fails as it
 /// closes, after the first request was written, gives the session and that request's answer to read, never an unsent
 /// attempt.
 pub fn opened_in(
     open: &Open,
     capability: &str,
-    guard: Option<&mut dyn LaunchGuard>,
+    look: Look,
     mut first: Option<(&str, Value)>,
 ) -> Opened {
+    let (still, guard) = match look {
+        Look::Again(still) => (Some(still), None),
+        Look::Within(guard) => (None, guard),
+    };
     let mut entered: Option<Box<dyn session::Channel>> = None;
     let mut pending: Option<session::Submitted> = None;
     let mut body = |entered: &mut Option<Box<dyn session::Channel>>,
@@ -131,6 +144,9 @@ pub fn opened_in(
         let mut channel = made?;
         channel.enter().map_err(|_| ())?;
         let channel = entered.insert(channel);
+        if still.is_some_and(|still| !still()) {
+            return Err(());
+        }
         if let Some((method, params)) = first.take() {
             *pending = Some(session::submitted(channel.as_mut(), method, Some(params)));
         }
@@ -141,7 +157,13 @@ pub fn opened_in(
             Ok(()) => entered
                 .map(|channel| (channel, pending))
                 .ok_or_else(|| not_started("queue_spawn_failed")),
-            Err(()) => Err(not_started("queue_spawn_failed")),
+            Err(()) => match entered {
+                Some(mut channel) => {
+                    channel.exit();
+                    Err(not_started("queue_consent_refused"))
+                }
+                None => Err(not_started("queue_spawn_failed")),
+            },
         };
     };
     let permitted = match guard.enter() {
@@ -173,18 +195,8 @@ pub fn opened_in(
 }
 
 /// `MarkerFreeContinuation.send`'s body: `params` added under `capability`'s session; never raises.
-pub fn send_params(open: &Open, capability: &str, params: Value) -> Value {
-    send_params_in(open, capability, params, None)
-}
-
-/// [`send_params`] with a launch guard handed in (a test seam, [`LaunchGuard`]): the add written inside it.
-pub fn send_params_in(
-    open: &Open,
-    capability: &str,
-    params: Value,
-    guard: Option<&mut dyn LaunchGuard>,
-) -> Value {
-    let (mut channel, pending) = match opened_in(open, capability, guard, Some((METHOD, params))) {
+pub fn send_params_in(open: &Open, capability: &str, params: Value, look: Look) -> Value {
+    let (mut channel, pending) = match opened_in(open, capability, look, Some((METHOD, params))) {
         Ok(opened) => opened,
         Err(told) => return told,
     };
@@ -221,11 +233,13 @@ pub fn send(
     prompt: &Str,
     client_id: Option<&str>,
     input: impl FnOnce(&Str) -> Value,
+    still: Still,
 ) -> Value {
-    send_in(open, capability, thread_id, prompt, client_id, input, None)
+    let look = Look::Again(still);
+    send_in(open, capability, thread_id, prompt, client_id, input, look)
 }
 
-/// [`send`] with a launch guard handed in (a test seam, [`LaunchGuard`]).
+/// [`send`] with the look it goes by.
 pub fn send_in(
     open: &Open,
     capability: &str,
@@ -233,7 +247,7 @@ pub fn send_in(
     prompt: &Str,
     client_id: Option<&str>,
     input: impl FnOnce(&Str) -> Value,
-    guard: Option<&mut dyn LaunchGuard>,
+    look: Look,
 ) -> Value {
     let thread = word(thread_id);
     if !ids::is_uuid(&thread)
@@ -248,7 +262,7 @@ pub fn send_in(
         ("input", input(prompt)),
         ("clientUserMessageId", word(&client)),
     ]);
-    send_params_in(open, capability, params, guard)
+    send_params_in(open, capability, params, look)
 }
 
 /// True where `measurement` passed on the Codex in force, else why not as the statement's warning words say it.
@@ -284,9 +298,9 @@ pub struct MarkerFreeChannel {
 }
 
 impl Channel for MarkerFreeChannel {
-    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value {
+    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>, still: Still) -> Value {
         send(
-            &self.open, CAPABILITY, thread_id, prompt, client_id, text_input,
+            &self.open, CAPABILITY, thread_id, prompt, client_id, text_input, still,
         )
     }
     fn pools(&self) -> Result<bool, HookFailed> {

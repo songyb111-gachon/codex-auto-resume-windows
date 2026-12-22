@@ -6,9 +6,12 @@
 //! another process fails while a writer holds it). Rust's `std::fs::OpenOptions` shares delete too. Every file the
 //! product opens goes through [`options`] (or [`read`]) so that it is held as the reference holds it.
 
+use std::borrow::Cow;
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::Path;
+#[cfg(windows)]
+use std::path::PathBuf;
 
 /// `FILE_SHARE_READ | FILE_SHARE_WRITE`: the C runtime's `_SH_DENYNO`, which every Python open uses.
 pub const PYTHON_SHARE: u32 = 0x1 | 0x2;
@@ -24,9 +27,68 @@ pub fn options() -> OpenOptions {
     options
 }
 
+/// The longest name, in UTF-16 units, a call is given as it is written: Windows takes up to 259 (247 of a folder), and
+/// SQLite adds `-journal` to a database's.
+#[cfg(windows)]
+const PLAIN_NAME: usize = 239;
+
+/// A file's name for a call that is not std's (std does this by itself): one that Windows' own limit of 260 characters
+/// would refuse in its extended form, `\\?\C:\...` or `\\?\UNC\server\share\...`, made whole first because Windows takes
+/// an extended name to the letter; any other as it is. The programs' manifests lift the limit too, but only where the
+/// PC allows it (LongPathsEnabled, off by default), so a home under a long folder works on every PC (FLOW-7, PLAT-7,
+/// PLAT-8). For opening a file only: a name that is shown, kept or compared is the plain one.
+#[cfg(windows)]
+pub fn extended(path: &Path) -> Cow<'_, Path> {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+
+    let plain = |path: &Path| path.as_os_str().encode_wide().count() <= PLAIN_NAME;
+    if path.is_absolute() && plain(path) {
+        return Cow::Borrowed(path);
+    }
+    let whole = match std::path::absolute(path) {
+        Ok(whole) if !plain(&whole) => whole,
+        _ => return Cow::Borrowed(path),
+    };
+    let name: Vec<u16> = whole.as_os_str().encode_wide().collect();
+    let begins = |text: &str| name.starts_with(&text.encode_utf16().collect::<Vec<u16>>());
+    let (prefix, rest) = if begins(r"\\?\") || begins(r"\\.\") {
+        return Cow::Borrowed(path);
+    } else if begins(r"\\") {
+        (r"\\?\UNC", &name[1..])
+    } else {
+        (r"\\?\", &name[..])
+    };
+    let long: Vec<u16> = prefix.encode_utf16().chain(rest.iter().copied()).collect();
+    Cow::Owned(PathBuf::from(std::ffi::OsString::from_wide(&long)))
+}
+
+#[cfg(not(windows))]
+pub fn extended(path: &Path) -> Cow<'_, Path> {
+    Cow::Borrowed(path)
+}
+
 /// `File::open` (read only), shared as Python shares.
 pub fn open(path: impl AsRef<Path>) -> std::io::Result<File> {
     options().read(true).open(path)
+}
+
+/// ERROR_SHARING_VIOLATION: another handle holds the file. ERROR_ACCESS_DENIED: it may not be opened, or is being deleted.
+pub const IN_USE: i32 = 32;
+pub const DENIED: i32 = 5;
+
+/// `path` made and opened so that nobody else can open it, and deleted by Windows as it is closed, whoever closes it.
+pub fn sole(path: &Path) -> std::io::Result<File> {
+    let mut options = OpenOptions::new();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // GENERIC_WRITE | DELETE, shared with no one, FILE_FLAG_DELETE_ON_CLOSE.
+        options
+            .access_mode(0x4000_0000 | 0x0001_0000)
+            .share_mode(0)
+            .custom_flags(0x0400_0000);
+    }
+    options.write(true).create(true).truncate(false).open(path)
 }
 
 /// The Python class of an OSError raised for `error` (winerror -> errno -> class, as CPython maps them).
@@ -198,5 +260,32 @@ mod tests {
         assert_eq!(std::fs::read(&to).unwrap(), b"new");
         assert!(!from.exists());
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The extended form is for a name too long as it is written alone: made whole, once, in both shapes a name has.
+    #[test]
+    fn only_a_name_past_the_limit_is_extended() {
+        let of = |text: &str| extended(Path::new(text)).to_string_lossy().into_owned();
+        for units in [100, PLAIN_NAME] {
+            let name = format!(r"C:\{}", "\u{ac00}".repeat(units - 3));
+            assert_eq!(of(&name), name);
+        }
+        let long = "\u{ac00}".repeat(PLAIN_NAME - 2);
+        assert_eq!(of(&format!(r"C:\{long}")), format!(r"\\?\C:\{long}"));
+        assert_eq!(
+            of(&format!("C:/a/../b/{long}/.")),
+            format!(r"\\?\C:\b\{long}")
+        );
+        assert_eq!(
+            of(&format!(r"\\server\share\{long}")),
+            format!(r"\\?\UNC\server\share\{long}")
+        );
+        let extended = format!(r"\\?\C:\{long}");
+        assert_eq!(of(&extended), extended);
+        // A relative name is measured where it leads, and stays as it is while that is short.
+        assert_eq!(of("settings.json"), "settings.json");
+        let folder = std::env::current_dir().unwrap();
+        assert_eq!(of(&long), format!(r"\\?\{}\{long}", folder.display()));
+        assert_eq!(of(""), "");
     }
 }
