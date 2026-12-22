@@ -276,10 +276,36 @@ pub fn begin_pairing(state: &AdvancedState, code: &Value, now: f64) -> Result<()
 pub fn pairing(state: &AdvancedState) -> Result<Option<Row>> {
     state.read(|connection| match connection {
         None => Ok(None),
-        Some(connection) => sql::one(
+        Some(connection) => pairing_in(connection),
+    })
+}
+
+/// [`pairing`] inside a transaction that goes on to change it.
+pub(crate) fn pairing_in(connection: &rusqlite::Connection) -> Result<Option<Row>> {
+    sql::one(
+        connection,
+        "SELECT * FROM remote WHERE channel = 'telegram'",
+        &[],
+    )
+}
+
+/// The pairing of `code` taken back - no courier listens for it - and what stood before it put back; nothing where
+/// another code took its place meanwhile.
+pub fn undo_pairing(state: &AdvancedState, code: &str, before: Option<&Row>) -> Result<()> {
+    let old = |name: &str, none: Value| before.map_or(none, |row| sql::get(row, name).clone());
+    state.writing(|connection| {
+        sql::exec(
             connection,
-            "SELECT * FROM remote WHERE channel = 'telegram'",
-            &[],
-        ),
+            "UPDATE remote SET paired_at = ?, bad_codes = ?, code_digest = ?, code_expires_at = ? \
+             WHERE channel = 'telegram' AND code_digest = ?",
+            &[
+                old("paired_at", Value::Null),
+                old("bad_codes", Value::from(0)),
+                old("code_digest", Value::Null),
+                old("code_expires_at", Value::Null),
+                string(&digest(code)),
+            ],
+        )?;
+        Ok(())
     })
 }

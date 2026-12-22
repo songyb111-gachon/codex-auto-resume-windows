@@ -497,21 +497,153 @@ fn drop_row(
 }
 
 // ------------------------------------------------------------------------------------------ Telegram's pairing
+/// The pairing of the code `digest` ended; whether it was still the one under way. Another code, a forgotten bot or
+/// another one leaves the row to whoever wrote it.
 fn end_pairing(
     runtime: &dyn Runtime,
-    offset: &Value,
-    paired_at: &Value,
-    bad: &Value,
-) -> Result<(), crate::state::Error> {
+    digest: &Value,
+    offset: i64,
+    bad: i64,
+) -> Result<bool, crate::state::Error> {
     runtime.state().writing(|connection| {
-        sql::exec(
+        let ended = sql::exec(
             connection,
-            "UPDATE remote SET code_digest = NULL, code_expires_at = NULL, paired_at = ?, \
-             update_offset = coalesce(?, update_offset), bad_codes = coalesce(?, bad_codes) WHERE channel = 'telegram'",
-            &[paired_at.clone(), offset.clone(), bad.clone()],
+            "UPDATE remote SET code_digest = NULL, code_expires_at = NULL, paired_at = NULL, update_offset = ?, \
+             bad_codes = ? WHERE channel = 'telegram' AND code_digest = ?",
+            &[int(offset), int(bad), digest.clone()],
         )?;
-        Ok(())
+        Ok(ended != 0)
     })
+}
+
+/// What one reply to a pairing came to.
+enum Read {
+    /// The code has not come: the pairing goes on, from this place in the messages.
+    On(i64),
+    /// The chat that sent the code is kept.
+    Paired,
+    /// The last of [`BAD_CODES`] other codes came.
+    TooMany,
+    /// The code this reply was waited for is no longer the one under way, or its bot is not the one kept.
+    NotOurs,
+}
+
+/// One reply's messages held to the code `digest`, in one transaction with what they change - the chat, the place in
+/// the messages, the codes counted - so that a reply waited for a code, a bot or a pairing since replaced changes
+/// nothing. `read_at` is when it arrived, None where it held no message.
+fn read_codes(
+    runtime: &dyn Runtime,
+    secrets: &Secrets<'_>,
+    token: &str,
+    digest: &Value,
+    updates: &[Map],
+    read_at: Option<f64>,
+) -> Result<Read, Raised> {
+    let mut chat_kept: Option<(keep::Before, Value)> = None;
+    let mut refused = false;
+    let done = runtime.state().writing(|connection| {
+        let row = keep::pairing_in(connection)?.unwrap_or_default();
+        if !sql::py_eq(sql::get(&row, "code_digest"), digest)
+            || keep::read(secrets, "telegram_token").ok().flatten().as_deref() != Some(token)
+        {
+            return Ok(Read::NotOurs);
+        }
+        // a code counts until it expires, and not after - however late the reply that brings it
+        let expires = crate::state::py::as_f64(sql::get(&row, "code_expires_at"));
+        let live = read_at.is_some_and(|at| expires.is_some_and(|expires| at < expires));
+        let mut offset = or_zero(sql::get(&row, "update_offset"));
+        let mut bad = or_zero(sql::get(&row, "bad_codes"));
+        let mut read = None;
+        for update in updates {
+            if let Some(number) = update.get("update_id").and_then(crate::state::py::small)
+                && number >= offset
+            {
+                offset = number + 1;
+            }
+            let message = match update.get("message") {
+                Some(Value::Object(message)) => message.clone(),
+                _ => Map::new(),
+            };
+            let text = match message.get("text") {
+                Some(Value::Str(text)) => car_machine::pytext::strip(
+                    &as_text(&Value::Str(text.clone())).unwrap_or_default(),
+                )
+                .to_owned(),
+                _ => String::new(),
+            };
+            let chat = match message.get("chat") {
+                Some(Value::Object(chat)) => chat.get("id").cloned(),
+                _ => None,
+            };
+            let Some(Value::Int(chat)) = chat else {
+                continue;
+            };
+            if !live || !keep::is_code(&text) {
+                continue;
+            }
+            if sql::py_eq(&Value::from(keep::digest(&text)), digest) {
+                // the name kept is the old chat's: it goes with it, and the new one's is written where it has one
+                let id = car_machine::pytext::py_str(&Value::Int(chat));
+                let own = [(keep::CHAT_NAME, None)];
+                match keep::change(secrets, ("telegram_chat", &id), &own) {
+                    Ok(before) => {
+                        let named = message.get("chat").cloned().unwrap_or(Value::Null);
+                        chat_kept = Some((before, named));
+                    }
+                    Err(_) => {
+                        refused = true;
+                        return Err(crate::state::Error::state("the chat could not be kept"));
+                    }
+                }
+                read = Some(Read::Paired);
+                break;
+            }
+            bad += 1;
+            if bad >= BAD_CODES {
+                bad = BAD_CODES;
+                read = Some(Read::TooMany);
+                break;
+            }
+        }
+        match read {
+            None => {
+                sql::exec(
+                    connection,
+                    "UPDATE remote SET update_offset = ?, bad_codes = ? WHERE channel = 'telegram'",
+                    &[int(offset), int(bad)],
+                )?;
+                Ok(Read::On(offset))
+            }
+            Some(read) => {
+                let (paired_at, bad) = match (&read, read_at) {
+                    (Read::Paired, Some(at)) => (float(at), 0),
+                    _ => (Value::Null, bad),
+                };
+                sql::exec(
+                    connection,
+                    "UPDATE remote SET code_digest = NULL, code_expires_at = NULL, paired_at = ?, update_offset = ?, \
+                     bad_codes = ? WHERE channel = 'telegram'",
+                    &[paired_at, int(offset), int(bad)],
+                )?;
+                Ok(read)
+            }
+        }
+    });
+    match (done, chat_kept) {
+        (Ok(read), kept) => {
+            if let Some((_, named)) = kept {
+                keep::keep_chat_name(secrets, &named);
+            }
+            Ok(read)
+        }
+        (Err(_), _) if refused => Err(Raised::Send(Failure::raised("SecretError"))),
+        (Err(error), kept) => {
+            if let Some((before, _)) = kept {
+                before.put_back(secrets);
+            }
+            Err(error.into())
+        }
+    }
 }
 
 /// `_updates(reply)` / `telegram.readable`: the updates of a getUpdates reply, or None for one that cannot be read as
@@ -562,26 +694,51 @@ pub fn pair(
     clock: &dyn Fn() -> f64,
     sleep: &dyn Fn(f64),
 ) -> Result<i32, Raised> {
+    loop {
+        // each code is read for with the bot it was made for: a code or a bot replaced under way starts this again
+        if let Some(code) = pair_one(runtime, secrets, opener, clock, sleep)? {
+            return Ok(code);
+        }
+    }
+}
+
+/// [`pair`] for the code and the bot kept now; None where another one took its place before this one ended.
+fn pair_one(
+    runtime: &dyn Runtime,
+    secrets: &Secrets<'_>,
+    opener: &dyn Opener,
+    clock: &dyn Fn() -> f64,
+    sleep: &dyn Fn(f64),
+) -> Result<Option<i32>, Raised> {
     let token = match keep::read(secrets, "telegram_token") {
         Ok(token) => token.unwrap_or_default(),
-        Err(_) => return Ok(EXIT_REFUSED),
+        Err(_) => return Ok(Some(EXIT_REFUSED)),
     };
     if !address::fits(&token, Shape::TelegramToken) {
-        return Ok(EXIT_REFUSED);
+        return Ok(Some(EXIT_REFUSED));
     }
     let row = keep::pairing(runtime.state())?;
     let start = clock();
     let Some(row) = row else {
-        return Ok(EXIT_REFUSED);
+        return Ok(Some(EXIT_REFUSED));
     };
     let digest = sql::get(&row, "code_digest").clone();
     let expires = match sql::get(&row, "code_expires_at") {
         Value::Float(at) if !matches!(digest, Value::Null) && *at > start => *at,
-        _ => return Ok(EXIT_REFUSED),
+        _ => return Ok(Some(EXIT_REFUSED)),
     };
     let deadline = expires.min(start + PAIR_SECONDS);
     let mut offset = or_zero(sql::get(&row, "update_offset"));
-    let mut bad = or_zero(sql::get(&row, "bad_codes"));
+    let ended = |offset: i64, code: i32| -> Result<Option<i32>, Raised> {
+        let bad =
+            keep::pairing(runtime.state())?.map_or(0, |row| or_zero(sql::get(&row, "bad_codes")));
+        Ok(end_pairing(runtime, &digest, offset, bad)?.then_some(code))
+    };
+    let off = || {
+        let states = runtime.states();
+        states.is_ok_and(|states| states.state_of(CAPABILITY) == ArmingState::Off)
+    };
+    let was_off = off();
     while clock() < deadline {
         let wait = (deadline - clock()).clamp(1.0, PAIR_POLL) as i64;
         let url = format!(
@@ -592,8 +749,7 @@ pub fn pair(
             Ok(reply) => reply,
             Err(Failure::Failed { word, status }) => {
                 if outbox::REFUSING.contains(&word) && status != Some(CONFLICT) {
-                    end_pairing(runtime, &int(offset), &Value::Null, &int(bad))?;
-                    return Ok(EXIT_REFUSED);
+                    return ended(offset, EXIT_REFUSED);
                 }
                 sleep(2.0);
                 continue;
@@ -603,61 +759,19 @@ pub fn pair(
         let updates = readable(&reply)
             .map_err(|()| Raised::Send(Failure::raised("RecursionError")))?
             .unwrap_or_default();
-        for update in updates {
-            if let Some(number) = update.get("update_id").and_then(crate::state::py::small)
-                && number >= offset
-            {
-                offset = number + 1;
-            }
-            let message = match update.get("message") {
-                Some(Value::Object(message)) => message.clone(),
-                _ => Map::new(),
-            };
-            let text = match message.get("text") {
-                Some(Value::Str(text)) => car_machine::pytext::strip(
-                    &as_text(&Value::Str(text.clone())).unwrap_or_default(),
-                )
-                .to_owned(),
-                _ => String::new(),
-            };
-            let chat = match message.get("chat") {
-                Some(Value::Object(chat)) => chat.get("id").cloned(),
-                _ => None,
-            };
-            let Some(Value::Int(chat)) = chat else {
-                continue;
-            };
-            if !keep::is_code(&text) {
-                continue;
-            }
-            if sql::py_eq(&Value::from(keep::digest(&text)), &digest) {
-                secrets
-                    .write(
-                        CAPABILITY,
-                        &string("telegram_chat"),
-                        &Value::from(car_machine::pytext::py_str(&Value::Int(chat.clone()))),
-                    )
-                    .map_err(|_| Raised::Send(Failure::raised("SecretError")))?;
-                keep::keep_chat_name(secrets, message.get("chat").unwrap_or(&Value::Null));
-                end_pairing(runtime, &int(offset), &float(clock()), &int(0))?;
-                return Ok(EXIT_DONE);
-            }
-            bad += 1;
-            if bad >= BAD_CODES {
-                end_pairing(runtime, &int(offset), &Value::Null, &int(BAD_CODES))?;
-                trip_remote(runtime);
-                return Ok(EXIT_NOT_PAIRED);
-            }
+        if !was_off && off() {
+            return ended(offset, EXIT_REFUSED);
         }
-        runtime.state().writing(|connection| {
-            sql::exec(
-                connection,
-                "UPDATE remote SET update_offset = ?, bad_codes = ? WHERE channel = 'telegram'",
-                &[int(offset), int(bad)],
-            )?;
-            Ok(())
-        })?;
+        let read_at = (!updates.is_empty()).then(clock);
+        match read_codes(runtime, secrets, &token, &digest, &updates, read_at)? {
+            Read::On(at) => offset = at,
+            Read::Paired => return Ok(Some(EXIT_DONE)),
+            Read::TooMany => {
+                trip_remote(runtime);
+                return Ok(Some(EXIT_NOT_PAIRED));
+            }
+            Read::NotOurs => return Ok(None),
+        }
     }
-    end_pairing(runtime, &int(offset), &Value::Null, &int(bad))?;
-    Ok(EXIT_NOT_PAIRED)
+    ended(offset, EXIT_NOT_PAIRED)
 }

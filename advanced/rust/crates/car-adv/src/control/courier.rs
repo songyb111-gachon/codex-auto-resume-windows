@@ -270,10 +270,16 @@ pub fn begin_pair(
     }
     let code = code();
     let now = runtime.clock();
-    if keep::begin_pairing(runtime.state(), &Value::from(code.as_str()), now).is_err() {
+    let state = runtime.state();
+    let Ok(before) = keep::pairing(state) else {
+        return refused(Refusal::StateUnavailable);
+    };
+    if keep::begin_pairing(state, &Value::from(code.as_str()), now).is_err() {
         return refused(Refusal::StateUnavailable);
     }
     if !start(&["--pair"]) {
+        // no one listens for this code: the commands go on, and so does a code given before
+        let _ = keep::undo_pairing(state, &code, before.as_ref());
         return refused(Refusal::CourierUnavailable);
     }
     object([
