@@ -280,8 +280,9 @@ When there is one newer than both the version you have and the newest release, a
 offer first, it asks whether to install it - and **Not now** is the button Enter presses. Saying yes
 installs that pre-release over the version you have, in the edition you have, after checking it
 against the checksum published beside it, and keeps your settings, your pause, everything waiting
-and the sign-in choice. Nothing else installs a pre-release: not the watcher, not the panel inside
-Codex and not Codex's tools, and `scripts/bootstrap.ps1 -Update` still installs releases only. From
+and the sign-in choice. The one other way to a pre-release is yours too: [Install another version...](#installing-another-version),
+which lists the pre-releases and installs the one you pick once you confirm it. The watcher, the panel inside
+Codex and Codex's tools install none, and `scripts/bootstrap.ps1 -Update` still installs releases only. From
 a command line, `-CheckOnly` prints the pre-release it found on a line of its own
 (`prerelease: v<version>`), and `-Version <version>` installs it. Where GitHub's list cannot be read, the
 answer says that pre-releases could not be checked, beside an answer about releases that does not depend on them;
@@ -831,7 +832,9 @@ ownership information. It never acquires a lock on the app's file.
   also fetches the edition's own measurement data, a file of its own, never the standard data above. It is trusted
   only so far: a measurement this release says failed stays failed, data for any Codex but your exact version is
   passed over, a failure in it adds the warning, a pass in it removes the "not measured" warning only for your exact
-  version, and data that has expired or is malformed anywhere is ignored whole. It hides and shows no capability.
+  version, and data that is malformed anywhere, is meant for a newer release or is older than what is in force is ignored whole.
+  Once it expires, its passes stop counting; its failures for your exact version stand, marked as old in Diagnostics, until newer
+  data takes its place. It hides and shows no capability.
 
   From v0.6.19 the Dashboard writes such a report of your own as well, in either edition:
   **Diagnostics > Compatibility report from this PC...** reads this installation's own records -
@@ -947,7 +950,7 @@ it off for one conversation, asking for a re-check, postponing a recovery. Previ
 the watcher, cancelling a recovery, giving a recovery its attempts back, letting a recovery that waits
 for you continue and clearing the history are all marked with MCP's `destructiveHint` to request approval. Codex and your approval settings
 decide whether to show a prompt; this project's tests check the annotations, and actual
-Codex approval behavior has not been observed for this release.
+Codex approval behavior has not been observed.
 
 The plugin is a thin front end over the same validated control layer the command line and the Start
 Menu window use: its tools call that layer directly, and the skill falls back to the commands below
@@ -1886,8 +1889,8 @@ Design rules enforced in code:
   category listed as never recovered under
   [What is recovered, and what is not](#what-is-recovered-and-what-is-not).
 - **Values are data, not script.** Windows PowerShell runs the installer, the uninstaller and the
-  plugin's setup script. The tool's own code also uses it, each time with a fixed script, to list
-  the ChatGPT/Codex processes and raise notifications (and, until v0.6.27, to create the Start Menu shortcut). Values such
+  plugin's setup script. The tool's own code also uses it, each time with a fixed script, to raise Windows notifications
+  (and, until v0.6.24, to list the ChatGPT/Codex processes and, until v0.6.27, to create the Start Menu shortcut). Values such
   as a conversation title or a folder name reach those scripts as environment variables, which the
   scripts read as plain text and do not run. Releases v0.4.0 through v0.5.6 wrote those names into
   the script text, where a name containing a curly quote could run PowerShell; v0.5.7 and later
@@ -1954,8 +1957,9 @@ to wherever your other Git marketplaces are hosted:
   compatibility data* on the same page - and a *Check for updates* that github.com answered -
   fetches the Codex compatibility data with one `GET` to one fixed address on
   raw.githubusercontent.com, with nothing about your machine in it; this installation's own
-  validator keeps it only if it is valid, and it can only make the watcher more careful. None of
-  it happens unless you ask for it. What other people report about a Codex version is not fetched at
+  validator keeps it only if it is valid, and it can only make the watcher more careful. In the advanced edition the
+  same press makes one more `GET` like it, for that edition's measurement data. None of
+  it happens unless you ask for it (the advanced edition's weekly update check, off until you turn it on, asks for you). What other people report about a Codex version is not fetched at
   all: its counts come with the release, and your own report reaches GitHub only as a pull request
   you open with the separate reporter.
 - **Marketplace hosts, while an installer runs.** v0.6.0 names only
@@ -2001,9 +2005,10 @@ changing a language makes no network request. [PRIVACY.md](PRIVACY.md) has the d
   the thread was confirmed loaded, the interruption was reserved, one continuation was submitted through
   `codex queue`, and delivery was independently confirmed 30 seconds later. That is one run, not a
   track record. Transient-failure recovery has been exercised by tests, not yet by a real outage.
-- The notification-area popup has not been exercised with a real click on its icon in Explorer.
-- No translation has been reviewed by a native speaker: tests check that each one is complete, keeps its
-  placeholders and is current, and wording is not checked.
+- The notification-area popup has been opened with a real click on its icon in Explorer on one machine only, at 150 per cent
+  scale; its tests drive a real window of its own rather than the click.
+- One reader has reviewed the Russian labels ([CONTRIBUTORS.md](CONTRIBUTORS.md)); nobody is recorded as having reviewed any other
+  translation. Tests check that each one is complete, keeps its placeholders and is current, and wording is not checked.
 
 ## Testing
 
