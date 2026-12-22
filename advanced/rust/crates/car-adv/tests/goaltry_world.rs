@@ -947,7 +947,7 @@ impl Case {
         *lock(&self.codex.proof) = marker.clone();
         let (queue_id, sent) = match sender {
             Sender::Channel { channel, .. } => {
-                let told = channel.send(THREAD, &Str::from(WORDS), None);
+                let told = channel.send(THREAD, &Str::from(WORDS), None, &|| true);
                 if text(get_of(&told, "outcome")).as_deref() != Some("accepted") {
                     let before = self.row(id);
                     self.core

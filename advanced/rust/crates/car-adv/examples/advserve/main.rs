@@ -1185,7 +1185,12 @@ fn object_call(session: &Session, number: i64, method: &str, line: &Value) -> Re
                 _ => Str::new(""),
             };
             let client = arg(2);
-            Ok(channel.send(word(&arg(0)).unwrap_or_default(), &prompt, word(&client)))
+            Ok(channel.send(
+                word(&arg(0)).unwrap_or_default(),
+                &prompt,
+                word(&client),
+                &|| true,
+            ))
         }
         (Held::Channel(channel), "pools") => match channel.pools_said() {
             Some(Ok(value)) => Ok(value),

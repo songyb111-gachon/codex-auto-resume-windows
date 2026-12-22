@@ -8,7 +8,7 @@
 
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Channel, HookFailed, View};
+use car_policy::plug::{Alternative, Channel, HookFailed, Still, View};
 
 use super::emptyreply::{enabled, word};
 use super::markerfree::{Open, no_session, send, text_input};
@@ -158,9 +158,9 @@ pub struct ChatChannel {
 }
 
 impl Channel for ChatChannel {
-    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value {
+    fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>, still: Still) -> Value {
         send(
-            &self.open, CAPABILITY, thread_id, prompt, client_id, text_input,
+            &self.open, CAPABILITY, thread_id, prompt, client_id, text_input, still,
         )
     }
     // Made unbound, as the reference's `Channel(paths, session=...)`: MarkerFreeContinuation's `pools()` with no view.

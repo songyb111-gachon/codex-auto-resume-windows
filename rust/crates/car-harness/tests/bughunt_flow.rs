@@ -212,6 +212,67 @@ fn a_clock_that_only_nears_quiet_hours_stops_nothing() {
     assert_eq!(w.sim.sends.load(Ordering::SeqCst), 1);
 }
 
+/// A plug whose channel takes `opening` seconds to reach Codex before it writes anything, as a session of its own does.
+struct SlowChannel {
+    clock: world::Clock,
+    opening: f64,
+    written: Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl car_policy::plug::Plug for SlowChannel {
+    fn sender(&self, _: &Value) -> car_policy::plug::Hook<Box<dyn car_policy::plug::Channel>> {
+        Ok(car_policy::plug::Answer::Is(Box::new(SlowChannel {
+            clock: self.clock.clone(),
+            opening: self.opening,
+            written: self.written.clone(),
+        })))
+    }
+}
+
+impl car_policy::plug::Channel for SlowChannel {
+    fn send(&self, _: &str, _: &Str, _: Option<&str>, still: car_policy::plug::Still) -> Value {
+        self.clock.turn(self.opening);
+        let said: &[(&str, &str)] = if still() {
+            self.written.fetch_add(1, Ordering::SeqCst);
+            &[("outcome", "unknown")]
+        } else {
+            &[
+                ("outcome", "not_started"),
+                ("error_code", "queue_consent_refused"),
+            ]
+        };
+        let said = said.iter();
+        Value::Object(
+            said.map(|(k, v)| (Str::from(*k), Value::from(*v)))
+                .collect(),
+        )
+    }
+}
+
+/// An edition's channel that starts a session of its own reaches Codex seconds after the guard: it is asked again there.
+#[test]
+fn quiet_hours_that_begin_while_a_channel_opens_its_session_stop_the_send() {
+    for (opening, sent) in [(2.0, 0), (0.5, 1)] {
+        let written = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let mut w = World::new(&format!("car-v0629-fixlim-slow-{sent}"), &|_, _, clock| {
+            Arc::new(Guarded::new(Box::new(SlowChannel {
+                clock,
+                opening,
+                written: written.clone(),
+            })))
+        });
+        let thread = limit(&mut w, BASE + 60.0);
+        quiet(&mut w, "17:10", "08:00");
+        w.tick(BASE + 199.0 - w.clock.now());
+        assert_eq!(written.load(Ordering::SeqCst), sent);
+        let row = w.store.get(&w.record(&thread)).unwrap().unwrap();
+        // Handed back unspent where it was stopped, and watched as any other send where it was not.
+        assert_eq!(row.get("submitted_at") == Some(&Value::Null), sent == 0);
+        w.tick(60.0);
+        assert_eq!(written.load(Ordering::SeqCst), sent);
+    }
+}
+
 // The local clock repeats 01:00 through 01:59. Try both choices of mktime for that hour.
 struct FallBack {
     change: f64,
@@ -347,6 +408,12 @@ fn whatever_the_clock_reads_as_inside_is_quiet_across_both_changes() {
                 assert!(!inside || said.is_some(), "{place}: not quiet");
                 if step.abs() > 180 {
                     assert_eq!(said.is_some(), inside, "{place}");
+                }
+                // Held beyond that is only what had begun and is not over, where the clock is set back in between: no
+                // quiet begins there at a time the clock reads as outside it.
+                if *at != ahead && said.is_some() && !inside {
+                    let before = quiet_until(&Value::Float(now - 60.0), &settings, clock.as_ref());
+                    assert!(before.unwrap().is_some(), "{place}: begins here");
                 }
                 if let Some(until) = said {
                     assert!(until > now, "{place}: already over");
@@ -539,9 +606,12 @@ fn existing_codex_databases_in_long_homes_are_readable() {
                 std::fs::read(&original).unwrap()
             );
             results.push(open(&copy).ok());
+            // As a junction to such a folder resolves where the PC takes no long path: in the extended form already.
+            let extended = format!(r"\\?\{}", copy.display());
+            results.push(open(std::path::Path::new(&extended)).ok());
         }
     }
-    assert_eq!(results, [Some(threads); 4]);
+    assert_eq!(results, [Some(threads); 8]);
 }
 
 /// Our own state in such a home: made there, written, closed, opened again and read by a second connection, at each
