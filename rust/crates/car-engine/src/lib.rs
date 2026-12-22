@@ -169,6 +169,7 @@ pub struct Engine {
     pub(crate) stale_since: HashMap<String, f64>,
     pub(crate) stale_seen: HashMap<String, f64>,
     pub(crate) watching_since: f64,
+    /// Until when a conversation whose lag is no longer remembered was seen behind.
     pub(crate) stale_cleared_at: f64,
     pub(crate) no_trace: indexed::Indexed,
     pub(crate) seen_queued: HashSet<String>,

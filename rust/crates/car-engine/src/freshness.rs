@@ -25,6 +25,11 @@ use crate::{Engine, Row};
 /// this at that look is not read, and the row says so.
 pub const USAGE_CHECK_LONGEST: f64 = 120.0;
 
+/// How many conversations seen behind their rollout are remembered.
+const LAGS_KEPT: usize = 512;
+/// A lag seen within this is still looked at: twice the longest wait between two ticks (car-watcher's MAX_POLL).
+const LAG_LOOKED_AT: f64 = 2.0 * 3600.0;
+
 impl Engine {
     /// `engine._usage_cache = None`: the next look reads usage again (what a scenario does between two readings).
     pub fn clear_usage_cache(&mut self) {
@@ -303,14 +308,35 @@ impl Engine {
             self.stale_since.remove(thread_id);
             return Some(true);
         }
-        if self.stale_since.len() > 512 {
-            self.stale_since.clear();
-            self.stale_seen.clear();
-            self.stale_cleared_at = now; // a lag seen before is no longer known (engine/resend.rs)
-        }
         self.stale_since.entry(thread_id.to_owned()).or_insert(now);
         self.stale_seen.insert(thread_id.to_owned(), now);
+        self.forget_lags(now);
         Some(false)
+    }
+
+    /// Past `LAGS_KEPT` conversations seen behind, those seen so longest ago are forgotten, over or not, and until when
+    /// one of them was behind is kept instead (`stale_cleared_at`). A conversation behind now and still looked at is
+    /// never one of them: when its lag began decides whether it is short.
+    fn forget_lags(&mut self, now: f64) {
+        let over = self.stale_seen.len().saturating_sub(LAGS_KEPT);
+        if over == 0 {
+            return;
+        }
+        let mut seen: Vec<(f64, String)> = self
+            .stale_seen
+            .iter()
+            .filter(|(thread, seen)| {
+                !(self.stale_since.contains_key(*thread)
+                    && (0.0..LAG_LOOKED_AT).contains(&(now - **seen)))
+            })
+            .map(|(thread, seen)| (*seen, thread.clone()))
+            .collect();
+        seen.sort_by(|one, other| one.0.total_cmp(&other.0));
+        for (seen, thread) in seen.into_iter().take(over) {
+            self.stale_since.remove(&thread);
+            self.stale_seen.remove(&thread);
+            self.stale_cleared_at = self.stale_cleared_at.max(seen.min(now));
+        }
     }
 
     /// `projection_fresh(thread_id)`: current enough to decide from; a short lag passes.
@@ -323,7 +349,8 @@ impl Engine {
         Some(self.now() - since < self.options.projection_grace_seconds)
     }
 
-    /// `fresh_throughout(thread_id, since)`: exactly current now, and not seen behind at any point since `since`.
+    /// `fresh_throughout(thread_id, since)`: exactly current now, and not seen behind at any point since `since`. One
+    /// nothing is remembered of may be one of the forgotten, behind as late as any of them.
     pub fn fresh_throughout(&mut self, thread_id: &str, since: f64) -> bool {
         if self.projection_now(thread_id) != Some(true) {
             return false;
@@ -331,7 +358,7 @@ impl Engine {
         self.stale_seen
             .get(thread_id)
             .copied()
-            .unwrap_or(f64::NEG_INFINITY)
+            .unwrap_or(self.stale_cleared_at)
             < since
     }
 

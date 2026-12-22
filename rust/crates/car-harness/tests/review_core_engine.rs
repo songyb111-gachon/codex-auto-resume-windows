@@ -26,7 +26,6 @@ fn scratch(case: &str, run: impl FnOnce(&mut World) + std::panic::UnwindSafe) {
 }
 
 #[test]
-#[ignore = "correctness review: CORE-3"]
 fn catching_up_one_conversation_at_a_time_bounds_lag_history() {
     scratch("history", |w| {
         for _ in 0..520 {
@@ -48,7 +47,6 @@ fn catching_up_one_conversation_at_a_time_bounds_lag_history() {
 }
 
 #[test]
-#[ignore = "correctness review: CORE-4"]
 fn losing_the_observation_history_cannot_prove_continuous_freshness() {
     scratch("withdrawal", |w| {
         let target = w.conversation();
@@ -167,5 +165,59 @@ fn sleep_hold_covers_an_extra_home_before_it_can_send() {
         w.engine.tick().unwrap();
         extra.tick().unwrap();
         assert_eq!(sends(), 0, "a reset during sleep must wait for consent");
+    });
+}
+
+/// What is forgotten still counts: a conversation that caught up and was then forgotten cannot be said fresh from before
+/// the last lag forgotten, and can from after it.
+#[test]
+fn a_forgotten_lag_still_denies_freshness_from_before_it() {
+    scratch("forgotten", |w| {
+        let behind = |w: &mut World| {
+            let id = w.new_conversation();
+            assert_eq!(w.engine.projection_now(&id), Some(false));
+            w.codex(|home| home.add_thread(&id));
+            assert_eq!(w.engine.projection_now(&id), Some(true));
+            id
+        };
+        let before = w.clock.now();
+        w.clock.turn(1.0);
+        let first = behind(w);
+        w.clock.turn(1.0);
+        let after = w.clock.now();
+        assert!(!w.engine.fresh_throughout(&first, before));
+        assert!(w.engine.fresh_throughout(&first, after));
+        w.clock.turn(1.0);
+        for _ in 0..512 {
+            behind(w);
+        }
+        assert!(!w.engine.fresh_throughout(&first, before));
+        assert!(w.engine.fresh_throughout(&first, after));
+    });
+}
+
+/// A conversation behind for long stays so however many others fall behind: it is not taken for a short lag again.
+#[test]
+fn a_long_lag_is_not_forgotten_into_a_short_one() {
+    scratch("long", |w| {
+        let id = w.new_conversation();
+        assert_eq!(w.engine.projection_fresh(&id), Some(true));
+        w.clock
+            .turn(w.engine.options.projection_grace_seconds + 1.0);
+        assert_eq!(w.engine.projection_fresh(&id), Some(false));
+        for _ in 0..520 {
+            let other = w.new_conversation();
+            assert_eq!(w.engine.projection_now(&other), Some(false));
+        }
+        assert_eq!(w.engine.projection_fresh(&id), Some(false));
+        // Nobody looks at the others any more: they go as new ones come, and this one stays.
+        for _ in 0..5 {
+            w.clock.turn(3600.0);
+            assert_eq!(w.engine.projection_fresh(&id), Some(false));
+            let other = w.new_conversation();
+            assert_eq!(w.engine.projection_now(&other), Some(false));
+        }
+        let sizes: std::collections::HashMap<_, _> = w.engine.probe_sizes().into_iter().collect();
+        assert_eq!((sizes["stale_since"], sizes["stale_seen"]), (512, 512));
     });
 }
