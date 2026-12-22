@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
+use car_platform::ui::DrawError;
 use car_platform::ui::text::{Align, Extent, Fit, Setting, Style, Typesetter, Weight};
 
 pub trait Measure {
@@ -16,20 +17,32 @@ pub trait Measure {
 
     /// The narrowest room its words go in unbroken.
     fn narrowest(&self, text: &str, style: Style) -> f32;
+
+    /// The first question since this was last called that could not be answered: the sizes given for it are none, and
+    /// what was laid out with them has to be laid out again.
+    fn take_failed(&self) -> Option<DrawError> {
+        None
+    }
 }
 
-/// A text DirectWrite cannot lay out takes no room; whoever draws it is told why.
+/// A text DirectWrite cannot lay out takes no room, and [`Measure::take_failed`] says why.
 impl Measure for Typesetter {
     fn extent(&self, text: &str, setting: &Setting) -> Extent {
         self.paragraph(text, setting)
             .map(|made| made.extent())
+            .map_err(|error| self.fail(error))
             .unwrap_or_default()
     }
 
     fn narrowest(&self, text: &str, style: Style) -> f32 {
         self.paragraph(text, &Setting::line(style))
             .and_then(|made| made.narrowest())
+            .map_err(|error| self.fail(error))
             .unwrap_or_default()
+    }
+
+    fn take_failed(&self) -> Option<DrawError> {
+        Typesetter::take_failed(self)
     }
 }
 
@@ -104,6 +117,10 @@ impl Measure for Recorder<'_> {
             },
         );
         width
+    }
+
+    fn take_failed(&self) -> Option<DrawError> {
+        self.asked.take_failed()
     }
 }
 

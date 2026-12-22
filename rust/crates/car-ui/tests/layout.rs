@@ -401,6 +401,114 @@ fn only_what_changed_is_drawn_again() {
 }
 
 #[test]
+fn a_thing_in_a_row_or_a_grid_stops_at_its_widest_and_leaves_the_rest_to_the_others() {
+    let across = |kind, wants: &[(f32, f32)]| {
+        let mut tree = Tree::new(Style::of(kind), None);
+        let root = tree.root();
+        let ids: Vec<NodeId> = wants
+            .iter()
+            .map(|&(ideal, widest)| {
+                let style = Style::default().grow(1).widest(widest);
+                tree.add(root, style, block(ideal, 10.0)).unwrap()
+            })
+            .collect();
+        arrange(&mut tree, &nothing(), room(300, 100));
+        ids.iter().map(|id| tree.pixels(*id).w).collect::<Vec<_>>()
+    };
+    let row = Kind::Row {
+        gap: 0.0,
+        place: Place::Start,
+    };
+    let free = f32::INFINITY;
+    assert_eq!(across(row, &[(30.0, 80.0)]), [80]);
+    assert_eq!(across(row, &[(30.0, 80.0), (30.0, free)]), [80, 220]);
+    assert_eq!(
+        across(
+            row,
+            &[(30.0, 50.0), (30.0, 90.0), (30.0, free), (30.0, free)]
+        ),
+        [50, 83, 83, 84]
+    );
+    assert_eq!(across(row, &[(120.0, 80.0), (30.0, free)]), [120, 180]);
+    let grid = Kind::Grid {
+        least: 100.0,
+        gap: 0.0,
+        line_gap: 0.0,
+    };
+    assert_eq!(across(grid, &[(30.0, 80.0), (30.0, free)]), [80, 150]);
+}
+
+/// A block whose shadow comes and goes.
+struct Lifted(f32);
+
+impl Widget for Lifted {
+    fn widths(&self, with: &Measuring<'_>) -> Widths {
+        Block(40.0, 20.0).widths(with)
+    }
+
+    fn height(&self, _with: &Measuring<'_>, _width: f32) -> f32 {
+        20.0
+    }
+
+    fn overhang(&self) -> f32 {
+        self.0
+    }
+}
+
+#[test]
+fn a_shadow_that_goes_is_drawn_over() {
+    for change in [Change::Look, Change::Size] {
+        let mut tree = Tree::new(
+            Style::of(Kind::Column {
+                gap: 0.0,
+                place: Place::Start,
+            }),
+            None,
+        );
+        let root = tree.root();
+        let id = tree.add(root, Style::default(), Some(Box::new(Lifted(12.0))));
+        let id = id.unwrap();
+        arrange(&mut tree, &nothing(), room(300, 200));
+        tree.take_dirty();
+        tree.change::<Lifted>(id, |lifted| {
+            lifted.0 = 0.0;
+            Some(change)
+        });
+        arrange(&mut tree, &nothing(), room(300, 200));
+        let shadow = Rect::new(0.0, 0.0, 40.0, 20.0).grown(12.0);
+        assert!(tree.take_dirty().contains(&shadow), "{change:?}");
+    }
+}
+
+#[test]
+fn a_page_that_is_hidden_asks_for_no_frame() {
+    let column = Style::of(Kind::Column {
+        gap: 0.0,
+        place: Place::Fill,
+    });
+    let mut tree = Tree::new(column, None);
+    let holder = tree.add(tree.root(), column.grow(1), None).unwrap();
+    let page = tree.add(holder, Style::of(Kind::Page).grow(1), None);
+    let page = page.unwrap();
+    tree.add(page, Style::default(), block(50.0, 400.0));
+    arrange(&mut tree, &nothing(), room(120, 100));
+    let clock = Clock::new(Motion::All);
+    tree.settle(&clock);
+    tree.scroll(page, |page| page.wheel(&clock, -120, Wheel::Lines(3)));
+    tree.settle(&clock);
+    assert_eq!(clock.take_pace(), Pace::Frame, "it scrolls");
+    for hidden in [page, holder] {
+        tree.show(hidden, false);
+        clock.tick(clock.now() + Duration::from_millis(5));
+        tree.settle(&clock);
+        assert_eq!(clock.take_pace(), Pace::Still);
+        tree.show(hidden, true);
+        tree.settle(&clock);
+        assert_eq!(clock.take_pace(), Pace::Frame, "seen again, it goes on");
+    }
+}
+
+#[test]
 fn a_node_taken_out_is_not_the_one_put_in_its_place() {
     let (mut tree, ids) = with_blocks(Kind::Shares { gap: 0.0 }, &[(1.0, 1.0), (1.0, 1.0)]);
     tree.remove(ids[0]);

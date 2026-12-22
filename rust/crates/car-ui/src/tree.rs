@@ -11,7 +11,7 @@ use std::any::Any;
 
 use car_platform::ui::painter::Painter;
 use car_platform::ui::text::{Align, Fit, Setting, Typesetter};
-use car_platform::ui::{Colour, Pixels, Point, Rect, to_dips, to_pixels};
+use car_platform::ui::{Colour, DrawError, Pixels, Point, Rect, to_dips, to_pixels};
 
 use crate::clock::Clock;
 use crate::layout::{Flow, Kind, Measuring, Pass, Placed, Style, Widths, track};
@@ -134,6 +134,8 @@ pub struct Tree {
     room: Room,
     stale: bool,
     dirty: Vec<Rect>,
+    /// Why some of it could not be measured: the next [`Tree::paint`] says so.
+    failed: Option<DrawError>,
 }
 
 impl Tree {
@@ -153,6 +155,7 @@ impl Tree {
             },
             stale: true,
             dirty: Vec::new(),
+            failed: None,
         }
     }
 
@@ -258,15 +261,18 @@ impl Tree {
         else {
             return;
         };
-        let widget: &mut dyn Any = widget;
-        match widget.downcast_mut().and_then(with) {
-            None => {}
-            Some(Change::Look) => self.mark(id),
-            Some(Change::Size) => {
-                self.mark(id);
-                self.stale = true;
-            }
+        let before = widget.overhang();
+        let any: &mut dyn Any = widget;
+        let Some(change) = any.downcast_mut().and_then(with) else {
+            return;
+        };
+        // What it drew past its rectangle until now has to go, however far it reaches from now on.
+        if widget.overhang() < before {
+            self.dirty.push(self.rect(id).grown(before));
+        } else {
+            self.mark(id);
         }
+        self.stale |= change == Change::Size;
     }
 
     /// Everything changed: the theme, or the language and with it every size.
@@ -356,14 +362,14 @@ impl Tree {
         self.stale || self.room != room
     }
 
-    /// Lays everything out for `room`, if anything asks for it, and marks what is not where it was.
+    /// Lays everything out for `room`, if anything asks for it, and marks what is not where it was. Where something
+    /// could not be measured it is laid out without it, is stale still, and the frame drawn of it answers the error.
     pub fn arrange(&mut self, room: Room, measuring: Measuring<'_>) {
         if !self.is_stale(room) {
             return;
         }
         let another = self.room != room;
         self.room = room;
-        self.stale = false;
         let mut pass = Pass::new(
             self,
             Measuring {
@@ -391,6 +397,8 @@ impl Tree {
         if another {
             self.dirty = vec![self.whole()];
         }
+        self.failed = measuring.measure.take_failed();
+        self.stale = self.failed.is_some();
     }
 
     pub fn page(&self, id: NodeId) -> Option<&Scroller> {
@@ -406,17 +414,15 @@ impl Tree {
 
     /// Puts what every page holds where the page is by now. Called before a frame is drawn.
     pub fn settle(&mut self, clock: &Clock) {
-        for index in 0..self.slots.len() {
-            let slot = &self.slots[index];
-            let Some(node) = &slot.node else { continue };
+        // A page before what it holds, for one in it moves with it; none that is hidden, for nobody sees it move.
+        let mut waiting = vec![self.root];
+        while let Some(id) = waiting.pop() {
+            let children = self.shown_children(id);
+            waiting.extend(&children);
+            let Some(node) = self.node(id) else { continue };
             let Some(page) = &node.page else { continue };
-            let id = NodeId {
-                index: index as u32,
-                age: slot.age,
-            };
             let top = node.placed.at.y + to_pixels(node.style.pad.top, self.room.scale);
             let wanted = top - page.offset(clock);
-            let children = self.shown_children(id);
             let Some(first) = children.first() else {
                 continue;
             };
@@ -486,6 +492,9 @@ impl Tree {
     /// Draws everything that touches `area`, which the painter is clipped to. The clock's pace after it says when the
     /// next frame is wanted, and [`Tree::take_dirty`] then what of it.
     pub fn paint(&mut self, with: &Paint<'_, '_>, area: Rect) {
+        if let Some(error) = self.failed.take() {
+            with.painter.fail(error);
+        }
         let mut found = Found::default();
         self.paint_node(self.root, with, area, &mut found);
         let Found { pages, mut moving } = found;
@@ -633,9 +642,15 @@ impl Widget for Label {
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
         let setting = self.setting(with.text, rect.w);
         let colour = with.skin.colour(self.token);
-        // What cannot be laid out is not drawn; the layout gave it no room either.
-        if let Ok(words) = with.setter.paragraph(&self.text, &setting) {
-            with.painter.text(&words, rect.at(), colour);
+        match with.setter.paragraph(&self.text, &setting) {
+            // A letter wider than the room there is stays in it, as Windows' own labels have it.
+            Ok(words) if words.is_cut() && self.fit != Fit::Ellipsis => {
+                with.painter.clipped(rect, |painter| {
+                    painter.text(&words, rect.at(), colour);
+                });
+            }
+            Ok(words) => with.painter.text(&words, rect.at(), colour),
+            Err(error) => with.painter.fail(error),
         }
     }
 }
