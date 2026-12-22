@@ -56,7 +56,7 @@ impl Basis {
     }
 
     fn double(&mut self) {
-        self.first += self.first + self.second;
+        self.first = 2.0 * self.first + self.second;
         self.third *= 4.0;
         self.second = self.second * 8.0 - self.third;
     }
@@ -77,11 +77,13 @@ fn chords(points: [At; 4], to: &mut impl FnMut(At)) {
     let mut steps = 1u32;
     loop {
         while x.error().max(y.error()) > TOLERANCE && steps < 1 << 16 {
-            (x.halve(), y.halve());
+            x.halve();
+            y.halve();
             steps *= 2;
         }
         while steps & 1 == 0 && x.doubled_error().max(y.doubled_error()) <= TOLERANCE {
-            (x.double(), y.double());
+            x.double();
+            y.double();
             steps /= 2;
         }
         steps -= 1;
@@ -90,7 +92,8 @@ fn chords(points: [At; 4], to: &mut impl FnMut(At)) {
             to(points[3]);
             return;
         }
-        (x.step(), y.step());
+        x.step();
+        y.step();
         to((x.at, y.at));
     }
 }
