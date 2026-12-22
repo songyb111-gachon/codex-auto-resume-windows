@@ -27,11 +27,9 @@ use windows::Win32::Graphics::Direct2D::{
     D2D1_FEATURE_LEVEL_DEFAULT, D2D1_GAMMA_2_2, D2D1_LAYER_OPTIONS_NONE, D2D1_LAYER_PARAMETERS,
     D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_RENDER_TARGET_PROPERTIES,
     D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_RENDER_TARGET_USAGE_NONE,
-    D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE, ID2D1Bitmap,
-    ID2D1Geometry, ID2D1RenderTarget, ID2D1SolidColorBrush,
-};
-use windows::Win32::Graphics::DirectWrite::{
-    DWRITE_PIXEL_GEOMETRY_RGB, DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC,
+    D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE, D2D1_TEXT_ANTIALIAS_MODE_DEFAULT,
+    D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE, ID2D1Bitmap, ID2D1Geometry, ID2D1RenderTarget,
+    ID2D1SolidColorBrush,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Imaging::{
@@ -39,6 +37,7 @@ use windows::Win32::Graphics::Imaging::{
 };
 use windows_numerics::Matrix3x2;
 
+use super::letters::Settings;
 pub use super::stamp::{Stamp, Stroke};
 use super::text::Paragraph;
 use super::{
@@ -89,6 +88,7 @@ struct Stamps {
 /// A target and all Direct2D made for it.
 pub(super) struct Kit {
     brush: ID2D1SolidColorBrush,
+    letters: Settings,
     stamps: RefCell<Stamps>,
     target: ID2D1RenderTarget,
     drawing: Drawing,
@@ -103,38 +103,23 @@ impl Kit {
         ground: Ground,
         settings: TextSettings,
     ) -> Drawn<Kit> {
-        let dwrite = &drawing.0.dwrite;
-        // SAFETY: calls on a target and a factory the caller made on this thread; the values passed are this frame's.
+        let letters = Settings::new(&drawing.0.dwrite, settings)?;
+        // SAFETY: calls on a target the caller made on this thread; the values passed are this frame's.
         let brush = unsafe {
             target.SetDpi(96.0 * scale, 96.0 * scale);
-            target.SetTextAntialiasMode(match ground {
-                Ground::Opaque => D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE,
-                Ground::Clear => D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
+            target.SetTextAntialiasMode(match (ground, settings) {
+                (Ground::Clear, _) => D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
+                (Ground::Opaque, TextSettings::Fixed) => D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE,
+                // Who turned ClearType off, or all smoothing, has it off here too.
+                (Ground::Opaque, TextSettings::System) => D2D1_TEXT_ANTIALIAS_MODE_DEFAULT,
             });
-            let params = match settings {
-                // Windows' own defaults, written down: gamma 1.8, contrast 0.5 (1 for greys), red first.
-                TextSettings::Fixed => dwrite
-                    .CreateCustomRenderingParams(
-                        1.8,
-                        0.5,
-                        1.0,
-                        1.0,
-                        DWRITE_PIXEL_GEOMETRY_RGB,
-                        DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC,
-                    )
-                    .step("CreateCustomRenderingParams")?
-                    .into(),
-                TextSettings::System => dwrite
-                    .CreateRenderingParams()
-                    .step("CreateRenderingParams")?,
-            };
-            target.SetTextRenderingParams(&params);
             target
                 .CreateSolidColorBrush(&Colour::default().d2d(), None)
                 .step("CreateSolidColorBrush")?
         };
         Ok(Kit {
             brush,
+            letters,
             stamps: RefCell::default(),
             target,
             drawing: drawing.clone(),
@@ -391,7 +376,9 @@ impl Painter<'_> {
         let at = self.snap(at);
         // SAFETY: a layout its paragraph owns and this target's brush.
         unsafe {
-            self.kit.target.DrawTextLayout(
+            let target = &self.kit.target;
+            target.SetTextRenderingParams(self.kit.letters.of(paragraph.smooth()));
+            target.DrawTextLayout(
                 at.vector(),
                 paragraph.layout(),
                 self.brush(colour),

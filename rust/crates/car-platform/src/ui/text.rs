@@ -9,6 +9,11 @@
 //! given ([`Paragraph::text`], [`Paragraph::slice`]): a joiner that is ours never leaves this file. A word wider than
 //! its whole room is still broken where it must be, as the C# window and the panel (`overflow-wrap`) break it.
 //!
+//! **The letters are the C# window's.** It draws them with GDI (`TextRenderer`), whose letters are as large as a whole
+//! number of pixels, stand on whole pixels and are hinted to them, so everything here is laid out and measured
+//! GDI-compatibly, for the scale of the screen it is drawn on ([`Typesetter::set_scale`]): widths, line heights and
+//! baselines are GDI's to the pixel, and lines end where its lines end.
+//!
 //! Offsets are UTF-16 units of the given text, as Windows' own text calls, the IME and UI Automation count.
 
 use std::cell::{Cell, RefCell};
@@ -28,6 +33,7 @@ use windows::Win32::Graphics::DirectWrite::{
 };
 use windows::core::{BOOL, HSTRING};
 
+use super::letters::{smooth, whole};
 pub use super::shown::Shown;
 use super::shown::units_of;
 use super::{DrawError, Drawing, Drawn, Point, Rect, Step};
@@ -122,6 +128,13 @@ pub struct Extent {
     pub lines: usize,
 }
 
+impl Extent {
+    /// How high one of its lines is.
+    pub fn line(&self) -> f32 {
+        self.height / self.lines.max(1) as f32
+    }
+}
+
 /// One line of a paragraph: which units of the given text it holds (the space or break it ends at left out), and
 /// where it is.
 #[derive(Clone, Debug, PartialEq)]
@@ -162,11 +175,18 @@ pub struct Paragraph {
     shown: Shown,
     text: Box<str>,
     setting: Setting,
+    scale: f32,
+    smooth: bool,
     extent: Extent,
     metrics: Box<[DWRITE_LINE_METRICS]>,
 }
 
 impl Paragraph {
+    /// Whether its letters are smoothed up and down as well (`super::letters`).
+    pub(super) fn smooth(&self) -> bool {
+        self.smooth
+    }
+
     /// The words as they were given: the accessible name, and what is copied.
     pub fn text(&self) -> &str {
         &self.text
@@ -335,8 +355,9 @@ impl Paragraph {
 }
 
 /// A setting as a key: its lengths by their bits.
-fn key(text: &str, setting: &Setting) -> u64 {
+fn key(text: &str, setting: &Setting, scale: f32) -> u64 {
     let mut hash = DefaultHasher::new();
+    scale.to_bits().hash(&mut hash);
     text.hash(&mut hash);
     setting.style.size.to_bits().hash(&mut hash);
     setting.style.weight.hash(&mut hash);
@@ -362,6 +383,7 @@ struct Format {
     fit: Fit,
     align: Align,
     format: IDWriteTextFormat,
+    smooth: bool,
 }
 
 /// Lays out one language's words. It keeps what it laid out, by the words and everything they were laid out by, up to
@@ -371,6 +393,7 @@ pub struct Typesetter {
     face: &'static str,
     locale: HSTRING,
     reading: Reading,
+    scale: Cell<f32>,
     formats: RefCell<Vec<Format>>,
     shelf: RefCell<Shelf>,
     failed: Cell<Option<DrawError>>,
@@ -384,10 +407,23 @@ impl Typesetter {
             face: face_of(language),
             locale: HSTRING::from(language),
             reading,
+            scale: Cell::new(1.0),
             formats: RefCell::default(),
             shelf: RefCell::default(),
             failed: Cell::new(None),
         }
+    }
+
+    /// The scale of the screen the words are for, until another is set: letters stand on that screen's pixels. A tree
+    /// sets its own before it is laid out and before it is drawn.
+    pub fn set_scale(&self, scale: f32) {
+        if self.scale.replace(scale) != scale {
+            self.formats.borrow_mut().clear();
+        }
+    }
+
+    pub fn scale(&self) -> f32 {
+        self.scale.get()
     }
 
     /// Keeps the first thing that failed where the one who asked has no way to answer it: a size that was only
@@ -410,7 +446,7 @@ impl Typesetter {
         self.reading
     }
 
-    fn format(&self, setting: &Setting) -> Drawn<IDWriteTextFormat> {
+    fn format(&self, setting: &Setting) -> Drawn<(IDWriteTextFormat, bool)> {
         let Setting {
             style, fit, align, ..
         } = *setting;
@@ -419,13 +455,16 @@ impl Typesetter {
             .iter()
             .find(|each| each.style == style && each.fit == fit && each.align == align)
         {
-            return Ok(found.format.clone());
+            return Ok((found.format.clone(), found.smooth));
         }
         let dwrite = &self.drawing.0.dwrite;
         let weight = match style.weight {
             Weight::Regular => DWRITE_FONT_WEIGHT_NORMAL,
             Weight::Strong => strong_of(self.face),
         };
+        let scale = self.scale.get();
+        let size = whole(style.size, scale);
+        let smooth = smooth(dwrite, self.face, weight, (size * scale).round() as u16);
         // SAFETY: calls on a format this frame made, with strings and values that outlive them. A family this Windows
         // does not have is stood in for by DirectWrite's own fallback, letter by letter.
         let format = unsafe {
@@ -436,7 +475,7 @@ impl Typesetter {
                     weight,
                     DWRITE_FONT_STYLE_NORMAL,
                     DWRITE_FONT_STRETCH_NORMAL,
-                    style.size,
+                    size,
                     &self.locale,
                 )
                 .step("CreateTextFormat")?;
@@ -486,12 +525,14 @@ impl Typesetter {
             fit,
             align,
             format: format.clone(),
+            smooth,
         });
-        Ok(format)
+        Ok((format, smooth))
     }
 
     fn lay_out(&self, text: &str, setting: &Setting) -> Drawn<Paragraph> {
-        let format = self.format(setting)?;
+        let (format, smooth) = self.format(setting)?;
+        let scale = self.scale.get();
         let shown = Shown::of(text);
         if u32::try_from(shown.units().len()).is_err() {
             return Err(DrawError {
@@ -506,12 +547,17 @@ impl Typesetter {
         };
         // SAFETY: the layout copies the units; the format is this value's.
         let layout = unsafe {
-            self.drawing
-                .0
-                .dwrite
-                .CreateTextLayout(shown.units(), &format, room, UNBOUNDED)
+            self.drawing.0.dwrite.CreateGdiCompatibleTextLayout(
+                shown.units(),
+                &format,
+                room,
+                UNBOUNDED,
+                scale,
+                None,
+                false,
+            )
         }
-        .step("CreateTextLayout")?;
+        .step("CreateGdiCompatibleTextLayout")?;
         let mut found = DWRITE_TEXT_METRICS::default();
         // SAFETY: one structure of this frame is written.
         unsafe { layout.GetMetrics(&mut found) }.step("IDWriteTextLayout.GetMetrics")?;
@@ -525,6 +571,8 @@ impl Typesetter {
             shown,
             text: text.into(),
             setting: *setting,
+            scale,
+            smooth,
             extent: Extent {
                 width: found.width,
                 height: found.height,
@@ -536,13 +584,15 @@ impl Typesetter {
 
     /// `text` laid out by `setting`, kept for the next time it is asked for.
     pub fn paragraph(&self, text: &str, setting: &Setting) -> Drawn<Rc<Paragraph>> {
-        let key = key(text, setting);
+        let scale = self.scale.get();
+        let key = key(text, setting, scale);
         {
             let shelf = &mut *self.shelf.borrow_mut();
             shelf.asked += 1;
             if let Some(kept) = shelf.paragraphs.get_mut(&key)
                 && *kept.paragraph.text == *text
                 && kept.paragraph.setting == *setting
+                && kept.paragraph.scale == scale
             {
                 kept.used = shelf.asked;
                 return Ok(kept.paragraph.clone());

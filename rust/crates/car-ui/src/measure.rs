@@ -4,12 +4,12 @@
 //! answers from a file of what DirectWrite said once ([`Recorder`]), so such a test is the same everywhere. A question
 //! the file has no answer to is written down ([`Recorded::unknown`]) and the test fails with it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-use car_platform::ui::DrawError;
 use car_platform::ui::text::{Align, Extent, Fit, Setting, Style, Typesetter, Weight};
+use car_platform::ui::{DrawError, to_dips, to_pixels};
 
 pub trait Measure {
     /// How much room `text` takes, laid out by `setting`.
@@ -17,6 +17,9 @@ pub trait Measure {
 
     /// The narrowest room its words go in unbroken.
     fn narrowest(&self, text: &str, style: Style) -> f32;
+
+    /// The scale of the screen the answers are for from now on: letters are as wide as that screen's pixels let them.
+    fn set_scale(&self, _scale: f32) {}
 
     /// The first question since this was last called that could not be answered: the sizes given for it are none, and
     /// what was laid out with them has to be laid out again.
@@ -41,13 +44,26 @@ impl Measure for Typesetter {
             .unwrap_or_default()
     }
 
+    fn set_scale(&self, scale: f32) {
+        Typesetter::set_scale(self, scale);
+    }
+
     fn take_failed(&self) -> Option<DrawError> {
         Typesetter::take_failed(self)
     }
 }
 
+/// The room the C# window leaves before and after a text of lines `line` DIPs high, for letters that lean out of their
+/// boxes (`TextRenderer`'s glyph overhang padding): a sixth of the line on its left and a quarter on its right, whichever
+/// way it is read, each in whole pixels at `scale`. Its labels and buttons are measured and drawn with it.
+pub fn padding(line: f32, scale: f32) -> (f32, f32) {
+    let line = to_pixels(line, scale);
+    let part = |of: i32| to_dips((line + of - 1).div_euclid(of), scale);
+    (part(6), part(4))
+}
+
 /// One question, as a line of the file has it. Where a line stands changes nothing about its size.
-fn question(text: &str, setting: Option<&Setting>, style: Style) -> String {
+fn question(text: &str, setting: Option<&Setting>, style: Style, scale: f32) -> String {
     let weight = match style.weight {
         Weight::Regular => "regular",
         Weight::Strong => "strong",
@@ -67,13 +83,14 @@ fn question(text: &str, setting: Option<&Setting>, style: Style) -> String {
             format!("{fit} {:?}", setting.room)
         }
     };
-    format!("{:?} {weight} {asked} {text:?}", style.size)
+    format!("{scale:?} {:?} {weight} {asked} {text:?}", style.size)
 }
 
 /// Asks another, and keeps what it said.
 pub struct Recorder<'a> {
     asked: &'a dyn Measure,
     said: RefCell<BTreeMap<String, Extent>>,
+    scale: Cell<f32>,
 }
 
 impl<'a> Recorder<'a> {
@@ -81,6 +98,7 @@ impl<'a> Recorder<'a> {
         Recorder {
             asked,
             said: RefCell::default(),
+            scale: Cell::new(1.0),
         }
     }
 
@@ -102,7 +120,7 @@ impl<'a> Recorder<'a> {
 impl Measure for Recorder<'_> {
     fn extent(&self, text: &str, setting: &Setting) -> Extent {
         let said = self.asked.extent(text, setting);
-        let question = question(text, Some(setting), setting.style);
+        let question = question(text, Some(setting), setting.style, self.scale.get());
         self.said.borrow_mut().insert(question, said);
         said
     }
@@ -110,7 +128,7 @@ impl Measure for Recorder<'_> {
     fn narrowest(&self, text: &str, style: Style) -> f32 {
         let width = self.asked.narrowest(text, style);
         self.said.borrow_mut().insert(
-            question(text, None, style),
+            question(text, None, style, self.scale.get()),
             Extent {
                 width,
                 ..Extent::default()
@@ -119,15 +137,21 @@ impl Measure for Recorder<'_> {
         width
     }
 
+    fn set_scale(&self, scale: f32) {
+        self.scale.set(scale);
+        self.asked.set_scale(scale);
+    }
+
     fn take_failed(&self) -> Option<DrawError> {
         self.asked.take_failed()
     }
 }
 
 /// Answers from a recorded file.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Recorded {
     said: BTreeMap<String, Extent>,
+    scale: Cell<f32>,
     unknown: RefCell<Vec<String>>,
 }
 
@@ -151,6 +175,7 @@ impl Recorded {
             .collect::<Option<_>>()?;
         Some(Recorded {
             said,
+            scale: Cell::new(1.0),
             unknown: RefCell::default(),
         })
     }
@@ -173,11 +198,21 @@ impl Recorded {
 
 impl Measure for Recorded {
     fn extent(&self, text: &str, setting: &Setting) -> Extent {
-        self.answer(question(text, Some(setting), setting.style))
+        self.answer(question(
+            text,
+            Some(setting),
+            setting.style,
+            self.scale.get(),
+        ))
     }
 
     fn narrowest(&self, text: &str, style: Style) -> f32 {
-        self.answer(question(text, None, style)).width
+        self.answer(question(text, None, style, self.scale.get()))
+            .width
+    }
+
+    fn set_scale(&self, scale: f32) {
+        self.scale.set(scale);
     }
 }
 

@@ -16,8 +16,10 @@
 //! apartment; the interfaces are not `Send`, so the compiler holds that). Nothing here reads a setting, the theme, the
 //! language or the clock: the caller hands them in. Lengths are DIPs (1/96 inch) unless the name says pixels.
 
+mod chords;
 pub mod device;
 mod graphics;
+mod letters;
 pub mod painter;
 mod shown;
 mod stamp;
@@ -212,10 +214,10 @@ impl Pixels {
     }
 }
 
-/// `length` DIPs in whole device pixels at `scale`: halves away from zero, so a box and its mirror image in a room of
-/// whole pixels land on the same grid once each edge is rounded from the side it was measured from.
+/// `length` DIPs in whole device pixels at `scale`, halves to the even one, as the C# window rounds (`Soft.Px`,
+/// `Math.Round`): 3 at 150 % is 4, not 5.
 pub fn to_pixels(length: f32, scale: f32) -> i32 {
-    (f64::from(length) * f64::from(scale)).round() as i32
+    (f64::from(length) * f64::from(scale)).round_ties_even() as i32
 }
 
 /// `pixels` device pixels in DIPs at `scale`.

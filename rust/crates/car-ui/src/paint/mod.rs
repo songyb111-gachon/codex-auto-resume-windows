@@ -117,7 +117,7 @@ impl Skin {
             );
             let made = self
                 .drawing
-                .geometry(&made)
+                .geometry(&made.chorded(scale))
                 .map_err(|error| painter.fail(error))
                 .ok()?;
             let mut outlines = self.outlines.borrow_mut();
@@ -161,7 +161,7 @@ impl Skin {
             Side::Out => (bounds, radius),
             Side::In => {
                 let line = hairline(painter.scale());
-                let pixels = (line * painter.scale()).round() as i32;
+                let pixels = to_pixels(line, painter.scale());
                 (
                     Pixels::new(
                         bounds.x + pixels,

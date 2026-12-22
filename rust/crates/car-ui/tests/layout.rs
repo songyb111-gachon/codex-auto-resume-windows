@@ -482,12 +482,12 @@ fn a_shadow_that_goes_is_drawn_over() {
 
 #[test]
 fn a_page_that_is_hidden_asks_for_no_frame() {
-    let column = Style::of(Kind::Column {
+    let row = Style::of(Kind::Row {
         gap: 0.0,
         place: Place::Fill,
     });
-    let mut tree = Tree::new(column, None);
-    let holder = tree.add(tree.root(), column.grow(1), None).unwrap();
+    let mut tree = Tree::new(row, None);
+    let holder = tree.add(tree.root(), row.grow(1), None).unwrap();
     let page = tree.add(holder, Style::of(Kind::Page).grow(1), None);
     let page = page.unwrap();
     tree.add(page, Style::default(), block(50.0, 400.0));

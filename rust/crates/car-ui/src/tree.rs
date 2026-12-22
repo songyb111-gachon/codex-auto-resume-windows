@@ -15,6 +15,7 @@ use car_platform::ui::{Colour, DrawError, Pixels, Point, Rect, to_dips, to_pixel
 
 use crate::clock::Clock;
 use crate::layout::{Flow, Kind, Measuring, Pass, Placed, Style, Widths, track};
+use crate::measure::padding;
 use crate::paint::Skin;
 use crate::scroll::{Extents, Scroller};
 use crate::theme::{Role, TextSize, Token};
@@ -370,6 +371,7 @@ impl Tree {
         }
         let another = self.room != room;
         self.room = room;
+        measuring.measure.set_scale(room.scale);
         let mut pass = Pass::new(
             self,
             Measuring {
@@ -495,6 +497,7 @@ impl Tree {
         if let Some(error) = self.failed.take() {
             with.painter.fail(error);
         }
+        with.setter.set_scale(with.painter.scale());
         let mut found = Found::default();
         self.paint_node(self.root, with, area, &mut found);
         let Found { pages, mut moving } = found;
@@ -613,7 +616,7 @@ impl Label {
     }
 }
 
-/// A line measured to fit is given this much more, or its own rounding could break it.
+/// A line is given this much more than it was measured to need, or the rounding of its own letters' sum could break it.
 const HAIR: f32 = 0.02;
 
 impl Widget for Label {
@@ -623,34 +626,53 @@ impl Widget for Label {
 
     fn widths(&self, with: &Measuring<'_>) -> Widths {
         let style = self.role.style(with.text);
-        let ideal = with.measure.extent(&self.text, &Setting::line(style)).width + HAIR;
+        let whole = with.measure.extent(&self.text, &Setting::line(style));
+        let (before, after) = padding(whole.line(), with.scale);
+        let around = before + after;
+        let ideal = whole.width + around;
         let least = match self.fit {
-            Fit::Words => with.measure.narrowest(&self.text, style) + HAIR,
+            Fit::Words => with.measure.narrowest(&self.text, style) + around,
             Fit::Line => ideal,
             // An ellipsis and a letter or two.
-            Fit::Ellipsis => ideal.min(3.0 * style.size),
+            Fit::Ellipsis => ideal.min(3.0 * style.size + around),
         };
         Widths { least, ideal }
     }
 
     fn height(&self, with: &Measuring<'_>, width: f32) -> f32 {
+        let style = self.role.style(with.text);
+        let line = with.measure.extent(&self.text, &Setting::line(style));
+        let (before, after) = padding(line.line(), with.scale);
         with.measure
-            .extent(&self.text, &self.setting(with.text, width))
+            .extent(
+                &self.text,
+                &self.setting(with.text, width - before - after + HAIR),
+            )
             .height
     }
 
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
-        let setting = self.setting(with.text, rect.w);
         let colour = with.skin.colour(self.token);
-        match with.setter.paragraph(&self.text, &setting) {
+        let laid = |setting: &Setting| {
+            with.setter
+                .paragraph(&self.text, setting)
+                .map_err(|error| with.painter.fail(error))
+                .ok()
+        };
+        let Some(line) = laid(&Setting::line(self.role.style(with.text))) else {
+            return;
+        };
+        let (before, after) = padding(line.extent().line(), with.painter.scale());
+        let at = Point::new(rect.x + before, rect.y);
+        let Some(words) = laid(&self.setting(with.text, rect.w - before - after + HAIR)) else {
+            return;
+        };
+        if words.is_cut() && self.fit != Fit::Ellipsis {
             // A letter wider than the room there is stays in it, as Windows' own labels have it.
-            Ok(words) if words.is_cut() && self.fit != Fit::Ellipsis => {
-                with.painter.clipped(rect, |painter| {
-                    painter.text(&words, rect.at(), colour);
-                });
-            }
-            Ok(words) => with.painter.text(&words, rect.at(), colour),
-            Err(error) => with.painter.fail(error),
+            with.painter
+                .clipped(rect, |painter| painter.text(&words, at, colour));
+        } else {
+            with.painter.text(&words, at, colour);
         }
     }
 }
