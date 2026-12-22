@@ -2,9 +2,8 @@
 #     cargo deny --locked check
 # The other workspace keeps a copy of this very file (tools/check_groundwork.py holds the two to each other).
 #
-# cargo-vet is advisory until v0.6.28 (D7): there is no supply-chain/ folder and no blocking vet check yet. The
-# alpha's seats start it with `cargo vet init` when the first third-party crate is added, and the CI job that runs it
-# stays continue-on-error until then.
+# cargo-vet blocks from v0.6.29 (D7): supply-chain/ beside this file says who audited each third-party crate, or names it as
+# taken unaudited, and rust.yml's `cargo vet` fails on one that is neither. docs/DEVELOPMENT.md says what to do with a new one.
 
 [graph]
 targets = ["x86_64-pc-windows-msvc"]
