@@ -43,8 +43,7 @@ fn rows_of(runtime: &Runtime, days: i64) -> Result<Vec<Vec<Field>>> {
     };
     let mut per_day: Vec<((Value, Value), Map)> = Vec::new();
     if matches!(found.get("route"), Some(Value::Str(way)) if way.as_str() == Some("per_day")) {
-        let first = first_day(&car_platform::localclock::Crt, now, days)?;
-        for row in state(runtime, "token_days")?.token_days(&text(&first))? {
+        for row in token_days(runtime, now, days)? {
             let key = (get(&row, "day"), get(&row, "project_digest"));
             let at = match per_day.iter().position(|((day, digest), _)| {
                 pyval::eq(day, &key.0) && pyval::eq(digest, &key.1) && same_kind(digest, &key.1)
@@ -167,11 +166,19 @@ pub fn save_whole(path: &std::path::Path, bytes: &[u8], replace: bool) -> std::i
     }
     // a link's own file is the one replaced
     let target = std::fs::canonicalize(path)?;
-    let mut beside = target.clone().into_os_string();
-    beside.push(format!(".{}.tmp", std::process::id()));
-    let beside = std::path::PathBuf::from(beside);
-    let _ = std::fs::remove_file(&beside);
-    written(&beside)?;
+    // a name of its own, short enough beside any other, and never one that is there already
+    let folder = target.parent().unwrap_or(std::path::Path::new("."));
+    let mut number = 0;
+    let beside = loop {
+        let beside = folder.join(format!("car-{}-{number}.tmp", std::process::id()));
+        match written(&beside) {
+            Ok(()) => break beside,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && number < 1000 => {
+                number += 1;
+            }
+            Err(error) => return Err(error),
+        }
+    };
     std::fs::rename(&beside, &target).inspect_err(|_| {
         let _ = std::fs::remove_file(&beside);
     })
@@ -281,6 +288,16 @@ mod tests {
             (std::fs::read(&file).unwrap(), names()),
             (b"third".to_vec(), 1)
         );
+        // the longest name a folder takes, and a file of someone else's under the first name tried beside it
+        let long = folder.join(format!("{}.csv", "u".repeat(251)));
+        let other = folder.join(format!("car-{}-0.tmp", std::process::id()));
+        std::fs::write(&other, b"other").unwrap();
+        save_whole(&long, b"first", false).unwrap();
+        save_whole(&long, b"second", true).unwrap();
+        assert_eq!(std::fs::read(&long).unwrap(), b"second");
+        assert_eq!(std::fs::read(&other).unwrap(), b"other");
+        std::fs::remove_file(&other).unwrap();
+        std::fs::remove_file(&long).unwrap();
         #[allow(clippy::permissions_set_readonly_false)]
         kept.set_readonly(false);
         std::fs::set_permissions(&file, kept).unwrap();
