@@ -60,11 +60,11 @@
     "CI does not translate anything. A person decides what the Korean should say."
   ],
   "reviewed": {
-    "docs/CHANGELOG.md": "800a0310bbf7b9a56cbfeb74476d4e7d17ee88d653318021bc514d9972fa12f7",
+    "docs/CHANGELOG.md": "7366bc214b1c145d0b931b0f63289282aa6d8830751417e5cedfb778c7144a10",
     "docs/CONTRIBUTING.md": "fae3e3f7ba18bb78b37f67c7537fc2f3d78e374973afa9e269521b8d5ccae617",
-    "docs/CONTRIBUTORS.md": "db35885d058cc225cbdb09588b15ea403073b4b9050e04c2cf2b7fe149e40192",
+    "docs/CONTRIBUTORS.md": "a00bbeaeab448530ff69019c118543a487bda1bf00802614288e57b97c82cec0",
     "docs/PRIVACY.md": "66e1b3ab907c8c78f290bb55580dd8e3230c0a5ba82d45d51ef63b166b99d4b7",
-    "README.md": "cf67e39b94950992f79eca3b5871facb55d39c77bac6a274f750b1a29724815a",
+    "README.md": "71f246a9e015d83560097ebb2d3d630ef8b39878637ee4fc9cc41d5b65b2f4ae",
     "docs/SECURITY.md": "3354c7e939f22512a50fb6fd6dadbf27e2c74d3c2fafe7bdfe7d96aab03b4aa7",
     "docs/SUPPORT.md": "e901117a1b9d284c9b7e9588116bfb2961c34c7ec533d8ed3eddcbae473ae8da",
     "docs/BRAND.md": "47b46cf7e35dcb90d8d86f63bfd31f2b9c01a4d6574f4f819d25bf364457dc22",
