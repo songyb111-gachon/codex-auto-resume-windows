@@ -83,7 +83,7 @@ def _content_free(value) -> bool:
     return False
 
 
-# What a record refuses, whole: v0.6.26's four shapes, as car-adv's evidence/content.rs holds them. They were the diagnostics
+# What a record refuses, whole: v0.6.26's four shapes, as the content part of car-adv's evidence module holds them. They were the diagnostics
 # export's own until v0.6.29, whose export hides more and cuts it out of the text; a record hides nothing, it is not written.
 UUID_RE = re.compile(r"\b" + ids.uuid_pattern(any_case=True) + r"\b")
 KEY_RE = re.compile(r"\b[0-9a-f]{12,%d}\b" % ids.INTERRUPTION_ID_LENGTH)
