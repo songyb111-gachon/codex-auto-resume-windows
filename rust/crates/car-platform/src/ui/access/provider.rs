@@ -319,15 +319,15 @@ impl IRawElementProviderFragment_Impl for Provider_Impl {
     }
 
     fn GetRuntimeId(&self) -> Result<*mut SAFEARRAY> {
-        self.ask(|shared, model, place| {
+        self.ask(|_, model, place| {
             // The window's own number is Windows' to give.
             if model.kept[place].parent.is_none() {
                 return Ok(std::ptr::null_mut());
             }
+            // And Windows puts the window's before the element's.
             let key = self.key.0;
             let number = [
                 UiaAppendRuntimeId as i32,
-                shared.serial,
                 (key >> 32) as u32 as i32,
                 key as u32 as i32,
             ];

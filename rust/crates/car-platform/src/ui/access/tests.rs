@@ -13,7 +13,7 @@ use windows::Win32::UI::Accessibility::{
 };
 use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 
-use super::probe::{Hidden, Kind, Reader, serve};
+use super::probe::{Hidden, Kind, Reader, alone, serve};
 use super::*;
 
 const CLIENT: &str = "ui::access::tests::client";
@@ -172,14 +172,6 @@ fn page() -> Page {
 }
 
 /// A window never shown, with a tree behind it that a test can change.
-/// One test at a time: of ten that open and close windows on ten threads at once, now and then one finds no tree. Two
-/// threads do no such thing, which `a_thread_that_ends_leaves_the_windows_of_the_others` holds.
-fn alone() -> std::sync::MutexGuard<'static, ()> {
-    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    ONE.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
 struct Stage {
     window: Hidden,
     access: Rc<Access>,
@@ -424,6 +416,23 @@ fn a_thread_that_ends_leaves_the_windows_of_the_others() {
     assert_eq!(reader.tree(&stays.window), TREE);
     // And for a client that comes only now.
     assert_eq!(Reader::start(CLIENT).tree(&stays.window), TREE);
+}
+
+/// What made windows of two threads lose their trees: a thread that left its apartment with a window and came back to it
+/// with the next.
+#[test]
+fn a_threads_apartment_stays_when_its_window_goes() {
+    use windows::Win32::System::Com::{APTTYPE, APTTYPE_MAINSTA, APTTYPE_STA, CoGetApartmentType};
+    std::thread::spawn(|| {
+        drop(Access::new(0, WAKE, "ko").expect("an apartment"));
+        let (mut kind, mut more) = (APTTYPE(-1), Default::default());
+        // SAFETY: two answers in this frame.
+        let asked = unsafe { CoGetApartmentType(&mut kind, &mut more) };
+        assert_eq!(asked, Ok(()));
+        assert!([APTTYPE_STA, APTTYPE_MAINSTA].contains(&kind), "{kind:?}");
+    })
+    .join()
+    .expect("the thread still has it");
 }
 
 /// The gate's other half: a client that keeps everything it found, 200 windows after each other.

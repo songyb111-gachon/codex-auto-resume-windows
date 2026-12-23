@@ -20,6 +20,14 @@ use windows::core::w;
 
 pub use reader::{Reader, serve};
 
+/// One test of a process at a time: each has clients of its own, and what the clients of one hear of the windows of
+/// another is no answer.
+pub fn alone() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    ONE.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Which of the product's windows it stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

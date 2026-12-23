@@ -30,7 +30,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Globalization::{LOCALE_ALLOW_NEUTRAL_NAMES, LocaleNameToLCID};
@@ -343,7 +343,18 @@ impl Model {
     }
 }
 
-static SERIAL: AtomicI32 = AtomicI32::new(1);
+/// Puts this thread into its COM apartment for as long as it lives. Windows brings a client's calls to the thread through
+/// it and without one takes no provider at all. It is never left: a thread that left it with its last window and came
+/// back with the next made Windows, now and then, tell clients of no window's parts any more, those of other threads
+/// included, until the process ended. Windows lets go of it with the thread.
+fn settle() -> Drawn<()> {
+    thread_local!(static SETTLED: Cell<bool> = const { Cell::new(false) });
+    if !SETTLED.get() {
+        std::mem::forget(Apartment::enter()?);
+        SETTLED.set(true);
+    }
+    Ok(())
+}
 
 /// What a window's providers answer from. It outlives the window for as long as a client keeps one of them.
 struct Shared {
@@ -351,9 +362,6 @@ struct Shared {
     window: Cell<Option<HWND>>,
     /// The window's own message that says requests wait.
     wake: u32,
-    /// Which window of this process it is. Windows lets go of an element by its number alone, whatever window it is
-    /// in, and two windows count theirs alike.
-    serial: i32,
     culture: i32,
     model: RefCell<Model>,
     waiting: RefCell<Vec<Request>>,
@@ -411,16 +419,13 @@ pub struct Access {
     shared: Rc<Shared>,
     /// Whether anybody ever asked: from then on the tree is kept.
     asked: Cell<bool>,
-    /// Windows brings a client's calls to this thread through its COM apartment, and without one it does not take the
-    /// providers at all; a window that let its drawing go would have lost it. Last: the providers go before it.
-    _apartment: Apartment,
 }
 
 impl Access {
     /// For the window `window` (its HWND, of this thread), whose words are in `language`. `wake` is the message, one of
     /// the window's own (WM_APP and up), it is posted when a client asked for something.
     pub fn new(window: isize, wake: u32, language: &str) -> Drawn<Access> {
-        let apartment = Apartment::enter()?;
+        settle()?;
         // SAFETY: a string of this frame; an unknown name answers 0.
         let culture = unsafe {
             LocaleNameToLCID(&HSTRING::from(language), LOCALE_ALLOW_NEUTRAL_NAMES).cast_signed()
@@ -429,7 +434,6 @@ impl Access {
             shared: Rc::new(Shared {
                 window: Cell::new(Some(HWND(window as *mut _))),
                 wake,
-                serial: SERIAL.fetch_add(1, Ordering::Relaxed),
                 culture,
                 model: RefCell::default(),
                 waiting: RefCell::default(),
@@ -437,7 +441,6 @@ impl Access {
                 living: Living::default(),
             }),
             asked: Cell::new(false),
-            _apartment: apartment,
         })
     }
 
