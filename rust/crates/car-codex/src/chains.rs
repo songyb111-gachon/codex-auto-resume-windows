@@ -55,6 +55,15 @@ pub fn mtime_ns(path: &Path) -> Option<i128> {
     })
 }
 
+/// A conversation's chain as the table's newest, the oldest let go of over MAX_CONVERSATIONS.
+fn put(table: &mut Table, thread_id: &str, chain: &[String]) {
+    table.shift_remove(thread_id);
+    table.insert(thread_id.to_owned(), chain.to_vec());
+    while table.len() > MAX_CONVERSATIONS {
+        table.shift_remove_index(0);
+    }
+}
+
 impl ChainMemory {
     pub fn new(path: Option<&Path>, writable: bool) -> ChainMemory {
         ChainMemory {
@@ -141,21 +150,25 @@ impl ChainMemory {
         Ok(Some(homes))
     }
 
+    fn load(&mut self) -> Py<&mut IndexMap<String, Table>> {
+        if self.homes.is_none() || self.changed() {
+            self.homes = Some(IndexMap::new());
+            match self.read_file() {
+                Ok(Some(found)) => self.homes = Some(found),
+                Ok(None) => {}
+                Err(class) => return Err(class),
+            }
+        }
+        Ok(self.homes.get_or_insert_with(IndexMap::new))
+    }
+
     /// `get(home, thread_id)`: the ids after `thread_id`'s own that its turns have been recorded under, oldest first -
     /// none for none.
     pub fn get(&mut self, os: &dyn Os, home: &str, thread_id: &str) -> Py<Vec<String>> {
         let key = homes::key(os, &Str::from(home))?;
-        if self.homes.is_none() || self.changed() {
-            // Nothing is remembered where the file says nothing that can be used, a refused one included.
-            self.homes = Some(IndexMap::new());
-            if let Some(found) = self.read_file()? {
-                self.homes = Some(found);
-            }
-        }
         Ok(self
-            .homes
-            .as_ref()
-            .and_then(|homes| homes.get(&key))
+            .load()?
+            .get(&key)
             .and_then(|table| table.get(thread_id))
             .cloned()
             .unwrap_or_default())
@@ -183,8 +196,14 @@ impl ChainMemory {
                 grown.push(each.clone());
             }
         }
-        let key = homes::key(os, &Str::from(home))?;
-        Ok(self.remember(key, thread_id, held, grown))
+        if grown != held && grown.len() <= MAX_IDS {
+            let key = homes::key(os, &Str::from(home))?;
+            let table = self.load()?.entry(key).or_default();
+            put(table, thread_id, &grown);
+            self.save();
+            return Ok(grown);
+        }
+        Ok(held)
     }
 
     /// `chain` (the ids after its own, oldest first, as Codex's files order them) as what is remembered - joined as
@@ -195,10 +214,10 @@ impl ChainMemory {
         home: &str,
         thread_id: &str,
         chain: &[String],
-    ) -> Py<Vec<String>> {
+    ) -> crate::errors::Result<Vec<String>> {
         let held = self.get(os, home, thread_id)?;
         if held.iter().any(|each| !chain.contains(each)) {
-            return self.extend(os, home, thread_id, chain);
+            return Ok(self.extend(os, home, thread_id, chain)?);
         }
         let mut order: Vec<String> = Vec::new();
         for each in chain {
@@ -206,30 +225,13 @@ impl ChainMemory {
                 order.push(each.clone());
             }
         }
+        if order == held || order.len() > MAX_IDS {
+            return Ok(held);
+        }
         let key = homes::key(os, &Str::from(home))?;
-        Ok(self.remember(key, thread_id, held, order))
-    }
-
-    /// `grown` in the place of `held`, which `get` has just read from the home whose key is `key`; saved if it changed.
-    fn remember(
-        &mut self,
-        key: String,
-        thread_id: &str,
-        held: Vec<String>,
-        grown: Vec<String>,
-    ) -> Vec<String> {
-        if grown == held || grown.len() > MAX_IDS {
-            return held;
-        }
-        let homes = self.homes.get_or_insert_with(IndexMap::new);
-        let table = homes.entry(key).or_default();
-        table.shift_remove(thread_id);
-        table.insert(thread_id.to_owned(), grown.clone());
-        while table.len() > MAX_CONVERSATIONS {
-            table.shift_remove_index(0);
-        }
+        put(self.load()?.entry(key).or_default(), thread_id, &order);
         self.save();
-        grown
+        Ok(order)
     }
 
     fn save(&mut self) {

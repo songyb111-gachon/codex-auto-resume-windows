@@ -254,7 +254,7 @@ impl LocalSource {
             .chains
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        Ok(held.arrange(self.os(), &self.home, thread_id, chain)?)
+        held.arrange(self.os(), &self.home, thread_id, chain)
     }
 
     fn schema_ok(connection: &Connection, kind: &Kind) -> rusqlite::Result<bool> {
