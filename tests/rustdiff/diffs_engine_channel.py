@@ -32,7 +32,6 @@ import tempfile
 import time
 import unittest
 
-import released
 from rustdiff import core, diffs_engine, intended, reference
 
 HERE = Path(__file__).resolve().parent
@@ -130,7 +129,7 @@ class ChannelTakeBack(unittest.TestCase):
             request, out = scratch / "request.json", scratch / "reference.json"
             request.write_text(json.dumps({"codexsim": str(sim_path), "parts": {
                 "settled": {"spec": tail, "root": str(scratch / "ref"), "resume": first}}}), encoding="utf-8")
-            source = released.package(reference.TAG)
+            source = reference.package()
             environment = reference.scratch_environment(profile, PYTHONPATH=str(source), TZ="UTC0")
             ran = subprocess.run(reference.command(SCRIPT, request, out, HERE / "channelrun.py", HERE / "enginerun.py",
                                                    paths=[source]),
