@@ -22,7 +22,6 @@ import sys
 import time
 import unittest
 
-import released
 from rustdiff import core, refguard, reference
 from rustdiff.platform_diffs import NO_WINDOW, RECORD, Base, Probe, ref
 
@@ -361,7 +360,7 @@ class ReferenceHolder:
         self.profile = profile
 
     def __enter__(self):
-        source = released.package(reference.TAG)
+        source = reference.package()
         environment = reference.scratch_environment(self.profile, PYTHONPATH=str(source))
         self.process = subprocess.Popen(reference.command(HOLDER, paths=[source]), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, env=environment, cwd=str(self.profile), creationflags=NO_WINDOW)

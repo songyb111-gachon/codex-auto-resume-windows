@@ -26,7 +26,6 @@ import subprocess
 import sys
 import unittest
 
-import released
 from rustdiff import core, diffs, productpy, reference
 from rustdiff.leaves import Leaves, PRELUDE
 
@@ -121,7 +120,7 @@ sys.stdout.write(json.dumps({"python": list(sys.version_info[:3]), "unicode": un
 
 def on_product(script: str, *, profile: Path, tag: str | None = None) -> subprocess.CompletedProcess:
     """`script` under the bundled interpreter, the tag's package on its path, every home the scratch one."""
-    environment = reference.scratch_environment(profile, PYTHONPATH=str(released.package(tag or reference.TAG)))
+    environment = reference.scratch_environment(profile, PYTHONPATH=str(reference.package(tag)))
     return productpy.run(["-c", script], env=environment, cwd=str(profile), capture=True)
 
 

@@ -29,7 +29,6 @@ import tempfile
 import time
 import unittest
 
-import released
 from rustdiff import core, intended, reference
 
 HERE = Path(__file__).resolve().parent
@@ -433,7 +432,7 @@ def traces(scenarios: dict) -> tuple:
         out = scratch / "reference.json"
         request.write_text(json.dumps({"codexsim": str(sim_path), "scenarios": scenarios,
                                        "root": str(scratch / "ref")}), encoding="utf-8")
-        source = released.package(reference.TAG)
+        source = reference.package()
         environment = reference.scratch_environment(profile, PYTHONPATH=str(source), TZ="UTC0")
         ran = subprocess.run(reference.command(SCRIPT, request, out, HERE / "enginerun.py", paths=[source]),
                              capture_output=True, env=environment, cwd=str(profile),

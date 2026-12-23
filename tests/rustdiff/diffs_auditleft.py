@@ -72,9 +72,11 @@ class O4WordsDiff(BridgeBase):
                 beside = (O4_KEY,) + nu13.ADDED + nu13.MOVED + nu13.SETUP + nu13.HISTORY + nu13.LOGS76 + nu13.MEMNOW
                 rest = {key: value for key, value in mine["strings"].items() if key not in beside}
                 self.assertEqual(list(rest), list(theirs["strings"]))
-                # The Compatible sentence (NU13), the saved reset's (resetname), in Korean the Checked one (makerword), and
-                # the values v0.6.29's review changed (l10n) are judged by nu13.settle: they are this checkout's catalog's.
-                self.assertEqual(rest, {key: this_trees_catalog(locale)[key] for key in rest})
+                # The Compatible sentence (NU13), the saved reset's (resetname) and, in Korean, the Checked one (makerword)
+                # are judged by nu13.settle; the values v0.6.29's review changed (l10n) the reference speaks too.
+                changed = (nu13.CHANGED, nu13.WEEKLY) + ((nu13.MAKER,) if locale == "ko" else ())
+                self.assertEqual({key: value for key, value in rest.items() if key not in changed},
+                                 {key: value for key, value in theirs["strings"].items() if key not in changed})
                 self.assertTrue(nu13.settle(self, "strings %s" % locale, expected, intended.without_added_words(actual)),
                                 "%s: beside the O4 line only NU13's words and the moved words differ" % locale)
         RECORD.append("auditleft O4: the strings answer in %d languages is v0.6.26's with the turned-off line laid in"

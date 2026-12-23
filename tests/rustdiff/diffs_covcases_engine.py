@@ -27,7 +27,6 @@ import tempfile
 import time
 import unittest
 
-import released
 from rustdiff import reference
 
 HERE = Path(__file__).resolve().parent
@@ -222,7 +221,7 @@ def run_side(rust: bool, names: list, scratch: Path) -> dict:
         environment.update(CODEX_AR_CORE="rust", PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(TESTS)]))
         argv = [sys.executable, "-X", "utf8", str(TWIN), str(out), *names]
     else:
-        source = released.package(reference.TAG)
+        source = reference.package()
         environment = guarded(reference.scratch_environment(profile, PYTHONPATH=os.pathsep.join([str(source),
                                                                                                     str(TESTS)])))
         argv = reference.script_command(TWIN, out, *names, paths=[source, TESTS])

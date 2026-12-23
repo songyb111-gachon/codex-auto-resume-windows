@@ -48,6 +48,11 @@ def package(tag: str | None = None) -> Path:
     atexit.register(shutil.rmtree, folder, True)
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
         tar.extractall(folder, filter="data")
+    if tag == reference.TAG:
+        # The core catalogs speak v0.6.29's reviewed values, as the standard reference's do (reference.package, seat l10n).
+        # The advanced catalogs stay the tag's: a diff that speaks them hands the same folder (`locales`) to both sides.
+        from rustdiff import nu13
+        nu13.speak(folder / "src")
     _EXTRACTED[tag] = folder
     return folder
 
