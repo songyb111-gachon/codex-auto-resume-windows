@@ -143,42 +143,60 @@ fn a_named_wait_is_taken_up_to_a_week_and_no_further() {
     }
 }
 
-/// PROM-10's neighbours: after a continuation that did go, the wait says so as ever; and where the last launch did not
-/// start, no other task of its conversation says it either.
+/// PROM-10's neighbours: a wait of the spacing says that a continuation went, and a wait of the day that five did, only
+/// where they did, inside it; a launch that did not start, or was taken back, went nowhere.
 #[test]
 fn a_wait_says_a_continuation_went_only_where_one_did() {
     use car_policy::classify::gates::paced;
 
-    let claimed = |submitted: Value, claimed: f64, retries: i64| {
+    let claimed = |submitted: Value, claimed: f64| {
         let mut row = Map::new();
         for (name, value) in [
             ("submitted_at", submitted),
             ("last_claim_at", Value::Float(claimed)),
-            ("retry_count", Value::from(retries)),
         ] {
             row.insert(Str::from(name), value);
         }
         row
     };
     let (cooldown, cap) = ("thread_submission_cooldown", "daily_submission_cap");
-    let went = claimed(Value::Float(1000.0), 1000.0, 0);
-    let failed = claimed(Value::Null, 2000.0, 1);
-    let later = claimed(Value::Float(3000.0), 3000.0, 0);
-    let retried = claimed(Value::Float(3000.0), 3000.0, 1);
-    for (rows, since, reason, words) in [
-        (vec![went.clone()], 0.0, cooldown, cooldown),
-        (vec![went.clone(), failed.clone()], 0.0, cooldown, "not_due"),
-        (vec![failed.clone(), later.clone()], 0.0, cooldown, cooldown),
-        (vec![went.clone(), later.clone()], 0.0, cap, cap),
-        (vec![failed.clone(), later.clone()], 0.0, cap, "not_due"),
-        (vec![went.clone(), retried.clone()], 0.0, cap, "not_due"),
-        (vec![failed, later], 2500.0, cap, cap),
-        (vec![], 0.0, cooldown, cooldown),
+    let went = claimed(Value::Float(1000.0), 1000.0);
+    let stayed = claimed(Value::Null, 2000.0);
+    let later = claimed(Value::Float(3000.0), 3000.0);
+    for (rows, since, said, reason, words) in [
+        (vec![went.clone()], 500.0, 1.0, cooldown, cooldown),
+        (vec![went.clone()], 1000.0, 1.0, cooldown, "not_due"),
+        (vec![stayed.clone()], 500.0, 1.0, cooldown, "not_due"),
+        // One went and the launch after it did not start: inside the spacing the first is still what went.
+        (
+            vec![went.clone(), stayed.clone()],
+            500.0,
+            1.0,
+            cooldown,
+            cooldown,
+        ),
+        (
+            vec![went.clone(), stayed.clone()],
+            1500.0,
+            1.0,
+            cooldown,
+            "not_due",
+        ),
+        (vec![went.clone(), later.clone()], 0.0, 2.0, cap, cap),
+        (
+            vec![stayed.clone(), later.clone()],
+            0.0,
+            2.0,
+            cap,
+            "not_due",
+        ),
+        (vec![went.clone(), later.clone()], 0.0, 3.0, cap, "not_due"),
+        (vec![went, stayed, later], 0.0, 2.0, cap, cap),
     ] {
         assert_eq!(
-            paced(&rows, since, reason),
+            paced(&rows, since, said, reason),
             words,
-            "{rows:?} {since} {reason}"
+            "{rows:?} {since} {said} {reason}"
         );
     }
 }

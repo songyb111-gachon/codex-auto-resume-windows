@@ -266,7 +266,7 @@ def reference_process(kind: str, home: Path, profile: Path, **request) -> subpro
     request = dict(request, kind=kind, home=str(home))
     path = profile / ("request-%d.json" % time.perf_counter_ns())
     path.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
-    source = released.package(reference.TAG)
+    source = reference.package()
     environment = reference.scratch_environment(profile, PYTHONPATH=str(source))
     return subprocess.Popen(reference.command(_RUNNER, path, paths=[source]), stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, env=environment, cwd=str(profile), creationflags=NO_WINDOW)

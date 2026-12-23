@@ -149,6 +149,10 @@ SETTINGS_FAILURE_AFTER = 8.0
 APP_FAILURE_AFTER = 6.0
 # How long the app cycle keeps the app closed: its failure falls due while it is closed, and a tick sees it so.
 APP_CLOSED_SECONDS = APP_FAILURE_AFTER + RESET_AHEAD + RESET_GRACE_SECONDS + POLL_SECONDS
+# What a wait on a closed app adds to a recovery's deadline (the closed window, and the look that comes back STATE_POLL
+# after one that found it closed). The app cycle's own recovery always has it; another recovery only when the app was
+# closed at a time at which it could be sent (`Soak.met_closed_app`): nothing may be sent while the app is closed.
+APP_WAIT_SECONDS = 150.0
 # The compact script of a run too short for a day (the self-check): offset seconds, event. The app cycle comes first and
 # every other recovery falls due after the app has opened again (`blocked_by_app` is empty): a record that falls due while
 # the app is closed waits STATE_POLL_SECONDS past the opening, then two ticks for its outcome, and the first compact script
@@ -1096,6 +1100,7 @@ class Soak:
         self.log_lines = []
         self.style_lengths = {}
         self.later = []                  # (monotonic due, callable)
+        self.closed = []                 # [monotonic close, open or None]: when the app cycles kept the app closed
         self.edition = getattr(options, "edition", "standard")
         self.reference_proof = None      # --edition advanced --paired: waits for the reference's own proof
         self.advanced = None             # --edition advanced: what was armed, and the proof (soak_advanced.py)
@@ -1184,6 +1189,7 @@ class Soak:
             event.thread = None
         elif kind == "app_cycle":
             self.world.app_close()
+            self.closed.append([now, None])
             event.detail["closed"] = True
             self.later.append((now + APP_FAILURE_AFTER, lambda e=event: self.app_cycle_failure(e)))
             self.later.append((now + APP_CLOSED_SECONDS, lambda e=event: self.app_cycle_open(e)))
@@ -1202,7 +1208,16 @@ class Soak:
         event.detail["sends_while_closed"] = len(self.codex.sends_for(event.thread)) if event.thread else 0
         event.detail["opened"] = self.world.app_open()
         event.opened_at = time.monotonic()
+        self.closed[-1][1] = event.opened_at
         self.say("event %d: the app opened" % event.index)
+
+    def met_closed_app(self, event: Event) -> bool:
+        """Whether the app was closed at a time, within its ANSWER_SECONDS, at which this recovery could be sent."""
+        if event.kind == "app_cycle":
+            return True
+        earliest = event.fired_at + send_window(event.kind, 0.0)[0]
+        return any(shut < event.fired_at + ANSWER_SECONDS and (opened is None or opened > earliest)
+                   for shut, opened in self.closed)
 
     def check(self, event: Event, now: float, records: dict) -> None:
         """Answers one fired event, or fails it, or leaves it waiting."""
@@ -1268,7 +1283,7 @@ class Soak:
                                                       "recovery_turn_failed", "no_progress_exhausted"):
             event.failed = "ended %s" % record["state"]
             return
-        if age > ANSWER_SECONDS + (150 if kind == "app_cycle" else 0):
+        if age > ANSWER_SECONDS + (APP_WAIT_SECONDS if self.met_closed_app(event) else 0):
             event.failed = "no answer (record %s, %d sends)" % (record["state"] if record else None, len(sends))
 
     # -- the run

@@ -3,7 +3,9 @@
 * CatalogsDiff - what Rust embeds is the tag's catalog, text for text, for each of the 22 languages; `catalog()` (English
   under the locale's own entries, in the order a dict keeps) and `messages()` are the tag's, key for key - but for the one
   sentence nopy amends (`msg.not_installed_hint` without its Python clause, the entry `nopy-not-installed-hint`: tests/rustdiff/nopy.py;
-  `test_not_installed_hint` holds that key through the entry's rails).
+  `test_not_installed_hint` holds that key through the entry's rails). The reference speaks the values v0.6.29's review of
+  the words changed (seat l10n: reference.package, nu13.speak), here as in every other diff; `test_reviewed_words` is where
+  those values themselves are judged, against the tag's own files.
 * FormatDiff - l10n's formatting of every key in all 22 languages with the placeholders filled (and with the
   placeholders filled by values that carry another placeholder, which the sequential `str.replace` of `fill` treats in
   its own order, and with nothing supplied).
@@ -17,7 +19,7 @@ from __future__ import annotations
 
 import json
 
-from rustdiff import core, intended, nopy, reference
+from rustdiff import core, intended, nopy, nu13, reference
 from rustdiff.leaves import Leaves
 
 RECORD: list[str] = []
@@ -63,6 +65,32 @@ finish(cases, {"words.text": lambda key, locale, fields: l10n.text(key, locale, 
             intended.held(self, nopy.case_name(locale), want["ok"], got["ok"])
         RECORD.append("hint: msg.not_installed_hint in the %d languages is the entry %s's, the tag's sentence on one side and "
                       "the same without its Python clause on the other" % (len(cases), nopy.ENTRY))
+
+
+    def test_reviewed_words(self):
+        """words0629 (DECISIONS.md, "The words of v0.6.29"): the values the review changed, judged once and against the tag's
+        own catalogs, which no other diff does since the reference speaks the reviewed ones. In each language the values of
+        the tag's keys that the catalog Rust carries says otherwise are the entry's case: the digest of the tag's and of
+        Rust's. The three sentences older decisions changed (nu13's Compatible, Checked and saved reset) are in it too, as
+        their own entries count them and do not say them; the first-run hint is not, whose 22 sentences
+        `test_not_installed_hint` holds word for word. Any one wrong sentence, in any one language, fails here."""
+        script = r'''
+from codex_auto_resume import l10n
+finish([["words.catalog", locale] for locale in l10n.LOCALES], {"words.catalog": lambda locale: l10n.catalog(locale)})
+'''
+        cases, expected, actual = self.answers(script, label="reviewed", approved=False, own_words=True)
+        self.assertEqual(sorted(case[1] for case in cases), sorted(nu13.tag_pairs()))
+        count = 0
+        for (_op, locale), want, got in zip(cases, expected, actual):
+            tags, mine = want["ok"], got["ok"]
+            self.assertEqual(tags, nu13.tag_pairs()[locale][1], "%s: the reference must speak the tag's own words" % locale)
+            self.assertEqual([key for key in tags if key not in mine], [], "%s: Rust's catalog lacks a key" % locale)
+            keys = [key for key in tags if mine[key] != tags[key] and key != nopy.KEY]
+            count += len(keys)
+            intended.held(self, "the reviewed words %s" % locale, {key: tags[key] for key in keys},
+                          {key: mine[key] for key in keys})
+        RECORD.append("reviewed words: %d values of the %d languages differ from the tag's own and are the entry's, by digest"
+                      % (count, len(cases)))
 
 
 class FormatDiff(Leaves):
