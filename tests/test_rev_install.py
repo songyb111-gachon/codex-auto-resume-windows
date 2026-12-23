@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -334,6 +335,46 @@ class Records(unittest.TestCase):
                                          "-Config (Join-Path $OwnedHome 'config')\n" % said.replace("'", "''"), self.home)
             self.assertEqual(code, 0, output)
             self.assertFalse(note.exists(), said)
+
+    def test_the_state_an_interrupted_pick_converted_goes_back_before_the_new_version_opens_it(self):
+        # REV-INST-5, where the bootstrap hands over to the setup program and holds no lock of its own.
+        config = self.home / "config"
+        state, copy = config / "state.sqlite", config / "state.v5-backup-20261208T120000Z.sqlite"
+        record = self.home / ".codex-auto-resume-pick.json"
+
+        def put(path: Path, schema: int, word: str) -> None:
+            path.unlink(missing_ok=True)
+            proofs.write_store(path, schema, "CREATE TABLE said (word TEXT)", "INSERT INTO said VALUES ('%s')" % word)
+
+        def said() -> str:
+            store = sqlite3.connect(state)
+            try:
+                return store.execute("SELECT word FROM said").fetchone()[0]
+            finally:
+                store.close()
+
+        for name, schema, installed, known, wanted in (
+                ("interrupted", 3, "0.6.29", False, "whole"), ("a watcher opened it since", 5, "0.6.29", False, "converted"),
+                ("another version is installed", 3, "0.6.10", False, "converted"),
+                ("an earlier pick's copy", 3, "0.6.29", True, "converted")):
+            with self.subTest(name):
+                put(state, schema, "converted")
+                put(copy, 5, "whole")
+                body = ("Set-StrictMode -Version 2.0\n$RemovalNote = 'x'\n$PickRecord = '.codex-auto-resume-pick.json'\n"
+                        "$item = Get-Item -LiteralPath (Join-Path $OwnedHome 'config\\%s')\n"
+                        "$known = @(); if ($%s) { $known = @($item.Name + '|' + $item.LastWriteTimeUtc.Ticks + '|' + $item.Length) }\n"
+                        "[IO.File]::WriteAllText((Join-Path $OwnedHome $PickRecord), "
+                        "(ConvertTo-Json @{ installed = '0.6.29'; stopped = $false; before = $known }))\n"
+                        "Restore-PickedState -Root $OwnedHome -Installed '%s'\n" % (copy.name, str(known).lower(), installed))
+                code, output = signin.run_ps(body, self.home)
+                self.assertEqual(code, 0, output)
+                self.assertEqual(said(), wanted, output)
+                self.assertTrue(record.is_file(), "until the installation is set up")
+                self.assertFalse((config / "state.sqlite.restoring").exists())
+        script = signin.INSTALL_PS1.replace("\r\n", "\n")
+        self.assertLess(script.index("    Restore-PickedState -Root $OwnedHome"),
+                        script.index("    # Move everything aside first, copy second"))
+        self.assertLess(script.index("Step 'Setting up the watcher'"), script.index("foreach ($name in @($PickRecord,"))
 
     def test_a_stale_record_never_comes_true_again(self):
         # REV-INST-11: a first installation's record, a complete tree an older installer put there since, and a new run that
