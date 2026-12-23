@@ -524,7 +524,7 @@ class CheckTests(unittest.TestCase):
 
     def soak(self, sends=(), beat=None):
         run = soak.Soak.__new__(soak.Soak)
-        run.codex, run.state, run.style_lengths = self.Codex(sends), self.State(beat), {}
+        run.codex, run.state, run.style_lengths, run.closed = self.Codex(sends), self.State(beat), {}, []
         return run
 
     def event(self, kind, fired=0.0, thread="t1", **detail):
@@ -555,6 +555,26 @@ class CheckTests(unittest.TestCase):
         late = self.event("transient")
         self.soak().check(late, soak.ANSWER_SECONDS + 1, {})
         self.assertIn("no answer", late.failed)
+
+    def test_a_recovery_has_the_app_cycle_s_deadline_only_where_the_app_was_closed_when_it_could_be_sent(self):
+        # The release run 51191485002: a settings event of 510 s, whose send could come from 590 s, met the app closed from
+        # 685 to 793 s and was sent after its 300 s, with every one of the run's 16 continuations sent.
+        records = {"t1": {"state": "waiting_for_app"}}
+        late, latest = 510.0 + soak.ANSWER_SECONDS + 1, 510.0 + soak.ANSWER_SECONDS + soak.APP_WAIT_SECONDS + 1
+
+        def judged(closed, now, kind="settings"):
+            run, event = self.soak(), self.event(kind, fired=510.0)
+            run.closed = closed
+            run.check(event, now, records)
+            return event.failed
+        self.assertEqual(soak.APP_WAIT_SECONDS, 150)
+        self.assertIsNone(judged([[685.0, 793.0]], late))
+        self.assertIsNone(judged([[685.0, None]], late), "still closed")
+        self.assertIn("no answer", judged([[685.0, 793.0]], latest), "it has the app cycle's deadline, not none")
+        for closed in ([], [[370.0, 478.0]], [[480.0, 588.0]], [[811.0, 919.0]]):
+            with self.subTest(closed=closed):
+                self.assertIn("no answer", judged(closed, late), "closed before it could be sent, or after its deadline")
+        self.assertIsNone(judged([], late, "app_cycle"), "the app cycle's own recovery always waits for the app")
 
     def test_two_sends_for_one_failure_fail_and_so_does_an_ended_record(self):
         twice = self.event("usage_limit")
