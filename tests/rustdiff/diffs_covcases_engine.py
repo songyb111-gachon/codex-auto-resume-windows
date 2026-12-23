@@ -293,7 +293,7 @@ def compare(group: str, case: unittest.TestCase) -> tuple:
                                                                           got["detail"]))
             continue
         # The word of a wait of the conversation's spacing or day (PROM-10), harness by harness: held to intended.json.
-        traces = [pace.aside(case, "%s harness %d" % (test, index), *sides)
+        traces = [pace.aside_on_the_tags_store(case, "%s harness %d" % (test, index), *sides)
                   for index, sides in enumerate(zip(want["harnesses"], got["harnesses"]))]
         difference = (first_difference([each[0] for each in traces], [each[1] for each in traces])
                       or first_difference(len(want["harnesses"]), len(got["harnesses"]), "harnesses"))

@@ -34,15 +34,20 @@ def _rows(tables, name) -> list:
     """The rows of one table of a step's state by column name; enginerun writes a float as its repr."""
     names = [column["name"] for column in _TABLES[name]["columns"]]
     return [{key: float(cell[1]) if cell[0] == "float" else cell[1] for key, cell in zip(names, row)}
-            for row in (tables or {}).get(name) or []]
+            for row in tables.get(name) or []]
+
+
+def _tables(step) -> dict:
+    """The tables of one step's state: enginerun keeps them under "tables", twintests as they are."""
+    state = step.get("state") if isinstance(step, dict) else None
+    return (state.get("tables", state) if isinstance(state, dict) else None) or {}
 
 
 def wrong(trace) -> list:
     """Every wait of Rust's trace whose word is not what its journal says went to the conversation before it."""
     found, seen = [], set()
     for index, step in enumerate(trace):
-        state = step.get("state") if isinstance(step, dict) else None
-        tables = state.get("tables", state) if isinstance(state, dict) else None
+        tables = _tables(step)
         rows = _rows(tables, "interruptions")
         for row in rows:
             word = (json.loads(row["gate_eval"]) if row["gate_eval"] else {}).get("attempt_budget") or [None, None]
@@ -78,3 +83,29 @@ def aside(test, name: str, expected: list, actual: list) -> tuple:
     test.assertEqual(wrong(actual), [], "%s: a wait says what its own journal does not" % name)
     intended.held(test, "%s: pace words" % name, words(expected), words(actual))
     return tuple(json.loads(_PACE.sub(r"\1paced", json.dumps(trace))) for trace in (expected, actual))
+
+
+def aside_on_the_tags_store(test, name: str, expected: list, actual: list) -> tuple:
+    """`aside` where Rust's engine writes into the tag's own store (engineproxy: the tag's tests, whose store stays theirs).
+    That store takes no word it does not know for a retry's own pacing, so it starts the chain's counted time later by a
+    wait that says `not_due`; car-store knows the word and does not (car-policy's PACING), which the engine's own diff
+    holds, each side on its own store. The one column that writes is held to intended.json the same way, and only in a
+    trace whose word differs."""
+    if words(expected) == words(actual):
+        return expected, actual
+    expected, actual = aside(test, name, expected, actual)
+    names = [column["name"] for column in _TABLES["interruptions"]["columns"]]
+    at, sides = names.index("chain_first_detected_at"), []
+    for trace in (expected, actual):
+        found = []
+        for index, step in enumerate(trace):
+            rows = _tables(step).get("interruptions") or []
+            now = [row[at][1] for row in rows]
+            if now and (not found or found[-1][1] != now):
+                found.append([index, now])
+            for row in rows:
+                row[at] = None
+        sides.append(found)
+    if sides[0] != sides[1]:
+        intended.held(test, "%s: chain_first_detected_at" % name, *sides)
+    return expected, actual

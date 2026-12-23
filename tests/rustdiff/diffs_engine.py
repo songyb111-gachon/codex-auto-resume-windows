@@ -494,7 +494,11 @@ CHAIN_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interru
 # FLOW-6 (v0.6.29): a later reset read while a usage limit waits is written into its record, so the rest of a trace may
 # differ in `reset_at` alone: held to intended.json the same way (case "<scenario>: reset_at", entry FLOW-6).
 RESET_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interruptions"]["columns"]].index("reset_at")
-COLUMNS = {"chain_continuations": CHAIN_COLUMN, "reset_at": RESET_COLUMN}
+# CORE-4 (v0.6.29): a withdrawn continuation whose conversation's history is seen behind its rollout keeps that on its row
+# (`withdraw_reason` says "projection_stale"), so a watcher started since ends it as uncertain too: held the same way.
+WITHDRAW_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interruptions"]["columns"]].index(
+    "withdraw_reason")
+COLUMNS = {"chain_continuations": CHAIN_COLUMN, "reset_at": RESET_COLUMN, "withdraw_reason": WITHDRAW_COLUMN}
 
 
 def _interruptions(step) -> list:
@@ -549,7 +553,7 @@ def links(trace, column=CHAIN_COLUMN) -> list:
 
 
 def links_only(test, name: str, expected, actual) -> bool:
-    """Whether two traces differ only in COLUMNS (issue #73, FLOW-6) and in the word of a wait of the conversation's
+    """Whether two traces differ only in COLUMNS (issue #73, FLOW-6, CORE-4) and in the word of a wait of the conversation's
     spacing or day (PROM-10, pace.py): then each that differs is judged by intended.json and True returned; otherwise
     False, and the caller reports the first difference as before."""
     if not (isinstance(expected, list) and isinstance(actual, list) and len(expected) == len(actual)):
