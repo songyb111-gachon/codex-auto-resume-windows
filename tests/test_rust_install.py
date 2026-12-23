@@ -645,7 +645,9 @@ class InstallerProofs(unittest.TestCase):
         self.assertFalse(self.scratch.running())
         for name in ("app", "runtime", "uninstall", "CodexAutoResumeSettings.exe"):
             self.assertFalse((self.scratch.home / name).exists(), name)
-        self.assertEqual(self.scratch.snapshot(), kept)
+        # The data as it was, and the two notes for a reinstall: the edition, and whether it started at sign-in.
+        self.assertEqual(self.scratch.snapshot(), dict(kept, **{"config/edition-left.txt": b"standard\r\n",
+                                                                "config/sign-in-left.txt": b"on\r\n"}))
         registry = self.scratch.registered()
         self.assertEqual((registry["run"], registry["protocol"], registry["entries"]), (None, None, {}))
         codex = self.scratch.codex_log.read_text(encoding="utf-8-sig")
