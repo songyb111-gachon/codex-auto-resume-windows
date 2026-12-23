@@ -1,12 +1,12 @@
 //! The words on a control: what they are, how much room they take, and drawing them in a colour that is on its way.
 //!
-//! The C# window writes with GDI, which keeps a sixth of the line's height free before a text and a quarter after it.
-//! Every width of its controls has that in it, so [`Margin::Kept`] keeps it here.
+//! The C# window writes with GDI, which keeps a sixth of the line's height free left of a text and a quarter right of it,
+//! whichever way it is read. Every width of its controls has that in it, so [`Margin::Kept`] keeps it here.
 
 use car_platform::ui::text::{Align, Extent, Fit, Setting};
 use car_platform::ui::{Colour, Point, Rect};
 
-use crate::layout::{Measuring, Widths};
+use crate::layout::{Flow, Measuring, Widths};
 use crate::theme::{Role, TextSize};
 use crate::tree::{Change, Paint};
 
@@ -70,7 +70,19 @@ impl Words {
         }
     }
 
-    /// What is free before and after them, where a line of theirs is `line` tall.
+    /// Where they are in `room` across: from its left on, and how wide.
+    fn across(&self, room: f32, line: f32, scale: f32, flow: Flow) -> (f32, f32) {
+        let (before, after) = self.margins(line, scale);
+        let wide = room - before - after;
+        let left = match (self.margin, flow) {
+            (Margin::After, Flow::RightToLeft) => after,
+            _ => before,
+        };
+        (left, wide)
+    }
+
+    /// What is free beside them, where a line of theirs is `line` tall: left and right of them, or before and after
+    /// where it is all after them.
     pub fn margins(&self, line: f32, scale: f32) -> (f32, f32) {
         match self.margin {
             Margin::None => (0.0, 0.0),
@@ -122,9 +134,9 @@ impl Words {
         let Ok(line) = with.setter.paragraph(&self.text, &Setting::line(style)) else {
             return;
         };
-        let (before, after) = self.margins(line.extent().height, with.painter.scale());
-        let room = Rect::new(before, 0.0, (rect.w - before - after).max(0.0), rect.h);
-        let room = with.flow.place(room, rect.w).moved(rect.x, rect.y);
+        let tall = line.extent().height;
+        let (left, wide) = self.across(rect.w, tall, with.painter.scale(), with.flow);
+        let room = Rect::new(rect.x + left, rect.y, wide.max(0.0), rect.h);
         let setting = Setting {
             style,
             fit: Fit::Ellipsis,
@@ -163,14 +175,35 @@ impl Words {
         let Ok(line) = with.setter.paragraph(&self.text, &one) else {
             return;
         };
-        let (before, after) = self.margins(line.extent().height, with.painter.scale());
-        let room = Rect::new(before, 0.0, rect.w - before - after, rect.h);
-        let room = with.flow.place(room, rect.w);
-        let setting = self.setting(with.text, room.w);
+        let tall = line.extent().height;
+        let (left, wide) = self.across(rect.w, tall, with.painter.scale(), with.flow);
+        let setting = self.setting(with.text, wide);
         if let Ok(words) = with.setter.paragraph(&self.text, &setting) {
             let top = rect.y + down(words.extent().height);
             with.painter
-                .text(&words, Point::new(rect.x + room.x, top), ink);
+                .text(&words, Point::new(rect.x + left, top), ink);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sixth_of_the_line_is_free_left_of_words_and_a_quarter_right_whichever_way_they_are_read() {
+        let across = |margin, flow| {
+            Words::new("words", Role::Body, Align::Start, margin).across(100.0, 24.0, 1.0, flow)
+        };
+        for (margin, flow, at) in [
+            (Margin::Kept, Flow::LeftToRight, (4.0, 90.0)),
+            (Margin::Kept, Flow::RightToLeft, (4.0, 90.0)),
+            (Margin::After, Flow::LeftToRight, (0.0, 90.0)),
+            (Margin::After, Flow::RightToLeft, (10.0, 90.0)),
+            (Margin::None, Flow::LeftToRight, (0.0, 100.0)),
+            (Margin::None, Flow::RightToLeft, (0.0, 100.0)),
+        ] {
+            assert_eq!(across(margin, flow), at, "{margin:?} {flow:?}");
         }
     }
 }

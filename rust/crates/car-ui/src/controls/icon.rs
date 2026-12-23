@@ -8,7 +8,7 @@ use car_platform::ui::{Colour, Outline, Piece, Point, Rect};
 
 use super::toggle::size;
 use super::{
-    Ability, Access, Action, Control, Input, Keys, Kind, Paints, Reply, Touch, Where, exact,
+    Ability, Access, Action, Control, Input, Keys, Kind, Paints, Reply, Touch, Where, curve, exact,
 };
 use crate::clock::Clock;
 use crate::layout::{Measuring, Widths};
@@ -102,7 +102,7 @@ impl Icon {
         let painter = with.painter;
         let corner = size("caption_glyph_corner");
         let draw = |outline: &Outline| {
-            if let Ok(shape) = with.skin.drawing().geometry(outline) {
+            if let Some(shape) = curve(with, outline) {
                 painter.stroke_shape(&shape, ink, stroke);
             }
         };

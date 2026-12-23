@@ -9,7 +9,7 @@ use car_platform::ui::{Outline, Piece, Point, Rect};
 use super::{
     Access, Kind, Value,
     check::tick,
-    exact,
+    curve, exact,
     words::{Margin, Words},
 };
 use crate::layout::{Measuring, Widths};
@@ -120,7 +120,7 @@ impl Widget for Step {
                     pieces: line[1..].iter().map(|to| Piece::Line(*to)).collect(),
                     closed: false,
                 };
-                if let Ok(shape) = with.skin.drawing().geometry(&outline) {
+                if let Some(shape) = curve(with, &outline) {
                     painter.stroke_shape(&shape, colour(Token::OnAccent), Stroke::plain(stroke));
                 }
             }

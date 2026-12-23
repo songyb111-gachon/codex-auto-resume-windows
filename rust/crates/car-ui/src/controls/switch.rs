@@ -5,7 +5,7 @@ use car_platform::ui::{Colour, Point, Rect};
 
 use super::toggle::{Glyph, Toggle, Turned, from_start, size};
 use super::{
-    Ability, Access, Action, Control, Input, Kind, RING, Reply, Touch, Value, Where, ring,
+    Ability, Access, Action, Control, Input, Kind, RING, Reply, Touch, Value, Where, curve, ring,
 };
 use crate::clock::Clock;
 use crate::layout::{Measuring, Widths};
@@ -124,7 +124,7 @@ impl Switch {
             with.painter.fill_circle(centre, round / 2.0, colour);
         } else {
             let outline = shape::outline(knob, round / 2.0, 0.0);
-            if let Ok(pill) = with.skin.drawing().geometry(&outline) {
+            if let Some(pill) = curve(with, &outline) {
                 with.painter.fill_shape(&pill, colour);
             }
         }

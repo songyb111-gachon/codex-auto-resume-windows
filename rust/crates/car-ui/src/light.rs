@@ -13,7 +13,7 @@ use car_platform::ui::painter::Stroke;
 use car_platform::ui::{Colour, Outline, Piece, Point, Rect};
 
 use crate::clock::{Clock, Glide, Motion, TRANSITION};
-use crate::controls::{Access, Kind, Value, read, system};
+use crate::controls::{Access, Kind, Value, curve, read, system};
 use crate::layout::{Measuring, Widths};
 use crate::theme::{Appearance, Design, Theme};
 use crate::tree::{Change, Paint, Widget};
@@ -422,7 +422,7 @@ impl Light {
                 width: part("arc_width") as f32,
                 round: true,
             };
-            if let Ok(line) = with.skin.drawing().geometry(&line) {
+            if let Some(line) = curve(with, &line) {
                 painter.stroke_shape(&line, colour.at(part("arc_alpha")), stroke);
             }
         }
@@ -454,7 +454,7 @@ fn draw_sweep(with: &Paint<'_, '_>, rect: Rect, colour: Colour, ms: f64) {
             width: pixel.max((unit * ARC_WIDTH) as f32),
             round: true,
         };
-        if let Ok(line) = with.skin.drawing().geometry(&line) {
+        if let Some(line) = curve(with, &line) {
             painter.stroke_shape(&line, colour.at(opacity), stroke);
         }
     }

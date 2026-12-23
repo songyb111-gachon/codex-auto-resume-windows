@@ -7,8 +7,8 @@ use car_platform::ui::{Colour, Outline, Piece, Point, Rect};
 
 use super::toggle::{Glyph, Toggle, Turned, size};
 use super::{
-    Ability, Access, Action, Control, Input, Kind, RING, Reply, Touch, Value, Where, read, ring,
-    system,
+    Ability, Access, Action, Control, Input, Kind, RING, Reply, Touch, Value, Where, curve, read,
+    ring, system,
 };
 use crate::clock::Clock;
 use crate::layout::{Measuring, Widths};
@@ -94,7 +94,7 @@ pub(super) fn mark(with: &Paint<'_, '_>, at: Point, length: f64, colour: Colour)
         pieces: line[1..].iter().map(|to| Piece::Line(*to)).collect(),
         closed: false,
     };
-    if let Ok(shape) = with.skin.drawing().geometry(&outline) {
+    if let Some(shape) = curve(with, &outline) {
         let stroke = Stroke::plain(size("check_stroke"));
         with.painter.stroke_shape(&shape, colour, stroke);
     }

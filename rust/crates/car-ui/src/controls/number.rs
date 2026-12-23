@@ -10,7 +10,7 @@ use car_platform::ui::{Outline, Piece, Point, Rect};
 
 use super::{
     Ability, Access, Action, Control, Focus, Input, Key, Keys, Kind, Reply, Touch, Value, Where,
-    exact, middle,
+    curve, exact, middle,
     touch::Hold,
     words::{Margin, Words},
 };
@@ -221,7 +221,7 @@ impl Widget for Number {
             // Half as round as a small corner.
             let round = skin.theme().radius(Corner::Small, tall) / 2.0;
             let outline = crate::paint::shape::outline(pill, round, skin.theme().smoothing());
-            if let Ok(shape) = skin.drawing().geometry(&outline) {
+            if let Some(shape) = curve(with, &outline) {
                 painter.fill_shape(&shape, fill.at(shown));
             }
         }
@@ -242,7 +242,7 @@ impl Widget for Number {
                 ],
                 closed: true,
             };
-            if let Ok(wedge) = skin.drawing().geometry(&outline) {
+            if let Some(wedge) = curve(with, &outline) {
                 painter.fill_shape(&wedge, colour);
             }
         }

@@ -42,7 +42,7 @@ pub mod words;
 
 use std::any::Any;
 
-use car_platform::ui::{Colour, Geometry, Rect};
+use car_platform::ui::{Colour, Geometry, Outline, Rect};
 
 use crate::clock::Clock;
 use crate::layout::Flow;
@@ -298,6 +298,11 @@ pub(crate) const RING: f32 = crate::paint::RING_GAP + crate::paint::RING_WIDTH;
 /// How far the shadow under a button reaches past it: 2 aside and 6 of blur, in the design that has the most.
 pub(crate) const LIFT: f32 = 12.0;
 
+/// A shape of a control's own, ready to be drawn: every curve and stroke that is not a face or a ring comes through here.
+pub(crate) fn curve(with: &Paint<'_, '_>, line: &Outline) -> Option<Geometry> {
+    with.skin.drawing().geometry(line).ok()
+}
+
 /// `rect` with corners of `radius`, half a pixel right and down: where the C# window draws what it draws without GDI+'s
 /// half-pixel offset.
 pub(crate) fn off(with: &Paint<'_, '_>, rect: Rect, radius: f32) -> Option<Geometry> {
@@ -307,7 +312,7 @@ pub(crate) fn off(with: &Paint<'_, '_>, rect: Rect, radius: f32) -> Option<Geome
         radius,
         with.skin.theme().smoothing(),
     );
-    with.skin.drawing().geometry(&line).ok()
+    curve(with, &line)
 }
 
 /// The ring round `rect`, while the keyboard is on the control and that is shown.
