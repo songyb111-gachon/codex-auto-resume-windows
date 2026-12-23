@@ -677,3 +677,8 @@ in all 22 languages and judges each through `held`, and every other stream of `B
 or any other difference, still fails. A beta word in a catalog the reference also reads (core's or the advanced
 edition's, as GF3's) needs the same: an entry, a diff that judges it, and the families that compare that catalog taking out
 exactly the entry's bytes.
+The panel's script (seat fixmcp, v0.6.29) is no longer v0.6.26's in every piece: `panelscript.py` `CHANGED` names the
+top-level functions and variables of car-control's `assets/panel.js` that moved and why, `check` holds every other piece to
+the reference's, and `diffs_mcp` reads the reference's pages with the shipped script in them (`approve`), so the rest of a
+page is still held byte for byte. `tests/test_rust_panel.py` runs the page's own tests on the shipped script. A stream of
+`diffs_mcp` or `diffs_bridge_acting` whose answers differ is judged one line at a time (`<label> / line N`) through `held`.

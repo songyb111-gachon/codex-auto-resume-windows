@@ -37,17 +37,21 @@ impl LocalSource {
                 if split(id, file.as_deref()) {
                     state.clear();
                     history.clear();
+                    batch.release(&["state", "history"]);
                     let (_, chain, _) = self.chain_from(id, file, why)?;
                     return self.project_current(id, chain.last().map_or(id, String::as_str));
                 }
                 let Some((table, offsets)) = history.get(&mut batch, "history", &ids[i..], OFFSETS)
                 else {
+                    batch.release(&["state", "history"]);
                     return self.project_current(id, id);
                 };
+                batch.release(&["history"]);
                 if !table {
                     return Ok((None, false, None));
                 }
                 if offsets.len() > 1 {
+                    batch.release(&["state"]);
                     return self.project_current(id, id);
                 }
                 let path = if state.current(self, "state") {

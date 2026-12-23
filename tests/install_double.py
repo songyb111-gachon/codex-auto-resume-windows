@@ -11,7 +11,10 @@ Three roles, one file:
   4 left stopped, 5 started again), `stop`, `watcher-running` (0 running, 1 none can - O2, as car-bin answers - where
   the engine keeps v0.6.26's 2), `doctor`, `uninstall [--purge]`, `remove-entry`, `downgrade-state --to N
   --stop-watcher`, `desktop-shortcut make|remove`, `engine-trusted` (1; 0 with
-  CAR_DOUBLE_ENGINE_TRUSTED set).
+  CAR_DOUBLE_ENGINE_TRUSTED set), `enter-edition E`. Its advanced features are one file, config\\advanced\\armed: on while
+  it is there. Entering the advanced edition from the standard one (`enter-edition standard`, or setup's
+  `--edition-from standard`) removes it. Its uninstall that keeps the state notes the edition it took away, and its
+  setup takes the note back, as car-bin's do.
   Its registrations are the Rust ones PLAN 6.4 names: the Run value `"<home>\\app\\bin\\CodexAutoResume.exe" --home
   "<home>" run` - with --home, which is how v0.6.26's startup.belongs_to knows it as this installation's - and the
   link handler `"<home>\\app\\bin\\codex-auto-resume.exe" --home "<home>" activate "%1"`.
@@ -66,7 +69,9 @@ NO_WINDOW = 0x08000000
 WAIT_OBJECT_0, WAIT_ABANDONED, WAIT_TIMEOUT = 0, 0x80, 0x102
 SYNCHRONIZE, EVENT_MODIFY_STATE = 0x00100000, 0x0002
 OWNER_TEXT = "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\n"
-OCCUPIED_NAMES = ("app", "runtime", "config", "logs")
+# car-bin setup/claim.rs: compared as Windows compares names.
+OCCUPIED_NAMES = ("app", "runtime", "config", "logs", "runtimes", "uninstall", "accounts", "codexautoresumesettings.exe",
+                  "codex-auto-resume.ico", "watcher-launcher.py", "runtime.json")
 ENTRY_NAMES = {"standard": "CodexAutoResume", "advanced": "CodexAutoResumeAdvanced"}
 
 _kernel = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -412,6 +417,10 @@ def fails(role: str, command: str) -> bool:
     return ("%s:%s" % (role, command)) in listed
 
 
+def disarm(home: Path) -> None:
+    (home / "config" / "advanced" / "armed").unlink(missing_ok=True)
+
+
 def value_after(words: list, name: str):
     return words[words.index(name) + 1] if name in words and words.index(name) + 1 < len(words) else None
 
@@ -443,7 +452,7 @@ def command(role: str, words: list) -> int:
             return 0
         try:
             occupied = sorted(entry.name for entry in home.iterdir()
-                              if entry.name in OCCUPIED_NAMES or ".old-" in entry.name)
+                              if entry.name.lower() in OCCUPIED_NAMES or ".old-" in entry.name.lower())
         except OSError:
             occupied = []
         if occupied or not paths.claim_home():
@@ -507,6 +516,10 @@ def command(role: str, words: list) -> int:
         return 0
     if name == "desktop-shortcut" and rest[:1] in (["make"], ["remove"]):
         return 0
+    if name == "enter-edition":
+        disarm(home)
+        print("entered: advanced")
+        return 0
     if name == "engine-trusted":
         return 0 if os.environ.get("CAR_DOUBLE_ENGINE_TRUSTED") else 1
     if name in ("enable", "disable", "status", "pending", "logs", "cancel"):
@@ -546,6 +559,10 @@ def setup(role: str, home: Path, words: list, paths, startup) -> int:
                                                        "plugin_root": str(home / "app"), "home": str(home)},
                                                       indent=2), encoding="utf-8")
         paths.claim_home()
+    else:
+        if value_after(words, "--edition-from") == "standard":
+            disarm(home)
+        (home / "config" / "edition-left.txt").unlink(missing_ok=True)
     registry = load_registry()
     current = registry.get("run")
     enabled = bool(current) and startup.belongs_to(current, home)
@@ -575,8 +592,10 @@ def uninstall(role: str, home: Path, words: list, startup) -> int:
         print("error: the watcher could not be stopped")
         return 1
     registry = load_registry()
+    removed = "nothing (already clean)"
     if registry.get("run") and startup.belongs_to(registry["run"], home):
         registry["run"] = None
+        removed = "login autostart value"
     if registry.get("protocol") and str(home).lower() in registry["protocol"].lower():
         registry["protocol"] = None
     if os.environ.get("CODEX_AUTO_RESUME_KEEP_ENTRY") != "1":
@@ -586,6 +605,9 @@ def uninstall(role: str, home: Path, words: list, startup) -> int:
         path = home / name
         if path.is_file():
             path.unlink()
+    if role == "core" and "--purge" not in words and (home / "config").is_dir():
+        (home / "config" / "edition-left.txt").write_text(edition_of(home) + "\n", encoding="ascii")
+    print("removed: %s" % removed)
     print("uninstalled")
     return 0
 

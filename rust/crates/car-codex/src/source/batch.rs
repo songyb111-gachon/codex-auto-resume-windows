@@ -122,6 +122,15 @@ impl<'a> ReadBatch<'a> {
         }
     }
 
+    /// Let go of these databases, before a wait for a lock on another: Windows refuses to replace a file SQLite has open.
+    pub(super) fn release(&mut self, kinds: &[&str]) {
+        for (spec, slot) in DB_KINDS.iter().zip(&mut self.slots) {
+            if kinds.contains(&spec.name) {
+                *slot = None;
+            }
+        }
+    }
+
     pub(super) fn read<T>(
         &mut self,
         kind: &str,

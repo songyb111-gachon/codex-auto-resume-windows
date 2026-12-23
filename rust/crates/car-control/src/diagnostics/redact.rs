@@ -8,11 +8,15 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pytext::py_str;
 use car_policy::classify::text::is_word;
 
+use super::{literals, mail, paths};
 use crate::layer::Control;
 
 /// `ids.INTERRUPTION_ID_LENGTH`.
 const KEY_LONGEST: usize = 64;
 const UUID_GROUPS: [usize; 5] = [8, 4, 4, 4, 12];
+
+/// Where a line is hidden, and what stands there instead.
+pub(super) type Span = (usize, usize, String);
 
 /// `Redactor`: aliases and replacements for one bundle. The key never leaves it.
 pub struct Redactor {
@@ -20,29 +24,17 @@ pub struct Redactor {
     pub(super) user: Option<String>,
 }
 
-fn word_at(chars: &[char], at: usize) -> bool {
-    chars.get(at).is_some_and(|c| is_word(*c as u32))
-}
-
-/// `\b` before position `at`.
-fn boundary(chars: &[char], at: usize) -> bool {
-    let before = at > 0 && word_at(chars, at - 1);
-    before != word_at(chars, at)
-}
-
-fn hex_any_case(c: char) -> bool {
-    c.is_ascii_hexdigit()
-}
-
-fn hex_lower(c: char) -> bool {
-    c.is_ascii_digit() || ('a'..='f').contains(&c)
+fn user_name(control: &Control) -> Option<String> {
+    let user = control.host.environ("USERNAME").unwrap_or_default();
+    let user = user.trim();
+    (!user.is_empty()).then(|| user.to_owned())
 }
 
 /// Keep positions in the original line. For instance a mailbox can contain the Windows
 /// name, and both can occur inside a path.
 fn matches(
     chars: &[char],
-    spans: &mut Vec<(usize, usize, String)>,
+    spans: &mut Vec<Span>,
     matcher: impl Fn(&[char], usize) -> Option<usize>,
     replace: impl Fn(&[char]) -> String,
 ) {
@@ -57,11 +49,13 @@ fn matches(
     }
 }
 
-/// `UUID_RE`: `\b` + the UUID's groups of either case + `\b`.
+/// A digit of another script goes on with an id as 0 to 9 do.
+fn numeral(c: Option<&char>) -> bool {
+    c.is_some_and(|c| !c.is_ascii() && c.is_numeric())
+}
+
+/// `UUID_RE`: the UUID's groups of either case, whatever stands before them, and no further digit.
 fn uuid_at(chars: &[char], at: usize) -> Option<usize> {
-    if !boundary(chars, at) {
-        return None;
-    }
     let mut end = at;
     for (index, size) in UUID_GROUPS.iter().enumerate() {
         if index > 0 {
@@ -71,146 +65,63 @@ fn uuid_at(chars: &[char], at: usize) -> Option<usize> {
             end += 1;
         }
         for _ in 0..*size {
-            if !chars.get(end).is_some_and(|c| hex_any_case(*c)) {
+            if !chars.get(end).is_some_and(char::is_ascii_hexdigit) {
                 return None;
             }
             end += 1;
         }
     }
-    boundary(chars, end).then_some(end)
+    let after = chars.get(end);
+    let before = at.checked_sub(1).and_then(|at| chars.get(at));
+    let goes_on = after.is_some_and(char::is_ascii_hexdigit) || numeral(after) || numeral(before);
+    (!goes_on).then_some(end)
 }
 
-/// `KEY_RE`: `\b[0-9a-f]{12,64}\b`, the longest that ends at a boundary.
+/// `KEY_RE`: 12 to 64 lower-case hexadecimal digits that are a word of their own. An underscore ends a word here, as in
+/// a file's name.
 fn key_at(chars: &[char], at: usize) -> Option<usize> {
-    if !boundary(chars, at) {
+    let touches = |c: Option<&char>| c.is_some_and(char::is_ascii_alphanumeric) || numeral(c);
+    if touches(at.checked_sub(1).and_then(|at| chars.get(at))) {
         return None;
     }
-    let run = chars[at..].iter().take_while(|c| hex_lower(**c)).count();
-    (12..=run.min(KEY_LONGEST))
-        .rev()
-        .map(|length| at + length)
-        .find(|end| boundary(chars, *end))
+    let run = chars[at..]
+        .iter()
+        .take(KEY_LONGEST + 1)
+        .take_while(|c| matches!(c, '0'..='9' | 'a'..='f'))
+        .count();
+    ((12..=KEY_LONGEST).contains(&run) && !touches(chars.get(at + run))).then_some(at + run)
 }
 
-fn email_local(c: char) -> bool {
-    c.is_ascii_alphanumeric() || "._%+'-".contains(c)
-}
-
-fn email_domain(c: char) -> bool {
-    c.is_ascii_alphanumeric() || ".-".contains(c)
-}
-
-/// `EMAIL_RE`: `[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`, backtracking as `re` does.
-fn email_at(chars: &[char], at: usize) -> Option<usize> {
-    let local = chars[at..].iter().take_while(|c| email_local(**c)).count();
-    for split in (1..=local).rev() {
-        if chars.get(at + split) != Some(&'@') {
-            continue;
-        }
-        let start = at + split + 1;
-        let domain = chars[start..]
-            .iter()
-            .take_while(|c| email_domain(**c))
-            .count();
-        for length in (1..=domain).rev() {
-            let dot = start + length;
-            if chars.get(dot) != Some(&'.') {
-                continue;
-            }
-            let letters = chars[dot + 1..]
-                .iter()
-                .take_while(|c| c.is_ascii_alphabetic())
-                .count();
-            if letters >= 2 {
-                return Some(dot + 1 + letters);
-            }
-        }
+/// A short name is also a part of other words - Tim of timeout, Li of failing - so it counts only as a word of its own,
+/// or as one of those run together: TimPC.
+fn stands(chars: &[char], user: &str, start: usize, end: usize) -> bool {
+    if user.chars().count() >= if user.is_ascii() { 5 } else { 2 } {
+        return true;
     }
-    None
-}
-
-fn path_lead(chars: &[char], at: usize) -> Option<usize> {
-    match chars[at..] {
-        [letter, ':', '\\' | '/', ..] if letter.is_ascii_alphabetic() => Some(3),
-        ['\\', '\\', ..] | ['/', '/', ..] => Some(2),
-        _ => None,
-    }
-}
-
-/// Whether what follows the apostrophe at `at` can follow a closing quote.
-fn ends_quote(chars: &[char], at: usize) -> bool {
-    chars
-        .get(at + 1)
-        .is_none_or(|next| next.is_whitespace() || ":,;.)]}|".contains(*next))
-}
-
-/// Whether the apostrophe at `at` closes a path. One within a component is legal: O'Neil, but also
-/// Users' Files, which only what comes after it tells from a closing quote.
-fn closes(chars: &[char], at: usize) -> bool {
-    if !ends_quote(chars, at) {
-        return false;
-    }
-    for later in at + 1..chars.len() {
-        let c = chars[later];
-        let before = chars[later - 1];
-        let opens = before.is_whitespace() || "'\"([{=,:;".contains(before);
-        if matches!(c, '\r' | '\n' | '"')
-            || (opens && (c == '\'' || path_lead(chars, later).is_some()))
-        {
-            return true;
-        }
-        if matches!(c, '\\' | '/') || (c == '\'' && ends_quote(chars, later)) {
-            return false;
-        }
-    }
-    true
-}
-
-/// A space can be part of any component, even the last one. In an unquoted path
-/// prefer losing extra prose to exposing a suffix. A colon followed by whitespace
-/// introduces an error message, unlike the drive colon in an extended path.
-fn path_at(chars: &[char], at: usize) -> Option<usize> {
-    let mut end = at + path_lead(chars, at)?;
-    let quote = at
-        .checked_sub(1)
-        .map(|i| chars[i])
-        .filter(|c| matches!(c, '"' | '\''));
-    while let Some(&c) = chars.get(end) {
-        if matches!(c, '\r' | '\n') {
-            break;
-        }
-        if let Some(q) = quote {
-            if c == q && (q == '"' || closes(chars, end)) {
-                break;
-            }
-        } else if matches!(c, '"' | '<' | '>' | '|' | '\t')
-            || (c == ':' && chars.get(end + 1).is_some_and(|c| c.is_whitespace()))
-            || (c == ' ' && path_lead(chars, end + 1).is_some())
-        {
-            break;
-        }
-        end += 1;
-    }
-    Some(end)
+    let letter = |c: char| c != '_' && is_word(c as u32);
+    let joined =
+        |small: char, large: char| small.is_ascii_lowercase() && large.is_ascii_uppercase();
+    let before = start.checked_sub(1).map(|at| chars[at]);
+    let after = chars.get(end).copied();
+    before.is_none_or(|c| !letter(c) || joined(c, chars[start]))
+        && after.is_none_or(|c| !letter(c) || joined(chars[end - 1], c))
 }
 
 impl Redactor {
-    /// `Redactor()`: a key of 16 random bytes, and the Windows user name when it is three characters or more.
+    /// `Redactor()`: a key of 16 random bytes, and the Windows user name.
     pub fn new(control: &Control) -> Redactor {
-        let user = control.host.environ("USERNAME").unwrap_or_default();
         Redactor {
             key: control.host.token_bytes(16),
-            user: (user.chars().count() >= 3).then_some(user),
+            user: user_name(control),
         }
     }
 
     /// `Redactor()` whose key is `key` (the bundle's own, handed to `checkup.for_bundle`'s check): no random bytes
     /// are asked for.
     pub fn with_key(control: &Control, key: &[u8]) -> Redactor {
-        let user = control.host.environ("USERNAME").unwrap_or_default();
         Redactor {
             key: key.to_vec(),
-            user: (user.chars().count() >= 3).then_some(user),
+            user: user_name(control),
         }
     }
 
@@ -230,27 +141,52 @@ impl Redactor {
         self.alias(&Value::from(value), prefix)
     }
 
-    /// `text(value)`: a log line or any other text, redacted.
-    pub fn text(&self, value: &str) -> String {
-        let chars: Vec<char> = value.chars().collect();
+    /// Match on the original line: a name, mailbox or id can also be part of a path. A JSON string is read as what it
+    /// says too, however deep it stands, because an escape can hide an address.
+    fn spans(&self, chars: &[char]) -> Vec<Span> {
+        let known = literals::find(chars);
         let mut spans = Vec::new();
         if let Some(user) = &self.user {
-            let points = refold::points(value);
+            let points: Vec<u32> = chars.iter().map(|c| *c as u32).collect();
             matches(
-                &chars,
+                chars,
                 &mut spans,
-                |_, at| refold::literal(&points, at, user),
+                |_, at| {
+                    refold::literal(&points, at, user).filter(|end| stands(chars, user, at, *end))
+                },
                 |_| "<user>".into(),
             );
         }
-        matches(&chars, &mut spans, path_at, |_| "<path>".into());
-        matches(&chars, &mut spans, email_at, |_| "<email>".into());
-        matches(&chars, &mut spans, uuid_at, |s| {
-            self.alias_text(&s.iter().collect::<String>(), "thread")
-        });
-        matches(&chars, &mut spans, key_at, |s| {
-            self.alias_text(&s.iter().collect::<String>(), "record")
-        });
+        paths::find(chars, &known, &mut spans);
+        for (start, end, _) in &mut spans {
+            (*start, *end) = literals::aligned(&known, *start, *end);
+        }
+        let mut found = Vec::new();
+        mail::find(chars, &mut found);
+        for (matcher, prefix) in [
+            (uuid_at as fn(&[char], usize) -> Option<usize>, "thread"),
+            (key_at, "record"),
+        ] {
+            matches(chars, &mut found, matcher, |s| {
+                self.alias_text(&s.iter().collect::<String>(), prefix)
+            });
+        }
+        found.retain(|(start, ..)| literals::escaped(&known, *start).is_none());
+        spans.append(&mut found);
+        for literal in &known {
+            spans.extend(
+                self.spans(&literal.says)
+                    .into_iter()
+                    .map(|(start, end, said)| (literal.places[start], literal.places[end], said)),
+            );
+        }
+        spans
+    }
+
+    /// `text(value)`: a log line or any other text, redacted.
+    pub fn text(&self, value: &str) -> String {
+        let chars: Vec<char> = value.chars().collect();
+        let mut spans = self.spans(&chars);
 
         // Keep the outer replacement and suppress the union of overlapping matches.
         spans.sort_by_key(|&(start, end, _)| (start, std::cmp::Reverse(end)));
@@ -279,11 +215,19 @@ impl Redactor {
             }
             Value::Object(map) => {
                 let mut out = Map::new();
+                let mut taken = std::collections::HashMap::new();
                 for (key, item) in map {
-                    let key = self.text(&key.as_str().map_or_else(
+                    // Two keys can be the same once hidden, and each has its own value.
+                    let said = self.text(&key.as_str().map_or_else(
                         || String::from_utf8_lossy(key.as_bytes()).into_owned(),
                         str::to_owned,
                     ));
+                    let mut key = said.clone();
+                    while out.contains_key(&Str::from(key.clone())) {
+                        let count = taken.entry(said.clone()).or_insert(1);
+                        *count += 1;
+                        key = format!("{said} ({count})");
+                    }
                     out.insert(Str::from(key), self.redacted(item));
                 }
                 Value::Object(out)

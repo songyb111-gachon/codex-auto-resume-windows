@@ -283,6 +283,8 @@ namespace CodexAutoResumeSetup
             }
         }
 
+        internal const string SignInAnswered = "CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED";
+
         // Install.cmd as Explorer runs a double-clicked one - cmd.exe /c with the script's full path, in the
         // script's folder - from System32 by its full path, with /d so no AutoRun command of the machine's runs
         // first and moves it elsewhere. This is a Windows program, with no console to share, so cmd.exe gets a
@@ -315,6 +317,9 @@ namespace CodexAutoResumeSetup
             // what it always did, whatever this program's own environment says.
             if (heard != null) start.EnvironmentVariables[CodexAutoResume.InstallerProgress.Variable] = "1";
             else start.EnvironmentVariables.Remove(CodexAutoResume.InstallerProgress.Variable);
+            // And whether a person answered "Run at Windows sign-in" in it: a console run asks nobody (install.ps1).
+            if (heard != null) start.EnvironmentVariables[SignInAnswered] = "1";
+            else start.EnvironmentVariables.Remove(SignInAnswered);
             Closing.OutliveCtrlC();
             string[] refused = Asked(folder, arguments, start.EnvironmentVariables);
             if (refused != null)

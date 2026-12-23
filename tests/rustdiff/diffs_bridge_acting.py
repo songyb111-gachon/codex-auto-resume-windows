@@ -193,7 +193,8 @@ class ActingBase(BridgeBase):
         if isinstance(held, tuple):
             result, files, calls = held_run(workspace, held, result, files, calls)
             result2, files2, calls2 = held_run(workspace, held, result2, files2, calls2)
-        if actual != expected and not nu13.settle(self, label, expected, actual):
+        if actual != expected and not nu13.settle(self, label, expected, actual) and not self.lines_judged(
+                label, expected, actual):
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),
                       min(len(actual), len(expected)))
             self.fail("%s: the output differs at byte %d (reference exit %d, rust exit %d; reference stderr %r)\n"
@@ -223,6 +224,24 @@ class ActingBase(BridgeBase):
         COUNTS["requests"] += len(requests) if isinstance(requests, list) else 0
         COUNTS["calls"] += len(calls or [])
         return expected, result
+
+    def lines_judged(self, label: str, expected: bytes, actual: bytes) -> bool:
+        """v0.6.29: a stream whose answers differ where an intended entry may name them, one response line at a time:
+        `<label> / line N` through `intended.held`, both answers as data; every other line is equal byte for byte, or
+        NU13's. False (nothing judged) where the lines do not pair up as JSON."""
+        pairs = list(zip(expected.split(b"\n"), actual.split(b"\n")))
+        if expected.count(b"\n") != actual.count(b"\n"):
+            return False
+        try:
+            moved = [(number, want, got, json.loads(want), json.loads(got))
+                     for number, (want, got) in enumerate(pairs, 1) if want != got]
+        except ValueError:
+            return False
+        for number, want, got, asked, answered in moved:
+            name = "%s / line %d" % (label, number)
+            if not nu13.settle(self, name, want, got):
+                intended.held(self, name, asked, answered)
+        return True
 
 
 MISSING = object()
@@ -879,6 +898,17 @@ class DiagnosticsDiff(ActingBase):
         self.run_both("acts", requests=lambda ws: [request("diagnostics", {"path": str(ws / "out/bundle.json")})],
                       tune=logged, world={"environ": {"USERNAME": "Example Person\u0130"}},
                       label="private log text", compare_logs=self.compare_bundle_logs)
+
+    def test_private_log_forms(self):
+        """v0.6.29, rev-agentwin 7 to 14: the other forms of a path, an address, an id and a short name."""
+        logged = log_file("open /home/someone/private/payroll", r"read %USERPROFILE%\Clients\Acme: missing",
+                          r"open 'C:\Clients' 'North\Payroll.csv'", "mail \"Alice Smith\"@example.org, a&b@example.org",
+                          r'{"detail":"{\"mail\":\"alice\\u0040example.org\"}"}', "account Li failed: a list",
+                          "%s_retry record_%s.json" % (T1, RESET[:12]), "GET https://example.org failed HTTP 503",
+                          r"open 'C:\A': read/write failed")
+        self.run_both("acts", requests=lambda ws: [request("diagnostics", {"path": str(ws / "out/bundle.json")})],
+                      tune=logged, world={"environ": {"USERNAME": "Li"}},
+                      label="private log forms", compare_logs=self.compare_bundle_logs)
 
     def test_bundles(self):
         logged = chained(

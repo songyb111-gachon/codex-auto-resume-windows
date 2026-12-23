@@ -40,6 +40,9 @@ fn held(row: &Row, name: &str) -> Value {
     get(row, name).clone()
 }
 
+/// `history`'s limit: how many rows the Dashboard's History page shows, too.
+const HISTORY_ROWS: i64 = 200;
+
 /// `receipts(rows)`: what delivery showed of each continuation of one chain, oldest first.
 pub fn receipts(rows: &[Row]) -> Vec<Value> {
     let mut sorted: Vec<&Row> = rows.iter().collect();
@@ -367,8 +370,35 @@ impl Control {
         let crate::layer::State::Current(store) = &state else {
             return refuse(car_store::open::UPGRADE_PENDING, "upgrade_pending");
         };
-        let rows = store.history(false, 200).map_err(from_store)?;
+        let rows = store.history(false, HISTORY_ROWS).map_err(from_store)?;
         self.described(store, &state, rows, source)
+    }
+
+    /// The history's rows and every recovery that waits, oldest first, and whether older ones may be left out (v0.6.29:
+    /// what a model's list with the finished ones is). None the history was cleared of; one read, as one list is.
+    pub fn history_and_waiting(&self) -> Res<(Vec<Value>, bool)> {
+        let state = self.open(false)?;
+        let crate::layer::State::Current(store) = &state else {
+            return refuse(car_store::open::UPGRADE_PENDING, "upgrade_pending");
+        };
+        let mut rows = store.history(false, HISTORY_ROWS).map_err(from_store)?;
+        let full = rows.len() as i64 >= HISTORY_ROWS;
+        for row in store.pending().map_err(from_store)? {
+            let id = text_of(&row, "interruption_id");
+            if !rows
+                .iter()
+                .any(|each| text_of(each, "interruption_id") == id)
+            {
+                rows.push(row);
+            }
+        }
+        rows.sort_by(|a, b| {
+            let at = |row: &Row| number(get(row, "detected_at")).unwrap_or(0.0);
+            at(a)
+                .total_cmp(&at(b))
+                .then_with(|| text_of(a, "interruption_id").cmp(&text_of(b, "interruption_id")))
+        });
+        Ok((self.described(store, &state, rows, None)?, full))
     }
 
     /// `timeline(interruption_id)`: the content-free journal of one recovery's whole chain, oldest first.

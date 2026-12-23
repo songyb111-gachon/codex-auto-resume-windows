@@ -196,6 +196,7 @@ impl Route {
             &Value::Object(detail.clone()),
             &Value::Null,
             false,
+            // About the watcher itself: it has no conversation that a click could open elsewhere.
             car_surface::notifier::click_destination(&values, false),
             &stay,
         )

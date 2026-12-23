@@ -71,8 +71,27 @@ def chained(*tunes):
     return tune
 
 
+def all_that_differs(workspace, ran) -> tuple[dict, dict]:
+    """What the two sides of one run answered differently and only that, the scratch folder as `<workspace>`: the exit
+    code, stdout, stderr, each file, the state, the calls. Two equal runs give two empty answers."""
+    def text(data):
+        shown = data.decode("utf-8", "replace") if isinstance(data, bytes) else data
+        return shown.replace(str(workspace), "<workspace>") if isinstance(shown, str) else shown
+    answers = []
+    for code, out, err, files, state, calls in ran:
+        answer = {"code": code, "stdout": text(out), "stderr": text(err), "state": state, "calls": calls}
+        answer.update(("file " + name, text(data)) for name, data in files.items())
+        answers.append(answer)
+    differ = [name for name in sorted(set(answers[0]) | set(answers[1]))
+              if name not in answers[0] or name not in answers[1] or answers[0][name] != answers[1][name]]
+    return tuple({name: answer.get(name, "<none>") for name in differ} for answer in answers)
+
+
 class CliBase(ActingBase):
-    def run_cli(self, argv, *, kind="acts", world=None, tune=None, mode="dispatch", label="", stdin=b"", tree=None):
+    def run_cli(self, argv, *, kind="acts", world=None, tune=None, mode="dispatch", label="", stdin=b"", tree=None,
+                meant=""):
+        """`meant`: the case's name in the intended differences, for a run whose whole answer is meant to be another: all
+        that differs is held to the entry at once (`all_that_differs`), and the rest is the same as everywhere."""
         ran = []
         for side in ("reference", "rust"):
             workspace = self.workspace(kind, tune)
@@ -93,6 +112,10 @@ class CliBase(ActingBase):
             ran.append((code, out, err, files, aw.state_dump(home), cw.normal_calls(calls)))
         (code, out, err, files, state, calls), (code2, out2, err2, files2, state2, calls2) = ran
         label = label or " ".join(str(each) for each in argv)
+        if meant:
+            intended.held(self, meant, *all_that_differs(workspace, ran), label)
+            COUNTS["runs"] += 1
+            return out
         self.assertEqual(out2.decode("utf-8", "replace"), out.decode("utf-8", "replace"),
                          "%s: stdout differs (reference stderr %r)" % (label, err[-800:]))
         # Through the intended differences' rails (intended.py): the case's name is its argv, kind and world.
