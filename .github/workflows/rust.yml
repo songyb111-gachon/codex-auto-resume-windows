@@ -561,12 +561,13 @@ jobs:
 
   fast-check:
     if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
-    # What stands in for the 24-hour run (v0.6.28, tests/fastcheck.py): each edition's eight simulated days on the watcher's
+    # What stands in for the 24-hour run (v0.6.28, tests/fastcheck.py): each edition's sixteen simulated days on the watcher's
     # own heap, the growths of the past put back and found again, and nineteen minutes of the real host and core with a day's
     # events, the light drawn. The fourth part, everything done again and again, runs where it always did: its Rust half in
     # the `rust` job's cargo test, its window half in rust-core's suite.
     runs-on: windows-latest
-    # The six parts took about 70 minutes in all on their first runners, including their builds.
+    # The parts took 70 to 85 minutes in all on GitHub's runners, their builds included, with eight simulated days one
+    # edition after the other; the days are sixteen since v0.6.29, and both editions' run at once there.
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
