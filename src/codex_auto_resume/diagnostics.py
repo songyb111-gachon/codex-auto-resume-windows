@@ -62,7 +62,7 @@ _LEAD = "|".join((
     _START + "~(?:(?![0-9])[^" + _PART + r"~]{1,64})?[\\/](?=[^" + _BLANK + "])",
     "%[A-Za-z_][^" + _PART + r"%]{0,63}%[\\/]", r"\$(?:[Ee][Nn][Vv]:)?[A-Za-z_][0-9A-Za-z_]{0,63}[\\/]",
     r"\$\{[^" + _BLANK + r"}/\\\"']{1,64}\}[\\/]", r"\$\([^()\"']{1,64}\)[\\/]"))
-# Folders joined by a backslash with nothing before them: Clients\Acme, \Users\Ana, PC\Ana.
+# Folders joined by a backslash with nothing before them: Clients\Acme, \Users\someone, PC\Ana.
 _BARE = "(?<!" + _NAME + r")(?<!\\)(?:" + _NAME + r"{1,255})?(?:\\" + _NAME + "{1,255})+"
 PATH_RE = re.compile("(?P<web>%s)|(?P<coded>%s)|(?P<lead>%s)|(?P<bare>%s)" % (_WEB, _CODED, _LEAD, _BARE))
 _LEADS_RE = re.compile(_LEAD + "|" + _WEB)

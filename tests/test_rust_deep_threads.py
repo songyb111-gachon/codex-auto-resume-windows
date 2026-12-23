@@ -36,6 +36,8 @@ ORDINARY = {
     "rust/crates/car-bin/src/launcher.rs": (1, "the MCP launcher's relay: bytes from one stream to another"),
     "rust/crates/car-bin/src/handed.rs": (2, "the setup's output readers: lines kept as text; the progress window's "
                                           "writer: lines handed to its standard input (seat setupsmall)"),
+    "rust/crates/car-codex/src/appserver/input.rs": (1, "the app server's standard input: lines already written out, as "
+                                                        "bytes (seat fixr5, v0.6.29)"),
     "rust/crates/car-codex/src/transport/output.rs": (1, "a child's standard output read to its end as bytes"),
     "rust/crates/car-platform/src/spawn.rs": (1, "the listed start's `wait_with_output`: the child's standard error "
                                                "read to its end as bytes while its output is read (seat spawnfix2)"),

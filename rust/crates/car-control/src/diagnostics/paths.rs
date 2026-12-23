@@ -206,7 +206,7 @@ fn dotted(chars: &[char], at: usize) -> Option<usize> {
     ends[1..].iter().rev().copied().find(|end| found(*end))
 }
 
-/// `~/`, `~minsu/`.
+/// `~/`, `~someone/`.
 fn home(chars: &[char], at: usize) -> Option<usize> {
     let end = if chars.get(at + 1).is_some_and(char::is_ascii_digit) {
         at + 1
@@ -244,7 +244,7 @@ fn leads(chars: &[char], at: usize) -> bool {
     at < chars.len() && (lead(chars, at).is_some() || web(chars, at).is_some())
 }
 
-/// Folders joined by a backslash with nothing before them: `Clients\Acme`, `\Users\Ana`, `PC\Ana`.
+/// Folders joined by a backslash with nothing before them: `Clients\Acme`, `\Users\someone`, `PC\Ana`.
 fn bare(chars: &[char], at: usize) -> Option<usize> {
     if before(chars, at).is_some_and(|c| c == '\\' || name(c)) {
         return None;

@@ -902065,7 +902065,7 @@
   "test": "DiagnosticsDiff.test_private_log_forms",
   "cases": {
    "private log forms / out/bundle.json / logs line 3": {
-    "reference": "   \"open /home/minsu/private/payroll\",\r\n",
+    "reference": "   \"open /home/someone/private/payroll\",\r\n",
     "rust": "   \"open <path>\",\r\n"
    },
    "private log forms / out/bundle.json / logs line 4": {

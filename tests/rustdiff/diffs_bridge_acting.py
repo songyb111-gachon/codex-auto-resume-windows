@@ -901,7 +901,7 @@ class DiagnosticsDiff(ActingBase):
 
     def test_private_log_forms(self):
         """v0.6.29, rev-agentwin 7 to 14: the other forms of a path, an address, an id and a short name."""
-        logged = log_file("open /home/minsu/private/payroll", r"read %USERPROFILE%\Clients\Acme: missing",
+        logged = log_file("open /home/someone/private/payroll", r"read %USERPROFILE%\Clients\Acme: missing",
                           r"open 'C:\Clients' 'North\Payroll.csv'", "mail \"Alice Smith\"@example.org, a&b@example.org",
                           r'{"detail":"{\"mail\":\"alice\\u0040example.org\"}"}', "account Li failed: a list",
                           "%s_retry record_%s.json" % (T1, RESET[:12]), "GET https://example.org failed HTTP 503",

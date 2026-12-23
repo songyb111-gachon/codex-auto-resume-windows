@@ -299,6 +299,7 @@
     "rust-thread: rust/crates/car-bin/src/lib.rs | setup_main | run_deep": "excluded: the program's own main, once in a process",
     "rust-thread: rust/crates/car-bin/src/roles.rs | mcp | try_spawn_deep": "excluded: a process of its own for each Codex session, with one such thread, and it ends with that session",
     "rust-thread: rust/crates/car-bin/src/roles.rs | main_for | run_deep": "excluded: the program's own main, once in a process",
+    "rust-thread: rust/crates/car-codex/src/appserver/input.rs | serve | thread::spawn": "host-tick, event-app-server-says",
     "rust-thread: rust/crates/car-codex/src/appserver/reader.rs | spawn_reader | spawn_deep": "host-tick, event-app-server-says",
     "rust-thread: rust/crates/car-codex/src/transport/output.rs | start | thread::spawn": "host-tick, bridge-detection-check",
     "rust-thread: rust/crates/car-engine/src/launches.rs | launch | try_spawn_deep": "event-usage-limit",

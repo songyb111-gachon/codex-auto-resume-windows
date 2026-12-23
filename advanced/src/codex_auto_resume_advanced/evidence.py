@@ -22,7 +22,7 @@ from pathlib import Path
 import re
 
 from codex_auto_resume import failures, machine
-from codex_auto_resume.diagnostics import EMAIL_RE, KEY_RE, PATH_RE, UUID_RE
+from codex_auto_resume.domain import ids
 
 from .codex import authfile as _authfile
 from .vocabulary import AutoResult, CheckGrade, Measurement, NoteCode, ObservedWord, PlanWord, SpendOutcome, Verdict
@@ -81,6 +81,14 @@ def _content_free(value) -> bool:
     if isinstance(value, str):
         return bool(ALIAS_RE.match(value)) or _closed(value)
     return False
+
+
+# What a record refuses, whole: v0.6.26's four shapes, as car-adv's evidence/content.rs holds them. They were the diagnostics
+# export's own until v0.6.29, whose export hides more and cuts it out of the text; a record hides nothing, it is not written.
+UUID_RE = re.compile(r"\b" + ids.uuid_pattern(any_case=True) + r"\b")
+KEY_RE = re.compile(r"\b[0-9a-f]{12,%d}\b" % ids.INTERRUPTION_ID_LENGTH)
+PATH_RE = re.compile(r"[A-Za-z]:[\\/]|\\\\")
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 
 def _no_content(text: str) -> bool:

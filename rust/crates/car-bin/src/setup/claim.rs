@@ -1,8 +1,8 @@
 //! `claim-home`: whether a folder may become this product's home, and the marker that says it did.
 //!
 //! The answer is what lets install.ps1 move, replace and delete by name inside the folder: a claimed home's `app` is
-//! moved aside, its `runtimes` removed whole. So a name counts as Windows compares it - `App` is the folder `app` opens
-//! - and every name the installer writes over or deletes counts, not only the four v0.6.26 asked for. A folder that
+//! moved aside, its `runtimes` removed whole. So a name counts as Windows compares it - `App` is the folder `app`
+//! opens, and every name the installer writes over or deletes counts, not only the four v0.6.26 asked for. A folder that
 //! cannot be read is not an empty one. (REV-INST-1, a deliberate difference from v0.6.26.)
 
 use std::io::ErrorKind;
