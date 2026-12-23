@@ -902148,5 +902148,21 @@
    }
   },
   "summary": "Turning the power action off while its file cannot be read is refused - it could not be read, so it was not turned off - where v0.6.26 answered that nothing was armed; the watcher may still act on that file."
+ },
+ {
+  "id": "R5-2-unreadable-line-is-doubt",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixr5: a line of the Codex record that cannot be read, after the point a turn is looked for from, leaves the answer in doubt; v0.6.26 read past it as if it were not there (R5-2)."
+  },
+  "family": "diffs_codex_homes",
+  "test": "HomeDiff.test_superseded_and_trigger",
+  "cases": {
+   "superseded and trigger case 7, call 147 (rescan_evidence)": {
+    "reference": "later_message",
+    "rust": "rolled_back"
+   }
+  },
+  "summary": "Rescan: a line after the failed turn's end that is no JSON may be a cut rollback, so the later message proves nothing and the recovery keeps waiting; v0.6.26 passed over it unless it held one of two words."
  }
 ]
