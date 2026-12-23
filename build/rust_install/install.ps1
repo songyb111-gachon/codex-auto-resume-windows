@@ -2340,6 +2340,64 @@ function Write-RemovalFile {
     } catch { return $false }
 }
 
+$PickRecord = '.codex-auto-resume-pick.json'
+$PickUninstaller = '.codex-auto-resume-pick-uninstaller.ps1'
+
+function Get-StateForm {
+    # The schema a state file says it is on (SQLite's user_version, four bytes of its header), or $null.
+    param([string]$Path)
+    try {
+        $stream = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite, Delete')
+        try {
+            $head = New-Object byte[] 64
+            if ($stream.Read($head, 0, 64) -ne 64) { return $null }
+        } finally { $stream.Dispose() }
+        if ([Text.Encoding]::ASCII.GetString($head, 0, 15) -cne 'SQLite format 3') { return $null }
+        return [int](16777216 * [int64]$head[60] + 65536 * $head[61] + 256 * $head[62] + $head[63])
+    } catch { return $null }
+}
+
+function Restore-PickedState {
+    <#
+        Install another version... converted the state for an older version, and a restart ended it before that version's
+        installer ran (scripts/bootstrap.ps1, Save-PickRecord): the copy it took of the state goes back before this version
+        opens the converted one, which has lost what the older version cannot hold (REV-INST-5). Only while nothing has
+        opened it since - it is still on the older schema - and only for the installation that record is of. The entry in
+        Settings > Apps, its uninstaller and the watcher are this installation's own to make again.
+    #>
+    param([string]$Root, [string]$Installed)
+    $path = Join-Path $Root $PickRecord
+    if (-not $Installed -or -not (Test-OrdinaryFile $path)) { return }
+    $record = $null
+    try { $record = [IO.File]::ReadAllText($path) | ConvertFrom-Json | Select-Object -Property installed, before } catch { return }
+    if (-not $record -or [string]$record.installed -cne $Installed) { return }
+    $config = Join-Path $Root 'config'
+    $state = Join-Path $config 'state.sqlite'
+    $known = @($record.before | Where-Object { $_ })
+    $copy = @(Get-ChildItem -LiteralPath $config -File -Filter 'state.v*-backup-*.sqlite' -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -cmatch '^state\.v[345]-backup-[0-9]{8}T[0-9]{6}Z\.sqlite\z' -and
+                             -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+                             $known -cnotcontains ($_.Name + '|' + $_.LastWriteTimeUtc.Ticks + '|' + $_.Length) } |
+              Sort-Object -Property Name -Descending) | Select-Object -First 1
+    $form = Get-StateForm $state
+    if (-not $copy -or $null -eq $form -or $form -ge (Get-StateForm $copy.FullName)) { return }
+    $log = New-Object IO.FileInfo ($state + '-wal')
+    if ($log.Exists -and $log.Length -gt 0) { return }
+    $writing = $state + '.restoring'
+    # More than once: a virus scan holds a file that was just written for a moment.
+    for ($try = 1; $try -le 5; $try++) {
+        try {
+            [IO.File]::Copy($copy.FullName, $writing, $true)
+            # [NullString]: a plain $null reaches .NET as an empty path, which Replace refuses.
+            [IO.File]::Replace($writing, $state, [System.Management.Automation.Language.NullString]::Value)
+            Ok 'The recovery history was put back as it was before "Install another version..." was interrupted'
+            return
+        } catch { Start-Sleep -Milliseconds 300 }
+    }
+    Remove-Item -LiteralPath $writing -Force -ErrorAction SilentlyContinue
+    Warn ('The recovery history stays as "Install another version..." left it; its copy is ' + $copy.FullName)
+}
+
 # The record of the "Run at Windows sign-in" choice an uninstall that keeps the data leaves beside edition-left.txt
 # (v0.6.27-beta.4, the maintainer's decision 7 of 2026-12-10; gui/InstallerFlow.cs SignInLeftFile and SignInLeftAt read it).
 $SignInLeftName = 'sign-in-left.txt'
@@ -2723,8 +2781,7 @@ if ($Uninstall) {
                         'CodexAutoResumeSettings.exe.migrating', 'codex-auto-resume.ico.migrating',
                         '.codex-auto-resume-install-journal.json.writing',
                         'runtime.json', '.codex-auto-resume-installing', '.codex-auto-resume-installing.writing',
-                        '.codex-auto-resume-pick.json', '.codex-auto-resume-pick.json.writing',
-                        '.codex-auto-resume-pick-uninstaller.ps1',
+                        $PickRecord, ($PickRecord + '.writing'), $PickUninstaller,
                         '.codex-auto-resume-install-journal.json', $RemovalNote, $OwnerMarker)) {
         $path = Join-Path $OwnedHome $file
         if ((Test-Path -LiteralPath $path -PathType Leaf) -and -not (Remove-OwnedItem $path)) {
@@ -3230,6 +3287,8 @@ try {
         }
     }
 
+    Restore-PickedState -Root $OwnedHome -Installed $installedVersion
+
     # Move everything aside first, copy second, and undo the whole thing on any failure -
     # including a failure during the copy. An upgrade that stops half way is worse than one
     # that does not happen: the first attempt at this rolled back a failed move but not a
@@ -3568,6 +3627,10 @@ try {
     if ($fromPython) { Complete-Migration -Moved $moved }
     Remove-LeftLauncher
     Remove-SignInLeft
+    foreach ($name in @($PickRecord, ($PickRecord + '.writing'), $PickUninstaller)) {
+        $left = Join-Path $OwnedHome $name
+        if (Test-OrdinaryFile $left) { $null = Remove-OwnedItem $left }
+    }
     # The trees an interrupted run left aside that its journal still claimed (Restore-InterruptedCopy) were kept until
     # this run had a complete installation; it has one now, set up, so they go too, as Complete-Migration's do - one a
     # migration cut off at its setup left was the Python version, and stayed through this run (review 9, note 1).

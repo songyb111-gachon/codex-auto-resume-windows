@@ -69,13 +69,8 @@ class InterruptedPick(older_route.Scratch):
         self.calls = self.root / "calls.txt"
         kept = self.root / "kept.ps1"
         kept.write_text("# the kept uninstaller", encoding="utf-8")
-        lock = "Local\\car-rev-bootstrap-%d-%d" % (os.getpid(), time.monotonic_ns())
-        # The names as the script gives them, and the lock under a name of the test's own.
         self.prelude = (pick_restore.STAND_IN + "Set-StrictMode -Version 2.0\n$calls = %s\n$watcherCode = 1\n"
-                        "$PickRecordName = '%s'\n$PickUninstallerName = '%s'\n"
-                        "Invoke-Expression ((Get-Command Resume-InterruptedPick).Definition.Insert(0, "
-                        "'function Resume-InterruptedPick {') + '}').Replace('Local\\CodexAutoResume.Install', '%s')\n"
-                        % (ps(self.calls), RECORD, UNINSTALLER, lock))
+                        "$PickRecordName = '%s'\n$PickUninstallerName = '%s'\n" % (ps(self.calls), RECORD, UNINSTALLER))
         self.record = ("Save-PickRecord -Home_ %s -Installed '0.6.29' -WasStopped $false "
                        "-Before (Get-StateBackupKeys -Home_ %s) -KeptCopy %s\n" % (ps(self.home), ps(self.home), ps(kept)))
 
@@ -136,7 +131,21 @@ class InterruptedPick(older_route.Scratch):
         self.assertLess(saved, BOOTSTRAP_PS1.index("$converted = Convert-StateForOlder -Home_ $installHome"))
         ended = BOOTSTRAP_PS1.index("if ($Pick -and (Test-Path variable:PickRecordName)) { Remove-PickRecord")
         self.assertLess(BOOTSTRAP_PS1.index("$restored = Restore-AfterFailedPick"), ended)
-        self.assertLess(BOOTSTRAP_PS1.index("    Resume-InterruptedPick -Home_ $installHome"), saved)
+
+    def test_it_is_put_right_under_each_lock_before_anything_else_is_done_there(self):
+        call = "Resume-InterruptedPick -Home_ $installHome -NoStartup:$NoStartup"
+        self.assertEqual(BOOTSTRAP_PS1.count(call), 3)
+        repair, pick, other = (at for at in range(len(BOOTSTRAP_PS1)) if BOOTSTRAP_PS1.startswith(call, at))
+        lock = "New-Object System.Threading.Mutex"
+        first = BOOTSTRAP_PS1.index(lock)
+        second = BOOTSTRAP_PS1.index(lock, first + 1)
+        third = BOOTSTRAP_PS1.index(lock, second + 1)
+        self.assertLess(first, repair)
+        self.assertLess(repair, second)
+        self.assertLess(second, pick)
+        self.assertLess(pick, BOOTSTRAP_PS1.index("        Save-PickRecord -Home_ $installHome"))
+        self.assertLess(third, other)
+        self.assertLess(other, BOOTSTRAP_PS1.index("    $older = Stop-WatcherBeforeOlder"))
 
 
 @unittest.skipUnless(older_route.ON_WINDOWS, "the bootstrap is PowerShell on Windows")
@@ -154,7 +163,7 @@ class ReplacedMeanwhile(older_route.Scratch):
         functions = "\n".join(pick_restore.function_text(name) for name in (
             "Get-ReplacedMeanwhile", "Write-ReplacedMeanwhile", "Get-InstalledVersion", "Get-InstalledEdition",
             "Get-Edition", "Compare-ProductVersion", "Get-VersionParts", "Save-PickRecord", "Remove-PickRecord",
-            "Get-StateBackupKeys"))
+            "Get-StateBackupKeys", "Resume-InterruptedPick"))
         script = ("Set-StrictMode -Version 2.0\n$ErrorActionPreference = 'Stop'\n" + pick_restore.VOICE + functions +
                   "\n$PickRecordName = 'r'; $PickUninstallerName = 'u'; $ExitPickRefused = 15; $pickConvert = $false\n"
                   "function Test-CurrentWatcherStopped { return $true }\n"
