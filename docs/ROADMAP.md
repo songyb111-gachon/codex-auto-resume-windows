@@ -1586,7 +1586,7 @@ Bugs found on the way are fixed with regression tests. The intended result is th
 
 for the project.
 
-### v0.6.29-beta 🚧 — Fixes from a long bug hunt, and VS Code's Agents window (a pre-release)
+### v0.6.29-beta ✅ — Fixes from a long bug hunt, and VS Code's Agents window (a pre-release)
 
 The first beta of v0.6.29, with what a first bug hunt over the whole product found and the first part of the restructuring. In both
 editions: a continuation that was taken back is not sent a second time, messages keep to quiet hours and to what was chosen after a
@@ -1595,6 +1595,12 @@ diagnostics file holds fewer names, paths and addresses, and every translation w
 conversations started in VS Code's Agents window can be continued, not yet measured on a real one
 ([#83](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/83), asked for by [@dombrovsky](https://github.com/dombrovsky)), notices
 and Telegram commands go only where they should, and what acts by itself looks once more before it acts.
+
+### v0.6.29-beta.2 🚧 — The rest of the first bug hunt: setup, the panel inside Codex, diagnostics (a pre-release)
+
+What the same bug hunt and the reviews after it found in setup, in the settings panel inside Codex, in how Codex's record is read and in
+the diagnostics file. The installer leaves a folder of yours alone, the panel saves only what was changed on it, the diagnostics file
+hides more, and in the advanced edition a click on a notice opens Codex where that was chosen.
 
 ---
 
@@ -1897,8 +1903,13 @@ The final: setup and updates without PowerShell, a clearer installer, a steadier
 
         ↓
 
-v0.6.29-beta  🚧 In development
+v0.6.29-beta  ✅ Released
 The first beta: fixes from a long bug hunt, and VS Code's Agents window
+
+        ↓
+
+v0.6.29-beta.2  🚧 In development
+The rest of the first bug hunt: setup, the panel inside Codex, diagnostics
 
         ↓
 
