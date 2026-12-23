@@ -130,6 +130,30 @@ class LaneEnvironmentTests(unittest.TestCase):
         self.assertIn("profile-python", lane)
 
 
+class WhyItFailedTests(unittest.TestCase):
+    """A file that is not GREEN says why in the run's own log: until v0.6.29 it named the test alone, and what failed in
+    it had to be guessed (test_advanced_fleet on main, 2026-12-23)."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("advproxy_ledger_why", ADVPROXY / "ledger.py")
+        self.ledger = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.ledger)
+
+    def test_the_failed_tests_own_blocks_are_what_is_said(self):
+        said = ("test_a ... ok\r\ntest_b ... FAIL\r\n\r\n======\r\nFAIL: test_b (m.T.test_b)\r\n------\r\n"
+                "Traceback (most recent call last):\r\nAssertionError: 1.25 not less than 1.0 : the tick\r\n\r\n------\r\n"
+                "Ran 2 tests in 3.1s\r\n\r\nFAILED (failures=1)\r\n")
+        self.assertEqual(self.ledger.failures(said), ["FAIL: test_b (m.T.test_b)", "------",
+                                                      "Traceback (most recent call last):",
+                                                      "AssertionError: 1.25 not less than 1.0 : the tick", "------"])
+
+    def test_a_worker_that_died_says_its_last_lines_and_a_long_answer_is_cut(self):
+        self.assertEqual(self.ledger.failures("\n".join("line %d" % n for n in range(30)))[-1], "line 29")
+        self.assertEqual(len(self.ledger.failures("\n".join("line %d" % n for n in range(30)))), 12)
+        long = "ERROR: test_c\n" + "\n".join("  row %d" % n for n in range(100))
+        self.assertEqual((len(self.ledger.failures(long)), self.ledger.failures(long)[-1]), (61, "(41 more lines)"))
+
+
 class InsideRunTests(unittest.TestCase):
     def test_a_default_outside_the_run_that_is_there_is_refused(self):
         inside_run = _worlds()._inside_run

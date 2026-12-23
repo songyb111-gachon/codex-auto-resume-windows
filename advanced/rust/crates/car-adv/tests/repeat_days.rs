@@ -17,7 +17,7 @@ mod world;
 static RECORDING: meter::Recording = meter::Recording;
 
 #[test]
-fn eight_days_leave_what_four_left() {
+fn sixteen_days_leave_what_eight_left() {
     days::check(
         "advanced",
         // Every capability the soak arms, but the two that read every conversation's newest turn at each look

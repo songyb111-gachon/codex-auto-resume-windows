@@ -31,6 +31,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -770,9 +771,11 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
     # PYTHONPATH's folders, absolute, in a run-private runtime's ._pth (seat proxy5b3, INSTALLED)
     which = _pth_runtime(scratch / ("pth-rust" if proxied else "pth-python"),
                          [ROOT / "src", ROOT / "advanced" / "src"]) if any(each in INSTALLED for each in files) else None
-    subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests", "--report",
-                                            str(report), *files, paths=folders, guard=False, which=which),
-                   cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True)
+    done = subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests",
+                                                   "--report", str(report), *files, paths=folders, guard=False,
+                                                   which=which),
+                          cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True)
+    SAID["rust" if proxied else "reference"] = (done.stdout + done.stderr).decode("utf-8", "replace")
     outcomes = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else {}
     calls = {}
     if proxied and counts.is_file():
@@ -780,6 +783,22 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
             for call, number in json.loads(line)["counts"].items():
                 calls[call] = calls.get(call, 0) + number
     return outcomes, calls
+
+
+# What the last file's lanes printed, by lane: a file that is not GREEN says why its tests failed (`failures`).
+SAID = {}
+
+
+def failures(said: str, most: int = 60) -> list:
+    """unittest's own blocks of the tests that failed (`FAIL:` or `ERROR:` and what follows, up to the summary), at most
+    `most` lines; where there is none, the last lines printed. A red part names its reason in the run's own log."""
+    lines = said.replace("\r\n", "\n").split("\n")
+    first = next((at for at, line in enumerate(lines) if line.startswith(("FAIL: ", "ERROR: "))), None)
+    if first is None:
+        return [line for line in lines if line.strip()][-12:]
+    last = next((at for at, line in enumerate(lines) if at > first and re.match(r"Ran \d+ tests? in ", line)), len(lines))
+    found = [line for line in lines[first:last] if line.strip()]
+    return found if len(found) <= most else found[:most] + ["(%d more lines)" % (len(found) - most)]
 
 
 def _outcomes(report) -> dict:
@@ -824,6 +843,11 @@ def run(files, debug: bool, pages: bool = False, seconds: dict | None = None) ->
                                                  "" if not differ else "  differ: " + ", ".join(differ[:6])) +
               ("" if differ or not bad else "  bad: " + ", ".join(bad[:6])) +
               "".join("  intended (%s): %s" % (RUN_INTENDED[key], key) for key in meant), flush=True)
+        if not ok:
+            for lane, found in (("reference", want), ("rust", got)):
+                if lane == "rust" or any(found.get(key) in ("fail", "error") for key in differ):
+                    for line in failures(SAID.get(lane, "")):
+                        print("    %s | %s" % (lane, line), flush=True)
     print("GREEN %d of %d files run" % (green, len(files)), flush=True)
     return worst
 
