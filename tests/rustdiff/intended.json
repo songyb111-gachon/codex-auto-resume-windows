@@ -903030,5 +903030,49 @@
    }
   },
   "summary": "A usage limit that waits writes a later reset into its record as soon as Codex reports one (bug hunt FLOW-6), where v0.6.26 kept the first reset and forgot the later one with the next reading that names none: the wait, the countdown shown and the day after which the record is given up then start from the newest reset. A notice about the record says the same time. A limit that came with no reset, and every other step of these traces, are v0.6.26's."
+ },
+ {
+  "id": "AW-redaction-1",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixredact: the diagnostics file hides what the first redaction missed: WSL, Linux, variable and relative paths, mailboxes, names and passwords in web addresses, short user names, ids touched by letters, and JSON inside a log line (AW-7 to AW-14)."
+  },
+  "family": "diffs_bridge_acting",
+  "test": "DiagnosticsDiff.test_private_log_forms",
+  "cases": {
+   "private log forms / out/bundle.json / logs line 3": {
+    "reference": "   \"open /home/minsu/private/payroll\",\r\n",
+    "rust": "   \"open <path>\",\r\n"
+   },
+   "private log forms / out/bundle.json / logs line 4": {
+    "reference": "   \"read %USERPROFILE%\\\\Clients\\\\Acme: missing\",\r\n",
+    "rust": "   \"read <path>: missing\",\r\n"
+   },
+   "private log forms / out/bundle.json / logs line 5": {
+    "reference": "   \"open '<path>' 'North\\\\Payroll.csv'\",\r\n",
+    "rust": "   \"open '<path>' '<path>'\",\r\n"
+   },
+   "private log forms / out/bundle.json / logs line 6": {
+    "reference": "   \"mail \\\"Alice Smith\\\"@example.org, a&<email>\",\r\n",
+    "rust": "   \"mail <email>, <email>\",\r\n"
+   },
+   "private log forms / out/bundle.json / logs line 7": {
+    "reference": "   \"{\\\"detail\\\":\\\"{\\\\\\\"mail\\\\\\\":\\\\\\\"alice<path>\\\"}\\\"}\",\r\n",
+    "rust": "   \"{\\\"detail\\\":\\\"{\\\\\\\"mail\\\\\\\":\\\\\\\"<email>\\\\\\\"}\\\"}\",\r\n"
+   },
+   "private log forms / out/bundle.json / logs line 8": {
+    "reference": "   \"account Li failed: a list\",\r\n",
+    "rust": "   \"account <user> failed: a list\",\r\n"
+   },
+   "private log forms / out/bundle.json / logs line 9": {
+    "reference": "   \"11111111-1111-7111-8111-111111111111_retry record_777777777777.json\",\r\n",
+    "rust": "   \"thread-2d04376f_retry record_record-40947c82.json\",\r\n"
+   },
+   "private log forms / out/bundle.json / logs line 10": {
+    "reference": "   \"GET http<path> failed HTTP 503\",\r\n",
+    "rust": "   \"GET https://example.org failed HTTP 503\",\r\n"
+   }
+  },
+  "summary": "v0.6.29, rev-agentwin 7 to 14: WSL and Linux paths, variables, relative Windows paths, whole mailboxes, escaped JSON, ids touched by letters and a two-letter user name are hidden; a web address and an error's words stay."
  }
 ]
