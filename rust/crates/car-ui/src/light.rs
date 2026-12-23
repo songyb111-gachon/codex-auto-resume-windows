@@ -383,7 +383,14 @@ impl Widget for Light {
         self.widths(with).ideal
     }
 
+    /// Nothing of it leaves its box: the arc and the rings are cut there, as they are in the C# window.
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
+        with.painter.clipped(rect, |_| self.draw(with, rect));
+    }
+}
+
+impl Light {
+    fn draw(&self, with: &Paint<'_, '_>, rect: Rect) {
         let (painter, clock) = (with.painter, with.clock);
         let theme = with.skin.theme();
         let contrast = theme.is_contrast();

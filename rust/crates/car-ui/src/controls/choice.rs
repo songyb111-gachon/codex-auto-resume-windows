@@ -10,7 +10,7 @@ use car_platform::ui::{Colour, Point, Rect};
 
 use super::{
     Ability, Access, Action, Control, Input, Key, Keys, Kind, LIFT, Reply, Touch, Value, Where,
-    ring,
+    exact, ring,
     words::{Margin, Words},
 };
 use crate::clock::{Clock, Glide, TRANSITION};
@@ -155,9 +155,9 @@ impl Widget for Choice {
         let help = if self.help.is_empty() {
             0.0
         } else {
-            self.help.extent(with, room).height + HELP_GAP
+            self.help.extent(with, room).height + exact(HELP_GAP, with.scale)
         };
-        2.0 * PAD + self.name.extent(with, room).height + help
+        2.0 * exact(PAD, with.scale) + self.name.extent(with, room).height + help
     }
 
     fn overhang(&self) -> f32 {
@@ -184,10 +184,11 @@ impl Widget for Choice {
             },
         );
         ring(with, &self.touch, rect, Corner::Control);
+        let scale = with.painter.scale();
         let place = |part: Rect| with.flow.place(part, rect.w).moved(rect.x, rect.y);
         let mark = place(Rect::new(MARK_AT.0, MARK_AT.1, MARK, MARK));
         // Half a pixel down and right of the middle, where the C# window draws it.
-        let half = 0.5 / with.painter.scale();
+        let half = 0.5 / scale;
         let centre = Point::new(mark.x + MARK / 2.0 + half, mark.y + MARK / 2.0 + half);
         with.painter
             .stroke_circle(centre, MARK / 2.0, look.mark, MARK_LINE);
@@ -201,9 +202,9 @@ impl Widget for Choice {
             return;
         };
         let tall = name.extent().height;
-        let line = place(Rect::new(TEXT_AT, NAME_AT, room, tall));
+        let line = place(Rect::new(TEXT_AT, exact(NAME_AT, scale), room, tall));
         self.name.draw(with, line, look.name);
-        let under = place(Rect::new(TEXT_AT, PAD + tall, room, 0.0));
+        let under = place(Rect::new(TEXT_AT, exact(PAD, scale) + tall, room, 0.0));
         // The sentence is on another ground at once; only what the choice is made of glides.
         let help = if self.chosen { chosen.help } else { rest.help };
         self.help.draw_down(with, under, help);

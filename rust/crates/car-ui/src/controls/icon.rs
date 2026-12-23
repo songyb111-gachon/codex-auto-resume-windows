@@ -7,7 +7,9 @@ use car_platform::ui::painter::Stroke;
 use car_platform::ui::{Colour, Outline, Piece, Point, Rect};
 
 use super::toggle::size;
-use super::{Ability, Access, Action, Control, Input, Keys, Kind, Paints, Reply, Touch, Where};
+use super::{
+    Ability, Access, Action, Control, Input, Keys, Kind, Paints, Reply, Touch, Where, exact,
+};
 use crate::clock::Clock;
 use crate::layout::{Measuring, Widths};
 use crate::paint::{Body, shape};
@@ -147,16 +149,16 @@ impl Widget for Icon {
         &self.name
     }
 
-    fn widths(&self, _with: &Measuring<'_>) -> Widths {
-        let width = size("caption_button_w");
+    fn widths(&self, with: &Measuring<'_>) -> Widths {
+        let width = exact(size("caption_button_w"), with.scale);
         Widths {
             least: width,
             ideal: width,
         }
     }
 
-    fn height(&self, _with: &Measuring<'_>, _width: f32) -> f32 {
-        size("caption_button_h")
+    fn height(&self, with: &Measuring<'_>, _width: f32) -> f32 {
+        exact(size("caption_button_h"), with.scale)
     }
 
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {

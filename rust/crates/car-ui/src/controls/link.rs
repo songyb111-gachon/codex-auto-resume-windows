@@ -1,12 +1,13 @@
 //! A link (SoftFields.cs `SoftLink`): words in the accent, underlined under the pointer, while they are held and while
 //! the keyboard is on them.
 
-use car_platform::ui::text::Align;
 use car_platform::ui::painter::Stroke;
+use car_platform::ui::text::Align;
 use car_platform::ui::{Point, Rect};
 
 use super::{
-    Ability, Access, Action, Control, Focus, Input, Keys, Kind, RING, Reply, Touch, Where, off,
+    Ability, Access, Action, Control, Focus, Input, Keys, Kind, RING, Reply, Touch, Where, exact,
+    off,
     words::{Margin, Words},
 };
 use crate::clock::{Clock, Glide, PRESS, TRANSITION};
@@ -56,14 +57,16 @@ impl Widget for Link {
 
     fn widths(&self, with: &Measuring<'_>) -> Widths {
         let words = self.words.widths(with);
+        let around = exact(2.0 * PAD, with.scale);
         Widths {
-            least: words.least + 2.0 * PAD,
-            ideal: words.ideal + 2.0 * PAD,
+            least: words.least + around,
+            ideal: words.ideal + around,
         }
     }
 
     fn height(&self, with: &Measuring<'_>, width: f32) -> f32 {
-        self.words.extent(with, width - 2.0 * PAD).height + 2.0 * PAD
+        let around = exact(2.0 * PAD, with.scale);
+        self.words.extent(with, width - around).height + around
     }
 
     fn overhang(&self) -> f32 {
@@ -78,7 +81,9 @@ impl Widget for Link {
             colour(Token::AccentPressed),
             looks.down,
         );
-        let room = Rect::new(rect.x + PAD, rect.y, rect.w - 2.0 * PAD, rect.h);
+        let [pad, around] = [PAD, 2.0 * PAD].map(|free| exact(free, with.painter.scale()));
+        let room = Rect::new(pad, 0.0, rect.w - around, rect.h);
+        let room = with.flow.place(room, rect.w).moved(rect.x, rect.y);
         self.words.draw(with, room, ink);
         let setting = self.words.setting(with.text, room.w);
         let Ok(words) = with.setter.paragraph(self.words.text(), &setting) else {
