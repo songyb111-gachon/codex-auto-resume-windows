@@ -73,6 +73,7 @@ checkout's added words (NU13's, the moved and the installer's), judged under the
 """
 from __future__ import annotations
 
+import functools
 import itertools
 import json
 from pathlib import Path
@@ -174,6 +175,7 @@ def spelled(value, level: int, modes) -> str:
     return text
 
 
+@functools.lru_cache(maxsize=None)
 def spellings(value, level: int) -> list:
     """Every distinct way `value` can stand `level` strings deep."""
     return sorted({spelled(value, level, modes) for modes in itertools.product((False, True), repeat=level + 1)})
@@ -239,6 +241,8 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                 continue
             for level in LEVELS:
                 for key_text in spellings(key, level):
+                    if key_text not in got:  # no piece with this key at this level: its values need no look
+                        continue
                     for value_text in spellings(value, level):
                         for colon in COLONS:
                             piece = key_text + colon + value_text
