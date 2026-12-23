@@ -902164,5 +902164,269 @@
    }
   },
   "summary": "Rescan: a line after the failed turn's end that is no JSON may be a cut rollback, so the later message proves nothing and the recovery keeps waiting; v0.6.26 passed over it unless it held one of two words."
+ },
+ {
+  "id": "REV-INST-1-foreign-runtime-json",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixinst: a folder whose runtime.json is not this home's own is somebody's and is refused with the names found in it; v0.6.26 claimed it for the installation (REV-INST-1)."
+  },
+  "family": "diffs_portfixc",
+  "test": "DeepRunRecord.test_runtime_json_below_the_limit_is_read",
+  "cases": {
+   "lists 2000 naming another claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "lists 2000 with no home claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "lists 2000 nothing but the nesting claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "lists 5000 naming another claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "lists 5000 with no home claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "lists 5000 nothing but the nesting claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "lists 14000 naming another claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "lists 14000 with no home claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "lists 14000 nothing but the nesting claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "objects 2000 naming another claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "objects 2000 with no home claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "objects 2000 nothing but the nesting claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "objects 5000 naming another claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "objects 5000 with no home claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "objects 5000 nothing but the nesting claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "objects 14000 naming another claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "objects 14000 with no home claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   },
+   "objects 14000 nothing but the nesting claim-home": {
+    "reference": {
+     "code": 0,
+     "file home/.owned-by-codex-auto-resume": "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n",
+     "stdout": "claimed\r\n<workspace>\\home\r\n"
+    },
+    "rust": {
+     "code": 1,
+     "file home/.owned-by-codex-auto-resume": "<none>",
+     "stdout": "not-owned\r\n<workspace>\\home\r\nruntime.json\r\n"
+    }
+   }
+  },
+  "summary": "claim-home over a folder that holds only a runtime.json of another home, or of none: refused, with the file's name and no ownership marker, where v0.6.26 took the folder for its own and the installer could then write over what is in it."
+ },
+ {
+  "id": "REV-INST-10-sign-in-kept-on-disk",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixinst: an uninstall that keeps the settings writes down that the app started at sign-in, in config\\sign-in-left.txt, before it takes the start away; v0.6.26's core left no such file, and the installation script wrote it afterwards (REV-INST-10)."
+  },
+  "family": "diffs_covinst",
+  "test": "RegistrationsDiff.test_uninstall",
+  "cases": {
+   "keep-state, step 2: the files one side alone made": {
+    "reference": {},
+    "rust": {
+     "home/config/sign-in-left.txt": "on\r\n"
+    }
+   }
+  },
+  "summary": "An uninstall that keeps the settings leaves config/sign-in-left.txt with `on`, written before the start at sign-in is taken away; a restart in between no longer turns the remembered choice off."
+ },
+ {
+  "id": "REV-INST-10-setup-uninstall",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixinst: an uninstall that keeps the settings writes down that the app started at sign-in, in config\\sign-in-left.txt, before it takes the start away; v0.6.26's core left no such file, and the installation script wrote it afterwards (REV-INST-10)."
+  },
+  "family": "diffs_covinst",
+  "test": "RegistrationsDiff.test_plugin_setup_commands",
+  "cases": {
+   "setup-uninstall, step 3: the files one side alone made": {
+    "reference": {},
+    "rust": {
+     "home/config/sign-in-left.txt": "on\r\n"
+    }
+   }
+  },
+  "summary": "The same file from setup's own uninstall command."
  }
 ]
