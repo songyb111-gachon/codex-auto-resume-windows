@@ -238,7 +238,11 @@ fn enter_edition_tells_the_plug_and_does_nothing_else() {
     assert!(TOLD.lock().unwrap().is_empty());
     std::fs::write(home.join(".owned-by-codex-auto-resume"), b"").unwrap();
     let (code, out, err) = asked(&on(&host, &home, entered), &words);
-    assert_eq!((code, out.as_str()), (0, "entered: advanced\n"), "{err}");
+    assert_eq!(
+        (code, out.as_str()),
+        (0, concat!("entered: advanced", "\n")),
+        "{err}"
+    );
     assert_eq!(*TOLD.lock().unwrap(), vec![Edition::Standard]);
     let (code, _, err) = asked(&on(&host, &home, failing), &words);
     assert_eq!(code, 1);
