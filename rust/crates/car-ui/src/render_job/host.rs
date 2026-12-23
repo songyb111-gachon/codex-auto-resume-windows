@@ -20,7 +20,7 @@ use car_platform::ui::{Drawing, Pixels};
 use serde_json::json;
 
 use super::window::{Look, picture, setter};
-use super::{Json, because};
+use super::{Json, because, grown};
 use crate::clock::Clock;
 use crate::layout::{Flow, Measuring};
 use crate::measure::Measure;
@@ -267,6 +267,9 @@ pub trait Surface {
     ) -> Result<(), String>;
 }
 
+/// A picture and its size.
+type Shown = (Vec<u8>, (u32, u32));
+
 struct Plan {
     laid: Laid,
     look: Look,
@@ -278,7 +281,7 @@ pub struct Drawn<S> {
     surface: S,
     drawing: Drawing,
     /// Each renderer: its look, and the picture drawn last.
-    renderers: HashMap<u64, Option<(Vec<u8>, (u32, u32))>>,
+    renderers: HashMap<u64, Option<Shown>>,
     plans: HashMap<u64, Plan>,
     next: u64,
 }
@@ -311,8 +314,7 @@ fn look_of(args: &Json) -> Result<Look, String> {
     let locale = args["locale"].as_str().unwrap_or("en").to_owned();
     Ok(Look {
         theme: Theme::new(appearance, design, None),
-        scale: args["scale"].as_f64().unwrap_or(1.0) as f32,
-        text: TextSize::new(args["text"].as_f64().unwrap_or(1.0) as f32),
+        scale: grown(args["scale"].as_f64().unwrap_or(1.0), args),
         flow: Flow::of(&locale),
         locale,
     })
@@ -338,7 +340,7 @@ impl<S: Surface> Drawn<S> {
         let mut laid = self.surface.build(vm, &look)?;
         let measuring = Measuring {
             measure,
-            text: look.text,
+            text: TextSize::default(),
             scale: look.scale,
         };
         let width = car_platform::ui::to_pixels(self.surface.width(), look.scale);
@@ -454,7 +456,7 @@ impl<S: Surface> Surfaces for Drawn<S> {
 
 impl<S: Surface> Drawn<S> {
     /// A plan as a picture: its look is the renderer's of now, its light where the scene is.
-    fn draw(&mut self, plan: &mut Plan, args: &Json) -> Result<(Vec<u8>, (u32, u32)), String> {
+    fn draw(&mut self, plan: &mut Plan, args: &Json) -> Result<Shown, String> {
         // What a surface cannot be put in is refused: a picture without it would pass for one with it.
         for given in ["frame", "focus", "glides", "faces"] {
             let none = args[given].is_null() || args[given].as_array().is_some_and(Vec::is_empty);

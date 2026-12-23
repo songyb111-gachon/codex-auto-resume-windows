@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use car_platform::ui::Drawing;
-use car_platform::ui::access::probe::{Hidden, Kind, Reader, serve};
+use car_platform::ui::access::probe::{Hidden, Kind, Reader, alone, serve};
 use car_ui::access::{self, Access};
 use car_ui::clock::{Clock, Motion};
 use car_ui::layout::{Flow, Measuring};
@@ -80,6 +80,7 @@ const WORDS: [&str; 5] = [
 
 #[test]
 fn a_reader_finds_the_page_and_the_words_as_they_were_given() {
+    let _alone = alone();
     let mut reader = Reader::start("client");
     for (kind, language) in [(Kind::Plain, "ko"), (Kind::Layered, "ar")] {
         let stage = stage(kind, language, &WORDS);
@@ -112,6 +113,7 @@ fn a_reader_finds_the_page_and_the_words_as_they_were_given() {
 
 #[test]
 fn what_a_reader_asks_for_reaches_the_page_or_the_window() {
+    let _alone = alone();
     let mut reader = Reader::start("client");
     let stage = stage(Kind::Plain, "ko", &WORDS);
     // The second of that name is the button; the reader takes the first: the words on the card.

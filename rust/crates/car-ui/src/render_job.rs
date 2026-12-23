@@ -120,6 +120,13 @@ impl Answers {
 }
 
 /// `text` with the reason it could not be done.
+/// The scale everything is drawn at: the display's, `scale`, times the text size `asked` for (`text`). The words and what
+/// holds them grow alike, as the C# windows do, so what is drawn is told the plain text size.
+fn grown(scale: f64, asked: &Json) -> f32 {
+    let text = asked["text"].as_f64().unwrap_or(1.0) as f32;
+    scale as f32 * crate::theme::TextSize::new(text).factor()
+}
+
 fn because(what: &str, error: impl std::fmt::Display) -> String {
     format!("{what}: {error}")
 }

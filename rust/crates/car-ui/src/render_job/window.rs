@@ -15,7 +15,7 @@ use car_platform::ui::text::{Reading, Typesetter};
 use car_platform::ui::{Drawing, Pixels};
 use serde_json::json;
 
-use super::{Answers, Json, Misses, because};
+use super::{Answers, Json, Misses, because, grown};
 use crate::clock::{Clock, Motion};
 use crate::layout::{Flow, Measuring};
 use crate::paint::Skin;
@@ -26,8 +26,8 @@ use crate::tree::{NodeId, Paint, Room, Tree};
 #[derive(Clone, Debug)]
 pub struct Look {
     pub theme: Theme,
+    /// The display's scale times the text size.
     pub scale: f32,
-    pub text: TextSize,
     pub locale: String,
     pub flow: Flow,
 }
@@ -122,7 +122,6 @@ pub trait Window {
 struct Job {
     theme: Theme,
     scale: f32,
-    text: TextSize,
     targets: Vec<String>,
     edge_dpi: u32,
     /// The still's corner and its resolution.
@@ -156,9 +155,7 @@ impl Job {
         let still = &job["still"];
         Ok(Job {
             theme: Theme::new(appearance, design, None),
-            scale: scale as f32,
-            // A pinned scale is drawn at Windows' plain text size; a comparison may ask for another.
-            text: TextSize::new(job["text"].as_f64().unwrap_or(1.0) as f32),
+            scale: grown(scale, job),
             targets: job["targets"]
                 .as_array()
                 .into_iter()
@@ -238,7 +235,6 @@ impl Open {
         let look = Look {
             theme: job.theme.clone(),
             scale: job.scale,
-            text: job.text,
             flow: Flow::of(&locale),
             locale,
         };
@@ -284,7 +280,7 @@ impl Open {
         };
         let measuring = Measuring {
             measure: &self.setter,
-            text: self.look.text,
+            text: TextSize::default(),
             scale: self.look.scale,
         };
         self.stage.tree.arrange(room, measuring);
@@ -315,7 +311,7 @@ pub(super) fn picture(
                 setter,
                 clock,
                 flow: look.flow,
-                text: look.text,
+                text: TextSize::default(),
                 ground: skin.colour(Token::Canvas),
             };
             tree.paint(&with, whole);

@@ -156,9 +156,13 @@ fn the_program_refuses_what_it_does_not_know() {
 
 /// A window job of `frames` and what came of it: the exit code and its frames.json.
 fn asked(folder: &Folder, frames: Value) -> (i32, Value) {
+    asked_at(folder, 1.0, 1.0, frames)
+}
+
+fn asked_at(folder: &Folder, scale: f32, text: f32, frames: Value) -> (i32, Value) {
     let words = json!({"strings": {}});
     let job = json!({
-        "out": folder.at("out"), "theme": "light", "design": "soft", "scale": 1.0,
+        "out": folder.at("out"), "theme": "light", "design": "soft", "scale": scale, "text": text,
         "forms": {"en": {"answers": [{"command": "strings", "argument": null, "reply": words}]}},
         "frames": frames,
     });
@@ -188,14 +192,46 @@ fn a_job_that_cannot_be_done_says_why() {
 }
 
 #[test]
+fn a_window_opened_again_goes_on_from_where_it_was() {
+    let folder = Folder::new("again");
+    let frames = json!([
+        {"index": 0, "moment": 0, "light": 0, "hover": "nav.pending"},
+        {"index": 1, "moment": 500, "light": 0, "variant": "paused"},
+        {"index": 2, "moment": 1000, "light": 0, "variant": "paused"},
+    ]);
+    let (code, _) = asked(&folder, frames);
+    assert_eq!(code, 0);
+    let read = window::read_frames(&folder.at("out")).unwrap();
+    let same = |one: usize, other: usize| read[one].1 == read[other].1;
+    assert!(same(0, 1), "the pointer has only just left");
+    assert!(!same(1, 2), "and the button cools");
+}
+
+#[test]
+fn larger_text_is_a_larger_window_like_a_denser_screen() {
+    let drawn = |name: &str, scale, text| {
+        let folder = Folder::new(name);
+        let frames = json!([{"index": 0, "moment": 0}]);
+        let (code, read) = asked_at(&folder, scale, text, frames);
+        assert_eq!(code, 0);
+        let frames = window::read_frames(&folder.at("out")).unwrap();
+        (read["client"].clone(), frames[0].1.clone())
+    };
+    let larger = drawn("text", 1.0, 1.5);
+    assert!(larger == drawn("dense", 1.5, 1.0));
+    assert!(larger.0 != drawn("plain", 1.0, 1.0).0);
+}
+
+#[test]
 fn a_host_plans_from_the_words_a_job_measured_and_no_others() {
     let folder = Folder::new("host");
     let (job, answer) = (folder.at("job.json"), folder.at("answer.json"));
-    let plan = |rows: Value| {
+    let plan_at = |scale: f32, text: f32, rows: Value| {
         let asked = json!({
             "format": host::FORMAT,
             "tables": {"t": {"measure": rows}},
-            "cases": [{"id": "card", "table": "t", "scale": 2.0, "vm": {"title": "Watching"}}],
+            "cases": [{"id": "card", "table": "t", "scale": scale, "text": text,
+                       "vm": {"title": "Watching"}}],
         });
         fs::write(&job, asked.to_string()).unwrap();
         let mut small = host::Drawn::new(pages::Small::default()).unwrap();
@@ -203,6 +239,7 @@ fn a_host_plans_from_the_words_a_job_measured_and_no_others() {
         let read: Value = serde_json::from_slice(&fs::read(&answer).unwrap()).unwrap();
         (code, read["cases"][0].clone())
     };
+    let plan = |rows| plan_at(2.0, 1.0, rows);
     let (code, case) = plan(json!([]));
     assert_eq!(code, 1);
     let error = case["error"].as_str().unwrap();
@@ -216,8 +253,9 @@ fn a_host_plans_from_the_words_a_job_measured_and_no_others() {
         ["title", "Watching", 61.5, 1, 61.0, 21.0],
         ["title", "Watching", room, 1, 61.0, 21.0],
     ]);
-    let (code, case) = plan(rows);
+    let (code, case) = plan(rows.clone());
     assert_eq!((code, &case["error"]), (0, &Value::Null));
+    assert_eq!(plan_at(1.0, 2.0, rows), (code, case.clone()));
     assert_eq!(case["plan"]["size"], json!([640, 2 * (14 + 24 + 14)]));
     let words = &case["plan"]["items"][2];
     assert_eq!(words["text"], "Watching");
@@ -235,18 +273,11 @@ fn catalog(locale: &str) -> Value {
 }
 
 /// What the audit says of a page in `locale` at `scale`, in a window `narrower` DIPs less wide than it opens.
-fn audited(
-    page: &str,
-    locale: &str,
-    scale: f32,
-    text: f32,
-    narrower: f32,
-) -> (Vec<String>, String) {
+fn audited(page: &str, locale: &str, scale: f32, narrower: f32) -> (Vec<String>, String) {
     let drawing = Drawing::new().unwrap();
     let look = Look {
         theme: Theme::new(Appearance::Dark, Design::Soft, None),
         scale,
-        text: TextSize::new(text),
         locale: locale.to_owned(),
         flow: Flow::of(locale),
     };
@@ -272,7 +303,7 @@ fn audited(
     let setter = Typesetter::new(&drawing, locale, reading);
     let measuring = Measuring {
         measure: &setter,
-        text: look.text,
+        text: TextSize::default(),
         scale,
     };
     let room = Room {
@@ -292,14 +323,14 @@ fn audited(
 fn the_audit_finds_nothing_on_the_pages_and_a_page_too_narrow_for_its_words() {
     for page in ["overview", "test"] {
         for locale in ["en", "ko", "de", "ar"] {
-            for (scale, text) in [(1.0, 1.0), (1.5, 1.0), (1.0, 1.5)] {
-                let (found, record) = audited(page, locale, scale, text, 0.0);
+            for scale in [1.0, 1.5] {
+                let (found, record) = audited(page, locale, scale, 0.0);
                 assert_eq!(found, Vec::<String>::new());
                 assert!(record.starts_with(&format!("== {locale}/{page}\n/:window 0,0,")));
             }
         }
     }
-    let (found, _) = audited("overview", "de", 1.0, 1.0, 800.0);
+    let (found, _) = audited("overview", "de", 1.0, 800.0);
     assert!(
         found.iter().any(|line| line.starts_with("de/overview/tab ")
             && line.contains("Ausstehend")
