@@ -56,7 +56,7 @@ import time
 import unittest
 import winreg
 
-from rustdiff import advref, core, diffs, gen_cli, reference
+from rustdiff import advref, core, diffs, gen_cli, intended, reference
 from rustdiff.platform_diffs import Probe
 from rustdiff.platform_registry_diffs import FAKE
 
@@ -444,7 +444,7 @@ class RegistrationsDiff(diffs.Base):
                             "err": unstamped(err.decode("utf-8", "replace")), "store": store, "links": machine.links(),
                             "files": machine.files()})
             seen.append(ran)
-        for want, got in zip(*seen):
+        for number, (want, got) in enumerate(zip(*seen), 1):
             label = "%s: %s" % (name, " ".join(want["argv"]))
             self.assertEqual(got["out"], want["out"], "%s: stdout differs (reference stderr %r)" % (label, want["err"][-600:]))
             self.assertEqual(got["code"], want["code"], "%s: the exit code differs (reference stderr %r, rust %r)" % (
@@ -453,8 +453,14 @@ class RegistrationsDiff(diffs.Base):
                 self.assertEqual(got["err"], want["err"], "%s: stderr differs" % label)
             self.assertEqual(got["store"], want["store"], "%s: the registry differs" % label)
             self.assertEqual(got["links"], want["links"], "%s: the shortcuts differ" % label)
-            self.assertEqual(sorted(got["files"]), sorted(want["files"]), "%s: the files made differ" % label)
+            # A file one side alone made is held with what is in it (intended.json); every other is compared below.
+            alone = [{each: files[each] for each in sorted(set(files) - set(others))}
+                     for files, others in ((want["files"], got["files"]), (got["files"], want["files"]))]
+            if alone != [{}, {}]:
+                intended.held(self, "%s, step %d: the files one side alone made" % (name, number), *alone, label)
             for relative, data in want["files"].items():
+                if relative in alone[0]:
+                    continue
                 self.assertEqual(got["files"][relative], data, "%s: %s differs" % (label, relative))
         RECORD.append("covinst registrations %s: %d step(s) equal" % (name, len(steps)))
 

@@ -63,10 +63,15 @@ fn object(pairs: Vec<(&str, Value)>) -> Map {
     map
 }
 
-/// `start_timeout(home, wait=None)`: how long a start of the watcher of the installation at `home` is waited for.
+/// `start_timeout(home, wait=None)`: how long a start of the watcher of the installation at `home` is waited for. The
+/// time to ask a chosen Python is added only where a Python would be started: a Rust installation starts its host
+/// (`launch_watcher`), whatever record of a choice an older version left behind (v0.6.29) - waiting 108 seconds there
+/// held the plugin's server longer than Codex waits for a tool.
 pub fn start_timeout(home: &Path, wait: Option<f64>) -> f64 {
     let wait = wait.unwrap_or(WATCHER_START_TIMEOUT);
-    if home.join(CHOSEN_FOLDER).join(CHOSEN_RECORD).is_file() {
+    if !car_platform::startup::host_program(home).is_file()
+        && home.join(CHOSEN_FOLDER).join(CHOSEN_RECORD).is_file()
+    {
         wait + CHOSEN_ASK_SECONDS + INTERPRETER_STARTS_SECONDS
     } else {
         wait

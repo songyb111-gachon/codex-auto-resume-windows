@@ -2,6 +2,18 @@
 
 use super::*;
 
+/// Said after the count when the list is as long as it may be (v0.6.29).
+const OLDER_LEFT_OUT: &str =
+    " That is as many as one list holds: finished recoveries older than these are not in it.";
+
+/// A whole number a client wrote as `30.0`, which JSON Schema's `integer` takes too (v0.6.29); anything else as given.
+fn whole(value: Value) -> Value {
+    match value {
+        Value::Float(x) if x.fract() == 0.0 && x.abs() < 1e15 => Value::from(x as i64),
+        other => other,
+    }
+}
+
 impl<'a> Server<'a> {
     pub(super) fn tool(&self, name: &str, arguments: &Map) -> Out<Value> {
         let control = self.control;
@@ -62,12 +74,19 @@ impl<'a> Server<'a> {
                 let include = arguments
                     .get("include_finished")
                     .is_some_and(car_machine::pyval::truthy);
-                let rows = control.list_pending(include, None)?;
-                let summary = format!(
+                let (rows, left) = if include {
+                    control.history_and_waiting()?
+                } else {
+                    (control.list_pending(false, None)?, false)
+                };
+                let mut summary = format!(
                     "{} recover{} listed.",
                     rows.len(),
                     if rows.len() == 1 { "y" } else { "ies" }
                 );
+                if left {
+                    summary.push_str(OLDER_LEFT_OUT);
+                }
                 Ok(reply(
                     summary,
                     &object([("pending", Value::Array(rows))]),
@@ -217,7 +236,7 @@ impl<'a> Server<'a> {
                     &thread(),
                     &Value::Null,
                     &arg(arguments, "preset"),
-                    &arg(arguments, "minutes"),
+                    &whole(arg(arguments, "minutes")),
                     "mcp",
                 )?;
                 Ok(reply(

@@ -15,7 +15,6 @@ use std::io::{Read, Write};
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pytext;
-use car_policy::classify::reasons::RECOVERABLE;
 use car_policy::plug::{Answer, Surface};
 use car_policy::settings::DASHBOARD_ONLY;
 
@@ -28,6 +27,7 @@ use super::tools::{
     settings_schema, tools,
 };
 
+mod snapshot;
 mod tool;
 
 /// `PROTOCOL_VERSION`.
@@ -681,37 +681,6 @@ impl<'a> Server<'a> {
             status.insert(Str::from("watcher"), Value::Object(watcher));
         }
         Ok(Value::Object(status))
-    }
-
-    /// `_snapshot()`: everything the settings panel needs, in one read.
-    fn snapshot(&self) -> Out<Value> {
-        let settings = self.control.get_settings()?;
-        self.set_language(&settings);
-        let status = self.status()?;
-        let schema = Value::Array(self.control.describe_settings());
-        let pending = Value::Array(self.control.list_pending(false, None)?);
-        let host = std::sync::Arc::clone(&self.control.host);
-        let environ = |name: &str| host.environ(name);
-        let windows = || host.windows_languages();
-        let mut endonyms = Map::new();
-        for (locale, name) in car_words::l10n::offered_endonyms() {
-            endonyms.insert(Str::from(locale), Value::from(name));
-        }
-        Ok(object([
-            ("status", status),
-            ("schema", schema),
-            ("settings", Value::Object(settings)),
-            ("pending", pending),
-            (
-                "reasons",
-                Value::Array(RECOVERABLE.iter().map(|each| Value::from(*each)).collect()),
-            ),
-            ("endonyms", Value::Object(endonyms)),
-            (
-                "system_language",
-                Value::from(car_words::l10n::from_system(&environ, &windows)),
-            ),
-        ]))
     }
 }
 

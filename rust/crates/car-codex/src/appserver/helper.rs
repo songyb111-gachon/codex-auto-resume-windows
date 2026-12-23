@@ -23,7 +23,7 @@ impl<'a> Protocol<'a> {
 /// backend borrowed. Dropped, it is closed as `__exit__` closes it.
 pub struct Helper {
     process: Option<Child>,
-    input: Input,
+    input: Arc<Input>,
     answers: Option<Receiver<Map>>,
     reader: Option<Reader>,
     closed: Arc<AtomicBool>,
@@ -74,7 +74,10 @@ impl Helper {
         request.insert(Str::lit("id"), id.clone());
         request.insert(Str::lit("method"), Value::from(ROUTE_METHODS[0]));
         request.insert(Str::lit("params"), params);
-        if write_line(&self.input, &Value::Object(request)).is_err() {
+        let until = Instant::now() + Duration::from_secs_f64(CALL_SECONDS);
+        self.input.asks(self.sequence);
+        let request = Value::Object(request);
+        if self.input.write_line(&request, Some(until)).is_err() {
             return Err(Unwritten);
         }
         Ok(PendingAdd { helper: self, id })

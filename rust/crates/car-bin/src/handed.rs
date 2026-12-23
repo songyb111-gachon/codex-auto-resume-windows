@@ -22,6 +22,9 @@ pub const PROGRESS_END: &str = "codex-auto-resume-setup: ended ";
 /// The variable with which install.ps1 says how much of a step is done (`progress: <step> <done>/<total>`), set for
 /// the installer where a window shows it (gui/InstallerFlow.cs, InstallerProgress.Variable): the bar moves on counts.
 pub const PROGRESS_LINES: &str = "CODEX_AUTO_RESUME_PROGRESS_LINES";
+/// What the Setup program's window alone says (build/setup/Setup.cs): that a person has just answered "Run at Windows
+/// sign-in". This program asks nobody, so the installer never hears it from here (REV-INST-12).
+pub const SIGN_IN_ANSWERED: &str = "CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED";
 /// How long the progress window may take to close itself after an install that ended well: it closes as its bar fills.
 pub const WINDOW_CLOSES: std::time::Duration = std::time::Duration::from_secs(30);
 /// How long a progress window that says the install did not finish is left for the person to read and close, before
@@ -172,7 +175,9 @@ fn run_logged(
     let mut env: Vec<(OsString, OsString)> = std::env::vars_os()
         .filter(|(name, _)| {
             let name = name.to_string_lossy();
-            !is_answer(&name) && !(counted && name.eq_ignore_ascii_case(PROGRESS_LINES))
+            !is_answer(&name)
+                && !name.eq_ignore_ascii_case(SIGN_IN_ANSWERED)
+                && !(counted && name.eq_ignore_ascii_case(PROGRESS_LINES))
         })
         .collect();
     if counted {

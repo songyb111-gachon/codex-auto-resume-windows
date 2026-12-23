@@ -46,19 +46,26 @@ impl LocalSource {
         };
         // What was seen before is kept (`chains.rs`); an earlier file's id joins only if it says it is A's.
         let held = self.chain_get(thread_id)?;
-        let found: Vec<String> = rollout::earlier(self.os(), &self.home, thread_id, &current)
-            .into_iter()
-            .filter(|(other, file)| {
-                !held.contains(other) && rollout::meta_id(file).as_deref() == Some(thread_id)
-            })
-            .map(|(other, _)| other)
-            .collect();
+        let files = rollout::earlier(self.os(), &self.home, thread_id, &current);
+        let found = files.iter().filter(|(other, file)| {
+            !held.contains(other) && rollout::meta_id(file).as_deref() == Some(thread_id)
+        });
+        // What is remembered keeps its order. An id found late - its file was away when a later one was first seen - goes
+        // before the first one whose file is named after its own, and the current one is the last (v0.6.29).
+        let named = |id: &String| files.iter().position(|(other, _)| other == id);
         let mut chain: Vec<String> = Vec::new();
-        for each in held.iter().chain(&found).chain(std::iter::once(&current)) {
+        for each in held.iter().filter(|each| **each != current) {
             if !chain.contains(each) {
                 chain.push(each.clone());
             }
         }
+        for (other, _) in found {
+            if !chain.contains(other) {
+                let at = chain.iter().position(|each| named(each) > named(other));
+                chain.insert(at.unwrap_or(chain.len()), other.clone());
+            }
+        }
+        chain.push(current.clone());
         let rows = self.with_db("state", |connection| {
             let matches = vec!["instr(rollout_path,?)>0"; chain.len()].join(" OR ");
             let statement = format!(
@@ -92,12 +99,10 @@ impl LocalSource {
             .filter(|other| !taken.contains(*other))
             .cloned()
             .collect();
-        let chain = self.chain_extend(thread_id, &wanted)?;
         let mut all = vec![thread_id.to_owned()];
-        all.extend(chain.iter().cloned());
-        if !chain.contains(&current) {
-            all.push(current);
-        }
+        let chain = self.chain_arrange(thread_id, &wanted)?;
+        all.extend(chain.into_iter().filter(|each| *each != current));
+        all.push(current);
         Ok((path, all, why))
     }
 

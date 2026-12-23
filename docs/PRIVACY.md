@@ -745,7 +745,7 @@ the rest.
 One more file exists only if you ask for it, and only where you put it. **Export
 diagnostics...** in the window, or `codex-auto-resume.exe diagnostics` on the command line (`--out`
 names the file; without it, a new one in the current directory), writes one JSON file: your
-settings (a Custom message included), one entry per recovery with its state,
+settings (of a Custom message only that one is set, never its text), one entry per recovery with its state,
 reason and the checks it is waiting on, up to 2,000 journal entries, the last 300 lines
 of each log and, from v0.6.19, this PC's own compatibility report - counts, states, times and
 Codex versions, with its SHA-256. Conversation and interruption ids are replaced by aliases that mean nothing

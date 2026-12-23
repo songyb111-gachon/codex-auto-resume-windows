@@ -1,5 +1,55 @@
 # Changelog
 
+## v0.6.29-beta.2 — An installer that leaves your own folders alone, a panel in Codex that saves only what you changed, and more hidden in diagnostics
+
+> **The rest of the first bug hunt.** This beta finishes the repairs to setup, to the settings panel inside Codex and to the diagnostics file, and a click on a notice can open Codex.
+
+**Kind:** Bug fixes · New features · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.29-beta...v0.6.29-beta.2)
+
+**A pre-release: the second of v0.6.29.** It is a GitHub pre-release, so `releases/latest` stays v0.6.28. *Check for updates*
+offers it where pre-releases are offered - the check asks first and says it is tested less - and *Install another version...* lists it,
+in the edition you pick. Like v0.6.28, it is not signed. Both editions change in the first group; the second is the advanced
+edition's alone.
+
+**From v0.6.29-beta, v0.6.28, its pre-releases, v0.6.27 and v0.6.26, an ordinary update**, keeping your settings, history, armed
+choices and waiting recoveries.
+
+**Going back.** Nothing that v0.6.28 reads changes shape; *Install another version...* takes you back with everything kept.
+
+### Both editions
+
+- **The installer leaves a folder of yours alone.** A folder you name for the app that already holds files the installer would write over
+  or delete is refused before anything changes, and the message names what it found. Before, such a folder could be taken for an
+  empty one.
+- **Your choice about sign-in is kept.** Installing again without the setup window, as winget does, leaves *Run at Windows sign-in* off if
+  you had turned it off. A first installation still turns it on.
+- **A restart in the middle of setup leaves less behind.** After a cut-off *Install another version...*, the next update or repair puts
+  back your recovery history and the entry in Windows' *Settings > Apps*, and *Uninstall* there finishes a removal that was cut off. An
+  update that waited for its download no longer replaces a newer version, or the other edition, installed in the meantime.
+- **The settings panel inside Codex saves only what you changed on it.** A panel left open since an earlier day no longer puts back settings
+  you changed elsewhere since. It opens while an upgrade is pending and says why the list of waiting recoveries is missing, the keyboard
+  stays where you were, and turning the power action off says so when the saved choice could not be read.
+- **What Codex is told about your recoveries is complete.** A list with the finished ones says when older ones may be missing and leaves
+  out what you cleared. Starting the watcher from Codex answers within about 45 seconds.
+- **Recoveries read Codex's record with more care.** *Rescan* no longer takes a line Codex was still writing for a message of yours and
+  closes the recovery, a task split into parts keeps its newest turn when an earlier part comes back, and a Codex helper that stops
+  answering no longer holds up the watcher.
+- **The diagnostics file hides more.** Paths of WSL and Linux, paths that begin with a variable, unusual e-mail addresses, and names and
+  passwords in web addresses are removed too, and a short Windows user name no longer cuts other words apart. Read the file before you
+  share it all the same.
+- **`enable` and `disable` say what happened.** On the command line they said auto resume was on or off even when the change was refused.
+  They now give the reason.
+
+### Advanced edition
+
+- **A click on a notice opens what you chose.** With *Open Codex on a notice* on, a click on a notice about a conversation opens Codex at it;
+  before, it always opened the Dashboard.
+- **Advanced features start only from your own choice.** Changing from the standard to the advanced edition turns off what an earlier
+  advanced installation had left on before the new files are in place. Where that cannot be done, the installation says so and starts
+  nothing.
+
 ## v0.6.29-beta — Recoveries that keep to your hours and limits, setup you can run again after it was cut off, diagnostics without names and paths, and VS Code's Agents window
 
 > **Fixes from a long bug hunt.** This beta fixes what a long bug hunt found in recoveries, setup and diagnostics, and the advanced edition can now continue conversations started in VS Code's Agents window.

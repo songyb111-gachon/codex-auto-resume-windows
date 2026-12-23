@@ -355,9 +355,12 @@ class DeepRunRecord(DeepBase):
                                     ("with no home", lambda home: '{"deep": %s}' % body),
                                     ("nothing but the nesting", lambda home: body)):
                     for argv in (["verify-home"], ["claim-home"]):
+                        # A folder whose runtime.json is not this home's is somebody's (REV-INST-1): v0.6.26 claimed it.
+                        name = "%s %d %s %s" % (shape, levels, label, argv[0])
+                        foreign = argv == ["claim-home"] and label != "naming this home"
                         with self.subTest(shape=shape, levels=levels, record=label, argv=argv):
                             self.run_cli(argv, kind="fresh", tune=record_of(text), world={"watcher_running": False},
-                                         label="%s %d %s %s" % (shape, levels, label, argv[0]))
+                                         label=name, meant=name if foreign else "")
                             self.assertNotIn(b"RecursionError", self.last["reference"])
                             ran += 1
         RECORD.append("owns_home below the limit: %d runs (2,000, 5,000 and 14,000 levels of lists and of objects, "

@@ -5,7 +5,8 @@
 //! (archived, deleted), and an id the next listing no longer finds would drop out of A's chain: A's own old failure
 //! would be the latest again although the person worked under B, and every later id's place would move
 //! (`rollout::SPAN`). So the chain a conversation has had is remembered here, and only ever extended: an id never
-//! leaves it.
+//! leaves it. Their order is the one Codex made them in: an id whose file was away when a later one was first seen goes
+//! before it once the file is back, and the current id is always the last (v0.6.29, `arrange`).
 //!
 //! What is kept is ids only - per Codex home (`homes::key`, a digest of its path), each conversation's ids in order -
 //! in a small JSON file of the product's own state folder (config/split-chains.json), written whole and atomically, by
@@ -52,6 +53,15 @@ pub fn mtime_ns(path: &Path) -> Option<i128> {
         Ok(after) => i128::try_from(after.as_nanos()).ok()?,
         Err(before) => -i128::try_from(before.duration().as_nanos()).ok()?,
     })
+}
+
+/// A conversation's chain as the table's newest, the oldest let go of over MAX_CONVERSATIONS.
+fn put(table: &mut Table, thread_id: &str, chain: &[String]) {
+    table.shift_remove(thread_id);
+    table.insert(thread_id.to_owned(), chain.to_vec());
+    while table.len() > MAX_CONVERSATIONS {
+        table.shift_remove_index(0);
+    }
 }
 
 impl ChainMemory {
@@ -189,15 +199,39 @@ impl ChainMemory {
         if grown != held && grown.len() <= MAX_IDS {
             let key = homes::key(os, &Str::from(home))?;
             let table = self.load()?.entry(key).or_default();
-            table.shift_remove(thread_id);
-            table.insert(thread_id.to_owned(), grown.clone());
-            while table.len() > MAX_CONVERSATIONS {
-                table.shift_remove_index(0);
-            }
+            put(table, thread_id, &grown);
             self.save();
             return Ok(grown);
         }
         Ok(held)
+    }
+
+    /// `chain` (the ids after its own, oldest first, as Codex's files order them) as what is remembered - joined as
+    /// `extend` joins where it lacks an id that is remembered. Returns the remembered chain, saved if it changed.
+    pub fn arrange(
+        &mut self,
+        os: &dyn Os,
+        home: &str,
+        thread_id: &str,
+        chain: &[String],
+    ) -> crate::errors::Result<Vec<String>> {
+        let held = self.get(os, home, thread_id)?;
+        if held.iter().any(|each| !chain.contains(each)) {
+            return Ok(self.extend(os, home, thread_id, chain)?);
+        }
+        let mut order: Vec<String> = Vec::new();
+        for each in chain {
+            if each != thread_id && !order.contains(each) {
+                order.push(each.clone());
+            }
+        }
+        if order == held || order.len() > MAX_IDS {
+            return Ok(held);
+        }
+        let key = homes::key(os, &Str::from(home))?;
+        put(self.load()?.entry(key).or_default(), thread_id, &order);
+        self.save();
+        Ok(order)
     }
 
     fn save(&mut self) {

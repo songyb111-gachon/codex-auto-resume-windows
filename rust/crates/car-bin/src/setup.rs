@@ -17,6 +17,9 @@ use car_machine::pyval;
 use crate::argparse::Namespace;
 use crate::cli::{self, App, CliError, Io, Machine, progress};
 
+mod claim;
+pub use claim::OCCUPIED_NAMES;
+
 pub const PLUGIN_NAME: &str = "codex-auto-resume";
 pub const LAUNCHER_NAME: &str = "watcher-launcher.py";
 pub const RUNTIME_CONFIG: &str = "runtime.json";
@@ -27,7 +30,6 @@ pub const ENV_SAYS_LEFT_STOPPED: &str = "CODEX_AUTO_RESUME_SETUP_SAYS_LEFT_STOPP
 pub const ENV_SAYS_STARTED_AGAIN: &str = "CODEX_AUTO_RESUME_SETUP_SAYS_STARTED_AGAIN";
 pub const ENV_ENGLISH: &str = "CODEX_AUTO_RESUME_SETUP_ENGLISH";
 pub const RUNTIME_DIR_NAME: &str = ".codex-auto-resume";
-pub const OCCUPIED_NAMES: &[&str] = &["app", "runtime", "config", "logs"];
 pub const CHECK: &str = "\u{2713}";
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_ERROR: i32 = 1;
@@ -36,6 +38,8 @@ pub const EXIT_DESKTOP_TAKEN: i32 = 3;
 pub const EXIT_LEFT_STOPPED: i32 = 4;
 pub const EXIT_STARTED_AGAIN: i32 = 5;
 pub const SETUP_STEPS: i64 = 7;
+/// `--edition-from`'s word where the advanced edition is entered: its features have to be off before it runs.
+const FROM_STANDARD: &str = "standard";
 /// `WATCHER_WAIT` (`control.WATCHER_START_TIMEOUT`).
 pub const WATCHER_WAIT: f64 = car_control::lifecycle::WATCHER_START_TIMEOUT;
 /// The watcher host, beside this program (PLAN 1.7).
@@ -328,6 +332,13 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
         prepare.push(edition);
     }
     let mut incomplete = run_cli(machine, &home, &prepare, io, true) != cli::EXIT_OK;
+    if incomplete && edition_from.as_deref() == Some(FROM_STANDARD) {
+        // The advanced features kept from before may still be armed: nothing is registered, and no watcher started, to
+        // run them. The command has said why (REV-INST-3).
+        say(machine, io, "setup_incomplete");
+        io.say(&format!("state: {home}"));
+        return Ok(EXIT_ERROR);
+    }
     progress(machine, io, "setup", 2, SETUP_STEPS);
     let keep_state = args.get("keep_state").on();
     if !keep_state {
@@ -445,14 +456,18 @@ fn running_word(running: Option<bool>) -> &'static str {
 fn cmd_enable(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
     let home = runtime_home(machine)?;
     let code = run_cli(machine, &home, &["--quiet", "enable"], io, true);
+    if code != EXIT_OK {
+        // Refused (the state is busy, an administrator paused recovery): the command has said why, and nothing is on.
+        return Ok(code);
+    }
     let started = start_watcher(machine, &home)?;
     let started = looked_again(machine, &home, started);
     say(machine, io, "enabled");
     if started != "running" && started != "already-running" {
         say(machine, io, "setup_unconfirmed");
-        return Ok(if code != 0 { code } else { EXIT_UNCONFIRMED });
+        return Ok(EXIT_UNCONFIRMED);
     }
-    Ok(code)
+    Ok(EXIT_OK)
 }
 
 fn cmd_status(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
@@ -514,36 +529,6 @@ fn cmd_verify_home(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
         return Ok(EXIT_ERROR);
     }
     io.say("owned");
-    io.say(&paths.home);
-    Ok(EXIT_OK)
-}
-
-fn cmd_claim_home(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine)?;
-    let paths = machine.paths(Some(&home)).map_err(CliError)?;
-    if paths.owns_home().map_err(recursion)? {
-        io.say("owned");
-        io.say(&paths.home);
-        return Ok(EXIT_OK);
-    }
-    let mut occupied: Vec<String> = match std::fs::read_dir(&home) {
-        Ok(entries) => entries
-            .filter_map(Result::ok)
-            .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .filter(|name| OCCUPIED_NAMES.contains(&name.as_str()) || name.contains(".old-"))
-            .collect(),
-        Err(_) => Vec::new(),
-    };
-    occupied.sort();
-    if !occupied.is_empty() || !paths.claim_home() {
-        io.say("not-owned");
-        io.say(&home);
-        for name in occupied {
-            io.say(&name);
-        }
-        return Ok(EXIT_ERROR);
-    }
-    io.say("claimed");
     io.say(&paths.home);
     Ok(EXIT_OK)
 }
@@ -629,7 +614,9 @@ pub fn run(machine: &Machine, args: &Namespace, io: &mut Io) -> i32 {
         "enable" => cmd_enable(machine, io),
         "disable" => home().map(|home| {
             let code = run_cli(machine, &home, &["--quiet", "disable"], io, true);
-            say(machine, io, "disabled");
+            if code == EXIT_OK {
+                say(machine, io, "disabled");
+            }
             code
         }),
         "cancel" => home().map(|home| {
@@ -643,7 +630,7 @@ pub fn run(machine: &Machine, args: &Namespace, io: &mut Io) -> i32 {
         "uninstall" => cmd_uninstall(machine, args, io),
         "verify-home" => cmd_verify_home(machine, io),
         "watcher-running" => cmd_watcher_running(machine, io),
-        "claim-home" => cmd_claim_home(machine, io),
+        "claim-home" => claim::cmd_claim_home(machine, io),
         "downgrade-state" => home().map(|home| {
             let to = args.get("to").int().unwrap_or(0).to_string();
             let mut argv = vec!["--quiet", "downgrade-state", "--to", to.as_str()];
