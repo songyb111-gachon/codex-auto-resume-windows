@@ -52966,6 +52966,7 @@
       "completed_at": 1788628349,
       "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
       "ordinal": 1,
+      "retry_after": 86401,
       "shape": {
        "code": null,
        "form": "unrecognised",
@@ -53004,6 +53005,7 @@
       "completed_at": 1788628349,
       "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
       "ordinal": 1,
+      "retry_after": 86401,
       "shape": {
        "code": null,
        "form": "unrecognised",
@@ -892952,7 +892954,7 @@
   },
   "summary": "On 2026-12-22 the maintainer chose to include the VS Code Agent Host only with other sessions, separately from the extension and never as a Desktop conversation (#83, unmeasured)."
  },
-  {
+ {
     "id": "INST-1",
     "source": {
       "file": "AUDIT-v0628.md",
@@ -892968,7 +892970,7 @@
     },
     "summary": "Setup finishes the first installation and starts recovery."
   },
-  {
+ {
     "id": "INST-2",
     "source": {
       "file": "AUDIT-v0628.md",
@@ -892984,7 +892986,7 @@
     },
     "summary": "Setup clears the partial first copy."
   },
-  {
+ {
     "id": "INST-10",
     "source": {
       "file": "AUDIT-v0628.md",
@@ -893000,7 +893002,7 @@
     },
     "summary": "The archive unregisters the installation even with both program folders aside."
   },
-  {
+ {
     "id": "INST-9",
     "source": {
       "file": "AUDIT-v0628.md",
@@ -893016,7 +893018,7 @@
     },
     "summary": "The Settings > Apps retry still has its program."
   },
-  {
+ {
     "id": "INST-11",
     "source": {
       "file": "AUDIT-v0628.md",
@@ -893032,7 +893034,7 @@
     },
     "summary": "A missing path component under a bracketed name resolves."
   },
-  {
+ {
     "id": "INST-3",
     "source": {
       "file": "AUDIT-v0628.md",
@@ -893048,7 +893050,7 @@
     },
     "summary": "A watcher stopped by the interrupted update starts again."
   },
-  {
+ {
     "id": "INST-4",
     "source": {
       "file": "AUDIT-v0628.md",
@@ -893064,7 +893066,7 @@
     },
     "summary": "Setup still enters the advanced edition with every feature off."
   },
-  {
+ {
     "id": "INST-6",
     "source": {
       "file": "AUDIT-v0628.md",
@@ -899807,6 +899809,24 @@
       ]
      ]
     ]
+   },
+   "t24_pause_withdraws_and_releases: pace words": {
+    "reference": [
+     [
+      15,
+      [
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      15,
+      [
+       "not_due"
+      ]
+     ]
+    ]
    }
   },
   "summary": "After a launch that did not start, the conversation's spacing is said as `not_due`, not as a continuation that went."
@@ -900130,5 +900150,1909 @@
    }
   },
   "summary": "words0629: v0.6.29's review of every translation and of the English sentences against the code changed 972 values in place in the 22 catalogs (the three sentences older decisions changed among them). Each language's case is the digest of the tag's own values under its changed keys and of the values Rust carries there. Every other diff's reference speaks the reviewed values (tests/rustdiff/reference.py package, nu13.speak), so this is the one place they are judged; a changed sentence moves its language's digest."
+ },
+ {
+  "id": "PROM-5-codex-pure-turn-rows",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-5 · latent · A structured wait over a day disappears"
+  },
+  "family": "diffs_codex_pure",
+  "test": "PureDiff.test_turn_rows",
+  "cases": {
+   "turn rows: [\"codex.detect\", {\"completed_at\": 1788628349, \"error_info\": \"usageLimitExceeded\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"serverOverloaded\\\": {\\\"retryAfterSeconds\\\": 100000}}}\", \"message\": null, \"rollo...#81503bb85486": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 100000,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.normalize\", {\"completed_at\": 1788628349, \"error_info\": \"usageLimitExceeded\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"serverOverloaded\\\": {\\\"retryAfterSeconds\\\": 100000}}}\", \"message\": null, \"ro...#3597c8e6e055": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "retry_after": 100000,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"completed_at\": 1788628349, \"error_info\": \"usageLimitExceeded\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"serverOverloaded\\\": {\\\"retryAfterSeconds\\\": 100000}}}\", \"message\": null, \"rollou...#dde37decb263": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 100000,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"completed_at\": 1788628349, \"error_info\": \"usageLimitExceeded\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"serverOverloaded\\\": {\\\"retryAfterSeconds\\\": 100000}}}\", \"message\": null, \"rollou...#11665554009e": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 100000,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"completed_at\": 1788628349, \"error_info\": \"usageLimitExceeded\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"serverOverloaded\\\": {\\\"retryAfterSeconds\\\": 100000}}}\", \"message\": null, \"rollou...#10ed13cea688": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 100000,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.detect\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"0a1b2c3d-0001-7000-8000-000000000003\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "fdb6b1b08dfe83fc23f49614cb3aab5e864e8b0cc95466b4a6f8ba81e58152cf",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000003",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "fdb6b1b08dfe83fc23f49614cb3aab5e864e8b0cc95466b4a6f8ba81e58152cf",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000003",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.normalize\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"0a1b2c3d-0001-7000-8000-000000000003\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000003",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000003",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"0a1b2c3d-0001-7000-8000-000000000003\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}, [], false, false]": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "fdb6b1b08dfe83fc23f49614cb3aab5e864e8b0cc95466b4a6f8ba81e58152cf",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000003",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "fdb6b1b08dfe83fc23f49614cb3aab5e864e8b0cc95466b4a6f8ba81e58152cf",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000003",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"0a1b2c3d-0001-7000-8000-0000...#a62f28067cc9": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "fdb6b1b08dfe83fc23f49614cb3aab5e864e8b0cc95466b4a6f8ba81e58152cf",
+      "ordinal": 1,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000003",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "fdb6b1b08dfe83fc23f49614cb3aab5e864e8b0cc95466b4a6f8ba81e58152cf",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000003",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"0a1b2c3d-0001-7000-8000-000000000003\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}, [\"timeout\"], false, true]": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "fdb6b1b08dfe83fc23f49614cb3aab5e864e8b0cc95466b4a6f8ba81e58152cf",
+      "ordinal": 1,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000003",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "fdb6b1b08dfe83fc23f49614cb3aab5e864e8b0cc95466b4a6f8ba81e58152cf",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000003",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.normalize\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"interrupted\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "interrupted",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "interrupted",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.detect\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"serverOverloaded\\\": {\\\"retryAfterSeconds\\\": 100000}}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"...#2db9b0255451": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 100000,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.normalize\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"serverOverloaded\\\": {\\\"retryAfterSeconds\\\": 100000}}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\"...#7cf2e0ea720f": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "retry_after": 100000,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"serverOverloaded\\\": {\\\"retryAfterSeconds\\\": 100000}}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"f...#a6a1ca86eab4": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 100000,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"serverOverloaded\\\": {\\\"retryAfterSeconds\\\": 100000}}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"f...#3db58104b0b2": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 100000,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"serverOverloaded\\\": {\\\"retryAfterSeconds\\\": 100000}}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"f...#8f8e187bb849": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 100000,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.detect\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"stat...#8d251655f48d": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.normalize\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"s...#07cceae5db91": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"statu...#069d6501119b": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.detect\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.normalize\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}, [], false, false]": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-1...#8f5969f2450e": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}, [\"timeout\"], false, true]": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.detect\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"0a1b2c3d-0001-7000-8000-000000000002\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "e80fcbf14317c97e7baf17641734d526ff29b3148189eb9b7b34edd21c68234c",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000002",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "e80fcbf14317c97e7baf17641734d526ff29b3148189eb9b7b34edd21c68234c",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000002",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.normalize\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"0a1b2c3d-0001-7000-8000-000000000002\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000002",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000002",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"0a1b2c3d-0001-7000-8000-000000000002\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}, [], false, false]": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "e80fcbf14317c97e7baf17641734d526ff29b3148189eb9b7b34edd21c68234c",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000002",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "e80fcbf14317c97e7baf17641734d526ff29b3148189eb9b7b34edd21c68234c",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000002",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"0a1b2c3d-0001-7000-8000-0000...#3c687c68433a": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "e80fcbf14317c97e7baf17641734d526ff29b3148189eb9b7b34edd21c68234c",
+      "ordinal": 1,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000002",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "e80fcbf14317c97e7baf17641734d526ff29b3148189eb9b7b34edd21c68234c",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000002",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"timeout\", \"completed_at\": 1788628349, \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"0a1b2c3d-0001-7000-8000-000000000002\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}, [\"timeout\"], false, true]": {
+    "reference": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "e80fcbf14317c97e7baf17641734d526ff29b3148189eb9b7b34edd21c68234c",
+      "ordinal": 1,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000002",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "timeout",
+      "completed_at": 1788628349,
+      "interruption_id": "e80fcbf14317c97e7baf17641734d526ff29b3148189eb9b7b34edd21c68234c",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "shape": {
+       "code": null,
+       "form": "absent",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000002",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.detect\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_info\": \"serverOverloaded\", \"message\": \"connection reset\", \"ordinal\": 1, \"retry_after\": 86401, \"rollout_ordinal\": 18446744...#0c56b79415e8": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.normalize\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_info\": \"serverOverloaded\", \"message\": \"connection reset\", \"ordinal\": 1, \"retry_after\": 86401, \"rollout_ordinal\": 18446...#2c0282283c02": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_info\": \"serverOverloaded\", \"message\": \"connection reset\", \"ordinal\": 1, \"retry_after\": 86401, \"rollout_ordinal\": 184467440...#221dee780e45": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_info\": \"serverOverloaded\", \"message\": \"connection reset\", \"ordinal\": 1, \"retry_after\": 86401, \"rollout_ordinal\": 184467440...#9bcf9ca59ff7": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": true,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": true,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_info\": \"serverOverloaded\", \"message\": \"connection reset\", \"ordinal\": 1, \"retry_after\": 86401, \"rollout_ordinal\": 184467440...#401eeb446092": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": true,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "retry_after": 86401,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": true,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   }
+  },
+  "summary": "A wait a structured error names is a floor up to 7 days; v0.6.26 took none over a day."
+ },
+ {
+  "id": "PLAT-4-platform-registry-aumid-and-protocol",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixlim: the link handler's registration is written again when its command is right but one of its two marks is missing, so a start with the command there reads both marks (PLAT-4)."
+  },
+  "family": "platform_registry_diffs",
+  "test": "Registries.test_aumid_and_protocol",
+  "cases": {
+   "the link handler registered twice: calls": {
+    "reference": {
+     "$sha256": "4773edf78a49fe9e8ae4b93a5eff194b74e06a6d04a68e962c12b2142ee2a497"
+    },
+    "rust": {
+     "$sha256": "49dfa7201e370dd6a734b81c617f2bea984b096d063d149cfaef66b78011aaf2"
+    }
+   }
+  },
+  "summary": "With the command there already, install_protocol also reads the protocol key's two own values: four more calls, the same results and the same store."
+ },
+ {
+  "id": "PROM-10-engine-plug-corpus-with-a-deferring-plug",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-10 · a person sees it · Pending reports a send after a proven launch failure"
+  },
+  "family": "diffs_engine_plug",
+  "test": "EnginePlugDiff.test_corpus_with_a_deferring_plug",
+  "cases": {
+   "pd_e15_launch_failures_bounded: pace words": {
+    "reference": {
+     "$sha256": "3771797b2c969d98c8f73b92c545c248b3adf2085f5c6335df2682b91d58cb7c"
+    },
+    "rust": [
+     [
+      8,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      9,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      10,
+      [
+       "not_due",
+       "not_due"
+      ]
+     ],
+     [
+      11,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      12,
+      [
+       "not_due",
+       "not_due"
+      ]
+     ],
+     [
+      13,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      14,
+      [
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due"
+      ]
+     ],
+     [
+      16,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      17,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      18,
+      [
+       "not_due",
+       "not_due"
+      ]
+     ],
+     [
+      19,
+      [
+       "not_due"
+      ]
+     ]
+    ]
+   },
+   "pd_e15e_retry_after_cooldown: pace words": {
+    "reference": [
+     [
+      9,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      10,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      11,
+      [
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown",
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      9,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      10,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      11,
+      [
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due",
+       "not_due"
+      ]
+     ]
+    ]
+   },
+   "pd_t24_pause_withdraws_and_releases: pace words": {
+    "reference": [
+     [
+      15,
+      [
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      15,
+      [
+       "not_due"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "After a launch that did not start, or a continuation taken back, a wait of the conversation's spacing says `not_due`, not that a continuation went; pace.py holds each word to the state's journal."
+ },
+ {
+  "id": "PROM-10-engine-plug-random-walks-with-a-plug",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-10 · a person sees it · Pending reports a send after a proven launch failure"
+  },
+  "family": "diffs_engine_plug",
+  "test": "EnginePlugDiff.test_random_walks_with_a_plug",
+  "cases": {
+   "pw_walk_007: pace words": {
+    "reference": {
+     "$sha256": "f159d71e231e358d3f1bb8ed3861bc55c2a2682a8b95fa33cc4c004ff4336f5a"
+    },
+    "rust": {
+     "$sha256": "2d975ad09177d8469bf21be65dc5f0be623c5107d56f5ca5f2de40c6692133b3"
+    }
+   }
+  },
+  "summary": "After a launch that did not start, or a continuation taken back, a wait of the conversation's spacing says `not_due`, not that a continuation went; pace.py holds each word to the state's journal."
+ },
+ {
+  "id": "PROM-10-engine-plug-scripted-paths",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-10 · a person sees it · Pending reports a send after a proven launch failure"
+  },
+  "family": "diffs_engine_plug",
+  "test": "EnginePlugDiff.test_scripted_paths",
+  "cases": {
+   "pl_send_now_passes_retry_wait: pace words": {
+    "reference": [
+     [
+      6,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      7,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      8,
+      [
+       "thread_submission_cooldown",
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      9,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      10,
+      [
+       "thread_submission_cooldown",
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      11,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      12,
+      [
+       "thread_submission_cooldown",
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      6,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      7,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      8,
+      [
+       "not_due",
+       "not_due"
+      ]
+     ],
+     [
+      9,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      10,
+      [
+       "not_due",
+       "not_due"
+      ]
+     ],
+     [
+      11,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      12,
+      [
+       "not_due",
+       "not_due"
+      ]
+     ]
+    ]
+   },
+   "pl_text_empty_and_not_text: pace words": {
+    "reference": [
+     [
+      8,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      9,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      10,
+      [
+       "thread_submission_cooldown",
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      8,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      9,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      10,
+      [
+       "not_due",
+       "not_due"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "After a launch that did not start, or a continuation taken back, a wait of the conversation's spacing says `not_due`, not that a continuation went; pace.py holds each word to the state's journal."
+ },
+ {
+  "id": "PROM-10-review6-option-edges",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-10 · a person sees it · Pending reports a send after a proven launch failure"
+  },
+  "family": "diffs_review6",
+  "test": "EngineReview6.test_option_edges",
+  "cases": {
+   "r6_queue_retries_fraction: pace words": {
+    "reference": [
+     [
+      8,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      9,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      10,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      11,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      12,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      13,
+      [
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      8,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      9,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      10,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      11,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      12,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      13,
+      [
+       "not_due"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "After a launch that did not start, or a continuation taken back, a wait of the conversation's spacing says `not_due`, not that a continuation went; pace.py holds each word to the state's journal."
+ },
+ {
+  "id": "PROM-10-engine-generated",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-10 · a person sees it · Pending reports a send after a proven launch failure"
+  },
+  "family": "diffs_engine",
+  "test": "EngineTraceDiff.test_generated",
+  "cases": {
+   "walk_007: pace words": {
+    "reference": {
+     "$sha256": "c5c06d1044e90ae1c3762b340989f524d420fc3a01e131971b305592e4f356de"
+    },
+    "rust": {
+     "$sha256": "58173ffb79ac3b3a60513f6f12c54256e0f1a67a56358cc4521423d97bb28c8b"
+    }
+   },
+   "walk_043: pace words": {
+    "reference": {
+     "$sha256": "3ee06d59e053f1d5ab05500f28a7054a3b872f777fe30fad53831718b3574f9f"
+    },
+    "rust": {
+     "$sha256": "5acc8832969be44fb6aa7a3e59aa69f5bdc00885c93d12553bcc01fc11ffa2ff"
+    }
+   },
+   "walk_048: pace words": {
+    "reference": {
+     "$sha256": "623cb527a373e79a29629a3700ebb569eca7d501791910334ae4621f858012f6"
+    },
+    "rust": {
+     "$sha256": "d0b5cdc743885b81e695f22eddcdf14ca0808fdd6a64d264f7dc5e99f23770a7"
+    }
+   },
+   "walk_053: pace words": {
+    "reference": [
+     [
+      77,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      78,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      79,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      80,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      81,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      82,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      83,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      84,
+      [
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      77,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      78,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      79,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      80,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      81,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      82,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      83,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      84,
+      [
+       "not_due"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "After a launch that did not start, or a continuation taken back, a wait of the conversation's spacing says `not_due`, not that a continuation went; pace.py holds each word to the state's journal."
+ },
+ {
+  "id": "CORE-4-engine-corpus",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixeng: a continuation taken back while its conversation's history was seen behind keeps that on its record, so it ends as uncertain also to a watcher started since, as Standard A7 says (CORE-4)."
+  },
+  "family": "diffs_engine",
+  "test": "EngineTraceDiff.test_corpus",
+  "cases": {
+   "t05_withdrawal_over_stale_history: withdraw_reason": {
+    "reference": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       null
+      ]
+     ],
+     [
+      8,
+      [
+       "paused"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       null
+      ]
+     ],
+     [
+      8,
+      [
+       "paused"
+      ]
+     ],
+     [
+      11,
+      [
+       "projection_stale"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "A withdrawn continuation whose conversation is seen behind its rollout says `projection_stale` on its record; v0.6.26 kept it in memory alone. State, reason, log and journal are equal."
+ },
+ {
+  "id": "PROM-10-covcases-engine-routes",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-10 · a person sees it · Pending reports a send after a proven launch failure"
+  },
+  "family": "diffs_covcases_engine",
+  "test": "CovCasesEngineDiff.test_routes",
+  "cases": {
+   "test_plug_points.UnloadedTests.test_a_route_that_never_started_gives_the_claim_back_and_keeps_its_time harness 0: pace words": {
+    "reference": [
+     [
+      2,
+      [
+       "thread_submission_cooldown"
+      ]
+     ],
+     [
+      3,
+      [
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      2,
+      [
+       "not_due"
+      ]
+     ],
+     [
+      3,
+      [
+       "not_due"
+      ]
+     ]
+    ]
+   },
+   "test_plug_points.UnloadedTests.test_with_the_plug_gone_the_standard_edition_sends_only_what_it_would harness 0: pace words": {
+    "reference": [
+     [
+      3,
+      [
+       "thread_submission_cooldown"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      3,
+      [
+       "not_due"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "After a launch that did not start, or a continuation taken back, a wait of the conversation's spacing says `not_due`, not that a continuation went; pace.py holds each word to the state's journal."
+ },
+ {
+  "id": "PROM-10-store-covcases-engine-routes",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "PROM-10 · a person sees it · Pending reports a send after a proven launch failure"
+  },
+  "family": "diffs_covcases_engine",
+  "test": "CovCasesEngineDiff.test_routes",
+  "cases": {
+   "test_plug_points.UnloadedTests.test_with_the_plug_gone_the_standard_edition_sends_only_what_it_would harness 0: chain_first_detected_at": {
+    "reference": [
+     [
+      0,
+      [
+       "1788628010.0"
+      ]
+     ],
+     [
+      3,
+      [
+       "1788628071.0"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      [
+       "1788628010.0"
+      ]
+     ],
+     [
+      3,
+      [
+       "1788628071.0"
+      ]
+     ],
+     [
+      4,
+      [
+       "1788628972.0"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "The tag's own store under Rust's engine (the tag's tests) does not know `not_due` as the attempt budget's pacing and starts the chain's counted time later by that wait; car-store does not."
+ },
+ {
+  "id": "GH-LIMIT-portfixa-the-runner-answers-as-communicate",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-22, fixsurf: a gh whose own child keeps its output open is ended at gh's time limit; v0.6.26 waited for that child's end, however long (the advanced report)."
+  },
+  "family": "diffs_portfixa",
+  "test": "PortFixAGhDiff.test_the_runner_answers_as_communicate",
+  "cases": {
+   "gh whose child holds its pipes past the limit": {
+    "reference": {
+     "raised": "GhTimeout",
+     "came": 1
+    },
+    "rust": {
+     "raised": "GhTimeout",
+     "came": 0
+    }
+   }
+  },
+  "summary": "A gh ended at its time limit is answered then; v0.6.26 waited on for the end of a child of it that held its pipes."
+ },
+ {
+  "id": "CORE-4-engine-plug-corpus-with-a-deferring-plug",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixeng: a continuation taken back while its conversation's history was seen behind keeps that on its record, so it ends as uncertain also to a watcher started since, as Standard A7 says (CORE-4)."
+  },
+  "family": "diffs_engine_plug",
+  "test": "EnginePlugDiff.test_corpus_with_a_deferring_plug",
+  "cases": {
+   "pd_t05_withdrawal_over_stale_history: withdraw_reason": {
+    "reference": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       null
+      ]
+     ],
+     [
+      8,
+      [
+       "paused"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       null
+      ]
+     ],
+     [
+      8,
+      [
+       "paused"
+      ]
+     ],
+     [
+      11,
+      [
+       "projection_stale"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "A withdrawn continuation whose conversation is seen behind its rollout says `projection_stale` on its record; v0.6.26 kept it in memory alone. State, reason, log and journal are equal."
  }
 ]
