@@ -10,7 +10,9 @@ from rustdiff import covadv, intended, reference
 # The Python both lanes run must be the tag's: advref.run puts the tag's own trees (advref.trees, taken out of git) on the
 # path of both lanes, and the proxy lane forwards only what advproxy/table.py names and runs the rest of that tree as it is.
 # The checkout's own src/ and advanced/src are not run (on the beta line they differ from the tag by design), so the check
-# is that the trees run are the tag's files, every one, and none of them the checkout's.
+# is that the trees run are the tag's files, every one, and none of them the checkout's. The core catalogs give the values
+# v0.6.29's review changed (seat l10n): every one of them is held to the standard reference's copy, which diffs_intended holds
+# to the tag's own catalog key by key (test_the_reference_speaks_the_reviewed_values_and_nothing_else_of_ours).
 SOURCES = ("src/codex_auto_resume", "advanced/src/codex_auto_resume_advanced")
 CRLF, LF = bytes((13, 10)), bytes((10,))
 
@@ -32,7 +34,13 @@ class SameSource(unittest.TestCase):
         found = {path.relative_to(root).as_posix() for folder in (core, advanced) for path in folder.rglob("*")
                  if path.is_file()}
         self.assertEqual(found, wanted, "the trees run are %s's files, every one" % reference.TAG)
-        for name in sorted(wanted)[::25]:
+        spoken = {name for name in wanted if name.startswith("src/codex_auto_resume/locales/") and name.endswith(".json")}
+        self.assertEqual(len(spoken), 22)
+        for name in sorted(spoken):
+            self.assertEqual((root / name).read_bytes().replace(CRLF, LF),
+                             (reference.package().parent / name).read_bytes().replace(CRLF, LF),
+                             "%s is the reference's: the tag's with the reviewed values" % name)
+        for name in sorted(wanted - spoken)[::25]:
             blob = subprocess.run(["git", "-C", str(covadv.ROOT), "show", "%s:%s" % (reference.TAG, name)], capture_output=True,
                                   creationflags=covadv.advref.NO_WINDOW).stdout
             # git archive writes the checkout's line endings (.gitattributes); the text is what is compared
