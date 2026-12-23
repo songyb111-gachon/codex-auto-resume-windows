@@ -10,6 +10,7 @@
 //! | [`text`] | the faces, a paragraph laid out, Korean words kept whole, clean text for everything but the screen |
 //! | [`painter`] | the calls that draw, over any `ID2D1RenderTarget`, and [`painter::Bitmap`], the target in memory |
 //! | [`device`] | the D3D11 device and its flip-model swap chain, in one struct that is dropped and rebuilt when lost |
+//! | [`taskbar`] | the icons a window gives the taskbar, and who owns which |
 //!
 //! No `windows` type leaves this module: what comes out is a number, a rectangle, bytes, or a type of ours that owns
 //! its COM object and gives it back in `Drop`. Every type here stays on the thread that made it (COM's single-threaded
@@ -18,6 +19,7 @@
 
 pub mod device;
 pub mod painter;
+pub mod taskbar;
 pub mod text;
 
 use std::fmt;
