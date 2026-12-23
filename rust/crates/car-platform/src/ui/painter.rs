@@ -566,12 +566,7 @@ impl Painter<'_> {
 
     /// What `paint` draws, moved by `by`, to the nearest whole pixel: what is on whole pixels stays there.
     pub fn moved<R>(&self, by: Point, paint: impl FnOnce(&Self) -> R) -> R {
-        let before = self.offset.get();
-        let by = self.snap(by);
-        self.set_offset(Point::new(before.x + by.x, before.y + by.y));
-        let answer = paint(self);
-        self.set_offset(before);
-        answer
+        self.shifted(self.snap(by), paint)
     }
 
     /// What `paint` draws, moved by exactly `by`, which may be a part of a pixel: something on its way so slowly that whole
@@ -586,12 +581,9 @@ impl Painter<'_> {
 
     fn set_offset(&self, offset: Point) {
         self.offset.set(offset);
+        let matrix = Matrix3x2::translation(offset.x, offset.y);
         // SAFETY: one matrix of this frame.
-        unsafe {
-            self.kit
-                .target
-                .SetTransform(&Matrix3x2::translation(offset.x, offset.y))
-        };
+        unsafe { self.kit.target.SetTransform(&matrix) };
     }
 }
 

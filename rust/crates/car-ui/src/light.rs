@@ -393,12 +393,14 @@ impl Light {
     fn draw(&self, with: &Paint<'_, '_>, rect: Rect) {
         let (painter, clock) = (with.painter, with.clock);
         let theme = with.skin.theme();
-        let contrast = theme.is_contrast();
         let colour = blended(self.shares(clock), theme);
-        let breath = self.breath(clock, theme.design());
+        // In high contrast it stands still, whatever the clock allows: a dot in a system colour and nothing round it.
+        let breath = (!theme.is_contrast())
+            .then(|| self.breath(clock, theme.design()))
+            .flatten();
         let centre = rect.centre();
         let mut fill = colour;
-        if let Some(breath) = breath.filter(|_| !contrast) {
+        if let Some(breath) = breath {
             if breath.opacity > 0.0 {
                 let reach = car_brand::light::glow_radius(f64::from(dot()), breath.spread);
                 for (radius, alpha) in discs(reach as f32, breath.opacity, painter.scale()) {
@@ -415,14 +417,13 @@ impl Light {
         }
         if let Some(from) = breath.and_then(|breath| breath.arc) {
             let radius = dot() + part("arc_gap") as f32;
-            let alpha = if contrast { 1.0 } else { part("arc_alpha") };
             let line = arc(centre, radius, from.f(), part("arc_sweep"));
             let stroke = Stroke {
                 width: part("arc_width") as f32,
                 round: true,
             };
             if let Ok(line) = with.skin.drawing().geometry(&line) {
-                painter.stroke_shape(&line, colour.at(alpha), stroke);
+                painter.stroke_shape(&line, colour.at(part("arc_alpha")), stroke);
             }
         }
     }
