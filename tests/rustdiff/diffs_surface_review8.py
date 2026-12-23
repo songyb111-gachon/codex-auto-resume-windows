@@ -22,7 +22,6 @@ import json
 import os
 import subprocess
 
-import released
 from rustdiff import core, reference
 from rustdiff.leaves import PRELUDE
 from rustdiff.surface import SURFACE, Surface, surface_tag
@@ -212,7 +211,7 @@ class Edges(Surface):
             made = reference.run(PRELUDE + SURFACE + EDGES, profile=profile, tag=surface_tag())
         else:
             # reference.run with another interpreter: the tag's src alone on the path, every home the scratch one.
-            environment = reference.scratch_environment(profile, PYTHONPATH=str(released.package(surface_tag())))
+            environment = reference.scratch_environment(profile, PYTHONPATH=str(reference.package(surface_tag())))
             made = subprocess.run([interpreter, "-X", "utf8", "-c", PRELUDE + SURFACE + EDGES], capture_output=True,
                                   env=environment, cwd=str(profile), creationflags=reference.NO_WINDOW, timeout=300)
         self.assertEqual(made.returncode, 0, made.stderr[-3000:].decode("utf-8", "replace"))

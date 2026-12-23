@@ -128,7 +128,13 @@ class BridgeBase(Base):
             # other stream's are (`<label> [nu13]`, `<label> [catjson]`), so a whole stream's digest holds only its own
             # difference.
             judged = nu13.settle_stream(self, label, actual) if named else actual
-            if intended.held(self, name, self._stream(code, expected, theirs),
+            # The digest is taken with the tag's own words on both sides (seat l10n): it holds what the entry is about, and
+            # a reviewed sentence moves no digest.
+            spoken = expected
+            if named:
+                judged, spoken = (nu13.put_back_reviewed(nu13.text_of(each))[0].encode("utf-8", "surrogateescape")
+                                  for each in (judged, expected))
+            if intended.held(self, name, self._stream(code, spoken, theirs),
                              self._stream(actual_code, judged, mine)) in ("INTENDED", "DIFFER"):
                 return expected
         if actual != expected and not nu13.settle(self, label, expected, actual):

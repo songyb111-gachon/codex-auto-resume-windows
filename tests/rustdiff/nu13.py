@@ -57,11 +57,15 @@ sentence, counted apart (`weekly_sentence`), and `judge` judges that count under
 A value changed in place moves no count, so `settle_counts` has none of it.
 
 Seat l10n (v0.6.29) changed values in place all over the catalogs: ten reviewers read every translation whole, and the
-English sentences were held against the code. `put_back_reviewed` puts the tag's value back wherever a stream carries a
-key with this checkout's value - `"<key>": "<value>"`, at every level and spelling, so a word that stands somewhere else
-is never touched - and `judge` judges that it did so under `<label> [l10n]` (intended.json `l10n-reviewed-*`). It is said
-as true or false, not counted: the next reviewed sentence moves no entry, and a value that is not this checkout's
-catalog's is not put back and still fails the caller.
+English sentences were held against the code. A person meets those sentences filled and placed, in streams that carry no key,
+so no reader of streams could put them back. Instead the reference SPEAKS them: `reference.package` is the tag's tree
+with exactly the values of `reviewed()` written over the tag's (`speak`), every key, the order and every other value the
+tag's, and all streams compare the code and not the sentence. `pairs` is that spoken tree's catalogs, so nothing below meets a
+reviewed value; `tag_pairs` is the tag's own. What the words are is judged once, against the tag's own files:
+diffs_leaves_words CatalogsDiff.test_reviewed_words holds, language by language, the digests of the tag's values and of
+those Rust carries (intended.json `l10n-reviewed-words`), so one wrong sentence in one language fails there.
+`put_back_reviewed` is left for one use: the digest of a whole stream (diffs_bridge) is taken with the tag's words on
+both sides, so the entry that holds it is moved by no sentence.
 
 `settle_counts(test, label, pairs)` (seat gate1fix) is for an answer that counts a catalog's words rather than carrying
 them (the popup's `words.vocabulary`, the tray's `set_strings`): each Rust count must be the reference's plus exactly this
@@ -69,6 +73,7 @@ checkout's added words (NU13's, the moved and the installer's), judged under the
 """
 from __future__ import annotations
 
+import functools
 import itertools
 import json
 from pathlib import Path
@@ -110,22 +115,55 @@ SEPARATORS = (", ", ",", ",\n  ", ",\n    ", ",\r\n  ")
 COLONS = (": ", ":")
 
 _PAIRS: list | None = None
+_TAG_PAIRS: dict | None = None
 _REVIEWED: dict | None = None
 
 
-def pairs() -> list:
-    """[(this checkout's catalog, the tag's catalog)] of every language."""
-    global _PAIRS
-    if _PAIRS is None:
+def tag_pairs() -> dict:
+    """{language: (this checkout's catalog, the tag's own catalog)}, in the languages' file order."""
+    global _TAG_PAIRS
+    if _TAG_PAIRS is None:
         sys.path[:0] = [str(ROOT / "tests")]
         import released
         from rustdiff import reference
         tagged = released.package(reference.TAG) / "codex_auto_resume" / "locales"
-        _PAIRS = []
-        for each in sorted(tagged.glob("*.json")):
-            ours = LOCALES / each.name
-            _PAIRS.append((json.loads(ours.read_text(encoding="utf-8")), json.loads(each.read_text(encoding="utf-8"))))
+        _TAG_PAIRS = {each.stem: (json.loads((LOCALES / each.name).read_text(encoding="utf-8")),
+                                  json.loads(each.read_text(encoding="utf-8"))) for each in sorted(tagged.glob("*.json"))}
+    return _TAG_PAIRS
+
+
+def pairs() -> list:
+    """[(this checkout's catalog, the catalog the reference speaks: the tag's with the reviewed values)] of every language."""
+    global _PAIRS
+    if _PAIRS is None:
+        _PAIRS = [(ours, {**old, **{key: ours[key] for key in changed(language, ours, old)}})
+                  for language, (ours, old) in tag_pairs().items()]
     return _PAIRS
+
+
+def changed(language: str, ours: dict, old: dict) -> list:
+    """The keys whose value v0.6.29's review changed in place in `language`: not the sentences an older decision changed,
+    which are judged under their own labels - the Compatible sentence and the saved reset's in every language, the Checked
+    sentence in Korean - nor the first-run hint, whose 22 sentences the entry of nopy.py holds."""
+    from rustdiff import nopy
+    return [key for key in old if key in ours and ours[key] != old[key] and key not in (CHANGED, WEEKLY, nopy.KEY)
+            and (key, language) != (MAKER, "ko")]
+
+
+def speak(source: Path) -> None:
+    """The tag's catalogs under `source` (a copy of its `src`) given this checkout's values of `changed`: each on the line
+    its key has, the file's other bytes left."""
+    for language, (ours, old) in tag_pairs().items():
+        path = source / "codex_auto_resume" / "locales" / (language + ".json")
+        text = path.read_bytes().decode("utf-8")
+        for key in changed(language, ours, old):
+            line, new = ("%s: %s" % (json.dumps(key), json.dumps(value[key], ensure_ascii=False)) for value in (old, ours))
+            if text.count("\n  " + line) != 1:
+                raise AssertionError("%s: %s does not stand once in the tag's catalog as it was read" % (language, key))
+            text = text.replace("\n  " + line, "\n  " + new)
+        path.write_bytes(text.encode("utf-8"))
+        if list(json.loads(text)) != list(old):
+            raise AssertionError("%s: the spoken catalog's keys are not the tag's" % language)
 
 
 def spelled(value, level: int, modes) -> str:
@@ -137,6 +175,7 @@ def spelled(value, level: int, modes) -> str:
     return text
 
 
+@functools.lru_cache(maxsize=None)
 def spellings(value, level: int) -> list:
     """Every distinct way `value` can stand `level` strings deep."""
     return sorted({spelled(value, level, modes) for modes in itertools.product((False, True), repeat=level + 1)})
@@ -194,7 +233,7 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
         if found:
             states += [each[0] for each in found]
             got = pattern.sub("", got)
-    entries = changed = moved = setup = maker = history = logs76 = memnow = weekly = 0
+    entries = compatible = moved = setup = maker = history = logs76 = memnow = weekly = 0
     for ours, old in pairs():
         for key in ADDED + MOVED + SETUP + HISTORY + LOGS76 + MEMNOW:
             value = ours.get(key)
@@ -202,6 +241,8 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                 continue
             for level in LEVELS:
                 for key_text in spellings(key, level):
+                    if key_text not in got:  # no piece with this key at this level: its values need no look
+                        continue
                     for value_text in spellings(value, level):
                         for colon in COLONS:
                             piece = key_text + colon + value_text
@@ -246,32 +287,30 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                         else:
                                             entries += count
         box = [got]
-        changed += put_back(ours, old, CHANGED, want, box)
+        compatible += put_back(ours, old, CHANGED, want, box)
         maker += put_back(ours, old, MAKER, want, box)
         weekly += put_back(ours, old, WEEKLY, want, box)
         got = box[0]
-    got, reviewed = put_back_reviewed(got, want)
-    return got, {"reviewed_words": reviewed, "local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved,
+    return got, {"local": states, "catalog_entries": entries, "compatible_sentence": compatible, "moved_words": moved,
                  "setup_words": setup, "maker_sentence": maker, "history_words": history, "logs76_words": logs76,
                  "memnow_words": memnow, "weekly_sentence": weekly}
 
 
 def reviewed() -> dict:
-    """{key: [(this checkout's value, the tag's)]} of the values changed in place, the languages in `pairs`' order."""
+    """{key: [(this checkout's value, the tag's)]} of the values `changed` names, the languages in `tag_pairs`' order."""
     global _REVIEWED
     if _REVIEWED is None:
         _REVIEWED = {}
-        for ours, old in pairs():
-            for key, value in ours.items():
-                if key in old and value != old[key] and key not in (CHANGED, MAKER, WEEKLY):
-                    _REVIEWED.setdefault(key, []).append((value, old[key]))
+        for language, (ours, old) in tag_pairs().items():
+            for key in changed(language, ours, old):
+                _REVIEWED.setdefault(key, []).append((ours[key], old[key]))
     return _REVIEWED
 
 
 def put_back_reviewed(got: str, want=None) -> tuple[str, bool]:
     """`got` with the tag's value where a reviewed key stands with this checkout's, and whether there was one. Two
     languages may say the same: with `want` the tag's value has to stand there under that key."""
-    changed = False
+    made = False
     for level in LEVELS:
         mark = quote(level)
         parts, at = [], 0
@@ -284,30 +323,11 @@ def put_back_reviewed(got: str, want=None) -> tuple[str, bool]:
                 else:
                     continue
                 parts += [got[at:found.end()], old]
-                at, changed = found.end() + len(new), True
+                at, made = found.end() + len(new), True
                 break
         if parts:
             got = "".join(parts) + got[at:]
-    return got, changed
-
-
-def settle_sentence(test, case, reference, rust) -> bool:
-    """True where the two answers of one `words.text` case (key, language, fields) are a reviewed value filled the same way,
-    the tag's on one side and this checkout's on the other; `intended.held` has judged it. Every such case is one fact, so
-    they share one name in intended.json."""
-    from codex_auto_resume import l10n
-    from rustdiff import intended
-    if case[0] != "words.text" or case[1] not in reviewed():
-        return False
-    _name, key, locale, fields = case
-    languages = sorted(each.stem for each in LOCALES.glob("*.json"))
-    if locale not in languages:
-        return False
-    ours, old = pairs()[languages.index(locale)]
-    if reference != {"ok": l10n.fill(old[key], **fields)} or rust != {"ok": l10n.fill(ours[key], **fields)}:
-        return False
-    intended.held(test, "a reviewed sentence [l10n]", NO_REVIEWED, {"reviewed_words": True})
-    return True
+    return got, made
 
 
 def put_back(ours: dict, old: dict, key: str, want, box: list) -> int:
@@ -354,14 +374,13 @@ NO_HISTORY = {"history_words": 0}
 NO_LOGS76 = {"logs76_words": 0}
 NO_MEMNOW = {"memnow_words": 0}
 NO_WEEKLY = {"weekly_sentence": 0}
-NO_REVIEWED = {"reviewed_words": False}
 
 
 def judge(test, label: str, made: dict) -> None:
     """`made` (take_out's summary) through `intended.held`, each part that is not nothing under its own label: NU13's under
     `<label> [nu13]`, the moved words' count under `[catjson]`, the installer's words' under `[setup]`, the Korean
-    Checked sentence under `[makerword]`, History's filter words under `[hist76]`, the saved reset's sentence under
-    `[resetname]` and the values v0.6.29's review changed under `[l10n]`."""
+    Checked sentence under `[makerword]`, History's filter words under `[hist76]` and the saved reset's sentence under
+    `[resetname]`."""
     from rustdiff import intended
     made = dict(made)
     parts = [("catjson", UNMOVED, {"moved_words": made.pop("moved_words")}),
@@ -370,8 +389,7 @@ def judge(test, label: str, made: dict) -> None:
              ("hist76", NO_HISTORY, {"history_words": made.pop("history_words", 0)}),
              ("logs76", NO_LOGS76, {"logs76_words": made.pop("logs76_words", 0)}),
              ("memnow", NO_MEMNOW, {"memnow_words": made.pop("memnow_words", 0)}),
-             ("resetname", NO_WEEKLY, {"weekly_sentence": made.pop("weekly_sentence", 0)}),
-             ("l10n", NO_REVIEWED, {"reviewed_words": made.pop("reviewed_words", False)})]
+             ("resetname", NO_WEEKLY, {"weekly_sentence": made.pop("weekly_sentence", 0)})]
     if made != NOTHING:
         intended.held(test, "%s [nu13]" % label, NOTHING, made)
     for name, nothing, found in parts:

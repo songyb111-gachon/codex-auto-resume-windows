@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 import unittest
 
-from rustdiff import advref, advreport
+from rustdiff import advref, advreport, intended
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 EXAMPLE = "advportfix"
@@ -189,8 +189,11 @@ class PortFixAGhDiff(unittest.TestCase):
         cases = gh_cases()
         expected = reference(GH, json.dumps(cases))
         actual = rust([["gh", case] for case in cases])
-        for case, want, got in zip(cases, expected, actual):
+        for case, want, got in zip(cases[:-1], expected, actual):
             self.assertEqual(got, {"ok": want}, case)
+        # The last, whose child holds the pipes past the limit: both end it as timed out, and where the tag then waits for
+        # that child's end, however long, Rust answers at the limit (v0.6.29).
+        intended.held(self, "gh whose child holds its pipes past the limit", expected[-1], actual[-1]["ok"])
         self.assertEqual(expected[-1]["raised"], "GhTimeout")
 
 
