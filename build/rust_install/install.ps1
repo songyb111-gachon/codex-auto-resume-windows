@@ -2604,8 +2604,7 @@ if ($Uninstall) {
         Fail 'The uninstaller could not start. Run the uninstaller from the archive.'
         exit 1
     }
-    $codex = $null
-    if (-not $finishing) { $codex = Get-CodexCli }
+    $codex = Get-CodexCli
     if ($codex) {
         # Remove the plugin and the marketplace only while they still point at this
         # installation. A user may repoint the same marketplace name at a fork of their
