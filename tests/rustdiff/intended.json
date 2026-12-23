@@ -904898,5 +904898,61 @@
    }
   },
   "summary": "A gh ended at its time limit is answered then; v0.6.26 waited on for the end of a child of it that held its pipes."
+ },
+ {
+  "id": "CORE-4-engine-plug-corpus-with-a-deferring-plug",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixeng: a continuation taken back while its conversation's history was seen behind keeps that on its record, so it ends as uncertain also to a watcher started since, as Standard A7 says (CORE-4)."
+  },
+  "family": "diffs_engine_plug",
+  "test": "EnginePlugDiff.test_corpus_with_a_deferring_plug",
+  "cases": {
+   "pd_t05_withdrawal_over_stale_history: withdraw_reason": {
+    "reference": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       null
+      ]
+     ],
+     [
+      8,
+      [
+       "paused"
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       null
+      ]
+     ],
+     [
+      8,
+      [
+       "paused"
+      ]
+     ],
+     [
+      11,
+      [
+       "projection_stale"
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "A withdrawn continuation whose conversation is seen behind its rollout says `projection_stale` on its record; v0.6.26 kept it in memory alone. State, reason, log and journal are equal."
  }
 ]
