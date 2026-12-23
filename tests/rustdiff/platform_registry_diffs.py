@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 import unittest
 
-from rustdiff import reference
+from rustdiff import intended, reference
 from rustdiff.platform_diffs import RECORD, ROOT, Base, ref
 
 FAKE = r'''
@@ -256,12 +256,20 @@ class Registries(Base):
         (cls.other / "broken.json").write_text("{not json", encoding="utf-8")
         cls.icon = cls.home / "codex-auto-resume.ico"
 
-    def both(self, scenario: dict):
+    def both(self, scenario: dict, case: str | None = None):
+        """Both sides on one scenario, equal in results, calls and store. A scenario whose calls differ by intention is
+        given a `case`: its calls, the scratch home by a word, are then what intended.json says of "<case>: calls"."""
         want = ref(REGISTRY_SCRIPT, scenario, self.profile)
         with self.probe() as probe:
             got = probe.ask("registry", **scenario)
         self.assertEqual(got["results"], want["results"], "results")
-        self.assertEqual(got["calls"], want["calls"], "calls recorded")
+        if case is None:
+            self.assertEqual(got["calls"], want["calls"], "calls recorded")
+        else:
+            home = json.dumps(str(self.home))[1:-1]
+            calls = [json.loads(json.dumps(side["calls"], ensure_ascii=False).replace(home, "<home>"))
+                     for side in (want, got)]
+            intended.held(self, "%s: calls" % case, *calls)
         self.assertEqual(got["store"], want["store"], "store left")
         return want
 
@@ -288,7 +296,8 @@ class Registries(Base):
         self.both({"deny_keys": [["HKCU", AUMID]], "steps": steps[:4]})
         command = '"x.exe" --home "%s" --quiet activate "%%1"' % self.home
         self.both({"steps": [["protocol_value"], ["install_protocol", command], ["protocol_value"], ["install_protocol", command],
-                             ["uninstall_protocol"], ["uninstall_protocol"], ["protocol_value"]]})
+                             ["uninstall_protocol"], ["uninstall_protocol"], ["protocol_value"]]},
+                  "the link handler registered twice")
         self.both({"seed": [["HKCU", PROTOCOL + r"\shell\open\extra", {}], ["HKCU", PROTOCOL_COMMAND, {"": [command, 1]}]],
                    "steps": [["uninstall_protocol"], ["protocol_value"]]})
         self.both({"deny_keys": [["HKCU", PROTOCOL_COMMAND]], "steps": [["protocol_value"], ["install_protocol", command]]})

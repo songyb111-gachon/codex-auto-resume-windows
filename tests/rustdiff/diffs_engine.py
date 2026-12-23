@@ -20,7 +20,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
-import re
 from pathlib import Path
 import random
 import subprocess
@@ -30,7 +29,7 @@ import time
 import unittest
 
 import released
-from rustdiff import core, intended, reference
+from rustdiff import core, intended, pace, reference
 
 HERE = Path(__file__).resolve().parent
 RECORD: list[str] = []
@@ -549,36 +548,13 @@ def links(trace, column=CHAIN_COLUMN) -> list:
     return found
 
 
-# PROM-10 (bug hunt, 2026-12-22): a wait of the conversation's spacing or of its five a day whose claim did not go says
-# "not_due" where the reference says a continuation went. A trace that differs in that one word of a gate vector and nowhere
-# else is held to intended.json (case "<scenario>: pace words"), each side's word given step by step.
-_PACE = re.compile(r'(attempt_budget\W+WAIT\W+)(thread_submission_cooldown|daily_submission_cap|not_due)\b')
-
-
-def pace_words(trace) -> list:
-    """[step, the pace words in it] at every step that has one."""
-    found = [[index, [word for _, word in _PACE.findall(json.dumps(step))]] for index, step in enumerate(trace)]
-    return [each for each in found if each[1]]
-
-
-def pace_only(test, name: str, expected, actual) -> bool:
-    """Whether two traces differ only in the word of such a wait: then that difference is judged by intended.json."""
-    if not (isinstance(expected, list) and isinstance(actual, list) and pace_words(expected) != pace_words(actual)):
-        return False
-    one, other = (_PACE.sub(r"\1paced", json.dumps(_without_links(trace), sort_keys=True)) for trace in (expected, actual))
-    if one != other or links(expected) != links(actual):
-        return False
-    intended.held(test, "%s: pace words" % name, pace_words(expected), pace_words(actual))
-    return True
-
-
 def links_only(test, name: str, expected, actual) -> bool:
-    """Whether two traces differ only in COLUMNS (issue #73, FLOW-6): then each column that differs is judged by
-    intended.json and True returned; otherwise False, and the caller reports the first difference as before."""
+    """Whether two traces differ only in COLUMNS (issue #73, FLOW-6) and in the word of a wait of the conversation's
+    spacing or day (PROM-10, pace.py): then each that differs is judged by intended.json and True returned; otherwise
+    False, and the caller reports the first difference as before."""
     if not (isinstance(expected, list) and isinstance(actual, list) and len(expected) == len(actual)):
         return False
-    if pace_only(test, name, expected, actual):
-        return True
+    expected, actual = pace.aside(test, name, expected, actual)
     if _without_links(expected) != _without_links(actual) or not _notices_say_the_record(actual):
         return False
     for word, column in COLUMNS.items():
