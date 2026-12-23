@@ -903074,5 +903074,55 @@
    }
   },
   "summary": "v0.6.29, rev-agentwin 7 to 14: WSL and Linux paths, variables, relative Windows paths, whole mailboxes, escaped JSON, ids touched by letters and a two-letter user name are hidden; a web address and an error's words stay."
+ },
+ {
+  "id": "MCP-2-power-unread",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-23, fixmcp: turning the power action off from Codex says that the saved choice could not be read, and to try again, where it could not; v0.6.26 answered \"already off\" (MCP-2)."
+  },
+  "family": "diffs_bridge_acting",
+  "test": "PowerDiff.test_files_of_every_kind",
+  "cases": {
+   "power file: a folder / line 6": {
+    "reference": {
+     "id": 6,
+     "reply": {
+      "ok": true,
+      "result": {
+       "changed": false
+      }
+     }
+    },
+    "rust": {
+     "id": 6,
+     "reply": {
+      "error": "the power action could not be read, so it was not turned off; try again",
+      "error_code": "state_busy",
+      "ok": false
+     }
+    }
+   },
+   "power file: a folder / line 7": {
+    "reference": {
+     "id": 7,
+     "reply": {
+      "ok": true,
+      "result": {
+       "changed": false
+      }
+     }
+    },
+    "rust": {
+     "id": 7,
+     "reply": {
+      "error": "the power action could not be read, so it was not turned off; try again",
+      "error_code": "state_busy",
+      "ok": false
+     }
+    }
+   }
+  },
+  "summary": "Turning the power action off while its file cannot be read is refused - it could not be read, so it was not turned off - where v0.6.26 answered that nothing was armed; the watcher may still act on that file."
  }
 ]
