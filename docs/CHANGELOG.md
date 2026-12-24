@@ -26,8 +26,9 @@ choices and waiting recoveries.
 - **Your choice about sign-in is kept.** Installing again without the setup window, as winget does, leaves *Run at Windows sign-in* off if
   you had turned it off. A first installation still turns it on.
 - **A restart in the middle of setup leaves less behind.** After a cut-off *Install another version...*, the next update or repair puts
-  back your recovery history and the entry in Windows' *Settings > Apps*, and *Uninstall* there finishes a removal that was cut off. An
-  update that waited for its download no longer replaces a newer version, or the other edition, installed in the meantime.
+  back the entry in Windows' *Settings > Apps*, and your recovery history too if the app has not run in between. *Uninstall* in
+  *Settings > Apps* finishes a removal that was cut off. An update that waited for its download no longer replaces a newer version, or
+  the other edition, installed in the meantime.
 - **The settings panel inside Codex saves only what you changed on it.** A panel left open since an earlier day no longer puts back settings
   you changed elsewhere since. It opens while an upgrade is pending and says why the list of waiting recoveries is missing, the keyboard
   stays where you were, and turning the power action off says so when the saved choice could not be read.
