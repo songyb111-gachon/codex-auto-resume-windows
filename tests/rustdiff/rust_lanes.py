@@ -10,8 +10,8 @@ Python core's lanes ran until then.
     python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --part 2/6 ...   # tests/ with the advanced package beside core
     python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --files advanced/tests/test_advanced_page_standard.py
     python -X utf8 tests/rustdiff/rust_lanes.py --proxy [--part K/N] --report F --seconds F  # the advanced proxy's GREEN files
-    python -X utf8 tests/rustdiff/rust_lanes.py --plan [--parts standard=7,advanced=7,proxy=4] [--before]   # the deal, dry
-    python -X utf8 tests/rustdiff/rust_lanes.py --refresh-seconds DIR --parts standard=7,advanced=7,proxy=4  # the table
+    python -X utf8 tests/rustdiff/rust_lanes.py --plan [--parts standard=7,advanced=7,proxy=3] [--before]   # the deal, dry
+    python -X utf8 tests/rustdiff/rust_lanes.py --refresh-seconds DIR --parts standard=7,advanced=7,proxy=3  # the table
     python -X utf8 tests/rustdiff/rust_lanes.py --estimate-missing [--check]   # new test files' figures, in their commit
     python -X utf8 tests/rustdiff/rust_lanes.py --python-share RUSTDIR --rest RESTDIR --out DIR  # the Python tables' share
 
@@ -635,7 +635,7 @@ def main(argv=None) -> int:
     parser.add_argument("--rest", nargs="*", default=[], metavar="DIR",
                         help="with --python-share: the run's seconds-release-rest-* folders (the Python core)")
     parser.add_argument("--out", metavar="DIR", help="with --python-share: where its --seconds files go")
-    parser.add_argument("--parts", metavar="standard=N,advanced=N,proxy=N", default="standard=7,advanced=7,proxy=4",
+    parser.add_argument("--parts", metavar="standard=N,advanced=N,proxy=N", default="standard=7,advanced=7,proxy=3",
                         help="with --plan or --refresh-seconds: each lane's part count (rust.yml's)")
     parser.add_argument("--before", action="store_true", help="with --plan: the deal as it was, by the Python durations")
     parser.add_argument("--check", action="store_true",
