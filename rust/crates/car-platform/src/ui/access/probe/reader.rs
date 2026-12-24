@@ -38,7 +38,7 @@ impl Reader {
         let mut child = SystemStarter.start_listed(&spawn).expect("the reader");
         let out = BufReader::new(child.stdout.take().expect("its answers"));
         let (tell, answers) = mpsc::channel();
-        std::thread::spawn(move || {
+        car_machine::stack::spawn_deep(move || {
             let _ = car_machine::caught::catch(|| {
                 for line in out.lines().map_while(Result::ok) {
                     // The test program's own lines are not answers.
