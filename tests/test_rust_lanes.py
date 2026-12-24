@@ -134,7 +134,7 @@ class TheLanesInRustYmlTests(unittest.TestCase):
 
     def test_the_proxy_job_runs_every_green_file_in_parts_and_the_real_launcher_check_once(self):
         proxy = self.jobs["rust-proxy"]
-        self.assertRegex(proxy, r"(?m)^        part: \[1, 2, 3, 4\]\s*$")
+        self.assertRegex(proxy, r"(?m)^        part: \[1, 2, 3\]\s*$")
         parts = [int(each) for each in re.search(r"(?m)^        part: \[([\d, ]+)\]\s*$", proxy).group(1).split(",")]
         declared = int(re.search(r'(?m)^          PARTS: "(\d+)"\s*$', proxy).group(1))
         self.assertEqual(parts, list(range(1, declared + 1)))
@@ -381,7 +381,7 @@ class MainViewTests(unittest.TestCase):
                               '--reference-python bundled --report "$env:RUNNER_TEMP\\proxy-report.txt" '
                               '--outcomes "$env:RUNNER_TEMP\\proxy-outcomes.json"')
         page = _step(proxy, "The advanced window test that reads the real MCP launcher, on main's tree")
-        self.assertIn("if: always() && matrix.part == 4", page)
+        self.assertIn("if: always() && matrix.part == 3", page, "the last part")
         self.assertEqual(re.findall(r"--files (\S+)", _run(page)), list(lanes.FILES_STEP))
         self.assertIn("--must-run advanced/tests/test_advanced_page_standard.py", _run(page))
 

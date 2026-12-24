@@ -407,16 +407,17 @@ jobs:
     # tests/rustdiff/advproxy/ledger.py, unedited, on the reference lane and on Rust, test by test, each reaching car-adv's
     # advserve, both on the reference's bundled Python 3.14.10 (refpython.py fetches it on CI: a few seconds). 218 files
     # (46 window modules of the 264 are left out, run one at a time under the GUI lock elsewhere) took 86 minutes in one job
-    # (run 47100024302); in four parts, each dealt by what its files took (tests/rustdiff/rust_deal.py: the Rust table's
-    # figure, else twice the advanced lane's on Python and five seconds), about 20 minutes each and 28 for the part that
-    # holds the one slowest file. A part fails when any of its files differs or errors, as the one job did.
+    # (run 47100024302); in parts, each dealt by what its files took (tests/rustdiff/rust_deal.py: the Rust table's
+    # figure, else twice the advanced lane's on Python and five seconds). Four parts took 20 to 25 minutes each (run
+    # 51495487750); three since v0.6.29-beta.3, and the two jobs that frees, here and in main's view, are fast-check's.
+    # A part fails when any of its files differs or errors, as the one job did.
     runs-on: windows-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         # PARTS below is the length of this list; tests/test_rust_lanes.py holds the two together.
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -437,7 +438,7 @@ jobs:
         shell: pwsh
         env:
           PART: ${{ matrix.part }}
-          PARTS: "4"
+          PARTS: "3"
           # The reach of the proxy's Rust lane, test by test (tests/rustdiff/reach.py; rust_lanes.py's --reach).
           CODEX_AR_REACH: ${{ runner.temp }}/reach-proxy.json
           # What test.yml's advanced lane opted its suite into (seat gate): the app-server schema the refusal table is held
@@ -451,7 +452,7 @@ jobs:
         # advanced/tests/test_advanced_page_standard.py holds car-bin's launcher to the Rust audit's (d) only where it is
         # built; --must-run refuses to run it without the build, and fails where its tests skip. In the last part only: once
         # in the run, 21 seconds (the plan of tests/rustdiff/rust_deal.py counts them there).
-        if: always() && matrix.part == 4
+        if: always() && matrix.part == 3
         shell: pwsh
         env:
           CODEX_AR_REACH: ${{ runner.temp }}/reach-page-standard.json
@@ -542,7 +543,7 @@ jobs:
       fail-fast: false
       matrix:
         # PARTS below is the length of this list, rust-proxy's count; tests/test_rust_lanes.py holds them together.
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -568,11 +569,11 @@ jobs:
         env:
           CODEX_AR_TREE: main
           PART: ${{ matrix.part }}
-          PARTS: "4"
+          PARTS: "3"
           CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema
         run: python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" --reference-python bundled --report "$env:RUNNER_TEMP\proxy-report.txt" --outcomes "$env:RUNNER_TEMP\proxy-outcomes.json"
       - name: The advanced window test that reads the real MCP launcher, on main's tree
-        if: always() && matrix.part == 4
+        if: always() && matrix.part == 3
         shell: pwsh
         env:
           CODEX_AR_TREE: main
@@ -595,10 +596,19 @@ jobs:
     # own heap, the growths of the past put back and found again, and nineteen minutes of the real host and core with a day's
     # events, the light drawn. The fourth part, everything done again and again, runs where it always did: its Rust half in
     # the `rust` job's cargo test, its window half in rust-core's suite.
+    # In three jobs since v0.6.29-beta.3: in one, sixteen days of each edition took 114 and 115 minutes, and twice more than
+    # the 120 it may take (runs 51513953526, 51513944808, 51495487750). Each part names what it runs; together they run all of
+    # it but `actions`, once (tests/test_fastcheck_parts.py).
     runs-on: windows-latest
-    # The parts took 70 to 85 minutes in all on GitHub's runners, their builds included, with eight simulated days one
-    # edition after the other; the days are sixteen since v0.6.29, and both editions' run at once there.
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [standard, advanced-days, advanced-rest]
+        include:
+          - {part: standard, runs: --edition standard --part past --part days --part real}
+          - {part: advanced-days, runs: --edition advanced --part days}
+          - {part: advanced-rest, runs: --edition advanced --part past --part real}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -613,14 +623,14 @@ jobs:
         working-directory: rust
         shell: bash
         run: rustup toolchain install
-      - name: The fast check, both editions
+      - name: The fast check, this part
         shell: pwsh
-        run: python -X utf8 tests/fastcheck.py --part past --part days --part real --keep "$env:RUNNER_TEMP\fastcheck"
+        run: python -X utf8 tests/fastcheck.py ${{ matrix.runs }} --keep "$env:RUNNER_TEMP\fastcheck"
       - name: Keep the numbers
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rust-fastcheck
+          name: rust-fastcheck-${{ matrix.part }}
           path: ${{ runner.temp }}/fastcheck
           retention-days: 30
           if-no-files-found: warn

@@ -16,12 +16,12 @@ The parts, each with what it stands for in the 24-hour run:
 
 Nothing is shown, nothing of this PC's installation, Codex or registry is read or written: each part says how in its own file.
 One thing runs at a time, below normal priority. A part builds what it needs. The reports and logs go to --keep (default: a temporary folder, kept where something failed).
-Not a test module: `python -m unittest` does not run it. CI runs `actions` inside its suites and the rest in rust.yml's `fast-check`.
+Not a test module: `python -m unittest` does not run it. CI runs `actions` inside its suites and the rest in rust.yml's `fast-check`,
+in three jobs beside each other (tests/test_fastcheck_parts.py holds that they are the whole of it).
 """
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -188,15 +188,9 @@ def main(argv=None) -> int:
         parser.error("the app is Windows'")
     keep.mkdir(parents=True, exist_ok=True)
     began = time.monotonic()
-    # A runner has the cores for both editions' days at once: they turn a clock of their own, so nothing in them is timed.
-    # Everything else, and everything on a person's PC, is one after the other.
-    days = [step for step in every if step.part == "days"] if os.environ.get("CI") else []
-    with ThreadPoolExecutor(max(1, len(days))) as pool:
-        for step in [step for step in every if step not in days]:
-            run(step, keep)
-            say(step)
-        for step, _done in zip(days, pool.map(lambda step: run(step, keep), days)):
-            say(step)
+    for step in every:
+        run(step, keep)
+        say(step)
     passed = all(step.passed for step in every)
     print(table(every, parts, editions))
     print("%s: %d of %d, %.0f minutes with the builds%s" % ("PASS" if passed else "FAIL", sum(step.passed for step in every), len(every),

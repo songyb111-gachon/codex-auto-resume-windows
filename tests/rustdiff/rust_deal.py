@@ -22,7 +22,7 @@ server it starts), then by the median of what is known, as scripts/test_parts.py
 tables always give the same parts.
 
 .github/workflows/rust-durations.yml refreshes the table from a green rust.yml run on dev: `rust_lanes.py --refresh-seconds
-DIR --parts standard=7,advanced=7,proxy=4` reads every `seconds.json` of the run's `rust-outcomes-*` and `rust-proxy-*`
+DIR --parts standard=7,advanced=7,proxy=3` reads every `seconds.json` of the run's `rust-outcomes-*` and `rust-proxy-*`
 artifacts and writes the table when a lane's longest part would shrink by test_parts' REFRESH_FRACTION and REFRESH_SECONDS, or
 a file is dealt by a figure far from what it took (STALE_FACTOR, STALE_SECONDS) - the same rules, the same words in its report.
 
@@ -488,7 +488,7 @@ def write_share(share: dict, runs: set, out) -> list:
 
 
 def parse_counts(text: str) -> dict:
-    """--parts: `standard=7,advanced=7,proxy=4`, every lane named."""
+    """--parts: `standard=7,advanced=7,proxy=3`, every lane named."""
     named = dict(item.split("=", 1) for item in text.split(",") if item.strip())
     unknown = sorted(set(named) - set(LANES))
     missing = sorted(set(LANES) - set(named))

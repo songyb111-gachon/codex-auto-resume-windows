@@ -66,7 +66,8 @@ _LEAD = "|".join((
 _BARE = "(?<!" + _NAME + r")(?<!\\)(?:" + _NAME + r"{1,255})?(?:\\" + _NAME + "{1,255})+"
 PATH_RE = re.compile("(?P<web>%s)|(?P<coded>%s)|(?P<lead>%s)|(?P<bare>%s)" % (_WEB, _CODED, _LEAD, _BARE))
 _LEADS_RE = re.compile(_LEAD + "|" + _WEB)
-_WEB_STOP_RE = re.compile("[" + _BLANK + r"\"'<>|\\`]|(?<![0-9A-Za-z])[A-Za-z]:[\\/]|" + _CODED + "|(?<=[=,;])/" + _ROOT + "/")
+_WEB_STOP_RE = re.compile("[" + _BLANK + r"\"'<>|\\`]|(?<![0-9A-Za-z])[A-Za-z]:[\\/]|" + _CODED + "|(?<=[=,;])/" + _ROOT + "/|"
+                          + _WEB)
 _CODED_STOP_RE = re.compile("[" + _BLANK + r"\"'<>|&\\`]")
 _BARE_STOP_RE = re.compile("[" + _BLANK + r"\"'<>|,;)\]}]|:(?=[" + _BLANK + "]|$)")
 _WRITTEN_OUT_RE = re.compile(r"[^\\]*(?:\\(?:[nrtbf0]|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2})[^\\]*)+")
