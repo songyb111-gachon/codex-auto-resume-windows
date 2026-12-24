@@ -430,6 +430,12 @@ pub fn stamp(path: &Path) -> Result<Stamp, SettingsError> {
     match std::fs::symlink_metadata(path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(unavailable(error)),
+        // A link is never followed. One that leads nowhere holds nobody's settings: there is no file, as in v0.6.26, and
+        // a save takes its place; one that leads somewhere may hold a person's choice this cannot read.
+        Ok(meta) if meta.file_type().is_symlink() => match std::fs::metadata(path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            _ => Err(unavailable(std::io::ErrorKind::PermissionDenied.into())),
+        },
         Ok(meta) => version(&meta),
     }
 }

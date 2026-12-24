@@ -285,7 +285,9 @@ fn temporary_or_aside(name: &str, prefix: &str, suffix: &str) -> bool {
             None => utc_stamp(part),
         },
         "edition-left." | "split-chains." | "codex-layout." => pid(part),
-        "failure-seen." | "power-action." | "once-words." => random(part),
+        // The purge of v0.6.12 to v0.6.28 took a power action's by any name; a test of the tag holds one named by a process.
+        "power-action." => random(part) || pid(part),
+        "failure-seen." | "once-words." => random(part),
         _ => part.strip_suffix(".json").is_some_and(|stem| {
             if random(stem) {
                 return true;
