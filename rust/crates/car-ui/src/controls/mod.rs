@@ -300,7 +300,8 @@ pub(crate) const LIFT: f32 = 12.0;
 
 /// A shape of a control's own, ready to be drawn: every curve and stroke that is not a face or a ring comes through here.
 pub(crate) fn curve(with: &Paint<'_, '_>, line: &Outline) -> Option<Geometry> {
-    with.skin.drawing().geometry(line).ok()
+    let made = line.chorded(with.painter.scale());
+    with.skin.drawing().geometry(&made).ok()
 }
 
 /// `rect` with corners of `radius`, half a pixel right and down: where the C# window draws what it draws without GDI+'s

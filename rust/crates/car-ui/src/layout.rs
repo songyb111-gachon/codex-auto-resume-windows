@@ -403,7 +403,7 @@ impl<'a> Pass<'a> {
     }
 
     /// How tall a node is `width` wide, pads and all.
-    fn height(&mut self, id: NodeId, width: i32) -> i32 {
+    pub fn height(&mut self, id: NodeId, width: i32) -> i32 {
         if let Some(known) = self.heights.get(&(id, width)) {
             return *known;
         }

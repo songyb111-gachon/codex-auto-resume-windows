@@ -9,6 +9,7 @@
 
 use std::any::Any;
 
+use car_platform::ui::access::{self, Key, Said};
 use car_platform::ui::painter::Painter;
 use car_platform::ui::text::{Align, Fit, Setting, Typesetter};
 use car_platform::ui::{Colour, DrawError, Pixels, Point, Rect, to_dips, to_pixels};
@@ -25,6 +26,21 @@ use crate::theme::{Role, TextSize, Token};
 pub struct NodeId {
     index: u32,
     age: u32,
+}
+
+impl NodeId {
+    /// The same for the whole life of the node, and never another's: what a screen reader knows it by.
+    pub fn key(self) -> Key {
+        Key(u64::from(self.age) << 32 | u64::from(self.index))
+    }
+
+    /// The node a key was made of; the tree says whether it is still there.
+    pub fn of(key: Key) -> NodeId {
+        NodeId {
+            index: key.0 as u32,
+            age: (key.0 >> 32) as u32,
+        }
+    }
 }
 
 /// What a change means for the surface.
@@ -54,6 +70,16 @@ pub trait Widget: Any {
     /// The words a screen reader says for it, as they were given.
     fn name(&self) -> &str {
         ""
+    }
+
+    /// What it is, does and holds, for a screen reader: words, unless it says otherwise.
+    fn said(&self) -> Said<'_> {
+        Said::new(access::Role::Text, self.name())
+    }
+
+    /// What its words are drawn in, for the audit to hold against what they stand on; None for no words.
+    fn ink(&self, _skin: &Skin) -> Option<Colour> {
+        None
     }
 
     fn widths(&self, _with: &Measuring<'_>) -> Widths {
@@ -162,6 +188,16 @@ impl Tree {
 
     pub fn root(&self) -> NodeId {
         self.root
+    }
+
+    /// The surface's scale: device pixels to a DIP.
+    pub fn scale(&self) -> f32 {
+        self.room.scale
+    }
+
+    /// What holds a thing; None for the root and for what is gone.
+    pub fn holder(&self, id: NodeId) -> Option<NodeId> {
+        self.node(id)?.parent
     }
 
     fn node(&self, id: NodeId) -> Option<&Node> {
@@ -403,6 +439,11 @@ impl Tree {
         self.stale = self.failed.is_some();
     }
 
+    /// How tall all of it is `width` pixels wide: how large a surface that fits what it holds is made.
+    pub fn tall(&self, width: i32, measuring: Measuring<'_>) -> i32 {
+        Pass::new(self, measuring).height(self.root, width)
+    }
+
     pub fn page(&self, id: NodeId) -> Option<&Scroller> {
         self.node(id)?.page.as_ref()
     }
@@ -622,6 +663,10 @@ const HAIR: f32 = 0.02;
 impl Widget for Label {
     fn name(&self) -> &str {
         &self.text
+    }
+
+    fn ink(&self, skin: &Skin) -> Option<Colour> {
+        Some(skin.colour(self.token))
     }
 
     fn widths(&self, with: &Measuring<'_>) -> Widths {
