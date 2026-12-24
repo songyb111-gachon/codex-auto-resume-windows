@@ -1330,7 +1330,7 @@
   "tray.running": "{n} in Codex aktiv",
   "tray.title": "Codex Auto Resume",
   "tray.waiting": "{n} wartend",
-  "usage.days": "{n} Tage",
+  "usage.days": "{n} Tg.",
   "usage.hours": "{n} Std.",
   "usage.limit": "Limit",
   "usage.line": "Codex-Nutzung, gelesen {age}: {windows}",

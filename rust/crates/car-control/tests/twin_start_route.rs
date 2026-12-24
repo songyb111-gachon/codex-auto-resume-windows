@@ -260,3 +260,17 @@ fn a_decline_with_the_setting_off_asks_only_for_a_route() {
     assert_eq!(standard.decision(), "off");
     assert_eq!(standard.launched(), 0);
 }
+
+#[test]
+fn an_unreadable_setting_never_selects_the_plugins_route() {
+    let test = case(
+        "unreadable",
+        Some(Names::Route(Value::from(456))),
+        true,
+        job(),
+    );
+    std::fs::write(test.made.control.settings_path(), "{").unwrap();
+    let decision = test.decision();
+    assert!(test.asked().is_empty(), "{decision}");
+    assert_eq!(test.launched(), 0);
+}

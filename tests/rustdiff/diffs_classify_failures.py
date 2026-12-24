@@ -233,6 +233,9 @@ for code in codes:
                  {"tag": code, "http_status_code": status, "retry_after": 7}]
         for info in forms:
             questions(info, None, cases)
+for key in ("retryAfterSeconds", "retry_after_seconds", "retryAfter", "retry_after"):
+    for duration in (429, 503):
+        questions({key: duration}, None, cases)
 for info in [None, False, 0, 1, [], ["badRequest"], {}, {"one": 1, "two": 2}, {"type": 5}, {"type": ""},
              {"httpStatusCode": 503}, {"httpStatusCode": True}, {"retryAfterSeconds": 86400}, {"x": {"retry_after": 86401}},
              {"x": {"retryAfter": 0}}, {"x": [1]}, "", 3.5]:

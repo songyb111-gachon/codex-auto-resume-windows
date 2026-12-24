@@ -190,7 +190,7 @@ pub struct App {
     settings_unread: bool,
     /// `_settings_stamp_seen`: the file's stamp at the last good read (None inside: no file then), or None while no
     /// read was good yet - the reference's False, which no stamp equals, so even a missing file is read then.
-    settings_stamp: Option<Option<(u128, u64)>>,
+    settings_stamp: Option<car_policy::settings::Stamp>,
     mutex: Option<car_platform::sync::Mutex>,
     stop: Option<car_platform::sync::StopEvent>,
     wake: Option<car_platform::sync::WakeEvent>,
@@ -222,17 +222,6 @@ fn stderr_console() -> car_config::logbook::Console {
         let _ = stderr.write_all(line.replace('\n', "\r\n").as_bytes());
         let _ = stderr.flush();
     })
-}
-
-fn stamp(path: &str) -> Option<(u128, u64)> {
-    let meta = std::fs::metadata(path).ok()?;
-    let modified = meta
-        .modified()
-        .ok()?
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_nanos();
-    Some((modified, meta.len()))
 }
 
 impl App {
@@ -314,9 +303,6 @@ impl App {
         *app.shared_settings
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = app.settings.clone();
-        if app.settings_good {
-            app.settings_stamp = Some(stamp(&app.paths.settings_file));
-        }
         let held = Rc::clone(&app.home_lock);
         let bound = crate::join::Bound {
             paths: app.paths.clone(),
@@ -338,7 +324,7 @@ impl App {
 
     /// `_read_settings()`: the stored settings, or None while the file is there and cannot be read (said once).
     fn read_settings(&mut self) -> Option<Map> {
-        match car_policy::settings::read(&*self.os, Path::new(&self.paths.settings_file)) {
+        match car_policy::settings::read_stamped(&*self.os, Path::new(&self.paths.settings_file)) {
             Err(car_policy::settings::SettingsError::Unreadable { reason, .. }) => {
                 if !self.settings_unread {
                     self.settings_unread = true;
@@ -347,7 +333,8 @@ impl App {
                 None
             }
             Err(_) => None,
-            Ok(stored) => {
+            Ok((stored, stamp)) => {
+                self.settings_stamp = Some(stamp);
                 if self.settings_unread {
                     self.settings_unread = false;
                     self.info("the settings file was read again");
@@ -644,8 +631,9 @@ impl World for App {
         // v0.6.11: the policy keys are asked every tick, the way the file's stamp is, and a Pause one holds is made
         // good before the tick whatever else changed.
         let held = self.host.managed();
-        let now = stamp(&self.paths.settings_file);
-        if Some(now) == self.settings_stamp && held == self.managed {
+        let now = car_policy::settings::stamp(Path::new(&self.paths.settings_file)).ok();
+        let reread = now.is_none() || self.settings_unread || now != self.settings_stamp;
+        if !reread && held == self.managed {
             if let Some(store) = engine.and_then(|reload| reload.store) {
                 self.managed_pause(store);
             }
@@ -664,15 +652,17 @@ impl World for App {
             ));
             self.managed = held.clone();
         }
-        if Some(now) != self.settings_stamp
-            && let Some(stored) = self.read_settings()
-        {
-            self.settings_stamp = Some(now);
+        let mut quiet_changed = false;
+        if reread && let Some(stored) = self.read_settings() {
+            // clamp shows only the first managed window. The engines also enforce the personal one.
+            quiet_changed = ["quiet_hours_start", "quiet_hours_end", "quiet_hours_days"]
+                .iter()
+                .any(|name| self.stored.get(*name) != stored.get(*name));
             self.stored = stored;
             self.settings_good = true;
         }
         let values = managed::clamp(&self.stored, &held);
-        if values == self.settings && !keys_changed {
+        if values == self.settings && !keys_changed && !quiet_changed {
             return;
         }
         let previous = self.settings.get("interface_language").cloned();

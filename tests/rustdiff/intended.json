@@ -899990,10 +899990,10 @@
    },
    "the reviewed words de": {
     "reference": {
-     "$sha256": "c68679b15cceeb08e1452eea000ea182f36d646206e60e2169b847be6d3e57ae"
+     "$sha256": "9f73cadc7f68ea7a07ca6a6840982f07a1698022d6ef1a4322977074607977b2"
     },
     "rust": {
-     "$sha256": "9149ea901b89a17dc431f23093b02911bfa5de1b526bdd786c424a86e5c0e4b3"
+     "$sha256": "2faf535066fee05274011e272df88abbe7f5a3ea72b98e79cfe643b0849526f7"
     }
    },
    "the reviewed words en": {
@@ -900006,10 +900006,10 @@
    },
    "the reviewed words es": {
     "reference": {
-     "$sha256": "4cabe5879672af65e33545d344575a2cdb1db4dc3a3b582b9c9aecbe217d544a"
+     "$sha256": "eaa7bddfc80d2e9a09d4b481d3eda98d0bab087912d1d759ed830351c57a2a2f"
     },
     "rust": {
-     "$sha256": "6287da787791a716c37124ec05dc75ae79709f259a63085b15bb5efc64f61c69"
+     "$sha256": "b1070dc648dbb58522ee4b0f0ffbafcbfcac6528b91d3540b79dc79d00c96c93"
     }
    },
    "the reviewed words fa": {
@@ -900086,10 +900086,10 @@
    },
    "the reviewed words pt-BR": {
     "reference": {
-     "$sha256": "98ef3a5039dcd935400c73b71fb452300879f7decf3fa5c0475f184225a074cb"
+     "$sha256": "df8ec2d8c34feb5cedbb8413bbc6ec716b9bcbdd3d2daba311790be84df90943"
     },
     "rust": {
-     "$sha256": "4aef0a6b32df01481e1676c8296ae0fff79b7824a8b14db6f4ec2951a020b657"
+     "$sha256": "bb011c7b450b1ccde8f0394239a1c8522ec34b6aa4e520706df45bce9107b9f5"
     }
    },
    "the reviewed words ru": {
@@ -902524,5 +902524,466 @@
    }
   },
   "summary": "The watcher takes back a continuation when its original session ends or changes. An unknown writer at timeout no longer counts as a missed delivery by that session."
+ },
+ {
+  "id": "R4-wait",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "When the port may go to dev and main (maintainer, 2026-11-26 ~18:10 KST)"
+  },
+  "family": "diffs_classify_failures",
+  "test": "GeneratedDiff.test_generated_errors",
+  "cases": {
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 429}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "unknown"
+    }
+   },
+   "generated: [\"failures.shape\", {\"retryAfterSeconds\": 429}, null]": {
+    "reference": {
+     "ok": {
+      "code": "retryAfterSeconds",
+      "form": "tagged",
+      "has_message": false,
+      "status": 429
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfterSeconds\": 503}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "unknown"
+    }
+   },
+   "generated: [\"failures.shape\", {\"retryAfterSeconds\": 503}, null]": {
+    "reference": {
+     "ok": {
+      "code": "retryAfterSeconds",
+      "form": "tagged",
+      "has_message": false,
+      "status": 503
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.classify\", {\"retry_after_seconds\": 429}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "unknown"
+    }
+   },
+   "generated: [\"failures.shape\", {\"retry_after_seconds\": 429}, null]": {
+    "reference": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": 429
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.classify\", {\"retry_after_seconds\": 503}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "unknown"
+    }
+   },
+   "generated: [\"failures.shape\", {\"retry_after_seconds\": 503}, null]": {
+    "reference": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": 503
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfter\": 429}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "unknown"
+    }
+   },
+   "generated: [\"failures.shape\", {\"retryAfter\": 429}, null]": {
+    "reference": {
+     "ok": {
+      "code": "retryAfter",
+      "form": "tagged",
+      "has_message": false,
+      "status": 429
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.classify\", {\"retryAfter\": 503}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "unknown"
+    }
+   },
+   "generated: [\"failures.shape\", {\"retryAfter\": 503}, null]": {
+    "reference": {
+     "ok": {
+      "code": "retryAfter",
+      "form": "tagged",
+      "has_message": false,
+      "status": 503
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.classify\", {\"retry_after\": 429}, null]": {
+    "reference": {
+     "ok": "rate_limit_transient"
+    },
+    "rust": {
+     "ok": "unknown"
+    }
+   },
+   "generated: [\"failures.shape\", {\"retry_after\": 429}, null]": {
+    "reference": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": 429
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.classify\", {\"retry_after\": 503}, null]": {
+    "reference": {
+     "ok": "server_5xx"
+    },
+    "rust": {
+     "ok": "unknown"
+    }
+   },
+   "generated: [\"failures.shape\", {\"retry_after\": 503}, null]": {
+    "reference": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": 503
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"retryAfterSeconds\": 86400}, \"connection reset\"]": {
+    "reference": {
+     "ok": {
+      "code": "retryAfterSeconds",
+      "form": "tagged",
+      "has_message": true,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": true,
+      "status": null
+     }
+    }
+   }
+  },
+  "summary": "A retry delay is neither an HTTP status nor an error variant."
+ },
+ {
+  "id": "R4-settings",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "When the port may go to dev and main (maintainer, 2026-11-26 ~18:10 KST)"
+  },
+  "family": "diffs_settings_files",
+  "test": "SettingsFileDiff.test_settings_files",
+  "cases": {
+   "files: [\"settings.file\", {\"kind\": \"dir\"}, \"read\", null]": {
+    "reference": {
+     "$sha256": "7fc558ff74f0ee9e735f5a37605d91465b07591866a58afaf73765aa0a939619"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "dir",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable",
+       "message": "the settings file could not be read just now (PermissionError); try again",
+       "reason": "PermissionError",
+       "transient": true
+      }
+     }
+    }
+   },
+   "files: [\"settings.file\", {\"kind\": \"dir\"}, \"update\", {\"retry_wait_2\": \"m60\"}]": {
+    "reference": {
+     "ok": {
+      "after": {
+       "file": "dir",
+       "others": []
+      },
+      "result": {
+       "error": "SettingsError",
+       "message": "cannot save settings"
+      }
+     }
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "dir",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable",
+       "message": "the settings file could not be read just now (PermissionError); try again",
+       "reason": "PermissionError",
+       "transient": true
+      }
+     }
+    }
+   },
+   "files: [\"config.file\", {\"hex\": \"7b20626164\", \"kind\": \"bytes\"}, \"load\", null]": {
+    "reference": {
+     "$sha256": "79b3a13be3310b1856998809d85f7b9b3673e91bbf7d42b0f9ef21a22c1f7366"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "7b20626164",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable"
+      }
+     }
+    }
+   },
+   "files: [\"config.file\", {\"kind\": \"dir\"}, \"load\", null]": {
+    "reference": {
+     "$sha256": "7fc558ff74f0ee9e735f5a37605d91465b07591866a58afaf73765aa0a939619"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "dir",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable"
+      }
+     }
+    }
+   },
+   "files: [\"config.file\", {\"kind\": \"dir\"}, \"update\", {\"theme\": \"dark\"}]": {
+    "reference": {
+     "ok": {
+      "after": {
+       "file": "dir",
+       "others": [
+        ".owned-by-codex-auto-resume"
+       ]
+      },
+      "result": {
+       "error": "ConfigError",
+       "message": "cannot save settings"
+      }
+     }
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "dir",
+       "others": [
+        ".owned-by-codex-auto-resume"
+       ]
+      },
+      "result": {
+       "error": "ConfigError",
+       "message": "the settings file could not be read just now (PermissionError); try again"
+      }
+     }
+    }
+   }
+  },
+  "summary": "Settings read for action or editing are unavailable on a failed lookup or unreadable configuration."
+ },
+ {
+  "id": "R4-windows",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "When the port may go to dev and main (maintainer, 2026-11-26 ~18:10 KST)"
+  },
+  "family": "diffs_watcher_reload",
+  "test": "ReloadDiff.test_reload",
+  "cases": {
+   "personal quiet hours added": {
+    "reference": {
+     "adopted": false,
+     "applied": [],
+     "homes_applied": [
+      []
+     ],
+     "lines": []
+    },
+    "rust": {
+     "$sha256": "867208904ff2dd58ca1f7ae86ba9dbf0556cd4eef37a4a67075956e7e0ec2472"
+    }
+   },
+   "personal quiet hours removed": {
+    "reference": {
+     "adopted": false,
+     "applied": [],
+     "homes_applied": [
+      []
+     ],
+     "lines": []
+    },
+    "rust": {
+     "$sha256": "5231663e5763b409506a08f75988aae647227c8c2db7db1a9bff3c574865d3f3"
+    }
+   }
+  },
+  "summary": "Changes to personal quiet hours are applied alongside a managed window."
+ },
+ {
+  "id": "R4-folder",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "When the port may go to dev and main (maintainer, 2026-11-26 ~18:10 KST)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_settings_files",
+  "cases": {
+   "a folder / line 5": {
+    "reference": {
+     "$bytes": "7b226964223a20352c20227265706c79223a207b226f6b223a2066616c73652c20226572726f72223a202263616e6e6f7420736176652073657474696e6773222c20226572726f725f636f6465223a2022726571756573745f6661696c6564227d7d0a"
+    },
+    "rust": {
+     "$bytes": "7b226964223a20352c20227265706c79223a207b226f6b223a2066616c73652c20226572726f72223a20227468652073657474696e67732066696c6520636f756c64206e6f742062652072656164206a757374206e6f7720285065726d697373696f6e4572726f72293b2074727920616761696e222c20226572726f725f636f6465223a2022726571756573745f6661696c6564227d7d0a"
+    }
+   },
+   "a folder / line 7": {
+    "reference": {
+     "$bytes": "7b226964223a20372c20227265706c79223a207b226f6b223a2066616c73652c20226572726f72223a202263616e6e6f7420736176652073657474696e6773222c20226572726f725f636f6465223a2022726571756573745f6661696c6564227d7d0a"
+    },
+    "rust": {
+     "$bytes": "7b226964223a20372c20227265706c79223a207b226f6b223a2066616c73652c20226572726f72223a20227468652073657474696e67732066696c6520636f756c64206e6f742062652072656164206a757374206e6f7720285065726d697373696f6e4572726f72293b2074727920616761696e222c20226572726f725f636f6465223a2022726571756573745f6661696c6564227d7d0a"
+    }
+   },
+   "a folder / line 9": {
+    "reference": {
+     "$bytes": "7b226964223a20392c20227265706c79223a207b226f6b223a2066616c73652c20226572726f72223a202263616e6e6f7420736176652073657474696e6773222c20226572726f725f636f6465223a2022726571756573745f6661696c6564227d7d0a"
+    },
+    "rust": {
+     "$bytes": "7b226964223a20392c20227265706c79223a207b226f6b223a2066616c73652c20226572726f72223a20227468652073657474696e67732066696c6520636f756c64206e6f742062652072656164206a757374206e6f7720285065726d697373696f6e4572726f72293b2074727920616761696e222c20226572726f725f636f6465223a2022726571756573745f6661696c6564227d7d0a"
+    }
+   }
+  },
+  "summary": "The bridge refuses to edit or reset settings when the path names a directory."
+ },
+ {
+  "id": "R4-owned",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "When the port may go to dev and main (maintainer, 2026-11-26 ~18:10 KST)"
+  },
+  "family": "diffs_leaves_config",
+  "test": "OwnedDiff.test_purge_names",
+  "cases": {
+   "purge: [\"paths.report\", \"@/full\", \"@/root\", {\"LOCALAPPDATA\": \"@\\\\local\", \"SYSTEMROOT\": \"C:\\\\WINDOWS\", \"USERNAME\": \"ExampleUser\", \"USERPROFILE\": \"@\\\\profile\"}, \"@/\", false, []]": {
+    "reference": {
+     "$sha256": "aba820cbe6a0827c2ee23aced8d7f2b1e0d040e1677f541b6c00fee099d17dbd"
+    },
+    "rust": {
+     "$sha256": "f8aceb5afae9f7eba23f56cff916285e57814e5a6ae2f9a25ea42df2a9a2c32c"
+    }
+   },
+   "purge: [\"paths.mutate\", \"@/full\", \"@/root\", {\"LOCALAPPDATA\": \"@\\\\local\", \"SYSTEMROOT\": \"C:\\\\WINDOWS\", \"USERNAME\": \"ExampleUser\", \"USERPROFILE\": \"@\\\\profile\"}, \"@/\", false, []]": {
+    "reference": {
+     "$sha256": "0cdb3108cedb484731c7a1070524f794e20e91cd621b397991d121c98c9f06e2"
+    },
+    "rust": {
+     "$sha256": "14b09426d9b9e2b59d75d65d34861b56f06cfc1d73cecce714174317accfef72"
+    }
+   }
+  },
+  "summary": "A state purge leaves files whose names the writers cannot produce."
  }
 ]

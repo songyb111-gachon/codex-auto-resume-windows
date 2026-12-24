@@ -98,7 +98,7 @@ class BridgeBase(Base):
             tune(target)
         return target
 
-    def same(self, kind: str, stdin=b"", *, mode="serve", argv=(), world=None, tune=None, files=True, label=""):
+    def same(self, kind: str, stdin=b"", *, mode="serve", argv=(), world=None, tune=None, files=True, label="", judge_lines=()):
         """Run one stream on both sides, each in a fresh copy at the same path; assert the output, the exit code and
         the files written equal. `stdin` is bytes, or a function of the workspace giving them. Returns the
         reference's output."""
@@ -118,6 +118,14 @@ class BridgeBase(Base):
         # A beta word laid into `strings` is judged by its own diff (intended.without_added_words); only its exact bytes
         # are taken out here.
         actual = intended.without_added_words(actual)
+        if judge_lines:
+            left, right = expected.splitlines(keepends=True), actual.splitlines(keepends=True)
+            self.assertEqual(len(left), len(right))
+            for number in judge_lines:
+                index = number - 1
+                intended.held(self, "%s / line %d" % (label, number), left[index], right[index])
+                right[index] = left[index]
+            actual = b"".join(right)
         # A whole stream an intended entry names (`<label>: stream`, seat amerge) is judged through the rails - its exit
         # code, its output and the files written, the workspace's path read as <ws> - not byte for byte; an authoring run
         # (CAR_INTENDED_COLLECT) collects a stream no entry names. Any other stream is compared as it always was.

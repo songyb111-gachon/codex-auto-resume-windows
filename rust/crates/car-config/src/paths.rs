@@ -217,12 +217,91 @@ fn sorted(mut paths: Vec<String>) -> Vec<String> {
     paths
 }
 
-/// `name` matches `prefix*suffix`, as `glob` matches on Windows (case-insensitively).
-fn globbed(name: &str, prefix: &str, suffix: &str) -> bool {
-    let name = name.to_lowercase();
-    name.len() >= prefix.len() + suffix.len()
-        && name.starts_with(&prefix.to_lowercase())
-        && name.ends_with(&suffix.to_lowercase())
+// The two store writers and Restore defaults use YYYYMMDDTHHMMSSZ in UTC.
+fn utc_stamp(stamp: &str) -> bool {
+    if stamp.len() != 16
+        || !stamp.bytes().enumerate().all(|(i, b)| match i {
+            8 => b == b'T',
+            15 => b == b'Z',
+            _ => b.is_ascii_digit(),
+        })
+    {
+        return false;
+    }
+    let year = stamp[..4].parse::<u32>().unwrap();
+    let days = match &stamp[4..6] {
+        "02" if year.is_multiple_of(400)
+            || (year.is_multiple_of(4) && !year.is_multiple_of(100)) =>
+        {
+            "29"
+        }
+        "02" => "28",
+        "04" | "06" | "09" | "11" => "30",
+        "01" | "03" | "05" | "07" | "08" | "10" | "12" => "31",
+        _ => return false,
+    };
+    year != 0
+        && &stamp[6..8] >= "01"
+        && &stamp[6..8] <= days
+        && &stamp[9..11] < "24"
+        && &stamp[11..13] < "60"
+        && &stamp[13..15] < "60"
+}
+
+fn backup(name: &str) -> bool {
+    let Some((version, stamp)) = name
+        .strip_prefix("state.v")
+        .and_then(|s| s.strip_suffix(".sqlite"))
+        .and_then(|s| s.split_once("-backup-"))
+    else {
+        return false;
+    };
+    // car-store session migrates 1..5, downgrade accepts 3..=5.
+    matches!(version, "1" | "2" | "3" | "4" | "5") && utc_stamp(stamp)
+}
+
+fn pid(text: &str) -> bool {
+    !text.starts_with('0')
+        && text.bytes().all(|b| b.is_ascii_digit())
+        && text.parse::<u32>().is_ok()
+}
+
+fn temporary_or_aside(name: &str, prefix: &str, suffix: &str) -> bool {
+    let Some(part) = name
+        .strip_prefix(prefix)
+        .and_then(|s| s.strip_suffix(suffix))
+    else {
+        return false;
+    };
+    // Python mkstemp and its Rust equivalents use eight characters from this alphabet.
+    let random = |s: &str| {
+        s.len() == 8
+            && s.bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    };
+    match prefix {
+        "settings.unreadable-" => match part.split_once('-') {
+            Some((stamp, number)) => utc_stamp(stamp) && number.len() <= 2 && pid(number),
+            None => utc_stamp(part),
+        },
+        "edition-left." | "split-chains." | "codex-layout." => pid(part),
+        "failure-seen." | "power-action." | "once-words." => random(part),
+        _ => part.strip_suffix(".json").is_some_and(|stem| {
+            if random(stem) {
+                return true;
+            }
+            // car-codex compat/files.rs concatenates process id and decimal u64 counter.
+            matches!(prefix, "compatibility." | "compat-cache." | "selfcheck.")
+                && stem.len() <= 30
+                && stem.bytes().all(|b| b.is_ascii_digit())
+                && (1..stem.len().min(11)).any(|i| {
+                    let (process, counter) = stem.split_at(i);
+                    pid(process)
+                        && (counter == "0" || !counter.starts_with('0'))
+                        && counter.parse::<u64>().is_ok()
+                })
+        }),
+    }
 }
 
 fn base_name(path: &str) -> String {
@@ -481,7 +560,8 @@ impl Paths {
             let matching = listing
                 .iter()
                 .filter(|path| {
-                    globbed(&base_name(path), prefix, suffix)
+                    temporary_or_aside(&base_name(path), prefix, suffix)
+                        && is_file(path)
                         && !is_link(path)
                         && self.confined(path)
                 })
@@ -491,25 +571,6 @@ impl Paths {
         }
         // Other writers in config: the store, bootstrap, setup and Dashboard.
         // Match whole names only, including the UTC stamp produced by utc_stamp.
-        fn digits(s: &str) -> bool {
-            !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
-        }
-        fn backup(name: &str) -> bool {
-            let Some((version, stamp)) = name
-                .strip_prefix("state.v")
-                .and_then(|s| s.strip_suffix(".sqlite"))
-                .and_then(|s| s.split_once("-backup-"))
-            else {
-                return false;
-            };
-            digits(version)
-                && stamp.len() == 16
-                && stamp.bytes().enumerate().all(|(i, b)| match i {
-                    8 => b == b'T',
-                    15 => b == b'Z',
-                    _ => b.is_ascii_digit(),
-                })
-        }
         let extra = listing
             .into_iter()
             .filter(|path| {
@@ -523,7 +584,7 @@ impl Paths {
                 .any(|(prefix, suffix)| {
                     name.strip_prefix(prefix)
                         .and_then(|s| s.strip_suffix(suffix))
-                        .is_some_and(|s| s.len() <= 10 && digits(s))
+                        .is_some_and(pid)
                 });
                 (matches!(
                     name.as_str(),

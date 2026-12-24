@@ -145,3 +145,59 @@ fn every_field_a_file_can_hold_reads_typed_as_its_own_kind() {
         }
     }
 }
+
+#[test]
+fn only_an_absent_settings_file_can_supply_defaults() {
+    use car_policy::settings::{self, SettingsError};
+    let invalid = Path::new("settings\0.json");
+    assert!(std::fs::metadata(invalid).unwrap_err().kind() != std::io::ErrorKind::NotFound);
+    for path in [invalid, Path::new(env!("CARGO_MANIFEST_DIR"))] {
+        assert!(
+            matches!(
+                settings::read(&Plain, path),
+                Err(SettingsError::Unreadable {
+                    transient: true,
+                    ..
+                })
+            ),
+            "{path:?}"
+        );
+    }
+}
+
+#[test]
+fn a_duration_is_not_an_http_status() {
+    for key in [
+        "retryAfterSeconds",
+        "retry_after_seconds",
+        "retryAfter",
+        "retry_after",
+    ] {
+        for status in [429, 503, 401, 408] {
+            let info = read(&format!(r#"{{"{key}":{status}}}"#));
+            assert_eq!(classify(&info, &Value::Null), "unknown", "{info:?}");
+            assert_eq!(
+                classify_typed(&CodexFailure::decode(&info, &Value::Null)),
+                FailureCategory::Unknown
+            );
+        }
+    }
+    for (text, expected) in [
+        (r#"{"status":503}"#, "server_5xx"),
+        (
+            r#"{"retryAfterSeconds":503,"status":429}"#,
+            "rate_limit_transient",
+        ),
+        (
+            r#"{"type":"unauthorized","retryAfterSeconds":503}"#,
+            "terminal_auth",
+        ),
+    ] {
+        let info = read(text);
+        assert_eq!(classify(&info, &Value::Null), expected);
+        assert_eq!(
+            classify_typed(&CodexFailure::decode(&info, &Value::Null)).as_str(),
+            expected
+        );
+    }
+}
