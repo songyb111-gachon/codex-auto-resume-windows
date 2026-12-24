@@ -8,6 +8,8 @@
 //! `_presence`, `_skip_lines`, `sources_for` and `run` gathering it, which car-control's `Host::checkup` answers
 //! through [`crate::checkhost::WatcherHost`].
 
+mod logs;
+
 use car_machine::json::{Map, Value};
 use car_machine::pyval;
 
@@ -725,38 +727,6 @@ pub fn system_presence() -> Result<Value, Raised> {
     }
 }
 
-/// `_skip_lines(control, redact)`: the watcher's last skip lines (and the two lines beside them), redacted.
-fn skip_lines(control: &Control, redact: &Redactor) -> Vec<Value> {
-    let lines_of = |query: &str, limit: usize| -> Option<Vec<Value>> {
-        let found = control
-            .search_logs(&Value::from(query), &Value::from(limit as i64))
-            .ok()?;
-        match get(&found, "lines") {
-            Value::Array(lines) => Some(lines.clone()),
-            _ => None,
-        }
-    };
-    let Some(mut found) = lines_of("not taken up", SKIP_LINES) else {
-        return Vec::new();
-    };
-    let Some(more) = lines_of("automatic recovery is off", 3) else {
-        return Vec::new();
-    };
-    found.extend(more);
-    found.sort_by_key(|line| car_machine::pytext::py_str(get(line, "at")));
-    let start = found.len().saturating_sub(SKIP_LINES);
-    found[start..]
-        .iter()
-        .map(|line| {
-            Value::from(redact.text(&format!(
-                "{} {}",
-                car_machine::pytext::py_str(get(line, "at")),
-                car_machine::pytext::py_str(get(line, "text"))
-            )))
-        })
-        .collect()
-}
-
 fn obj(pairs: Vec<(&str, Value)>) -> Map {
     let mut map = Map::new();
     for (key, value) in pairs {
@@ -928,7 +898,7 @@ fn conversations(
             0.0
         }
     };
-    found.sort_by(|a, b| {
+    pyval::sort_by(&mut found, &mut |a, b| {
         completed(a)
             .partial_cmp(&completed(b))
             .unwrap_or(std::cmp::Ordering::Equal)
@@ -1071,7 +1041,7 @@ pub fn run(control: &Control, asked: &Asked<'_>) -> Result<Value, Raised> {
         ("usage", usage(&status, now)),
         ("notices", notices),
         ("codex", codex),
-        ("skips", Value::Array(skip_lines(control, &redact))),
+        ("skips", Value::Array(logs::skip_lines(control, &redact))),
     ]);
     let mut words: Vec<Value> = lines(&Value::Object(result.clone()), now, &locale)
         .into_iter()

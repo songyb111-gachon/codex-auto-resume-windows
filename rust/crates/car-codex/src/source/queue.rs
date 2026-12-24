@@ -191,13 +191,14 @@ impl LocalSource {
                 .iter()
                 .map(|id| order.iter().position(|part| part == id))
                 .collect();
-            placed.sort_by_key(|row| {
+            let rank = |row: &car_machine::json::Map| {
                 row.get("rollout_ordinal")
                     .and_then(whole)
                     .and_then(|n| usize::try_from(n.div_euclid(SPAN)).ok())
                     .and_then(|slot| ranks.get(slot).copied().flatten())
                     .unwrap_or(usize::MAX)
-            });
+            };
+            car_machine::pyval::sort_by(&mut placed, &mut |a, b| rank(a).cmp(&rank(b)));
         }
         placed.iter().map(|row| Ok(later_turn(row)?)).collect()
     }

@@ -481,7 +481,7 @@ pub fn place(
             (None, None) => {}
         }
     }
-    placed.sort_by(|a, b| {
+    car_machine::pyval::sort_by(&mut placed, &mut |a, b| {
         let (a, b) = (moment(col(a, "detected_at")), moment(col(b, "detected_at")));
         a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal)
     });

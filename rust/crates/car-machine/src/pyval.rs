@@ -14,6 +14,15 @@ pub type Py<T> = Result<T, &'static str>;
 
 static NULL: Value = Value::Null;
 
+/// Stable order for Python lists. Share the sort for each element type even
+/// when callers compare different fields or capture a different environment.
+/// Keep comparisons in the standard sort's order: a comparison may record
+/// the first failure, and equal rows must keep their input order.
+#[inline(never)]
+pub fn sort_by<T>(items: &mut [T], compare: &mut dyn FnMut(&T, &T) -> Ordering) {
+    items.sort_by(compare);
+}
+
 /// `bool(value)`.
 pub fn truthy(value: &Value) -> bool {
     match value {
