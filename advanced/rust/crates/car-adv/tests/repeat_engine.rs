@@ -51,7 +51,7 @@ fn every_event_gives_back_what_it_takes() {
     // A tick with the plug's capabilities on takes ten times the standard one in a test build: half the rounds.
     events::all(
         "advanced",
-        &|base, _, clock| plugged::plug(base, clock, armed::LOOKING),
+        &|base, codex, clock| plugged::plug(base, codex, clock, armed::LOOKING),
         &bounded,
         events::ROUNDS / 2,
     );
