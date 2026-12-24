@@ -22,7 +22,7 @@ use crate::schema::{
 };
 use crate::tx::{Begin, Tx};
 use crate::validate::{flag, timestamp, uuid, validated_notice, validated_record, validated_tier};
-use crate::value::{Row, execute, get, integer, rows, string};
+use crate::value::{Row, checked, execute, get, integer, rows, string};
 
 /// Python sqlite3's `timeout=10`.
 pub const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -249,26 +249,25 @@ impl Store {
                 if integer_text(connection, "PRAGMA quick_check")? != "ok" {
                     return Err(Error::store("State integrity check failed"));
                 }
-                for row in rows(
-                    connection,
-                    "SELECT thread_id, enabled, tier FROM threads",
-                    &[],
-                )? {
+                let threads = "SELECT thread_id, enabled, tier FROM threads";
+                checked(connection, threads, &[], |row| {
                     uuid(get(&row, "thread_id"), "thread_id")?;
                     flag(get(&row, "enabled"), "thread enabled")?;
-                    validated_tier(get(&row, "tier"))?;
-                }
-                for row in rows(connection, &records, &[])? {
-                    validated_record(row)?;
-                }
+                    validated_tier(get(&row, "tier")).map(drop)
+                })?;
+                // A row at a time: a watcher and every look at its state open it, several times a tick, and all of a
+                // history at once is 7 KB a record.
+                checked(connection, &records, &[], |row| {
+                    validated_record(row).map(drop)
+                })?;
                 let notices = if newer {
                     notice_select()
                 } else {
                     "SELECT * FROM notices".to_string()
                 };
-                for row in rows(connection, &notices, &[])? {
-                    validated_notice(row)?;
-                }
+                checked(connection, &notices, &[], |row| {
+                    validated_notice(row).map(drop)
+                })?;
             }
             Ok(())
         })?;
@@ -377,14 +376,22 @@ impl Store {
         rest: &str,
         parameters: &[Value],
     ) -> Result<Vec<Record>> {
-        rows(
-            connection,
-            &format!("{}{rest}", self.record_sql),
-            parameters,
-        )?
-        .into_iter()
-        .map(|row| validated_record(row).map(Record::from_row))
-        .collect()
+        self.records_as(connection, rest, parameters, Record::from_row)
+    }
+
+    /// The same, each record handed to `keep` once it is validated: what `keep` lets go is not held until the last
+    /// is read.
+    pub(crate) fn records_as<T>(
+        &self,
+        connection: &Connection,
+        rest: &str,
+        parameters: &[Value],
+        keep: impl Fn(Row) -> T,
+    ) -> Result<Vec<T>> {
+        let sql = format!("{}{rest}", self.record_sql);
+        checked(connection, &sql, parameters, |row| {
+            validated_record(row).map(&keep)
+        })
     }
 
     /// `_now(at)`.

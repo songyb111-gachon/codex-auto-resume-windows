@@ -237,10 +237,22 @@ pub fn rows(
     sql: &str,
     parameters: &[Value],
 ) -> rusqlite::Result<Vec<Row>> {
+    let mut found = Vec::new();
+    each_row(connection, sql, parameters, |row| found.push(row))?;
+    Ok(found)
+}
+
+/// [`rows`], each handed to `take` as it is read and none held here: for a table that grows with a person's history,
+/// where only what `take` keeps should stay in memory.
+pub fn each_row(
+    connection: &Connection,
+    sql: &str,
+    parameters: &[Value],
+    mut take: impl FnMut(Row),
+) -> rusqlite::Result<()> {
     let mut statement = connection.prepare(sql)?;
     let bound: Vec<Sql<'_>> = parameters.iter().map(Sql).collect();
     let mut rows = statement.query(rusqlite::params_from_iter(bound.iter()))?;
-    let mut found = Vec::new();
     while let Some(row) = rows.next()? {
         let statement = row.as_ref();
         let mut map = Row::with_capacity(statement.column_count());
@@ -248,9 +260,32 @@ pub fn rows(
             let name = statement.column_name(index)?;
             map.insert(key(name), from_sql(row.get_ref(index)?)?);
         }
-        found.push(map);
+        take(map);
     }
-    Ok(found)
+    Ok(())
+}
+
+/// What `check` makes of every row of a query, a row at a time. The refusal is the one a reading of all the rows before
+/// the first is checked would give: a row that cannot be read, wherever it is, before a row `check` refuses.
+pub fn checked<T>(
+    connection: &Connection,
+    sql: &str,
+    parameters: &[Value],
+    mut check: impl FnMut(Row) -> crate::errors::Result<T>,
+) -> crate::errors::Result<Vec<T>> {
+    let (mut found, mut refused) = (Vec::new(), None);
+    each_row(connection, sql, parameters, |row| {
+        if refused.is_none() {
+            match check(row) {
+                Ok(kept) => found.push(kept),
+                Err(error) => {
+                    found = Vec::new();
+                    refused = Some(error);
+                }
+            }
+        }
+    })?;
+    refused.map_or(Ok(found), Err)
 }
 
 /// Every row of a query as its values in column order (a plain tuple row). The count is read after a row is

@@ -26,8 +26,13 @@ pub fn plug(base: &Path, codex: &Path, clock: world::Clock, without: &[&str]) ->
     }
     let here = car_config::Os::here(false, Arc::new(car_control::host::Probe));
     let exe = base.join("no-codex").join("codex.exe");
-    inuse::tell(&home, &exe.to_string_lossy(), &codex.to_string_lossy(), &here)
-        .expect("the scratch Codex home");
+    inuse::tell(
+        &home,
+        &exe.to_string_lossy(),
+        &codex.to_string_lossy(),
+        &here,
+    )
+    .expect("the scratch Codex home");
     let paths = car_adv::product::hook::paths_of(&home, &root).expect("paths");
     let made_for = paths.clone();
     let made = car_adv::plug::AdvancedPlug::new(
