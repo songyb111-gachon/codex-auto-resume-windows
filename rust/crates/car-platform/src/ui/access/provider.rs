@@ -68,6 +68,7 @@ impl<T> Drop for Home<T> {
     IInvokeProvider,
     IToggleProvider,
     IValueProvider,
+    ITextProvider,
     IRangeValueProvider,
     ISelectionProvider,
     ISelectionItemProvider,
@@ -206,7 +207,7 @@ pub(super) fn scrolls(kept: &Kept) -> bool {
 }
 
 /// Where the client area begins on the screen.
-fn origin(window: HWND) -> POINT {
+pub(super) fn origin(window: HWND) -> POINT {
     let mut at = POINT::default();
     // SAFETY: one point of this frame. A window that went meanwhile leaves it where it is.
     let _ = unsafe { ClientToScreen(window, &mut at) };
@@ -253,6 +254,7 @@ impl IRawElementProviderSimple_Impl for Provider_Impl {
                 UIA_ExpandCollapsePatternId => said.opened.is_some(),
                 UIA_SelectionItemPatternId => said.chosen.is_some(),
                 UIA_SelectionPatternId => chooses(model, place),
+                UIA_TextPatternId => said.text.is_some() && matches!(said.value, Value::Text(..)),
                 UIA_ValuePatternId => matches!(said.value, Value::Text(..) | Value::Secret),
                 UIA_RangeValuePatternId => matches!(said.value, Value::Range { .. }),
                 UIA_ScrollPatternId => scrolls(each),

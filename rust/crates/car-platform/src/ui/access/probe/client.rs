@@ -466,6 +466,30 @@ impl Found {
                     self.pattern(UIA_ScrollItemPatternId).ok_or(missing)?;
                 unsafe { each.ScrollIntoView() }
             }
+            Act::SelectText(r) | Act::ShowText(r, _) => {
+                let each: IUIAutomationTextPattern =
+                    self.pattern(UIA_TextPatternId).ok_or(missing)?;
+                // SAFETY: ranges and their strings belong to this test client.
+                unsafe {
+                    let doc = each.DocumentRange().map_err(|e| e.code().0)?;
+                    let text = doc.GetText(-1).map_err(|e| e.code().0)?;
+                    let stops = crate::ui::text::breaks(&text, false);
+                    let count = |n| stops.partition_point(|&i| i < n) as i32;
+                    let start = TextPatternRangeEndpoint_Start;
+                    let end = TextPatternRangeEndpoint_End;
+                    doc.MoveEndpointByRange(end, &doc, start)
+                        .map_err(|e| e.code().0)?;
+                    doc.MoveEndpointByUnit(end, TextUnit_Character, count(r.end))
+                        .map_err(|e| e.code().0)?;
+                    doc.MoveEndpointByUnit(start, TextUnit_Character, count(r.start))
+                        .map_err(|e| e.code().0)?;
+                    if let Act::ShowText(_, top) = act {
+                        doc.ScrollIntoView(*top)
+                    } else {
+                        doc.Select()
+                    }
+                }
+            }
             Act::Write(words) => {
                 let each: IUIAutomationValuePattern =
                     self.pattern(UIA_ValuePatternId).ok_or(missing)?;

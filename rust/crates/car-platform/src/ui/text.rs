@@ -647,5 +647,39 @@ impl Typesetter {
     }
 }
 
+/// Windows ICU boundaries in the original UTF-16, never the joined display copy.
+/// If ICU cannot open the iterator, keep the whole input indivisible.
+pub fn breaks(text: &[u16], word: bool) -> Vec<usize> {
+    use windows::Win32::Globalization::{
+        U_ZERO_ERROR, UBRK_CHARACTER, UBRK_WORD, ubrk_close, ubrk_next, ubrk_open,
+    };
+    if text.is_empty() {
+        return vec![0];
+    }
+    let mut out = vec![0];
+    let mut status = U_ZERO_ERROR;
+    let kind = if word { UBRK_WORD } else { UBRK_CHARACTER };
+    if let Ok(n) = i32::try_from(text.len()) {
+        // SAFETY: ICU borrows this slice only until close. Explicit length, root locale.
+        unsafe {
+            let it = ubrk_open(kind, windows::core::s!(""), text.as_ptr(), n, &mut status);
+            if !it.is_null() {
+                if status.0 <= 0 {
+                    loop {
+                        let at = ubrk_next(it);
+                        if at <= 0 || at >= n {
+                            break;
+                        }
+                        out.push(at as usize);
+                    }
+                }
+                ubrk_close(it);
+            }
+        }
+    }
+    out.push(text.len());
+    out
+}
+
 #[cfg(test)]
 mod tests;

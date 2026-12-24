@@ -22,11 +22,14 @@
 
 pub mod access;
 mod chords;
+pub mod clipboard;
 pub mod device;
 pub mod dpi;
 pub mod edge;
+pub mod edit_words;
 pub mod frame;
 mod graphics;
+pub mod ime;
 mod letters;
 pub mod r#loop;
 pub mod painter;

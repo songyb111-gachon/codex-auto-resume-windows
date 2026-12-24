@@ -621,13 +621,6 @@ impl Window {
     }
 
     /// Lets another module of `ui` answer messages before the window does.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the access tree (W0e) and the text field (W0d) ask through this"
-        )
-    )]
     pub(super) fn answer_with(&self, asked: Asked) {
         self.inner.asked.borrow_mut().push(Rc::new(asked));
     }
