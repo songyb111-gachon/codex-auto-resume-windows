@@ -368,7 +368,8 @@ fn stop(chars: &[char], from: usize, ends: impl Fn(usize) -> bool) -> usize {
         .unwrap_or(chars.len())
 }
 
-/// Where the web address ends that was found up to `from`: at a blank or a quote, or where it carries a path.
+/// Where the web address ends that was found up to `from`: at a blank or a quote, where it carries a path, or where another
+/// address starts in the same run (a proxy list, a redirect), which signs in as somebody of its own.
 fn web_end(chars: &[char], from: usize) -> usize {
     stop(chars, from, |at| {
         let c = chars[at];
@@ -379,6 +380,7 @@ fn web_end(chars: &[char], from: usize) -> usize {
                 && !after_ascii_letter_or_digit(chars, at)
                 && is(chars, at + 1, ':')
                 && separator(chars, at + 2))
+            || web(chars, at).is_some()
             || coded(chars, at).is_some()
             || (carried(at) && root(chars, at).is_some())
     })
