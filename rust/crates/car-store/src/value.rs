@@ -362,6 +362,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_row_that_cannot_be_read_is_refused_before_one_that_does_not_hold_up() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE t (n); INSERT INTO t VALUES (1), (2), (3)")
+            .unwrap();
+        let asked = std::cell::Cell::new(0);
+        let odd = |row: Row| {
+            asked.set(asked.get() + 1);
+            match get(&row, "n") {
+                Value::Int(n) if n.as_i64() == Some(2) => Err(crate::errors::Error::store("two")),
+                n => Ok(n.clone()),
+            }
+        };
+        let all = "SELECT n FROM t ORDER BY n";
+        let refused = checked(&db, all, &[], odd).unwrap_err();
+        assert_eq!(refused.to_string(), "two");
+        assert_eq!(
+            checked(&db, "SELECT n FROM t WHERE n<>2 ORDER BY n", &[], odd).unwrap(),
+            [int(1), int(3)]
+        );
+        assert_eq!(
+            asked.get(),
+            4,
+            "nothing is asked of a row after the first refused"
+        );
+        db.execute_batch("INSERT INTO t VALUES (CAST(x'ff' AS TEXT))")
+            .unwrap();
+        assert!(matches!(
+            checked(&db, all, &[], odd),
+            Err(crate::errors::Error::Sqlite(_))
+        ));
+    }
+
+    #[test]
     fn an_int_and_a_float_compare_exactly() {
         let big = Value::Int(Int::parse("9007199254740993").unwrap());
         assert!(!py_eq(&big, &Value::Float(9_007_199_254_740_992.0)));
