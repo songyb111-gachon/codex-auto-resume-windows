@@ -614,6 +614,8 @@ function Get-NotOurs {
         # Same two headers as the core's claim-home. A root marker alone proves nothing about this file.
         param($Item)
         if ($Item.PSIsContainer -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+        # The temporary copy may have been interrupted before the header was written.
+        if ($Item.Name -eq 'install.ps1.writing') { return $true }
         try {
             $stream = [IO.File]::OpenRead($Item.FullName)
             try {

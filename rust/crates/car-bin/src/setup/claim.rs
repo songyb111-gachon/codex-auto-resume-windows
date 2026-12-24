@@ -52,6 +52,13 @@ fn our_script(path: &Path) -> bool {
     if !ordinary(path, false) {
         return false;
     }
+    // A power cut can leave the temporary copy without even its first byte.
+    if path
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("install.ps1.writing"))
+    {
+        return true;
+    }
     let mut header = [0; 256];
     let Ok(mut file) = std::fs::File::open(path) else {
         return false;
@@ -169,6 +176,25 @@ mod tests {
         for name in ["notes.txt", "application", "apps", "photos", "old-app"] {
             assert!(!occupies(name), "{name}");
         }
+    }
+
+    #[test]
+    fn our_temporary_copy_can_be_empty_or_cut_short() {
+        let home =
+            std::env::temp_dir().join(format!("car-v0629-fixbeta2-copy-{}", std::process::id()));
+        let folder = home.join("uninstall");
+        std::fs::create_dir_all(&folder).unwrap();
+        for bytes in ["", "<#\r\n    Instal"] {
+            std::fs::write(folder.join("install.ps1.writing"), bytes).unwrap();
+            assert_eq!(occupied(&home), Some(vec![]));
+            std::fs::write(folder.join("install.ps1"), bytes).unwrap();
+            assert_eq!(
+                occupied(&home),
+                Some(vec![r"uninstall\install.ps1".to_owned()])
+            );
+            std::fs::remove_file(folder.join("install.ps1")).unwrap();
+        }
+        std::fs::remove_dir_all(home).unwrap();
     }
 
     #[test]

@@ -330,7 +330,8 @@ impl ChainMemory {
         parts
             .stamps
             .extend(stamps.into_iter().filter(|(id, _)| order.contains(id)));
-        if order == held && old == parts.stamps {
+        let changed = order != held || old != parts.stamps;
+        if !changed && self.path.is_none() {
             return Ok(held);
         }
         for id in &order {
@@ -340,6 +341,21 @@ impl ChainMemory {
         }
         parts.order = order.clone();
         let key = homes::key(os, &Str::from(home))?;
+        if self.path.is_some() {
+            // The advanced reader only knows the Codex home. Give the process
+            // reader the file's slots even on the first unchanged read after a
+            // restart. It never writes back or locks a file-backed memory.
+            let shared = memory(None, true);
+            let mut reader = shared.lock().unwrap_or_else(|p| p.into_inner());
+            put(
+                reader.load()?.entry(key.clone()).or_default(),
+                thread_id,
+                parts.clone(),
+            );
+        }
+        if !changed {
+            return Ok(held);
+        }
         put(self.load()?.entry(key).or_default(), thread_id, parts);
         self.save();
         Ok(order)

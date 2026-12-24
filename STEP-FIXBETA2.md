@@ -10,15 +10,42 @@ each known file. The chain stays chronological, while new parts get unused
 slots. Progress locates the recorded slot before choosing later parts.
 
 The original revb2_split_place case reproduced the moved ordinal before the
-change. All three Rust cases passed, including two predecessors in either order,
+change. All four core Rust cases passed, including two predecessors in either order,
 a legacy list, fresh readers and a genuinely later turn. The former current
 file disappearing before an earlier one returns also failed before the reader
 started remembering the current file’s date.
 SplitDiff checks progress against v0.6.26. No live upgrade or recovery was run.
-Two consumers outside the permitted files still need review. In source/queue.rs,
-later_turns sorts the selected rows by numeric ordinal, so several later parts
-can be returned in allocation order. The advanced codex/turns.rs reader
-calculates its own positions from the chronological list.
+The follow-up test returned D before B when the files arrived D, C, B.
+The queue now groups the sorted rows by chronological part, preserving
+each stored ordinal and keeping missing ordinals last. The advanced test
+first saw D at slot 2 after core had seen it at slot 1. File-backed reads
+now share the known slots with the process reader for that Codex home and
+conversation. This also happens on an unchanged read after a restart.
+The advanced reader can use that history once core has read it in this
+process. It has no installation path of its own.
+
+The advanced reader selects the latest part in time order, uses its slot to
+build the ordinal and translates both endpoints back to time order before
+counting intervening turns. Both previously failing Rust tests passed.
+The two in-order cases in diffs_fixbeta2 compare both readers with v0.6.26.
+
+### Callers checked in both workspaces
+
+- car-codex/src/source/chain.rs and chains.rs supply the two orders.
+  rollout/mod.rs adds the caller's slot times SPAN. source/mod.rs sorts
+  ordinals within the queue, and source/queue.rs restores part order.
+- source/batch.rs and source/failed.rs take the slot from place_owner for
+  failures. Progress uses after. The other source/turns.rs and queue.rs
+  callers of ids and following use membership, first occurrence for the
+  slot, or the final id for projection. None use time rank as a slot.
+- car-harness/src/codex.rs returns the chain and owner directly and passes
+  a supplied slot to placed. The advanced codex/turns.rs uses turn_places
+  for latest, between, status and plan_statuses. Its owner_of lookup names
+  conversations for recent and running. Other advanced ids calls enumerate
+  profiles or registry entries.
+
+- Later turns now appear in conversation order, and both editions keep the same turn numbers when an older file returns.
+- 이전 파일이 돌아와도 이후 턴은 대화 순서대로 표시되고 두 판에서 같은 턴 번호가 유지됩니다.
 
 - A waiting recovery stays pending when an earlier file of the same conversation returns.
 - 같은 대화의 앞부분 파일이 다시 나타나도 대기 중인 복구가 유지됩니다.
@@ -55,14 +82,19 @@ share, process restart during a retry or long soak was tested.
 ## C · Finding 5 · Uninstaller ownership
 
 A matching filename alone let setup take over a personal uninstall\install.ps1.
-The core and installer check for an ordinary directory and files with either
-known installer header. An uninstaller filename alone no longer establishes
+The core and installer require an ordinary directory and one of the two
+known headers on install.ps1. Only the ordinary temporary file
+install.ps1.writing can be empty or cut short. The Rust claim test and
+both InterruptedCopy PowerShell tests checked both names with identical
+empty and incomplete contents. An uninstaller filename alone no longer establishes
 an installation. A matching header identifies the installer by convention only.
 
 The claim unit tests, setup_refusals, ClaimDiff and the Windows PowerShell
 SomebodysUninstallFolder test passed. The latter verifies refusal, the named
 path and unchanged bytes even with a root marker. No real install was used.
 
+- An interrupted copy of the uninstaller no longer blocks the next installation.
+- 제거 프로그램 복사가 도중에 멈춰도 다시 설치할 수 있습니다.
 - Setup names a personal uninstall\install.ps1 and stops before overwriting it.
 - 설치 프로그램은 사용자가 만든 uninstall\install.ps1의 경로를 알리고 파일을 덮어쓰기 전에 멈춥니다.
 
@@ -90,14 +122,21 @@ Reinstalling after an interrupted removal starts the watcher and restores your s
 
 제거가 도중에 멈춘 뒤 다시 설치하면 워처가 시작되고 로그인 시 실행 설정이 복원되며, 자동 설치에서도 꺼 둔 설정은 그대로 유지됩니다.
 
+## Follow-up verification
+
+The focused runs passed with no skips. They covered 33 Rust tests across
+setup::claim, revb2_split_place, batch, fixr5_reading, readers and the
+advanced split test, plus the three Windows PowerShell cases in
+InterruptedCopy and SomebodysUninstallFolder. Both workspaces passed
+format checks and the touched crates passed Clippy with warnings denied.
+check_groundwork.py passed. The nine tests in diffs_fixbeta2 and
+diffs_advcodex_readers found no unexpected or stale differences.
+The six diffs_fixbeta2 tests also passed after adding explicit checks on
+both readers’ returned numbers and the count between turns.
+
 ## Maintainer handoff
 
 The behavioral comparisons are in tests/rustdiff/diffs_fixbeta2.py and
 intended.json. LEDGER is reserved for tests tied to Python internals.
-The following three source texts are proposals for the external AUDIT-v0628.md
-section “Intended differences the maintainer accepted”. They need review and
-matching entries before the local IntendedShape source check can pass.
-
-- 2026-12-24, fixbeta2: A returning earlier part of a split conversation does not count as progress after a waiting turn.
-- 2026-12-24, fixbeta2: The fleet journal retries a refused write without repeating a line already recorded.
-- 2026-12-24, fixbeta2: The installer refuses a personal uninstall\install.ps1 and names it.
+All four source texts now match the external AUDIT-v0628.md section
+“Intended differences the maintainer accepted”.

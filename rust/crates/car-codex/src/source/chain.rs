@@ -193,6 +193,31 @@ impl LocalSource {
         }
     }
 
+    /// Chronological parts paired with their stable ordinal slots. A slot need
+    /// not be the index of a part discovered after its successor.
+    pub fn turn_places(&self, thread_id: &str) -> Result<Vec<(String, usize)>> {
+        let order = self.turn_chain(thread_id)?;
+        let slots = self.slot_order(&order)?;
+        order
+            .into_iter()
+            .map(|id| {
+                let slot = slots
+                    .iter()
+                    .position(|s| *s == id)
+                    .ok_or(Error::Python("ValueError"))?;
+                Ok((id, slot))
+            })
+            .collect()
+    }
+
+    /// Split the query ids into slot order and time order (usually identical).
+    pub(super) fn orders(chain: &[String]) -> (&[String], &[String]) {
+        match chain[1..].iter().position(|id| *id == chain[0]) {
+            Some(i) => chain.split_at(i + 1),
+            None => (chain, chain),
+        }
+    }
+
     /// `_after(chain, ordinal, prefix)`: (condition, parameters) for the turns after the one at `ordinal`
     /// (`rollout::SPAN`): later in its own id, and every turn of each later id.
     pub(super) fn after<'a>(
@@ -202,10 +227,7 @@ impl LocalSource {
     ) -> Result<(String, Vec<Param<'a>>)> {
         let ordinal = whole(ordinal).ok_or(Error::Python("OverflowError"))?;
         let (index, own) = (ordinal.div_euclid(SPAN), ordinal.rem_euclid(SPAN));
-        let (slots, order) = match chain[1..].iter().position(|id| *id == chain[0]) {
-            Some(i) => chain.split_at(i + 1),
-            None => (chain, chain),
-        };
+        let (slots, order) = Self::orders(chain);
         let last = slots.len() as i128 - 1;
         let pick = index.min(last);
         let own_id = &slots[at(slots.len(), pick).ok_or(Error::Python("IndexError"))?];

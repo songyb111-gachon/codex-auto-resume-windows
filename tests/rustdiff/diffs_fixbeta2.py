@@ -4,13 +4,46 @@ import sqlite3
 import tempfile
 import unittest
 
-from rustdiff import advtime, diffs_bridge_acting as bridge, intended
+from rustdiff import advcodex, advtime, codexdiff, diffs_bridge_acting as bridge, intended
 from rustdiff.diffs_cli import CliBase
 from rustdiff.codexbattery import op
 from rustdiff.codexdiff import A, B, C, CodexBase
 
 
+def in_order(home):
+    home.sim.add_thread(A)
+    home.split_file(A, B, stamp=1)
+    current = home.split_file(A, C, stamp=2)
+    home.state("UPDATE threads SET rollout_path=? WHERE id=?", str(current), A)
+    for part in (A, B, C):
+        home.turn(part, part, ordinal=5)
+
+
+class AdvancedSplitDiff(advcodex.AdvCodexDiff):
+    def test_in_order(self):
+        root = self.fresh("ordered") / "codex-home"
+        in_order(codexdiff.Home(root))
+        latest, count = self.same("ordered split", [
+            ["rd.turns.latest", str(root), A],
+            ["rd.turns.between", str(root), A, 5, (2 << 40) + 5],
+        ])
+        self.assertEqual(latest["ok"][0], C)
+        self.assertEqual(latest["ok"][5], (2 << 40) + 5)
+        self.assertEqual(count["ok"], 1)
+
+
 class SplitDiff(CodexBase):
+    def test_in_order(self):
+        home = self.home("ordered")
+        in_order(home)
+        cases = [{"home": str(home.root), "ops": [op("latest", A), op("later_turns", A, 5, codexdiff.D)]}]
+        expected, actual = self.reference_answers(cases), self.rust_answers(cases)
+        self.assertEqual(expected, actual)
+        latest, later = actual[0]["results"]
+        self.assertEqual(latest["ordinal"], (2 << 40) + 5)
+        self.assertEqual([(row["turn_id"], row["ordinal"]) for row in later],
+                         [(B, (1 << 40) + 5), (C, (2 << 40) + 5)])
+
     def test_returning_predecessor(self):
         home = self.home("predecessor")
         home.sim.add_thread(A)

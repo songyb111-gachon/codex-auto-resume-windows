@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 _TESTS = str(Path(__file__).resolve().parent)
@@ -66,6 +67,27 @@ class UninstallThenInstall(rev.Installs):
 
     def test_after_a_restart_advanced(self):
         self.cut("advanced")
+
+
+class InterruptedCopy(unittest.TestCase):
+    def check_copy(self, contents):
+        from test_installer_signin_kept import run_ps
+        with tempfile.TemporaryDirectory(prefix="car-v0629-fixbeta2-copy-") as root:
+            home = Path(root)
+            folder = home / "uninstall"
+            folder.mkdir()
+            (folder / "install.ps1.writing").write_bytes(contents)
+            code, output = run_ps("Get-NotOurs $OwnedHome", home)
+            self.assertEqual((code, output.strip()), (0, ""))
+            (folder / "install.ps1").write_bytes(contents)
+            code, output = run_ps("Get-NotOurs $OwnedHome", home)
+            self.assertEqual((code, output.strip()), (0, r"uninstall\install.ps1"))
+
+    def test_empty_copy(self):
+        self.check_copy(b"")
+
+    def test_cut_off_copy(self):
+        self.check_copy(b"<#\r\n    Instal")
 
 
 class SomebodysUninstallFolder(rev.Installs):

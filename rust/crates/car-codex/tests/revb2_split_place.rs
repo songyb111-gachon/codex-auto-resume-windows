@@ -201,3 +201,30 @@ fn missing_predecessors_return_in_either_order_across_restarts() {
         );
     }
 }
+
+#[test]
+fn later_parts_follow_time_but_keep_their_slots() {
+    let (world, reader) = World::new("later");
+    let line = meta(A, "user");
+    let d = world.split(3, D);
+    std::fs::write(&d, &line).unwrap();
+    world.current(&d, "user");
+    world.turn(D, D);
+    let original = reader.latest(A).unwrap().unwrap()["ordinal"].clone();
+    for (day, id) in [(2, C), (1, B)] {
+        std::fs::write(world.split(day, id), &line).unwrap();
+        world.turn(id, id);
+        rollout::forget();
+        world.reader().turn_chain(A).unwrap();
+    }
+    let fresh = world.reader();
+    let rows = fresh.later_turns(A, &Value::from(0), E).unwrap();
+    assert_eq!(rows.len(), 3);
+    for (row, (id, slot)) in rows.iter().zip([(B, 3), (C, 2), (D, 1)]) {
+        assert_eq!(row["turn_id"], Value::from(id));
+        assert_eq!(row["ordinal"], Value::from(slot * rollout::SPAN as i64 + 5));
+    }
+    assert_eq!(rows[2]["ordinal"], original);
+    let after_b = fresh.later_turns(A, &rows[0]["ordinal"], E).unwrap();
+    assert_eq!(after_b, rows[1..]);
+}
