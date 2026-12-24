@@ -22,6 +22,8 @@ import surface_render  # noqa: E402
 
 SCALE = 1.5
 LOCALES = ("en", "ko", "ar")
+# How far along an edge the window's corner reaches, in DIPs: 14 of radius, and the squircle runs on past it.
+CORNER = 21
 
 
 def replies(locale: str, paused: bool = False) -> list:
@@ -86,9 +88,18 @@ def read_window(program: Path, folder: Path, theme: str) -> int:
             continue
         still = make_screenshots.read_png(folder / theme / ("still-%05d.png" % index))
         assert still[:2] == (width, height)
-        # No corner is cut by these pages, and the job says so: the still is the frame.
-        assert bytes(still[2]) == rgb, index
-    assert any("cuts no outer corner" in note for note in result["notes"]), result["notes"]
+        # The still is the frame but for the window's own edge: the four corners are cut out of it, and its hairline runs
+        # one pixel wide all round. Not one pixel further in is another.
+        clear, inside = still[3], set()
+        for y in range(1, height - 1):
+            ours, drawn = (row[3 * (y * width + 1):3 * ((y + 1) * width - 1)] for row in (still[2], rgb))
+            if ours != drawn:
+                inside |= {max(min(x + 1, width - 2 - x), min(y, height - 1 - y)) for x in range(width - 2)
+                           if ours[3 * x:3 * x + 3] != drawn[3 * x:3 * x + 3]}
+        assert inside and max(inside) < CORNER * SCALE, (index, sorted(inside)[-3:])
+        assert [clear[at] for at in (0, width - 1, width * (height - 1), width * height - 1)] == [0] * 4, "a corner is cut"
+        assert clear[width * (height // 2) + width // 2] == 255 and clear[width // 2] == 255, "the rest is whole"
+    assert not any("outer corner" in note for note in result["notes"]), result["notes"]
     return len(read)
 
 
