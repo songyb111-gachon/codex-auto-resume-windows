@@ -22,7 +22,7 @@ use crate::schema::{
 };
 use crate::tx::{Begin, Tx};
 use crate::validate::{flag, timestamp, uuid, validated_notice, validated_record, validated_tier};
-use crate::value::{Row, checked, checked_by, execute, get, integer, rows, string};
+use crate::value::{Row, checked, checked_by, execute, get, integer, rows, rows_kept, string};
 
 /// Python sqlite3's `timeout=10`.
 pub const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -344,7 +344,8 @@ impl Store {
         connection: &Connection,
         interruption_id: &str,
     ) -> Result<Option<Record>> {
-        let found = rows(
+        // Asked for every failure at every look: the statement is kept, not made again each time.
+        let found = rows_kept(
             connection,
             &format!("{} WHERE interruption_id=?", self.record_sql),
             &[string(interruption_id)],

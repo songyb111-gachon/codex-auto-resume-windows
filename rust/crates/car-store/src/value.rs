@@ -242,6 +242,18 @@ pub fn rows(
     Ok(found)
 }
 
+/// [`rows`] of a statement the connection keeps prepared.
+pub fn rows_kept(
+    connection: &Connection,
+    sql: &str,
+    parameters: &[Value],
+) -> rusqlite::Result<Vec<Row>> {
+    let mut found = Vec::new();
+    let mut statement = connection.prepare_cached(sql)?;
+    step(&mut statement, parameters, &mut |row| found.push(row))?;
+    Ok(found)
+}
+
 /// [`rows`], each handed to `take` as it is read and none held here: for a table that grows with a person's history,
 /// where only what `take` keeps should stay in memory.
 pub fn each_row(

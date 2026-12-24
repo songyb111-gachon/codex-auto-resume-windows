@@ -229,3 +229,66 @@ fn wal_changes_are_not_detached_and_a_refusal_is_not_remembered() {
     fs::rename(bad, w.0.join("retired")).unwrap();
     assert_eq!(batch.next(), Some(r.projection(B)));
 }
+
+/// `passed_over` reads its failures' conversations together: what it says of each is what `owner` says of it alone,
+/// over more of them than one read takes, whatever is odd about some.
+#[test]
+fn passed_over_says_of_each_failure_what_its_owner_does() {
+    let (w, r) = World::new("passed");
+    let id = |n: usize| format!("0a1b2c3d-0002-7000-8000-{n:012}");
+    let (state, history) = (w.db(STATE), w.db(HISTORY));
+    for n in 0..150 {
+        let (id, turn) = (id(n), format!("0a1b2c3d-0003-7000-8000-{n:012}"));
+        let line = format!(
+            "{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{id}\",\"originator\":\"Codex Desktop\",\"source\":\"vscode\",\"thread_source\":\"user\"}}}}\n"
+        );
+        fs::write(w.file(&id), line).unwrap();
+        // Archived, of a kind not taken up, unknown to the state, or recorded under the id before its own.
+        let path = if n % 7 == 4 {
+            w.0.join("sessions").join(format!("{id}_{}.jsonl", self::B))
+        } else {
+            w.file(&id)
+        };
+        if n % 7 != 3 {
+            let kind = if n % 7 == 2 { "exec" } else { "user" };
+            state
+                .execute(
+                    "INSERT INTO threads VALUES(?,?,'vscode',?,?,'paginated')",
+                    (&id, path.to_str().unwrap(), kind, i64::from(n % 7 == 1)),
+                )
+                .unwrap();
+        }
+        let under = if n % 7 == 5 { "not an id" } else { &id };
+        for each in 0..1 + usize::from(n % 11 == 0) {
+            history.execute("INSERT INTO thread_turns VALUES(?,?,'failed','{\"codexErrorInfo\":\"badRequest\"}',1788627900,1788628000,5,NULL)",(under,format!("{turn}{}", if each == 0 { "" } else { "0" }))).unwrap();
+        }
+    }
+    let since = Value::from(1788624400);
+    let read = r
+        .passed_over(&since, &since, false, &Default::default(), None, None)
+        .unwrap();
+    let Some(Value::Array(passed)) = read.get("passed") else {
+        panic!("{read:?}");
+    };
+    assert!(passed.len() > 140, "{}", passed.len());
+    let mut alone = 0;
+    for each in passed {
+        let Value::Object(each) = each else {
+            panic!("{each:?}");
+        };
+        let text = |name: &str| match each.get(name) {
+            Some(Value::Str(text)) => text.as_str().map(str::to_owned),
+            _ => None,
+        };
+        let turn = text("turn_id").unwrap();
+        let under = text("turns_id").or_else(|| text("thread_id")).unwrap();
+        let (owner, why, _) = r.owner(Some(&under), Some(&turn)).unwrap();
+        assert_eq!(text("thread_id"), owner.or(Some(under)), "{each:?}");
+        if let Some(why) = why {
+            alone += 1;
+            assert_eq!(text("reason").as_deref(), Some(why.reason), "{each:?}");
+            assert_eq!(text("kind"), why.kind, "{each:?}");
+        }
+    }
+    assert!(alone > 60, "{alone}");
+}
