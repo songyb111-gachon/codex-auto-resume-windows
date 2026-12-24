@@ -25,6 +25,8 @@ from pathlib import Path
 import re
 import unittest
 
+from rustscan import product_text
+
 ROOT = Path(__file__).resolve().parents[1]
 WORD = re.compile(r"python|interpreter|bytecode|__pycache__|\bpip\b|\bPEP ?\d|\.pyw?\b|\.pyc\b", re.I)
 BACKSLASH = chr(92)
@@ -85,11 +87,9 @@ def catalogs() -> dict:
 
 def literals(text: str, rust: bool) -> list:
     """(line, literal) of every string literal of a Rust or C# source, comments skipped, raw and verbatim strings
-    read whole; a Rust file's `#[cfg(test)] mod` and everything after it left out."""
+    read whole; Rust test-only items are left out."""
     if rust:
-        cut = re.search(r"#\[cfg\(test\)\]\s*mod ", text)
-        if cut:
-            text = text[:cut.start()]
+        text = product_text(text)
     out, at, end = [], 0, len(text)
     while at < end:
         if text.startswith("//", at):

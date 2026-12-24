@@ -23,7 +23,7 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)        # rustscan lives next to this file
 
-from rustscan import Tree  # noqa: E402
+from rustscan import Tree, product_text  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACES = (ROOT / "rust" / "crates", ROOT / "advanced" / "rust" / "crates")
@@ -60,14 +60,7 @@ ORDINARY = {
 
 
 def product_part(text: str) -> str:
-    """The file up to its `#[cfg(test)] mod x {` (a test module is the file's last item); a `mod x;` ends nothing."""
-    lines = text.splitlines()
-    for index, line in enumerate(lines):
-        if line.strip() == "#[cfg(test)]":
-            following = next((each.strip() for each in lines[index + 1:] if each.strip()), "")
-            if following.startswith(("mod ", "pub mod ", "pub(crate) mod ")) and not following.endswith(";"):
-                return "\n".join(lines[:index])
-    return text
+    return product_text(text)
 
 
 def starts() -> Counter:
@@ -100,9 +93,10 @@ class DeepThreadsTests(unittest.TestCase):
 
     def test_the_scan_sees_a_thread(self):
         self.assertEqual(len(STARTS.findall("let t = std::thread::spawn(move || {});")), 1)
-        self.assertEqual(product_part("a\n#[cfg(test)]\nmod tests {\nstd::thread::spawn(\n}"), "a")
+        self.assertEqual(product_part("a\n#[cfg(test)]\nmod tests { std::thread::spawn(|| {}); }").strip(), "a")
         self.assertIn("std::thread", product_part("#[cfg(test)]\nfn x() {}\nstd::thread::spawn(|| {});"))
         self.assertIn("std::thread", product_part("#[cfg(test)]\nmod tests;\nstd::thread::spawn(|| {});"))
+        self.assertIn("std::thread", product_part("mod outer { #[cfg(test)] mod tests {} std::thread::spawn(|| {}); }"))
 
 
 if __name__ == "__main__":

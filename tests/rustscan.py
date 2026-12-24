@@ -41,9 +41,14 @@ _MASTER = re.compile(
     r"|(?P<id>(?:r#)?[A-Za-z_][A-Za-z0-9_]*)|(?P<num>[0-9][A-Za-z0-9_]*)|(?P<p>.)", re.S)
 
 
-def tokenize(text: str) -> list[Token]:
+def tokenize(text: str, spans: list[tuple[int, int]] | None = None) -> list[Token]:
     out: list[Token] = []
-    append, match, n, i, line = out.append, _MASTER.match, len(text), 0, 1
+    match, n, i, line = _MASTER.match, len(text), 0, 1
+    def append(token):
+        out.append(token)
+        if spans is not None:
+            spans.append((found.start(), i))
+
     while i < n:
         found = match(text, i)
         kind = found.lastgroup
@@ -80,9 +85,11 @@ def tokenize(text: str) -> list[Token]:
             close = '"' + "#" * (found.group().count("#"))
             j = text.find(close, i)
             j = n if j < 0 else j
-            append(Token("str", text[i:j], line))
+            body = text[i:j]
+            start_line = line
             line += text.count("\n", i, j)
             i = min(n, j + len(close))
+            append(Token("str", body, start_line))
         elif kind == "chr":
             append(Token("str", "", line))           # a character: never a word the checks look for
         else:
@@ -153,6 +160,28 @@ def cut_tests(tokens: list[Token]) -> list[Token]:
                 continue
         i += 1
     return [t for t, k in zip(tokens, keep) if k]
+
+
+def product_text(text: str) -> str:
+    """Keep source spelling and line numbers, blanking the test-only items cut by the reader."""
+    spans = []
+    tokens = tokenize(text, spans)
+    kept = {id(token) for token in cut_tests(tokens)}
+    parts, end = [], 0
+    start = None
+    for token, (left, right) in zip(tokens, spans):
+        if id(token) not in kept:
+            if start is None:
+                start = left
+            stop = right
+        elif start is not None:
+            parts.extend((text[end:start], re.sub(r"[^\r\n]", " ", text[start:stop])))
+            end, start = stop, None
+    if start is not None:
+        parts.extend((text[end:start], re.sub(r"[^\r\n]", " ", text[start:stop])))
+        end = stop
+    parts.append(text[end:])
+    return "".join(parts)
 
 
 def _test_only(tokens: list[Token], start: int, end: int) -> bool:

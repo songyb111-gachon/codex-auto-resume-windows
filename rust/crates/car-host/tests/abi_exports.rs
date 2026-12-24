@@ -56,6 +56,10 @@ fn the_six_have_the_contracts_types() {
 #[test]
 fn the_release_dll_has_no_panic_wire() {
     let Some(named) = std::env::var_os("CAR_CORE_DLL").filter(|value| !value.is_empty()) else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "CI must name the release DLL with CAR_CORE_DLL"
+        );
         eprintln!("CAR_CORE_DLL is not set: no release DLL to read");
         return;
     };
@@ -74,6 +78,10 @@ fn the_release_dll_has_no_panic_wire() {
 #[test]
 fn the_release_dll_has_no_soak_probe() {
     let Some(named) = std::env::var_os("CAR_CORE_DLL").filter(|value| !value.is_empty()) else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "CI must name the release DLL with CAR_CORE_DLL"
+        );
         eprintln!("CAR_CORE_DLL is not set: no release DLL to read");
         return;
     };

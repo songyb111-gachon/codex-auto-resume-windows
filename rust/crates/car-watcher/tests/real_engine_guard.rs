@@ -1,14 +1,46 @@
-//! The real-engine guard (car-platform `realengine`): with `CAR_NO_REAL_ENGINE` set, discovery pointed at this PC's
-//! own `LocalAppData` finds no build there, the app is not asked for one, the process list shows none of the Codex app's
-//! processes, and a start of a build in the real folder is refused before any process is made.
+//! The real-engine guard (car-platform `realengine`): discovery refuses a stand-in build treated as real when
+//! `CAR_NO_REAL_ENGINE` is set. The process list leaves out Codex's processes and a start in the real folder is refused.
 //!
 //! The test itself starts nothing: the checks it passes to discovery only record the paths they are asked about, and
 //! the one start it tries names a file that is not there.
 
 use std::sync::{Arc, Mutex};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use car_codex::system::{Platform, System};
 use car_platform::realengine;
+
+struct Home(PathBuf);
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+#[derive(Debug)]
+struct StandIn {
+    links: Arc<dyn car_config::Links>,
+    root: String,
+    real: String,
+}
+
+impl car_config::Links for StandIn {
+    fn is_symlink(&self, path: &Path) -> bool {
+        self.links.is_symlink(path)
+    }
+
+    fn engine_refused(&self, path: &str) -> bool {
+        if path.to_lowercase().starts_with(&self.root) {
+            self.links.engine_refused(&self.real)
+        } else {
+            self.links.engine_refused(path)
+        }
+    }
+}
 
 fn local_app_data() -> String {
     // The first root is the known LocalAppData's `OpenAI` (folded); its parent is the account's real LocalAppData.
@@ -35,20 +67,37 @@ fn discovery_never_reaches_this_pcs_codex_while_the_switch_is_set() {
     unsafe { std::env::set_var(realengine::SWITCH, "1") };
     let local = local_app_data();
     let platform = Platform::new();
+    let home = Home(std::env::temp_dir().join(format!("car-guard-{}", std::process::id())));
+    let build = home.0.join(r"OpenAI\Codex\bin\abcdef");
+    fs::create_dir_all(&build).unwrap();
+    let exe = build.join("codex.exe");
+    fs::write(&exe, "stand-in; never executed").unwrap();
+    let mut config = platform.config.clone();
+    config.links = Arc::new(StandIn {
+        links: config.links.clone(),
+        root: home.0.to_string_lossy().to_lowercase(),
+        real: format!("{local}\\OpenAI\\Codex\\bin\\abcdef\\codex.exe"),
+    });
+    let scratch = home.0.to_string_lossy().into_owned();
+    let env = |name: &str| (name == "LOCALAPPDATA").then(|| scratch.clone());
 
-    // Discovery over the real LocalAppData: no candidate of this PC is checked, the app's engines are not offered.
+    // Discovery and the app callback both offer the scratch engine.
     let asked: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let record = Arc::clone(&asked);
     let compatible = move |path: &str| -> Result<(), String> {
         record.lock().unwrap().push(path.to_owned());
-        Err("recorded_only".to_owned())
+        Ok(())
     };
-    let running = || car_codex::pairing::app_engines(&platform).ok();
-    let real_local = local.clone();
-    let env = move |name: &str| match name {
-        "LOCALAPPDATA" => Some(real_local.clone()),
-        _ => std::env::var(name).ok(),
-    };
+    // The control proves the stand-in is discoverable. The compatibility check never starts it.
+    // SAFETY: the single test uses only its scratch folder and recording callbacks with the switch off.
+    unsafe { std::env::remove_var(realengine::SWITCH) };
+    let control =
+        car_config::codex::discover_codex_exe(None, &compatible, None, false, false, &env, &config);
+    unsafe { std::env::set_var(realengine::SWITCH, "1") };
+    assert_eq!(Path::new(&control.unwrap()), exe);
+    assert_eq!(asked.lock().unwrap().len(), 1);
+    asked.lock().unwrap().clear();
+    let running = || Some(vec![exe.to_string_lossy().into_owned()]);
     let chosen = car_config::codex::discover_codex_exe(
         None,
         &compatible,
@@ -56,22 +105,20 @@ fn discovery_never_reaches_this_pcs_codex_while_the_switch_is_set() {
         true,
         true,
         &env,
-        &platform.config,
+        &config,
     );
     let asked = asked.lock().unwrap().clone();
     assert!(
-        asked.iter().all(|path| !realengine::is_real_engine(path)),
-        "discovery checked this PC's own Codex: {asked:?}"
+        asked.is_empty(),
+        "discovery checked the guarded stand-in: {asked:?}"
     );
     assert!(
-        chosen
-            .as_ref()
-            .map_or(true, |path| !realengine::is_real_engine(path)),
-        "discovery chose this PC's own Codex: {chosen:?}"
+        chosen.is_err(),
+        "discovery chose the guarded stand-in: {chosen:?}"
     );
 
-    // A build named by path in the real folder is as if it were not there.
-    let named = format!("{local}\\OpenAI\\Codex\\bin\\0\\codex.exe");
+    // An explicit path goes through the same guard.
+    let named = exe.to_string_lossy();
     let explicit = car_config::codex::discover_codex_exe(
         Some(&named),
         &|_: &str| Ok(()),
@@ -79,7 +126,7 @@ fn discovery_never_reaches_this_pcs_codex_while_the_switch_is_set() {
         false,
         false,
         &env,
-        &platform.config,
+        &config,
     );
     assert!(explicit.is_err(), "{explicit:?}");
 

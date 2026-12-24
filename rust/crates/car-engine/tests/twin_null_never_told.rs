@@ -51,8 +51,8 @@ fn null_is_never_told_a_move() {
     let guard = &text[..at];
     let guard = &guard[guard.rfind("pub fn moved(").expect("in Engine::moved")..];
     assert!(
-        guard.contains("if !self.plug.is_null() && text_of(row, \"state\") != Some(state) {"),
-        "told only where the plug is not NULL and the state changed: {guard}"
+        guard.contains("if !self.plug.is_null()"),
+        "NULL's no-op hook is never entered: {guard}"
     );
     assert!(Guarded::null().is_null());
     // Every other caller tells it through Engine::moved, never the plug itself.
@@ -64,4 +64,42 @@ fn null_is_never_told_a_move() {
         through >= 2,
         "the moves the engine writes go through Engine::moved"
     );
+}
+
+mod common;
+
+#[derive(Default)]
+struct Recorder(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl car_policy::plug::Plug for Recorder {
+    fn moved(&self, _row: &car_machine::json::Value, state: &str) -> car_policy::plug::Hook<()> {
+        self.0.lock().unwrap().push(state.to_owned());
+        Ok(car_policy::plug::Answer::Defer)
+    }
+}
+
+#[test]
+fn one_telling_per_real_move() {
+    for unloaded in [false, true] {
+        let recorder = Recorder::default();
+        let moves = recorder.0.clone();
+        let (mut engine, claims) = common::dispatch(
+            std::sync::Arc::new(Guarded::new(Box::new(recorder))),
+            unloaded,
+        );
+        assert_eq!(*claims.borrow(), vec![true]);
+        assert_eq!(*moves.lock().unwrap(), vec!["submitting", "waiting_retry"]);
+        let unchanged = common::record();
+        engine
+            .transition(
+                &unchanged,
+                "waiting_retry",
+                None,
+                None,
+                None,
+                car_engine::Row::new(),
+            )
+            .unwrap();
+        assert_eq!(*moves.lock().unwrap(), vec!["submitting", "waiting_retry"]);
+    }
 }

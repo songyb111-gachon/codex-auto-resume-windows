@@ -152,7 +152,15 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: cargo test
-        run: cargo test --locked
+        # The four release-only checks run against the packed programs, in the package job.
+        run: |
+          if [ "${{ matrix.workspace }}" = rust ]; then
+            host=car-host
+          else
+            host=car-adv-host
+          fi
+          cargo test --locked --workspace --exclude "$host"
+          cargo test --locked -p "$host" -- --skip the_release_dll_has_no_panic_wire --skip the_release_dll_has_no_soak_probe
 
       - name: cargo deny
         # Licences, bans, advisories and sources, blocking (D7).
@@ -264,6 +272,12 @@ jobs:
         env:
           PYTHONPATH: "src;tests"
         run: python -m unittest test_rust_release test_rust_install test_installer_blocked_program
+      # Here and not in rust-build, which every lane waits for: these are the programs the archives above were packed from.
+      - name: Check the shipped DLLs for panic wires and soak probes
+        shell: bash
+        run: |
+          (cd rust && CAR_CORE_DLL="$GITHUB_WORKSPACE/rust/target/release/car_core.dll" cargo test --locked -p car-host --test abi_exports the_release_dll_has_no_)
+          (cd advanced/rust && CAR_CORE_DLL="$GITHUB_WORKSPACE/advanced/rust/target/release/car_core.dll" cargo test --locked -p car-adv-host --test panic_feature the_release_dll_has_no_)
 
   # Gate check 2 (DECISIONS.md "When the port may go to dev and main"; plans/v0627-rust/TEST-EDITS.md "Lanes"): v0.6.26's own
   # tests, unedited, with the Rust core. From v0.6.27-beta.3 these are test.yml's suite (it calls this file); one build of
