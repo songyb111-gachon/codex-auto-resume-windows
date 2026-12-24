@@ -36,6 +36,8 @@ use car_watcher::watchloop::{
     self, Adapter, Fired, Loop, RecoveryFacts, Reload, TickEngine, World,
 };
 
+#[path = "pages.rs"]
+mod pages;
 #[path = "peak.rs"]
 mod peak;
 
@@ -378,6 +380,8 @@ struct Turned {
     named: Vec<(usize, usize, String)>,
     /// Whether what the busiest moments hold is told (repeat/peak.rs).
     peaks: bool,
+    /// Whether the pages the held blocks stand on are told (repeat/pages.rs).
+    standing: bool,
 }
 
 fn write_settings(file: &Path, style: usize) {
@@ -580,6 +584,9 @@ impl Turned {
                     committed()
                 };
                 self.pages.push(resting);
+                if self.standing {
+                    pages::told(resting);
+                }
                 println!(
                     "    hour {}: committed {busy} before rest, {resting} after",
                     self.hour
@@ -603,6 +610,7 @@ impl Turned {
             }
             let kind = DAY[self.hour % 24];
             self.hour += 1;
+            pages::hour(self.hour);
             let due = self.fire(kind);
             self.planted();
             if due {
@@ -1603,8 +1611,11 @@ fn filled_caches() -> Option<String> {
 /// `days` days in a scratch installation of its own.
 pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
     let peaks = std::env::var_os("CAR_REPEAT_PEAK").is_some();
+    let standing = std::env::var_os("CAR_REPEAT_PAGES").is_some();
     if peaks {
         peak::start();
+    } else if standing {
+        pages::start();
     }
     // CAR_REPEAT_BASE names the folder, so that the days one run kept (CAR_REPEAT_KEEP) can go on in another, from
     // CAR_REPEAT_FROM on: Codex's databases hold its whole paths. `days` counts from the first day of all.
@@ -1693,6 +1704,7 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
         named: Vec::new(),
         faults,
         peaks,
+        standing,
     };
     let code = watchloop::run(&mut world, &mut Loop::new(), false, None);
     let lived = Lived {

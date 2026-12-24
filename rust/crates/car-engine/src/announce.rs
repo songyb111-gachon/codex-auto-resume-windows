@@ -144,7 +144,7 @@ impl Engine {
         if self.announced.len() > 4096 {
             self.announced.clear();
         }
-        self.announced.insert(key);
+        self.announced.insert(&key);
         let mut payload = py::row(vec![
             ("thread_id", get(row, "thread_id").clone()),
             ("interruption_id", get(row, "interruption_id").clone()),
