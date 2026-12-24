@@ -139,7 +139,18 @@ impl Glyph {
         dpi: Dpi,
         shape: &dyn Shape,
     ) -> Drawn<Glyph> {
-        let lines = outlines(button, restores, at, dpi, shape)
+        Self::scaled(drawing, button, restores, at, dpi, shape, 1.)
+    }
+    pub fn scaled(
+        drawing: &Drawing,
+        button: Button,
+        restores: bool,
+        at: Pixels,
+        dpi: Dpi,
+        shape: &dyn Shape,
+        factor: f32,
+    ) -> Drawn<Glyph> {
+        let lines = outlines(button, restores, at, dpi, shape, factor)
             .iter()
             .map(|outline| drawing.geometry(outline))
             .collect::<Drawn<_>>()?;
@@ -147,7 +158,7 @@ impl Glyph {
             lines,
             // Never under a device pixel.
             stroke: Stroke {
-                width: STROKE.max(1.0 / dpi.scale()),
+                width: (STROKE * factor).max(1.0 / dpi.scale()),
                 round: true,
             },
         })
@@ -166,15 +177,16 @@ fn outlines(
     at: Pixels,
     dpi: Dpi,
     shape: &dyn Shape,
+    factor: f32,
 ) -> Vec<Outline> {
     let scale = dpi.scale();
     // The box is centred on a whole pixel.
     let from = |start: i32, length: i32| {
-        let room = f64::from(length) - f64::from(GLYPH) * f64::from(scale);
+        let room = f64::from(length) - f64::from(GLYPH * factor) * f64::from(scale);
         to_dips(start + (room / 2.0).round_ties_even() as i32, scale)
     };
     let (left, top) = (from(at.x, at.w), from(at.y, at.h));
-    let point = |x: f32, y: f32| Point::new(left + x, top + y);
+    let point = |x: f32, y: f32| Point::new(left + x * factor, top + y * factor);
     let line = |from: (f32, f32), to: (f32, f32)| Outline {
         start: point(from.0, from.1),
         pieces: vec![Piece::Line(point(to.0, to.1))],
@@ -182,7 +194,10 @@ fn outlines(
     };
     let square = |y: f32, side: f32| {
         let at = point(0.65, y);
-        shape.outline(Rect::new(at.x, at.y, side, side), GLYPH_CORNER)
+        shape.outline(
+            Rect::new(at.x, at.y, side * factor, side * factor),
+            GLYPH_CORNER * factor,
+        )
     };
     match button {
         Button::Minimise => vec![line((0.5, 5.5), (9.5, 5.5))],
@@ -193,7 +208,7 @@ fn outlines(
             let c = GLYPH_CORNER;
             let arc = |x: f32, y: f32| Piece::Arc {
                 to: point(x, y),
-                radius: c,
+                radius: c * factor,
                 large: false,
             };
             let behind = Outline {

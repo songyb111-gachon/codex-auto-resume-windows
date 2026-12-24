@@ -53,9 +53,11 @@
 pub mod access;
 pub mod audit;
 pub mod callout;
+pub mod chrome;
 pub mod clock;
 pub mod combo;
 pub mod controls;
+pub mod dialog;
 pub mod edit;
 pub mod layout;
 pub mod light;

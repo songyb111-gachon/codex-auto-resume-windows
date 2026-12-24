@@ -35,9 +35,10 @@ const WM_NCUAHDRAWFRAME: u32 = 0x00AF;
 impl Procedure for Inner {
     fn message(&self, window: HWND, message: u32, w: WPARAM, l: LPARAM) -> Option<LRESULT> {
         self.window.set(window);
-        let answered = self
-            .by_others(message, w, l)
-            .or_else(|| self.answer(window, message, w, l));
+        let answered = self.modal(message, w, l).or_else(|| {
+            self.by_others(message, w, l)
+                .or_else(|| self.answer(window, message, w, l))
+        });
         if message == WM_NCDESTROY {
             self.window.set(HWND::default());
         }
@@ -218,10 +219,13 @@ impl Inner {
                 let least = self.sizes.get().least(dpi, self.frame(dpi), room);
                 // SAFETY: Windows hands this message the structure, to be changed until it is answered.
                 let info = unsafe { &mut *(l.0 as *mut MINMAXINFO) };
-                info.ptMinTrackSize = POINT {
-                    x: least.0,
-                    y: least.1,
-                };
+                // A zero minimum (Timeline) leaves Windows' own track limits intact.
+                if least.0 > 0 {
+                    info.ptMinTrackSize.x = least.0;
+                }
+                if least.1 > 0 {
+                    info.ptMinTrackSize.y = least.1;
+                }
                 DONE
             }
             WM_GETDPISCALEDSIZE if self.framed && stance(window) == Stance::Normal => {

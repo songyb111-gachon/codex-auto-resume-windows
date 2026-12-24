@@ -1,0 +1,396 @@
+use super::*;
+use car_platform::ui::window::modal::{Observer, Signal};
+use std::{cell::Cell, rc::Weak};
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Action {
+    Open,
+    Minimise,
+    Restore,
+    Move,
+    Resize,
+    Scale,
+    ThemeChanged,
+    VeilFailed,
+    Close,
+    Shutdown,
+    OwnerClosed,
+    Lost,
+    ReceiverGone,
+    Complete,
+    Accept,
+    Child,
+    Return,
+}
+#[derive(Clone, Copy, Default, Debug)]
+pub(super) struct State {
+    pub wait: bool,
+    pub hidden: bool,
+    pub visible: bool,
+    pub ended: bool,
+    pub child: bool,
+    pub bare: bool,
+    pub deferred: bool,
+}
+impl State {
+    pub fn apply(&mut self, e: Action) -> Option<Outcome> {
+        use Action::*;
+        if self.ended {
+            self.visible = false;
+            return None;
+        }
+        match e {
+            Open => self.visible = true,
+            Minimise => self.hidden = true,
+            Restore => self.hidden = false,
+            Move | Resize => {}
+            Scale | ThemeChanged => self.deferred = true,
+            VeilFailed => self.bare = true,
+            Child => self.child = true,
+            Return => self.child = false,
+            Close | Accept if self.wait || self.child => return None,
+            Complete if !self.wait => return None,
+            _ => {
+                self.ended = true;
+                self.visible = false;
+                return Some(match e {
+                    Complete => Outcome::Done,
+                    Accept => Outcome::Accept,
+                    _ => Outcome::Cancel,
+                });
+            }
+        };
+        None
+    }
+}
+/// Publish the terminal state and answer before releasing the native pair.
+/// Destruction can synchronously deliver another close or focus notification.
+pub(super) fn transition<T>(
+    current: &Cell<State>,
+    mail: &Cell<Option<Outcome>>,
+    windows: &RefCell<Option<T>>,
+    event: Action,
+) {
+    let mut state = current.get();
+    let result = state.apply(event);
+    current.set(state);
+    if let Some(answer) = result {
+        mail.set(Some(answer));
+        let released = windows.take();
+        drop(released);
+    }
+}
+type Cover = dyn Fn(&Window) -> Option<Veil>;
+/// Lifetime of one ShowDialog. Only weak hooks live on the two windows.
+/// The mailbox survives the receiver and is drained once by the caller.
+pub struct Session {
+    cover: Box<Cover>,
+    pub ticket: Ticket,
+    owner: Weak<Window>,
+    windows: RefCell<Option<Rc<Modal>>>,
+    question: RefCell<Dialog>,
+    state: Cell<State>,
+    answer: Cell<Option<Outcome>>,
+    saved: Cell<Option<NodeId>>,
+    clock: Rc<Clock>,
+    fade: RefCell<Fade>,
+    fading: Cell<bool>,
+    first: Cell<bool>,
+    came_on: Cell<bool>,
+    notified: Cell<bool>,
+}
+impl Session {
+    pub fn ask<R: Receiver + 'static>(
+        owner: &Rc<Window>,
+        receiver: &Rc<RefCell<R>>,
+        mut question: Dialog,
+        work: Pixels,
+        theme: &Theme,
+        clock: Rc<Clock>,
+        saved: Option<NodeId>,
+    ) -> Drawn<Rc<Self>> {
+        let pair = Rc::new(question.windows(owner, receiver, work, theme)?);
+        let state = State {
+            wait: question.progress.is_some(),
+            hidden: owner.stance() == Stance::Minimised,
+            ..Default::default()
+        };
+        let fading = clock.motion() != Motion::Nothing && pair.dialog.cloaked();
+        if fading {
+            pair.dialog.fade(0)?;
+        }
+        let weak = Rc::downgrade(receiver);
+        let theme = theme.clone();
+        let s = Rc::new(Self {
+            cover: Box::new(move |owner| cover(owner, &weak.upgrade()?, &theme).ok().flatten()),
+            ticket: Ticket::new(),
+            owner: Rc::downgrade(owner),
+            windows: RefCell::new(Some(pair.clone())),
+            question: RefCell::new(question),
+            state: Cell::new(state),
+            answer: Cell::new(None),
+            saved: Cell::new(saved),
+            clock,
+            fade: RefCell::default(),
+            fading: Cell::new(fading),
+            first: Cell::new(true),
+            came_on: Cell::default(),
+            notified: Cell::default(),
+        });
+        let show = pair.dialog.cues();
+        s.with_dialog(|d| d.cues(show));
+        let observer: Rc<dyn Observer> = s.clone();
+        owner.observe(&observer, true);
+        pair.dialog.observe(&observer, false);
+        Ok(s)
+    }
+    pub fn nested<R: Receiver + 'static>(
+        &self,
+        receiver: &Rc<RefCell<R>>,
+        question: Dialog,
+        work: Pixels,
+        theme: &Theme,
+    ) -> Option<Drawn<Rc<Self>>> {
+        let pair = self.pair()?;
+        let focus = self.question.try_borrow().ok()?.focus;
+        Some(Self::ask(
+            &pair.dialog,
+            receiver,
+            question,
+            work,
+            theme,
+            self.clock.clone(),
+            focus,
+        ))
+    }
+    fn pair(&self) -> Option<Rc<Modal>> {
+        self.windows.borrow().clone()
+    }
+    pub fn with_window<T>(&self, f: impl FnOnce(&Window) -> T) -> Option<T> {
+        self.pair().map(|p| f(&p.dialog))
+    }
+    pub fn with_dialog<T>(&self, f: impl FnOnce(&mut Dialog) -> T) -> Option<T> {
+        if self.state.get().ended {
+            return None;
+        }
+        Some(f(&mut *self.question.try_borrow_mut().ok()?))
+    }
+    fn send(&self, event: Action) {
+        transition(&self.state, &self.answer, &self.windows, event);
+    }
+    pub fn take(&self, id: Ticket) -> Option<Outcome> {
+        if id == self.ticket {
+            self.answer.take()
+        } else {
+            None
+        }
+    }
+    pub fn deferred(&self) -> bool {
+        self.state.get().deferred
+    }
+    pub fn restore(&self, tree: &Tree) -> Option<NodeId> {
+        let owner = self.owner.upgrade()?;
+        if !self.state.get().ended || !owner.enabled() || !owner.foreground() || !owner.visible() {
+            return None;
+        }
+        let id = self.saved.take()?;
+        super::keys::stops(tree).contains(&id).then_some(id)
+    }
+    pub fn show(&self) -> Drawn<()> {
+        if self.state.get().visible {
+            return Ok(());
+        }
+        self.send(Action::Open);
+        if !self.state.get().hidden {
+            self.reveal()?;
+        }
+        Ok(())
+    }
+    fn reveal(&self) -> Drawn<()> {
+        let Some(pair) = self.pair() else {
+            return Ok(());
+        };
+        let Some(parent) = self
+            .owner
+            .upgrade()
+            .filter(|o| o.has_receiver() && pair.dialog.has_receiver())
+        else {
+            self.send(Action::Lost);
+            return Ok(());
+        };
+        let veil = (self.cover)(&parent);
+        if veil.is_none() {
+            self.send(Action::VeilFailed)
+        }
+        pair.prepare(&parent, veil);
+        let alpha = if self.fading.get() { 0 } else { 255 };
+        if let Err(e) = pair.reveal(alpha) {
+            self.send(Action::Lost);
+            return Err(e);
+        }
+        if alpha != 0 && !self.notified.replace(true) {
+            self.came_on.set(true);
+        }
+        Ok(())
+    }
+    pub fn take_came_on(&self) -> bool {
+        self.came_on.take()
+    }
+    fn tick(&self) {
+        let Some(pair) = self.pair() else { return };
+        if !self.fading.get()
+            || !self.state.get().visible
+            || self.state.get().hidden
+            || pair.dialog.cloaked()
+        {
+            return;
+        }
+        let first = self.first.replace(false);
+        pair.dialog.flush_frame(first, false);
+        let alpha = self.fade.borrow_mut().frame(self.clock.now());
+        if alpha > 0 && !self.notified.replace(true) {
+            self.came_on.set(true);
+        }
+        if pair.fade(alpha).is_err() {
+            self.send(Action::Lost);
+            return;
+        }
+        if alpha == 255 {
+            self.fading.set(false);
+            pair.dialog.flush_frame(false, true);
+        }
+    }
+    fn route(&self, f: impl FnOnce(&mut Dialog) -> Option<Outcome>) {
+        if self.pair().is_none_or(|p| p.dialog.held()) {
+            return;
+        }
+        self.send(Action::Return);
+        if let Some(Some(out)) = self.with_dialog(f) {
+            self.send(match out {
+                Outcome::Accept => Action::Accept,
+                Outcome::Cancel => Action::Close,
+                Outcome::Done => Action::Complete,
+            })
+        }
+    }
+    pub fn advance(&self, ticket: Ticket, fraction: f64) {
+        if ticket == self.ticket
+            && self
+                .with_dialog(|d| d.advance(&self.clock, fraction))
+                .flatten()
+                == Some(Outcome::Done)
+        {
+            self.send(Action::Complete)
+        }
+    }
+    pub fn checked(&self) -> Option<bool> {
+        self.question.try_borrow().ok()?.checked()
+    }
+    pub fn press(&self, id: NodeId) {
+        if self.pair().is_none_or(|p| p.dialog.held()) {
+            return;
+        }
+        if self.with_dialog(|d| d.choice == Some(id)).unwrap_or(false) {
+            self.with_dialog(|d| d.choose(&self.clock, !d.checked().unwrap_or(false)));
+            return;
+        }
+        self.route(|d| d.press(id))
+    }
+    pub fn key(&self, k: Key) {
+        self.route(|d| d.key(&self.clock, k))
+    }
+}
+impl Observer for Session {
+    fn fading(&self) -> bool {
+        self.fading.get() && self.state.get().visible && !self.state.get().hidden
+    }
+    fn input(&self, event: &car_platform::ui::window::Event) -> bool {
+        use car_platform::ui::window::Event;
+        match event {
+            Event::Key(k)
+                if !k.held.alt && !k.held.control && matches!(k.code, 9 | 13 | 27 | 32) =>
+            {
+                if k.code == 13
+                    && self.question.try_borrow().is_ok_and(|d| {
+                        d.focus
+                            .and_then(|id| d.tree.get::<Editor>(id))
+                            .is_some_and(|e| e.field().multiline() && e.field().writable())
+                    })
+                {
+                    return false;
+                }
+                if k.code == 32
+                    && self.question.try_borrow().is_ok_and(|d| {
+                        d.focus.is_none_or(|id| {
+                            Some(id) != d.choice && d.tree.get::<AnswerButton>(id).is_none()
+                        })
+                    })
+                {
+                    return false;
+                }
+                self.key(*k);
+                true
+            }
+            Event::SystemChar(c) | Event::Text(c) if !c.is_control() => {
+                self.route(|d| d.character(*c, matches!(event, Event::SystemChar(_))));
+                self.state.get().ended
+            }
+            _ => false,
+        }
+    }
+    fn notify(&self, owner: bool, event: Signal) {
+        use Action::*;
+        if self.state.get().ended {
+            return;
+        }
+        let Some(parent) = self.owner.upgrade() else {
+            self.send(OwnerClosed);
+            return;
+        };
+        if !parent.has_receiver() {
+            self.send(ReceiverGone);
+            return;
+        }
+        let action = match event {
+            Signal::Cues(show) if !owner => {
+                self.with_dialog(|d| d.cues(show));
+                return;
+            }
+            Signal::Focus(on) if !owner => {
+                self.with_dialog(|d| d.activation(&self.clock, on));
+                return;
+            }
+            Signal::Tick if !owner => {
+                self.tick();
+                return;
+            }
+            Signal::Close if owner => OwnerClosed,
+            Signal::Close => {
+                self.send(if self.pair().is_some_and(|p| p.dialog.held()) {
+                    Child
+                } else {
+                    Return
+                });
+                Close
+            }
+            Signal::Shutdown => Shutdown,
+            Signal::Gone => Lost,
+            Signal::ReceiverGone => ReceiverGone,
+            Signal::Minimise if owner => Minimise,
+            Signal::Restore if owner => Restore,
+            Signal::Scale => Scale,
+            Signal::Theme => ThemeChanged,
+            Signal::Move if owner => Move,
+            Signal::Resize if owner => Resize,
+            _ => return,
+        };
+        let before = self.state.get();
+        self.send(action);
+        if before.visible && before.hidden != self.state.get().hidden {
+            if before.hidden {
+                let _ = self.reveal();
+            } else if let Some(pair) = self.pair() {
+                pair.hide();
+            }
+        }
+    }
+}

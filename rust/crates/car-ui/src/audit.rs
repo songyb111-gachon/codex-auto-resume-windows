@@ -14,9 +14,20 @@
 //! [`compare`] is its other half: two pictures laid over each other.
 
 pub mod compare;
+mod contracts;
+mod driver;
+mod page;
+pub use driver::*;
+pub use page::*;
+#[cfg(test)]
+mod caption;
+#[cfg(test)]
+mod dialogs;
+#[cfg(test)]
+mod faults;
 
 use car_brand::colour;
-use car_platform::ui::{Colour, Rect};
+use car_platform::ui::{Colour, Rect, frame::Bounds};
 
 use crate::access::{Focus, Key, Ready, Role, Said};
 use crate::layout::{Flow, Kind, Measuring};
@@ -84,6 +95,23 @@ pub fn audit(
             said: seen.widget.map(|widget| widget.said()),
             ground: own.unwrap_or(behind),
         };
+        if thing.role() == Some(Role::Edit) {
+            let mut shown = tree.pixels(seen.id);
+            let mut node = seen.id;
+            while let Some(id) = tree.holder(node) {
+                if tree.page(id).is_some() {
+                    break;
+                }
+                shown = shown.common(tree.pixels(id));
+                node = id;
+            }
+            let height = measuring
+                .measure
+                .font_height(crate::theme::Role::Body.style(measuring.text));
+            if shown.h < (height * tree.scale()).round() as i32 {
+                report.say(&thing, "text line cut by ancestor".into());
+            }
+        }
         if let Some(widget) = seen.widget {
             if tree.style(seen.id).kind == Kind::Leaf {
                 room_for_words(&mut report, &thing, widget, measuring);
@@ -132,11 +160,11 @@ fn room_for_words(
         thing.rect.h - pad.top - pad.bottom,
     );
     let need = widget.widths(&measuring).least;
-    if need > wide + PIXEL {
+    if need > wide + PIXEL / measuring.scale {
         report.say(thing, format!("needs {need:.0} wide, has {wide:.0}"));
     }
     let need = widget.height(&measuring, wide);
-    if need > high + PIXEL {
+    if need > high + 0.001 {
         report.say(thing, format!("needs {need:.0} high, has {high:.0}"));
     }
 }
@@ -178,17 +206,24 @@ fn kind_name(role: Role) -> String {
     }
 }
 
-fn contrast(ink: Colour, ground: Colour) -> Option<f64> {
+pub(crate) fn contrast(ink: Colour, ground: Colour) -> Option<f64> {
     let hex = |colour: Colour| format!("#{:02x}{:02x}{:02x}", colour.r, colour.g, colour.b);
     colour::contrast(&hex(ink), &hex(ground)).ok()
 }
 
 fn reaches_past(report: &mut Report<'_>, thing: &Thing<'_>, holder: &Thing<'_>) {
-    let (rect, room) = (thing.rect, holder.rect);
-    let along = rect.x < room.x - PIXEL || rect.end_x() > room.end_x() + PIXEL;
-    // A page is as long as what it holds; only its sides cut.
+    let (rect, mut room) = (thing.rect, holder.rect);
     let paged = report.tree.page(holder.id).is_some();
-    let down = !paged && (rect.y < room.y - PIXEL || rect.end_y() > room.end_y() + PIXEL);
+    if let Some(track) = report.tree.track(holder.id) {
+        let scale = report.tree.scale();
+        let gutter = (crate::scroll::GUTTER * scale).round_ties_even() / scale;
+        if track.x < room.centre().x {
+            room.x += gutter;
+        }
+        room.w -= gutter;
+    }
+    let along = rect.x < room.x - 0.001 || rect.end_x() > room.end_x() + 0.001;
+    let down = !paged && (rect.y < room.y - 0.001 || rect.end_y() > room.end_y() + 0.001);
     let at = |rect: Rect| format!("{:.0},{:.0} {:.0}x{:.0}", rect.x, rect.y, rect.w, rect.h);
     if along && paged {
         let what = format!(
@@ -226,7 +261,26 @@ fn overlaps(report: &mut Report<'_>, things: &[Thing<'_>]) {
 fn names(report: &mut Report<'_>, said: &[&Thing<'_>]) {
     for thing in said {
         let Some(said) = &thing.said else { continue };
-        if said.name.is_empty() && (said.can_act() || said.role == Role::Image) {
+        if said.name.contains('\u{2060}') || said.help.contains('\u{2060}') {
+            report.say(thing, "has a display joiner in its spoken words".to_owned());
+        }
+        if said.name.trim().is_empty()
+            && (said.can_act()
+                || matches!(
+                    said.role,
+                    Role::Image
+                        | Role::Combo
+                        | Role::List
+                        | Role::Edit
+                        | Role::Number
+                        | Role::Button
+                        | Role::Link
+                        | Role::Check
+                        | Role::Radio
+                        | Role::Switch
+                        | Role::Tab
+                ))
+        {
             report.say(thing, "has no name a screen reader can say".to_owned());
         }
     }
@@ -279,6 +333,22 @@ fn focus_order(report: &mut Report<'_>, said: &[&Thing<'_>], flow: Flow) {
         let middle = next.rect.centre().y;
         let one_line = middle > before.rect.y && middle < before.rect.end_y();
         // The top of the next column is above and further on; that is the way a page is read.
+        if one_line
+            && report
+                .tree
+                .get::<crate::dialog::AnswerButton>(before.id)
+                .is_some_and(|b| b.affirmative)
+            && report
+                .tree
+                .get::<crate::dialog::AnswerButton>(next.id)
+                .is_some_and(|b| !b.affirmative)
+            && report.tree.holder(before.id) == report.tree.holder(next.id)
+        {
+            if next_start >= start {
+                report.say(next, "dismissal must precede the action on screen".into())
+            }
+            continue;
+        }
         let what = if above && next_start < end - PIXEL {
             "stands above"
         } else if one_line && next_start < start - PIXEL {
@@ -301,7 +371,17 @@ fn focus_order(report: &mut Report<'_>, said: &[&Thing<'_>], flow: Flow) {
             stop.role() == thing.role()
                 && report.tree.holder(stop.id) == report.tree.holder(thing.id)
         });
-        if thing.is_used() && !thing.is_stop() && !grouped {
+        // SoftChrome.cs 1520. The window menu gives every caption command
+        // its keyboard path. No other button may claim this exception.
+        let menu = report
+            .tree
+            .get::<crate::chrome::CaptionButton>(thing.id)
+            .is_some()
+            || report
+                .tree
+                .get::<crate::chrome::Spoken<crate::controls::icon::Icon>>(thing.id)
+                .is_some();
+        if thing.is_used() && !thing.is_stop() && !grouped && !menu {
             report.say(thing, "cannot be reached with the keyboard".to_owned());
         }
     }
