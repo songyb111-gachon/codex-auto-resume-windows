@@ -550,6 +550,12 @@ impl Turned {
                         peak::turn(true);
                     }
                 }
+                if self.hour.is_multiple_of(DAY.len())
+                    && READ.contains(&day)
+                    && let Ok(kept) = std::env::var("CAR_REPEAT_KEEP")
+                {
+                    copy(&self.side.base, &Path::new(&kept).join(day.to_string()));
+                }
                 let resting = if self.hour.is_multiple_of(DAY.len())
                     && (READ.contains(&day) || day == self.days)
                 {
@@ -881,6 +887,20 @@ pub fn files(root: &Path) -> BTreeMap<String, u64> {
     found
 }
 
+/// A whole folder, for the days kept (CAR_REPEAT_KEEP).
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("a folder of its own");
+    for entry in std::fs::read_dir(from).expect("the home").flatten() {
+        let (path, there) = (entry.path(), to.join(entry.file_name()));
+        if path.is_dir() {
+            copy(&path, &there);
+        } else {
+            // A lock another handle holds is not the home's.
+            let _ = std::fs::copy(&path, &there);
+        }
+    }
+}
+
 pub fn told(day: &Day, took: Duration) -> String {
     format!(
         "day {}: {} blocks, {} bytes held, sqlite {}, native {}, committed {}, private {}, {} handles, {} threads, {} \
@@ -1030,7 +1050,9 @@ impl World for Turned {
         let (store, from) = self.app.open_store()?;
         store.set_enabled(true, self.side.clock.now())?;
         self.store = Rc::downgrade(&store);
-        fill_journal(&self.side.base, self.side.clock.now());
+        if self.hour == 0 {
+            fill_journal(&self.side.base, self.side.clock.now());
+        }
         Ok((store, from))
     }
     fn engine_moved(&mut self) -> bool {
@@ -1443,6 +1465,10 @@ pub fn check(edition: &str, plug: &Plug, bound: &Most) {
     for (blocks, bytes, frames) in lived.named.iter().take(40) {
         println!("    held of the last day: {blocks} blocks, {bytes} bytes: {frames}");
     }
+    if std::env::var_os("CAR_REPEAT_FROM").is_some() {
+        println!("    a part of the days, read and not judged: {wrong:#?}");
+        return;
+    }
     let at = lived.readings.len();
     wrong.extend(judge(
         &lived.readings[at - 2],
@@ -1570,11 +1596,26 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
     if peaks {
         peak::start();
     }
-    let base = std::env::temp_dir().join(format!("car-days-{name}-{}", std::process::id()));
+    // CAR_REPEAT_BASE names the folder, so that the days one run kept (CAR_REPEAT_KEEP) can go on in another, from
+    // CAR_REPEAT_FROM on: Codex's databases hold its whole paths. `days` counts from the first day of all.
+    let base = std::env::var_os("CAR_REPEAT_BASE").map_or_else(
+        || std::env::temp_dir().join(format!("car-days-{name}-{}", std::process::id())),
+        PathBuf::from,
+    );
     let _ = std::fs::remove_dir_all(&base);
+    let lived = meter::asked("CAR_REPEAT_FROM", 0) as usize;
     let home = base.join("home");
-    std::fs::create_dir_all(home.join("config")).expect("a scratch home");
-    let side = Rc::new(Side::at(&base, BASE));
+    let side = Rc::new(if lived == 0 {
+        std::fs::create_dir_all(home.join("config")).expect("a scratch home");
+        Side::at(&base, BASE)
+    } else {
+        let kept = std::env::var("CAR_REPEAT_KEPT").expect("where the days are kept");
+        copy(&Path::new(&kept).join(lived.to_string()), &base);
+        let made = lived as u64 * 1_000_000;
+        let codex = crate::world::CodexHome::lived(&base.join("codex"), made);
+        let start = BASE + (lived * DAY.len()) as f64 * HOUR;
+        Side::over(&base, start, codex, Vec::new())
+    });
     let project = base.to_string_lossy().into_owned();
     let paths = car_watcher::app::paths(Some(&home.to_string_lossy()), &project).expect("paths");
     let settings = PathBuf::from(&paths.settings_file);
@@ -1591,6 +1632,9 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
             car_watcher::numbers::LIMIT,
         ),
     ] {
+        if lived > 0 {
+            continue;
+        }
         let room = limit as usize - 3000;
         std::fs::write(file, line.repeat(room / line.len())).expect("a log");
     }
@@ -1623,7 +1667,7 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
         sizes,
         asleep: Arc::default(),
         style: 0,
-        hour: 0,
+        hour: lived * DAY.len(),
         days,
         due: None,
         later: Vec::new(),
