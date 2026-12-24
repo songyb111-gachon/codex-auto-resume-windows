@@ -305,6 +305,12 @@ pub(super) fn picture(
     let whole = tree.rect(tree.root());
     bitmap
         .draw(|painter| {
+            // A fresh WIC target has no ground of the job's until we give it one. A tree need
+            // not cover every pixel (in particular at a clipped or antialiased edge).
+            painter.clear(match ground {
+                Ground::Opaque => skin.colour(Token::Canvas),
+                Ground::Clear => Default::default(),
+            });
             let with = Paint {
                 painter,
                 skin,

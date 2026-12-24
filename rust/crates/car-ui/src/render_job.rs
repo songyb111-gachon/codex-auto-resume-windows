@@ -119,7 +119,6 @@ impl Answers {
     }
 }
 
-/// `text` with the reason it could not be done.
 /// The scale everything is drawn at: the display's, `scale`, times the text size `asked` for (`text`). The words and what
 /// holds them grow alike, as the C# windows do, so what is drawn is told the plain text size.
 fn grown(scale: f64, asked: &Json) -> f32 {
@@ -127,6 +126,7 @@ fn grown(scale: f64, asked: &Json) -> f32 {
     scale as f32 * crate::theme::TextSize::new(text).factor()
 }
 
+/// `what` with the reason it could not be done.
 fn because(what: &str, error: impl std::fmt::Display) -> String {
     format!("{what}: {error}")
 }
@@ -135,6 +135,44 @@ fn because(what: &str, error: impl std::fmt::Display) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn untouched_pixels_have_the_jobs_ground() {
+        use crate::clock::Clock;
+        use crate::layout::{Flow, Style};
+        use crate::paint::Skin;
+        use crate::theme::{Appearance, Design, Theme, Token};
+        use crate::tree::Tree;
+        use car_platform::ui::Drawing;
+        use car_platform::ui::painter::Ground;
+
+        let drawing = Drawing::new().unwrap();
+        let look = window::Look {
+            scale: 1.5,
+            locale: "en".to_owned(),
+            theme: Theme::new(Appearance::Dark, Design::Soft, None),
+            flow: Flow::LeftToRight,
+        };
+        let skin = Skin::new(&drawing, look.theme.clone());
+        let canvas = skin.colour(Token::Canvas);
+        for (ground, pixel) in [
+            (Ground::Opaque, [canvas.b, canvas.g, canvas.r, 255]),
+            (Ground::Clear, [0; 4]),
+        ] {
+            let bytes = window::picture(
+                &drawing,
+                &mut Tree::new(Style::default(), None),
+                (3, 2),
+                &skin,
+                &window::setter(&drawing, "en"),
+                &Clock::at_moment(std::time::Duration::ZERO),
+                &look,
+                ground,
+            )
+            .unwrap();
+            assert_eq!(bytes, pixel.repeat(6));
+        }
+    }
 
     #[test]
     fn a_program_is_asked_only_by_the_variables() {

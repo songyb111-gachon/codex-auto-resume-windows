@@ -65,6 +65,7 @@ pub fn audit(
     measuring: Measuring<'_>,
     flow: Flow,
 ) -> Vec<String> {
+    measuring.measure.set_scale(measuring.scale);
     let mut things: Vec<Thing<'_>> = Vec::new();
     let mut report = Report {
         place,

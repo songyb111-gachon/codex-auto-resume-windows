@@ -1,9 +1,11 @@
 //! Every state of every control in every design, theme, scale and letter size, read either way.
 
-use car_platform::ui::Pixels;
+use car_platform::ui::painter::{Bitmap, Ground};
+use car_platform::ui::{Pixels, Point, Rect, to_dips};
 use car_ui::clock::Pace;
 use car_ui::layout::Flow;
-use car_ui::theme::{Appearance, Design, TextSize, Theme};
+use car_ui::paint::Body;
+use car_ui::theme::{Appearance, Corner, Design, TextSize, Theme, Token};
 use std::collections::BTreeMap;
 
 use crate::common::SYSTEM;
@@ -293,6 +295,60 @@ fn cut(picture: &Picture, rect: Pixels, turned: bool) -> Vec<[u8; 3]> {
     cut
 }
 
+/// Soft.SwitchLive moves the knob inside the track. Neither the track nor its anti-aliased edge is
+/// reflected. Draw the C# on-state geometry independently, at the two positions Mirror.X gives it.
+fn on_track(kit: &Kit, view: &View, area: Pixels, mirrored: bool) -> Vec<[u8; 3]> {
+    let skin = kit.skin(view);
+    let scale = view.scale;
+    let mut bitmap = Bitmap::new(
+        &kit.drawing,
+        (area.x + area.w + 1) as u32,
+        (area.y + area.h + 1) as u32,
+        scale,
+        Ground::Opaque,
+    )
+    .unwrap();
+    bitmap
+        .draw(|painter| {
+            painter.clear(skin.colour(Token::Card));
+            let height = (22.0 * scale).round_ties_even() as i32;
+            let track = Pixels::new(area.x, area.y + (area.h - height) / 2, area.w, height);
+            let accent = skin.colour(Token::Accent);
+            skin.body(
+                painter,
+                Rect::new(
+                    to_dips(track.x, scale),
+                    to_dips(track.y, scale),
+                    to_dips(track.w, scale),
+                    to_dips(track.h, scale),
+                ),
+                Body {
+                    corner: Corner::Round,
+                    fill: accent,
+                    edge: accent,
+                    depth: None,
+                },
+            );
+            // 16 DIP knob, 3 DIP inset at the on end.
+            let x = to_dips(area.x, scale)
+                + if mirrored {
+                    11.0
+                } else {
+                    to_dips(area.w, scale) - 11.0
+                };
+            let y = to_dips(track.y, scale) + to_dips(height, scale) / 2.0;
+            painter.fill_circle(Point::new(x, y), 8.0, skin.colour(Token::OnAccent));
+        })
+        .unwrap();
+    let picture = Picture {
+        width: bitmap.size().0 as usize,
+        pixels: bitmap.pixels().unwrap(),
+        control: area,
+        pace: Pace::Still,
+    };
+    cut(&picture, area, false)
+}
+
 #[test]
 fn read_from_the_right_a_control_is_its_mirror_image() {
     // Without depth: a shadow falls to the lower right whichever way the page is read.
@@ -332,6 +388,30 @@ fn read_from_the_right_a_control_is_its_mirror_image() {
             }
             to.x += to.w - from.w;
             to.w = from.w;
+            // Mirror.Box moves the radio mark (checked below), leaving the card itself where it
+            // was. Compare both edges in their original direction, including every corner pixel.
+            if name.starts_with("choice") {
+                for offset in [0, one.control.w - wide] {
+                    let edge = |picture: &Picture| {
+                        let mut area = picture.control;
+                        area.x += offset;
+                        area.w = wide;
+                        cut(picture, area, false)
+                    };
+                    assert!(edge(one) == edge(other), "{name} edge {offset} at {scale}");
+                }
+                continue;
+            }
+            if name == "switch-on-rest" {
+                for (picture, area, mirrored) in [(one, from, false), (other, to, true)] {
+                    let expected = on_track(&kit, &view("en"), area, mirrored);
+                    assert!(
+                        cut(picture, area, false) == expected,
+                        "{name} at {scale}, mirrored {mirrored}"
+                    );
+                }
+                continue;
+            }
             let apart = cut(one, from, false)
                 .into_iter()
                 .zip(cut(other, to, true))

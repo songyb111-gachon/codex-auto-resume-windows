@@ -455,13 +455,16 @@ impl Surface for Small {
             Style::default(),
             Some(Box::new(Light(title.to_owned()))),
         );
-        build.words(head, title, Role::Title, Token::Ink);
+        let title = Label::new(title, Role::Title, Token::Ink).surface();
+        build.add(head, Style::default(), Some(Box::new(title)));
         for line in vm["lines"].as_array().into_iter().flatten() {
             let line = line.as_str().unwrap_or_default();
-            build.words(root, line, Role::Body, Token::Ink);
+            let line = Label::new(line, Role::Body, Token::Ink).surface();
+            build.add(root, Style::default(), Some(Box::new(line)));
         }
         if let Some(action) = vm["action"].as_str() {
-            let button = Button::new(action, access::Role::Button, None);
+            let mut button = Button::new(action, access::Role::Button, None);
+            button.label = button.label.surface();
             build.button(root, "action", button);
         }
         Ok(Laid {

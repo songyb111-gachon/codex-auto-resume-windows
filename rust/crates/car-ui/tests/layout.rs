@@ -142,6 +142,29 @@ fn record() {
 }
 
 #[test]
+fn a_surface_height_uses_the_recorded_scale_before_it_is_arranged() {
+    let setter = common::setter(&Drawing::new().unwrap(), "ko");
+    let recorder = Recorder::new(&setter);
+    let tall = |measure: &dyn Measure, scale| {
+        worded().tall(
+            420,
+            Measuring {
+                measure,
+                scale,
+                text: TextSize::default(),
+            },
+        )
+    };
+    let first = tall(&recorder, 1.5);
+    assert_eq!(setter.scale(), 1.5);
+    let second = tall(&recorder, 1.0);
+    let measured = Recorded::read(&recorder.table()).unwrap();
+    assert_eq!(tall(&measured, 1.0), second);
+    assert_eq!(tall(&measured, 1.5), first);
+    assert!(measured.unknown().is_empty());
+}
+
+#[test]
 fn words_are_given_the_width_they_need_from_the_recorded_table() {
     let measured = Recorded::read(&std::fs::read_to_string(TABLE).unwrap()).unwrap();
     let all = worded_rects(&measured);

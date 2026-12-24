@@ -110,7 +110,19 @@ fn the_generators_readers_take_what_a_rust_program_answers_twice_the_same() {
             other.keys().collect::<Vec<_>>()
         );
         for (name, bytes) in &one {
-            assert!(bytes == &other[name], "{theme}/{name} differs in two runs");
+            if bytes != &other[name] {
+                let second = &other[name];
+                let at = bytes
+                    .iter()
+                    .zip(second)
+                    .position(|(a, b)| a != b)
+                    .unwrap_or(bytes.len().min(second.len()));
+                panic!(
+                    "{theme}/{name} differs in two runs at byte {at}: {:?} and {:?}",
+                    bytes.get(at),
+                    second.get(at)
+                );
+            }
         }
         // The two folders compared frame by frame say so as well, and the two themes do not.
         let compared = |one: PathBuf, other: PathBuf| {
@@ -256,6 +268,20 @@ fn a_host_plans_from_the_words_a_job_measured_and_no_others() {
     let (code, case) = plan(rows.clone());
     assert_eq!((code, &case["error"]), (0, &Value::Null));
     assert_eq!(plan_at(1.0, 2.0, rows), (code, case.clone()));
+    // SurfaceText's flags and physical pixels, including a fractional product of scale and text size.
+    for (scale, text) in [(1.0, 1.0), (1.25, 1.5), (1.5, 1.25), (2.0, 1.0)] {
+        let pixels = json!([
+            ["title", "Watching", 400, 0x0c20, 122, 42],
+            ["title", "Watching", 123, 0x2c10, 122, 42],
+        ]);
+        let (status, drawn) = plan_at(scale, text, pixels.clone());
+        assert_eq!(status, 0, "{drawn}");
+        let rect = &drawn["plan"]["items"][2]["rect"];
+        assert_eq!(rect[2].as_i64().unwrap() - rect[0].as_i64().unwrap(), 123);
+        let mut missing = pixels;
+        missing[1][2] = json!(122);
+        assert_eq!(plan_at(scale, text, missing).0, 1);
+    }
     assert_eq!(case["plan"]["size"], json!([640, 2 * (14 + 24 + 14)]));
     let words = &case["plan"]["items"][2];
     assert_eq!(words["text"], "Watching");

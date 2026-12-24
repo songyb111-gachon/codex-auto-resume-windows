@@ -18,6 +18,11 @@ pub trait Measure {
     /// The narrowest room its words go in unbroken.
     fn narrowest(&self, text: &str, style: Style) -> f32;
 
+    /// The font's own height, in DIPs. A stand-in without separate font metrics has just its line.
+    fn font_height(&self, style: Style) -> f32 {
+        self.extent("0", &Setting::line(style)).line()
+    }
+
     /// The scale of the screen the answers are for from now on: letters are as wide as that screen's pixels let them.
     fn set_scale(&self, _scale: f32) {}
 
@@ -40,6 +45,12 @@ impl Measure for Typesetter {
     fn narrowest(&self, text: &str, style: Style) -> f32 {
         self.paragraph(text, &Setting::line(style))
             .and_then(|made| made.narrowest())
+            .map_err(|error| self.fail(error))
+            .unwrap_or_default()
+    }
+
+    fn font_height(&self, style: Style) -> f32 {
+        Typesetter::font_height(self, style)
             .map_err(|error| self.fail(error))
             .unwrap_or_default()
     }
@@ -84,6 +95,10 @@ fn question(text: &str, setting: Option<&Setting>, style: Style, scale: f32) -> 
         }
     };
     format!("{scale:?} {:?} {weight} {asked} {text:?}", style.size)
+}
+
+fn font_question(style: Style, scale: f32) -> String {
+    format!("font {scale:?} {style:?}")
 }
 
 /// Asks another, and keeps what it said.
@@ -135,6 +150,18 @@ impl Measure for Recorder<'_> {
             },
         );
         width
+    }
+
+    fn font_height(&self, style: Style) -> f32 {
+        let height = self.asked.font_height(style);
+        self.said.borrow_mut().insert(
+            font_question(style, self.scale.get()),
+            Extent {
+                height,
+                ..Extent::default()
+            },
+        );
+        height
     }
 
     fn set_scale(&self, scale: f32) {
@@ -211,6 +238,10 @@ impl Measure for Recorded {
             .width
     }
 
+    fn font_height(&self, style: Style) -> f32 {
+        self.answer(font_question(style, self.scale.get())).height
+    }
+
     fn set_scale(&self, scale: f32) {
         self.scale.set(scale);
     }
@@ -237,12 +268,17 @@ mod tests {
                     measure.extent(text, &Setting::words(style, 70.0)),
                     measure.extent(text, &Setting::line(style)),
                     measure.narrowest(text, style),
+                    measure.font_height(style),
                 )
             })
         };
         let said = ask(&recorder);
+        recorder.set_scale(1.5);
+        let larger = ask(&recorder);
         let recorded = Recorded::read(&recorder.table()).unwrap();
         assert_eq!(ask(&recorded), said);
+        recorded.set_scale(1.5);
+        assert_eq!(ask(&recorded), larger);
         assert!(recorded.unknown().is_empty());
         assert_eq!(recorded.narrowest("other", style), 0.0);
         assert_eq!(recorded.unknown().len(), 1);

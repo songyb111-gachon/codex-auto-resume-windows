@@ -6,7 +6,7 @@
 //! line, one answer a line, a picture handed over as a file beside its digest (build/surface_render.py `Session`).
 //! [`Drawn`] is a session's drawing half for anything this crate lays out.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fs;
 use std::io::{BufRead, Write};
@@ -16,7 +16,7 @@ use std::time::Duration;
 use car_platform::paths::sha256_hex;
 use car_platform::ui::painter::Ground;
 use car_platform::ui::text::{Extent, Fit, Setting, Style, Typesetter};
-use car_platform::ui::{Drawing, Pixels};
+use car_platform::ui::{Drawing, Pixels, to_pixels};
 use serde_json::json;
 
 use super::window::{Look, picture, setter};
@@ -39,12 +39,16 @@ pub trait Surfaces {
     fn call(&mut self, name: &str, args: &Json, pictures: &mut Pictures) -> Result<Json, String>;
 }
 
-/// Words measured before, as a job brings them: `measure` rows of role, text, room, fit, width and height. The room is in
-/// DIPs, null for a line with no end; the fit is 0 for a line, 1 for words that break, 2 for an ellipsis. A role is
-/// [`Role`]'s name in small letters.
+/// The two sets of DrawText flags in SurfaceFonts.cs SurfaceText.Measure.
+const LINE: u32 = 0x400 | 0x800 | 0x20;
+const WORDS: u32 = 0x400 | 0x800 | 0x10 | 0x2000;
+
+/// A job's rows of role, text, room, flags, width and height. SurfaceText asks in whole pixels.
+/// The example's rows use DIPs and fit 0 (line, null room), 1 (words) or 2 (ellipsis).
 #[derive(Debug, Default)]
 pub struct Table {
-    rows: HashMap<(String, String, u8, Option<i64>), Extent>,
+    rows: HashMap<(String, String, u32, Option<i64>), Extent>,
+    scale: Cell<f32>,
     unknown: RefCell<Vec<String>>,
 }
 
@@ -61,11 +65,18 @@ impl Table {
     pub fn read(table: &Json) -> Table {
         let row = |row: &Json| {
             let size = |at: usize| row[at].as_f64().map(|each| each as f32);
+            let flags = u32::try_from(row[3].as_u64()?).ok()?;
+            let room = match flags {
+                // DT_SINGLELINE with DT_CALCRECT measures the full line at any width.
+                LINE => None,
+                WORDS => Some(row[2].as_i64()?),
+                _ => row[2].as_f64().map(hundredths),
+            };
             let key = (
                 row[0].as_str()?.to_owned(),
                 row[1].as_str()?.to_owned(),
-                u8::try_from(row[3].as_u64()?).ok()?,
-                row[2].as_f64().map(hundredths),
+                flags,
+                room,
             );
             let extent = Extent {
                 width: size(4)?,
@@ -77,6 +88,7 @@ impl Table {
         let rows = table["measure"].as_array().into_iter().flatten();
         Table {
             rows: rows.filter_map(row).collect(),
+            scale: Cell::new(1.0),
             unknown: RefCell::default(),
         }
     }
@@ -89,6 +101,10 @@ impl Table {
 }
 
 impl Measure for Table {
+    fn set_scale(&self, scale: f32) {
+        self.scale.set(scale);
+    }
+
     fn extent(&self, text: &str, setting: &Setting) -> Extent {
         let fit = match setting.fit {
             Fit::Line => 0,
@@ -107,6 +123,24 @@ impl Measure for Table {
             let key = (role, text.to_owned(), fit, room);
             if let Some(found) = self.rows.get(&key) {
                 return *found;
+            }
+            let scale = self.scale.get();
+            let pixels = match setting.fit {
+                Fit::Line => Some((LINE, None)),
+                Fit::Words if setting.room.is_finite() => {
+                    let width = to_pixels(setting.room, scale).max(1);
+                    Some((WORDS, Some(i64::from(width))))
+                }
+                _ => None,
+            };
+            if let Some((flags, width)) = pixels
+                && let Some(found) = self.rows.get(&(key.0.clone(), key.1.clone(), flags, width))
+            {
+                return Extent {
+                    width: found.width / scale,
+                    height: found.height / scale,
+                    lines: found.lines,
+                };
             }
             last = key.0;
         }

@@ -16,8 +16,9 @@ use super::{
 };
 use crate::clock::{Clock, Glide, PRESS, TRANSITION};
 use crate::layout::{Flow, Measuring, Widths};
+use crate::measure::Measure;
 use crate::paint::{Body, RING_WIDTH};
-use crate::theme::{Corner, Recipe, Role, Token, mix};
+use crate::theme::{Corner, Recipe, Role, TextSize, Token, mix};
 use crate::tree::{Change, Paint, Widget};
 
 /// What is free before the number and after the buttons.
@@ -27,8 +28,8 @@ const AFTER: f32 = 4.0;
 const INDENT: f32 = 4.0;
 /// How wide the buttons are, in device pixels.
 const BUTTONS: f32 = 16.0;
-/// How much taller than a line the edit and its buttons are, in device pixels, and what is free round them.
-const TALLER: f32 = 3.0;
+/// UpDownBase.PreferredHeight with BorderStyle.None adds three device pixels to Font.Height.
+const EDIT_EXTRA: f32 = 3.0;
 const ROUND: f32 = 4.0;
 /// How wide a wedge is, where there is room for it with this much beside.
 const WEDGE: f32 = 7.0;
@@ -82,13 +83,15 @@ pub struct Number {
     line: Glide<f32>,
 }
 
-/// Its two buttons, `line` being how tall a line of its number is.
-fn buttons(rect: Rect, flow: Flow, line: f32, scale: f32) -> Rect {
+fn preferred_height(measure: &dyn Measure, text: TextSize, scale: f32) -> f32 {
+    measure.font_height(Role::Body.style(text)) + EDIT_EXTRA / scale
+}
+
+fn buttons(rect: Rect, flow: Flow, tall: f32, scale: f32) -> Rect {
     let wide = BUTTONS / scale;
-    let tall = (line * scale).ceil() / scale + TALLER / scale;
     let place = Rect::new(rect.w - exact(AFTER, scale) - wide, 0.0, wide, tall);
     flow.place(place, rect.w)
-        .moved(rect.x, rect.y + middle(rect.h, tall, scale))
+        .moved(rect.x, rect.y + middle(rect.h, tall, scale).max(0.0))
 }
 
 impl Number {
@@ -141,8 +144,7 @@ impl Number {
     /// Which half `at` is on. The buttons are as tall as the well here for the pointer: what is above the upper wedge is
     /// still its half.
     fn half_at(at: &Where<'_>, point: Point) -> Option<Half> {
-        let strip = buttons(at.rect, at.flow, 0.0, at.scale);
-        let strip = Rect::new(strip.x, at.rect.y, strip.w, at.rect.h);
+        let strip = buttons(at.rect, at.flow, at.rect.h, at.scale);
         strip.contains(point).then(|| {
             if point.y < strip.y + strip.h / 2.0 {
                 Half::More
@@ -172,10 +174,9 @@ impl Widget for Number {
     }
 
     fn height(&self, with: &Measuring<'_>, _width: f32) -> f32 {
-        let line = self.words.extent(with, f32::INFINITY).height;
-        let line = (line * with.scale).ceil() / with.scale;
+        let spin = preferred_height(with.measure, with.text, with.scale);
         let field = exact(LAYOUT.at("field_height").f() as f32, with.scale);
-        field.max(line + TALLER / with.scale + exact(ROUND, with.scale))
+        field.max(spin + exact(ROUND, with.scale))
     }
 
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
@@ -202,13 +203,9 @@ impl Widget for Number {
         self.words
             .draw(with, Number::room(rect, with.flow, scale), ink);
 
-        let one = self.words.setting(with.text, f32::INFINITY);
-        let tall = with
-            .setter
-            .paragraph(self.words.text(), &one)
-            .map_or(0.0, |line| line.extent().height);
+        let tall = preferred_height(with.setter, with.text, scale);
         let strip = buttons(rect, with.flow, tall, scale);
-        let upper = (strip.h * scale / 2.0).floor() / scale;
+        let upper = (strip.h * scale).round().div_euclid(2.0) / scale;
         let shown = f64::from(self.pill.value(clock));
         if shown > 0.0 && !skin.theme().is_contrast() {
             let (top, tall) = match self.half {

@@ -11,15 +11,17 @@ use std::any::Any;
 
 use car_platform::ui::access::{self, Key, Said};
 use car_platform::ui::painter::Painter;
-use car_platform::ui::text::{Align, Fit, Setting, Typesetter};
+use car_platform::ui::text::Typesetter;
 use car_platform::ui::{Colour, DrawError, Pixels, Point, Rect, to_dips, to_pixels};
 
 use crate::clock::Clock;
 use crate::layout::{Flow, Kind, Measuring, Pass, Placed, Style, Widths, track};
-use crate::measure::padding;
 use crate::paint::Skin;
 use crate::scroll::{Extents, Scroller};
-use crate::theme::{Role, TextSize, Token};
+use crate::theme::TextSize;
+
+mod label;
+pub use label::Label;
 
 /// A node of one tree. One that was taken out stays unknown for ever, whatever stands in its place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -407,7 +409,6 @@ impl Tree {
         }
         let another = self.room != room;
         self.room = room;
-        measuring.measure.set_scale(room.scale);
         let mut pass = Pass::new(
             self,
             Measuring {
@@ -605,119 +606,4 @@ struct Found {
     pages: Vec<(NodeId, Rect, Colour)>,
     /// What asked for another frame.
     moving: Vec<NodeId>,
-}
-
-/// Words on the page.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Label {
-    text: String,
-    role: Role,
-    token: Token,
-    fit: Fit,
-    align: Align,
-}
-
-impl Label {
-    pub fn new(text: impl Into<String>, role: Role, token: Token) -> Label {
-        Label {
-            text: text.into(),
-            role,
-            token,
-            fit: Fit::Words,
-            align: Align::Start,
-        }
-    }
-
-    /// One line, ended with an ellipsis where its room ends.
-    pub fn one_line(self) -> Label {
-        Label {
-            fit: Fit::Ellipsis,
-            ..self
-        }
-    }
-
-    pub fn align(self, align: Align) -> Label {
-        Label { align, ..self }
-    }
-
-    pub fn set_text(&mut self, text: &str) -> Option<Change> {
-        (self.text != text).then(|| {
-            text.clone_into(&mut self.text);
-            Change::Size
-        })
-    }
-
-    fn setting(&self, text: TextSize, room: f32) -> Setting {
-        Setting {
-            style: self.role.style(text),
-            fit: self.fit,
-            align: self.align,
-            room,
-        }
-    }
-}
-
-/// A line is given this much more than it was measured to need, or the rounding of its own letters' sum could break it.
-const HAIR: f32 = 0.02;
-
-impl Widget for Label {
-    fn name(&self) -> &str {
-        &self.text
-    }
-
-    fn ink(&self, skin: &Skin) -> Option<Colour> {
-        Some(skin.colour(self.token))
-    }
-
-    fn widths(&self, with: &Measuring<'_>) -> Widths {
-        let style = self.role.style(with.text);
-        let whole = with.measure.extent(&self.text, &Setting::line(style));
-        let (before, after) = padding(whole.line(), with.scale);
-        let around = before + after;
-        let ideal = whole.width + around;
-        let least = match self.fit {
-            Fit::Words => with.measure.narrowest(&self.text, style) + around,
-            Fit::Line => ideal,
-            // An ellipsis and a letter or two.
-            Fit::Ellipsis => ideal.min(3.0 * style.size + around),
-        };
-        Widths { least, ideal }
-    }
-
-    fn height(&self, with: &Measuring<'_>, width: f32) -> f32 {
-        let style = self.role.style(with.text);
-        let line = with.measure.extent(&self.text, &Setting::line(style));
-        let (before, after) = padding(line.line(), with.scale);
-        with.measure
-            .extent(
-                &self.text,
-                &self.setting(with.text, width - before - after + HAIR),
-            )
-            .height
-    }
-
-    fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
-        let colour = with.skin.colour(self.token);
-        let laid = |setting: &Setting| {
-            with.setter
-                .paragraph(&self.text, setting)
-                .map_err(|error| with.painter.fail(error))
-                .ok()
-        };
-        let Some(line) = laid(&Setting::line(self.role.style(with.text))) else {
-            return;
-        };
-        let (before, after) = padding(line.extent().line(), with.painter.scale());
-        let at = Point::new(rect.x + before, rect.y);
-        let Some(words) = laid(&self.setting(with.text, rect.w - before - after + HAIR)) else {
-            return;
-        };
-        if words.is_cut() && self.fit != Fit::Ellipsis {
-            // A letter wider than the room there is stays in it, as Windows' own labels have it.
-            with.painter
-                .clipped(rect, |painter| painter.text(&words, at, colour));
-        } else {
-            with.painter.text(&words, at, colour);
-        }
-    }
 }

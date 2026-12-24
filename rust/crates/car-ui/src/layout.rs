@@ -243,6 +243,8 @@ pub(crate) struct Pass<'a> {
 
 impl<'a> Pass<'a> {
     pub fn new(tree: &'a Tree, measuring: Measuring<'a>) -> Pass<'a> {
+        // The height pass of a surface precedes its first arrangement.
+        measuring.measure.set_scale(measuring.scale);
         Pass {
             tree,
             measuring,

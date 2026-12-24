@@ -446,6 +446,25 @@ impl Typesetter {
         self.reading
     }
 
+    /// The height of the font in DIPs (System.Drawing.Font.Height), independent of the text laid out in it.
+    pub fn font_height(&self, style: Style) -> Drawn<f32> {
+        let weight = match style.weight {
+            Weight::Regular => DWRITE_FONT_WEIGHT_NORMAL,
+            Weight::Strong => strong_of(self.face),
+        };
+        match super::letters::height(
+            &self.drawing.0.dwrite,
+            self.face,
+            weight,
+            style.size,
+            self.scale(),
+        ) {
+            Some(height) => Ok(height),
+            // A missing family is drawn in DirectWrite's fallback.
+            None => Ok(self.paragraph("0", &Setting::line(style))?.extent().line()),
+        }
+    }
+
     fn format(&self, setting: &Setting) -> Drawn<(IDWriteTextFormat, bool)> {
         let Setting {
             style, fit, align, ..

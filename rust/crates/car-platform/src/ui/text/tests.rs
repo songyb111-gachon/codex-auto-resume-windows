@@ -15,6 +15,17 @@ fn korean() -> Typesetter {
 }
 
 #[test]
+fn font_height_rounds_the_design_line_after_scaling_the_em() {
+    let setter = Typesetter::new(&Drawing::new().unwrap(), "en", Reading::LeftToRight);
+    // Segoe UI regular: 2724 units per line, 2048 per em. At 110 % the 13.2 px em
+    // still has an 18 px line, whereas rounding the em up to 14 first would give 19.
+    for (scale, pixels) in [(1.0, 16), (1.1, 18), (1.5, 24), (2.0, 32)] {
+        setter.set_scale(scale);
+        assert_eq!(setter.font_height(BODY).unwrap(), pixels as f32 / scale);
+    }
+}
+
+#[test]
 fn a_korean_line_ends_only_at_a_space() {
     let setter = korean();
     // From the widest word on: a narrower room has to break it.
@@ -198,11 +209,14 @@ fn the_spaces_a_line_ends_in_can_be_clicked_and_its_break_cannot() {
     let setter = korean();
     let far = |y| Point::new(900.0, y);
     let line = setter.paragraph("abc   ", &Setting::line(BODY)).unwrap();
+    assert_eq!(line.lines()[0].range, 0..3);
+    assert_eq!(line.lines()[0].end, 6);
     assert_eq!(line.hit(far(5.0)).unwrap(), (6, false));
     let after = line.caret(4, false).unwrap().x;
     assert_eq!(line.hit(Point::new(after + 0.3, 5.0)).unwrap(), (4, false));
 
     let two = setter.paragraph("ab \r\ncd", &Setting::line(BODY)).unwrap();
+    assert_eq!(two.lines()[0].end, 3);
     let below = two.lines()[1].top + 2.0;
     assert_eq!(two.hit(far(5.0)).unwrap(), (3, false), "before the break");
     assert_eq!(two.hit(far(below)).unwrap(), (7, false));
@@ -212,5 +226,6 @@ fn the_spaces_a_line_ends_in_can_be_clicked_and_its_break_cannot() {
         .paragraph("abc def", &Setting::words(BODY, 30.0))
         .unwrap();
     assert_eq!(wrapped.lines().len(), 2);
+    assert_eq!(wrapped.lines()[0].end, wrapped.lines()[0].range.end);
     assert_eq!(wrapped.hit(far(5.0)).unwrap(), (3, true));
 }

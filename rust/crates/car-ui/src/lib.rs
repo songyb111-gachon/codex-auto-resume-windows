@@ -20,8 +20,9 @@
 //! | [`render_job`] | the jobs the picture generators give a program, answered with their own files | WindowRender.cs, SurfaceRender.cs, SurfaceRenderServe.cs |
 //! | [`tree`] | the retained tree: what is where, and what has to be drawn again | |
 //!
-//! Lengths are DIPs. Every length becomes whole device pixels once, when it enters the layout, and the mirror image a
-//! right-to-left language is read in is taken of those, once, at the end: so it is exact.
+//! Lengths are DIPs. Each layout pass sets its measure's scale before asking about words. The boxes are mirrored
+//! once in whole device pixels for right-to-left reading. Like the C# window, we redraw each shape at its new place,
+//! preserving the direction of light and the way an edge is anti-aliased.
 //!
 //! # What the seats after this one plug in
 //!

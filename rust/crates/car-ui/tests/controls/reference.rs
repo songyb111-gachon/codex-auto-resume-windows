@@ -179,6 +179,52 @@ fn differences(name: &str, case: &Case, picture: &Picture, scale: f32) -> Vec<St
     found
 }
 
+/// Soft.SwitchLive and ChoiceCard.OnPaint move the mark's box, then draw it facing the
+/// same way. At 150 % both moves are whole pixels. Read the C# samples in their original
+/// order at the new position. Plain has no shadow to move into or out of.
+#[test]
+fn the_c_sharp_knob_and_radio_mark_stand_at_the_right_to_left_positions() {
+    let kit = Kit::new();
+    let samples = reference();
+    for name in ["plain-light-150", "plain-dark-150"] {
+        let view = View {
+            language: "ar",
+            ..view(name)
+        };
+        let setter = kit.setter(view.language);
+        let skin = kit.skin(&view);
+        let mut scenes: BTreeMap<_, _> = cases(&view, &setter).into_iter().collect();
+        // The mark and a DIP or two on each side.
+        for (control, span) in [
+            ("switch-on-rest", 20..38),
+            ("choice-on-rest", 12..32),
+            ("choice-off-rest", 12..32),
+        ] {
+            let case = &samples[name][control];
+            let picture = draw(
+                &kit,
+                &view,
+                &setter,
+                &skin,
+                scenes.get_mut(control).unwrap(),
+            );
+            let at = picture.control;
+            let pixels = |dips| car_platform::ui::to_pixels(dips as f32, view.scale);
+            // Mirror the span in the whole control, including the switch's label.
+            let shift = at.w - pixels(span.start) - pixels(span.end);
+            for x in pixels(span.start)..pixels(span.end) {
+                let sample = (pixels(12) + x) as usize;
+                let pixel = picture.at(at.x + x + shift, at.y + case.at.1);
+                assert!(
+                    off(&[pixel], case.row[sample]) <= most(&case.row, sample, edge(control)),
+                    "{name} {control} column {x}: expected {:?}, got {pixel:?}",
+                    case.row[sample]
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn every_control_is_the_c_sharp_windows() {
     let kit = Kit::new();

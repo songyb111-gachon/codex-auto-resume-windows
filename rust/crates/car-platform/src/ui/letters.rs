@@ -104,6 +104,23 @@ fn contrast() -> u32 {
     }
 }
 
+/// Font.Height uses the family's design line spacing and the unrounded em, even for a hinted font.
+pub(super) fn height(
+    dwrite: &IDWriteFactory1,
+    family: &str,
+    weight: DWRITE_FONT_WEIGHT,
+    size: f32,
+    scale: f32,
+) -> Option<f32> {
+    let face = face(dwrite, family, weight)?;
+    let mut metrics = windows::Win32::Graphics::DirectWrite::DWRITE_FONT_METRICS::default();
+    // SAFETY: the face writes one structure of this frame.
+    unsafe { face.GetMetrics(&mut metrics) };
+    let spacing =
+        f32::from(metrics.ascent) + f32::from(metrics.descent) + f32::from(metrics.lineGap);
+    Some((size * scale * spacing / f32::from(metrics.designUnitsPerEm)).ceil() / scale)
+}
+
 /// Whether GDI smooths the letters of `family` both ways at `pixels` to the em. A face this Windows does not have, or
 /// one that does not say, is smoothed along the line only.
 pub(super) fn smooth(
