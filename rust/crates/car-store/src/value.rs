@@ -376,7 +376,7 @@ mod tests {
         };
         let all = "SELECT n FROM t ORDER BY n";
         let refused = checked(&db, all, &[], odd).unwrap_err();
-        assert_eq!(refused.to_string(), "two");
+        assert_eq!(refused.to_string(), "StoreError: two");
         assert_eq!(
             checked(&db, "SELECT n FROM t WHERE n<>2 ORDER BY n", &[], odd).unwrap(),
             [int(1), int(3)]
