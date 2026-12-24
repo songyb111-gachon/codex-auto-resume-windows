@@ -61,7 +61,9 @@ fn a_rollout_that_cannot_be_stated_is_unknown_and_one_not_there_is_skipped() {
         let calls = Cell::new(0);
         let answer = reader
             .activity_with_stat(&threads, &now, &recent, &booted, &|path| {
-                assert_eq!(PathBuf::from(path), rollout);
+                // The reader resolves its home: where TEMP has a short name (RUNNER~1) only the end is spelled alike.
+                let end = rollout.strip_prefix(std::env::temp_dir()).unwrap();
+                assert!(std::path::Path::new(path).ends_with(end), "{path}");
                 calls.set(calls.get() + 1);
                 Err(io::Error::from(kind))
             })
