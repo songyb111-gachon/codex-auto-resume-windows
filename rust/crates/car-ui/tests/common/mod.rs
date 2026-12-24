@@ -8,6 +8,7 @@ use std::time::Duration;
 use car_platform::ui::painter::{Bitmap, Ground};
 use car_platform::ui::text::{Align, Reading, Typesetter};
 use car_platform::ui::{Colour, Drawing, Rect};
+use car_ui::access::{self, Focus, Press, Said};
 use car_ui::clock::Clock;
 use car_ui::layout::{Edges, Flow, Kind, Measuring, Place, Style, Widths};
 use car_ui::paint::{Body, Skin};
@@ -67,6 +68,22 @@ impl Widget for Button {
         self.label.name()
     }
 
+    fn said(&self) -> Said<'_> {
+        Said {
+            press: Some(Press),
+            focus: Focus::Can,
+            ..Said::new(access::Role::Button, self.name())
+        }
+    }
+
+    fn ink(&self, skin: &Skin) -> Option<Colour> {
+        self.label.ink(skin)
+    }
+
+    fn ground(&self, skin: &Skin) -> Option<Colour> {
+        Some(skin.colour(Token::Raised))
+    }
+
     fn widths(&self, with: &Measuring<'_>) -> Widths {
         let widths = self.label.widths(with);
         Widths {
@@ -114,6 +131,10 @@ impl Widget for Well {
 pub struct Light;
 
 impl Widget for Light {
+    fn said(&self) -> Said<'_> {
+        Said::new(access::Role::Image, "Watching")
+    }
+
     fn widths(&self, _with: &Measuring<'_>) -> Widths {
         Widths {
             least: 16.0,

@@ -20,17 +20,28 @@ soak-probe = []
 # v0.6.29 window step W0b: the drawing layer (`ui`: Direct2D, DirectWrite, WIC and the D3D11 swap chain) the Rust windows
 # stand on. Off by default: only car-ui turns it on, so hook, bridge, watcher core and setup core name none of it
 # (car-bin's tests/headless_imports.rs reads their import tables).
+# W0e: `ui::access`, the UI Automation providers, is part of it.
 ui = [
+    "dep:windows-core",
     "dep:windows-numerics",
     "windows/Win32_Graphics_Direct2D",
     "windows/Win32_Graphics_Direct2D_Common",
     "windows/Win32_Graphics_Direct3D",
     "windows/Win32_Graphics_Direct3D11",
+    "windows/Win32_Graphics_DirectComposition",
     "windows/Win32_Graphics_DirectWrite",
+    "windows/Win32_Graphics_Dwm",
     "windows/Win32_Graphics_Dxgi",
     "windows/Win32_Graphics_Dxgi_Common",
     "windows/Win32_Graphics_Imaging",
+    "windows/Win32_System_Ole",
+    "windows/Win32_UI_Accessibility",
+    "windows/Win32_UI_Controls",
+    "windows/Win32_UI_HiDpi",
 ]
+# Step W0e: windows that are never shown and a UI Automation client, for the tests that read a tree from a second process
+# (`ui::access::probe`). Only a crate's dev-dependencies turn it on; a shipped build never has it.
+access-probe = ["ui"]
 
 [dependencies]
 car-machine = { path = "../car-machine" }
@@ -96,3 +107,11 @@ schannel = "0.1.26"
 # `ui` only: the point and matrix types Direct2D's calls take (the `windows` crate names them from this crate of its own and
 # does not re-export it; it was in the lock already as that crate's dependency).
 windows-numerics = { version = "0.3", optional = true }
+
+# `ui` only: `#[implement]`, which makes a type of ours a COM object (the UI Automation providers), writes this crate's name.
+# In the lock already: the `windows` crate stands on it.
+windows-core = { version = "0.62", optional = true }
+
+[dev-dependencies]
+# The tests of `ui`'s edge ask the brand's own shape for the corner, and hold the picture to the C# window's bytes.
+car-brand = { path = "../car-brand" }

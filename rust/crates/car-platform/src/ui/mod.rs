@@ -9,16 +9,35 @@
 //! | [`Drawing`] | the factories: Direct2D, DirectWrite, WIC. They belong to no device and outlive every loss |
 //! | [`text`] | the faces, a paragraph laid out, Korean words kept whole, clean text for everything but the screen |
 //! | [`painter`] | the calls that draw, over any `ID2D1RenderTarget`, and [`painter::Bitmap`], the target in memory |
+//! | [`access`] | what a screen reader is told: UI Automation providers over plain data the window hands in |
+//! | [`png`] | picture files, for the render jobs and what compares them |
 //! | [`device`] | the D3D11 device and its flip-model swap chain, in one struct that is dropped and rebuilt when lost |
+//! | [`window`] [`loop`](r#loop) [`frame`] [`edge`] [`screen`] [`peer`] [`dpi`] | the frame every window stands in (W0a): start at [`window`] |
+//! | [`taskbar`] | the icons a window gives the taskbar, and who owns which |
 //!
 //! No `windows` type leaves this module: what comes out is a number, a rectangle, bytes, or a type of ours that owns
 //! its COM object and gives it back in `Drop`. Every type here stays on the thread that made it (COM's single-threaded
 //! apartment; the interfaces are not `Send`, so the compiler holds that). Nothing here reads a setting, the theme, the
 //! language or the clock: the caller hands them in. Lengths are DIPs (1/96 inch) unless the name says pixels.
 
+pub mod access;
+mod chords;
 pub mod device;
+pub mod dpi;
+pub mod edge;
+pub mod frame;
+mod graphics;
+mod letters;
+pub mod r#loop;
 pub mod painter;
+pub mod peer;
+pub mod png;
+pub mod screen;
+mod shown;
+mod stamp;
+pub mod taskbar;
 pub mod text;
+pub mod window;
 
 use std::fmt;
 use std::marker::PhantomData;
@@ -209,10 +228,10 @@ impl Pixels {
     }
 }
 
-/// `length` DIPs in whole device pixels at `scale`: halves away from zero, so a box and its mirror image in a room of
-/// whole pixels land on the same grid once each edge is rounded from the side it was measured from.
+/// `length` DIPs in whole device pixels at `scale`, halves to the even one, as the C# window rounds (`Soft.Px`,
+/// `Math.Round`): 3 at 150 % is 4, not 5.
 pub fn to_pixels(length: f32, scale: f32) -> i32 {
-    (f64::from(length) * f64::from(scale)).round() as i32
+    (f64::from(length) * f64::from(scale)).round_ties_even() as i32
 }
 
 /// `pixels` device pixels in DIPs at `scale`.
@@ -306,6 +325,8 @@ struct Factories {
     round: ID2D1StrokeStyle,
     dwrite: IDWriteFactory1,
     wic: IWICImagingFactory,
+    /// The graphics devices this thread's canvases draw with, as long as one of them does.
+    graphics: graphics::Shared,
     // Last: the interfaces above go before the apartment they live in.
     _apartment: Apartment,
 }
@@ -355,6 +376,7 @@ impl Drawing {
             round: round.into(),
             dwrite,
             wic,
+            graphics: graphics::Shared::default(),
             _apartment: apartment,
         })))
     }

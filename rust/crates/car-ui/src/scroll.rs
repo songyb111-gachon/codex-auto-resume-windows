@@ -6,6 +6,7 @@
 
 use std::time::Duration;
 
+use car_brand::motion;
 use car_platform::ui::painter::Painter;
 use car_platform::ui::{Colour, Pixels, Point, Rect, to_dips};
 
@@ -69,9 +70,14 @@ impl Extents {
             return (0, track);
         }
         let share = f64::from(track) * f64::from(self.viewport) / f64::from(self.extent);
-        let length = (share.round() as i32).max(least.min(track)).min(track);
+        let length = (share.round_ties_even() as i32)
+            .max(least.min(track))
+            .min(track);
         let way = f64::from(track - length) * f64::from(self.clamp(offset));
-        ((way / f64::from(self.range())).round() as i32, length)
+        (
+            (way / f64::from(self.range())).round_ties_even() as i32,
+            length,
+        )
     }
 
     /// The offset a pill `length` long at `start` in a groove `track` long stands for.
@@ -81,7 +87,7 @@ impl Extents {
             return 0;
         }
         let way = f64::from(self.range()) * f64::from(start.clamp(0, travel));
-        (way / f64::from(travel)).round() as i32
+        (way / f64::from(travel)).round_ties_even() as i32
     }
 
     /// A page on: what shows, less a line that stays from the page before.
@@ -95,7 +101,7 @@ impl Extents {
             Wheel::Lines(lines) => f64::from(lines) * f64::from(line),
             Wheel::Page => f64::from(self.page(line)),
         };
-        -(f64::from(delta) * amount / 120.0).round() as i32
+        -(f64::from(delta) * amount / 120.0).round_ties_even() as i32
     }
 
     /// The offset that shows `top` to `bottom` with `room` round it, moving as little as it can; its top when it is
@@ -176,7 +182,7 @@ impl Scroller {
         let rescaled = f64::from(scale) / f64::from(self.scale);
         (self.extents, self.scale) = (extents, scale);
         let wanted = f64::from(self.offset.target());
-        let kept = extents.clamp((wanted * rescaled).round() as i32);
+        let kept = extents.clamp((wanted * rescaled).round_ties_even() as i32);
         if rescaled != 1.0 || kept as f32 != self.offset.target() {
             self.offset.jump(kept as f32);
         }
@@ -192,7 +198,8 @@ impl Scroller {
 
     /// How far the page has gone, in whole pixels, as it is drawn now.
     pub fn offset(&self, clock: &Clock) -> i32 {
-        self.extents.clamp(self.offset.value(clock).round() as i32)
+        self.extents
+            .clamp(self.offset.value(clock).round_ties_even() as i32)
     }
 
     /// Where it is going: what the next wheel notch starts from.
@@ -201,7 +208,7 @@ impl Scroller {
     }
 
     fn pixels(&self, dips: f32) -> i32 {
-        (dips * self.scale).round() as i32
+        (dips * self.scale).round_ties_even() as i32
     }
 
     /// Goes to `offset`, or as near as the page goes.
@@ -221,6 +228,23 @@ impl Scroller {
         let before = self.target();
         self.go(clock, before + self.extents.wheel(delta, wheel, line));
         self.target() != before
+    }
+
+    /// For a picture: as `notches` of the wheel down from the top leave it, three lines each, the last of them `into` its
+    /// glide where that is said (a render job's `scroll`).
+    pub fn notched(&mut self, notches: u32, into: Option<Duration>) {
+        let line = self.pixels(LINE);
+        self.jump(0);
+        for notch in 1..=notches {
+            let from = self.target();
+            let to = from + self.extents.wheel(-120, Wheel::Lines(3), line);
+            let to = self.extents.clamp(to);
+            let at = into.filter(|_| notch == notches).map_or(1.0, |into| {
+                motion::ease(into.as_secs_f64() / TRANSITION.as_secs_f64())
+            });
+            let part = f64::from(to - from) * at;
+            self.jump(from + part.round_ties_even() as i32);
+        }
     }
 
     /// A page on or back. A press of its own glides; one repeated while held is there at once, or the pill would lag

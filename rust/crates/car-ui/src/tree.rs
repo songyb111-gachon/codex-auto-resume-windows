@@ -9,21 +9,40 @@
 
 use std::any::Any;
 
+use car_platform::ui::access::{self, Key, Said};
 use car_platform::ui::painter::Painter;
-use car_platform::ui::text::{Align, Fit, Setting, Typesetter};
-use car_platform::ui::{Colour, Pixels, Point, Rect, to_dips, to_pixels};
+use car_platform::ui::text::Typesetter;
+use car_platform::ui::{Colour, DrawError, Pixels, Point, Rect, to_dips, to_pixels};
 
 use crate::clock::Clock;
 use crate::layout::{Flow, Kind, Measuring, Pass, Placed, Style, Widths, track};
 use crate::paint::Skin;
 use crate::scroll::{Extents, Scroller};
-use crate::theme::{Role, TextSize, Token};
+use crate::theme::TextSize;
+
+mod label;
+pub use label::Label;
 
 /// A node of one tree. One that was taken out stays unknown for ever, whatever stands in its place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct NodeId {
     index: u32,
     age: u32,
+}
+
+impl NodeId {
+    /// The same for the whole life of the node, and never another's: what a screen reader knows it by.
+    pub fn key(self) -> Key {
+        Key(u64::from(self.age) << 32 | u64::from(self.index))
+    }
+
+    /// The node a key was made of; the tree says whether it is still there.
+    pub fn of(key: Key) -> NodeId {
+        NodeId {
+            index: key.0 as u32,
+            age: (key.0 >> 32) as u32,
+        }
+    }
 }
 
 /// What a change means for the surface.
@@ -53,6 +72,16 @@ pub trait Widget: Any {
     /// The words a screen reader says for it, as they were given.
     fn name(&self) -> &str {
         ""
+    }
+
+    /// What it is, does and holds, for a screen reader: words, unless it says otherwise.
+    fn said(&self) -> Said<'_> {
+        Said::new(access::Role::Text, self.name())
+    }
+
+    /// What its words are drawn in, for the audit to hold against what they stand on; None for no words.
+    fn ink(&self, _skin: &Skin) -> Option<Colour> {
+        None
     }
 
     fn widths(&self, _with: &Measuring<'_>) -> Widths {
@@ -134,6 +163,8 @@ pub struct Tree {
     room: Room,
     stale: bool,
     dirty: Vec<Rect>,
+    /// Why some of it could not be measured: the next [`Tree::paint`] says so.
+    failed: Option<DrawError>,
 }
 
 impl Tree {
@@ -153,11 +184,22 @@ impl Tree {
             },
             stale: true,
             dirty: Vec::new(),
+            failed: None,
         }
     }
 
     pub fn root(&self) -> NodeId {
         self.root
+    }
+
+    /// The surface's scale: device pixels to a DIP.
+    pub fn scale(&self) -> f32 {
+        self.room.scale
+    }
+
+    /// What holds a thing; None for the root and for what is gone.
+    pub fn holder(&self, id: NodeId) -> Option<NodeId> {
+        self.node(id)?.parent
     }
 
     fn node(&self, id: NodeId) -> Option<&Node> {
@@ -258,15 +300,18 @@ impl Tree {
         else {
             return;
         };
-        let widget: &mut dyn Any = widget;
-        match widget.downcast_mut().and_then(with) {
-            None => {}
-            Some(Change::Look) => self.mark(id),
-            Some(Change::Size) => {
-                self.mark(id);
-                self.stale = true;
-            }
+        let before = widget.overhang();
+        let any: &mut dyn Any = widget;
+        let Some(change) = any.downcast_mut().and_then(with) else {
+            return;
+        };
+        // What it drew past its rectangle until now has to go, however far it reaches from now on.
+        if widget.overhang() < before {
+            self.dirty.push(self.rect(id).grown(before));
+        } else {
+            self.mark(id);
         }
+        self.stale |= change == Change::Size;
     }
 
     /// Everything changed: the theme, or the language and with it every size.
@@ -356,14 +401,14 @@ impl Tree {
         self.stale || self.room != room
     }
 
-    /// Lays everything out for `room`, if anything asks for it, and marks what is not where it was.
+    /// Lays everything out for `room`, if anything asks for it, and marks what is not where it was. Where something
+    /// could not be measured it is laid out without it, is stale still, and the frame drawn of it answers the error.
     pub fn arrange(&mut self, room: Room, measuring: Measuring<'_>) {
         if !self.is_stale(room) {
             return;
         }
         let another = self.room != room;
         self.room = room;
-        self.stale = false;
         let mut pass = Pass::new(
             self,
             Measuring {
@@ -391,6 +436,13 @@ impl Tree {
         if another {
             self.dirty = vec![self.whole()];
         }
+        self.failed = measuring.measure.take_failed();
+        self.stale = self.failed.is_some();
+    }
+
+    /// How tall all of it is `width` pixels wide: how large a surface that fits what it holds is made.
+    pub fn tall(&self, width: i32, measuring: Measuring<'_>) -> i32 {
+        Pass::new(self, measuring).height(self.root, width)
     }
 
     pub fn page(&self, id: NodeId) -> Option<&Scroller> {
@@ -406,17 +458,15 @@ impl Tree {
 
     /// Puts what every page holds where the page is by now. Called before a frame is drawn.
     pub fn settle(&mut self, clock: &Clock) {
-        for index in 0..self.slots.len() {
-            let slot = &self.slots[index];
-            let Some(node) = &slot.node else { continue };
+        // A page before what it holds, for one in it moves with it; none that is hidden, for nobody sees it move.
+        let mut waiting = vec![self.root];
+        while let Some(id) = waiting.pop() {
+            let children = self.shown_children(id);
+            waiting.extend(&children);
+            let Some(node) = self.node(id) else { continue };
             let Some(page) = &node.page else { continue };
-            let id = NodeId {
-                index: index as u32,
-                age: slot.age,
-            };
             let top = node.placed.at.y + to_pixels(node.style.pad.top, self.room.scale);
             let wanted = top - page.offset(clock);
-            let children = self.shown_children(id);
             let Some(first) = children.first() else {
                 continue;
             };
@@ -486,6 +536,10 @@ impl Tree {
     /// Draws everything that touches `area`, which the painter is clipped to. The clock's pace after it says when the
     /// next frame is wanted, and [`Tree::take_dirty`] then what of it.
     pub fn paint(&mut self, with: &Paint<'_, '_>, area: Rect) {
+        if let Some(error) = self.failed.take() {
+            with.painter.fail(error);
+        }
+        with.setter.set_scale(with.painter.scale());
         let mut found = Found::default();
         self.paint_node(self.root, with, area, &mut found);
         let Found { pages, mut moving } = found;
@@ -552,90 +606,4 @@ struct Found {
     pages: Vec<(NodeId, Rect, Colour)>,
     /// What asked for another frame.
     moving: Vec<NodeId>,
-}
-
-/// Words on the page.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Label {
-    text: String,
-    role: Role,
-    token: Token,
-    fit: Fit,
-    align: Align,
-}
-
-impl Label {
-    pub fn new(text: impl Into<String>, role: Role, token: Token) -> Label {
-        Label {
-            text: text.into(),
-            role,
-            token,
-            fit: Fit::Words,
-            align: Align::Start,
-        }
-    }
-
-    /// One line, ended with an ellipsis where its room ends.
-    pub fn one_line(self) -> Label {
-        Label {
-            fit: Fit::Ellipsis,
-            ..self
-        }
-    }
-
-    pub fn align(self, align: Align) -> Label {
-        Label { align, ..self }
-    }
-
-    pub fn set_text(&mut self, text: &str) -> Option<Change> {
-        (self.text != text).then(|| {
-            text.clone_into(&mut self.text);
-            Change::Size
-        })
-    }
-
-    fn setting(&self, text: TextSize, room: f32) -> Setting {
-        Setting {
-            style: self.role.style(text),
-            fit: self.fit,
-            align: self.align,
-            room,
-        }
-    }
-}
-
-/// A line measured to fit is given this much more, or its own rounding could break it.
-const HAIR: f32 = 0.02;
-
-impl Widget for Label {
-    fn name(&self) -> &str {
-        &self.text
-    }
-
-    fn widths(&self, with: &Measuring<'_>) -> Widths {
-        let style = self.role.style(with.text);
-        let ideal = with.measure.extent(&self.text, &Setting::line(style)).width + HAIR;
-        let least = match self.fit {
-            Fit::Words => with.measure.narrowest(&self.text, style) + HAIR,
-            Fit::Line => ideal,
-            // An ellipsis and a letter or two.
-            Fit::Ellipsis => ideal.min(3.0 * style.size),
-        };
-        Widths { least, ideal }
-    }
-
-    fn height(&self, with: &Measuring<'_>, width: f32) -> f32 {
-        with.measure
-            .extent(&self.text, &self.setting(with.text, width))
-            .height
-    }
-
-    fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
-        let setting = self.setting(with.text, rect.w);
-        let colour = with.skin.colour(self.token);
-        // What cannot be laid out is not drawn; the layout gave it no room either.
-        if let Ok(words) = with.setter.paragraph(&self.text, &setting) {
-            with.painter.text(&words, rect.at(), colour);
-        }
-    }
 }

@@ -85,7 +85,11 @@ enum Source {
 #[derive(Debug)]
 pub struct Clock {
     now: Cell<Duration>,
+    /// Where the lights are in their breath, where that is not now: a picture's are said apart.
+    light: Cell<Option<Duration>>,
     motion: Cell<Motion>,
+    /// How often everything was stopped: a glide begun before the last time is over.
+    stops: Cell<u32>,
     asked: Cell<Pace>,
     source: Source,
 }
@@ -95,7 +99,9 @@ impl Clock {
     pub fn new(motion: Motion) -> Clock {
         Clock {
             now: Cell::new(Duration::ZERO),
+            light: Cell::new(None),
             motion: Cell::new(motion),
+            stops: Cell::new(0),
             asked: Cell::new(Pace::Still),
             source: Source::Running,
         }
@@ -118,6 +124,11 @@ impl Clock {
         }
     }
 
+    /// For a picture: the lights are where they are at `at`, whatever the time is (a render job's `light`).
+    pub fn set_light(&self, at: Duration) {
+        self.light.set(Some(at));
+    }
+
     pub fn now(&self) -> Duration {
         self.now.get()
     }
@@ -126,12 +137,16 @@ impl Clock {
         self.motion.get()
     }
 
-    /// What may move from now on. What is on its way when nothing may is there at once.
+    /// What may move from now on. What is on its way when nothing may is there at once, and stays there when things
+    /// may move again. A frame it asked for before is still wanted: it is the one that shows it there.
     pub fn set_motion(&self, motion: Motion) {
+        if motion == Motion::Nothing && self.motion.get() != Motion::Nothing {
+            self.stops.set(self.stops.get().wrapping_add(1));
+        }
         self.motion.set(motion);
     }
 
-    fn ask(&self, pace: Pace) {
+    pub(crate) fn ask(&self, pace: Pace) {
         if self.source == Source::Running {
             self.asked.set(self.asked.get().max(pace));
         }
@@ -162,7 +177,7 @@ impl Clock {
         let still = self.motion.get() != Motion::All;
         let glow = light::glow(
             Some(state),
-            self.now().as_secs_f64() * 1000.0,
+            self.light.get().unwrap_or(self.now()).as_secs_f64() * 1000.0,
             still,
             Some(design.name()),
         )
@@ -212,6 +227,8 @@ enum Way<T> {
         from: T,
         began: Duration,
         takes: Duration,
+        /// [`Clock::stops`] when it began.
+        stops: u32,
     },
 }
 
@@ -241,6 +258,7 @@ impl<T: Between> Glide<T> {
                 from,
                 began: clock.now(),
                 takes,
+                stops: clock.stops.get(),
             }
         } else {
             Way::There
@@ -256,8 +274,15 @@ impl<T: Between> Glide<T> {
     pub fn moves(&self, clock: &Clock) -> bool {
         match self.way {
             Way::There => false,
-            Way::From { began, takes, .. } => {
-                clock.glides() && clock.now().saturating_sub(began) < takes
+            Way::From {
+                began,
+                takes,
+                stops,
+                ..
+            } => {
+                clock.glides()
+                    && stops == clock.stops.get()
+                    && clock.now().saturating_sub(began) < takes
             }
         }
     }
@@ -265,7 +290,9 @@ impl<T: Between> Glide<T> {
     /// Where it is now; while it is on its way, that it wants the next frame.
     pub fn value(&self, clock: &Clock) -> T {
         match self.way {
-            Way::From { from, began, takes } if self.moves(clock) => {
+            Way::From {
+                from, began, takes, ..
+            } if self.moves(clock) => {
                 clock.ask(Pace::Frame);
                 let gone = clock.now().saturating_sub(began).as_secs_f64() / takes.as_secs_f64();
                 T::between(from, self.to, motion::ease(gone))
@@ -355,6 +382,24 @@ mod tests {
         glide.go(&clock, 9.0, TRANSITION);
         assert_eq!(glide.value(&clock), 9.0);
         assert_eq!(clock.take_pace(), Pace::Still);
+    }
+
+    #[test]
+    fn a_glide_that_was_stopped_does_not_go_on() {
+        let clock = Clock::new(Motion::All);
+        let mut glide = Glide::at(0.0f32);
+        glide.go(&clock, 1.0, TRANSITION);
+        clock.tick(ms(40));
+        clock.set_motion(Motion::Nothing);
+        assert_eq!(glide.value(&clock), 1.0);
+        clock.tick(ms(50));
+        clock.set_motion(Motion::All);
+        assert_eq!(glide.value(&clock), 1.0, "it went back");
+        clock.take_pace();
+        assert!(!glide.moves(&clock));
+        assert_eq!(clock.take_pace(), Pace::Still);
+        glide.go(&clock, 3.0, TRANSITION);
+        assert!(glide.moves(&clock), "one begun since goes");
     }
 
     #[test]

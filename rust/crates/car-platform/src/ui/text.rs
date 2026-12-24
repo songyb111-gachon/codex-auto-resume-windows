@@ -9,9 +9,14 @@
 //! given ([`Paragraph::text`], [`Paragraph::slice`]): a joiner that is ours never leaves this file. A word wider than
 //! its whole room is still broken where it must be, as the C# window and the panel (`overflow-wrap`) break it.
 //!
+//! **The letters are the C# window's.** It draws them with GDI (`TextRenderer`), whose letters are as large as a whole
+//! number of pixels, stand on whole pixels and are hinted to them, so everything here is laid out and measured
+//! GDI-compatibly, for the scale of the screen it is drawn on ([`Typesetter::set_scale`]): widths, line heights and
+//! baselines are GDI's to the pixel, and lines end where its lines end.
+//!
 //! Offsets are UTF-16 units of the given text, as Windows' own text calls, the IME and UI Automation count.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
@@ -28,6 +33,9 @@ use windows::Win32::Graphics::DirectWrite::{
 };
 use windows::core::{BOOL, HSTRING};
 
+use super::letters::{smooth, whole};
+pub use super::shown::Shown;
+use super::shown::units_of;
 use super::{DrawError, Drawing, Drawn, Point, Rect, Step};
 use crate::typeface::{SCRIPT_FACES, SEGOE};
 
@@ -120,6 +128,13 @@ pub struct Extent {
     pub lines: usize,
 }
 
+impl Extent {
+    /// How high one of its lines is.
+    pub fn line(&self) -> f32 {
+        self.height / self.lines.max(1) as f32
+    }
+}
+
 /// One line of a paragraph: which units of the given text it holds (the space or break it ends at left out), and
 /// where it is.
 #[derive(Clone, Debug, PartialEq)]
@@ -130,130 +145,9 @@ pub struct Line {
     pub baseline: f32,
     /// It ends because the next word had no room, not because the text says so.
     pub wrapped: bool,
-}
-
-fn is_hangul(c: char) -> bool {
-    matches!(c,
-        '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{A960}'..='\u{A97F}' |
-        '\u{AC00}'..='\u{D7AF}' | '\u{D7B0}'..='\u{D7FF}')
-}
-
-/// A vowel or a final consonant that joins the letter before it into one syllable, or a mark on it: nothing may come
-/// between the two.
-fn is_attached(c: char) -> bool {
-    matches!(c,
-        '\u{1160}'..='\u{11FF}' | '\u{D7B0}'..='\u{D7FF}' | '\u{0300}'..='\u{036F}' |
-        '\u{200C}'..='\u{200D}' | '\u{20D0}'..='\u{20FF}' | '\u{302A}'..='\u{302F}' |
-        '\u{FE00}'..='\u{FE0F}' | '\u{1F3FB}'..='\u{1F3FF}' | '\u{E0100}'..='\u{E01EF}')
-}
-
-/// A character a line may end before or after: Chinese and Japanese are set without spaces (`Soft.BreaksAnywhere`).
-fn breaks_anywhere(c: char) -> bool {
-    matches!(c, '\u{2E80}'..='\u{312F}' | '\u{3190}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}')
-}
-
-/// A character Windows may end a line after though no space follows it.
-fn breaks_after(c: char) -> bool {
-    matches!(
-        c,
-        '-' | '/' | '|' | '?' | '!' | '%' | '\\' | '\u{00AD}' | '\u{2010}' | '\u{2012}'
-            ..='\u{2014}' | '\u{2026}'
-    )
-}
-
-/// Whether a line of Korean text has to be kept from ending between `a` and `b`.
-fn joins(a: char, b: char) -> bool {
-    !(a.is_whitespace()
-        || b.is_whitespace()
-        || a.is_control()
-        || b.is_control()
-        || is_attached(b)
-        || breaks_anywhere(a)
-        || breaks_anywhere(b))
-        && (is_hangul(a) || is_hangul(b) || breaks_after(a))
-}
-
-/// The string DirectWrite is given for a text, and the way back from its offsets to the text's.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Shown {
-    units: Vec<u16>,
-    /// The offsets of the given text a joiner stands before, in order.
-    joined: Vec<usize>,
-}
-
-/// U+2060 WORD JOINER.
-const JOINER: u16 = 0x2060;
-
-impl Shown {
-    /// `text` with a joiner wherever a line of Korean may not end; text with no Korean in it is itself.
-    pub fn of(text: &str) -> Shown {
-        if !text.chars().any(is_hangul) {
-            return Shown {
-                units: text.encode_utf16().collect(),
-                joined: Vec::new(),
-            };
-        }
-        let mut units = Vec::with_capacity(text.len());
-        let mut joined = Vec::new();
-        let mut before = None;
-        let mut at = 0;
-        for c in text.chars() {
-            if before.is_some_and(|a| joins(a, c)) {
-                units.push(JOINER);
-                joined.push(at);
-            }
-            units.extend_from_slice(c.encode_utf16(&mut [0; 2]));
-            at += c.len_utf16();
-            before = Some(c);
-        }
-        Shown { units, joined }
-    }
-
-    /// What DirectWrite is given.
-    pub fn units(&self) -> &[u16] {
-        &self.units
-    }
-
-    /// Where the unit at `at` of the given text is in what is shown: past the joiner before it.
-    fn forward(&self, at: usize) -> usize {
-        at + self.joined.partition_point(|&joined| joined <= at)
-    }
-
-    /// The same for the end of a run: before the joiner that follows it.
-    fn forward_end(&self, at: usize) -> usize {
-        at + self.joined.partition_point(|&joined| joined < at)
-    }
-
-    /// The offset in the given text of the shown unit at `at`; a joiner's own is the letter's after it.
-    fn back(&self, at: usize) -> usize {
-        // Joiner number k stands at joined[k] + k.
-        let (mut low, mut high) = (0, self.joined.len());
-        while low < high {
-            let middle = (low + high) / 2;
-            if self.joined[middle] + middle < at {
-                low = middle + 1;
-            } else {
-                high = middle;
-            }
-        }
-        at - low
-    }
-}
-
-/// `range`, in UTF-16 units of `text`, as the text it holds. A range that ends inside a character ends after it.
-fn units_of(text: &str, range: Range<usize>) -> &str {
-    let mut start = None;
-    let mut at = 0;
-    for (byte, c) in text.char_indices() {
-        if start.is_none() && at >= range.start {
-            start = Some(byte);
-        }
-        if at >= range.end {
-            return &text[start.unwrap_or(byte)..byte];
-        }
-        at += c.len_utf16();
-    }
-    &text[start.unwrap_or(text.len())..]
+    /// How far a caret goes on it. Past the spaces it ends in, which can be selected, and before its break; where it was
+    /// wrapped the space is not seen, and it is `range`'s end.
+    pub end: usize,
 }
 
 /// The face the words of `language` are set in, as Windows sets them on a Windows of that language
@@ -281,10 +175,18 @@ pub struct Paragraph {
     shown: Shown,
     text: Box<str>,
     setting: Setting,
+    scale: f32,
+    smooth: bool,
     extent: Extent,
+    metrics: Box<[DWRITE_LINE_METRICS]>,
 }
 
 impl Paragraph {
+    /// Whether its letters are smoothed up and down as well (`super::letters`).
+    pub(super) fn smooth(&self) -> bool {
+        self.smooth
+    }
+
     /// The words as they were given: the accessible name, and what is copied.
     pub fn text(&self) -> &str {
         &self.text
@@ -307,25 +209,10 @@ impl Paragraph {
         &self.layout
     }
 
-    fn line_metrics(&self) -> Vec<DWRITE_LINE_METRICS> {
-        let mut count = 0;
-        // SAFETY: asks for the number of lines alone; it answers ERROR_INSUFFICIENT_BUFFER and sets `count`.
-        let _ = unsafe { self.layout.GetLineMetrics(None, &mut count) };
-        let mut found = vec![DWRITE_LINE_METRICS::default(); count as usize];
-        // SAFETY: a buffer of this frame, as long as the slice says.
-        if unsafe { self.layout.GetLineMetrics(Some(&mut found), &mut count) }.is_err() {
-            found.clear();
-        }
-        found
-    }
-
     /// Whether some of it is not seen: a line wider than its room, or one ended with an ellipsis.
     pub fn is_cut(&self) -> bool {
         match self.setting.fit {
-            Fit::Ellipsis => self
-                .line_metrics()
-                .iter()
-                .any(|line| line.isTrimmed.as_bool()),
+            Fit::Ellipsis => self.metrics.iter().any(|line| line.isTrimmed.as_bool()),
             // A hundredth of a DIP is DirectWrite's own rounding, not a letter.
             Fit::Line | Fit::Words => self.extent.width > self.setting.room + 0.01,
         }
@@ -340,20 +227,26 @@ impl Paragraph {
     /// Its lines, in order.
     pub fn lines(&self) -> Vec<Line> {
         let (mut start, mut top) = (0usize, 0.0f32);
-        let found = self.line_metrics();
-        let last = found.len().saturating_sub(1);
-        found
+        let last = self.metrics.len().saturating_sub(1);
+        self.metrics
             .iter()
             .enumerate()
             .map(|(index, line)| {
                 let next = start + line.length as usize;
                 let end = next - line.trailingWhitespaceLength as usize;
+                let wrapped = line.newlineLength == 0 && index < last;
+                let caret = if wrapped {
+                    end
+                } else {
+                    next - line.newlineLength as usize
+                };
                 let answer = Line {
                     range: self.shown.back(start)..self.shown.back(end),
                     top,
                     height: line.height,
                     baseline: top + line.baseline,
-                    wrapped: line.newlineLength == 0 && index < last,
+                    wrapped,
+                    end: self.shown.back(caret),
                 };
                 start = next;
                 top += line.height;
@@ -408,8 +301,8 @@ impl Paragraph {
         else {
             return Ok((0, false));
         };
-        let unit = unit.clamp(line.range.start, line.range.end);
-        Ok((unit, line.wrapped && unit == line.range.end))
+        let unit = unit.clamp(line.range.start, line.end);
+        Ok((unit, line.wrapped && unit == line.end))
     }
 
     /// The boxes that cover the units of `range`: one for each line it crosses, and more where the direction turns.
@@ -462,8 +355,9 @@ impl Paragraph {
 }
 
 /// A setting as a key: its lengths by their bits.
-fn key(text: &str, setting: &Setting) -> u64 {
+fn key(text: &str, setting: &Setting, scale: f32) -> u64 {
     let mut hash = DefaultHasher::new();
+    scale.to_bits().hash(&mut hash);
     text.hash(&mut hash);
     setting.style.size.to_bits().hash(&mut hash);
     setting.style.weight.hash(&mut hash);
@@ -489,6 +383,7 @@ struct Format {
     fit: Fit,
     align: Align,
     format: IDWriteTextFormat,
+    smooth: bool,
 }
 
 /// Lays out one language's words. It keeps what it laid out, by the words and everything they were laid out by, up to
@@ -498,8 +393,10 @@ pub struct Typesetter {
     face: &'static str,
     locale: HSTRING,
     reading: Reading,
+    scale: Cell<f32>,
     formats: RefCell<Vec<Format>>,
     shelf: RefCell<Shelf>,
+    failed: Cell<Option<DrawError>>,
 }
 
 impl Typesetter {
@@ -510,9 +407,35 @@ impl Typesetter {
             face: face_of(language),
             locale: HSTRING::from(language),
             reading,
+            scale: Cell::new(1.0),
             formats: RefCell::default(),
             shelf: RefCell::default(),
+            failed: Cell::new(None),
         }
+    }
+
+    /// The scale of the screen the words are for, until another is set: letters stand on that screen's pixels. A tree
+    /// sets its own before it is laid out and before it is drawn.
+    pub fn set_scale(&self, scale: f32) {
+        if self.scale.replace(scale) != scale {
+            self.formats.borrow_mut().clear();
+        }
+    }
+
+    pub fn scale(&self) -> f32 {
+        self.scale.get()
+    }
+
+    /// Keeps the first thing that failed where the one who asked has no way to answer it: a size that was only
+    /// measured. [`Typesetter::take_failed`] gives it to who lays the page out.
+    pub fn fail(&self, error: DrawError) {
+        if self.failed.get().is_none() {
+            self.failed.set(Some(error));
+        }
+    }
+
+    pub fn take_failed(&self) -> Option<DrawError> {
+        self.failed.take()
     }
 
     pub fn face(&self) -> &'static str {
@@ -523,7 +446,26 @@ impl Typesetter {
         self.reading
     }
 
-    fn format(&self, setting: &Setting) -> Drawn<IDWriteTextFormat> {
+    /// The height of the font in DIPs (System.Drawing.Font.Height), independent of the text laid out in it.
+    pub fn font_height(&self, style: Style) -> Drawn<f32> {
+        let weight = match style.weight {
+            Weight::Regular => DWRITE_FONT_WEIGHT_NORMAL,
+            Weight::Strong => strong_of(self.face),
+        };
+        match super::letters::height(
+            &self.drawing.0.dwrite,
+            self.face,
+            weight,
+            style.size,
+            self.scale(),
+        ) {
+            Some(height) => Ok(height),
+            // A missing family is drawn in DirectWrite's fallback.
+            None => Ok(self.paragraph("0", &Setting::line(style))?.extent().line()),
+        }
+    }
+
+    fn format(&self, setting: &Setting) -> Drawn<(IDWriteTextFormat, bool)> {
         let Setting {
             style, fit, align, ..
         } = *setting;
@@ -532,13 +474,16 @@ impl Typesetter {
             .iter()
             .find(|each| each.style == style && each.fit == fit && each.align == align)
         {
-            return Ok(found.format.clone());
+            return Ok((found.format.clone(), found.smooth));
         }
         let dwrite = &self.drawing.0.dwrite;
         let weight = match style.weight {
             Weight::Regular => DWRITE_FONT_WEIGHT_NORMAL,
             Weight::Strong => strong_of(self.face),
         };
+        let scale = self.scale.get();
+        let size = whole(style.size, scale);
+        let smooth = smooth(dwrite, self.face, weight, (size * scale).round() as u16);
         // SAFETY: calls on a format this frame made, with strings and values that outlive them. A family this Windows
         // does not have is stood in for by DirectWrite's own fallback, letter by letter.
         let format = unsafe {
@@ -549,7 +494,7 @@ impl Typesetter {
                     weight,
                     DWRITE_FONT_STYLE_NORMAL,
                     DWRITE_FONT_STRETCH_NORMAL,
-                    style.size,
+                    size,
                     &self.locale,
                 )
                 .step("CreateTextFormat")?;
@@ -599,14 +544,16 @@ impl Typesetter {
             fit,
             align,
             format: format.clone(),
+            smooth,
         });
-        Ok(format)
+        Ok((format, smooth))
     }
 
     fn lay_out(&self, text: &str, setting: &Setting) -> Drawn<Paragraph> {
-        let format = self.format(setting)?;
+        let (format, smooth) = self.format(setting)?;
+        let scale = self.scale.get();
         let shown = Shown::of(text);
-        if u32::try_from(shown.units.len()).is_err() {
+        if u32::try_from(shown.units().len()).is_err() {
             return Err(DrawError {
                 step: "a text longer than DirectWrite counts",
                 code: 0,
@@ -619,37 +566,52 @@ impl Typesetter {
         };
         // SAFETY: the layout copies the units; the format is this value's.
         let layout = unsafe {
-            self.drawing
-                .0
-                .dwrite
-                .CreateTextLayout(&shown.units, &format, room, UNBOUNDED)
+            self.drawing.0.dwrite.CreateGdiCompatibleTextLayout(
+                shown.units(),
+                &format,
+                room,
+                UNBOUNDED,
+                scale,
+                None,
+                false,
+            )
         }
-        .step("CreateTextLayout")?;
+        .step("CreateGdiCompatibleTextLayout")?;
         let mut found = DWRITE_TEXT_METRICS::default();
         // SAFETY: one structure of this frame is written.
         unsafe { layout.GetMetrics(&mut found) }.step("IDWriteTextLayout.GetMetrics")?;
+        let mut count = found.lineCount;
+        let mut metrics = vec![DWRITE_LINE_METRICS::default(); count as usize];
+        // SAFETY: a buffer of this frame, as long as the slice says. Asked once, here, so that no later question about
+        // the lines can fail.
+        unsafe { layout.GetLineMetrics(Some(&mut metrics), &mut count) }.step("GetLineMetrics")?;
         Ok(Paragraph {
             layout,
             shown,
             text: text.into(),
             setting: *setting,
+            scale,
+            smooth,
             extent: Extent {
                 width: found.width,
                 height: found.height,
                 lines: found.lineCount as usize,
             },
+            metrics: metrics.into(),
         })
     }
 
     /// `text` laid out by `setting`, kept for the next time it is asked for.
     pub fn paragraph(&self, text: &str, setting: &Setting) -> Drawn<Rc<Paragraph>> {
-        let key = key(text, setting);
+        let scale = self.scale.get();
+        let key = key(text, setting, scale);
         {
             let shelf = &mut *self.shelf.borrow_mut();
             shelf.asked += 1;
             if let Some(kept) = shelf.paragraphs.get_mut(&key)
                 && *kept.paragraph.text == *text
                 && kept.paragraph.setting == *setting
+                && kept.paragraph.scale == scale
             {
                 kept.used = shelf.asked;
                 return Ok(kept.paragraph.clone());

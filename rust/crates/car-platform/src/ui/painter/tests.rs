@@ -166,3 +166,47 @@ fn letters_are_grey_on_a_clear_ground_and_coloured_on_an_opaque_one() {
     assert!(!colours(Ground::Clear));
     assert!(colours(Ground::Opaque));
 }
+
+#[test]
+fn a_picture_is_drawn_on_after_a_panic_in_the_middle_of_one() {
+    let drawing = Drawing::new().unwrap();
+    let mut made = Bitmap::new(&drawing, 24, 24, 1.0, Ground::Clear).unwrap();
+    let shape = drawing
+        .geometry(&Outline {
+            start: Point::new(0.0, 0.0),
+            pieces: vec![
+                Piece::Line(Point::new(9.0, 0.0)),
+                Piece::Line(Point::new(0.0, 9.0)),
+            ],
+            closed: true,
+        })
+        .unwrap();
+    for _ in 0..2 {
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = made.draw(|paint| {
+                paint.clipped(Rect::new(0.0, 0.0, 5.0, 5.0), |paint| {
+                    paint.within(&shape, |paint| {
+                        paint.moved(Point::new(3.0, 3.0), |_| panic!("a paint that panics"));
+                    });
+                });
+            });
+        }));
+        assert!(caught.is_err());
+        made.draw(|paint| paint.clear(INK)).unwrap();
+        assert_eq!(at(&made, 20, 20), [60, 40, 20, 255], "a clip was left");
+    }
+}
+
+#[test]
+fn a_shadow_of_a_size_that_cannot_be_is_refused() {
+    let half = 1 << 31;
+    for (width, height, across, down) in [
+        (half, half, (0, 0), (0, 0)),
+        (1, 1, (u32::MAX, 1), (0, 0)),
+        (1, 1, (0, 0), (u32::MAX, 1)),
+        (u32::MAX, 1, (0, 0), (0, 0)),
+    ] {
+        let bytes = if width == 1 { vec![0; 4] } else { Vec::new() };
+        assert!(Stamp::new(width, height, bytes, across, down).is_none());
+    }
+}

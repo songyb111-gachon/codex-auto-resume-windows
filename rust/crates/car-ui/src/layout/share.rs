@@ -52,31 +52,62 @@ pub fn shares(needs: &[i32], room: i32) -> Vec<i32> {
         .collect()
 }
 
-/// The widths of things side by side in `room`: (least, ideal, grow) of each.
-pub(super) fn along(room: i32, wants: &[(i32, i32, u16)]) -> Vec<i32> {
-    let ideal: i32 = wants.iter().map(|want| want.1).sum();
-    let least: i32 = wants.iter().map(|want| want.0).sum();
+/// How wide a thing beside others can be, wants to be and may be, and its part of what is left over.
+#[derive(Clone, Copy)]
+pub(super) struct Want {
+    pub(super) least: i32,
+    pub(super) ideal: i32,
+    pub(super) most: i32,
+    pub(super) grow: u16,
+}
+
+/// The widths of things side by side in `room`.
+pub(super) fn along(room: i32, wants: &[Want]) -> Vec<i32> {
+    let ideal: i32 = wants.iter().map(|want| want.ideal).sum();
+    let least: i32 = wants.iter().map(|want| want.least).sum();
     if ideal <= room {
-        let grow: Vec<i64> = wants.iter().map(|want| i64::from(want.2)).collect();
-        return portions(room - ideal, &grow)
-            .iter()
-            .zip(wants)
-            .map(|(more, want)| want.1 + more)
-            .collect();
+        return grown(room, wants);
     }
     if least <= room {
         let slack: Vec<i64> = wants
             .iter()
-            .map(|want| i64::from(want.1 - want.0))
+            .map(|want| i64::from(want.ideal - want.least))
             .collect();
         return portions(ideal - room, &slack)
             .iter()
             .zip(wants)
-            .map(|(less, want)| want.1 - less)
+            .map(|(less, want)| want.ideal - less)
             .collect();
     }
     // Not even the narrowest go in: all in proportion, so that none is pushed out. A box that can come to this is
     // meant to be a Wrap.
-    let weights: Vec<i64> = wants.iter().map(|want| i64::from(want.0)).collect();
+    let weights: Vec<i64> = wants.iter().map(|want| i64::from(want.least)).collect();
     portions(room.max(0), &weights)
+}
+
+/// All at their ideal width, and what `room` is left over given to those that grow. One that is as wide as it may be
+/// stays there, and what it does not take goes to the others.
+fn grown(room: i32, wants: &[Want]) -> Vec<i32> {
+    let mut full = vec![false; wants.len()];
+    loop {
+        let start = |(want, full): (&Want, &bool)| if *full { want.most } else { want.ideal };
+        let taken: i32 = wants.iter().zip(&full).map(start).sum();
+        let grow: Vec<i64> = wants
+            .iter()
+            .zip(&full)
+            .map(|(want, full)| if *full { 0 } else { i64::from(want.grow) })
+            .collect();
+        let widths: Vec<i32> = portions(room - taken, &grow)
+            .iter()
+            .zip(wants.iter().zip(&full))
+            .map(|(more, each)| start(each) + more)
+            .collect();
+        let before = full.clone();
+        for ((full, width), want) in full.iter_mut().zip(&widths).zip(wants) {
+            *full |= *width > want.most;
+        }
+        if full == before {
+            return widths;
+        }
+    }
 }
