@@ -196,7 +196,7 @@ impl Engine {
         }
         // The newest first, SKIPS_AT_ONCE of them, and how many more in one line.
         let at = |entry: &Map| py::or_number(get(entry, "completed_at"), 0.0).unwrap_or(0.0);
-        said.sort_by(|a, b| {
+        car_machine::pyval::sort_by(&mut said, &mut |a, b| {
             at(b)
                 .partial_cmp(&at(a))
                 .unwrap_or(std::cmp::Ordering::Equal)

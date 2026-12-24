@@ -332,7 +332,7 @@ impl Store {
 
 /// A Python `set` of values, sorted for an answer that does not depend on hashing.
 pub fn sorted_set(mut values: Vec<Value>) -> Vec<Value> {
-    values.sort_by_key(sort_key);
+    car_machine::pyval::sort_by(&mut values, &mut |a, b| sort_key(a).cmp(&sort_key(b)));
     values.dedup_by(|a, b| crate::value::py_eq(a, b));
     values
 }

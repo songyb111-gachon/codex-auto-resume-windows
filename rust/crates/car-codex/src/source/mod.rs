@@ -318,7 +318,7 @@ impl LocalSource {
 /// v0.6.26's `sorted` raised a TypeError over one among two or more, out of `later_turns`.
 fn sort_by_ordinal(placed: &mut [Map]) -> Result<()> {
     let mut failure: Option<&'static str> = None;
-    placed.sort_by(|a, b| {
+    car_machine::pyval::sort_by(placed, &mut |a, b| {
         let (x, y) = (
             a.get("rollout_ordinal").unwrap_or(&car_machine::json::NULL),
             b.get("rollout_ordinal").unwrap_or(&car_machine::json::NULL),

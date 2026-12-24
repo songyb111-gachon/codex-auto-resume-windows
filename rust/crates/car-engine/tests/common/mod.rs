@@ -180,7 +180,12 @@ impl car_scheduler::Store for Memory {
     fn release_withdrawn(&self, interruption_id: &str, now: f64, proofs: &Withdrawn) -> Py<bool> {
         panic!("unexpected release_withdrawn")
     }
-    fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Row>> {
+    fn records_where(
+        &self,
+        states: &[&str],
+        home_key: Option<&str>,
+        wanted: &mut dyn FnMut(&Row) -> bool,
+    ) -> Py<Vec<Row>> {
         panic!("unexpected records_in")
     }
 }

@@ -392,7 +392,7 @@ impl Control {
                 rows.push(row);
             }
         }
-        rows.sort_by(|a, b| {
+        car_machine::pyval::sort_by(&mut rows, &mut |a, b| {
             let at = |row: &Row| number(get(row, "detected_at")).unwrap_or(0.0);
             at(a)
                 .total_cmp(&at(b))
