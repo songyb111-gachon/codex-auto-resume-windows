@@ -115,6 +115,17 @@ pub trait Store {
     fn release_withdrawn(&self, interruption_id: &str, now: f64, proofs: &Withdrawn) -> Py<bool>;
     /// `records_in(states, home_key=...)`: `None` is every home's.
     fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Row>>;
+    /// `records_in`, but for those `wanted` says no to. The store itself never holds them; a stand-in's list is cut.
+    fn records_where(
+        &self,
+        states: &[&str],
+        home_key: Option<&str>,
+        wanted: &mut dyn FnMut(&Row) -> bool,
+    ) -> Py<Vec<Row>> {
+        let mut rows = self.records_in(states, home_key)?;
+        rows.retain(|row| wanted(row));
+        Ok(rows)
+    }
     fn records_with(
         &self,
         states: &[RecordState],

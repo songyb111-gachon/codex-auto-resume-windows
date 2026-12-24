@@ -368,7 +368,12 @@ impl Store {
     /// `all_records()`, oldest first.
     pub fn all_records(&self) -> Result<Vec<Row>> {
         self.read(|connection| {
-            self.records(connection, " ORDER BY detected_at, interruption_id", &[])
+            self.sorted_as(
+                connection,
+                " ORDER BY detected_at, interruption_id",
+                &[],
+                Some,
+            )
         })
     }
 
@@ -384,6 +389,22 @@ impl Store {
             .into_iter()
             .map(Record::into_row)
             .collect())
+    }
+
+    /// [`Store::records_in`], but for those `wanted` says no to: none of them is held once it is read, however many a
+    /// person's history keeps.
+    pub fn records_where(
+        &self,
+        states: &[&str],
+        home_key: Option<&str>,
+        wanted: &mut dyn FnMut(&Row) -> bool,
+    ) -> Result<Vec<Row>> {
+        let known: Vec<&str> = STATES
+            .iter()
+            .copied()
+            .filter(|state| states.contains(state))
+            .collect();
+        self.selected_as(&known, home_key, |row| wanted(&row).then_some(row))
     }
 
     /// The same oldest-first query with typed states and home. The legacy row signature remains available.
@@ -411,14 +432,14 @@ impl Store {
     }
 
     fn records_selected(&self, wanted: &[&str], home_key: Option<&str>) -> Result<Vec<Record>> {
-        self.selected_as(wanted, home_key, Record::from_row)
+        self.selected_as(wanted, home_key, |row| Some(Record::from_row(row)))
     }
 
     fn selected_as<T>(
         &self,
         wanted: &[&str],
         home_key: Option<&str>,
-        keep: impl Fn(Row) -> T,
+        keep: impl FnMut(Row) -> Option<T>,
     ) -> Result<Vec<T>> {
         if wanted.is_empty() {
             return Ok(Vec::new());
@@ -432,7 +453,7 @@ impl Store {
             None => "",
         };
         self.read(|connection| {
-            self.records_as(
+            self.sorted_as(
                 connection,
                 &format!(
                     " WHERE state IN ({}){home} ORDER BY detected_at, interruption_id",
@@ -505,7 +526,7 @@ impl Store {
             .copied()
             .filter(|state| !TERMINAL.contains(state))
             .collect();
-        self.selected_as(&open, None, |row| only(row, columns))
+        self.selected_as(&open, None, |row| Some(only(row, columns)))
     }
 
     /// `failure_marks()`: {failed_at, started_at, unconfirmed_at} for the icon.
@@ -544,7 +565,7 @@ impl Store {
 
     /// `history(include_hidden=False, limit=500)`: records for display, newest first.
     pub fn history(&self, include_hidden: bool, limit: i64) -> Result<Vec<Row>> {
-        self.history_as(include_hidden, limit, |row| row)
+        self.history_as(include_hidden, limit, Some)
     }
 
     /// [`Store::history`]'s records, only these columns of each held: for a look that repeats all day and reads a few.
@@ -554,14 +575,14 @@ impl Store {
         limit: i64,
         columns: &[&str],
     ) -> Result<Vec<Row>> {
-        self.history_as(include_hidden, limit, |row| only(row, columns))
+        self.history_as(include_hidden, limit, |row| Some(only(row, columns)))
     }
 
     fn history_as<T>(
         &self,
         include_hidden: bool,
         limit: i64,
-        keep: impl Fn(Row) -> T,
+        keep: impl FnMut(Row) -> Option<T>,
     ) -> Result<Vec<T>> {
         let limit = limit.clamp(1, 10000);
         let filter = if include_hidden {
@@ -570,7 +591,7 @@ impl Store {
             "WHERE history_hidden_at IS NULL"
         };
         self.read(|connection| {
-            self.records_as(
+            self.sorted_as(
                 connection,
                 &format!(" {filter} ORDER BY detected_at DESC, interruption_id LIMIT ?"),
                 &[int(limit)],

@@ -556,12 +556,13 @@ impl Turned {
                 let day = self.hour / DAY.len();
                 if self.peaks {
                     // The last six hours of each day that is read.
-                    if self.hour.is_multiple_of(DAY.len()) && READ.contains(&day) {
+                    let told = |day| READ.contains(&day) || day == self.days;
+                    if self.hour.is_multiple_of(DAY.len()) && told(day) {
                         peak::turn(false);
                         peak::told(&format!("hour {}", self.hour), 30);
                     }
                     let next = self.hour + DAY.len() / SAMPLES;
-                    if next.is_multiple_of(DAY.len()) && READ.contains(&(next / DAY.len())) {
+                    if next.is_multiple_of(DAY.len()) && told(next / DAY.len()) {
                         peak::turn(true);
                     }
                 }

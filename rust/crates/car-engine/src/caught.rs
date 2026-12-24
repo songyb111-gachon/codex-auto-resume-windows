@@ -57,6 +57,14 @@ impl car_scheduler::Store for Caught<dyn Store> {
     fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Row>> {
         car_scheduler::caught(|| self.0.records_in(states, home_key))
     }
+    fn records_where(
+        &self,
+        states: &[&str],
+        home_key: Option<&str>,
+        wanted: &mut dyn FnMut(&Row) -> bool,
+    ) -> Py<Vec<Row>> {
+        car_scheduler::caught(|| self.0.records_where(states, home_key, wanted))
+    }
 }
 
 impl Store for Caught<dyn Store> {

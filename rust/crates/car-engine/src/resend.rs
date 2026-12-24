@@ -258,11 +258,12 @@ impl Engine {
         let window = self.options.unknown_reconcile_window_seconds;
         let mut states: Vec<&str> = OBSERVING.to_vec();
         states.extend_from_slice(OUTCOMES);
-        for row in self.records(&states)? {
-            if !was_resent(&row)
-                || text_of(&row, "last_error") == Some("duplicate_marker")
-                || now - py::or_number(get(&row, "last_claim_at"), 0.0)? > window
-            {
+        // Every finished record is looked at and few were resent: only those are held, not the whole history at once.
+        let mut wanted =
+            |row: &Row| was_resent(row) && text_of(row, "last_error") != Some("duplicate_marker");
+        let home = Some(self.home_key.as_str());
+        for row in self.store.records_where(&states, home, &mut wanted)? {
+            if now - py::or_number(get(&row, "last_claim_at"), 0.0)? > window {
                 continue;
             }
             let looked = (|| -> Py<()> {

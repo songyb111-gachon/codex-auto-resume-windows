@@ -22,7 +22,7 @@ use crate::schema::{
 };
 use crate::tx::{Begin, Tx};
 use crate::validate::{flag, timestamp, uuid, validated_notice, validated_record, validated_tier};
-use crate::value::{Row, checked, execute, get, integer, rows, string};
+use crate::value::{Row, checked, checked_by, execute, get, integer, rows, string};
 
 /// Python sqlite3's `timeout=10`.
 pub const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -391,6 +391,21 @@ impl Store {
         let sql = format!("{}{rest}", self.record_sql);
         checked(connection, &sql, parameters, |row| {
             validated_record(row).map(&keep)
+        })
+    }
+
+    /// The same where `rest` puts the records in an order of its own, no two alike in it.
+    pub(crate) fn sorted_as<T>(
+        &self,
+        connection: &Connection,
+        rest: &str,
+        parameters: &[Value],
+        mut keep: impl FnMut(Row) -> Option<T>,
+    ) -> Result<Vec<T>> {
+        let numbers = format!("SELECT rowid FROM interruptions{rest}");
+        let one = format!("{} WHERE rowid=?", self.record_sql);
+        checked_by(connection, (&numbers, parameters), &one, |row| {
+            validated_record(row).map(&mut keep)
         })
     }
 

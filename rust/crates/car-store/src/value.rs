@@ -250,7 +250,14 @@ pub fn each_row(
     parameters: &[Value],
     mut take: impl FnMut(Row),
 ) -> rusqlite::Result<()> {
-    let mut statement = connection.prepare(sql)?;
+    step(&mut connection.prepare(sql)?, parameters, &mut take)
+}
+
+fn step(
+    statement: &mut rusqlite::Statement<'_>,
+    parameters: &[Value],
+    take: &mut dyn FnMut(Row),
+) -> rusqlite::Result<()> {
     let bound: Vec<Sql<'_>> = parameters.iter().map(Sql).collect();
     let mut rows = statement.query(rusqlite::params_from_iter(bound.iter()))?;
     while let Some(row) = rows.next()? {
@@ -273,11 +280,42 @@ pub fn checked<T>(
     parameters: &[Value],
     mut check: impl FnMut(Row) -> crate::errors::Result<T>,
 ) -> crate::errors::Result<Vec<T>> {
+    judged(
+        |row| check(row).map(Some),
+        |take| each_row(connection, sql, parameters, take),
+    )
+}
+
+/// [`checked`] of the rows `one` reads by each number `numbers` gives, in that order: a query that sorts is asked for
+/// row numbers alone, as SQLite holds whole what it sorts. A row `check` answers None for is left out.
+pub fn checked_by<T>(
+    connection: &Connection,
+    (numbers, parameters): (&str, &[Value]),
+    one: &str,
+    check: impl FnMut(Row) -> crate::errors::Result<Option<T>>,
+) -> crate::errors::Result<Vec<T>> {
+    judged(check, |take| {
+        let bound = rusqlite::params_from_iter(parameters.iter().map(Sql));
+        let numbers = connection
+            .prepare(numbers)?
+            .query_map(bound, |row| row.get::<_, i64>(0))?
+            .collect::<rusqlite::Result<Vec<i64>>>()?;
+        let mut statement = connection.prepare(one)?;
+        numbers
+            .into_iter()
+            .try_for_each(|number| step(&mut statement, &[int(number)], take))
+    })
+}
+
+fn judged<T>(
+    mut check: impl FnMut(Row) -> crate::errors::Result<Option<T>>,
+    read: impl FnOnce(&mut dyn FnMut(Row)) -> rusqlite::Result<()>,
+) -> crate::errors::Result<Vec<T>> {
     let (mut found, mut refused) = (Vec::new(), None);
-    each_row(connection, sql, parameters, |row| {
+    read(&mut |row| {
         if refused.is_none() {
             match check(row) {
-                Ok(kept) => found.push(kept),
+                Ok(kept) => found.extend(kept),
                 Err(error) => {
                     found = Vec::new();
                     refused = Some(error);

@@ -50,6 +50,19 @@ fn most<T>(act: impl FnOnce() -> T) -> (T, i64) {
     (done, MOST.load(Ordering::SeqCst) - before)
 }
 
+/// The most SQLite held at once over what it held before.
+fn sqlite_most<T>(act: impl FnOnce() -> T) -> (T, i64) {
+    use rusqlite::ffi::{sqlite3_memory_highwater, sqlite3_memory_used};
+    // SAFETY: SQLite's own counters of this process; the argument only says whether the mark is reset.
+    let before = unsafe {
+        sqlite3_memory_highwater(1);
+        sqlite3_memory_used()
+    };
+    let done = act();
+    // SAFETY: as above.
+    (done, unsafe { sqlite3_memory_highwater(0) } - before)
+}
+
 struct NoLinks;
 impl Links for NoLinks {
     fn is_symlink(&self, _: &Path) -> bool {
@@ -138,4 +151,46 @@ fn a_longer_history_takes_no_more_memory_to_open() {
         some * 4 < all,
         "{some} bytes for three columns, {all} whole"
     );
+
+    // Every record looked at and none wanted, as the watch for a resent one mostly finds: none is held, and SQLite
+    // sorts their numbers, not the records.
+    let states = ["waiting_reset"];
+    let look = |store: &Store| {
+        let mut asked = 0;
+        let ((none, held), sorted) = sqlite_most(|| {
+            most(|| {
+                let mut no = |_: &Map| {
+                    asked += 1;
+                    false
+                };
+                store.records_where(&states, Some(""), &mut no).unwrap()
+            })
+        });
+        assert!(none.is_empty());
+        (asked, held, sorted)
+    };
+    let (asked, held, sorted) = look(&store);
+    let (_, held_few, _) = look(&Store::open(&few.0, Arc::new(NoLinks)).unwrap());
+    println!("320 looked at, none wanted: {held} bytes ({held_few} of 20), {sorted} of SQLite's");
+    assert_eq!(asked, 320);
+    assert!(
+        held < held_few + 64 * 1024,
+        "{held} bytes, {held_few} of 20"
+    );
+    assert!(sorted < 160 * 1024, "SQLite held {sorted} bytes more");
+
+    // What is wanted is the whole list's, in its order.
+    let words = [states[0].to_owned()];
+    let mut every = store.records_in(&words, Some("")).unwrap();
+    assert_eq!(every.len(), 320);
+    let odd = |row: &Map| {
+        let id = row["interruption_id"].clone();
+        matches!(id, Value::Str(id) if id.as_bytes().ends_with(b"3"))
+    };
+    every.retain(odd);
+    assert_eq!(every.len(), 20);
+    let wanted = store
+        .records_where(&states, Some(""), &mut |row| odd(row))
+        .unwrap();
+    assert_eq!(wanted, every);
 }
