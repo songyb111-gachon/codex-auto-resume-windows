@@ -2,17 +2,20 @@
 
 mod common;
 
+use std::cell::Cell;
 use std::time::Duration;
 
 use car_platform::ui::device::{Canvas, Driver, Host};
 use car_platform::ui::painter::{Bitmap, Ground, Painter};
-use car_platform::ui::{Colour, Drawing, Rect};
+use car_platform::ui::text::{Extent, Setting, Style as TextStyle, Weight};
+use car_platform::ui::{Colour, DrawError, Drawing, Rect};
 use car_ui::clock::{Clock, Motion, Pace};
-use car_ui::layout::{Flow, Measuring};
+use car_ui::layout::{Flow, Kind, Measuring, Place, Style};
+use car_ui::measure::Measure;
 use car_ui::paint::{Body, Skin};
 use car_ui::scroll::Wheel;
-use car_ui::theme::{Appearance, Corner, Design, TextSize, Theme, Token};
-use car_ui::tree::{Paint, Room};
+use car_ui::theme::{Appearance, Corner, Design, Role, TextSize, Theme, Token};
+use car_ui::tree::{Label, Paint, Room, Tree, Widget};
 use common::SYSTEM;
 
 fn skin(appearance: Appearance, design: Design) -> (Drawing, Skin) {
@@ -148,6 +151,171 @@ fn a_new_theme_drops_what_was_kept_of_the_last() {
     assert!(skin.kept() > 0);
     skin.set_theme(Theme::new(Appearance::Dark, Design::Soft, None));
     assert_eq!(skin.kept(), 0);
+}
+
+#[test]
+fn a_shape_on_a_screen_of_another_scale_is_its_own() {
+    let (drawing, both) = skin(Appearance::Light, Design::Plain);
+    let ink = both.colour(Token::Accent);
+    let fill = |skin: &Skin, painter: &Painter<'_>, rect| {
+        skin.fill(painter, rect, Corner::Round, ink);
+    };
+    let _ = drawn(&drawing, 1.0, |painter| {
+        fill(&both, painter, Rect::new(0.0, 0.0, 100.0, 40.0));
+    });
+    let half = Rect::new(0.0, 0.0, 50.0, 20.0);
+    let at = drawn(&drawing, 2.0, |painter| fill(&both, painter, half));
+    assert_eq!(at(50, 20), ink);
+    assert_eq!(at(110, 20).a, 0, "drawn as large as on the other screen");
+    assert_eq!(at(50, 50).a, 0);
+}
+
+#[test]
+fn the_accent_is_as_wide_read_from_either_side() {
+    let (drawing, classic) = skin(Appearance::Light, Design::Classic);
+    let accent = classic.colour(Token::Accent);
+    let rect = Rect::new(4.0, 4.0, 100.0, 40.0);
+    for scale in [1.0, 1.25, 1.5, 1.75] {
+        let columns = |flow| {
+            let at = drawn(&drawing, scale, |painter| {
+                classic.accent_bar(painter, rect, Corner::Card, accent, flow);
+            });
+            let y = (24.0 * scale) as usize;
+            (0..200).filter(|x| at(*x, y) == accent).collect::<Vec<_>>()
+        };
+        let (left, right) = (
+            (4.0 * scale).round() as usize,
+            (104.0 * scale).round() as usize,
+        );
+        let mirrored: Vec<usize> = columns(Flow::RightToLeft)
+            .into_iter()
+            .rev()
+            .map(|x| left + right - 1 - x)
+            .collect();
+        assert_eq!(columns(Flow::LeftToRight), mirrored, "{scale}");
+    }
+}
+
+#[test]
+fn a_letter_wider_than_its_box_stays_in_it() {
+    let (drawing, skin) = skin(Appearance::Light, Design::Plain);
+    let setter = common::setter(&drawing, "ko");
+    let clock = Clock::new(Motion::Nothing);
+    let at = drawn(&drawing, 1.0, |painter| {
+        let with = Paint {
+            painter,
+            skin: &skin,
+            setter: &setter,
+            clock: &clock,
+            flow: Flow::LeftToRight,
+            text: TextSize::new(2.25),
+            ground: skin.colour(Token::Canvas),
+        };
+        let label = Label::new("뷁", Role::Body, Token::Ink);
+        label.paint(&with, Rect::new(40.0, 20.0, 9.0, 40.0));
+    });
+    let inked = |x: usize| (0..100).any(|y| at(x, y).a > 0);
+    assert!((40..49).any(inked), "nothing was drawn");
+    assert!(
+        !(0..40).chain(49..200).any(inked),
+        "it ran into its neighbour"
+    );
+}
+
+/// DirectWrite on a day it has no memory left.
+struct Failing(Cell<bool>);
+
+impl Measure for Failing {
+    fn extent(&self, _text: &str, _setting: &Setting) -> Extent {
+        let (width, height) = if self.0.get() {
+            (0.0, 0.0)
+        } else {
+            (40.0, 16.0)
+        };
+        Extent {
+            width,
+            height,
+            lines: 1,
+        }
+    }
+
+    fn narrowest(&self, _text: &str, _style: TextStyle) -> f32 {
+        20.0
+    }
+
+    fn take_failed(&self) -> Option<DrawError> {
+        self.0.take().then_some(NO_MEMORY)
+    }
+}
+
+const NO_MEMORY: DrawError = DrawError {
+    step: "CreateTextLayout",
+    code: 0x8007_000E_u32 as i32,
+};
+
+#[test]
+fn a_page_that_could_not_be_measured_says_so_and_is_laid_out_again() {
+    let (drawing, skin) = skin(Appearance::Light, Design::Soft);
+    let setter = common::setter(&drawing, "en");
+    let clock = Clock::new(Motion::Nothing);
+    let mut tree = Tree::new(
+        Style::of(Kind::Column {
+            gap: 0.0,
+            place: Place::Start,
+        }),
+        None,
+    );
+    let root = tree.root();
+    let words = tree
+        .add(
+            root,
+            Style::default(),
+            Some(Box::new(Label::new("words", Role::Body, Token::Ink))),
+        )
+        .unwrap();
+    let measure = Failing(Cell::new(true));
+    let mut frame = |measure: &Failing| {
+        let measuring = Measuring {
+            measure,
+            text: TextSize::default(),
+            scale: 1.0,
+        };
+        let room = Room {
+            width: 100,
+            height: 60,
+            scale: 1.0,
+            flow: Flow::LeftToRight,
+        };
+        tree.arrange(room, measuring);
+        let mut made = Bitmap::new(&drawing, 100, 60, 1.0, Ground::Clear).unwrap();
+        let answer = made.draw(|painter| {
+            let with = Paint {
+                painter,
+                skin: &skin,
+                setter: &setter,
+                clock: &clock,
+                flow: Flow::LeftToRight,
+                text: TextSize::new(1.0),
+                ground: skin.colour(Token::Canvas),
+            };
+            tree.paint(&with, Rect::new(0.0, 0.0, 100.0, 60.0));
+        });
+        (answer, tree.is_stale(room), tree.pixels(words).h)
+    };
+    assert_eq!(frame(&measure), (Err(NO_MEMORY), true, 0));
+    assert_eq!(frame(&measure), (Ok(()), false, 16));
+
+    // DirectWrite's own refusal comes the same way.
+    let style = TextStyle {
+        size: -1.0,
+        weight: Weight::Regular,
+    };
+    assert_eq!(
+        setter.extent("words", &Setting::line(style)),
+        Extent::default()
+    );
+    assert!(Measure::take_failed(&setter).is_some());
+    assert!(Measure::take_failed(&setter).is_none());
 }
 
 /// A page that scrolls, with lights that breathe, on a swap chain: every frame drawn from what the tree says changed

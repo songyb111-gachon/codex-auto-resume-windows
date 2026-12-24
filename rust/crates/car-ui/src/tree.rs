@@ -11,10 +11,11 @@ use std::any::Any;
 
 use car_platform::ui::painter::Painter;
 use car_platform::ui::text::{Align, Fit, Setting, Typesetter};
-use car_platform::ui::{Colour, Pixels, Point, Rect, to_dips, to_pixels};
+use car_platform::ui::{Colour, DrawError, Pixels, Point, Rect, to_dips, to_pixels};
 
 use crate::clock::Clock;
 use crate::layout::{Flow, Kind, Measuring, Pass, Placed, Style, Widths, track};
+use crate::measure::padding;
 use crate::paint::Skin;
 use crate::scroll::{Extents, Scroller};
 use crate::theme::{Role, TextSize, Token};
@@ -134,6 +135,8 @@ pub struct Tree {
     room: Room,
     stale: bool,
     dirty: Vec<Rect>,
+    /// Why some of it could not be measured: the next [`Tree::paint`] says so.
+    failed: Option<DrawError>,
 }
 
 impl Tree {
@@ -153,6 +156,7 @@ impl Tree {
             },
             stale: true,
             dirty: Vec::new(),
+            failed: None,
         }
     }
 
@@ -258,15 +262,18 @@ impl Tree {
         else {
             return;
         };
-        let widget: &mut dyn Any = widget;
-        match widget.downcast_mut().and_then(with) {
-            None => {}
-            Some(Change::Look) => self.mark(id),
-            Some(Change::Size) => {
-                self.mark(id);
-                self.stale = true;
-            }
+        let before = widget.overhang();
+        let any: &mut dyn Any = widget;
+        let Some(change) = any.downcast_mut().and_then(with) else {
+            return;
+        };
+        // What it drew past its rectangle until now has to go, however far it reaches from now on.
+        if widget.overhang() < before {
+            self.dirty.push(self.rect(id).grown(before));
+        } else {
+            self.mark(id);
         }
+        self.stale |= change == Change::Size;
     }
 
     /// Everything changed: the theme, or the language and with it every size.
@@ -356,14 +363,15 @@ impl Tree {
         self.stale || self.room != room
     }
 
-    /// Lays everything out for `room`, if anything asks for it, and marks what is not where it was.
+    /// Lays everything out for `room`, if anything asks for it, and marks what is not where it was. Where something
+    /// could not be measured it is laid out without it, is stale still, and the frame drawn of it answers the error.
     pub fn arrange(&mut self, room: Room, measuring: Measuring<'_>) {
         if !self.is_stale(room) {
             return;
         }
         let another = self.room != room;
         self.room = room;
-        self.stale = false;
+        measuring.measure.set_scale(room.scale);
         let mut pass = Pass::new(
             self,
             Measuring {
@@ -391,6 +399,8 @@ impl Tree {
         if another {
             self.dirty = vec![self.whole()];
         }
+        self.failed = measuring.measure.take_failed();
+        self.stale = self.failed.is_some();
     }
 
     pub fn page(&self, id: NodeId) -> Option<&Scroller> {
@@ -406,17 +416,15 @@ impl Tree {
 
     /// Puts what every page holds where the page is by now. Called before a frame is drawn.
     pub fn settle(&mut self, clock: &Clock) {
-        for index in 0..self.slots.len() {
-            let slot = &self.slots[index];
-            let Some(node) = &slot.node else { continue };
+        // A page before what it holds, for one in it moves with it; none that is hidden, for nobody sees it move.
+        let mut waiting = vec![self.root];
+        while let Some(id) = waiting.pop() {
+            let children = self.shown_children(id);
+            waiting.extend(&children);
+            let Some(node) = self.node(id) else { continue };
             let Some(page) = &node.page else { continue };
-            let id = NodeId {
-                index: index as u32,
-                age: slot.age,
-            };
             let top = node.placed.at.y + to_pixels(node.style.pad.top, self.room.scale);
             let wanted = top - page.offset(clock);
-            let children = self.shown_children(id);
             let Some(first) = children.first() else {
                 continue;
             };
@@ -486,6 +494,10 @@ impl Tree {
     /// Draws everything that touches `area`, which the painter is clipped to. The clock's pace after it says when the
     /// next frame is wanted, and [`Tree::take_dirty`] then what of it.
     pub fn paint(&mut self, with: &Paint<'_, '_>, area: Rect) {
+        if let Some(error) = self.failed.take() {
+            with.painter.fail(error);
+        }
+        with.setter.set_scale(with.painter.scale());
         let mut found = Found::default();
         self.paint_node(self.root, with, area, &mut found);
         let Found { pages, mut moving } = found;
@@ -604,7 +616,7 @@ impl Label {
     }
 }
 
-/// A line measured to fit is given this much more, or its own rounding could break it.
+/// A line is given this much more than it was measured to need, or the rounding of its own letters' sum could break it.
 const HAIR: f32 = 0.02;
 
 impl Widget for Label {
@@ -614,28 +626,53 @@ impl Widget for Label {
 
     fn widths(&self, with: &Measuring<'_>) -> Widths {
         let style = self.role.style(with.text);
-        let ideal = with.measure.extent(&self.text, &Setting::line(style)).width + HAIR;
+        let whole = with.measure.extent(&self.text, &Setting::line(style));
+        let (before, after) = padding(whole.line(), with.scale);
+        let around = before + after;
+        let ideal = whole.width + around;
         let least = match self.fit {
-            Fit::Words => with.measure.narrowest(&self.text, style) + HAIR,
+            Fit::Words => with.measure.narrowest(&self.text, style) + around,
             Fit::Line => ideal,
             // An ellipsis and a letter or two.
-            Fit::Ellipsis => ideal.min(3.0 * style.size),
+            Fit::Ellipsis => ideal.min(3.0 * style.size + around),
         };
         Widths { least, ideal }
     }
 
     fn height(&self, with: &Measuring<'_>, width: f32) -> f32 {
+        let style = self.role.style(with.text);
+        let line = with.measure.extent(&self.text, &Setting::line(style));
+        let (before, after) = padding(line.line(), with.scale);
         with.measure
-            .extent(&self.text, &self.setting(with.text, width))
+            .extent(
+                &self.text,
+                &self.setting(with.text, width - before - after + HAIR),
+            )
             .height
     }
 
     fn paint(&self, with: &Paint<'_, '_>, rect: Rect) {
-        let setting = self.setting(with.text, rect.w);
         let colour = with.skin.colour(self.token);
-        // What cannot be laid out is not drawn; the layout gave it no room either.
-        if let Ok(words) = with.setter.paragraph(&self.text, &setting) {
-            with.painter.text(&words, rect.at(), colour);
+        let laid = |setting: &Setting| {
+            with.setter
+                .paragraph(&self.text, setting)
+                .map_err(|error| with.painter.fail(error))
+                .ok()
+        };
+        let Some(line) = laid(&Setting::line(self.role.style(with.text))) else {
+            return;
+        };
+        let (before, after) = padding(line.extent().line(), with.painter.scale());
+        let at = Point::new(rect.x + before, rect.y);
+        let Some(words) = laid(&self.setting(with.text, rect.w - before - after + HAIR)) else {
+            return;
+        };
+        if words.is_cut() && self.fit != Fit::Ellipsis {
+            // A letter wider than the room there is stays in it, as Windows' own labels have it.
+            with.painter
+                .clipped(rect, |painter| painter.text(&words, at, colour));
+        } else {
+            with.painter.text(&words, at, colour);
         }
     }
 }

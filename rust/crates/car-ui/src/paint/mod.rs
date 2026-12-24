@@ -11,7 +11,7 @@ use std::cell::{Ref, RefCell};
 use std::collections::HashMap;
 
 use car_platform::ui::painter::{Painter, Stroke};
-use car_platform::ui::{Colour, Drawing, Geometry, Pixels, Point, Rect, to_dips};
+use car_platform::ui::{Colour, Drawing, Geometry, Pixels, Point, Rect, to_dips, to_pixels};
 
 use crate::layout::Flow;
 use crate::theme::{Corner, Recipe, Theme, Token, hairline};
@@ -39,6 +39,8 @@ pub struct Body {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct OutlineKey {
     size: (i32, i32),
+    /// The painter's: an outline is in DIPs, which the same pixels are fewer or more of on another screen.
+    scale: u32,
     /// Taken off every side, in 1/1024 of a pixel.
     inset: i32,
     radius: u32,
@@ -101,6 +103,7 @@ impl Skin {
         let scale = painter.scale();
         let key = OutlineKey {
             size,
+            scale: scale.to_bits(),
             inset: (inset * scale * 1024.0).round() as i32,
             radius: (radius * scale * 1024.0).round() as u32,
         };
@@ -112,7 +115,11 @@ impl Skin {
                 (radius - inset).max(0.0),
                 self.theme.smoothing(),
             );
-            let made = self.drawing.geometry(&made).ok()?;
+            let made = self
+                .drawing
+                .geometry(&made.chorded(scale))
+                .map_err(|error| painter.fail(error))
+                .ok()?;
             let mut outlines = self.outlines.borrow_mut();
             if outlines.len() >= OUTLINES {
                 outlines.clear();
@@ -154,7 +161,7 @@ impl Skin {
             Side::Out => (bounds, radius),
             Side::In => {
                 let line = hairline(painter.scale());
-                let pixels = (line * painter.scale()).round() as i32;
+                let pixels = to_pixels(line, painter.scale());
                 (
                     Pixels::new(
                         bounds.x + pixels,
@@ -279,14 +286,21 @@ impl Skin {
         if !self.theme.accent_bar() {
             return;
         }
-        let line = hairline(painter.scale());
+        let scale = painter.scale();
+        let line = hairline(scale);
         let rect = painter.pixels(rect);
-        let dips = |pixels| to_dips(pixels, painter.scale());
-        let rect = Rect::new(dips(rect.x), dips(rect.y), dips(rect.w), dips(rect.h));
+        // Whole pixels before it is turned round, so that it is as wide on either side.
+        let start = to_pixels(line, scale);
+        let wide = to_pixels(ACCENT_BAR, scale).min((rect.w - 2 * start).max(0));
+        let bar = flow.place_pixels(Pixels::new(start, 0, wide, rect.h), rect.w);
+        let dips = |at: Pixels| {
+            let [x, y, w, h] = [at.x, at.y, at.w, at.h].map(|each| to_dips(each, scale));
+            Rect::new(x, y, w, h)
+        };
+        let (rect, bar) = (dips(rect), dips(bar));
         self.with_outline(painter, rect, corner, line, |painter, outline| {
             painter.within(outline, |painter| {
-                let bar = Rect::new(line, 0.0, ACCENT_BAR, rect.h);
-                painter.fill(flow.place(bar, rect.w), colour);
+                painter.fill(bar, colour);
             });
         });
     }

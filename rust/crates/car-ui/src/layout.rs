@@ -19,7 +19,7 @@ use crate::tree::{NodeId, Tree};
 mod share;
 
 pub use share::shares;
-use share::{along, portions};
+use share::{Want, along, portions};
 
 /// Which way a page is read.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -57,7 +57,7 @@ impl Flow {
         }
     }
 
-    fn place_pixels(self, at: Pixels, room: i32) -> Pixels {
+    pub(crate) fn place_pixels(self, at: Pixels, room: i32) -> Pixels {
         match self {
             Flow::LeftToRight => at,
             Flow::RightToLeft => Pixels {
@@ -326,13 +326,17 @@ impl<'a> Pass<'a> {
         }
     }
 
+    /// How wide a child is that is given `room`, which is all of it unless it may not be so wide.
+    fn filled(&mut self, child: NodeId, room: i32) -> i32 {
+        let least = self.widths(child).0;
+        self.ceiling(self.tree.style(child)).max(least).min(room)
+    }
+
     /// How wide a child stands in a column `room` wide.
     fn across(&mut self, child: NodeId, room: i32, place: Place) -> i32 {
-        let (least, ideal) = self.widths(child);
-        let style = self.tree.style(child);
-        match style.place.unwrap_or(place) {
-            Place::Fill => self.ceiling(style).max(least).min(room),
-            _ => ideal.min(room),
+        match self.tree.style(child).place.unwrap_or(place) {
+            Place::Fill => self.filled(child, room),
+            _ => self.widths(child).1.min(room),
         }
     }
 
@@ -342,7 +346,13 @@ impl<'a> Pass<'a> {
             .iter()
             .map(|child| {
                 let (least, ideal) = self.widths(*child);
-                (least, ideal, self.tree.style(*child).grow)
+                let style = self.tree.style(*child);
+                Want {
+                    least,
+                    ideal,
+                    most: self.ceiling(style).max(least),
+                    grow: style.grow,
+                }
             })
             .collect();
         along(room - self.near(gap) * (children.len() as i32 - 1), &wants)
@@ -441,15 +451,27 @@ impl<'a> Pass<'a> {
                 let gaps = self.between(line_gap, lines.len());
                 let tall: i32 = lines
                     .into_iter()
-                    .map(|line| self.tallest(line.iter().zip(&columns).map(|(id, at)| (*id, at.1))))
+                    .map(|line| {
+                        self.tallest_filled(line.iter().zip(&columns).map(|(id, at)| (*id, at.1)))
+                    })
                     .sum();
                 tall + gaps
             }
-            Kind::Page => self.tallest(children.iter().map(|child| (*child, room))),
+            Kind::Page => self.height_of_all(&children, room),
         };
         let answer = (content + top + bottom).max(self.near(style.least.1));
         self.heights.insert((id, width), answer);
         answer
+    }
+
+    /// The tallest of things that are each given so much width.
+    fn tallest_filled(&mut self, each: impl Iterator<Item = (NodeId, i32)>) -> i32 {
+        each.map(|(id, room)| {
+            let width = self.filled(id, room);
+            self.height(id, width)
+        })
+        .max()
+        .unwrap_or(0)
     }
 
     fn tallest(&mut self, each: impl Iterator<Item = (NodeId, i32)>) -> i32 {
@@ -538,9 +560,11 @@ impl<'a> Pass<'a> {
                 let columns = self.columns(&children, least, gap, inner.w);
                 let mut y = inner.y;
                 for line in children.chunks(columns.len()) {
-                    let tall = self.tallest(line.iter().zip(&columns).map(|(id, at)| (*id, at.1)));
+                    let tall =
+                        self.tallest_filled(line.iter().zip(&columns).map(|(id, at)| (*id, at.1)));
                     for (child, (x, width)) in line.iter().zip(&columns) {
-                        self.place(*child, Pixels::new(inner.x + x, y, *width, tall));
+                        let width = self.filled(*child, *width);
+                        self.place(*child, Pixels::new(inner.x + x, y, width, tall));
                     }
                     y += tall + self.near(line_gap);
                 }
@@ -561,6 +585,7 @@ impl<'a> Pass<'a> {
                 let offset = self.tree.page_offset(id, extents, self.measuring.scale);
                 for child in children {
                     let y = inner.y - offset;
+                    let width = self.filled(child, width);
                     self.place(child, Pixels::new(inner.x, y, width, extents.extent));
                 }
             }
@@ -568,7 +593,7 @@ impl<'a> Pass<'a> {
     }
 
     fn height_of_all(&mut self, children: &[NodeId], width: i32) -> i32 {
-        self.tallest(children.iter().map(|child| (*child, width)))
+        self.tallest_filled(children.iter().map(|child| (*child, width)))
     }
 
     /// Things side by side in `room`, each as wide as it says.
