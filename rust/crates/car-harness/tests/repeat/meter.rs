@@ -14,7 +14,7 @@ use std::backtrace::Backtrace;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 static BLOCKS: AtomicI64 = AtomicI64::new(0);
 static BYTES: AtomicI64 = AtomicI64::new(0);
@@ -48,6 +48,17 @@ thread_local! {
     static INSIDE: Cell<bool> = const { Cell::new(false) };
 }
 
+/// Told of every block made (its address and size) and given back, where a diagnostic asks for them (repeat/peak.rs).
+pub static WATCHED: OnceLock<(fn(usize, usize), fn(usize))> = OnceLock::new();
+
+/// `act`, whose own blocks are nobody's.
+pub fn unseen<T>(act: impl FnOnce() -> T) -> T {
+    let before = INSIDE.with(|inside| inside.replace(true));
+    let done = act();
+    INSIDE.with(|inside| inside.set(before));
+    done
+}
+
 fn stacks() -> MutexGuard<'static, Option<Stacks>> {
     STACKS.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -62,6 +73,9 @@ impl Recording {
         }
         BLOCKS.fetch_add(1, Ordering::Relaxed);
         BYTES.fetch_add(size as i64, Ordering::Relaxed);
+        if let Some((made, _)) = WATCHED.get() {
+            unseen(|| made(at as usize, size));
+        }
         if NAMING.load(Ordering::Relaxed) {
             let sample = SAMPLE.load(Ordering::Relaxed);
             if sample > 0 && !MADE.fetch_add(1, Ordering::Relaxed).is_multiple_of(sample) {
@@ -90,6 +104,9 @@ impl Recording {
         }
         BLOCKS.fetch_sub(1, Ordering::Relaxed);
         BYTES.fetch_sub(size as i64, Ordering::Relaxed);
+        if let Some((_, gone)) = WATCHED.get() {
+            unseen(|| gone(at as usize));
+        }
         if NAMING.load(Ordering::Relaxed) {
             INSIDE.with(|inside| inside.set(true));
             let dropped = stacks()

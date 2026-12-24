@@ -36,6 +36,9 @@ use car_watcher::watchloop::{
     self, Adapter, Fired, Loop, RecoveryFacts, Reload, TickEngine, World,
 };
 
+#[path = "peak.rs"]
+mod peak;
+
 use crate::meter::{self, passed};
 use crate::world::{BASE, Clock, Side};
 
@@ -373,6 +376,8 @@ struct Turned {
     name_from: Option<usize>,
     faults: bool,
     named: Vec<(usize, usize, String)>,
+    /// Whether what the busiest moments hold is told (repeat/peak.rs).
+    peaks: bool,
 }
 
 fn write_settings(file: &Path, style: usize) {
@@ -534,6 +539,17 @@ impl Turned {
             if self.hour > 0 && self.hour.is_multiple_of(DAY.len() / SAMPLES) {
                 let busy = committed_now();
                 let day = self.hour / DAY.len();
+                if self.peaks {
+                    // The last six hours of each day that is read.
+                    if self.hour.is_multiple_of(DAY.len()) && READ.contains(&day) {
+                        peak::turn(false);
+                        peak::told(&format!("hour {}", self.hour), 30);
+                    }
+                    let next = self.hour + DAY.len() / SAMPLES;
+                    if next.is_multiple_of(DAY.len()) && READ.contains(&(next / DAY.len())) {
+                        peak::turn(true);
+                    }
+                }
                 let resting = if self.hour.is_multiple_of(DAY.len())
                     && (READ.contains(&day) || day == self.days)
                 {
@@ -1550,6 +1566,10 @@ fn filled_caches() -> Option<String> {
 
 /// `days` days in a scratch installation of its own.
 pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
+    let peaks = std::env::var_os("CAR_REPEAT_PEAK").is_some();
+    if peaks {
+        peak::start();
+    }
     let base = std::env::temp_dir().join(format!("car-days-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let home = base.join("home");
@@ -1618,6 +1638,7 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
         name_from: std::env::var_os("CAR_REPEAT_NAME").map(|_| (days - 1) * 24),
         named: Vec::new(),
         faults,
+        peaks,
     };
     let code = watchloop::run(&mut world, &mut Loop::new(), false, None);
     let lived = Lived {
