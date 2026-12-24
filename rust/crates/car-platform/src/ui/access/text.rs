@@ -31,6 +31,7 @@ impl Provider {
         Ok(Point::new(p.x as f32, p.y as f32))
     }
     fn span(&self, r: Range<usize>) -> Result<ITextRangeProvider> {
+        let r = self.doc()?.whole(r);
         self.ask(|s, m, i| {
             let p = Provider::new(s, m.kept[i].node.key);
             Ok(Span {
@@ -51,9 +52,13 @@ impl ITextProvider_Impl for Provider_Impl {
         )
     }
     fn GetVisibleRanges(&self) -> Result<*mut SAFEARRAY> {
-        array(VT_UNKNOWN, &[self.span(self.doc()?.visible())?], |p| {
-            p.as_raw()
-        })
+        let ranges = self
+            .doc()?
+            .visible()
+            .into_iter()
+            .map(|r| self.span(r))
+            .collect::<Result<Vec<_>>>()?;
+        array(VT_UNKNOWN, &ranges, |p| p.as_raw())
     }
     fn RangeFromChild(&self, _: Ref<IRawElementProviderSimple>) -> Result<ITextRangeProvider> {
         Err(cannot())
@@ -104,8 +109,7 @@ fn step(stops: &[usize], from: usize, count: i32) -> (usize, i32) {
 }
 impl Span {
     fn range(&self) -> Result<Range<usize>> {
-        let n = self.owner.doc()?.len();
-        Ok(self.start.get().min(n)..self.end.get().min(n))
+        Ok(self.owner.doc()?.whole(self.start.get()..self.end.get()))
     }
     fn other(&self, other: Ref<ITextRangeProvider>) -> Result<Range<usize>> {
         let span = other.ok()?.cast_object_ref::<Span>()?;
@@ -231,10 +235,7 @@ impl ITextRangeProvider_Impl for Span_Impl {
     fn GetText(&self, max: i32) -> Result<BSTR> {
         let mut s = self.text()?;
         if max >= 0 {
-            s.truncate(max as usize);
-        }
-        if matches!(s.last(), Some(0xd800..=0xdbff)) {
-            s.pop();
+            s.truncate(self.owner.doc()?.limited(self.range()?, max as usize).len());
         }
         Ok(BSTR::from_wide(&s))
     }

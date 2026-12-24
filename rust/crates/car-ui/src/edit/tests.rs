@@ -1,4 +1,5 @@
 use super::*;
+mod review;
 use crate::theme::{Role, TextSize};
 use car_platform::ui::{
     Drawing, Point, Rect,
@@ -163,6 +164,7 @@ fn the_router_counts_a_third_press_and_leaves_tab_to_the_page() {
     let mut e = setup("one two\nthree");
     let clock = Clock::new(Motion::Nothing);
     let clicks = Clicks {
+        wheel: crate::scroll::Wheel::Lines(3),
         interval: std::time::Duration::from_millis(500),
         width: 4.,
         height: 4.,
@@ -243,8 +245,8 @@ fn words_paragraphs_drag_and_edges() {
     assert!(e.tick_drag().unwrap());
     e.release();
     assert!(!e.tick_drag().unwrap());
-    assert!(e.wheel(3.));
-    assert!(!e.wheel(1.));
+    assert!(e.wheel(3., crate::scroll::Wheel::Lines(3)));
+    assert!(!e.wheel(1., crate::scroll::Wheel::Lines(3)));
     e.press(a, 1, false).unwrap();
     e.press(b, 1, true).unwrap();
     assert!(!e.sel.range().is_empty());

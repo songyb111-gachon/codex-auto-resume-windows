@@ -81,3 +81,75 @@ fn provider_reads_whole_clusters_and_reports_only_movement() {
         assert!(doc.GetText(-1).is_err());
     }
 }
+#[test]
+fn a_retained_range_never_returns_a_low_surrogate_or_partial_cluster() {
+    let access = Access::new(0, 0, "ko").unwrap();
+    let d = Drawing::new().unwrap();
+    let t = Typesetter::new(&d, "ko", Reading::LeftToRight);
+    let update = |text: &'static str| {
+        let p = t
+            .paragraph(
+                text,
+                &Setting::line(Style {
+                    weight: Weight::Regular,
+                    size: 12.,
+                }),
+            )
+            .unwrap();
+        let mut said = Said::new(Role::Edit, "Field");
+        said.value = Value::Text(text.into(), Edit::Open);
+        said.text = Some(Rc::new(Document {
+            parts: vec![Part {
+                start: 0,
+                top: 0.,
+                len: text.encode_utf16().count(),
+                content: Rc::new(Content::new(p, false)),
+            }],
+            selection: 0..0,
+            caret: 0,
+            origin: Point::default(),
+            clip: Rect::new(0., 0., 150., 60.),
+            scale: 1.,
+        }));
+        access.keep(
+            [Node {
+                key: Key(1),
+                parent: None,
+                said,
+                at: Pixels::default(),
+                shown: Pixels::default(),
+                scroll: None,
+            }],
+            None,
+        );
+    };
+    update("abc");
+    let mut doc = access.shared.model.borrow().kept[0]
+        .node
+        .said
+        .text
+        .as_ref()
+        .unwrap()
+        .as_ref()
+        .clone();
+    doc.clip.w = 2.;
+    assert_eq!(doc.visible(), vec![std::ops::Range { start: 0, end: 1 }]);
+    let p = access.shared.provider(Key(1));
+    // SAFETY: only the test's own providers in this apartment.
+    unsafe {
+        let pattern: ITextProvider = p
+            .GetPatternProvider(UIA_TextPatternId)
+            .unwrap()
+            .cast()
+            .unwrap();
+        let doc = pattern.DocumentRange().unwrap();
+        doc.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, 2)
+            .unwrap();
+        update("a😀x");
+        assert_eq!(&doc.GetText(-1).unwrap()[..], &[0xd83d, 0xde00]);
+        assert!(doc.GetText(1).unwrap().is_empty());
+        update("ae\u{301}x");
+        assert_eq!(doc.GetText(-1).unwrap().to_string(), "e\u{301}");
+        assert!(doc.GetText(1).unwrap().is_empty());
+    }
+}

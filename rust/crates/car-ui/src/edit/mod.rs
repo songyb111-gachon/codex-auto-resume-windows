@@ -11,6 +11,7 @@ mod route;
 #[cfg(test)]
 mod tests;
 mod view;
+mod visual;
 
 use crate::clock::{Clock, Glide};
 use car_platform::ui::{Drawn, clipboard::Clipboard, window::Event};
@@ -104,12 +105,17 @@ pub struct Editor {
     track: Cell<Option<car_platform::ui::Rect>>,
     bar: RefCell<crate::scroll::Scroller>,
     full: RefCell<layout::Layout>,
+    inbox: car_platform::ui::ime::Inbox,
     compose: composition::Preedit,
     drag: Option<input::Drag>,
     sel: Selection,
     history: model::History,
+    utf16: Vec<u16>,
+    newlines: usize,
+    dirty: Cell<bool>,
     goal: Option<f32>,
     layout: RefCell<layout::Layout>,
+    setter: RefCell<Option<car_platform::ui::text::Typesetter>>,
     follow: Cell<bool>,
     field: Field,
     value: String,
@@ -126,12 +132,17 @@ impl Editor {
             track: None.into(),
             bar: Default::default(),
             full: Default::default(),
+            inbox: Default::default(),
             compose: Default::default(),
             drag: None,
             sel: Selection::default(),
             history: Default::default(),
+            utf16: Vec::new(),
+            newlines: 0,
+            dirty: true.into(),
             goal: None,
             layout: Default::default(),
+            setter: Default::default(),
             follow: true.into(),
             field,
             value: String::new(),
@@ -148,12 +159,20 @@ impl Editor {
         }
     }
     pub fn number(&self, previous: i64, least: i64, most: i64) -> i64 {
-        self.value
-            .trim()
-            .parse::<i64>()
-            .unwrap_or(previous)
-            .min(most)
-            .max(least)
+        let s = self.value.trim();
+        let digits = s.strip_prefix('-').unwrap_or(s);
+        let n = if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
+            previous
+        } else {
+            s.parse().unwrap_or_else(|_| {
+                if s.starts_with('-') {
+                    i64::MIN
+                } else {
+                    i64::MAX
+                }
+            })
+        };
+        n.min(most).max(least)
     }
 }
 
@@ -175,7 +194,7 @@ impl PartialEq for Editor {
 impl Clone for Editor {
     fn clone(&self) -> Self {
         let mut e = Self::new(self.field.clone());
-        e.value = self.value.clone();
+        e.load(&self.value);
         e.sel = self.sel;
         e.focused = self.focused;
         e.ring = self.ring;
@@ -213,6 +232,10 @@ impl TextField for Editor {
             self.full = Default::default();
         }
         self.value = self.field.clean(value);
+        self.inbox.reset(&self.value);
+        self.utf16 = self.value.encode_utf16().collect();
+        self.newlines = self.value.matches('\n').count();
+        self.dirty.set(true);
         self.history = Default::default();
         self.select(0, 0);
     }

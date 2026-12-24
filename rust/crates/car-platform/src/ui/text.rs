@@ -278,6 +278,11 @@ impl Paragraph {
     /// The offset the point `at` falls on, and whether that is the end of a wrapped line rather than the next one's
     /// start.
     pub fn hit(&self, at: Point) -> Drawn<(usize, bool)> {
+        self.hit_cluster(at).map(|(n, up, _)| (n, up))
+    }
+
+    /// Insertion point, wrap affinity and the actual cluster under the mouse.
+    pub fn hit_cluster(&self, at: Point) -> Drawn<(usize, bool, usize)> {
         let (mut trailing, mut inside) = (BOOL(0), BOOL(0));
         let mut found = DWRITE_HIT_TEST_METRICS::default();
         // SAFETY: three values of this frame are written; a point outside answers the nearest letter.
@@ -299,10 +304,14 @@ impl Paragraph {
             .find(|line| at.y < line.top + line.height)
             .or(lines.last())
         else {
-            return Ok((0, false));
+            return Ok((0, false, 0));
         };
         let unit = unit.clamp(line.range.start, line.end);
-        Ok((unit, line.wrapped && unit == line.end))
+        Ok((
+            unit,
+            line.wrapped && unit == line.end,
+            self.shown.back(found.textPosition as usize),
+        ))
     }
 
     /// The boxes that cover the units of `range`: one for each line it crosses, and more where the direction turns.
@@ -647,39 +656,8 @@ impl Typesetter {
     }
 }
 
-/// Windows ICU boundaries in the original UTF-16, never the joined display copy.
-/// If ICU cannot open the iterator, keep the whole input indivisible.
-pub fn breaks(text: &[u16], word: bool) -> Vec<usize> {
-    use windows::Win32::Globalization::{
-        U_ZERO_ERROR, UBRK_CHARACTER, UBRK_WORD, ubrk_close, ubrk_next, ubrk_open,
-    };
-    if text.is_empty() {
-        return vec![0];
-    }
-    let mut out = vec![0];
-    let mut status = U_ZERO_ERROR;
-    let kind = if word { UBRK_WORD } else { UBRK_CHARACTER };
-    if let Ok(n) = i32::try_from(text.len()) {
-        // SAFETY: ICU borrows this slice only until close. Explicit length, root locale.
-        unsafe {
-            let it = ubrk_open(kind, windows::core::s!(""), text.as_ptr(), n, &mut status);
-            if !it.is_null() {
-                if status.0 <= 0 {
-                    loop {
-                        let at = ubrk_next(it);
-                        if at <= 0 || at >= n {
-                            break;
-                        }
-                        out.push(at as usize);
-                    }
-                }
-                ubrk_close(it);
-            }
-        }
-    }
-    out.push(text.len());
-    out
-}
+mod edit;
+pub use edit::{adjacent, breaks};
 
 #[cfg(test)]
 mod tests;

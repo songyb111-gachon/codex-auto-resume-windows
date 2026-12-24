@@ -1,4 +1,4 @@
-use super::{Editor, Kind, TextField};
+use super::{Editor, Kind};
 use crate::access::{Act, Content, Document, Edit, Focus, Part, Role, Said, Value};
 use car_platform::ui::{Drawn, Point};
 use std::rc::Rc;
@@ -8,7 +8,7 @@ impl Editor {
         let mut said = Said::new(Role::Edit, &self.field.name);
         said.focus = Focus::Can;
         said.help = self.field.placeholder.as_str().into();
-        let Some(value) = self.public_value() else {
+        if self.field.kind == Kind::Password {
             said.value = Value::Secret;
             return said;
         };
@@ -17,7 +17,16 @@ impl Editor {
         } else {
             Edit::Open
         };
-        said.value = Value::Text(value.into(), edit);
+        said.value = Value::Text(self.display(), edit);
+        if self.refresh().is_err() {
+            return said;
+        }
+        let at = self.visible_cursor();
+        let selection = if self.compose.text.is_empty() {
+            self.sel.range()
+        } else {
+            at..at
+        };
         let l = self.layout.borrow();
         if !l.blocks.is_empty() {
             let parts = l
@@ -38,8 +47,8 @@ impl Editor {
                 .collect();
             said.text = Some(Rc::new(Document {
                 parts,
-                selection: self.sel.range(),
-                caret: self.sel.caret,
+                selection,
+                caret: at,
                 origin: Point::new(l.room.x - l.dx, l.room.y - l.dy),
                 clip: l.room,
                 scale: self.scale.get(),
@@ -49,12 +58,17 @@ impl Editor {
     }
     /// Dispatch after access::perform has resolved the window's node key.
     pub fn perform(&mut self, act: Act) -> Drawn<bool> {
+        self.receive();
+        if self.composing() && matches!(act, Act::Write(_) | Act::SelectText(_)) {
+            return Ok(false);
+        }
         match act {
             Act::Write(s) if self.field.writable() => {
                 let before = self.sel;
                 self.select(0, super::model::units(&self.value));
                 if !self.insert(&s) {
                     self.sel = before;
+                    self.inbox.select(before.range());
                     return Ok(false);
                 }
             }
@@ -62,6 +76,7 @@ impl Editor {
                 self.select(range.start, range.end)
             }
             Act::ShowText(range, top) if self.field.kind != Kind::Password => {
+                self.refresh()?;
                 let mut l = self.layout.borrow_mut();
                 if l.blocks.is_empty() {
                     return Ok(false);
@@ -74,6 +89,16 @@ impl Editor {
                         r.end_y() - l.room.end_y()
                     };
                 l.scroll(y);
+                if !self.field.multiline() {
+                    let a = l.caret(range.start, false)?.x;
+                    let b = l.caret(range.end, true)?.x;
+                    let (lo, hi) = (a.min(b), a.max(b));
+                    l.dx += if hi - lo >= l.room.w {
+                        r.x - if top { l.room.x } else { l.room.end_x() }
+                    } else {
+                        (hi - l.room.end_x()).max(0.) + (lo - l.room.x).min(0.)
+                    };
+                }
                 self.follow.set(false);
             }
             _ => return Ok(false),
@@ -86,7 +111,7 @@ impl Editor {
 mod tests {
     use super::*;
     use crate::{
-        edit::Field,
+        edit::{Field, TextField},
         theme::{Role as Font, TextSize},
         tree::Widget,
     };

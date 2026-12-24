@@ -29,9 +29,10 @@ impl Editor {
         self.caret_on = visible;
     }
     pub fn rectangles(&self, range: Range<usize>) -> Drawn<Vec<Rect>> {
+        self.refresh()?;
         let l = self.layout.borrow();
         let mut rects = Vec::new();
-        for b in &l.blocks {
+        for (i, b) in l.blocks.iter().enumerate() {
             if range.start > b.start + b.len || range.end <= b.start {
                 continue;
             }
@@ -41,7 +42,7 @@ impl Editor {
             for r in b.text.boxes(start..end)? {
                 rects.push(r.moved(at.x, at.y));
             }
-            if range.end > b.start + b.len {
+            if range.end > b.start + b.len && !l.blocks.get(i + 1).is_some_and(|b| b.continued) {
                 let r = b.text.caret(b.len, false)?.moved(at.x, at.y);
                 rects.push(Rect::new(
                     if l.rtl() { r.x - 3. } else { r.x },
@@ -54,6 +55,7 @@ impl Editor {
         Ok(rects)
     }
     pub fn caret(&self) -> Drawn<Option<Rect>> {
+        self.refresh()?;
         let l = self.layout.borrow();
         if l.blocks.is_empty() {
             return Ok(None);

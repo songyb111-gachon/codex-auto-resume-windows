@@ -100,7 +100,7 @@ impl std::fmt::Debug for Part {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Document {
     pub parts: Vec<Part>,
     pub selection: Range<usize>,
@@ -124,7 +124,12 @@ impl Document {
                 TextUnit_Line => {
                     out.extend(c.paragraph.lines().iter().map(|r| b.start + r.range.start))
                 }
-                TextUnit_Paragraph => out.push(b.start),
+                TextUnit_Paragraph => {
+                    let i = self.parts.partition_point(|p| p.start < b.start);
+                    if i == 0 || self.parts[i - 1].start + self.parts[i - 1].len < b.start {
+                        out.push(b.start)
+                    }
+                }
                 _ => break,
             }
         }
@@ -173,22 +178,78 @@ impl Document {
         }
         out
     }
-    pub(super) fn visible(&self) -> Range<usize> {
-        let mut rows = self.parts.iter().flat_map(|p| {
-            p.content
-                .paragraph
-                .lines()
-                .into_iter()
-                .filter_map(move |row| {
-                    let y = self.origin.y + p.top + row.top;
-                    (y < self.clip.end_y() && y + row.height > self.clip.y)
-                        .then_some(p.start + row.range.start..p.start + row.end)
-                })
-        });
-        let Some(first) = rows.next() else {
-            return 0..0;
+    fn boundary(&self, at: usize, up: bool) -> usize {
+        let Some(b) = self.parts.get(
+            self.parts
+                .partition_point(|b| b.start <= at)
+                .saturating_sub(1),
+        ) else {
+            return 0;
         };
-        first.start..rows.last().map_or(first.end, |r| r.end)
+        let local = (at - b.start).min(b.len);
+        if local == 0 || local == b.len {
+            return b.start + local;
+        }
+        let stops = &b.content.runs().characters;
+        let index = if up {
+            stops.partition_point(|&x| x < local)
+        } else {
+            stops.partition_point(|&x| x <= local).saturating_sub(1)
+        };
+        b.start + stops[index]
+    }
+    pub(super) fn whole(&self, r: Range<usize>) -> Range<usize> {
+        self.boundary(r.start, r.is_empty())..self.boundary(r.end, true)
+    }
+    pub(super) fn limited(&self, r: Range<usize>, max: usize) -> Range<usize> {
+        r.start..self.boundary(r.end.min(r.start.saturating_add(max)), false)
+    }
+    pub(super) fn visible(&self) -> Vec<Range<usize>> {
+        let mut ranges: Vec<Range<usize>> = Vec::new();
+        let mut add = |r: Range<usize>| {
+            if let Some(prev) = ranges.last_mut()
+                && prev.end == r.start
+            {
+                prev.end = r.end;
+            } else {
+                ranges.push(r);
+            }
+        };
+        for p in &self.parts {
+            let y = self.origin.y + p.top;
+            let para = &p.content.paragraph;
+            if y >= self.clip.end_y() {
+                break;
+            }
+            if y + para.extent().height <= self.clip.y {
+                continue;
+            }
+            if para.setting().fit == crate::ui::text::Fit::Line {
+                // Mixed direction can yield several disjoint logical spans.
+                for pair in p.content.runs().characters.windows(2) {
+                    let r = pair[0]..pair[1];
+                    if para
+                        .boxes(r.clone())
+                        .unwrap_or_default()
+                        .iter()
+                        .any(|b| !b.moved(self.origin.x, y).meet(&self.clip).is_empty())
+                    {
+                        add(p.start + r.start..p.start + r.end);
+                    }
+                }
+                if p.len == 0 {
+                    add(p.start..p.start);
+                }
+            } else {
+                for row in para.lines() {
+                    let top = y + row.top;
+                    if top < self.clip.end_y() && top + row.height > self.clip.y {
+                        add(self.whole(p.start + row.range.start..p.start + row.end));
+                    }
+                }
+            }
+        }
+        ranges
     }
 }
 #[test]
