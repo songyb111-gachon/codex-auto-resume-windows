@@ -395,17 +395,20 @@ impl Store {
         })
     }
 
-    /// The same where `rest` puts the records in an order of its own, no two alike in it.
+    /// Sort only the primary keys. A compatible table may have its own rowid column or no rowid at all.
+    /// Both reads use the same restrictions and transaction. Only the list has an order and limit.
     pub(crate) fn sorted_as<T>(
         &self,
         connection: &Connection,
-        rest: &str,
+        filter: &str,
+        order: &str,
         parameters: &[Value],
         mut keep: impl FnMut(Row) -> Option<T>,
     ) -> Result<Vec<T>> {
-        let numbers = format!("SELECT rowid FROM interruptions{rest}");
-        let one = format!("{} WHERE rowid=?", self.record_sql);
-        checked_by(connection, (&numbers, parameters), &one, |row| {
+        let keys = format!("SELECT interruption_id FROM interruptions WHERE 1{filter}{order}");
+        let one = format!("{} WHERE interruption_id=?{filter}", self.record_sql);
+        let whole = format!("{} WHERE 1{filter}{order}", self.record_sql);
+        checked_by(connection, &keys, parameters, &one, &whole, |row| {
             validated_record(row).map(&mut keep)
         })
     }

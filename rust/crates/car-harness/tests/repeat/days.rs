@@ -36,8 +36,6 @@ use car_watcher::watchloop::{
     self, Adapter, Fired, Loop, RecoveryFacts, Reload, TickEngine, World,
 };
 
-#[path = "pages.rs"]
-mod pages;
 #[path = "peak.rs"]
 mod peak;
 
@@ -380,8 +378,6 @@ struct Turned {
     named: Vec<(usize, usize, String)>,
     /// Whether what the busiest moments hold is told (repeat/peak.rs).
     peaks: bool,
-    /// Whether the pages the held blocks stand on are told (repeat/pages.rs).
-    standing: bool,
 }
 
 fn write_settings(file: &Path, style: usize) {
@@ -585,12 +581,6 @@ impl Turned {
                     committed()
                 };
                 self.pages.push(resting);
-                if self.standing {
-                    pages::told(resting);
-                    if std::env::var("CAR_REPEAT_PAGES").as_deref() == Ok("asked") {
-                        pages::asked();
-                    }
-                }
                 println!(
                     "    hour {}: committed {busy} before rest, {resting} after",
                     self.hour
@@ -614,7 +604,6 @@ impl Turned {
             }
             let kind = DAY[self.hour % 24];
             self.hour += 1;
-            pages::hour(self.hour);
             let due = self.fire(kind);
             self.planted();
             if due {
@@ -1487,7 +1476,7 @@ pub fn check(edition: &str, plug: &Plug, bound: &Most) {
     for (blocks, bytes, frames) in lived.named.iter().take(40) {
         println!("    held of the last day: {blocks} blocks, {bytes} bytes: {frames}");
     }
-    if std::env::var_os("CAR_REPEAT_FROM").is_some() {
+    if meter::asked("CAR_REPEAT_FROM", 0) > 0 {
         println!("    a part of the days, read and not judged: {wrong:#?}");
         return;
     }
@@ -1615,11 +1604,8 @@ fn filled_caches() -> Option<String> {
 /// `days` days in a scratch installation of its own.
 pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
     let peaks = std::env::var_os("CAR_REPEAT_PEAK").is_some();
-    let standing = std::env::var_os("CAR_REPEAT_PAGES").is_some();
     if peaks {
         peak::start();
-    } else if standing {
-        pages::start();
     }
     // CAR_REPEAT_BASE names the folder, so that the days one run kept (CAR_REPEAT_KEEP) can go on in another, from
     // CAR_REPEAT_FROM on: Codex's databases hold its whole paths. `days` counts from the first day of all.
@@ -1627,8 +1613,13 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
         || std::env::temp_dir().join(format!("car-days-{name}-{}", std::process::id())),
         PathBuf::from,
     );
-    let _ = std::fs::remove_dir_all(&base);
     let lived = meter::asked("CAR_REPEAT_FROM", 0) as usize;
+    assert!(
+        lived < days,
+        "CAR_REPEAT_FROM must be earlier than the last day"
+    );
+    // Even an explicitly named folder must be ours. Never reuse another run's live installation.
+    std::fs::create_dir(&base).expect("CAR_REPEAT_BASE must name a new scratch folder");
     let home = base.join("home");
     let side = Rc::new(if lived == 0 {
         std::fs::create_dir_all(home.join("config")).expect("a scratch home");
@@ -1708,7 +1699,6 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
         named: Vec::new(),
         faults,
         peaks,
-        standing,
     };
     let code = watchloop::run(&mut world, &mut Loop::new(), false, None);
     let lived = Lived {

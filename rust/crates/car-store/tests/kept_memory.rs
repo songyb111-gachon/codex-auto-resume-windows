@@ -79,10 +79,10 @@ impl Drop for Scratch {
 
 /// A state that keeps `count` records.
 fn keeping(count: i64) -> Scratch {
-    let home = Scratch(
-        std::env::temp_dir().join(format!("car-v0629-memclimb-{count}-{}", std::process::id())),
-    );
-    std::fs::create_dir(&home.0).unwrap();
+    let path =
+        std::env::temp_dir().join(format!("car-v0629-memclimb-{count}-{}", std::process::id()));
+    std::fs::create_dir(&path).unwrap();
+    let home = Scratch(path);
     let store = Store::open(&home.0, Arc::new(NoLinks)).unwrap();
     store.set_enabled(true, 100.0).unwrap();
     for number in 0..count {
@@ -193,4 +193,56 @@ fn a_longer_history_takes_no_more_memory_to_open() {
         .records_where(&states, Some(""), &mut |row| odd(row))
         .unwrap();
     assert_eq!(wanted, every);
+
+    for shadowed in [true, false] {
+        check_primary_key(shadowed);
+    }
+}
+
+fn check_primary_key(shadowed: bool) {
+    let home = keeping(3);
+    let db = rusqlite::Connection::open(home.0.join("state.sqlite")).unwrap();
+    let other = "b".repeat(64);
+    db.execute(
+        "UPDATE interruptions SET home_key=? WHERE detected_at=121",
+        [&other],
+    )
+    .unwrap();
+    db.execute_batch(
+        "UPDATE interruptions SET state='cancelled', history_hidden_at=130 WHERE detected_at=122",
+    )
+    .unwrap();
+    if shadowed {
+        db.execute_batch(
+            "ALTER TABLE interruptions ADD COLUMN rowid INTEGER DEFAULT 1;
+            PRAGMA user_version=6; PRAGMA application_id=0x43410605",
+        )
+        .unwrap();
+    } else {
+        let create: String = db
+            .query_row(
+                "SELECT sql FROM sqlite_master WHERE name='interruptions'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        db.execute_batch(&format!(
+            "ALTER TABLE interruptions RENAME TO old_records;
+            {create} WITHOUT ROWID;
+            INSERT INTO interruptions SELECT * FROM old_records;
+            DROP TABLE old_records"
+        ))
+        .unwrap();
+    }
+    drop(db);
+    let store = Store::open(&home.0, Arc::new(NoLinks)).unwrap();
+    let all = store.all_records().unwrap();
+    assert_eq!(all.len(), 3);
+    let found = store
+        .records_where(&["waiting_reset"], Some(""), &mut |_| true)
+        .unwrap();
+    assert_eq!(found, all[..1]);
+    assert_eq!(found[0]["detected_at"], Value::Float(120.0));
+    assert_eq!(store.history(false, 1).unwrap(), all[1..2]);
+    assert_eq!(store.history(true, 1).unwrap(), all[2..]);
 }

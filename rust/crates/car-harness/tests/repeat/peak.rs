@@ -12,7 +12,7 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use rusqlite::ffi;
 
-use crate::meter::{WATCHED, Watch, unseen};
+use crate::meter::{WATCHED, unseen};
 
 /// Whether blocks are written down now: a stretch at a time, as each one costs a walk of the stack.
 static ON: AtomicBool = AtomicBool::new(false);
@@ -62,12 +62,9 @@ struct Held {
     at_peak: Vec<(i64, i64)>,
 }
 
-/// Who is told of SQLite's blocks.
-static TOLD: OnceLock<Watch> = OnceLock::new();
-
 /// From here on every block is written down.
 pub fn start() {
-    sqlite_told(|at, size| made(at, size, true), gone);
+    observe_sqlite();
     *HELD.lock().unwrap_or_else(PoisonError::into_inner) = Some(Held::default());
     assert!(
         WATCHED
@@ -76,10 +73,8 @@ pub fn start() {
     );
 }
 
-/// `made` and `gone` are told of each block of SQLite's from here on. Before the first connection of the process:
-/// SQLite takes no other memory methods later.
-pub fn sqlite_told(made: fn(usize, usize), gone: fn(usize)) {
-    assert!(TOLD.set((made, gone)).is_ok(), "one diagnostic at a time");
+/// Install the recorder before the first connection of this process.
+fn observe_sqlite() {
     let mut own = std::mem::MaybeUninit::<ffi::sqlite3_mem_methods>::uninit();
     // SAFETY: SQLite fills the structure in, and takes ours before it has been initialized; both live for ever.
     unsafe {
@@ -103,10 +98,6 @@ pub fn sqlite_told(made: fn(usize, usize), gone: fn(usize)) {
     }
 }
 
-fn told_of() -> Watch {
-    *TOLD.get().expect("told before SQLite began")
-}
-
 fn sqlite() -> &'static ffi::sqlite3_mem_methods {
     &SQLITE.get().expect("SQLite's own").0
 }
@@ -116,26 +107,26 @@ unsafe extern "C" fn taken(size: c_int) -> *mut c_void {
     unsafe {
         let at = sqlite().xMalloc.expect("malloc")(size);
         if !at.is_null() {
-            unseen(|| told_of().0(at as usize, size as usize));
+            unseen(|| made(at as usize, size as usize, true));
         }
         at
     }
 }
 
 unsafe extern "C" fn given(at: *mut c_void) {
-    unseen(|| told_of().1(at as usize));
+    unseen(|| gone(at as usize));
     // SAFETY: SQLite's own function and block.
     unsafe { sqlite().xFree.expect("free")(at) }
 }
 
 unsafe extern "C" fn changed(at: *mut c_void, size: c_int) -> *mut c_void {
-    unseen(|| told_of().1(at as usize));
+    unseen(|| gone(at as usize));
     // SAFETY: SQLite's own function, block and size; a block that could not be moved is forgotten here, which only a
     // process out of memory meets.
     unsafe {
         let moved = sqlite().xRealloc.expect("realloc")(at, size);
         if !moved.is_null() {
-            unseen(|| told_of().0(moved as usize, size as usize));
+            unseen(|| made(moved as usize, size as usize, true));
         }
         moved
     }

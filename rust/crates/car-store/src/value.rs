@@ -298,24 +298,38 @@ pub fn checked<T>(
     )
 }
 
-/// [`checked`] of the rows `one` reads by each number `numbers` gives, in that order: a query that sorts is asked for
-/// row numbers alone, as SQLite holds whole what it sorts. A row `check` answers None for is left out.
+/// Fetch in key order. A malformed primary key (even NULL is possible on an ordinary SQLite table)
+/// must get the original query's refusal, including a later failure to decode a column.
 pub fn checked_by<T>(
     connection: &Connection,
-    (numbers, parameters): (&str, &[Value]),
+    keys: &str,
+    parameters: &[Value],
     one: &str,
+    whole: &str,
     check: impl FnMut(Row) -> crate::errors::Result<Option<T>>,
 ) -> crate::errors::Result<Vec<T>> {
     judged(check, |take| {
-        let bound = rusqlite::params_from_iter(parameters.iter().map(Sql));
-        let numbers = connection
-            .prepare(numbers)?
-            .query_map(bound, |row| row.get::<_, i64>(0))?
-            .collect::<rusqlite::Result<Vec<i64>>>()?;
+        let mut ids = Vec::new();
+        {
+            let mut statement = connection.prepare(keys)?;
+            let mut rows =
+                statement.query(rusqlite::params_from_iter(parameters.iter().map(Sql)))?;
+            while let Some(row) = rows.next()? {
+                let Ok(id) = row.get::<_, String>(0) else {
+                    drop(rows);
+                    return each_row(connection, whole, parameters, take);
+                };
+                ids.push(id);
+            }
+        }
         let mut statement = connection.prepare(one)?;
-        numbers
-            .into_iter()
-            .try_for_each(|number| step(&mut statement, &[int(number)], take))
+        let mut bound = vec![Value::Null];
+        bound.extend_from_slice(parameters);
+        for id in ids {
+            bound[0] = Value::from(id);
+            step(&mut statement, &bound, take)?;
+        }
+        Ok(())
     })
 }
 

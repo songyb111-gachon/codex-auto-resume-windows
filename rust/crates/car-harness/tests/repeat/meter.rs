@@ -155,6 +155,11 @@ unsafe impl GlobalAlloc for Recording {
     }
 }
 
+/// Rust bytes alone, also readable from a WATCHED callback without another allocation.
+pub fn held_bytes() -> i64 {
+    BYTES.load(Ordering::SeqCst)
+}
+
 /// What the process holds now.
 #[derive(Clone, Copy, Debug)]
 pub struct Reading {

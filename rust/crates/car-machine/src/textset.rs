@@ -63,13 +63,17 @@ impl TextSet {
     /// Whether `text` is new, which it joins.
     pub fn insert(&mut self, text: &str) -> bool {
         let hash = self.hash(text);
-        if 4 * (self.entries.len() + 1) > 3 * self.slots.len()
-            || self.first as usize + self.entries.len() >= FREE.entry as usize
-        {
+        let full = 4 * (self.entries.len() + 1) > 3 * self.slots.len();
+        if full || self.first as usize + self.entries.len() >= FREE.entry as usize {
             if self.contains(text) {
                 return false;
             }
-            self.spread((2 * self.slots.len()).max(FIRST_SLOTS));
+            let slots = self.slots.len();
+            self.spread(if full {
+                (2 * slots).max(FIRST_SLOTS)
+            } else {
+                slots
+            });
         }
         let (slot, found) = self.slot_of(hash, text);
         if found {
@@ -97,14 +101,24 @@ impl TextSet {
         let gone = oldest.0 + oldest.1;
         if gone >= CUT && 2 * gone >= self.text.len() {
             self.text.drain(..gone);
+            self.trim_excess();
             for entry in &mut self.entries {
                 entry.0 -= gone;
             }
         }
     }
 
+    // A single unusual turn id can dwarf the whole remaining queue. Leave room for ordinary churn.
+    fn trim_excess(&mut self) {
+        let live = self.text.len().max(CUT);
+        if self.text.capacity() / 4 > live {
+            self.text.shrink_to(2 * live);
+        }
+    }
+
     pub fn clear(&mut self) {
         self.text.clear();
+        self.trim_excess();
         self.entries.clear();
         self.first = 0;
         self.slots.fill(FREE);
@@ -242,6 +256,23 @@ mod tests {
     }
 
     #[test]
+    fn an_oversized_key_does_not_set_the_size_for_good() {
+        let mut set = TextSet::new();
+        for clear in [false, true] {
+            set.insert(&"x".repeat(1024 * 1024));
+            set.insert("left");
+            if clear {
+                set.clear();
+            } else {
+                set.pop_first();
+                assert!(set.contains("left"));
+                set.pop_first();
+            }
+            assert!(set.text.capacity() <= 4 * CUT);
+        }
+    }
+
+    #[test]
     fn the_numbers_begin_again_before_they_end() {
         let mut set = TextSet::new();
         for text in ["one", "two", "three"] {
@@ -253,9 +284,11 @@ mod tests {
             }
         }
         set.first = FREE.entry - 4;
+        let slots = set.slots.len();
         for text in ["four", "five", "six", "one"] {
             assert_eq!(set.insert(text), text != "one", "{text}");
         }
+        assert_eq!(set.slots.len(), slots);
         assert!(
             set.iter()
                 .eq(["one", "two", "three", "four", "five", "six"])

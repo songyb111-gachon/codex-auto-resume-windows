@@ -194,6 +194,15 @@ struct Stamp {
 }
 
 impl Stamp {
+    fn readable(&self) -> bool {
+        let probe = || -> rusqlite::Result<i64> {
+            let db = sql::connect(Path::new(&self.path))?;
+            db.busy_timeout(Duration::ZERO)?;
+            db.query_row("PRAGMA schema_version", [], |row| row.get(0))
+        };
+        probe().is_ok()
+    }
+
     fn read(source: &LocalSource, kind: &str) -> Option<Self> {
         use std::io::Read;
         let file = newest_generation(source.os(), &source.home, kind).ok()??;
@@ -336,6 +345,16 @@ impl Candidates {
         if !is_uuid(id) {
             return source.owner(None, turn);
         }
+        // BEGIN EXCLUSIVE can precede both the journal and the first changed byte. Ask SQLite
+        // whether a reader can still get in, then check the stamp again in Rows::get. Never hold
+        // the connection over the rollout read or a wait. The scalar fallback does the waiting.
+        if self.matches.rows.contains_key(id)
+            && let Some(stamp) = &self.matches.stamp
+            && !stamp.readable()
+        {
+            self.matches.clear();
+            return source.owner(Some(id), turn);
+        }
         let Some((_, rows)) = self.matches.get(
             &mut ReadBatch::once(source),
             "state",
@@ -365,5 +384,68 @@ impl Candidates {
         // execute the scalar algorithm once, in history order.
         self.matches.clear();
         source.owner_from(id, turn, &rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_exclusive_lock_before_the_first_write_waits_like_owner() {
+        let home = std::env::temp_dir().join(format!("car-owner-lock-{}", std::process::id()));
+        std::fs::create_dir(&home).unwrap();
+        let source = LocalSource::new(
+            Arc::new(crate::system::PolicyOs),
+            home.to_str().unwrap(),
+            None,
+        )
+        .unwrap();
+        let path = home.join("state_5.sqlite");
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch("CREATE TABLE threads(id TEXT PRIMARY KEY,rollout_path,source,thread_source,archived,history_mode)").unwrap();
+        let a = "0a1b2c3d-0001-7000-8000-00000000000a";
+        let b = "0a1b2c3d-0001-7000-8000-00000000000b";
+        for id in [a, b] {
+            db.execute(
+                "INSERT INTO threads VALUES(?,NULL,'vscode','user',0,'paginated')",
+                [id],
+            )
+            .unwrap();
+        }
+        let history =
+            sql::query(&db, "SELECT id AS thread_id FROM threads ORDER BY id", &[]).unwrap();
+        for scalar in [true, false] {
+            db.execute("UPDATE threads SET archived=0", []).unwrap();
+            let mut candidates = Candidates::new(&history);
+            if scalar {
+                source.owner(Some(a), None).unwrap();
+            } else {
+                candidates.owner(&source, 0, None).unwrap();
+                assert!(candidates.matches.rows.contains_key(b));
+            }
+            let writer = Connection::open(&path).unwrap();
+            writer.execute_batch("BEGIN EXCLUSIVE").unwrap();
+            assert!(!home.join("state_5.sqlite-journal").exists());
+            let release = std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(300));
+                writer
+                    .execute_batch("UPDATE threads SET archived=1; COMMIT")
+                    .unwrap();
+            });
+            let answer = if scalar {
+                source.owner(Some(b), None)
+            } else {
+                candidates.owner(&source, 1, None)
+            };
+            release.join().unwrap();
+            assert_eq!(
+                answer.unwrap().1.unwrap().kind.as_deref(),
+                Some("archived"),
+                "scalar={scalar}"
+            );
+        }
+        drop(db);
+        std::fs::remove_dir_all(home).unwrap();
     }
 }

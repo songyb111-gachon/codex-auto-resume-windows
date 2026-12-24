@@ -370,6 +370,7 @@ impl Store {
         self.read(|connection| {
             self.sorted_as(
                 connection,
+                "",
                 " ORDER BY detected_at, interruption_id",
                 &[],
                 Some,
@@ -455,10 +456,8 @@ impl Store {
         self.read(|connection| {
             self.sorted_as(
                 connection,
-                &format!(
-                    " WHERE state IN ({}){home} ORDER BY detected_at, interruption_id",
-                    marks(wanted.len())
-                ),
+                &format!(" AND state IN ({}){home}", marks(wanted.len())),
+                " ORDER BY detected_at, interruption_id",
                 &parameters,
                 keep,
             )
@@ -588,13 +587,14 @@ impl Store {
         let filter = if include_hidden {
             ""
         } else {
-            "WHERE history_hidden_at IS NULL"
+            " AND history_hidden_at IS NULL"
         };
         self.read(|connection| {
             self.sorted_as(
                 connection,
-                &format!(" {filter} ORDER BY detected_at DESC, interruption_id LIMIT ?"),
-                &[int(limit)],
+                filter,
+                &format!(" ORDER BY detected_at DESC, interruption_id LIMIT {limit}"),
+                &[],
                 keep,
             )
         })

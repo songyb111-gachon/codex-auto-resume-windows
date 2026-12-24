@@ -259,11 +259,16 @@ impl Engine {
         let mut states: Vec<&str> = OBSERVING.to_vec();
         states.extend_from_slice(OUTCOMES);
         // Every finished record is looked at and few were resent: only those are held, not the whole history at once.
-        let mut wanted =
-            |row: &Row| was_resent(row) && text_of(row, "last_error") != Some("duplicate_marker");
+        // Keep a cheap superset while the store holds its read lock. JSON may spell even "resend"
+        // with escapes. Decode only after the transaction ends.
+        let mut wanted = |row: &Row| {
+            text_of(row, "last_error") != Some("duplicate_marker")
+                && text_of(row, "gate_eval")
+                    .is_some_and(|gates| gates.contains(RESEND) || gates.contains('\\'))
+        };
         let home = Some(self.home_key.as_str());
         for row in self.store.records_where(&states, home, &mut wanted)? {
-            if now - py::or_number(get(&row, "last_claim_at"), 0.0)? > window {
+            if !was_resent(&row) || now - py::or_number(get(&row, "last_claim_at"), 0.0)? > window {
                 continue;
             }
             let looked = (|| -> Py<()> {
