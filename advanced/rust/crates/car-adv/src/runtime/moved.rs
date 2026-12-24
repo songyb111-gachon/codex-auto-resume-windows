@@ -37,6 +37,17 @@ impl Runtime {
         if self.registry.is_empty() {
             return Ok(());
         }
+        if state == "session_withdrawn" {
+            // Only repair the private miss. Never repeat a capability trip,
+            // spend or notification on each watch pass.
+            if field(record, "withdraw_reason").as_str_value() == Some(NOT_DELIVERED_ON_OPEN)
+                && field(record, "last_error").as_str_value() == Some("session_expired")
+                && car_machine::pyval::truthy(field(record, "withdraw_deleted"))
+            {
+                self.host_end(record, true);
+            }
+            return Ok(());
+        }
         if own_record(record) && RECORD_MOVES.contains(&state) {
             return self.record_moved(record, state);
         }
@@ -59,9 +70,7 @@ impl Runtime {
                     gate.1 == car_policy::classify::vocab_gen::domain_gates::SESSION
                 })
         {
-            let _ = self
-                .state
-                .host_end(&super::agent_host::choice(record), false);
+            self.host_end(record, false);
         }
         if self.arming.moved(record, state) {
             self.states(true, &[]);
@@ -189,6 +198,7 @@ impl Runtime {
             || object(record).is_none()
             || field(record, "withdraw_reason").as_str_value() != Some(NOT_DELIVERED_ON_OPEN)
             || self.taken_back_by_a_try(record)
+            || object(record).is_some_and(car_engine::Engine::to_session)
         {
             return Ok(false);
         }
@@ -230,7 +240,11 @@ impl Runtime {
         if gate.0 != PASS || gate.1 != car_policy::classify::vocab_gen::domain_gates::SESSION {
             return false;
         }
-        if self.agent_host_missed(record) {
+        if car_machine::pyval::truthy(field(record, "session_delete_unknown"))
+            || (car_engine::tosession::session_owner(field(record, "gate_eval")).is_some()
+                && !car_machine::pyval::truthy(field(record, "withdraw_deleted")))
+            || self.host_end(record, true)
+        {
             return false;
         }
         self.arming

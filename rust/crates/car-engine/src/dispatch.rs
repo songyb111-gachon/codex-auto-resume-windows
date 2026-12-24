@@ -442,6 +442,10 @@ impl Engine {
             return Ok(());
         }
         let thread = s(&current, "thread_id");
+        // P7 cannot turn an uncertain handoff to another window into a Desktop send.
+        if resend && Self::to_session(&current) {
+            return Ok(());
+        }
         // A fresh process identity prevents a prior app's status authorizing a new app; a route only while the
         // conversation is still not held (engine/routes.rs).
         if !self.still_where(&thread, app, route)? {
@@ -618,6 +622,9 @@ impl Engine {
         let claim = claim.ok_or("TypeError")?;
         if !resend && self.once_words_moved(&claim)? {
             return Ok(()); // given back (engine/delivery.rs)
+        }
+        if route.is_some_and(|route| route.is(Alternative::ToSession)) {
+            self.bind_session(&claim)?;
         }
         let mut message = message;
         if let Some(once) = &once

@@ -71,9 +71,9 @@ impl Engine {
         }
         let loaded = self.backend.loaded(thread_id, app)?;
         if route.is_some_and(|route| route.is(Alternative::ToSession)) {
-            let kept = self.session_holders.remove(thread_id);
+            let kept = self.session_holders.get(thread_id);
             return Ok(pyval::is(&loaded, "elsewhere")
-                && kept.is_some_and(|kept| py::eq(&self.backend.session_holder(), &kept)));
+                && kept.is_some_and(|kept| py::eq(&self.backend.session_holder(), kept)));
         }
         Ok(pyval::is(
             &loaded,

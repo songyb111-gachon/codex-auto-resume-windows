@@ -902428,5 +902428,101 @@
    }
   },
   "summary": "The same file from setup's own uninstall command."
+ },
+ {
+  "id": "agent-window-83-queue-owner",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "VS Code's Agents window (issue #83, the maintainer, 2026-12-22)"
+  },
+  "family": "diffs_agent_window",
+  "test": "AgentWindowDiff.test_queue_owner",
+  "cases": {
+   "replacement": {
+    "reference": [
+     [
+      2,
+      "session_expired"
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      "session_ended"
+     ]
+    ]
+   },
+   "pid reused": {
+    "reference": [
+     [
+      2,
+      "session_expired"
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      "session_ended"
+     ]
+    ]
+   },
+   "both closed": {
+    "reference": [
+     [
+      2,
+      "session_expired"
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      "session_ended"
+     ]
+    ]
+   },
+   "unknown": {
+    "reference": [
+     [
+      2,
+      "session_expired"
+     ]
+    ],
+    "rust": [
+     [
+      2,
+      "expired"
+     ]
+    ]
+   },
+   "Desktop takes over": {
+    "reference": [
+     [
+      2,
+      "expired"
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      "session_ended"
+     ]
+    ]
+   },
+   "SDK changes": {
+    "reference": [
+     [
+      2,
+      "session_expired"
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      "session_ended"
+     ]
+    ]
+   }
+  },
+  "summary": "The watcher takes back a continuation when its original session ends or changes. An unknown writer at timeout no longer counts as a missed delivery by that session."
  }
 ]
