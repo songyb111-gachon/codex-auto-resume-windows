@@ -10,7 +10,7 @@ shown, P17's facts, the engine's adopted policy, checkup's budget, the popup's m
 Then it runs the seat's Python-lane test (tests/test_rust_proxy_harness.py) and, on the Rust core (tests/rustdiff/
 rust_lanes.py --files, the rust workspace's release build needed, the standard edition), the files the seat made pass -
 and test_plug_points and test_compat_surfaces, whose only failures may be LEFT's: each patches or reads a reference
-internal the Rust core cannot see (the maintainer's amendment list, rust/GROUNDWORK.md "Seat coreharness"); any other failure
+internal the Rust core cannot see (the maintainer's amendment list, docs/rust/GROUNDWORK.md "Seat coreharness"); any other failure
 of them fails this run. test_checkup
 and test_neutral_plug_4 hold checkup's 10-second budget, which the reference's own history reads use nearly all of:
 on a loaded PC they fail on the Python lane too (the section says how it was measured). The GUI file the seat made
@@ -45,12 +45,12 @@ STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/
              "src/codex_auto_resume/engine/resend.py", "src/codex_auto_resume/engine/freshness.py",
              "src/codex_auto_resume/compat/reported.py", "tests/test_plug_points_2.py", "tests/test_power.py",
              "tests/test_compat_surfaces.py"]
-# What the seat made pass on the Rust core (rust/GROUNDWORK.md "Seat coreharness"), windowless.
+# What the seat made pass on the Rust core (docs/rust/GROUNDWORK.md "Seat coreharness"), windowless.
 PASSING = ["test_launch_pool", "test_paused_residents", "test_plug_record_pause_keeps", "test_host_popup_access",
            "test_checkup", "test_neutral_plug_4", "test_engine",
            # round 3 (after seat amend): the engine's own fields and owner read forwarded
            "test_plug_points_2", "test_power"]
-# What may still fail on the Rust core, each a PATCH or LEDGER row the maintainer's amendment list holds (rust/GROUNDWORK.md
+# What may still fail on the Rust core, each a PATCH or LEDGER row the maintainer's amendment list holds (docs/rust/GROUNDWORK.md
 # "Seat coreharness", round 3): after seat amend's amendments, test_plug_points' NULL count (Guarded.moved patched) and
 # test_compat_surfaces' doctor-and-compat test (windows.Backend.app_identity patched).
 LEFT = {

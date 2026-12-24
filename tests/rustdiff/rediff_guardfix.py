@@ -30,14 +30,14 @@ STOOD_FOR = ["src/codex_auto_resume/runtime/loop.py", "src/codex_auto_resume/run
              "src/codex_auto_resume/commands/watcher.py", "src/codex_auto_resume/commands/status.py",
              "src/codex_auto_resume/ui/tray", "src/codex_auto_resume/codex/transport.py",
              "src/codex_auto_resume/startup.py", "src/codex_auto_resume/control/lifecycle.py",
-             "advanced/src/codex_auto_resume_advanced/credentials.py",
-             "advanced/src/codex_auto_resume_advanced/report", "advanced/src/codex_auto_resume_advanced/courier",
+             "src/advanced/src/codex_auto_resume_advanced/credentials.py",
+             "src/advanced/src/codex_auto_resume_advanced/report", "src/advanced/src/codex_auto_resume_advanced/courier",
              "tests/no_real_toast.py"]
 CARGO = [("rust", ["-p", "car-platform", "--test", "realworld_guard", "--test", "review10_launch_guard",
                    "--test", "review10_marker_check", "--test", "secrets_network_guard"], False),
          ("rust", ["-p", "car-watcher", "--test", "run_host_guard"], True),
          ("rust", ["-p", "car-watcher", "--lib", "--", "cliengine::tests", "served_tests"], True),
-         ("advanced/rust", ["-p", "car-adv", "--test", "network_guard"], True)]
+         ("src/advanced/rust", ["-p", "car-adv", "--test", "network_guard"], True)]
 PYTHON = ["test_rust_stub_machine", "test_rust_proxy_harness", "test_rust_lanes", "test_rustdiff_run_authoring"]
 
 

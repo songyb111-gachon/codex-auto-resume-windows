@@ -3,7 +3,7 @@ a gap, a window Codex stopped reporting, and when this edition reads usage itsel
 
 Run from the repository root:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

@@ -327,7 +327,10 @@ mod tests {
 
     /// tests/data/start_refusals.json: the table every copy of the sentence is held to.
     fn table() -> Value {
-        from_str(include_str!("../../../../tests/data/start_refusals.json")).expect("the table")
+        from_str(include_str!(
+            "../../../../../tests/data/start_refusals.json"
+        ))
+        .expect("the table")
     }
 
     fn text(value: Option<&Value>) -> String {

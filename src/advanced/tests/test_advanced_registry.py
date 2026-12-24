@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -837,10 +837,10 @@ class StandardsTests(unittest.TestCase):
 
     def test_every_rule_says_how_it_is_held_and_every_test_it_names_is_here(self):
         """A rule held by tests names them, and each is a file in this repository: a bare name in
-        tests/ or advanced/tests/, a path from the root otherwise. A test renamed or deleted
+        tests/ or src/advanced/tests/, a path from the root otherwise. A test renamed or deleted
         without the file following leaves a rule citing nothing."""
         lines = STANDARDS_FILE.read_text(encoding="utf-8").splitlines()
-        places = (ac.ROOT / "tests", ac.ROOT / "advanced" / "tests")
+        places = (ac.ROOT / "tests", ac.ROOT / "src" / "advanced" / "tests")
         named = 0
         for index, line in enumerate(lines):
             rule = RULE_LINE.match(line)

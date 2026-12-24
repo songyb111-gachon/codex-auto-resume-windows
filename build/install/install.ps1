@@ -60,7 +60,7 @@ function Fail { param([string]$m) Write-Host ('  [x]  ' + $m) -ForegroundColor R
 # of them, this installer would put the entry in Settings > Apps, the Run value, the notifications' identity, the
 # link handler and the Start menu shortcut where Windows never looks. Nothing in this process tells - not its
 # package, token or job - but a live ancestor with package identity does, walked parent by parent with a
-# creation-time guard against a reused process id; gui/HostApp.cs makes the same decision for the Dashboard and the
+# creation-time guard against a reused process id; src/gui/HostApp.cs makes the same decision for the Dashboard and the
 # setup programs. Inside, this script runs again outside through WMI's Win32_Process.Create - the WMI service
 # creates the process, with this run's environment and parameters and CODEX_AUTO_RESUME_OUTSIDE=1, which stops a
 # second relaunch - passes on what that run prints as it prints it, and ends with its exit code. Where it cannot
@@ -653,7 +653,7 @@ function Get-OwnedDashboardProcess {
 function Get-UpdateEventName {
     <#
         The event an update sets to ask this installation's Dashboard windows to close themselves - the
-        window's own close, never anything ended from outside (gui/WindowReopen.cs, WatchForUpdate). Named
+        window's own close, never anything ended from outside (src/gui/WindowReopen.cs, WatchForUpdate). Named
         after the installation's folder, so another installation's windows never hear it: the first sixteen
         hex digits of the SHA-256 of its full path in lower case, as UTF-8.
     #>
@@ -716,7 +716,7 @@ function Test-DashboardAnswered {
     <#
         Whether a Dashboard window answered an update's request: it wrote where it was and is closing itself
         (reopen-after-update-<its process id>.txt), or it wrote that it keeps unsaved Settings changes and stays open
-        (update-unsaved-<its process id>.txt, gui/WindowReopen.cs). A window from before v0.6.16 never writes either.
+        (update-unsaved-<its process id>.txt, src/gui/WindowReopen.cs). A window from before v0.6.16 never writes either.
     #>
     param([int]$ProcessId)
     $config = Join-Path $InstallHome 'config'
@@ -749,7 +749,7 @@ function Close-OwnedDashboard {
         Asks this installation's open Dashboard windows to close, and says how it went: before an update or a repair
         replaces the files they run, and before an uninstall removes them.
 
-        Each window is asked through its own close (gui/WindowReopen.cs): the event named after the installation
+        Each window is asked through its own close (src/gui/WindowReopen.cs): the event named after the installation
         (Get-UpdateEventName). A window of this version answers at once - it writes where it was and closes, or writes
         that it keeps unsaved Settings changes and stays open. A window of an earlier version does not listen for the
         event and answers nothing: most updates come from v0.6.15, and such a window kept the update waiting a minute
@@ -1099,7 +1099,7 @@ function Remove-SavedAccounts {
 }
 
 # How much of a step is done, for the setup window's bar: `progress: <step> <done>/<total>`, an English line of its own
-# that the window reads and keeps out of the log it shows (gui/InstallerFlow.cs, InstallerProgress). Only when the
+# that the window reads and keeps out of the log it shows (src/gui/InstallerFlow.cs, InstallerProgress). Only when the
 # window asked for it with CODEX_AUTO_RESUME_PROGRESS_LINES=1 ($script:ProgressLines, read once after the outside
 # gate): Install.cmd's console, the CI logs and every other caller see exactly what they always did. Real counts only,
 # never a guess, and at most one line per whole percent of the step, so the pipe is not flooded.
@@ -1328,7 +1328,7 @@ function Test-DefaultHome {
 
         The kept uninstaller (Install-KeptUninstaller), and with it the entry in Add or remove programs, is for the
         ordinary home. Whether CODEX_AUTO_RESUME_PLUGIN_HOME is set does not say which home this is: the Dashboard sets
-        it to its own root for every update it starts (gui/DashboardMaintenance.cs, StartBootstrap), and that root is
+        it to its own root for every update it starts (src/gui/DashboardMaintenance.cs, StartBootstrap), and that root is
         the ordinary home nearly always. Read as "set means moved", every update from the Dashboard kept no uninstaller,
         so no entry was ever written after one, and Repair could not add it (GitHub #43). So the root this run really
         installed is compared with the ordinary one.
@@ -1976,11 +1976,11 @@ function Open-ClosedDashboard {
     if ($null -eq $script:DashboardsAskedAt -or $script:DashboardsReopened) { return }
     $script:DashboardsReopened = $true
     $dashboard = Join-Path $InstallHome 'CodexAutoResumeSettings.exe'
-    # Only the words the window's own ParseArguments takes (gui/WindowReopen.cs): its pages, sections, themes and
+    # Only the words the window's own ParseArguments takes (src/gui/WindowReopen.cs): its pages, sections, themes and
     # designs by name, the bounds and the frame as numbers, a generation from 1 to 9 and a place for the keyboard it
     # gives - nothing else, such as the window's --uninstall. The numbers' ranges are the window's to check again.
-    # The advanced edition's window writes its own pages too - Advanced features and Chat (advanced/gui/AdvancedPage.cs,
-    # ReopenArgumentsWritten) - and a window that could not leave another app's view adds --outside (gui/HostApp.cs,
+    # The advanced edition's window writes its own pages too - Advanced features and Chat (src/advanced/gui/AdvancedPage.cs,
+    # ReopenArgumentsWritten) - and a window that could not leave another app's view adds --outside (src/gui/HostApp.cs,
     # Outside), which every window takes: a record with either was refused here and the window, closed for a repair or
     # an update, never opened again (v0.6.19 live acceptance A8). A standard window ignores the advanced pages' names.
     $pages = 'overview|pending|history|statistics|diagnostics|settings|advanced|chat'
@@ -2005,7 +2005,7 @@ function Open-ClosedDashboard {
             # so whoever reads them - the Dashboard that started an update, `$o = & Setup.exe -Silent` - waited for
             # this Dashboard to close before it saw the end. The Dashboard is a Windows program, built
             # /target:winexe, so the shell opens no console for it.
-            # --after-update (gui/WindowReopen.cs): a Dashboard a person opened during the update takes this over.
+            # --after-update (src/gui/WindowReopen.cs): a Dashboard a person opened during the update takes this over.
             Start-Process -FilePath $dashboard -ArgumentList ($line + ' --after-update') -WorkingDirectory $InstallHome
             if ($Updated) { Ok 'The Dashboard was opened again on the new version' }
             else { Ok 'The Dashboard was opened again' }

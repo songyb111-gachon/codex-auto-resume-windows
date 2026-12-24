@@ -8,7 +8,7 @@ watcher handed every one of those an empty list, so a Korean Windows got English
 product source of the standard workspace hands a language choice an empty list, and the host's `windows_languages` is
 that reader.
 
-Integration 14 widened it to advanced/rust: car-adv's cards and catalogs read Windows' languages through the reader an
+Integration 14 widened it to src/advanced/rust: car-adv's cards and catalogs read Windows' languages through the reader an
 entry point installs (`product::install_windows_languages`, S7.3d2's seam), so each advanced entry point that makes the
 plug - car-adv-bin's `codex-auto-resume.exe` and car-adv-host's `car_core.dll` - must install car-platform's reader
 before it: one that skips it gives an advanced Windows English cards where v0.6.26 followed the system.
@@ -22,14 +22,14 @@ import unittest
 from rustscan import Tree, product_text
 
 ROOT = Path(__file__).resolve().parents[1]
-CRATES = ROOT / "rust" / "crates"
-ADVANCED = ROOT / "advanced" / "rust" / "crates"
+CRATES = ROOT / "src" / "rust" / "crates"
+ADVANCED = ROOT / "src" / "advanced" / "rust" / "crates"
 # The advanced entry points that make the plug (car-adv's product::plug), each of which installs the reader.
 ENTRY_POINTS = {"car-adv-bin/src/main.rs": "fn main()", "car-adv-host/src/lib.rs": "pub fn advanced_plug("}
 INSTALL = "install_windows_languages(car_platform::languages::preferred_ui_languages)"
 # An empty list kept on purpose, with why: the advanced surfaces' World::bare is the world no entry point handed (the
 # tests' and a process's without a watcher); the product's world (product/surfaces.rs) reads the installed reader.
-KEPT_EMPTY = {"advanced/rust/crates/car-adv/src/surfaces.rs": 1}
+KEPT_EMPTY = {"src/advanced/rust/crates/car-adv/src/surfaces.rs": 1}
 EMPTY = re.compile(r"windows_languages:\s*(Box|Arc)::new\(Vec::new\)|interface::language\([^;]*&Vec::new\)|"
                    r"l10n::(resolve|from_system|set_preference|preferred_languages)\([^;]*&Vec::new\)")
 READER = "car_platform::languages::preferred_ui_languages"
@@ -95,7 +95,7 @@ class WindowsLanguagesTests(unittest.TestCase):
                    if "target" not in source.parts and "car-harness" not in source.parts
                    and "GetUserPreferredUILanguages" in "\n".join(
                        line.split("//", 1)[0] for line in source.read_text(encoding="utf-8").splitlines())]
-        self.assertEqual(callers, ["rust/crates/car-platform/src/languages.rs"])
+        self.assertEqual(callers, ["src/rust/crates/car-platform/src/languages.rs"])
 
 
 if __name__ == "__main__":

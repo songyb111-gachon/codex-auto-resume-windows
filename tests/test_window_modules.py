@@ -185,7 +185,7 @@ class ScannerTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp(prefix="car-windowscan-"))
         self.addCleanup(shutil.rmtree, self.folder, True)
-        gui = ROOT / "gui"
+        gui = ROOT / "src" / "gui"
         (self.folder / "helper_planted.py").write_text(textwrap.dedent(self.HELPER % gui), encoding="utf-8")
         (self.folder / "test_planted.py").write_text(textwrap.dedent(self.PLANTED), encoding="utf-8")
         sys.path.insert(0, str(self.folder))
@@ -228,8 +228,8 @@ class ScannerTests(unittest.TestCase):
 class RunnerTests(unittest.TestCase):
     """scripts/test_parts.py's two shapes of a lane."""
 
-    WINDOW = ["tests/test_b.py", "advanced/tests/test_y.py"]
-    FILES = {"tests": ["test_a.py", "test_b.py", "test_c.py"], "advanced/tests": ["test_x.py", "test_y.py"]}
+    WINDOW = ["tests/test_b.py", "src/advanced/tests/test_y.py"]
+    FILES = {"tests": ["test_a.py", "test_b.py", "test_c.py"], "src/advanced/tests": ["test_x.py", "test_y.py"]}
 
     def setUp(self):
         folder = Path(tempfile.mkdtemp(prefix="car-window-list-"))
@@ -243,9 +243,9 @@ class RunnerTests(unittest.TestCase):
 
     def test_the_lane_without_its_window_modules_is_the_lane_less_the_list(self):
         self.assertEqual(parts.lane_files("advanced"), ["tests/test_a.py", "tests/test_b.py", "tests/test_c.py",
-                                                         "advanced/tests/test_x.py", "advanced/tests/test_y.py"])
+                                                         "src/advanced/tests/test_x.py", "src/advanced/tests/test_y.py"])
         self.assertEqual(parts.lane_files("advanced", False), ["tests/test_a.py", "tests/test_c.py",
-                                                                "advanced/tests/test_x.py"])
+                                                                "src/advanced/tests/test_x.py"])
         self.assertEqual(parts.lane_files("standard", False), ["tests/test_a.py", "tests/test_c.py"])
         for lane in ("standard", "advanced"):
             with self.subTest(lane):
@@ -278,12 +278,12 @@ class RunnerTests(unittest.TestCase):
 
     def test_the_whole_lane_without_its_window_modules_names_its_files(self):
         seen, merged = self.run_part(None, 1, False)
-        self.assertEqual(seen, [("tests", ["test_a.py", "test_c.py"]), ("advanced/tests", ["test_x.py"])])
-        self.assertEqual(merged["files"], ["tests/test_a.py", "tests/test_c.py", "advanced/tests/test_x.py"])
+        self.assertEqual(seen, [("tests", ["test_a.py", "test_c.py"]), ("src/advanced/tests", ["test_x.py"])])
+        self.assertEqual(merged["files"], ["tests/test_a.py", "tests/test_c.py", "src/advanced/tests/test_x.py"])
         self.assertEqual(merged["window"], "without")
         # The whole lane with them is still discover's to find.
         seen, merged = self.run_part(None, 1, True)
-        self.assertEqual(seen, [("tests", []), ("advanced/tests", [])])
+        self.assertEqual(seen, [("tests", []), ("src/advanced/tests", [])])
         self.assertNotIn("window", merged)
 
     def test_the_parts_without_them_are_the_rest_dealt(self):
@@ -320,7 +320,7 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             parts.parse_parts_without_window("nowhere=3")
         seconds = {"tests/test_a.py": 10.0, "tests/test_b.py": 500.0, "tests/test_c.py": 10.0,
-                   "advanced/tests/test_x.py": 10.0, "advanced/tests/test_y.py": 500.0}
+                   "src/advanced/tests/test_x.py": 10.0, "src/advanced/tests/test_y.py": 500.0}
         with mock.patch.object(parts, "load_durations", lambda lane, path=None: dict(seconds)):
             # Dealt with the window modules, two parts are 510 and 530 s; without them, 20 and 10.
             self.assertEqual(parts.uneven_lanes({"advanced": [2]}), [])

@@ -7,7 +7,7 @@ watched, it only journals; on, it answers 2 - the person's Workers only once MQ 
 long as its units last, and each pooled claim pays one; a pooled send whose fate cannot be known turns it off (K7),
 which it would not if the claim were not told the send was pooled.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

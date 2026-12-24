@@ -13,7 +13,7 @@ Python version, another action, says its own limits, not that sentence (v0.6.23)
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_page_resets.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_page_resets.py
 """
 from __future__ import annotations
 

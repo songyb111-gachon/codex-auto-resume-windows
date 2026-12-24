@@ -5,7 +5,7 @@ capability turns off where such a session did not take what was sent to it, or, 
 Held against the shipped definition and statement and against core's own engine, store and simulated Codex home
 (takingcase.py; the conversations of the other kinds as tests/test_session_kinds writes them).
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

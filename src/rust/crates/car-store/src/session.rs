@@ -29,9 +29,9 @@ pub const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The most this connection's page cache holds, in KiB: SQLite's `cache_size` is negative for "this many KiB" (-256 is
 /// 64 pages of 4 KiB). SQLite's default is -2000 (2 MiB), and the cache grows with `state.sqlite` up to it; over a day
-/// that was the largest layer of the watcher's memory that still climbed (rust/GROUNDWORK.md, "memfix2b"). The state is
+/// that was the largest layer of the watcher's memory that still climbed (docs/rust/GROUNDWORK.md, "memfix2b"). The state is
 /// read in short transactions and is well under a megabyte, so a cache of a quarter of that costs a few milliseconds
-/// on a whole-table read (rust/GROUNDWORK.md, "sqlcache"). A setting of this connection only: it is never written to
+/// on a whole-table read (docs/rust/GROUNDWORK.md, "sqlcache"). A setting of this connection only: it is never written to
 /// the file, and no row it reads or writes depends on it.
 pub const CACHE_SIZE_KIB: i64 = 256;
 

@@ -7,7 +7,7 @@ is "not_read" - so AdvancedEarly.cs EarlyText, which tests `read` before `lifted
 another check came first. Nothing was continued." of the very reading that continued it (the issue #50 reply: the line
 says "whether anything was continued because of it").
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest discover -s advanced/tests -p test_advanced_early_check_review.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest discover -s src/advanced/tests -p test_advanced_early_check_review.py
 """
 from __future__ import annotations
 

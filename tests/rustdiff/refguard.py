@@ -209,7 +209,7 @@ def boot(paths=(), guard: bool = True) -> str:
     and the script compiled as `<string>` in __main__, as `-c` runs it. The recursion limit is raised by the one frame
     this boot adds (refpython.boot's rule: a recursion stops at the depth it stops at under a plain `-c`).
     `guard=False` is for a process that is not a reference but a test lane (the advanced proxy's two lanes run
-    advanced/tests, which bring tests/no_real_codex.py and their own stand-ins); TheSource test names the one file."""
+    src/advanced/tests, which bring tests/no_real_codex.py and their own stand-ins); TheSource test names the one file."""
     return ((PROGRAM if guard else "") + "import sys\nsys.path[0:0] = %r\nsys.setrecursionlimit(sys.getrecursionlimit() + 1)\n"
             "exec(compile(sys.argv.pop(1), '<string>', 'exec'))\n" % ([str(each) for each in paths],))
 

@@ -1,4 +1,4 @@
-//! The window's job (gui/WindowRender.cs `RenderFrames`), answered for any page that is a [`Window`].
+//! The window's job (src/gui/WindowRender.cs `RenderFrames`), answered for any page that is a [`Window`].
 //!
 //! A frame is drawn on the picture's clock: with a `moment`, every glide is where it is at that moment, each begun at the
 //! frame that began it; without one, everything has arrived. The lights are at the frame's `light`. A window opened for

@@ -150,9 +150,9 @@ class SourceTests(unittest.TestCase):
         """The four places a one-line box is made - two in the advanced edition's window, two in both editions' -
         each make it a one-line box."""
         root = Path(__file__).resolve().parents[1]
-        for path, made in (("gui/DashboardTools.cs", "query.OneLine = true"), ("gui/SettingsHomes.cs", "area.OneLine = true"),
-                           ("advanced/gui/AdvancedReport.cs", "box.OneLine = true"),
-                           ("advanced/gui/AdvancedPage.cs", "box.OneLine = true")):
+        for path, made in (("src/gui/DashboardTools.cs", "query.OneLine = true"), ("src/gui/SettingsHomes.cs", "area.OneLine = true"),
+                           ("src/advanced/gui/AdvancedReport.cs", "box.OneLine = true"),
+                           ("src/advanced/gui/AdvancedPage.cs", "box.OneLine = true")):
             with self.subTest(path):
                 self.assertIn(made, (root / path).read_text(encoding="utf-8"))
         self.assertIn("query.OneLine = true", guiscan.member_body("SettingsForm", "BuildLogs"))

@@ -5,7 +5,7 @@ the closed vocabularies of the Python modules it ports and the Python text table
     python -X utf8 tests/rustdiff/gen_policy.py --check              # fail when a file differs from what the tag gives
     python -X utf8 tests/rustdiff/gen_policy.py --check --ref v0.6.26
 
-Two files, under rust/crates/car-policy/src/classify/ (S2.1):
+Two files, under src/rust/crates/car-policy/src/classify/ (S2.1):
 
     vocab_gen.rs    every enum and word list of the Python modules S2.1 ports (MINE), from `build/vocab_export.py
                     --ref <tag>`'s vocab.json, in the shape gen_vocab.py gives car-machine's (`module_source`), with a
@@ -16,7 +16,7 @@ Two files, under rust/crates/car-policy/src/classify/ (S2.1):
                     version the file names (the product's bundled Python's: 3.14.10, Unicode 16.0.0; productpy.py runs
                     this script under it, whichever Python started it, and --check refuses a file made by another)
 
-Three more, from S2.2, under rust/crates/car-policy/src/settings/ and src/plug/:
+Three more, from S2.2, under src/rust/crates/car-policy/src/settings/ and src/plug/:
 
     settings/vocab_gen.rs   settings, managed, ownvalues, homes, notice_kinds, poweraction, statusfile, demo
     plug/vocab_gen.rs       domain.plug, domain.plugwords, domain.plughands, edition
@@ -39,10 +39,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # the embeddable runtime has no script directory on its path
 import productpy  # noqa: E402
 ROOT = HERE.parents[1]
-FOLDER = ROOT / "rust" / "crates" / "car-policy" / "src" / "classify"
+FOLDER = ROOT / "src" / "rust" / "crates" / "car-policy" / "src" / "classify"
 VOCAB = FOLDER / "vocab_gen.rs"
 TABLES = FOLDER / "text_tables.rs"
-POLICY = ROOT / "rust" / "crates" / "car-policy" / "src"
+POLICY = ROOT / "src" / "rust" / "crates" / "car-policy" / "src"
 
 # The Python modules this seat ports, in the order their file lists them.
 MINE = ("failures", "reasons", "domain.gates", "guards", "ladder", "quiet", "projects", "needsyou", "power",

@@ -1,5 +1,5 @@
 //! advcourier: the Rust side of S7.3b's differential tests of the courier (tests/rustdiff/diffs_advcourier_*.py).
-//! Dev only, never shipped, built on demand (`cargo build --release -p car-adv --example advcourier` in advanced/rust).
+//! Dev only, never shipped, built on demand (`cargo build --release -p car-adv --example advcourier` in src/advanced/rust).
 //!
 //! One request on stdin: `{"cases": [[op, arg, ...], ...]}`; one answer on stdout: `{"results": [{"ok": v} | {"error":
 //! "Class", "code": word?}]}`. A case that needs a home names the reference's scratch home; this side makes its own beside

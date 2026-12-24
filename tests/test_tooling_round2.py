@@ -194,10 +194,10 @@ class StampedBuildTests(unittest.TestCase):
         files = {
             ".codex-plugin/plugin.json": json.dumps({"version": "9.9.9", "author": {"name": "Someone"},
                                                      "interface": {"displayName": "Example"}}),
-            "gui/window.sources": "# the window\n[window]\ngui/A.cs  # first\n\ngui/B.cs\n",
-            "advanced/gui/window.sources": "advanced/gui/Overlay.cs\n",
-            "gui/A.cs": "class A {}", "gui/B.cs": "class B {}", "advanced/gui/Overlay.cs": "class O {}",
-            "gui/app.manifest": "<manifest/>", "assets/codex-auto-resume.ico": "icon",
+            "src/gui/window.sources": "# the window\n[window]\ngui/A.cs  # first\n\ngui/B.cs\n",
+            "src/advanced/gui/window.sources": "src/advanced/gui/Overlay.cs\n",
+            "gui/A.cs": "class A {}", "gui/B.cs": "class B {}", "src/advanced/gui/Overlay.cs": "class O {}",
+            "src/gui/app.manifest": "<manifest/>", "assets/codex-auto-resume.ico": "icon",
             "build/make_gui.ps1": "script", "build/normalize_pe.py": "normalize",
         }
         for name, text in files.items():
@@ -260,7 +260,7 @@ class StampedBuildTests(unittest.TestCase):
 
     def test_a_window_built_from_other_sources_of_the_same_version_is_refused(self):
         self._stamp_all()
-        (self.tree / "gui" / "B.cs").write_text("class B { int changed; }", encoding="utf-8")
+        (self.tree / "src" / "gui" / "B.cs").write_text("class B { int changed; }", encoding="utf-8")
         with self.assertRaises(SystemExit) as refused:
             self._collect("standard")
         self.assertIn("changed after it was built", str(refused.exception))
@@ -268,7 +268,7 @@ class StampedBuildTests(unittest.TestCase):
 
     def test_the_advanced_window_is_stale_when_only_the_overlay_changed(self):
         self._stamp_all()
-        (self.tree / "advanced" / "gui" / "Overlay.cs").write_text("class O { int changed; }", encoding="utf-8")
+        (self.tree / "src" / "advanced" / "gui" / "Overlay.cs").write_text("class O { int changed; }", encoding="utf-8")
         self._collect("standard")      # the standard window does not read the overlay
         with self.assertRaises(SystemExit):
             self._collect("advanced")
@@ -297,7 +297,7 @@ class StampedBuildTests(unittest.TestCase):
     def test_make_gui_stamps_each_executable_it_builds_after_normalising_it(self):
         script = (ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8")
         self.assertIn("gui_stamp.py", script)
-        # v0.6.27: the window and, in the standard run, the watcher host (gui/host.sources).
+        # v0.6.27: the window and, in the standard run, the watcher host (src/gui/host.sources).
         self.assertEqual(script.count(" -Kind '"), 2)
         self.assertIn("-Kind 'window'", script)
         self.assertIn("-Kind 'host'", script)

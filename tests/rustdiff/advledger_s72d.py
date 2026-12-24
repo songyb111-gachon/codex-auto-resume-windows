@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from advledger_s72a import ORDER, ledger  # noqa: E402 - run as a script beside it
+from advledger_s72a import ORDER, ledger, revision_path, _ROOT  # noqa: E402 - run as a script beside it
 
 OWN = ("usage", "usagestop", "resetmessage", "resetwatch", "credits", "earlyreset", "wrapwords", "continued", "capacity")
 FAMILY = {"usage": "diffs_advusage_codes (MeterDiff, WrapUpDiff, StopDiff), diffs_advusage_pure (UsageStagesDiff)",
@@ -33,7 +33,7 @@ def own_rows(tag: str) -> list:
     for row in ledger(tag):
         if "S7.2d" not in row["seats"]:
             continue
-        text = subprocess.run(["git", "show", "%s:advanced/tests/%s" % (tag, row["file"])], capture_output=True,
+        text = subprocess.run(["git", "show", "%s:%s/%s" % (tag, revision_path(_ROOT, tag, "advanced/tests"), row["file"])], capture_output=True,
                               text=True, encoding="utf-8", errors="replace").stdout
         modules = [name for name in OWN if ("engine." + name) in text or ("engine import " + name) in text
                    or (" %s," % name) in text or ("import %s\n" % name) in text]

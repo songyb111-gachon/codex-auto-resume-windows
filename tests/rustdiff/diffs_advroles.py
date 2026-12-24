@@ -2,7 +2,7 @@
 
 `codex-auto-resume.exe hook --home <home>` stands in for `python -m codex_auto_resume_advanced.hook` (the Stop hook's
 launcher starts it), `codex-auto-resume.exe courier ...` for `python -m codex_auto_resume_advanced.courier`. Each case runs
-the built advanced core (advanced/rust/target/release/codex-auto-resume.exe; `CODEX_AR_ADV_CORE_EXE` names another) and the
+the built advanced core (src/advanced/rust/target/release/codex-auto-resume.exe; `CODEX_AR_ADV_CORE_EXE` names another) and the
 tag's `hook.handler.main(argv)` / `courier.__main__.main(argv)` in a scratch profile, the same argv and the same standard
 input, and compares the exit code and standard output byte for byte (standard error too, where the tag writes none).
 
@@ -153,7 +153,7 @@ class RoleTableDiff(unittest.TestCase):
             self.assertEqual((courier.returncode, courier.stdout, courier.stderr), (4, b"", b""))
 
     def test_a_standard_word_is_the_standard_cores(self):
-        standard = ROOT / "rust" / "target" / "release" / "codex-auto-resume.exe"
+        standard = ROOT / "src" / "rust" / "target" / "release" / "codex-auto-resume.exe"
         if not standard.is_file():
             self.skipTest("the standard core is not built")
         with tempfile.TemporaryDirectory(prefix="car-adv-roles-") as own:

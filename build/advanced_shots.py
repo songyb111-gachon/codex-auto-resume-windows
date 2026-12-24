@@ -6,8 +6,8 @@ offscreen.
     python -X utf8 build/advanced_shots.py --out <folder>     # a proof: into <folder>, the manifest left alone
     python -X utf8 build/advanced_shots.py --list             # each picture, what it needs, what this tree lacks
 
-Each picture is the window's client area drawn by the window itself in its render mode (gui/WindowRender.cs,
-build/motion_window.py) - compiled from the working tree, the advanced edition's with advanced/gui/window.sources
+Each picture is the window's client area drawn by the window itself in its render mode (src/gui/WindowRender.cs,
+build/motion_window.py) - compiled from the working tree, the advanced edition's with src/advanced/gui/window.sources
 after the standard sources - put in its caption, frame and corners from one captured still
 (assets/screenshot-dashboard.png), as the README's motion is. Nothing is shown on the screen and nothing is captured.
 
@@ -65,8 +65,8 @@ for _path in (str(ROOT / "src"), str(ROOT / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-ADVANCED_SRC = ROOT / "advanced" / "src"
-ADVANCED_SOURCES = ROOT / "advanced" / "gui" / "window.sources"
+ADVANCED_SRC = ROOT / "src" / "advanced" / "src"
+ADVANCED_SOURCES = ROOT / "src" / "advanced" / "gui" / "window.sources"
 MANIFEST = ROOT / "assets" / "advanced-shots.json"
 OUT = ROOT / "docs" / "images"
 LOCALES = ("en", "ko")
@@ -133,7 +133,7 @@ NEEDS = {
                  Need("module", "codex_auto_resume_advanced.engine.usagestop", BETA4)),
     "P8": (Need("capability", "usage_meter", "v0.6.16-beta.3"), Need("capability", "usage_pause", "v0.6.16-beta.3"),
            Need("option", "window_five_hour", BETA4), Need("option", "warn_five_hour", "v0.6.16-beta.3"),
-           Need("command", "advanced-wordings", BETA4), Need("source", "advanced/gui/AdvancedUsage.cs", BETA4)),
+           Need("command", "advanced-wordings", BETA4), Need("source", "src/advanced/gui/AdvancedUsage.cs", BETA4)),
 }
 
 # Every capability the seed turns on ("armed") or watches ("shadow"), in this order; and each seed variant's own: the
@@ -482,7 +482,7 @@ def compile_window(folder: Path, edition: str) -> Path:
     exe = folder / "CodexAutoResumeSettings.exe"
     names = make_screenshots.window_sources() + (advanced_sources() if edition == "advanced" else [])
     arguments = [str(motion_window.CSC), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/out:" + str(exe),
-                 "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                 "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                  "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll"]
     arguments += [str(ROOT / name) for name in names]
     done = subprocess.run(arguments, capture_output=True, timeout=600, creationflags=motion_window.NO_WINDOW)

@@ -1,6 +1,6 @@
 """The Advanced features page drawn offscreen by the window's render mode, for its pictures (build/advanced_shots.py).
 
-The window is compiled from the working tree - the advanced edition's with advanced/gui/window.sources - and drawn
+The window is compiled from the working tree - the advanced edition's with src/advanced/gui/window.sources - and drawn
 never shown, answered from the generator's seeded scratch installation: the page with the capability a frame names
 open, or the one the job's command line names (`--capability=`), the compatibility report written and checked, and
 a page or a capability the window does not have refused rather than drawn as another. Only where it is a fair
@@ -15,8 +15,8 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
-for _path in (str(ROOT / "advanced" / "src"), str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
+ROOT = Path(__file__).resolve().parents[3]
+for _path in (str(ROOT / "src" / "advanced" / "src"), str(ROOT / "src"), str(ROOT / "build"), str(ROOT / "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

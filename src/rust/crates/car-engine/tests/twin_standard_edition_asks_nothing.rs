@@ -1,4 +1,4 @@
-//! Rust twin of two tests the core proxy cannot carry from tests/test_plug_points.py (rust/LEDGER-DIFFS-REVIEW.md B6,
+//! Rust twin of two tests the core proxy cannot carry from tests/test_plug_points.py (docs/rust/LEDGER-DIFFS-REVIEW.md B6,
 //! B7): LedgerTests `test_the_standard_editions_claim_runs_no_statement_it_did_not_run` traces the reference store's
 //! connection for the claim's SAVEPOINT, and TickTests `test_the_standard_edition_reads_no_consent_for_an_outcome_it_
 //! asks_nobody_about` counts its consent reads; car-store's statements run on its own connection, which neither trace

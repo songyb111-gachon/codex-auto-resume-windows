@@ -20,10 +20,10 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ADVANCED = "advanced/src/codex_auto_resume_advanced/"
+ADVANCED = "src/advanced/src/codex_auto_resume_advanced/"
 PORTED = ([ADVANCED + "win/%s.py" % name for name in ("stopflag", "waketimer")]
           + [ADVANCED + "codex/%s.py" % name for name in ("tokens", "wmi_escape", "protocol", "headless", "ipc", "turns")]
-          + ["advanced/tests/fakeipc.py", "src/codex_auto_resume/win/sync.py", "src/codex_auto_resume/codex/rollout.py",
+          + ["src/advanced/tests/fakeipc.py", "src/codex_auto_resume/win/sync.py", "src/codex_auto_resume/codex/rollout.py",
              "src/codex_auto_resume/codex/transport.py", "src/codex_auto_resume/codex/appserver.py",
              "src/codex_auto_resume/codex/pairing.py", "src/codex_auto_resume/projects.py",
              "src/codex_auto_resume/homes.py", "src/codex_auto_resume/pwsh.py", "src/codex_auto_resume/startup.py",

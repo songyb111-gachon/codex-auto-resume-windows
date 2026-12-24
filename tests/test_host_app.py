@@ -2,7 +2,7 @@
 
 A process descended from an MSIX app - the Codex app, Claude desktop - writes HKCU and %APPDATA% into that app's
 private view, which Windows never reads. The one signal that held is a live ancestor with package identity
-(gui/HostApp.cs, and install.ps1's Find-PackagedAncestor); the way out is the desktop shell or WMI, with a mark that
+(src/gui/HostApp.cs, and install.ps1's Find-PackagedAncestor); the way out is the desktop shell or WMI, with a mark that
 stops a second relaunch. Here:
 
 * the decision, over process tables of the tests' own - the C# one compiled with a small harness, the PowerShell
@@ -40,7 +40,7 @@ from test_installer import VOICE, block, run_probe  # noqa: E402
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-HOST = ROOT / "gui" / "HostApp.cs"
+HOST = ROOT / "src" / "gui" / "HostApp.cs"
 INSTALL = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
 SETUP = (ROOT / make_setup.SOURCE).read_text(encoding="utf-8")
 SETUP_WINDOW = (ROOT / make_setup.WINDOW).read_text(encoding="utf-8")
@@ -48,7 +48,7 @@ LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 CODEX = "OpenAI.Codex_2p2nqsd0c76g0"
 
 # The harness: HostApp.Decide over each table, and how many times it looked a process up there. Compiled with
-# gui/HostApp.cs alone, into an executable of the test's own; nothing in the shipped programs is a test's.
+# src/gui/HostApp.cs alone, into an executable of the test's own; nothing in the shipped programs is a test's.
 HARNESS = r"""
 using System;
 using System.Collections;
@@ -856,8 +856,8 @@ def setup_window_method(name: str) -> str:
 
 class WiringTests(unittest.TestCase):
     def test_host_app_is_built_into_the_dashboard_and_the_setup_programs(self):
-        self.assertIn("gui/HostApp.cs", guiscan.group("installer"))
-        self.assertIn("gui/HostApp.cs", make_setup.window_sources())
+        self.assertIn("src/gui/HostApp.cs", guiscan.group("installer"))
+        self.assertIn("src/gui/HostApp.cs", make_setup.window_sources())
 
     def test_the_dashboard_asks_before_the_bridge_and_relaunches_itself_marked(self):
         main = guiscan.member_body("Program", "Main")

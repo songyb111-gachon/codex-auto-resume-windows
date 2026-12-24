@@ -715,7 +715,7 @@ fn the_shipped_records_settle_as_before() {
             }
         }
     }
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../docs/evidence");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../docs/evidence");
     let mut found = Vec::new();
     walk(&root, &mut found);
     assert!(

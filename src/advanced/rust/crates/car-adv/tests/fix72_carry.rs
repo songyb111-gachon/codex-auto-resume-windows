@@ -9,7 +9,7 @@
 //! own through its real ledger (which attaches advanced.sqlite to core's connection), then `carry_message` inside
 //! car-store's real errand guard, as `Launch::enter` makes it.
 //!
-//! Run: `cargo test --locked -p car-adv --test fix72_carry` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test fix72_carry` (in src/advanced/rust).
 
 #[path = "../examples/advportfix/gil.rs"]
 #[allow(dead_code)]

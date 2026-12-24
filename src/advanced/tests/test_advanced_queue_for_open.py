@@ -4,7 +4,7 @@ person opens it, for the Days they chose, once - and the capability turns off wh
 Held against the shipped definition and statement and against core's own engine, store and simulated Codex home
 (takingcase.py).
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

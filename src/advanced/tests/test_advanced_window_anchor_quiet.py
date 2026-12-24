@@ -6,7 +6,7 @@ request is sent once more as before, and the watcher's log says the person's pro
 
 Every request is a stub process and every home a temporary folder: no test starts codex.exe or reads a real Codex home.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest test_advanced_window_anchor_quiet
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest test_advanced_window_anchor_quiet
 """
 from __future__ import annotations
 

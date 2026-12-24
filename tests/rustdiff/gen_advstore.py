@@ -5,7 +5,7 @@
 
 One file, read out of the tag's own `state/schema.py` in a process of its own (advref.run), never typed by hand:
 
-* `advanced/rust/crates/car-adv/src/state/schema_gen.rs` - every public constant of `state/schema.py` that is a
+* `src/advanced/rust/crates/car-adv/src/state/schema_gen.rs` - every public constant of `state/schema.py` that is a
   number, a word, a list of words or a table of columns: the CREATE statements and every upgrade step exactly as
   the tag builds them (the dumps compare `sqlite_master` text, so a statement is the tag's bytes or it is wrong).
 
@@ -27,7 +27,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests")]
 
 from rustdiff import advref, reference  # noqa: E402
 
-STATE = ROOT / "advanced" / "rust" / "crates" / "car-adv" / "src" / "state"
+STATE = ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src" / "state"
 SCHEMA = STATE / "schema_gen.rs"
 
 READ = r'''
@@ -92,7 +92,7 @@ def read(ref: str) -> dict:
 
 
 def schema_file(found: dict, ref: str) -> str:
-    lines = [HEADER.format(ref=ref, source="advanced/src/codex_auto_resume_advanced/state/schema.py"),
+    lines = [HEADER.format(ref=ref, source="src/advanced/src/codex_auto_resume_advanced/state/schema.py"),
              "//! Every public constant of the tag's `state/schema.py` that is a number, a word, a list of words or a",
              "//! table of columns, in the module's order.", "",
              "#![allow(dead_code)]", ""]

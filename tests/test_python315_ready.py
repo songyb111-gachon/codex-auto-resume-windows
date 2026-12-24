@@ -16,7 +16,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-TREES = ("src", "advanced/src", "build", "scripts", "tests", "advanced/tests")
+TREES = ("src", "src/advanced/src", "build", "scripts", "tests", "src/advanced/tests")
 # What a build leaves under build/ is not the repository's code.
 NOT_SOURCE = frozenset(("__pycache__", "cache", "stage", "dist"))
 

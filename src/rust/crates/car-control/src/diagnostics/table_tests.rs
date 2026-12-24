@@ -15,7 +15,7 @@ fn redactor(user: &str) -> Redactor {
 }
 
 fn table() -> Map {
-    let text = include_str!("../../../../../tests/data/redaction_table.json");
+    let text = include_str!("../../../../../../tests/data/redaction_table.json");
     match from_str(text) {
         Ok(Value::Object(table)) => table,
         _ => panic!("the table is an object"),

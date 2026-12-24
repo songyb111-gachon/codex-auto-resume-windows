@@ -8,7 +8,7 @@ it off, it can always be turned on again.
 
 Run from the repository root:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -124,7 +124,7 @@ class DashboardOnlyTests(ArmingCase):
 
     def test_the_package_asks_compat_permits_nothing(self):
         """Decision C7's gate is gone: no grade is a refusal, so nothing here asks permits."""
-        package = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced"
+        package = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
         for path in sorted(package.rglob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             names = {getattr(node, "attr", None) or getattr(node, "id", None) for node in ast.walk(tree)}
@@ -211,7 +211,7 @@ class ShadowTests(ArmingCase):
         """Read from the source: no `.move` call stores ARMED - every one stores OFF or SHADOW - and the
         one call that stores ARMED is `Arming.arm`'s `move_set` (v0.6.16-beta.3), which is in arming.py
         and nowhere else."""
-        package = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced"
+        package = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
         moves, sets = [], []
         for path in sorted(package.rglob("*.py")):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -308,7 +308,7 @@ class PolicyTests(ArmingCase):
                          {(r"Software\Policies\CodexAutoResume", 0x20019)})
 
     def test_the_package_writes_the_registry_nowhere(self):
-        package = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced"
+        package = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
         writes = {"CreateKey", "CreateKeyEx", "SetValue", "SetValueEx", "DeleteKey", "DeleteKeyEx",
                   "DeleteValue", "KEY_WRITE", "KEY_SET_VALUE", "KEY_ALL_ACCESS"}
         users = set()

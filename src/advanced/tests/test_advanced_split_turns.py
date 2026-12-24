@@ -5,7 +5,7 @@ on a conversation whose turns Codex records under another id (B), it read A's ow
 after the person had stopped the turn under B. Now it follows core's own `turn_chain`, and a later id's turn comes
 after every earlier id's whatever Codex numbered it - also where B's ordinals start again (`Restarted`).
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

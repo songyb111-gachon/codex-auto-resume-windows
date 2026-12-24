@@ -87,8 +87,8 @@ def words() -> str:
         ""])
 
 
-FILES = {"rust/crates/car-machine/src/pytext_tables.rs": machine,
-         "rust/crates/car-words/src/bidi_tables.rs": words}
+FILES = {"src/rust/crates/car-machine/src/pytext_tables.rs": machine,
+         "src/rust/crates/car-words/src/bidi_tables.rs": words}
 
 
 def main(argv=None) -> int:

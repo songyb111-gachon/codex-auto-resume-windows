@@ -1,5 +1,5 @@
 //! car-legacy accepts exactly the command lines published versions use (D9): every line of `data/published.txt`
-//! (`rust/tools/legacy_lines.py`, from every tag's own code) is accepted and mapped, nothing in [`ACCEPTED`] is missing
+//! (`src/rust/tools/legacy_lines.py`, from every tag's own code) is accepted and mapped, nothing in [`ACCEPTED`] is missing
 //! from it, and the lines one step away from a published one are refused.
 
 use std::ffi::OsString;

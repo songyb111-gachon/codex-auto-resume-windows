@@ -154,7 +154,7 @@ class PayloadFolderTests(unittest.TestCase):
     def test_a_folder_named_like_a_top_level_one_inside_a_shipped_tree_ships(self):
         for name in ("src/codex_auto_resume/config/__init__.py", "src/codex_auto_resume/logs/view.py",
                      "skills/example/tests/case.md", "scripts/build/step.py", "assets/comparison/a.png",
-                     "advanced/src/codex_auto_resume_advanced/tests/x.py"):
+                     "src/advanced/src/codex_auto_resume_advanced/tests/x.py"):
             with self.subTest(name=name):
                 self.assertTrue(self.release._wanted(Path(name)))
 
@@ -276,7 +276,7 @@ class WindowBuildInputTests(unittest.TestCase):
     def _build_without(self, missing: str) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch) / "root"
-            shutil.copytree(ROOT / "gui", root / "gui")
+            shutil.copytree(ROOT / "src" / "gui", root / "src" / "gui")
             for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "build/make_gui.ps1",
                          "build/normalize_pe.py"):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -291,7 +291,7 @@ class WindowBuildInputTests(unittest.TestCase):
             return run
 
     def test_no_manifest_no_window(self):
-        run = self._build_without("gui/app.manifest")
+        run = self._build_without("src/gui/app.manifest")
         self.assertNotEqual(run.returncode, 0)
         self.assertIn("app.manifest is missing", run.stderr + run.stdout)
         self.assertEqual(run.built, [])

@@ -3,7 +3,7 @@
 
 After the Pending page opens, the pointer goes to the first waiting task, right-clicks it - the row is chosen, a ripple
 where the pointer is - and the row's menu opens there, drawn by its own card as the product draws it (SoftMenu,
-gui/SoftMenu.cs). The pointer goes down over two items, each in hand in turn, holds on the second, and the menu closes
+src/gui/SoftMenu.cs). The pointer goes down over two items, each in hand in turn, holds on the second, and the menu closes
 with nothing chosen; the picture goes on to History as before.
 
 The plan half holds the new steps (`right`, `dismiss`, a hover on `menu.<n>`) and the storyboard; the render half runs

@@ -2,7 +2,7 @@
 hour of the meter's samples of that window since its last reset, an estimate only with three samples over fifteen
 minutes and a rising slope - and never one past the window's reset.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_pace.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_pace.py
 """
 from __future__ import annotations
 

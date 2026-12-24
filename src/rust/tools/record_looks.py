@@ -1,11 +1,11 @@
-"""Record what the C# window draws, for the Rust windows to be held to (rust/crates/car-ui/tests/looks.rs).
+"""Record what the C# window draws, for the Rust windows to be held to (src/rust/crates/car-ui/tests/looks.rs).
 
-    python -X utf8 rust/tools/record_looks.py      # writes rust/crates/car-ui/tests/data/looks.txt
+    python -X utf8 src/rust/tools/record_looks.py      # writes src/rust/crates/car-ui/tests/data/looks.txt
 
-The window's own sources (gui/) are compiled with one console probe beside them, as tests/squircleprobe.py does. It
+The window's own sources (src/gui/) are compiled with one console probe beside them, as tests/squircleprobe.py does. It
 shows no window and reads no screen: it asks Soft, Elevation and TextRenderer for a picture in memory and prints it.
 What it draws depends on the fonts and the ClearType settings of the PC it runs on; the committed file is of a Windows
-11 with neither changed. Run it again only when gui/ draws something new, and read the difference before committing it.
+11 with neither changed. Run it again only when src/gui/ draws something new, and read the difference before committing it.
 
 A line of the file: the case as it was asked, then the answer, parted by tabs. Pixels are `BBGGRR` for bodies and `BGR`
 (sixteen steps a channel) for words, `*n` after one that is repeated.
@@ -17,13 +17,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests")]
 
 import guiscan  # noqa: E402  (the path above)
 from squircleprobe import CREATE_NO_WINDOW, CSC  # noqa: E402
 
-OUT = ROOT / "rust" / "crates" / "car-ui" / "tests" / "data" / "looks.txt"
+OUT = ROOT / "src" / "rust" / "crates" / "car-ui" / "tests" / "data" / "looks.txt"
 
 PROBE = r"""
 using System;

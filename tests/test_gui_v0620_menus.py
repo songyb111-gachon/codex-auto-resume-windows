@@ -2,7 +2,7 @@ r"""v0.6.18: the right-click menus in the window's own design (the maintainer, 2
 menu: "우클릭 할 때 뜨는 거도 우리 디자인에 맞추자").
 
 Every menu the window opens is a SoftMenu, every submenu a SoftMenuDrop made by its Branch, and both are drawn by the one
-SoftMenuRenderer as a card of the cards' material in a layered window (SoftMenuLayer, gui/SoftMenu.cs): the card's
+SoftMenuRenderer as a card of the cards' material in a layered window (SoftMenuLayer, src/gui/SoftMenu.cs): the card's
 ground, a rounded hairline, the cards' shadow round it, the item in hand a raised pill, words in the ink, an item that
 cannot be used in the secondary ink, hairline rules, chevrons in the ink, at the window's scale and in its font. In High
 Contrast the menu is Windows' own, drawn by Windows' renderer. Wording, item order and what each item does are untouched
@@ -30,7 +30,7 @@ def code_only(text: str) -> str:
 
 class SourceTests(unittest.TestCase):
     def test_the_menus_are_compiled(self):
-        self.assertIn("gui/SoftMenu.cs", guiscan.group("controls"))
+        self.assertIn("src/gui/SoftMenu.cs", guiscan.group("controls"))
 
     def test_every_menu_the_window_creates_is_a_soft_menu(self):
         """Nothing makes a ContextMenuStrip or a drop-down menu of Windows' own: a menu is a SoftMenu, a submenu Branch's."""
@@ -41,7 +41,7 @@ class SourceTests(unittest.TestCase):
                                 r"new\s+ContextMenu\s*\(", r"new\s+ToolStripDropDown\s*\("):
                     self.assertIsNone(re.search(pattern, code), pattern)
                 for assigned in re.findall(r"\.ContextMenuStrip\s*=\s*(\w+)\s*;", code):
-                    self.assertRegex(guiscan.window() + guiscan.read("gui/SoftMenu.cs"),
+                    self.assertRegex(guiscan.window() + guiscan.read("src/gui/SoftMenu.cs"),
                                      r"(SoftMenu\s+%s\b|%s\s*=\s*new\s+SoftMenu\s*\()" % (assigned, assigned),
                                      "%s is given a menu that is not a SoftMenu" % assigned)
 

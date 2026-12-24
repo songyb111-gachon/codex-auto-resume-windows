@@ -4,7 +4,7 @@
 // ui/tray/icon.py (Tray: the window, the shell icon, the tooltip card's rules, the session's changes, TaskbarCreated),
 // win32.py (the numbers), clicks.py (making, showing and hiding the popup, the failure seen), cards.py (hosting the
 // notification cards), animation.py (the frame table built off the thread, what may move, the frame timer) and the
-// package's __init__, ported call for call; its menu is gui/TrayMenu.cs (menu.py), the other half of this partial class.
+// package's __init__, ported call for call; its menu is src/gui/TrayMenu.cs (menu.py), the other half of this partial class.
 //
 // It runs on the host's UI thread, which owns every window and the one message loop (P6-DESIGN 1.4): the reference's icon
 // had a thread and a loop of its own, so where it ended that loop (PostQuitMessage, WM_DESTROY) the port calls `Ended`,

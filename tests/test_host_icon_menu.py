@@ -1,7 +1,7 @@
 """The icon's right-click menu - the drawn one, Windows' own as the fallback, and a choice in either - on the C# host (S6.4d).
 
 Twins of tests/test_tray_menu_drawn.py ParityTests and FallbackTests: their own bodies, through `super()`, with the module's
-`tray.Tray` made tests/rustdiff/hosticon.py's HostTray (each member one step of gui/TrayIcon.cs / gui/TrayMenu.cs in the
+`tray.Tray` made tests/rustdiff/hosticon.py's HostTray (each member one step of src/gui/TrayIcon.cs / src/gui/TrayMenu.cs in the
 host's probe, HostProbe.cs `icon_steps`) and the MENU_* numbers the host's. The test's drawn menu (FakeDrawn, or what its
 patched `popup.Menu` makes) is asked each opening the host makes, its `on_choose` replays the host's own opening, and its
 patched user32 is handed exactly the calls the host made of Windows' menu, so `appended`, `tracked`, `shown` and

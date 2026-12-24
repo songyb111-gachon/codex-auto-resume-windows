@@ -1,6 +1,6 @@
 """One CI job's compiled-window cache (CI-SPEED-PLAN S1): the window compiled once for each distinct set of inputs.
 
-About 110 test modules under tests/ and 49 under advanced/tests/ (through advanced/tests/pagecase.py) compile the window
+About 110 test modules under tests/ and 49 under src/advanced/tests/ (through src/advanced/tests/pagecase.py) compile the window
 with the in-box csc themselves, each its own copy of compile_window, so one part of a lane started csc for the same
 window again and again (4 s a compile on a 22-thread PC, more on a 4-vCPU runner). Those files are v0.6.26's own and
 held to the tag (tests/test_tag_amendments.py), so none of them changes: scripts/test_parts.py, which runs every CI
@@ -9,7 +9,7 @@ starts installs Cache.run below in place of subprocess.run. A module run alone (
 compiles as it always did.
 
 Only a compile of the window is served from the cache: csc started as a list whose first item is the in-box csc.exe,
-naming every source of gui/window.sources (guiscan.sources()) as the tests spell them, exactly one /out: and nothing
+naming every source of src/gui/window.sources (guiscan.sources()) as the tests spell them, exactly one /out: and nothing
 else it would write or read at random (/doc, /pdb, /debug, /refout, /errorlog, /deterministic, /recurse, @response
 files, wildcards). Anything else - the host built twice to prove two raw builds differ (test_reproducible), Setup.exe
 (make_setup), a probe's own program, make_gui.ps1 through PowerShell - goes to csc as before.
@@ -19,7 +19,7 @@ The key is sha-256 of: csc.exe's path, size and mtime; the working directory and
 the manifest, the icon, a resource); and how the caller takes the output (capture, text, encoding), so a hit hands back
 the same CompletedProcess the compile gave. Only a compile that succeeded is kept. A hit copies the kept exe to the
 caller's /out: path, so nothing a module does to its copy reaches another. Each kept compile is a folder named by its
-key in the job's folder, the exe and a record of what csc printed, so the part's next worker (advanced/tests after
+key in the job's folder, the exe and a record of what csc printed, so the part's next worker (src/advanced/tests after
 tests/) is served what the first compiled; nothing is kept across jobs (never actions/cache): every exe a job runs was
 compiled from that job's own tree.
 

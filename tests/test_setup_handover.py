@@ -12,7 +12,7 @@ The whole script runs as tests/test_edition_bootstrap.py runs it: a scratch plug
 a stubbed network that serves only the archive and its checksum, and an installer stub that writes down how it was
 bound. The setup program is a stand-in compiled here with the in-box C# compiler, of the Windows GUI subsystem, which
 creates no window: it writes its arguments, the home it was given and whether the folder it came in is still there,
-and ends with the code a case names. The Dashboard's readers of the two lines are compiled from gui/ and called
+and ends with the code a case names. The Dashboard's readers of the two lines are compiled from src/gui/ and called
 through reflection, as tests/test_gui_update.py and tests/test_gui_versions.py call theirs.
 """
 from __future__ import annotations

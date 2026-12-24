@@ -14,7 +14,7 @@ second-guessed, and the back-off of engine_moved holds.
 The watcher, the backend, the pairing, discovery and the plug are real; the process list, the identities the pairing
 confirms, Windows' signature answer, codex.exe's own answers and the meter's session are stubs (test_signed_engine).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest test_advanced_meter_engine_elsewhere
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest test_advanced_meter_engine_elsewhere
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-for _entry in (Path(__file__).resolve().parents[2] / "tests", Path(__file__).resolve().parent):
+for _entry in (Path(__file__).resolve().parents[3] / "tests", Path(__file__).resolve().parent):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 

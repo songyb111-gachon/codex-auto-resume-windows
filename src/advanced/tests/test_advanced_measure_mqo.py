@@ -6,7 +6,7 @@ conversation, and looks for that client id in Codex's history the way core prove
 delivered (measure._client_recorded: LocalSource.marker_rows, which engine/reconcile.py reads). It records booleans
 and a bucket only, and its verdict stays blocked for the person who watched. Nothing here opens a real Codex.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import advancedcase  # noqa: E402,F401  (puts src, advanced/src and tests on the path)
+import advancedcase  # noqa: E402,F401  (puts src, src/advanced/src and tests on the path)
 from codex_auto_resume_advanced import measure, measured  # noqa: E402
 from codex_auto_resume_advanced.codex import protocol  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import Measurement, Verdict  # noqa: E402
@@ -129,7 +129,7 @@ class ShapeTests(MqoCase):
         with patch("codex_auto_resume.codex.LocalSource", Source):
             self.assertTrue(measure._client_recorded(ctx, measure._SAMPLE_MQO_CLIENT_ID))
         self.assertEqual(found, [(THREAD, measure._SAMPLE_MQO_CLIENT_ID)])
-        reconcile = (Path(measure.__file__).resolve().parents[2].parent / "src" / "codex_auto_resume" / "engine"
+        reconcile = (Path(measure.__file__).resolve().parents[2].parent.parent / "src" / "codex_auto_resume" / "engine"
                      / "reconcile.py").read_text(encoding="utf-8")
         self.assertIn("self.source.marker_rows(thread, marker)", reconcile)
 

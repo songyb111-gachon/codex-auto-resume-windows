@@ -2,7 +2,7 @@
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity version="1.0.0.0" name="CodexAutoResume.Host" />
   <!-- No process DPI awareness (P6-DESIGN 1.4): pythonw.exe was DPI-unaware, and the surfaces switch their own calls to
-       Per-Monitor-v2 inside a scope, as the reference's do. The window's gui/app.manifest is not reused. -->
+       Per-Monitor-v2 inside a scope, as the reference's do. The window's src/gui/app.manifest is not reused. -->
   <!-- Runs as the signed-in user: no elevation, ever. -->
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>

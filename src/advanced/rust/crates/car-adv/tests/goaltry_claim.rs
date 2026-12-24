@@ -16,7 +16,7 @@
 //! A control shows the claim did attach: the advanced state's own write inside the same guard waits and fails. No Codex,
 //! no registry, no network is reached: the session, the goals and the clock are fakes of this file.
 //!
-//! Run: `cargo test --locked -p car-adv --test goaltry_claim` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test goaltry_claim` (in src/advanced/rust).
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};

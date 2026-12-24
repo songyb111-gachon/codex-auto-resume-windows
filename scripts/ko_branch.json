@@ -60,23 +60,23 @@
     "CI does not translate anything. A person decides what the Korean should say."
   ],
   "reviewed": {
-    "docs/CHANGELOG.md": "2f87c4587819ead7be8c236026934c777bd61e22c803634289f415d2eb42635a",
-    "docs/CONTRIBUTING.md": "fae3e3f7ba18bb78b37f67c7537fc2f3d78e374973afa9e269521b8d5ccae617",
+    "docs/CHANGELOG.md": "842a7c3b8c6db71ef6205630dde1ed56f6aaf0cf306eedac1f600cc351a7c80c",
+    "docs/CONTRIBUTING.md": "a9ad1cf41ea11ef6f1be04047e6913526f138911fa30f12b8406dd87c3e1f4c1",
     "docs/CONTRIBUTORS.md": "a00bbeaeab448530ff69019c118543a487bda1bf00802614288e57b97c82cec0",
     "docs/PRIVACY.md": "bb7bbc3651cb1d90f4f1052e4ec9b9de15565debd5e2228c41dc0c3a3e2145ab",
     "README.md": "71f246a9e015d83560097ebb2d3d630ef8b39878637ee4fc9cc41d5b65b2f4ae",
-    "docs/SECURITY.md": "e204f62c8cc335c2c5219870707af7c4b849d3913a3278269266b07863539c7f",
+    "docs/SECURITY.md": "ccce7b2b36393eb5310cd8dd63c918298b52ac30970e657ce00d7d120ecf05a5",
     "docs/SUPPORT.md": "e901117a1b9d284c9b7e9588116bfb2961c34c7ec533d8ed3eddcbae473ae8da",
-    "docs/BRAND.md": "47b46cf7e35dcb90d8d86f63bfd31f2b9c01a4d6574f4f819d25bf364457dc22",
-    "docs/COMPARISON.md": "aaa9adc95fccf58069ccb9de839aa1c2152b112e5891e3f7adbfd9246ac6fe57",
-    "docs/DEVELOPMENT.md": "09b37580514a0054fb071b472cd51adca176f935dea513672d416d81846edc8d",
+    "docs/BRAND.md": "4e9eb1e871bad5b876d617145b6ae2bc4da21602867f8f584efdf3f71bb29570",
+    "docs/COMPARISON.md": "67726e45d9c0f66050cb413d8df48cb88f07f5dd9c34a298530323f3bcc524a4",
+    "docs/DEVELOPMENT.md": "7553f22c8287347f4d8cecfcc4ff6d13ea402928becda942e93684d91d37696c",
     "docs/PLUGIN.md": "0c4fca34afc60d621f24dbaa33c0917b55b7fcb8d4df54555f59576f59015b7f",
-    "docs/VERIFY.md": "71bdcb6fd3b4b6421f59f2623fb63368762c07d93c8e5bc3fbc17dabd72a4ff4",
-    "docs/FEATURE_MATRIX.md": "6199e5415aec59549da87a26454904ae351e1c9eb2afbeda0397c749e53cb989",
+    "docs/VERIFY.md": "ea0fcdca0b270910ee1417f3038b807e1b9c844f9566925620d0e5cfa3767e96",
+    "docs/FEATURE_MATRIX.md": "da995e820c12245d1ede664ecc4b08455c208444b2a243c9bef0fad8f627d115",
     "docs/LIVE_ACCEPTANCE.md": "8d7ca15987baf969a081f1492d713130124b73cd61b468cc80d5bdc3d70a1ac5",
-    "docs/ROADMAP.md": "ade22a1e92b10b9804982db8c6b6da7d757ce113e828d0105f6674fce401674d",
-    "docs/GUIDE.md": "8fbea997636fc4ffe6891f409187a4d2eda1e6e42d6337b9da48d29d8644e687",
-    "docs/STANDARDS.md": "a0bd74275f46044f9744bb8a0cef129b5d036cf01b90af28f8ea69f5e0a38a3f",
-    "docs/EDITIONS.md": "90bf6919f56043172072a1e4b1217185230c24828769b23f03bbaa48ddf8249e"
+    "docs/ROADMAP.md": "60ade80f91c3e77f3a2d6b77e1004c4baaaa3709aca5f6c01109eda489972f08",
+    "docs/GUIDE.md": "28e2af1b2d85d671033363ba3fde734d114544b63164e430f337a317d57a5125",
+    "docs/STANDARDS.md": "54e5a11ee676c31b39d33edc510f81e9bf68aa4d687163365915c8075eec0952",
+    "docs/EDITIONS.md": "b6c34db7efbef42a24a969aa6dd296a066240dd26f4d79dc1f0ceb143ce9c8b1"
   }
 }

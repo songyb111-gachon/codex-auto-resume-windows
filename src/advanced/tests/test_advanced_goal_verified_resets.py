@@ -9,7 +9,7 @@ fifteen minutes refuse one too soon; the capability's day still binds.
 
 Against core's own engine and store, a simulated Codex home and a fake app server, as test_advanced_goal.py is.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests;advanced/tests" python -m unittest test_advanced_goal_verified_resets
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests;src/advanced/tests" python -m unittest test_advanced_goal_verified_resets
 """
 from __future__ import annotations
 

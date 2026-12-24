@@ -43,8 +43,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-STD = ROOT / "rust"
-ADV = ROOT / "advanced" / "rust"
+STD = ROOT / "src" / "rust"
+ADV = ROOT / "src" / "advanced" / "rust"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # CREATE_NO_WINDOW gives a child a console of its own; without handles named, its output would go there, not to ours
 STREAMS = {"stdout": sys.stdout, "stderr": sys.stderr}

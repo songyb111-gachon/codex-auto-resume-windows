@@ -10,7 +10,7 @@ Driven through the page's own hooks with the real bridge's answers, made in a ho
 
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh, one module at a time).
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_page_early.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_page_early.py
 """
 from __future__ import annotations
 

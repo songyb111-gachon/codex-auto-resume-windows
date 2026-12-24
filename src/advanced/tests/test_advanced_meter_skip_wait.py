@@ -9,7 +9,7 @@ told is kept until it tells another, so its checks probe the engine again only w
 
 The same stubs as test_advanced_meter_engine_elsewhere: nothing real is read, and no real codex.exe starts.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_meter_skip_wait
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_meter_skip_wait
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from pathlib import Path
 import sys
 import unittest
 
-for _entry in (Path(__file__).resolve().parents[2] / "tests", Path(__file__).resolve().parent):
+for _entry in (Path(__file__).resolve().parents[3] / "tests", Path(__file__).resolve().parent):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 

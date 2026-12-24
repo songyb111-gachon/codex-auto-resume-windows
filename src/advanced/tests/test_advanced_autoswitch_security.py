@@ -5,7 +5,7 @@ The rule behind most of them: nothing writes Codex's sign-in file unless it know
 know, it leaves the file, keeps what it can and says so once; a person's own sign-in is never overwritten. The Codex app,
 its restart and every session are fakes; every home is a temporary folder and every sign-in file a fixture of no one's.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -138,7 +138,7 @@ class SavedSignInsCanAlwaysGo(SwapCase):
     """Finding 3 (R11, R12): saved sign-ins outlasted "removed" - no accounts folder in either purge, Delete refused while
     the capability was off or hidden, and the card gone."""
 
-    ROOT = Path(__file__).resolve().parents[2]
+    ROOT = Path(__file__).resolve().parents[3]
 
     def paths(self):
         from codex_auto_resume import config
@@ -184,11 +184,11 @@ class SavedSignInsCanAlwaysGo(SwapCase):
 
     def test_the_uninstall_question_says_so_where_copies_are_kept(self):
         import json
-        source = (self.ROOT / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
+        source = (self.ROOT / "src" / "gui" / "InstallerWindow.cs").read_text(encoding="utf-8")
         at = source.index('"installer.uninstall.saved_accounts"')
         self.assertIn("if (flow.SavedAccountsThere)", source[at - 200:at])
         for name in ("SettingsRemove.cs",):
-            self.assertIn("InstallerFlow.SavedAccountsAt(home)", (self.ROOT / "gui" / name).read_text(encoding="utf-8"))
+            self.assertIn("InstallerFlow.SavedAccountsAt(home)", (self.ROOT / "src" / "gui" / name).read_text(encoding="utf-8"))
         self.assertIn("InstallerFlow.SavedAccountsAt(home)",
                       (self.ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding="utf-8"))
         catalogs = sorted((self.ROOT / "src" / "codex_auto_resume" / "locales").glob("*.json"))
@@ -198,11 +198,11 @@ class SavedSignInsCanAlwaysGo(SwapCase):
             self.assertIn("Codex", words["installer.uninstall.saved_accounts"], catalog.name)
 
     def test_the_card_stands_in_every_state_while_copies_are_kept(self):
-        source = (self.ROOT / "advanced" / "gui" / "AdvancedAccounts.cs").read_text(encoding="utf-8")
+        source = (self.ROOT / "src" / "advanced" / "gui" / "AdvancedAccounts.cs").read_text(encoding="utf-8")
         # v0.6.22 final (the maintainer, 2026-11-08): one store under both account capabilities' cards - either column shows it
         # while that capability stands, or with copies kept in every state.
         self.assertIn("return (id == AccountsId || id == AccountId) && (Standing(item) || AccountsKept());", source)
-        page = (self.ROOT / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
+        page = (self.ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
         self.assertIn("if (id == AccountsId || id == AccountId)", page)
 
 
@@ -500,7 +500,7 @@ class SaysSoOnce(unittest.TestCase):
         self.assertIn(l10n.message("toast_switch_not_finished"), json_of(said))
         plain = notifier._account_changed_content(None, "accounts_exhausted")
         self.assertIn(l10n.message("toast_accounts_exhausted"), json_of(plain))
-        notices = (Path(__file__).resolve().parents[2] / "src" / "codex_auto_resume" / "runtime"
+        notices = (Path(__file__).resolve().parents[3] / "src" / "codex_auto_resume" / "runtime"
                    / "plugnotices.py").read_text(encoding="utf-8")
         self.assertIn('self._watcher_notice("accounts_exhausted", {"why": notice.get("why")})', notices)
 
@@ -736,7 +736,7 @@ class TheCardOffTouchesNothingOfCodex(unittest.TestCase):
         self.assertTrue(left.exists(), "never swept beside a switch")
 
     def test_the_card_off_with_no_store_word_still_offers_delete(self):
-        source = (Path(__file__).resolve().parents[1] / "gui" / "AdvancedAccounts.cs").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "src" / "gui" / "AdvancedAccounts.cs").read_text(encoding="utf-8")
         start = source.index("private void BuildAccounts(")
         depth, at = 0, source.index("{", start)
         for end in range(at, len(source)):
@@ -1060,8 +1060,8 @@ class TheStopTextNamesItsOneException(unittest.TestCase):
         import json
         from codex_auto_resume_advanced.registry import ACCOUNT_AUTO_SWITCH
         self.assertEqual(ACCOUNT_AUTO_SWITCH.revision, 2, "a person who turned it on reads the statement again")
-        root = Path(__file__).resolve().parents[2]
-        catalogs = sorted((root / "advanced" / "src" / "codex_auto_resume_advanced" / "locales").glob("*.json"))
+        root = Path(__file__).resolve().parents[3]
+        catalogs = sorted((root / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales").glob("*.json"))
         self.assertEqual(len(catalogs), 22)
         stops = {c.stem: json.loads(c.read_text(encoding="utf-8"))["statement.account_auto_switch.stop"] for c in catalogs}
         self.assertIn("a switch that did not finish is still undone", stops["en"])

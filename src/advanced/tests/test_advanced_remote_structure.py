@@ -15,7 +15,7 @@ is held here, is:
 * driven whole against core's real store, every read and action there is touches no claim and no dispatch (a spy on each
   claim method).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from codex_auto_resume.store import claims as store_claims, plugclaims  # noqa: 
 from codex_auto_resume_advanced.control import remote  # noqa: E402
 
 CORE = ROOT / "src" / "codex_auto_resume"
-EDITION = ROOT / "advanced" / "src" / "codex_auto_resume_advanced"
+EDITION = ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
 ROOTS = {"codex_auto_resume": CORE, "codex_auto_resume_advanced": EDITION}
 # Whatever the resident runs: its own modules, the courier's others reached from them, and the layer it asks.
 START = tuple("codex_auto_resume_advanced.courier." + path.stem for path in sorted((EDITION / "courier").glob("*.py"))

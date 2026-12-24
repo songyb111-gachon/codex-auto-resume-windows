@@ -1,5 +1,5 @@
 """The courier's cards on the Advanced features page, and the status feed's line on the Overview (v0.6.20,
-advanced/gui/AdvancedCourier.cs).
+src/advanced/gui/AdvancedCourier.cs).
 
 While Send notices to your phone or inbox is on, its column has "Where notices go" - each channel saved or not, its
 switch, its boxes and Save, Forget, Send a test and, for Telegram, Pair this chat - and "Which notices go", a switch for
@@ -9,7 +9,7 @@ Overview gains "OpenAI status" only while the status carries a feed that says so
 as the other page modules drive it (pagecase.py); its card is read from a reply made here, never from Credential
 Manager.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

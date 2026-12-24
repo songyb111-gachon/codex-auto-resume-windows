@@ -53,7 +53,7 @@ def _keep_allowed(pairs):
 
 def pick(document) -> dict | None:
     """The allowed keys of `document`, read by name and no other: None for anything that is not one object. Never
-    iterates, never asks for a value it does not keep (advanced/tests/test_advanced_hook_input.py)."""
+    iterates, never asks for a value it does not keep (src/advanced/tests/test_advanced_hook_input.py)."""
     if not isinstance(document, dict):
         return None
     return {key: document[key] for key in allowed_keys() if key in document}

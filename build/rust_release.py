@@ -49,7 +49,7 @@ release run's size check, which does not wait for the test suite (a private copy
 `--build` builds the edition's workspace first, the way every checked build is made (tools/rustflags.sh release,
 --locked); otherwise the binaries are taken from each workspace's target/release. The same inputs give the same bytes:
 file order, timestamps and compression are fixed as in make_release, and the Rust binaries are reproducible
-(rust/GROUNDWORK.md).
+(docs/rust/GROUNDWORK.md).
 """
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 OUT = ROOT / "build" / "dist" / "rust"
 STAGES = ROOT / "build" / "stage"
 EDITIONS = make_release.EDITIONS
-WORKSPACES = {"standard": ROOT / "rust", "advanced": ROOT / "advanced" / "rust"}
+WORKSPACES = {"standard": ROOT / "src" / "rust", "advanced": ROOT / "src" / "advanced" / "rust"}
 
 # The marker v0.6.26's bootstrap reads (BRIDGE.md section 1): at the archive's root, beside Install.cmd.
 MARKER = "setup-handover.json"
@@ -121,12 +121,12 @@ RUST_BUILT = (tuple(EDITION_BINARIES.values()) + tuple(ADVANCED_BINARIES.values(
 GUI_EXECUTABLES = {"build/" + make_release.GUI_EXE: "payload/" + make_release.GUI_EXE,
                    "build/" + HOST_EXE: HOST,
                    "build/" + make_release.MCP_EXE: MCP_LAUNCHER,
-                   "advanced/" + make_release.GUI_EXE: "payload/" + make_release.GUI_EXE}
+                   "src/advanced/" + make_release.GUI_EXE: "payload/" + make_release.GUI_EXE}
 # The installer proofs' test forward, by the variable it reads, and the stub core, by the line only it says (car-bin).
 TEST_HOOK = b"CODEX_AUTO_RESUME_TEST_CORE"
 STUB_CORE = b"is not ported yet (stub core); nothing was done"
 # The installer proofs' core whose registry is a scratch hive (seat instfix H1: car-platform feature proof-registry,
-# registry::proof::MARK). Built only into rust/target/proofreg for test_rust_instfix's ProofCoreTests; a binary that
+# registry::proof::MARK). Built only into src/rust/target/proofreg for test_rust_instfix's ProofCoreTests; a binary that
 # carries the mark stops the build wherever it comes from, so a proof build never reaches a release archive.
 PROOF_REGISTRY = b"car-proof-registry-build"
 
@@ -135,11 +135,11 @@ PROOF_REGISTRY = b"car-proof-registry-build"
 DATA_TREES = ("src/codex_auto_resume",)
 PLUGIN_TREES = ("skills", ".codex-plugin", ".agents")
 SHIPPED_SCRIPTS = ("bootstrap.ps1", "release.json")
-ADVANCED_DATA = ("advanced/src/" + make_release.ADVANCED_PACKAGE, "src/" + make_release.ADVANCED_PACKAGE)
-ADVANCED_SKILL = ("advanced/skills/" + make_release.ADVANCED_SKILL, "skills/" + make_release.ADVANCED_SKILL)
+ADVANCED_DATA = ("src/advanced/src/" + make_release.ADVANCED_PACKAGE, "src/" + make_release.ADVANCED_PACKAGE)
+ADVANCED_SKILL = ("src/advanced/skills/" + make_release.ADVANCED_SKILL, "skills/" + make_release.ADVANCED_SKILL)
 
 # The content-free stubs (D9 means 1): every published Test-Archive requires the first two, and an advanced archive is
-# told by the third (Test-Archive -Edition advanced, Get-Edition, gui/InstallerFlow.cs EditionOfSource). Nothing runs
+# told by the third (Test-Archive -Edition advanced, Get-Edition, src/gui/InstallerFlow.cs EditionOfSource). Nothing runs
 # them; car-legacy reads only the path an updater names. The same bytes in both editions.
 STUB_NOTE = ("# Codex Auto Resume is not Python from v0.6.27. The updater of every earlier version requires this file in "
              "the archive (D9); nothing reads or runs it.\n")
@@ -470,6 +470,8 @@ def collect_app(stage: Path, edition: str, release: str) -> None:
     for name in SHIPPED_SCRIPTS:
         copy(ROOT / "scripts" / name, stage, "payload/app/scripts/" + name)
     for name in make_release.APP_FILES:
+        if name == "src/auto_resume.py":
+            continue
         source = ROOT / make_release.APP_SOURCES.get(name, name)
         if name == make_release.CHANGELOG:
             text = source.read_bytes().decode("utf-8")
@@ -690,7 +692,7 @@ def main(argv=None) -> int:
     parser.add_argument("--stage", default=None, help="where to stage (default: build/stage/rust-<edition>)")
     parser.add_argument("--build", action="store_true", help="build the Rust workspaces first")
     parser.add_argument("--bins", default=None, help="the edition's built binaries (default: its target/release)")
-    parser.add_argument("--legacy-bins", default=None, help="car-legacy's (default: rust/target/release)")
+    parser.add_argument("--legacy-bins", default=None, help="car-legacy's (default: src/rust/target/release)")
     parser.add_argument("--window", default=None, help="a settings window other than make_gui.ps1's")
     parser.add_argument("--mcp-launcher", default=None, help="an MCP launcher other than make_gui.ps1's")
     parser.add_argument("--host", default=None, help="a watcher host other than make_gui.ps1's")

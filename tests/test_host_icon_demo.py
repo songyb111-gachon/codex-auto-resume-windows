@@ -1,7 +1,7 @@
 """The icon's demo event on the C# host (S6.4c, P6-DESIGN 3.4 "window").
 
 Twin of tests/test_diagnostics_tools.py DemoTrayTests: the icon draws the demo only when its event was signalled since the
-last look, and an icon asked for no demo makes no event. Here of gui/TrayIcon.cs, through the host's probe
+last look, and an icon asked for no demo makes no event. Here of src/gui/TrayIcon.cs, through the host's probe
 (tests/rustdiff/HostProbe.cs `icon_demo`): a TrayIcon with no window, its event a handle the test stands in for, signalled
 look by look as the Python test's Event is, LookForDemo once per look; and OpenDemo of an icon named for no demo.
 

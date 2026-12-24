@@ -7,7 +7,7 @@ check passes on a later tick: opening is never proof of loading. Built, and hidd
 Held against core's own engine, store and simulated Codex home (takingcase.py); Windows - the idle time, the handler, the
 app's processes and the link itself - is the test's own (the module's seams), so nothing here opens anything.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

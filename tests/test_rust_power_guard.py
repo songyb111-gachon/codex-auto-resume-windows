@@ -2,7 +2,7 @@
 
 The reference refuses a power action whenever "unittest" is in sys.modules (win/powerdown.py `act`). A Rust process
 the suite starts has no sys.modules: car-platform's `powerdown::act` refuses where CAR_NO_POWER_ACTION is set
-(rust/crates/car-platform/tests/power_guard.rs holds that side without acting). This holds the other side: every way
+(src/rust/crates/car-platform/tests/power_guard.rs holds that side without acting). This holds the other side: every way
 the suite runs sets the variable before it can start a child, so the core, the harness, a probe or the shim's binary
 inherit it - tests/sitecustomize.py (every interpreter with tests/ on its path), scripts/test_parts.py (its lanes put
 only src there) and tests/rustdiff/core.py (every diff). Nothing here acts on power: children only print what they see.

@@ -1,6 +1,6 @@
 """The compatibility report's reader held to its six goldens (seat S7.3c, car-adv `report/`).
 
-`advanced/tests/golden/report/` holds six files, written by codex-compat-reporter 1.5.0's own `build` over the homes
+`src/advanced/tests/golden/report/` holds six files, written by codex-compat-reporter 1.5.0's own `build` over the homes
 `reportfixtures.SCENARIOS` makes. This runs the Rust reader on exactly those homes - built by the tag's own fixtures
 (Python, in a scratch folder) - and holds, for each one:
 
@@ -85,7 +85,7 @@ class GoldenDiff(advreport.ReportDiff):
             seen.append(golden["scenario"])
         self.assertEqual(sorted(seen), sorted(path.stem for path in GOLDEN.glob("*.json")))
         RECORD.append("goldens: the six homes of reportfixtures.SCENARIOS read by the Rust reader - body bytes equal to "
-                      "advanced/tests/golden/report/*.json (key order and all), left_out, the envelope's keys and fixed "
+                      "src/advanced/tests/golden/report/*.json (key order and all), left_out, the envelope's keys and fixed "
                       "values, and the tag's own reader's whole answer, with the homes left untouched")
 
     @staticmethod

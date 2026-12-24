@@ -5,7 +5,7 @@ a newer version offered (which), or could not check and why - in the words the D
 the same answer. Versions only: no path, no name, nothing the check printed. Only the advanced journal said it before.
 No check reaches the network or runs PowerShell: every one is a fake.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -24,9 +24,9 @@ import test_advanced_idle_update_check as base  # noqa: E402
 from codex_auto_resume import logbook  # noqa: E402
 from codex_auto_resume_advanced.engine import updatecheck  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 ENGLISH = json.loads((ROOT / "src" / "codex_auto_resume" / "locales" / "en.json").read_text(encoding="utf-8"))
-DASHBOARD = (ROOT / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
+DASHBOARD = (ROOT / "src" / "gui" / "DashboardMaintenance.cs").read_text(encoding="utf-8")
 
 
 class LogCase(base.CheckCase):

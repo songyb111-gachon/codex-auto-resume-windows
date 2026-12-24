@@ -1,8 +1,8 @@
 """Comparison A for what the host's surface windows decide (P6-DESIGN 3.3; seat S6.3c).
 
 tests/test_surface_parity.py holds the plans and the pixels; this module holds the windows' own halves against the
-reference over a fixed matrix, exactly: the icon's words (ui/tray/words.py -> gui/TrayWords.cs), where Windows keeps the
-icon (tray_place.py -> gui/TrayPlace.cs), and the windows' message handling as the probe mode drives it. The C# is
+reference over a fixed matrix, exactly: the icon's words (ui/tray/words.py -> src/gui/TrayWords.cs), where Windows keeps the
+icon (tray_place.py -> src/gui/TrayPlace.cs), and the windows' message handling as the probe mode drives it. The C# is
 compiled with the in-box csc and run once as a console program with CREATE_NO_WINDOW; it makes no window anybody sees.
 """
 from __future__ import annotations
@@ -1645,7 +1645,7 @@ class WindowJob:
             theme.adopt_settings({})
 
     def host_surfaces(self):
-        """The class that implements ISurfaces (gui/HostSurfaces.cs), as the host's pump drives it: started from a
+        """The class that implements ISurfaces (src/gui/HostSurfaces.cs), as the host's pump drives it: started from a
         `surfaces` event in Korean (the first frame in the event's locale, DECISIONS.md's addendum), a snapshot, a tick, a
         new language, a tick, close. What the shell is told is what the reference's Tray tells it for the same words
         (ui/tray/icon.py _notify, words.tooltip), and what is posted is the reference App's life of its icon:

@@ -5,7 +5,7 @@ Before, two capabilities (other_sessions, silent_continuation) carried `keepable
 These tests fail if any capability - shipped now, or waiting on its measurement - is refused Keep on again, or if
 anything but a person's choice keeps one on: a fresh state, and a state an earlier version wrote, read back unchanged.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

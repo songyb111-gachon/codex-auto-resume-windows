@@ -1,5 +1,5 @@
 //! The measurement harness's differential probe (seat S7.4): never shipped, built on demand
-//! (`cargo build --release -p car-adv --example advmeasure`, from `advanced/rust`).
+//! (`cargo build --release -p car-adv --example advmeasure`, from `src/advanced/rust`).
 //!
 //! `advmeasure` reads one request on stdin, `{"cases": [...]}`, and writes `{"results": [...]}`: for each case what
 //! `tests/rustdiff/advmeasure.py`'s reference script writes for it - the answer or the class raised, and every call

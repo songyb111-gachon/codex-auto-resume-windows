@@ -4,9 +4,9 @@
   resource. car-bin's build.rs writes one from the manifest; this reads it back through Windows' own reader
   (FileVersionInfo, as the tag's READ_VERSION did) from cargo's build of codex-auto-resume-mcp.exe - the release build
   where there is one (make_release.RUST_BUILT), else the debug one; skipped where cargo has built neither
-  (rust/crates/car-bin/tests/mcp_launcher_image.rs reads the same fields from the image on every cargo test).
+  (src/rust/crates/car-bin/tests/mcp_launcher_image.rs reads the same fields from the image on every cargo test).
 * InterpreterStartTests - S6.2a made the window start no interpreter, and tests/test_remote_debug_off.py stopped
-  reading its starts; car-legacy starts none (rust/crates/car-legacy/tests/no_interpreter.rs). What still starts one in
+  reading its starts; car-legacy starts none (src/rust/crates/car-legacy/tests/no_interpreter.rs). What still starts one in
   Rust is the core's port of the reference's own starts (the plug start route, the watcher's start): each gives
   NO_REMOTE_DEBUG right after the interpreter, as the reference's do, and the sign-in value keeps the form released
   versions read, as the reference's startup.command_line does (its launcher turns the option on itself).
@@ -45,13 +45,13 @@ $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($env:CAR_LAUNCHER)
 
 def built_launcher() -> Path | None:
     for profile in ("release", "debug"):
-        path = ROOT / "rust" / "target" / profile / LAUNCHER
+        path = ROOT / "src" / "rust" / "target" / profile / LAUNCHER
         if path.is_file():
             return path
     return None
 
 
-@unittest.skipUnless(built_launcher(), "cargo has not built %s in rust/target" % LAUNCHER)
+@unittest.skipUnless(built_launcher(), "cargo has not built %s in src/rust/target" % LAUNCHER)
 class VersionResourceTests(unittest.TestCase):
     """What Explorer's Properties, Details tab, SmartScreen and Smart App Control show for the launcher."""
 
@@ -94,14 +94,14 @@ class VersionResourceTests(unittest.TestCase):
 
 
 # The core's sources that port the product's own code (car-harness is the diff harness, not the product).
-RUST_SOURCES = sorted(path for path in list((ROOT / "rust" / "crates").glob("*/src/**/*.rs"))
-                      + list((ROOT / "advanced" / "rust" / "crates").glob("*/src/**/*.rs"))
+RUST_SOURCES = sorted(path for path in list((ROOT / "src" / "rust" / "crates").glob("*/src/**/*.rs"))
+                      + list((ROOT / "src" / "advanced" / "rust" / "crates").glob("*/src/**/*.rs"))
                       if "car-harness" not in path.parts)
 INTERPRETER = re.compile(r"\.(python_launcher|watcher_python)\(\)")
 FUNCTION = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)", re.MULTILINE)
 # Functions that find an interpreter and start nothing (the finders and a forwarding impl), and the sign-in value.
 FINDERS = {"python_launcher", "watcher_python"}
-SIGN_IN = ("rust/crates/car-control/src/lifecycle.rs", "set_startup_enabled")
+SIGN_IN = ("src/rust/crates/car-control/src/lifecycle.rs", "set_startup_enabled")
 
 
 def interpreter_sites():
@@ -136,18 +136,18 @@ class InterpreterStartTests(unittest.TestCase):
                     continue
                 self.assertIn("car_platform::startup::NO_REMOTE_DEBUG", body)
         # The scan reaches the starts it is about, so a renamed method cannot make it pass by seeing nothing.
-        self.assertEqual(sorted(seen), [("rust/crates/car-control/src/codexstart.rs", "start_through_route"),
-                                        ("rust/crates/car-control/src/lifecycle.rs", "launch_watcher"),
-                                        ("rust/crates/car-control/src/lifecycle.rs", "set_startup_enabled")])
+        self.assertEqual(sorted(seen), [("src/rust/crates/car-control/src/codexstart.rs", "start_through_route"),
+                                        ("src/rust/crates/car-control/src/lifecycle.rs", "launch_watcher"),
+                                        ("src/rust/crates/car-control/src/lifecycle.rs", "set_startup_enabled")])
 
     def test_the_option_is_spelled_the_way_python_reads_it(self):
-        text = (ROOT / "rust" / "crates" / "car-platform" / "src" / "startup.rs").read_text(encoding="utf-8")
+        text = (ROOT / "src" / "rust" / "crates" / "car-platform" / "src" / "startup.rs").read_text(encoding="utf-8")
         self.assertIn('pub const NO_REMOTE_DEBUG: [&str; 2] = ["-X", "disable-remote-debug"];', text)
 
     def test_the_option_goes_right_after_the_interpreter(self):
         """startup::command_line puts `options` after the launcher and before the script; the watcher's start pushes
         the interpreter, then the option, then the entry."""
-        text = (ROOT / "rust" / "crates" / "car-platform" / "src" / "startup.rs").read_text(encoding="utf-8")
+        text = (ROOT / "src" / "rust" / "crates" / "car-platform" / "src" / "startup.rs").read_text(encoding="utf-8")
         line = text[text.index("pub fn command_line("):text.index("pub fn protocol_command_line(")]
         self.assertLess(line.index("vec![launcher.to_string()]"), line.index("argv.extend(options"))
         self.assertLess(line.index("argv.extend(options"), line.index("argv.push(resolved_path(entry_script))"))

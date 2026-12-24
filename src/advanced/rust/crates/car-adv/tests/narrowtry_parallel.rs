@@ -3,7 +3,7 @@
 //! nor failed there (a FAIL made on another Codex no longer narrows, Q-B) the Workers option stands as chosen; a FAIL on
 //! the Codex in force, a table that cannot be read and a world with no narrowing keep v0.6.26's two at most.
 //!
-//! Run: `cargo test --locked -p car-adv --test narrowtry_parallel` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test narrowtry_parallel` (in src/advanced/rust).
 
 use std::sync::{Arc, Mutex, PoisonError};
 

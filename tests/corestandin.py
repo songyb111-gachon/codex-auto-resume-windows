@@ -1,6 +1,6 @@
 """The window's stand-in core (v0.6.27-alpha, P6 S6.2a): what the window tests that run its bridges share.
 
-Since the Rust core the window starts one program, the installation's `app\\bin\\codex-auto-resume.exe` (gui/CoreExe.cs),
+Since the Rust core the window starts one program, the installation's `app\\bin\\codex-auto-resume.exe` (src/gui/CoreExe.cs),
 as `bridge <command> [-]` and `bridge serve`. The tests' stand-ins were written for the interpreter's command line,
 `python.exe [-X OPTION ...] -c CODE APP_SRC <command> [-]`, and read the command at args[3]. `shimmed` puts one statement at
 the top of a stand-in's Main that takes the core's words, refuses any other (exit 64, so a window that started it the old

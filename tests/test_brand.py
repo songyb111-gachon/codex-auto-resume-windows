@@ -576,7 +576,7 @@ def ico_content(data):
 class GeneratedFileTests(unittest.TestCase):
     def test_gui_brand_cs_is_current(self):
         self.assertEqual(make_brand.TARGET.read_text(encoding="utf-8"), make_brand.render(),
-                         "gui/Brand.cs is stale; run python build/make_brand.py")
+                         "src/gui/Brand.cs is stale; run python build/make_brand.py")
 
     def test_vector_master_is_current(self):
         vector = ROOT / "assets" / "brand" / "icon.svg"

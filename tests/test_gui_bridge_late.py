@@ -2,7 +2,7 @@
 
 On 2026-12-18 the open Dashboard replaced its long-lived helper (`bridge serve`) four times in one night. The recorders' numbers
 (a sample every 10 s) show each helper alive and working slowly, its request past the 30 s limit; the one-shot call started
-beside the new helper went past its own 60 s too. Nothing said why. Now (gui/Dashboard.cs, PersistentBridge):
+beside the new helper went past its own 60 s too. Nothing said why. Now (src/gui/Dashboard.cs, PersistentBridge):
 
 * a helper that is alive is kept, and the read that asked takes its answer when it comes; nothing else is started for it;
 * a dead one is replaced, and every replacement and late answer leaves a line in errors.log: the reason, the command's name
@@ -543,7 +543,7 @@ class LateTests(unittest.TestCase):
         self.assertLess(int(kept) * 4, int(whole))
 
     def test_every_command_of_the_bridge_is_a_read_or_an_action(self):
-        core = (ROOT / "rust/crates/car-control/src/bridge.rs").read_text(encoding="utf-8")
+        core = (ROOT / "src/rust/crates/car-control/src/bridge.rs").read_text(encoding="utf-8")
         commands = []
         for name in ("PLAIN", "WITH_ARGUMENT"):
             listed = re.search(r"pub const %s: &\[&str\] = &\[(.*?)\];" % name, core, re.S).group(1)

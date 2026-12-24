@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def body(path: Path, signature: str) -> str:
@@ -21,11 +21,11 @@ def body(path: Path, signature: str) -> str:
 
 class LateWordsTests(unittest.TestCase):
     def test_adopting_the_words_rewords_the_editions_pending_buttons(self):
-        adopt = body(ROOT / "advanced" / "gui" / "AdvancedPage.cs", "private void AdoptAdvancedWords(")
+        adopt = body(ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs", "private void AdoptAdvancedWords(")
         self.assertIn("RewordPendingButtons();", adopt)
         self.assertLess(adopt.index("RewordPendingButtons();"), adopt.index("if (advancedTab == null) return;"),
                         "reworded whether or not the tab exists yet")
-        reword = body(ROOT / "advanced" / "gui" / "AdvancedSchedule.cs", "private void RewordPendingButtons()")
+        reword = body(ROOT / "src" / "advanced" / "gui" / "AdvancedSchedule.cs", "private void RewordPendingButtons()")
         for button, key in (("scheduleAddButton", "page.scheduled.add"), ("scheduleEditButton", "page.queue.edit"),
                             ("scheduleGoOnButton", "page.queue.go_on"), ("scheduleCancelButton", "page.resets.cancel")):
             with self.subTest(button=button):

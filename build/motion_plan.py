@@ -3,7 +3,7 @@
 A motion picture of the product (plans/v0616-readme/APNG-storyboard.md) is never filmed: every frame is drawn by the
 product's own code on a pinned clock, from synthetic data, and the pointer is drawn onto it afterwards. What is drawn
 when is written down here, as a plan file under build/motion/, scene by scene, and nothing about the motion is decided
-anywhere else - the window's render mode (gui/WindowRender.cs) is told a state per frame and draws it, the card is
+anywhere else - the window's render mode (src/gui/WindowRender.cs) is told a state per frame and draws it, the card is
 told a moment, and the compositor is told where the pointer stands.
 
 A plan is JSON:
@@ -104,7 +104,7 @@ FORMAT = "car-motion/1"
 HERE = Path(__file__).resolve().parent
 PLANS = HERE / "motion"
 
-# The window state a frame may set (gui/WindowRender.cs reads exactly these).
+# The window state a frame may set (src/gui/WindowRender.cs reads exactly these).
 STATE_KEYS = ("locale", "page", "section", "scroll", "hover", "pressed", "combo", "droplist", "selected", "menu",
               "busy", "variant", "explain", "dialog", "sweep", "answered")
 # The actions whose answer a frame may say came (`answered`, v0.6.26): the window takes each as it takes the reply.
@@ -126,7 +126,7 @@ CLOSEST = 2 * SHORTEST
 FADE_STEP = SHORTEST
 # How long a click's ripple lasts (TOOLING 2.3), in ms.
 RIPPLE_MS = 240
-# How long the status light's sweep lasts, in ms (gui/Marks.cs HaloDot.SweepMs: its arc, then the second ring's whole
+# How long the status light's sweep lasts, in ms (src/gui/Marks.cs HaloDot.SweepMs: its arc, then the second ring's whole
 # run, SecondRingAt + RingMs); the line under the headline has come in well before it ends (SettingsForm.AsideAfterMs and
 # AsideLabel.OutMs, 850 + 400 ms).
 SWEEP_MS = 1900

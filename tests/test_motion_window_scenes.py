@@ -1,4 +1,4 @@
-"""v0.6.20: the window's render mode draws the four new scenes of the README's first motion picture (gui/WindowRender.cs).
+"""v0.6.20: the window's render mode draws the four new scenes of the README's first motion picture (src/gui/WindowRender.cs).
 
 An action in flight (`busy`: SetBusy, which makes the header's light the working one and makes every button wait), Why it
 is waiting turned down by the wheel (`explain`), the Timeline dialog over the window (`dialog`: BuildTimeline, the method
@@ -151,7 +151,7 @@ class RenderTests(unittest.TestCase):
     def test_the_dialog_is_centred_on_the_window_with_its_close_button_inside_it(self):
         window = self.bounds(6)["dialog.window"]
         close = self.bounds(6)["dialog.close"]
-        # v0.6.24: no window has Windows' title bar (gui/SoftChrome.cs), so the window's client area is the whole of it:
+        # v0.6.24: no window has Windows' title bar (src/gui/SoftChrome.cs), so the window's client area is the whole of it:
         # centred on that - not on the committed still, which had a title bar until the pictures are drawn again.
         outer_w, outer_h = self.result["client"]
         self.assertAlmostEqual(window[0] + window[2] / 2.0, outer_w / 2.0, delta=1.0)

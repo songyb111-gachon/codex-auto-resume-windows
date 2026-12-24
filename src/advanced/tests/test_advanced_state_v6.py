@@ -3,7 +3,7 @@ numbers in `options`, the continuation after the reset in `continuations`, and a
 a version-5 file brought to it with every row kept, and on through stage 4's version 7 (test_advanced_state_v7), and
 the way down as every earlier version has it.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

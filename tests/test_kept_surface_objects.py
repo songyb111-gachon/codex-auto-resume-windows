@@ -1,9 +1,9 @@
 """Two objects of the host's surfaces that outlived what they were for (v0.6.28), on the C# host (HostProbe.cs).
 
 * A notification card that was made and then could not be put on the screen: its notice ends and the card goes, and the stack
-  keeps nothing of it (gui/CardStack.cs Show; every other way a card goes already took it off the list).
+  keeps nothing of it (src/gui/CardStack.cs Show; every other way a card goes already took it off the list).
 * A window a screen reader asked about: once it is destroyed and nothing else holds it, its client object does not either
-  (gui/SurfaceAccess.cs; v0.6.26 kept that object on the window itself, ui/popup/access.py's popup._access).
+  (src/gui/SurfaceAccess.cs; v0.6.26 kept that object on the window itself, ui/popup/access.py's popup._access).
 
 The card's window is made in SurfaceScreen's probe mode, never shown; the popup's is a message-only one.
 """

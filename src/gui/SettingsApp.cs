@@ -24,7 +24,7 @@
 //   * Every status fact is its own label in its own cell, never one concatenated string.
 //     A single label wraps or truncates as the window narrows, and what disappears first
 //     is the version - the part people are asked for when reporting a problem.
-//   * Colours come from gui/Brand.cs, which is generated from the palette in
+//   * Colours come from src/gui/Brand.cs, which is generated from the palette in
 //     src/codex_auto_resume/brand.py, through Palette, which holds the theme the window opened
 //     in. Do not write a literal colour in this file, nor one of Brand's light fields.
 //   * A window speaks one language and draws one theme, both decided as it opens. When either
@@ -37,11 +37,11 @@
 // The window is one `partial class SettingsForm`, written across several files since
 // v0.6.10-alpha. This one is the process and the window as a window: `Program.Main`, the
 // `Bridge` it calls the control layer through, and the form's scale, columns, section list,
-// header and footer. Beside it: gui/SettingsPage.cs is the Settings page itself - its cards,
-// its rows, its editors and Save - gui/WindowJson.cs the JSON reader and the words cache,
-// gui/WindowReopen.cs the reopening, and gui/WindowAudit.cs the layout audit the tests run.
-// The Dashboard's half is gui/Dashboard.cs and the five files beside it, and
-// `gui/window.sources` is the list of them all.
+// header and footer. Beside it: src/gui/SettingsPage.cs is the Settings page itself - its cards,
+// its rows, its editors and Save - src/gui/WindowJson.cs the JSON reader and the words cache,
+// src/gui/WindowReopen.cs the reopening, and src/gui/WindowAudit.cs the layout audit the tests run.
+// The Dashboard's half is src/gui/Dashboard.cs and the five files beside it, and
+// `src/gui/window.sources` is the list of them all.
 
 using System;
 using System.Collections.Generic;
@@ -301,7 +301,7 @@ namespace CodexAutoResume
     internal sealed partial class SettingsForm : Form
     {
         // The palette lives in src/codex_auto_resume/brand.py and is generated into
-        // gui/Brand.cs, so the window, the Codex panel, the icon and the plugin card
+        // src/gui/Brand.cs, so the window, the Codex panel, the icon and the plugin card
         // cannot disagree about what colour this product is. The window reads it through
         // Palette, which holds the one theme it opened in: light, dark, or High Contrast,
         // where the person has chosen their colours for a reason and every colour is a
@@ -1314,7 +1314,7 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------------- the window's own caption (v0.6.24)
-        // No Windows title bar: the caption buttons stand in the hero (BuildHeader, gui/SoftChrome.cs), the window's frame
+        // No Windows title bar: the caption buttons stand in the hero (BuildHeader, src/gui/SoftChrome.cs), the window's frame
         // has no caption and no top frame (ChromeHost.Intercept, called first by WndProc), and its ClientSize means what it
         // says - a Form works its window out from its styles, which still count WS_CAPTION.
         private ChromeHost chrome;
@@ -1340,7 +1340,7 @@ namespace CodexAutoResume
 
         private Padding OwnFrame()
         {
-            // v0.6.24 W5: no frame at all while the window's outer corner is its own (gui/SoftWindowShape.cs).
+            // v0.6.24 W5: no frame at all while the window's outer corner is its own (src/gui/SoftWindowShape.cs).
             if (chrome != null && chrome.Frameless) return Padding.Empty;
             CreateParams created = CreateParams;
             return Chrome.Frame(created.Style, created.ExStyle);
@@ -1676,7 +1676,7 @@ namespace CodexAutoResume
             hero.Controls.Add(detail, 1, 1);
             header.Controls.Add(hero);
             // v0.6.24: the window's caption buttons in the hero's top outer corner, over the card and its day's scene
-            // (gui/SoftChrome.cs) - the window's own children, as the header (a SoftPage) moves what it holds of its own to
+            // (src/gui/SoftChrome.cs) - the window's own children, as the header (a SoftPage) moves what it holds of its own to
             // its right when mirrored; the ground, the card, its words and its light drag the window.
             chrome = ChromeHost.Install(this, hero, this);
             // v0.6.24 W5: and the window's own outer corner, where Brand.WindowSquircle turns it on (on from v0.6.24-beta).

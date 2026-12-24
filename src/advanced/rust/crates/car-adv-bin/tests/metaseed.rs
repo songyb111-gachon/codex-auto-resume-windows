@@ -180,7 +180,7 @@ fn the_one_argument_metadata_form_and_windows_spelling_are_understood() {
             "d:/one/repo/rust/crates/X/src/lib.rs"
         )
         .as_deref(),
-        Some("rust/crates/X/src/lib.rs")
+        Some("src/rust/crates/X/src/lib.rs")
     );
     assert_eq!(
         under(Path::new("D:\\One\\Repo"), "D:\\One\\Repository\\lib.rs"),

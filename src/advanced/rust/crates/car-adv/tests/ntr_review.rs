@@ -3,7 +3,7 @@
 //! advusage probe's scripted one (seat nt-b's `narrowtry_credit` harness) over scratch homes under %TEMP%; nothing is
 //! started, no real Codex is asked, no credit is spent and the real install is never read.
 //!
-//! Run: `cargo test --locked -p car-adv --test ntr_review` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test ntr_review` (in src/advanced/rust).
 
 #[path = "../examples/advusage/world.rs"]
 #[allow(dead_code)]

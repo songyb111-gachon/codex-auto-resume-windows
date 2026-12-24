@@ -9,7 +9,7 @@ handed to control/follow.py by the scenario, never read from this machine.
 
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh, one module at a time).
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_page_follow.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_page_follow.py
 """
 from __future__ import annotations
 

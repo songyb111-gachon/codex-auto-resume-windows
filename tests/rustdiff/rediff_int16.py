@@ -68,8 +68,8 @@ def main(argv=None) -> int:
         if code:
             failed.append("python -m unittest %s" % " ".join(PYTHON))
         advanced = dict(base, CODEX_AR_EDITION="advanced",
-                        PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(ROOT / "advanced" / "src")]))
-        code = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "advanced/tests",
+                        PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(ROOT / "src" / "advanced" / "src")]))
+        code = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "src/advanced/tests",
                                "-p", "test_advanced_rust_placement.py"], cwd=ROOT, env=advanced,
                               stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
         if code:

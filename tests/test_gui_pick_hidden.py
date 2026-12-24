@@ -151,7 +151,7 @@ class SourceTests(unittest.TestCase):
         self.assertLess(pick.index("updatingHere = false;"), pick.index("ReportPick(outcome, reason, converted, detail, releases);"))
 
     def test_the_window_is_not_hidden_with_its_owner_while_it_runs(self):
-        window = guiscan.type_body("InstallerWindow", "gui/InstallerWindow.cs")
+        window = guiscan.type_body("InstallerWindow", "src/gui/InstallerWindow.cs")
         # v0.6.27 final (W4): and on the finished page of a run the Dashboard waits on (Modal).
         self.assertIn("if (m.Msg == WM_SHOWWINDOW && (running || Modal) && m.WParam == IntPtr.Zero &&", window)
         self.assertIn("m.LParam.ToInt64() == SW_PARENTCLOSING)", window)

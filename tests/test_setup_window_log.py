@@ -1,6 +1,6 @@
 r"""The setup window keeps its run in %TEMP%\CodexAutoResume-Setup.log (v0.6.27-beta.6, seat setupfive; the beta.2 live
 acceptance's second round, note 2: the Setup window's Repair, uninstall and reinstall wrote no such file - only the
-setup program's handover did (rust/crates/car-bin SETUP_LOG) - and the log was only on the window's pages).
+setup program's handover did (src/rust/crates/car-bin SETUP_LOG) - and the log was only on the window's pages).
 
 build/setup/Setup.cs Logged wraps the window's run (InstallFrom) in SetupLog: a fresh file each run, every line the window
 hears but the installer's progress counts, and the code last. Compiled into a setup program around a TEST archive whose
@@ -120,7 +120,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("return Logged(archive, switches, heard, unpacked);", windowed)
         self.assertNotIn("InstallFrom(", windowed)
         self.assertIn('internal const string Name = "CodexAutoResume-Setup.log";', source)
-        rust = (ROOT / "rust" / "crates" / "car-bin" / "src" / "lib.rs").read_text(encoding="utf-8")
+        rust = (ROOT / "src" / "rust" / "crates" / "car-bin" / "src" / "lib.rs").read_text(encoding="utf-8")
         self.assertIn('pub const SETUP_LOG: &str = "CodexAutoResume-Setup.log";', rust)
 
 

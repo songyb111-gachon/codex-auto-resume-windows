@@ -893,7 +893,7 @@ namespace CodexAutoResume
             }
         }
 
-        /// v0.6.24: the caption buttons under `root` (gui/SoftChrome.cs) drawn again over the picture of it, where they stand.
+        /// v0.6.24: the caption buttons under `root` (src/gui/SoftChrome.cs) drawn again over the picture of it, where they stand.
         /// DrawToBitmap prints a window's children from the top of the z-order down, so the card the buttons stand over -
         /// lower in the z-order, as on the screen - was printed over them and they were in no picture.
         private static void PaintCaptionOver(Bitmap picture, Control root)

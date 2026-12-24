@@ -14,7 +14,7 @@ use car_control::host::Host;
 fn bridge(words: &[&str]) -> i32 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
-        .nth(3)
+        .nth(4)
         .expect("the repository")
         .to_string_lossy()
         .into_owned();

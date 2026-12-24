@@ -1,6 +1,6 @@
 """The fast check's second stage: the Dashboard, offscreen (tests/repeatcheck/RepeatWindow.cs; repeatcheck.py is the rest).
 
-The settings window's own sources (gui/window.sources, and the advanced edition's with them) compiled with the check's, the
+The settings window's own sources (src/gui/window.sources, and the advanced edition's with them) compiled with the check's, the
 window built as the pictures' render mode builds it - on no screen, never a window of Windows' desktop - and answered from
 what the pinned scratch installation answers (build/motion_window.py, build/advanced_shots.py), so nothing is read from an
 installation and no process is started.
@@ -76,7 +76,7 @@ def sources(advanced: bool) -> list[Path]:
     import guiscan
     found = list(guiscan.sources())
     if advanced:
-        lines = (ROOT / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()
+        lines = (ROOT / "src" / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()
         found += [ROOT / line.strip() for line in lines if line.strip() and not line.strip().startswith(("#", "["))]
     return found
 
@@ -85,25 +85,25 @@ def sources(advanced: bool) -> list[Path]:
 # the text there once, what takes its place, the path that says it. A snapshot applied listens to the window's clock and is
 # held by it; a hint and a question listen to what outlives them.
 PLANTS = {
-    "unchanged": ("gui/DashboardData.cs", "            snapshot = reply;\n",
+    "unchanged": ("src/gui/DashboardData.cs", "            snapshot = reply;\n",
                   "            snapshot = reply;\n            clock.Tick += delegate { GC.KeepAlive(reply); };\n", "action.Form.clock.{tick}"),
-    "widgets": ("gui/SoftEggs.cs", "            timer.Tick += delegate { Beat(); };\n",
+    "widgets": ("src/gui/SoftEggs.cs", "            timer.Tick += delegate { Beat(); };\n",
                 "            timer.Tick += delegate { Beat(); };\n            Application.Idle += delegate { GC.KeepAlive(pill); };\n",
                 "Application.idleHandler"),
-    "questions": ("gui/DashboardActions.cs", "            acknowledging = true;\n",
+    "questions": ("src/gui/DashboardActions.cs", "            acknowledging = true;\n",
                   "            acknowledging = true;\n            Disposed += delegate { GC.KeepAlive(this); };\n", "action.Form.{events}"),
 }
 # A frame of the confetti keeps the picture of the one before it.
-PLANTS["shown"] = ("gui/SoftEggs.cs", "                LayerBits.Release(oldMemory, oldDib, oldPrevious);\n",
+PLANTS["shown"] = ("src/gui/SoftEggs.cs", "                LayerBits.Release(oldMemory, oldDib, oldPrevious);\n",
                    "                if (oldMemory == IntPtr.Zero) LayerBits.Release(oldMemory, oldDib, oldPrevious);\n", "gdi grew by")
 # The mixture meets every one of them but the widgets'.
 PLANTS["mixed"] = PLANTS["questions"]
 # The window's own past causes put back, in a copy of their own: a closed View logs held through the tables of column widths, a
 # closed Dashboard held by the application's idle handlers (5db7b0e18), an answer that says nothing new read whole (e92272345).
 PAST = {
-    "questions": ("gui/Dashboard.cs", "                columnWeights.Remove(list);\n", "", "action.Form.columnWeights"),
-    "closed": ("gui/SettingsApp.cs", "            Disposed += delegate { StopIdleTurns(); };\n", "", ""),
-    "unchanged": ("gui/Dashboard.cs", '            if (command != "dashboard") return (Dictionary<string, object>)Json.Parse(line);',
+    "questions": ("src/gui/Dashboard.cs", "                columnWeights.Remove(list);\n", "", "action.Form.columnWeights"),
+    "closed": ("src/gui/SettingsApp.cs", "            Disposed += delegate { StopIdleTurns(); };\n", "", ""),
+    "unchanged": ("src/gui/Dashboard.cs", '            if (command != "dashboard") return (Dictionary<string, object>)Json.Parse(line);',
                   "            if (command != null) return (Dictionary<string, object>)Json.Parse(line);", "reply parsed handed out "),
 }
 
@@ -128,10 +128,10 @@ def build(folder: Path, advanced: bool = False, plant: bool = False, past: bool 
     exe = folder / ("RepeatAdvanced.exe" if advanced else "RepeatPast.exe" if past else "RepeatPlanted.exe" if plant else "RepeatWindow.exe")
     repeatcheck.ended([str(repeatcheck.test_host_shell.CSC), "-nologo", "-utf8output", "-target:exe", "-platform:x64", "-optimize+",
                        "-reference:System.dll", "-reference:System.Core.dll", "-reference:System.Drawing.dll",
-                       "-reference:System.Windows.Forms.dll", "-win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                       "-reference:System.Windows.Forms.dll", "-win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                        "-main:CodexAutoResume.RepeatCheck", "-out:" + str(exe)]
                       + [str(path) for path in (planted(folder, past) if plant or past else sources(advanced))] + [str(HERE / name) for name in HARNESS]
-                      + ([str(ROOT / "advanced" / "tests" / "RepeatAdvanced.cs")] if advanced else []), 120)
+                      + ([str(ROOT / "src" / "advanced" / "tests" / "RepeatAdvanced.cs")] if advanced else []), 120)
     return exe
 
 
@@ -170,7 +170,7 @@ def answers(locale: str, advanced: bool) -> list:
     import motion_window
     if not advanced:
         return motion_window.answers(locale)
-    sys.path.insert(0, str(ROOT / "advanced" / "src"))
+    sys.path.insert(0, str(ROOT / "src" / "advanced" / "src"))
     import advanced_shots
     found = advanced_shots.form_answers(advanced_shots.read_answers("advanced", "near_limit", locale)[0])["answers"]
     # The chat is on, so that its page has a conversation to show and to read again.

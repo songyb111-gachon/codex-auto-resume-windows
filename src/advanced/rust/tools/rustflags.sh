@@ -23,7 +23,7 @@ _car_ws="$(_car_win "$(dirname "${BASH_SOURCE[0]}")/..")"
 _car_cargo="$(_car_win "${CARGO_HOME:-$HOME/.cargo}")"
 _car_rustup="$(_car_win "${RUSTUP_HOME:-$HOME/.rustup}")"
 # The repository (the folder above the standard workspace, found by its car-host crate): the advanced workspace builds
-# car-host and car-policy from rust/crates, outside its own folder, so their panic locations would name the checkout.
+# car-host and car-policy from src/rust/crates, outside its own folder, so their panic locations would name the checkout.
 # Remapped first: where both match, rustc applies the last, so a workspace's own files stay /build.
 _car_repo=""; _car_up="$(dirname "${BASH_SOURCE[0]}")/.."
 for _car_i in 1 2 3; do

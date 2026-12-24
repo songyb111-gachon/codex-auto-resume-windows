@@ -1,7 +1,7 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
 """See an example in the window itself (v0.6.20; the maintainer's decision of 2026-10-29): the open capability's About this
 feature card ends with See an example..., and pressing it builds a dialog whose two panes, Without it and With it, the
-window draws from sample data through the code its pages draw with (advanced/gui/AdvancedExamples.cs). Driven through the
+window draws from sample data through the code its pages draw with (src/advanced/gui/AdvancedExamples.cs). Driven through the
 page's own hooks with the real bridge's answers made in a home of its own: every capability chosen in turn and its button
 pressed, the dialog built and never shown (GUI probes never show dialogs), what it showed read back - each pane's caption,
 each list's columns and cells, what is sent, the lines, and how much ink each part drew when the window drew it into a
@@ -9,7 +9,7 @@ bitmap.
 
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh, one module at a time).
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_page_examples.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_page_examples.py
 """
 from __future__ import annotations
 

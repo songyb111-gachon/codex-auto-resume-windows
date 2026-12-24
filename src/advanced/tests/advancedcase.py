@@ -22,8 +22,8 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
-for entry in (ROOT / "tests", ROOT / "advanced" / "src", ROOT / "src"):
+ROOT = Path(__file__).resolve().parents[3]
+for entry in (ROOT / "tests", ROOT / "src" / "advanced" / "src", ROOT / "src"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 

@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[5]
 for _path in (str(ROOT / "src"), str(ROOT / "build")):
     sys.path.insert(0, _path)
 

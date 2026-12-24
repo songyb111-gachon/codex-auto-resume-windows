@@ -51,16 +51,16 @@ v0.6.10은 그 모습을 매듭짓고, 그것을 여러 가지로 그립니다. 
 `src/codex_auto_resume/brand/`, 그리고 그 밖에는 어디에도 없습니다. v0.6.3부터는 모든 크기,
 반경, 지속 시간도 마찬가지입니다.
 
-v0.6.27부터 배포되는 프로그램은 이 숫자들을 `rust/crates/car-brand`에서 가져옵니다. 그 패키지와
+v0.6.27부터 배포되는 프로그램은 이 숫자들을 `src/rust/crates/car-brand`에서 가져옵니다. 그 패키지와
 `build/make_brand.py`를 대신하는 Rust 크레이트이며, 값 하나하나가 그것들과 같게 지켜집니다
 (`tests/rustdiff/diffs_leaves_brand.py`). 패널의 CSS는 거기서 나오고, 팝업과 그 메뉴, 아이콘의 프레임,
-알림 카드는 C#으로 된 워처 호스트(`gui/`)가 그립니다. 아래 표는 Python 패키지를 가리키며, 저장소는 그
+알림 카드는 C#으로 된 워처 호스트(`src/gui/`)가 그립니다. 아래 표는 Python 패키지를 가리키며, 저장소는 그
 패키지를 크레이트가 맞춰지는 기준으로 간직합니다.
 
 | 표면 | 팔레트를 가져오는 방법 |
 | --- | --- |
 | Codex 패널 | `mcp/panel.py`가 import 시점에 `brand.LIGHT`와 `brand.DARK`, 체크박스의 상태별 색까지 써 주는 `brand.css_scale()`, 그리고 두 테마의 그림자 레시피를 CSS로 써 주는 `brand.css_elevation()`으로 `:root` 블록을 만듭니다. |
-| 대시보드 | `build/make_brand.py`가 `gui/Brand.cs`를 생성합니다. 밝은 테마의 모든 토큰은 `Color`로, 테마에 따라 바뀌는 모든 것의 어두운 짝은 중첩 클래스 `Brand.Dark`에 같은 이름으로(v0.6.10부터는 자기 색이 있는 두 디자인을 위한 `Brand.Classic`과 `Brand.Plain`도 각자의 `Dark`와 함께, 디자인의 규칙 `Brand.DesignDepth`, `DesignGlow`, `DesignAccentBar`, `DesignRadius`도, 그리고 디자인 하나를 테마 하나에서 이 모두로 한 번에 답하는 `Brand.LookOf(design, dark)`도), 스케일과 레이아웃 크기와 그림자 레시피와 상태 불빛의 숫자는 상수로, 상태 불빛과 그림자와 체크박스의 상태별 규칙은 생성된 작은 메서드로 들어갑니다. `gui/SoftTheme.cs`는 첫 컨트롤을 만들기 전에 테마 하나를 정하고, 브랜드 색은 색을 읽는 유일한 곳인 `Tokens` 클래스 하나를 거쳐, `Brand.LookOf`가 답한 것에서 읽습니다. 그래서 창 자신의 코드는 디자인의 색을 그 이름으로 고르지 않고, 그 코드 어디든 디자인 이름을 쓰면 `tests/test_gui_theme.py`가 실패합니다. 고대비 모드를 반영하는 곳은 `Palette` 클래스 한 곳이고, 나머지 부드러운 컨트롤 소스는 모두 그 둘을 거쳐 그립니다. 생성된 파일을 커밋해 두므로, Python이 없는 기여자도 창이 어떤 모습일지 읽어 볼 수 있습니다. |
+| 대시보드 | `build/make_brand.py`가 `src/gui/Brand.cs`를 생성합니다. 밝은 테마의 모든 토큰은 `Color`로, 테마에 따라 바뀌는 모든 것의 어두운 짝은 중첩 클래스 `Brand.Dark`에 같은 이름으로(v0.6.10부터는 자기 색이 있는 두 디자인을 위한 `Brand.Classic`과 `Brand.Plain`도 각자의 `Dark`와 함께, 디자인의 규칙 `Brand.DesignDepth`, `DesignGlow`, `DesignAccentBar`, `DesignRadius`도, 그리고 디자인 하나를 테마 하나에서 이 모두로 한 번에 답하는 `Brand.LookOf(design, dark)`도), 스케일과 레이아웃 크기와 그림자 레시피와 상태 불빛의 숫자는 상수로, 상태 불빛과 그림자와 체크박스의 상태별 규칙은 생성된 작은 메서드로 들어갑니다. `src/gui/SoftTheme.cs`는 첫 컨트롤을 만들기 전에 테마 하나를 정하고, 브랜드 색은 색을 읽는 유일한 곳인 `Tokens` 클래스 하나를 거쳐, `Brand.LookOf`가 답한 것에서 읽습니다. 그래서 창 자신의 코드는 디자인의 색을 그 이름으로 고르지 않고, 그 코드 어디든 디자인 이름을 쓰면 `tests/test_gui_theme.py`가 실패합니다. 고대비 모드를 반영하는 곳은 `Palette` 클래스 한 곳이고, 나머지 부드러운 컨트롤 소스는 모두 그 둘을 거쳐 그립니다. 생성된 파일을 커밋해 두므로, Python이 없는 기여자도 창이 어떤 모습일지 읽어 볼 수 있습니다. |
 | 알림 영역 팝업 | `ui/popup/`가 `brand`를 import해, 열릴 때 정한 테마로 `brand.palette(theme)`, `brand.card_ground(theme)`, `brand.shadows(recipe, theme)`, 스케일, `brand.glow()`, `brand.ease()`를 써서 직접 그립니다. v0.6.10부터는 테마와 함께 읽은 디자인으로도 그리며, 이 함수들은 모두 그것을 `design`으로 받습니다. 알림 카드는 팝업의 카드이고, 팝업 자신의 렌더러가 그립니다. |
 | 아이콘 | `assets/make_icon.py`가 아이콘 색 네 개와 `brand.ICON_SHAPE`를 import하고 `brand.icon_render()`로 래스터화합니다. 알림 영역 아이콘의 움직임 프레임은 워처 안(`ui/tray/`)에서 같은 도형과 같은 래스터화기로 만듭니다. |
 | 플러그인 카드 | `.codex-plugin/plugin.json`이 `brandColor`를 담고 있으며, `brand.BRAND`와 대조해 검사합니다. |
@@ -142,7 +142,7 @@ v0.6.27부터 배포되는 프로그램은 이 숫자들을 `rust/crates/car-bra
 | `MOTION` | 곡선 하나로 transition 160 ms, `ease` = cubic-bezier(0.33, 1, 0.68, 1), 감속 곡선 | 모든 표면에서 스위치가 미끄러지고 체크박스가 서서히 바뀌는 것, 펼친 드롭다운 목록이 떠오르는 것, 그리고 v0.6.10부터는 알림 카드가 떠오르고 돌아오고 미끄러지는 것. 예전에는 카드에만 따로 곡선이 있었습니다. |
 | `ICON_SHAPE` | 고리는 반폭의 0.34에서 0.53; 호는 125°에서 돌아 55°까지, 위쪽에 70°의 틈을 남김; 머리 반경 0.155; 모서리 0.30, 32 px 아래에서는 0.24; 픽셀마다 4 × 4 표본(`ICON_SUPERSAMPLE`) | 반폭이 1인 정사각형 안에 둔 마크의 도형. |
 
-창은 이 값을 `gui/Brand.cs`의 상수 — `RadiusCard`, `SpaceM`, `TypeBody`, `ButtonHeight`,
+창은 이 값을 `src/gui/Brand.cs`의 상수 — `RadiusCard`, `SpaceM`, `TypeBody`, `ButtonHeight`,
 `FieldHeight`, 그림자 레시피, 빛의 숫자 — 로 받아 자기 배율을 곱합니다. 팝업은 같은 테이블을
 `brand`에서 읽습니다. 패널은 `brand.css_scale()`이 만든 CSS 사용자 정의 속성 `--radius-*`,
 `--space-*`, `--type-*`, `--lh-*`, `--size-*`, `--glow-*`, `--transition`, `--transition-press`, `--transition-ease`를
@@ -179,7 +179,7 @@ attention 숨의 길이에는 `--attention`이라는 이름을 절대 쓰지 않
 알림 카드가 무엇에 관한 것인지도 말합니다. v0.6.10부터는 패널의 자동 복구 타일에도 같은 불빛이
 작게 있습니다. 전에는 거기에 움직이지 않는 점이 있었습니다. 제품이 돌고 있다고 말하는 불빛은 모두
 움직입니다. 숨 쉬는 평평한 점이고, 번짐이 그 밝기를 따라갑니다.
-`brand.glow()`가 그 불빛을 한 번 정의하고(그 숫자는 `GLOW`이며, 창의 `gui/Brand.cs`와 패널의
+`brand.glow()`가 그 불빛을 한 번 정의하고(그 숫자는 `GLOW`이며, 창의 `src/gui/Brand.cs`와 패널의
 스타일시트로 생성됩니다), 모든 표면을 그 하나의 함수에 비추어 테스트합니다. v0.6.6부터 그 모양은 이
 크기의 상태 불빛을 만드는 정석 그대로이고, 우리만의 것은 없습니다.
 
@@ -350,7 +350,7 @@ v0.6.6부터 패널은 그 옆에 자기 테마를 하나 더 갖습니다. **Co
 창이 정직해진 것은 그 덕분이고, 그래서 어두운 테마는 그보다 먼저가 아니라 그것들과 함께 왔습니다.
 
 고대비 모드는 어떤 테마보다도 앞섭니다. 고대비에서 대시보드는 그림자와 옅은 색을 버리고, 움직임을
-멈추고, 전체를 시스템 색으로 그립니다. 그 교체가 일어나는 곳이 `gui/SoftTheme.cs`의 `Palette`입니다.
+멈추고, 전체를 시스템 색으로 그립니다. 그 교체가 일어나는 곳이 `src/gui/SoftTheme.cs`의 `Palette`입니다.
 팝업도 같은 대응으로 같은 교체를 하고, 패널에는 강제 색상(forced-colors) 스타일이 있어 불빛, 스위치
 손잡이, 체크박스, 드롭다운 화살표가 보이는 채로 남습니다. 세 표면 모두에서 상태 불빛은 빛 없이 시스템
 색의 단색 점이 됩니다.
@@ -362,7 +362,7 @@ v0.6.6부터 패널은 그 옆에 자기 테마를 하나 더 갖습니다. **Co
 v0.6.10부터 **디자인** 설정은 같은 제품을 세 가지로 그립니다. 그때까지 모든 표면이 그리던 기본값
 **부드럽게**, **클래식 (v0.6.2)**, **단순하게**입니다. 대시보드의
 설정 > 모양에서 두 테마 다음, 움직임 줄이기 앞에 있고, 테마와 따로 정하므로 디자인마다 밝은 모양과 어두운
-모양이 있습니다. 디자인은 `brand/design.py`와 `brand/tokens.py`의 데이터이고, `gui/Brand.cs`와 패널의
+모양이 있습니다. 디자인은 `brand/design.py`와 `brand/tokens.py`의 데이터이고, `src/gui/Brand.cs`와 패널의
 스타일시트(`brand.css_design_blocks`, 패널의 `design_rules`)로 생성되며, 모든 표면은 차이를 스스로 정하지
 않고 거기서 읽습니다.
 
@@ -650,7 +650,7 @@ Esc는 전 그대로 닫습니다. 포커스는 칸을 떠나지 않고, 화면 
 
 ```bash
 python assets/make_icon.py     # icon, logos, vector master
-python build/make_brand.py     # gui/Brand.cs: the palette and the scale
+python build/make_brand.py     # src/gui/Brand.cs: the palette and the scale
 python build/icon_concepts.py  # the concept comparison sheet
 ```
 
@@ -669,7 +669,7 @@ APNG로 움직이고, 그 첫 프레임이 애니메이션을 보여 주지 않�
 
 창의 정지 그림은 컴퓨터에 어떤 모니터가 연결되어 있든 같습니다. 예전에는 화면에서 찍었기 때문에
 디스플레이의 배율을 그대로 따랐고, 노트북의 200 % 화면만 연결되어 있을 때는 모음이 1500x1041인데도
-모두 2000x1386으로 나왔습니다. 이제는 창이 움직이는 그림에 쓰는 렌더 모드(`gui/WindowRender.cs`)로
+모두 2000x1386으로 나왔습니다. 이제는 창이 움직이는 그림에 쓰는 렌더 모드(`src/gui/WindowRender.cs`)로
 화면 밖에서 스스로 그립니다. 배율은 150 %로 고정되어 있고(`build/make_screenshots.py`의 `PINNED_DPI`),
 Windows의 텍스트 크기는 기본값입니다. 글꼴은 그 배율의 크기로, 목록의 머리글도 그 배율로 배치되며,
 창은 어떤 화면에도 놓이지 않습니다. 화면에는 아무것도 나타나지 않습니다. v0.6.24부터 창에는

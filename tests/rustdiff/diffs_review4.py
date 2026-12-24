@@ -65,7 +65,7 @@ class LegacySkillLines(unittest.TestCase):
         core_stub = core.target_dir() / "release" / "car-core-proof.exe"
         for program in (built, core_stub):
             if not program.is_file():
-                self.skipTest("not built: %s (cargo build --release --manifest-path rust/Cargo.toml)" % program)
+                self.skipTest("not built: %s (cargo build --release --manifest-path src/rust/Cargo.toml)" % program)
         commands = skill_commands(reference.TAG)
         self.assertGreaterEqual(len(commands), 10, "the skill's Commands table was not read")
         with tempfile.TemporaryDirectory(prefix="review4-legacy-") as scratch:

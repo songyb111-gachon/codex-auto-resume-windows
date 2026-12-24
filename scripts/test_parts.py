@@ -40,9 +40,9 @@ differing test ran in, and holds that part run alone (`--part K/N`) to the whole
 A lane is the suites one CI job runs and how each is run (LANES):
 
 * standard - tests/, with src on the path: the standard edition.
-* advanced - tests/ and then advanced/tests/, with src and advanced/src on the path: core with an
+* advanced - tests/ and then src/advanced/tests/, with src and src/advanced/src on the path: core with an
   advanced checkout beside it, which must change nothing, and the package's own tests.
-* release - tests/ as the standard edition and advanced/tests/ as the advanced one: the two suites the
+* release - tests/ as the standard edition and src/advanced/tests/ as the advanced one: the two suites the
   release workflow runs before it builds each edition's archive.
 
 Every suite of a part runs, and the part fails after the last if any failed. `--parallel N` starts all N
@@ -129,12 +129,12 @@ VALID_MODULE_NAME = re.compile(r"[_a-z]\w*\.py$", re.IGNORECASE)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 STANDARD = {"PYTHONPATH": "src", "CODEX_AR_EDITION": "standard"}
-ADVANCED = {"PYTHONPATH": os.pathsep.join(("src", "advanced/src")), "CODEX_AR_EDITION": "advanced"}
+ADVANCED = {"PYTHONPATH": os.pathsep.join(("src", "src/advanced/src")), "CODEX_AR_EDITION": "advanced"}
 # Each lane: its suites in the order they run, and what each is run with.
 LANES = {
     "standard": (("tests", STANDARD),),
-    "advanced": (("tests", ADVANCED), ("advanced/tests", ADVANCED)),
-    "release": (("tests", STANDARD), ("advanced/tests", ADVANCED)),
+    "advanced": (("tests", ADVANCED), ("src/advanced/tests", ADVANCED)),
+    "release": (("tests", STANDARD), ("src/advanced/tests", ADVANCED)),
 }
 # Every suite a lane runs.
 SUITES = tuple(dict.fromkeys(suite for suites in LANES.values() for suite, _ in suites))
@@ -875,7 +875,7 @@ def held_suite(document: dict, module: str) -> str:
         suite, _, file = name.rpartition("/")
         if file[:-3] == module:
             return suite
-    return "advanced/tests" if (ROOT / "advanced" / "tests" / (module + ".py")).is_file() else "tests"
+    return "src/advanced/tests" if (ROOT / "src" / "advanced" / "tests" / (module + ".py")).is_file() else "tests"
 
 
 def held_edition(document: dict, suite: str) -> str:

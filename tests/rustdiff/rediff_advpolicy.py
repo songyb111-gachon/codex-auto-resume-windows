@@ -19,11 +19,11 @@ ROOT = Path(__file__).resolve().parents[2]
 BASE = "v0.6.26-beta.2"
 # What the port reads: the seven modules of its scope, the advanced locales (statement), and the core files they lean on.
 FILES = [
-    "advanced/src/codex_auto_resume_advanced/%s.py" % name
+    "src/advanced/src/codex_auto_resume_advanced/%s.py" % name
     for name in ("registry", "arming", "statement", "vocabulary", "policy", "standards", "measured")
 ] + [
-    "advanced/src/codex_auto_resume_advanced/locales",
-    "advanced/src/codex_auto_resume_advanced/autocheck.py",
+    "src/advanced/src/codex_auto_resume_advanced/locales",
+    "src/advanced/src/codex_auto_resume_advanced/autocheck.py",
     "src/codex_auto_resume/compat/model.py",
     "src/codex_auto_resume/l10n.py",
     "src/codex_auto_resume/domain/plug.py",

@@ -13,7 +13,7 @@
 //! on), the request (a scripted one: no process is started), two running reads. The fixed product starts the window
 //! after a claim as it does before one; a Pause that commits first still refuses it.
 //!
-//! Run: `cargo test --locked -p car-adv --test fix72_anchor` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test fix72_anchor` (in src/advanced/rust).
 
 #[path = "../examples/advtime/anchor_ops.rs"]
 #[allow(dead_code)]

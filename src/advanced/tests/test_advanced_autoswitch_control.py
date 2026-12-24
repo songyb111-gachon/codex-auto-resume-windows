@@ -3,7 +3,7 @@ capabilities it composes with once it is offered.
 
 Every home is a temporary folder and every sign-in file a fixture of no one's; Codex's sign-in is a stand-in.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

@@ -25,11 +25,11 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PACKAGE = "advanced/src/codex_auto_resume_advanced/"
+PACKAGE = "src/advanced/src/codex_auto_resume_advanced/"
 FOLLOWED = tuple(PACKAGE + name for name in (
     "arming.py", "statement.py", "measured.py", "autocheck.py", "engine/analytics.py", "codex/tokens.py",
     "control/analytics.py", "control/prompts.py", "engine/promptqueue.py", "state/prompts.py", "runtime.py",
-    "engine/goal.py", "state/scoped.py", "locales/en.json")) + ("advanced/gui/AdvancedEditor.cs",)
+    "engine/goal.py", "state/scoped.py", "locales/en.json")) + ("src/advanced/gui/AdvancedEditor.cs",)
 BASE = "v0.6.26"
 DIFFS = ("diffs_adv", "ntended")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -69,7 +69,7 @@ def main(argv=None) -> int:
     for pattern in DIFFS:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
-    advanced = ROOT / "advanced" / "rust"
+    advanced = ROOT / "src" / "advanced" / "rust"
     for name, command in (
             ("car-adv analytics", ["--lib", "engine::analytics"]),
             ("car-adv promptqueue", ["--lib", "engine::promptqueue"]),

@@ -23,10 +23,10 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PACKAGE = "advanced/src/codex_auto_resume_advanced/"
+PACKAGE = "src/advanced/src/codex_auto_resume_advanced/"
 FOLLOWED = tuple(PACKAGE + name for name in (
     "registry.py", "arming.py", "statement.py", "surfaces.py", "autocheck.py", "measured.py", "locales")) + (
-    "advanced/gui/AdvancedPage.cs",)
+    "src/advanced/gui/AdvancedPage.cs",)
 BASE = "v0.6.26"
 DIFFS = ("diffs_advpolicy", "diffs_advsurface", "diffs_advplug", "GoalTried", "ntended")
 
@@ -66,10 +66,10 @@ def main(argv=None) -> int:
     results = {"diffs": run(diffs, env=environment)}
     results["car-adv registry beta"] = run(
         ["cargo", "test", "--locked", "-p", "car-adv", "--lib", "beta_tests"],
-        cwd=ROOT / "advanced" / "rust", env=environment)
+        cwd=ROOT / "src" / "advanced" / "rust", env=environment)
     results["car-adv surfaces"] = run(
         ["cargo", "test", "--locked", "-p", "car-adv", "--test", "goaltry_surfaces"],
-        cwd=ROOT / "advanced" / "rust", env=environment)
+        cwd=ROOT / "src" / "advanced" / "rust", env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))
     return 0 if all(code == 0 for code in results.values()) else 1

@@ -1,4 +1,4 @@
-"""The loopback API's card and Telegram's on the Advanced features page (v0.6.22, advanced/gui/AdvancedRemote.cs).
+"""The loopback API's card and Telegram's on the Advanced features page (v0.6.22, src/advanced/gui/AdvancedRemote.cs).
 
 While Read this PC's status from a browser or a script is on, its column has "Address and token": how the server stands, the
 address with no token in it, whether a token is kept, Copy address and New token... - and off, no card and no read. Copy
@@ -6,7 +6,7 @@ address asks the bridge for the address carrying the token and hands it to the c
 the window keeps it nowhere; New token... asks first once there is a token to replace. The window is driven as the other
 page modules drive it (pagecase.py); its card is read from replies made here, never from Credential Manager.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

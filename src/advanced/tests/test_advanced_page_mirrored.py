@@ -12,7 +12,7 @@ from the right with its first button at its left; and the page's own audit, righ
 The window is compiled once for the module and its replies are made by this edition's real bridge in a temporary home
 (pagecase), so nothing here reads the real installation. GUI test module: compiles real executables, runs on its own.
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest discover -s advanced/tests -p test_advanced_page_mirrored.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest discover -s src/advanced/tests -p test_advanced_page_mirrored.py
 """
 from __future__ import annotations
 

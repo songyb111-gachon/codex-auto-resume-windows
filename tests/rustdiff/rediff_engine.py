@@ -5,7 +5,7 @@
 
 S4.1 was ported from v0.6.26-beta.2, and none of engine/ had changed on dev after that tag when it was ported (the main
 session's check: only advanced codex/inuse.py, advanced engine/usage.py, advanced plug.py, control/watcher.py,
-domain/usage.py, machine.py, runtime/app.py, ui/popup/model.py, gui/*, scripts/ and build/ moved). This says which of
+domain/usage.py, machine.py, runtime/app.py, ui/popup/model.py, src/gui/*, scripts/ and build/ moved). This says which of
 the ported Python files - every module of engine/, and codexsim, which builds the traces' worlds - differ between
 v0.6.26-beta.2 and the tag (`git diff --stat`, so a change is seen even where no scenario reaches it), then runs the
 engine traces, and the plug's (a scripted plug on both sides, diffs_engine_plug.py), with the tag as the reference

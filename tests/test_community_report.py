@@ -314,7 +314,7 @@ class RefusalTests(unittest.TestCase):
 
 class ProductWrittenTests(unittest.TestCase):
     """From v0.6.14 the product writes a report itself, in the advanced edition's Dashboard
-    (advanced/src/codex_auto_resume_advanced/report/): the same format from the same records, naming
+    (src/advanced/src/codex_auto_resume_advanced/report/): the same format from the same records, naming
     itself as the tool, with its own version as the tool's. codex-compat-reporter's reports are read
     as before."""
 

@@ -1,4 +1,4 @@
-// The test-side entry of the C# host's surfaces (S6.4): compiled with gui/host.sources' [contract], [surface] and [generated]
+// The test-side entry of the C# host's surfaces (S6.4): compiled with src/gui/host.sources' [contract], [surface] and [generated]
 // files by tests/rustdiff/surfacehost.py, never part of the product. Where CODEX_AR_HOST_CALL names a call, it answers the
 // call's one question of the surfaces' own code and writes the answer to CODEX_AR_HOST_OUT; with none it is the render mode
 // (SurfaceRender.Run), as build/surface_render.py's driver is. It makes no window and loads no DLL.
@@ -54,7 +54,7 @@ namespace CodexAutoResume
             return 0;
         }
 
-        /// The render mode's `tray_words` case (gui/SurfaceRenderWindows.cs TrayWordsCase), asked of TrayWords alone: the icon's
+        /// The render mode's `tray_words` case (src/gui/SurfaceRenderWindows.cs TrayWordsCase), asked of TrayWords alone: the icon's
         /// words from a snapshot, and what a failed cast says.
         private static object TrayWords_(Dictionary<string, object> call)
         {
@@ -1184,7 +1184,7 @@ namespace CodexAutoResume
             return answer;
         }
 
-        /// The popup's card drawn alone and its shadow window's picture (gui/SurfaceLayers.cs CardLayers), with no window: one
+        /// The popup's card drawn alone and its shadow window's picture (src/gui/SurfaceLayers.cs CardLayers), with no window: one
         /// renderer and one CardLayers over a history of steps - "draw" (the look set, the vm laid out and drawn with the light's
         /// first frame, as PopupWindow draws it), "shade" (the same, then CardLayers.Shade) and "drop" (the layers let go, the
         /// host's one release of its shadow images) - and what the last step left: the canvas, the card, the picture, its
@@ -1242,7 +1242,7 @@ namespace CodexAutoResume
             }
         }
 
-        /// The popup's shadow rule as gui/SurfaceLayers.cs holds it: FloatShadows(theme, design) as [dx, dy, blur, colour, alpha]
+        /// The popup's shadow rule as src/gui/SurfaceLayers.cs holds it: FloatShadows(theme, design) as [dx, dy, blur, colour, alpha]
         /// lists, or FloatReach of the shadows given at a scale.
         private static object FloatRecipe(Dictionary<string, object> call)
         {
@@ -1262,7 +1262,7 @@ namespace CodexAutoResume
             return (double)SurfaceLayers.FloatReach(shadows, (double)call["scale"]);
         }
 
-        /// The seventh press of the popup's title (gui/PopupWindow.cs "the seventh press"): op "steps" - a PopupWindow with no
+        /// The seventh press of the popup's title (src/gui/PopupWindow.cs "the seventh press"): op "steps" - a PopupWindow with no
         /// window (Hwnd none: Update and SyncFrames reach nothing; every Windows call recorded besides), given reduced, contrast,
         /// visible, the painted plan's items and the strings, runs press (the private TitlePressed), set_aside (AsideFrom) and
         /// aside_words (the private AsideWords, its Monotonic the step's clock) and answers SweepSince, AsideFrom, the last
@@ -1506,7 +1506,7 @@ namespace CodexAutoResume
             return plain;
         }
 
-        /// The popup's screen-reader rules (gui/SurfaceAccess.cs's pure half, tests/test_popup_access.py AccessibleItemsTests):
+        /// The popup's screen-reader rules (src/gui/SurfaceAccess.cs's pure half, tests/test_popup_access.py AccessibleItemsTests):
         /// `items` (AccessibleItems of a vm, a plan, focus, hover, strings), `pick` (the child at a point), `changes` (the
         /// events between two sets of children), `switch_name`, `focus_order` (PopupPlace's, the keyboard's order) and
         /// `events` (the event numbers).
@@ -2288,7 +2288,7 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------------ the icon's card, live (seat ui4)
-        /// A TipCard with its real window (gui/TipCard.cs: Create, Show, Hide, its own timers), kept on the held thread as
+        /// A TipCard with its real window (src/gui/TipCard.cs: Create, Show, Hide, its own timers), kept on the held thread as
         /// the popup's are, for tests/test_tray_tip_messages.py LiveCardTests' twin alone (test_host_tray_tip_messages.py):
         /// the original makes the reference card's real window far off every screen, shows it without the foreground, pumps
         /// and hides it - the same window rule (the test's far-off screen, SW_SHOWNOACTIVATE, destroyed in the test's own

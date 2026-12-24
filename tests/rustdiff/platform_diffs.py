@@ -1,7 +1,7 @@
 """The platform seat's diffs (S3.1, PLAN 5.3): car-platform, the Windows layer, against the reference tag.
 
 Every comparison runs one input through the reference (the tag's own Python, `reference.py`) and through
-car-platform's probe (`rust/crates/car-platform/examples/probe.rs`, a dev-only example that is never shipped), and holds
+car-platform's probe (`src/rust/crates/car-platform/examples/probe.rs`, a dev-only example that is never shipped), and holds
 the answers equal:
 
 * ObjectNames   - the mutex, stop, wake and demo names, the install lock, the home lock's files, for 50 homes (Unicode,
@@ -57,7 +57,7 @@ def build_probe() -> None:
     environment = dict(os.environ)
     environment.setdefault("CARGO_BUILD_JOBS", "2")
     subprocess.run(["cargo", "build", "--locked", "-p", "car-platform", "--example", "probe", "--manifest-path",
-                    str(ROOT / "rust" / "Cargo.toml")], env=environment, check=True, creationflags=NO_WINDOW,
+                    str(ROOT / "src" / "rust" / "Cargo.toml")], env=environment, check=True, creationflags=NO_WINDOW,
                    timeout=1800)
 
 

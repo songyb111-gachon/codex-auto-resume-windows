@@ -5,7 +5,7 @@ while the window is open ("윈도우 아래 앱 켜있을때 아이콘도 트레
 
   * Windows draws the taskbar button from the window's big icon (WM_SETICON, ICON_BIG) - measured on Windows 11 at
     150%: the 48 px big icon, drawn at 36 - and reads it again only when the window's small icon changes; a new big
-    icon alone never reached the button. So TaskbarMark (gui/Marks.cs) sets each frame as the big icon and then
+    icon alone never reached the button. So TaskbarMark (src/gui/Marks.cs) sets each frame as the big icon and then
     sets the small icon again with the other of two handles to one image. The small icon - the title bar's, which the
     documentation screenshots capture - never changes by a pixel;
   * the state is the tray icon's for the same watcher. The window reads what the icon's popup reads (get_status and
@@ -57,7 +57,7 @@ sys.path.insert(0, str(ROOT / "build"))
 import make_brand                                    # noqa: E402
 import guiscan
 
-GUI = ROOT / "gui"
+GUI = ROOT / "src" / "gui"
 ICO = ROOT / "assets" / "codex-auto-resume.ico"
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"

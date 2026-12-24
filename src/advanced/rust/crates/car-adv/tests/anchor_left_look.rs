@@ -10,7 +10,7 @@
 //! Each case is window_anchor's own path (advtime's `an`, the probe `diffs_advtime_anchor_left` runs against the v0.6.26
 //! tag) in a scratch home, its usage reads and its request scripted: no process is started, no real home read.
 //!
-//! Run: `cargo test --locked -p car-adv --test anchor_left_look` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test anchor_left_look` (in src/advanced/rust).
 
 #[path = "../examples/advtime/anchor_ops.rs"]
 #[allow(dead_code)]

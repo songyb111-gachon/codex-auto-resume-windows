@@ -7,7 +7,7 @@ picked within SLOT_GRACE, for a reset seen five hours after it. The span's end i
 
 Every usage read is a fake session and every request a stub process; every home is a temporary folder.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_window_anchor_retry
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_window_anchor_retry
 """
 from __future__ import annotations
 

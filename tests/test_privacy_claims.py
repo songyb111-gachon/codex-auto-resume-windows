@@ -40,15 +40,15 @@ NETWORKING = re.compile(
     r"ftplib|smtplib|poplib|imaplib|telnetlib|xmlrpc|webbrowser|asyncio\.streams)\b",
     re.MULTILINE)
 
-# The paths under advanced/src/ that may import a networking module, each a folder ending in "/" or one file - the one
+# The paths under src/advanced/src/ that may import a networking module, each a folder ending in "/" or one file - the one
 # place the advanced edition's network code is allowed (v0.6.19, plans/v0619-design/D-groundwork.md section 4): the
 # courier's package (plans/v0619-design/D-courier.md), the advanced edition's only network code, whose commit changed
 # docs/SECURITY.md and docs/PRIVACY.md with it. The standard archive's scan - src/ and scripts/ - never gains an entry.
-ADVANCED_NETWORK_MODULES = frozenset({"advanced/src/codex_auto_resume_advanced/courier/"})
+ADVANCED_NETWORK_MODULES = frozenset({"src/advanced/src/codex_auto_resume_advanced/courier/"})
 # The shipped files that reach the network, beside the bootstrap: in the courier's package, those that import a
 # networking module or the courier's own request function (`from . import http`) - the request itself, the channels a
 # notice is pushed on, and the status page's reading.
-COURIER = "advanced/src/codex_auto_resume_advanced/courier/"
+COURIER = "src/advanced/src/codex_auto_resume_advanced/courier/"
 COURIER_REACHING = frozenset({COURIER + "http.py", COURIER + "channels.py", COURIER + "feed.py",
                               # v0.6.22: the loopback API, the one file that listens (test_only_the_api_listens), and
                               # Telegram's long poll.
@@ -62,14 +62,14 @@ COURIER_HOSTS = re.compile(r"^https://(?:api\.telegram\.org/bot|status\.openai\.
                            # v0.6.22: the loopback web view's own address, formed where it is served from.
                            r"|^http://%s:%d/$")
 # Read by the URL test since it reads every shipped tree (audit4 D4, E7), and found there on 2026-11-23:
-# - the window's and the setup program's manifests (gui/app.manifest, build/setup/setup.manifest) name the XML namespaces
+# - the window's and the setup program's manifests (src/gui/app.manifest, build/setup/setup.manifest) name the XML namespaces
 #   of Windows' settings by their http:// names. A namespace is a name Windows compares; nothing fetches it.
-#   The watcher host's manifest (gui/host.manifest, seat memfix2 for v0.6.27-beta.8) names the 2020 one for its heapType,
+#   The watcher host's manifest (src/gui/host.manifest, seat memfix2 for v0.6.27-beta.8) names the 2020 one for its heapType,
 #   the segment heap that hands back the memory a tick's reads used; it too is a name, compared and never fetched.
 MANIFEST_NAMESPACE = re.compile(r"^http://schemas\.microsoft\.com/SMI/20(?:05|16|20)/WindowsSettings$")
-# - the advanced page's example of the loopback web view (advanced/gui/AdvancedExamples.cs) shows the address the view is
+# - the advanced page's example of the loopback web view (src/advanced/gui/AdvancedExamples.cs) shows the address the view is
 #   served at, as text in a drawn example: this PC's loopback and a private LAN address. Nothing connects to them.
-EXAMPLE_ADDRESSES_IN = "advanced/gui/AdvancedExamples.cs"
+EXAMPLE_ADDRESSES_IN = "src/advanced/gui/AdvancedExamples.cs"
 EXAMPLE_ADDRESSES = re.compile(r"^http://(?:127\.0\.0\.1|192\.168\.0\.2):47615/$")
 # What listens, in any shipped language: a socket's own calls, the standard library's servers, .NET's listeners. Python's
 # `bind` and `listen` are looked for as calls on something, so a word in a sentence is not one.
@@ -81,7 +81,7 @@ LISTENS = frozenset({COURIER + "api.py"})
 
 def network_allowed(relative: str) -> bool:
     """Whether `relative` (a repository path with forward slashes) is one ADVANCED_NETWORK_MODULES allows."""
-    return relative.startswith("advanced/src/") and any(
+    return relative.startswith("src/advanced/src/") and any(
         relative == allowed or (allowed.endswith("/") and relative.startswith(allowed))
         for allowed in ADVANCED_NETWORK_MODULES)
 
@@ -164,12 +164,12 @@ class CodePropertyTests(unittest.TestCase):
     """The facts the wording depends on. If these change, the wording has to."""
 
     def test_the_recovery_runtime_imports_no_networking_module(self):
-        """The advanced edition's package as well (advanced/src/, shipped beside core in its archive), but for its
+        """The advanced edition's package as well (src/advanced/src/, shipped beside core in its archive), but for its
         courier (ADVANCED_NETWORK_MODULES): SECURITY.md and PRIVACY.md say the courier is its only network code, and
         this is what makes that so. Its compatibility report reaches GitHub only by delegation - it asks gh, the GitHub
         CLI the person installed, which is not this product's code (test_only_the_report_starts_gh_and_only_for_github_com)."""
         offenders = []
-        for path in tracked("src/*") + tracked("scripts/*.py") + tracked("advanced/src/*"):
+        for path in tracked("src/*") + tracked("scripts/*.py") + tracked("src/advanced/src/*"):
             if path.suffix != ".py" or network_allowed(str(path.relative_to(ROOT)).replace("\\", "/")):
                 continue
             for match in NETWORKING.finditer(path.read_text(encoding="utf-8")):
@@ -184,8 +184,8 @@ class CodePropertyTests(unittest.TestCase):
         # bootstrap - which is the whole point of the bootstrap - and, in the advanced
         # edition, the courier's files that send (COURIER_REACHING, v0.6.20).
         reaching = set()
-        for path in (tracked("scripts/*") + tracked("build/install/*") + tracked("src/*") + tracked("gui/*")
-                     + tracked("advanced/src/*") + tracked("advanced/gui/*")):
+        for path in (tracked("scripts/*") + tracked("build/install/*") + tracked("src/*") + tracked("src/gui/*")
+                     + tracked("src/advanced/src/*") + tracked("src/advanced/gui/*")):
             try:
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
@@ -203,8 +203,8 @@ class CodePropertyTests(unittest.TestCase):
         """B14 for the standard edition - nothing listens - and, in the advanced edition, one file (v0.6.22): the
         loopback API. SECURITY.md says so, and fails here the day a second file opens a listening socket."""
         listening = set()
-        for path in (tracked("scripts/*") + tracked("build/install/*") + tracked("src/*") + tracked("gui/*")
-                     + tracked("advanced/src/*") + tracked("advanced/gui/*")):
+        for path in (tracked("scripts/*") + tracked("build/install/*") + tracked("src/*") + tracked("src/gui/*")
+                     + tracked("src/advanced/src/*") + tracked("src/advanced/gui/*")):
             if path.suffix.lower() not in (".py", ".ps1", ".psm1", ".cs", ".cmd", ".bat"):
                 continue
             try:
@@ -222,8 +222,8 @@ class CodePropertyTests(unittest.TestCase):
         each --hostname, written out or as its HOST - is github.com. (A statement a person reads may
         name gh.exe; only code can start it.)"""
         naming, hosts = set(), set()
-        for path in (tracked("scripts/*") + tracked("build/install/*") + tracked("src/*") + tracked("gui/*")
-                     + tracked("advanced/src/*") + tracked("advanced/gui/*")):
+        for path in (tracked("scripts/*") + tracked("build/install/*") + tracked("src/*") + tracked("src/gui/*")
+                     + tracked("src/advanced/src/*") + tracked("src/advanced/gui/*")):
             if path.suffix.lower() not in (".py", ".ps1", ".psm1", ".cs", ".cmd", ".bat"):
                 continue
             try:
@@ -235,7 +235,7 @@ class CodePropertyTests(unittest.TestCase):
             constants = dict(re.findall(r'(?m)^([A-Z_]+) = "([^"]*)"', text))
             for named in re.findall(r"""--hostname["']?(?:,\s*|\s+)["']?([A-Za-z0-9_.-]+)""", text):
                 hosts.add(constants.get(named, named))
-        self.assertEqual(naming, {"advanced/src/codex_auto_resume_advanced/report/github.py"},
+        self.assertEqual(naming, {"src/advanced/src/codex_auto_resume_advanced/report/github.py"},
                          "the set of shipped files that start gh has changed")
         self.assertEqual(hosts, {"github.com"}, "gh is asked about a host other than github.com")
 

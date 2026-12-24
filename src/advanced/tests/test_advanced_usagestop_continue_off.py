@@ -8,7 +8,7 @@ its turn either way; with the choice off the turn starts only to carry a message
 coordinator's call, after the maintainer's answer) one falling due later while the paused queue still holds because no turn
 went - and the person's Resume ends it.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_continue_off
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_continue_off
 """
 from __future__ import annotations
 

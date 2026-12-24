@@ -1,4 +1,4 @@
-"""The Rust core's own source, read the way the structure tests read it (the twin of srcscan.py for rust/ and advanced/rust/).
+"""The Rust core's own source, read the way the structure tests read it (the twin of srcscan.py for src/rust/ and src/advanced/rust/).
 
 Python standard library only, and no cargo: the manifests are parsed with tomllib and the sources are tokenised here,
 because a structure test has to run where only Python is. The tokeniser knows what the checks need and no more: comments,
@@ -22,7 +22,7 @@ import re
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKSPACES = {"standard": "rust", "advanced": "advanced/rust"}
+WORKSPACES = {"standard": "src/rust", "advanced": "src/advanced/rust"}
 
 Token = namedtuple("Token", "kind text line")      # kind: id, str, num, life, punct
 Fn = namedtuple("Fn", "name owner start body_start body_end")   # token indices; owner: the impl's type or ""
@@ -476,6 +476,8 @@ class Tree:
             self._listings[folder] = sorted(on_disk)
         found = set(self._listings[folder])
         found |= {rel for rel in self.overrides if rel.startswith(folder + "/src/") and rel.endswith(".rs")}
+        if not found:
+            raise ScanError("no Rust source under %s/src" % folder)
         return sorted(found)
 
     def modules(self, rel: str) -> tuple[set[str], set[str]]:

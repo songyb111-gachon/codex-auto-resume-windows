@@ -1,6 +1,6 @@
 """Prove, from the two archives' bytes, that the standard one holds nothing of the advanced edition.
 
-The standard archive is built from a list of trees that does not name `advanced/`
+The standard archive is built from a list of trees that does not name `src/advanced/`
 (build/make_release.py), so it cannot hold the advanced code - by construction. This is the
 proof that does not take the build script's word for it. It reads the archives that were built,
 the repository they were built from, and nothing else, and fails the build on any of eight findings:
@@ -13,7 +13,7 @@ the repository they were built from, and nothing else, and fails the build on an
       or in capitals, is looked for only as an identifier in code (`identifiers`);
   (d) one of our own executables in the standard archive holds a name or a string literal of
       the advanced window's C#;
-  (e) the standard archive built again from `git archive HEAD`, with `advanced/` deleted before
+  (e) the standard archive built again from `git archive HEAD`, with `src/advanced/` deleted before
       the build, is not the same file. This is the one that proves the standard bytes do not
       depend on the advanced tree at all: not merely that nothing of it is found, but that
       removing it changes nothing;
@@ -68,9 +68,9 @@ import make_setup  # noqa: E402
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)     # no console window under a parent with none
 PACKAGE = make_release.ADVANCED_PACKAGE
 SKILL = make_release.ADVANCED_SKILL
-# What every shipped file under advanced/ says in its first lines (tests/editions.py, SENTINEL).
+# What every shipped file under src/advanced/ says in its first lines (tests/editions.py, SENTINEL).
 SENTINEL = "ADVANCED-EDITION-CODE"
-# The trees under advanced/ whose files ship in the advanced edition. Its tests do not.
+# The trees under src/advanced/ whose files ship in the advanced edition. Its tests do not.
 SHIPPED = ("src", "gui", "skills")
 # The advanced edition's places in its archive, and the one name its tree has in the
 # repository. Nothing of the standard archive may lie in any of them.
@@ -105,9 +105,9 @@ ALLOWED = {
         "tells which edition the payload it installs is, the same way",
 }
 # The same for our executables (d) and the setup programs (h), outside the archive they carry: the installer window
-# (gui/InstallerFlow.cs, v0.6.16) is in both, and tells which edition is installed - and in a setup program which one
+# (src/gui/InstallerFlow.cs, v0.6.16) is in both, and tells which edition is installed - and in a setup program which one
 # the archive is - by install.ps1's own rule, the package's folder (InstallerFlow.EditionOfSource).
-INSTALLER_WINDOW = "the installer window tells which edition is installed by the package's folder (gui/InstallerFlow.cs)"
+INSTALLER_WINDOW = "the installer window tells which edition is installed by the package's folder (src/gui/InstallerFlow.cs)"
 EXECUTABLE_ALLOWED = {(WINDOW, PACKAGE): INSTALLER_WINDOW}
 SETUP_ALLOWED = {PACKAGE: INSTALLER_WINDOW}
 # Shorter names and plain words - `create`, `Registry`, `VALUES` - are English (or SQL) as often
@@ -328,19 +328,20 @@ def tracked(root: Path, *trees: str) -> list:
     nothing, and a listing that came back empty is not an advanced tree with nothing in it."""
     names = sorted(name for name in _git(root, "ls-files", "-z", "--", *trees).decode("utf-8").split("\0")
                    if name)
-    if not names:
-        raise SystemExit("git lists nothing under %s" % ", ".join(trees))
+    for tree in trees:
+        if not any(name == tree or name.startswith(tree.rstrip("/") + "/") for name in names):
+            raise SystemExit("git lists nothing under %s" % tree)
     return names
 
 
 def inventory(root: Path = ROOT) -> Inventory:
     """The advanced tree of the repository at `root`, and the core it is told apart from."""
     advanced = {name: (root / name).read_bytes()
-                for name in tracked(root, *("advanced/" + tree for tree in SHIPPED))}
-    python = [(root / name).read_text(encoding="utf-8") for name in tracked(root, "src", "scripts")
+                for name in tracked(root, *("src/advanced/" + tree for tree in SHIPPED))}
+    python = [(root / name).read_text(encoding="utf-8") for name in tracked(root, "src/codex_auto_resume", "src/auto_resume.py", "scripts")
               if name.endswith(".py")]
     # The setup program's C# is the core's as much as the window's is: both editions compile it.
-    csharp_sources = [(root / name).read_text(encoding="utf-8") for name in tracked(root, "gui", "build/setup")
+    csharp_sources = [(root / name).read_text(encoding="utf-8") for name in tracked(root, "src/gui", "build/setup")
                       if name.endswith(".cs")]
     scripts = [(root / name).read_text(encoding="utf-8-sig")
                for name in tracked(root, "scripts", "build/install") if name.endswith(".ps1")]
@@ -370,7 +371,8 @@ def check_paths(standard: dict) -> list:
     for name in standard:
         lowered = name.replace("\\", "/").lower()
         parts = set(lowered.split("/"))
-        if (PACKAGE.lower() in parts or SKILL.lower() in parts or lowered.startswith(REPOSITORY_TREE)
+        if (PACKAGE.lower() in parts or SKILL.lower() in parts or lowered.startswith((REPOSITORY_TREE, "payload/app/src/advanced/",
+                                    "payload/app/src/rust/", "payload/app/src/gui/"))
                 or any(lowered.startswith(place.lower()) for place in PLACEMENTS)):
             found.append("(a) %s lies where the advanced edition's files go" % name)
     return found
@@ -526,11 +528,11 @@ def check_binaries(standard: dict) -> list:
 
 
 def check_rebuild(standard: Path, rebuilt: Path) -> list:
-    """(e) The standard archive and the one built again without advanced/ are one file."""
+    """(e) The standard archive and the one built again without src/advanced/ are one file."""
     first, second = standard.read_bytes(), rebuilt.read_bytes()
     if first == second:
         return []
-    found = ["(e) the standard archive is not the one built from `git archive HEAD` without advanced/ "
+    found = ["(e) the standard archive is not the one built from `git archive HEAD` without src/advanced/ "
              "(%s, rebuilt %s)" % (hashlib.sha256(first).hexdigest(), hashlib.sha256(second).hexdigest())]
     ours, again = entries(standard), entries(rebuilt)
     for name in sorted(set(ours) | set(again)):
@@ -618,7 +620,7 @@ def check_setup_rebuild(standard_setup: Path, rebuilt: Path) -> list:
     if not rebuilt.is_file():
         return ["(h) the rebuild made no %s" % rebuilt.name]
     if standard_setup.read_bytes() != rebuilt.read_bytes():
-        return ["(h) %s is not the one built again from `git archive HEAD` without advanced/" % standard_setup.name]
+        return ["(h) %s is not the one built again from `git archive HEAD` without src/advanced/" % standard_setup.name]
     return []
 
 
@@ -634,7 +636,7 @@ def _powershell() -> str:
 
 
 def rebuild_standard(root: Path, work: Path) -> Path:
-    """The standard archive built again from the commit alone, with advanced/ deleted first.
+    """The standard archive built again from the commit alone, with src/advanced/ deleted first.
 
     `git archive HEAD`, not the working tree, so nothing uncommitted and nothing untracked can
     stand in for what the commit holds. The runtime is the one the first build verified, taken
@@ -642,9 +644,12 @@ def rebuild_standard(root: Path, work: Path) -> Path:
     tree = work / "tree"
     with tarfile.open(fileobj=io.BytesIO(_git(root, "archive", "--format=tar", "HEAD"))) as exported:
         exported.extractall(tree, filter="data")
-    shutil.rmtree(tree / "advanced", ignore_errors=True)
-    if (tree / "advanced").exists():
-        raise SystemExit("(e) advanced/ could not be deleted from the exported tree")
+    shutil.rmtree(tree / "src" / "advanced")
+    legacy = tree / "advanced"
+    if legacy.exists():
+        shutil.rmtree(legacy)
+    if (tree / "src" / "advanced").exists():
+        raise SystemExit("(e) src/advanced/ could not be deleted from the exported tree")
     cached = root / "build" / "cache" / make_release.PYTHON_ZIP
     if cached.is_file():
         (tree / "build" / "cache").mkdir(parents=True, exist_ok=True)

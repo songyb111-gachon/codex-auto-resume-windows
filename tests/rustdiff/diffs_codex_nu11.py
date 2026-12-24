@@ -5,7 +5,7 @@ The route is compiled OFF in the beta (`SECOND_ROUTE`, DECISIONS.md "NU11-NU13's
 it on where they mean to (`backend.set {"second_route": true}`, car-harness; the reference ignores the key) and ask the
 same questions of the same fake engines of both sides. A fake engine here is `car-fake-codex`: `queue --help` that offers
 the flags or does not, `app-server generate-json-schema` that lists `thread/queue/add` (the advanced edition's own schema
-fixture, `advanced/tests/data/autocheck_schema.json`) or does not, and an `app-server --stdio` that answers the add as
+fixture, `src/advanced/tests/data/autocheck_schema.json`) or does not, and an `app-server --stdio` that answers the add as
 the case says. Nothing of this PC's Codex is read or started; the fake is the only process, with no window.
 
 * RouteRuleDiff.test_the_route_rule - the table of 1.2 over `compatible()`, `engine_checks()` and the backend's state:
@@ -52,7 +52,7 @@ INIT = [{"result": {"codexHome": "{home}", "platformOs": "windows", "userAgent":
 USAGE = {"rateLimitsByLimitId": {"codex": {"primary": {"usedPercent": 40, "windowDurationMins": 300,
                                                        "resetsAt": 1764000000}, "rateLimitReachedType": None}}}
 UUID4 = re.compile(r'("clientUserMessageId":\s*")[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(")')
-SCHEMA_FILE = ROOT / "advanced" / "tests" / "data" / "autocheck_schema.json"
+SCHEMA_FILE = ROOT / "src" / "advanced" / "tests" / "data" / "autocheck_schema.json"
 ON = {"second_route": True}
 OFF = {"second_route": False}
 

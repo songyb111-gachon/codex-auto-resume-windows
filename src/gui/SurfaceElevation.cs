@@ -1,7 +1,7 @@
 // Codex Auto Resume - the soft depth: how far a shadow reaches, and how much of each pixel it covers (v0.6.27, S6.3).
 //
 // The C# port of src/codex_auto_resume/ui/popup/elevation.py, call for call: recipe_shadows (with brand.shadows'
-// recipes, read from gui/Brand.cs), tile_ground, the masks (lift_coverage, well_coverage and v0.6.5's circular
+// recipes, read from src/gui/Brand.cs), tile_ground, the masks (lift_coverage, well_coverage and v0.6.5's circular
 // _lift_round and _well_round), their one shared memory with its 64-mask limit and its turned-round reuse - kept as it
 // is, because a well reused turned round is not always the byte image a fresh one would be - and shadow_step. Every
 // distance is CPython's hypot and every blur the C runtime's erfc, as the Python's math is.

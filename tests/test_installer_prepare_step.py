@@ -3,7 +3,7 @@
 install.ps1's "Installing program files" / "Updating program files" and its later "Copying the program files into place"
 both showed "Copying the program files", so the label came twice with the watcher and the Dashboard steps between
 them. The early milestone is the `prepare` step now ("Preparing the program files"), in the Installing and Updating
-tables (gui/InstallerFlow.cs InstallerProgress), with its words in every catalog. Pure Python: the tables are read from
+tables (src/gui/InstallerFlow.cs InstallerProgress), with its words in every catalog. Pure Python: the tables are read from
 the source the window compiles, and replayed as InstallerProgress.Advance does.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ for _path in (str(ROOT / "src"), str(ROOT / "tests")):
 import guiscan  # noqa: E402
 from codex_auto_resume import l10n  # noqa: E402
 
-FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
+FLOW = (ROOT / "src" / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 
 # A first installation over an older one, and an update through the bootstrap, as the scripts print them.

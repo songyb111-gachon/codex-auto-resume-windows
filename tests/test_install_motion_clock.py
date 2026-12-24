@@ -21,7 +21,7 @@ import make_install_motion as motion  # noqa: E402
 import motion_plan  # noqa: E402
 
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
-# The bar's own numbers (gui/InstallerWindow.cs InstallerBar, gui/InstallerFlow.cs InstallerProgress).
+# The bar's own numbers (src/gui/InstallerWindow.cs InstallerBar, src/gui/InstallerFlow.cs InstallerProgress).
 GLIDE_INTERVAL = 16
 FINISH_MS = 400
 

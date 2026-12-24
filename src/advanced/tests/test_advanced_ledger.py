@@ -3,7 +3,7 @@ held against core's own store, its own claim and its own engine.
 
 Run from the repository root:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

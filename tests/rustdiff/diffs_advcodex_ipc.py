@@ -2,7 +2,7 @@
 `ipc_pipe`.
 
 Never the Codex Desktop's own pipe: every case connects to a scratch pipe of the test's own name, served in this test
-process by the advanced tests' own stand-in (`advanced/tests/fakeipc.py`'s FakeApp, which answers as the app does, its
+process by the advanced tests' own stand-in (`src/advanced/tests/fakeipc.py`'s FakeApp, which answers as the app does, its
 replies changed per case), extended here to send frames of its own before a reply: a client-discovery request (which
 the client must answer), another client's response, a frame of no JSON, not an object, not UTF-8, of size 0 or past
 FRAME_LIMIT. CAR_NO_REAL_IPC is set, so car-platform refuses the Desktop's name too, and both sides' request ids count
@@ -27,7 +27,7 @@ import uuid
 from rustdiff import advcodex
 from rustdiff.advcodexd import AdvCodexRestDiff, ask_reference
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "advanced" / "tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "advanced" / "tests"))
 import fakeipc  # noqa: E402
 
 THREAD = "0a1b2c3d-0001-7000-8000-00000000000a"

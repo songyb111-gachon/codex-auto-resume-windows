@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # the embeddable runti
 import productpy  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGET = ROOT / "rust" / "crates" / "car-machine" / "src" / "alpha_gen.rs"
+TARGET = ROOT / "src" / "rust" / "crates" / "car-machine" / "src" / "alpha_gen.rs"
 
 
 def ranges(points):

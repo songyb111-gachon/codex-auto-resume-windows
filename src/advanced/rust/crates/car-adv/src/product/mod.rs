@@ -50,7 +50,7 @@ pub fn project_root() -> PathBuf {
 /// (`<tree>\rust\target\...` or `<tree>\advanced\rust\target\...`, `<tree>` holding the plugin manifest and core's
 /// package) answers `<tree>`, as v0.6.26's `config.PROJECT_ROOT` was the source tree there: its version is the tree's
 /// manifest, never "unknown", and its advanced package is found in `<tree>\advanced\src` ([`package_src`]) - seat
-/// smallbeh, beta.2's acceptance finding 2 (b): the m2b-try run from `advanced\rust\target\release` found no plug and
+/// smallbeh, beta.2's acceptance finding 2 (b): the m2b-try run from `src\advanced\rust\target\release` found no plug and
 /// recorded `product_version` "unknown". Every other program answers its folder's parent, as before.
 pub fn project_root_of(exe: &Path) -> PathBuf {
     source_tree_of(exe).unwrap_or_else(|| {
@@ -80,17 +80,26 @@ fn source_tree_of(exe: &Path) -> Option<PathBuf> {
     let advanced = above
         .file_name()
         .is_some_and(|name| name.eq_ignore_ascii_case("advanced"));
-    let tree = if advanced { above.parent()? } else { above };
+    let source = if advanced { above.parent()? } else { above };
+    let tree = if source
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("src"))
+        && !source.join(".codex-plugin").join("plugin.json").is_file()
+    {
+        source.parent()?
+    } else {
+        source
+    };
     let manifest = tree.join(".codex-plugin").join("plugin.json");
     let core = tree.join("src").join("codex_auto_resume");
     (manifest.is_file() && core.is_dir()).then(|| tree.to_path_buf())
 }
 
 /// The folder the advanced package is looked for in: `<project_root>\src` (an installation's `app\src`, beside core's),
-/// or a source tree's `advanced\src` where `src` has none and that one does (the reference found it on `sys.path`).
+/// or a source tree's `src\advanced\src` where `src` has none and that one does (the reference found it on `sys.path`).
 pub fn package_src(project_root: &Path) -> PathBuf {
     let src = project_root.join("src");
-    let tree = project_root.join("advanced").join("src");
+    let tree = project_root.join("src").join("advanced").join("src");
     if !car_policy::plug::edition::beside(&src) && car_policy::plug::edition::beside(&tree) {
         tree
     } else {

@@ -2,7 +2,7 @@
 the rollouts at P8 into token_days and token_files, the meter's samples while it stands on, the narrower route where
 MTOK failed, the 90-day bound - and that nothing core decides or any gate of this edition reads any of it.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests -p test_advanced_analytics.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests -p test_advanced_analytics.py
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from codex_auto_resume_advanced.state import StateError  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import (Actor, ArmingState, Measurement, OptionKey,  # noqa: E402
                                                    Verdict)
 
-ADVANCED = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced"
+ADVANCED = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
 T1 = "0a1b2c3d-0003-7000-8000-0000000000a1"
 T2 = "0a1b2c3d-0003-7000-8000-0000000000a2"
 T3 = "0a1b2c3d-0003-7000-8000-0000000000a3"

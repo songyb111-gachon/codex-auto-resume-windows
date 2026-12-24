@@ -10,7 +10,7 @@ checks itself at runtime). Every step, the calls the fakes were asked, the journ
 advanced.sqlite are judged through `intended.held`: EQUAL where both sides answer the same, INTENDED where an entry of
 intended.json names the case and both sides still answer what it says, DIFFER otherwise.
 
-The beta's side runs with the world's `local` seam (advanced/rust/crates/car-adv/examples/advturns/world.rs
+The beta's side runs with the world's `local` seam (src/advanced/rust/crates/car-adv/examples/advturns/world.rs
 `narrowing_in`): the scenario's measured table, the Codex in force and the evidence in the scenario's home - what the
 product's world hands both codes (`product::worlds::narrowing`). Without `local` the world is v0.6.26's plain one, so
 every other advturns scenario (`diffs_advturns_cont`'s keep_going and subagent_parent among them) still sees the

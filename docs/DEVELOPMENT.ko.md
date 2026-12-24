@@ -169,7 +169,7 @@ UTF-8이 됩니다. 제품, 빌드, 테스트의 호출은 모두 인코딩을 �
 ## Rust 의존성을 더하거나 올릴 때
 
 `cargo vet`(cargo-vet, 버전은 rust.yml의 `CARGO_VET_VERSION`)은 누군가 읽었다는 기록이 없는 크레이트 버전을 막습니다. `Cargo.lock`이
-바뀐 뒤 `rust/`에서, 그리고 `advanced/rust/`에서 다시 `cargo vet`을 실행하세요. 가져오는 감사 기록을 새로 받고, 거기에 없는 것을
+바뀐 뒤 `src/rust/`에서, 그리고 `src/advanced/rust/`에서 다시 `cargo vet`을 실행하세요. 가져오는 감사 기록을 새로 받고, 거기에 없는 것을
 알려 줍니다. 그 하나하나를 읽고(`cargo vet diff`나 `inspect`) `cargo vet certify`로 기록하거나, 읽지 않았다면
 `cargo vet add-exemption <크레이트> <버전>`을 실행하세요. 예외는 아무도 읽지 않았다는 뜻입니다. 두 `supply-chain/` 폴더를 잠금
 파일과 함께 커밋하세요. 읽지 않은 코드의 감사 기록은 절대 쓰지 마세요.

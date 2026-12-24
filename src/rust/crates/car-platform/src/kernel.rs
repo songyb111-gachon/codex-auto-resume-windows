@@ -173,7 +173,7 @@ pub fn process_context() -> ProcessContext {
 pub type HostRow = (u32, u64, Option<String>);
 
 /// The package family name of `start`, or of its nearest live ancestor that has one, or None
-/// (`gui/HostApp.cs` `Decide`, line for line). Pure.
+/// (`src/gui/HostApp.cs` `Decide`, line for line). Pure.
 pub fn decide_host(start: u32, table: &HashMap<u32, HostRow>) -> Option<String> {
     let mut row = table.get(&start)?;
     if let Some(family) = &row.2 {

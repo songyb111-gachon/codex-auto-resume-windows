@@ -104,7 +104,7 @@ class BridgeTests(unittest.TestCase):
     def test_the_one_shot_form_refuses_what_it_cannot_write(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): a reply holding what JSON has no word for is
         # a Python object the Rust core's one-shot form never sees; its twin is
-        # rust/crates/car-control/tests/twin_json_writers.rs (a non-finite number: the generic refusal, exit 1).
+        # src/rust/crates/car-control/tests/twin_json_writers.rs (a non-finite number: the generic refusal, exit 1).
         if os.environ.get("CODEX_AR_CORE") == "rust":
             self.skipTest("the reply is a Python object; the Rust twin is car-control tests/twin_json_writers.rs")
         out = io.StringIO()

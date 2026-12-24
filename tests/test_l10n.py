@@ -74,7 +74,7 @@ class ShippedCatalogTests(unittest.TestCase):
     def test_twenty_two_catalogs_all_offered(self):
         """v0.6.11 shipped eighteen complete catalogs and offered sixteen: Arabic and Hebrew were held
         until every surface mirrored right to left (l10n.HELD). v0.6.20 mirrored the Dashboard, its
-        dialogs and the setup window (gui/SoftMirror.cs), the last of them. Persian is the nineteenth, and
+        dialogs and the setup window (src/gui/SoftMirror.cs), the last of them. Persian is the nineteenth, and
         Czech, Hungarian and Thai (v0.6.23) the twentieth to the twenty-second: each offered in a picker, as a setting and as where Windows' language leads. A language held again would be
         offered nowhere, which the loop below still holds it to."""
         from codex_auto_resume import settings
@@ -401,14 +401,14 @@ class OneNameTests(unittest.TestCase):
         """The reachability audit's M1 (v0.6.23): nineteen of the window's English fallbacks had drifted from the
         catalog - older, shorter wordings, and three that said something else (the steers' limits as 30 and 60 where
         they are 60 and 120, "Checked" for "Evaluated"). A fallback is what the window says before the bridge's words
-        have come, so every literal-key S/Say/Word/ImageWord/Named call in gui/ and advanced/gui/ says exactly the
+        have come, so every literal-key S/Say/Word/ImageWord/Named call in src/gui/ and src/advanced/gui/ says exactly the
         English catalog's sentence for its key, or nothing."""
         import ast
         core = l10n._read(l10n.DEFAULT)
-        advanced = json.loads((ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales" / "en.json")
+        advanced = json.loads((ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales" / "en.json")
                               .read_text(encoding="utf-8"))
         call = re.compile(self.WINDOW_CALL % (self.CS_LITERAL, self.CS_LITERAL))
-        sources = sorted(list((ROOT / "gui").glob("*.cs")) + list((ROOT / "advanced" / "gui").glob("*.cs")))
+        sources = sorted(list((ROOT / "src" / "gui").glob("*.cs")) + list((ROOT / "src" / "advanced" / "gui").glob("*.cs")))
         seen, drifted = 0, []
         for path in sources:
             text = path.read_text(encoding="utf-8")

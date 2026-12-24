@@ -31,7 +31,7 @@
   "inputs": {
     ".codex-plugin/plugin.json": "0321c3cc423d8b8b21425fc6b7fa5add835c1058f6ec14a5809ec62a76742b51",
     "<window sources>": "150b097d2a60e6e30e7eff136bdf1138bbaa835c396b89bc6d3c1ead72cb98ab",
-    "gui/app.manifest": "686296ed00b0892dc773cdf56284afd94a67ce1b84fb3b4ef21acb3bce1b0da2",
+    "src/gui/app.manifest": "686296ed00b0892dc773cdf56284afd94a67ce1b84fb3b4ef21acb3bce1b0da2",
     "assets/codex-auto-resume.ico": "45c3f3a0d02d78f9be0b80532eedc2f524cd7ebe1056007dacdb286ca743bd52",
     "build/capture_window.ps1": "91783b1712ba042fb0d075a674b005501e69e0b6820bb26238e568e0128483e5",
     "build/motion_window.py": "9d3ada376b7cb000515c4b8e9705dbd4df0893b2865b70016ca0b83d507efc31",

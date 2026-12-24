@@ -5,7 +5,7 @@ exactly as a pressed check offers one; nothing downloaded; off, no request at al
 Held against the shipped definition and statement, the edition's own runtime and surface, core's notifier and the
 watcher's handling of what the surface says. No check reaches the network or runs PowerShell: every one is a fake.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

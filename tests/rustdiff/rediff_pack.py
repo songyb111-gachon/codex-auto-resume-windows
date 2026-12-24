@@ -23,7 +23,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-SCOPE = ["advanced/gui", "src/codex_auto_resume/locales", "src/codex_auto_resume", "gui/host.sources", "gui/window.sources",
+SCOPE = ["src/advanced/gui", "src/codex_auto_resume/locales", "src/codex_auto_resume", "src/gui/host.sources", "src/gui/window.sources",
          "build/edition_audit.py", "build/rust_edition_audit.py", "build/rust_release.py", ".github/workflows/release.yml"]
 MODULES = ["test_rust_release.AuditTests", "test_release_rust_payload", "test_private_release", "test_edition_audit"]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

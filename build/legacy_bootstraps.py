@@ -2,7 +2,7 @@
 
 An installation updates itself with the copy of scripts/bootstrap.ps1 it was installed with,
 never with this one: the settings window runs <home>\\app\\scripts\\bootstrap.ps1
-(gui/DashboardMaintenance.cs). That copy names the archive it downloads from its own
+(src/gui/DashboardMaintenance.cs). That copy names the archive it downloads from its own
 scripts/release.json and checks what arrives with its own Test-Archive, and neither can be
 changed any more. So a release that renamed the standard archive, dropped an entry an old
 Test-Archive requires, or added one it refuses would be a release every installed copy stops

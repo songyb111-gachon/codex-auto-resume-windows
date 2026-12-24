@@ -199,7 +199,7 @@ class TrayGateTests(unittest.TestCase):
         self.assertIsNone(self.look(True, contrast=True))
 
     def test_one_place_asks_for_it_and_no_picture_generator_is_it(self):
-        callers = [path for path in (ROOT / "src").rglob("*.py") if "days=True" in path.read_text(encoding="utf-8")]
+        callers = [path for path in [ROOT / "src" / "auto_resume.py", *(ROOT / "src" / "codex_auto_resume").rglob("*.py")] if "days=True" in path.read_text(encoding="utf-8")]
         self.assertEqual([path.name for path in callers], ["app.py"])
         for path in (ROOT / "build").rglob("*.py"):
             # build/stage/ is make_release's generated copy of the package (git-ignored): its app.py is src's, not a

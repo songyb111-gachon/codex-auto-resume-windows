@@ -8,7 +8,7 @@ reset (store.ask_usage_check, as a Rescan), and the advanced window's UsageAsked
 test_advanced_early_check is: the click's look reads usage once - core's request and the probe it opens share the one
 reading - and that look is early reset's probe (its time is the click's, and its five minutes start from it).
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest discover -s advanced/tests -p test_advanced_early_by_click.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest discover -s src/advanced/tests -p test_advanced_early_by_click.py
 """
 from __future__ import annotations
 

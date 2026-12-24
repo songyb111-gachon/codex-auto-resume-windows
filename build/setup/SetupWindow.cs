@@ -1,6 +1,6 @@
 // The setup programs' window (v0.6.16): what a double-clicked CodexAutoResume-Setup-v<version>.exe shows instead of
-// a console. The window itself is the product's (gui/InstallerWindow.cs, gui/InstallerFlow.cs, drawn with the
-// window's [controls] in its [generated] palette - gui/window.sources); this file gives it what a setup program
+// a console. The window itself is the product's (src/gui/InstallerWindow.cs, src/gui/InstallerFlow.cs, drawn with the
+// window's [controls] in its [generated] palette - src/gui/window.sources); this file gives it what a setup program
 // has and the settings window would have given it: the archive's edition, version and words, this machine's
 // installation, the display's scale and Windows' text size, and the run itself (Setup.cs, InstallFrom).
 //
@@ -51,7 +51,7 @@ namespace CodexAutoResumeSetup
             Palette.AdoptDesign(look[1]);
             Palette.Adopt(Theme.Current(look[0]));
             // At the scale of the monitor it opens on - CenterScreen puts it on the pointer's - as the uninstall window and
-            // the Dashboard are drawn (gui/SettingsRemove.cs Look), not the one Windows had at sign-in (decision 15). A
+            // the Dashboard are drawn (src/gui/SettingsRemove.cs Look), not the one Windows had at sign-in (decision 15). A
             // picture's window opens on the primary screen (InstallerWindow), and is drawn at that screen's scale.
             Rectangle primary = Screen.PrimaryScreen.WorkingArea;
             Point opening = Soft.StillReady == null ? Cursor.Position
@@ -91,7 +91,7 @@ namespace CodexAutoResumeSetup
         /// font. Decision 15 (2026-12-11, OPEN-ITEMS 2026-10-22): the setup window was drawn at the scale Windows had at
         /// sign-in (GetDpiForSystem) on every monitor - the manifest says per-monitor v2, so Windows never stretches it -
         /// twice too big on a 100% monitor beside a 200% laptop, half size the other way, and too small on a screen whose
-        /// scaling was raised without signing out. Now as the uninstall window (gui/SettingsRemove.cs Look) and the
+        /// scaling was raised without signing out. Now as the uninstall window (src/gui/SettingsRemove.cs Look) and the
         /// installer's pictures at a pinned scale (build/motion/InstallerRender.cs) are drawn: every size at that scale,
         /// the fonts in points that much larger than Windows makes them (FontFactor).
         internal static Font AdoptScale(double monitor, double read, Size work)
@@ -245,7 +245,7 @@ namespace CodexAutoResumeSetup
 
 namespace CodexAutoResume
 {
-    /// The setup program's stand-in for the settings window's scale (SettingsForm.DpiScale in gui/SettingsApp.cs),
+    /// The setup program's stand-in for the settings window's scale (SettingsForm.DpiScale in src/gui/SettingsApp.cs),
     /// which the window's controls are drawn at: the display's, measured as the settings window measures it, times
     /// the text size the window is drawn at. The setup program has no settings window, so this is the whole of it.
     internal sealed partial class SettingsForm
@@ -264,10 +264,10 @@ namespace CodexAutoResume
         internal static double DisplayScale { get { return displayScale; } }
 
         /// How much larger the controls' steps in points are drawn than Windows draws points (SettingsForm.FontFactor in
-        /// gui/SettingsApp.cs): 1, but in a picture drawn at a pinned scale (build/motion/InstallerRender.cs, v0.6.20).
+        /// src/gui/SettingsApp.cs): 1, but in a picture drawn at a pinned scale (build/motion/InstallerRender.cs, v0.6.20).
         internal static float FontFactor = 1f;
 
-        /// Whether this is such a picture (SettingsForm.RenderPinned in gui/WindowRender.cs): never in the setup program.
+        /// Whether this is such a picture (SettingsForm.RenderPinned in src/gui/WindowRender.cs): never in the setup program.
         internal static bool RenderPinned;
 
         internal static void AdoptTextSize(double drawn)
@@ -277,7 +277,7 @@ namespace CodexAutoResume
         }
 
         /// Draws the window from here on at `monitorScale`, the scale of the monitor it opens on (ScaleOfMonitor), in place
-        /// of the one Windows had at sign-in (SystemScale), as SettingsForm.AdoptDisplayScale in gui/SettingsApp.cs does;
+        /// of the one Windows had at sign-in (SystemScale), as SettingsForm.AdoptDisplayScale in src/gui/SettingsApp.cs does;
         /// the controls' steps in points with it (FontFactor). Before AdoptTextSize, and before the window is made.
         internal static void AdoptDisplayScale(double monitorScale)
         {
@@ -286,7 +286,7 @@ namespace CodexAutoResume
             FontFactor = (float)(displayScale / SystemScale);
         }
 
-        /// `font` at FontFactor: itself where that is 1 (SettingsForm.AtDisplayScale in gui/SettingsApp.cs).
+        /// `font` at FontFactor: itself where that is 1 (SettingsForm.AtDisplayScale in src/gui/SettingsApp.cs).
         internal static Font AtDisplayScale(Font font)
         {
             if (font == null || Math.Abs(FontFactor - 1f) < 0.001f) return font;
@@ -303,7 +303,7 @@ namespace CodexAutoResume
         private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
 
         /// The scale of the monitor most of `area` is on (1 at 96 DPI), as Windows has it now; SystemScale where it cannot
-        /// say (SettingsForm.ScaleOfMonitor in gui/SettingsApp.cs).
+        /// say (SettingsForm.ScaleOfMonitor in src/gui/SettingsApp.cs).
         internal static double ScaleOfMonitor(Rectangle area)
         {
             try

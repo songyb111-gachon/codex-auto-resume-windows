@@ -7,7 +7,7 @@ drives the edition's own crash restart: a child that exits 1 is started again un
 `restarts` row, and the cap of three an hour holds. Every process is a fake; the stop event and the notice are the fakes
 test_advanced_supervise uses; nothing real is started, waited on or shown.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_chosen_restart.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_chosen_restart.py
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from test_advanced_supervise import SuperviseCase  # noqa: E402
 from codex_auto_resume import chosen_runtime  # noqa: E402
 from codex_auto_resume_advanced.engine import supervise  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 VERSION = "3.15.2"
 
 

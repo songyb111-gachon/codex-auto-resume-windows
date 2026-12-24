@@ -1,5 +1,5 @@
 # The advanced edition's Rust workspace (PLAN.md 1.1, D2, D19). Its members are the advanced crates; the standard
-# crates come in by path from ../../rust/crates and are not members. Nothing under rust/ names this directory.
+# crates come in by path from ../../rust/crates and are not members. Nothing under src/rust/ names this directory.
 [workspace]
 resolver = "3"
 members = ["crates/*"]

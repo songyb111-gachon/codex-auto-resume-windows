@@ -1,6 +1,6 @@
 """v0.6.24: the window draws the same squircle the popup and the card draw.
 
-gui/SoftShape.cs is brand/shape.py in C#. Held here, through the window's own compiled code (tests/squircleprobe.py,
+src/gui/SoftShape.cs is brand/shape.py in C#. Held here, through the window's own compiled code (tests/squircleprobe.py,
 which shows no window): one outline point for point, one profile, Soft.Rounded drawing the squircle at the design's
 smoothing - Soft's, and Soft's in High Contrast as its radii are - and the circular corner, path for path as v0.6.23
 drew it, in Classic, in Plain and wherever the budget leaves a corner round.
@@ -101,10 +101,10 @@ class SourceTests(unittest.TestCase):
         self.assertIn("Region = new Region(", body)
 
     def test_the_shape_is_a_control_source_and_reads_the_generated_smoothing(self):
-        self.assertIn("gui/SoftShape.cs", guiscan.group("controls"))
-        source = guiscan.read("gui/SoftShape.cs")
+        self.assertIn("src/gui/SoftShape.cs", guiscan.group("controls"))
+        source = guiscan.read("src/gui/SoftShape.cs")
         self.assertIn("Brand.DesignSmoothing(Design.Drawn(Palette.Theme, Palette.Design))", source)
-        brand_cs = guiscan.read("gui/Brand.cs")
+        brand_cs = guiscan.read("src/gui/Brand.cs")
         self.assertIn("internal const double CornerSmoothing = 0.6;", brand_cs)
         self.assertIn("internal static double DesignSmoothing(string design)", brand_cs)
 

@@ -5707,7 +5707,7 @@ English, at 100 % and 150 %.
   side-panel entrypoint, and its page names its display modes, inline first.
 - `build/community_report.py` accepts a report the product wrote itself: `reporter.tool`
   `codex-auto-resume`, its `tool_version` its own product version, v0.6.14 or later.
-- Each capability has a test module of its own under `advanced/tests/`, Keep it on one too and the
+- Each capability has a test module of its own under `src/advanced/tests/`, Keep it on one too and the
   report four; core's share is in `tests/test_plug_points.py`, `test_store.py`,
   `test_ladder_and_guards.py` and `test_failures.py`.
 
@@ -6467,7 +6467,7 @@ takes one command first (see *The state, and going back*, below).
   product's code, and by nothing written anywhere - there is no edition file to get wrong.
 - **The standard archive provably holds none of the advanced code.** `build/edition_audit.py`
   checks that no advanced path, file, name or marker is in it - in a text file, a binary or a zip
-  inside the zip - that the standard archive rebuilt from `git archive` with `advanced/` deleted is
+  inside the zip - that the standard archive rebuilt from `git archive` with `src/advanced/` deleted is
   byte-identical, and that every standard entry is in the advanced archive unchanged. It runs in CI
   and before anything is published.
 - **A release is four files and one proof.** Both archives and their `.sha256` sidecars are
@@ -7097,7 +7097,7 @@ only turn capabilities off. [EDITIONS.md](EDITIONS.md) says what each capability
   later standard send of the same record going unknown turned off a capability that had paid for an
   earlier one; and the app could open a conversation between the goal continuation's look and its set.
   Each is fixed, with a test that failed before.
-- **The Advanced features page.** `advanced/tests/test_advanced_page.py` compiles the advanced window and drives
+- **The Advanced features page.** `src/advanced/tests/test_advanced_page.py` compiles the advanced window and drives
   the page through the window's own hooks, never shown, against replies this edition's real bridge
   made in a temporary home with a policy, a compatibility view and measurements of the test's own -
   so it reads no real installation, policy or Codex. It holds every row and every field the page
@@ -7148,7 +7148,7 @@ So with this pre-release installed, set up and repair with the installation's ow
 later; if an older copy has already replaced it, run this pre-release's setup program or
 `Install.cmd` again. v0.6.11-beta.2's copy and every later one read `-alpha.N` and `-beta.N`.
 
-How it was checked: `advanced/tests/test_advanced_page.py` compiles the advanced window and drives
+How it was checked: `src/advanced/tests/test_advanced_page.py` compiles the advanced window and drives
 the page through the window's own hooks, never shown, against replies this edition's real bridge
 made in a temporary home with a policy, a compatibility view and measurements of the test's own -
 so it reads no real installation, policy or Codex. It holds every row and every field the page
@@ -7873,7 +7873,7 @@ later release's archive.
   product's code, and by nothing written anywhere - there is no edition file to get wrong.
 - **The standard archive provably holds none of the advanced code.** `build/edition_audit.py`
   checks that no advanced path, file, name or marker is in it - in a text file, a binary or a zip
-  inside the zip - that the standard archive rebuilt from `git archive` with `advanced/` deleted is
+  inside the zip - that the standard archive rebuilt from `git archive` with `src/advanced/` deleted is
   byte-identical, and that every standard entry is in the advanced archive unchanged. It runs in CI
   and before anything is published.
 - **A release is four files and one proof.** Both archives and their `.sha256` sidecars are
@@ -8085,7 +8085,7 @@ Pending page's check results still read *OK*, *Waiting*, *Blocked* and *Unknown*
   regenerated on purpose for it. The tool list did not change.
 - **Kept in step from one table.** What a design draws in the Dashboard - its colours and check box
   in each theme, its depth, glow, motion and corners - is generated from the same design table and
-  colours the panel and the popup read (`Brand.LookOf` in `gui/Brand.cs`), where the Dashboard's own
+  colours the panel and the popup read (`Brand.LookOf` in `src/gui/Brand.cs`), where the Dashboard's own
   code chose them in ten branches by the design's name; a test now fails if any of its own code names
   a design. It draws exactly what it drew.
 
@@ -8218,11 +8218,11 @@ retyped, each old module kept as a front that re-exports every name it had:
 
 #### The window, in nineteen files
 
-`gui/Controls.cs` was 6,753 lines; `gui/SettingsApp.cs` and `gui/Dashboard.cs` were 4,150 and
+`gui/Controls.cs` was 6,753 lines; `src/gui/SettingsApp.cs` and `src/gui/Dashboard.cs` were 4,150 and
 4,353, holding one `partial class` in four declarations. They are nineteen sources now: the
 Settings half, the Dashboard half, the soft controls both are drawn with, and the generated
 palette. Every type and member moved as its own text; the compiler is handed the same code, and
-the pictures are byte for byte what they were. `gui/window.sources` is the compile list and the only
+the pictures are byte for byte what they were. `src/gui/window.sources` is the compile list and the only
 place it is written, divided into `[settings]`, `[dashboard]`, `[controls]` and `[generated]`, and
 every rule the suite holds the window's code to asks for a group rather than a file.
 
@@ -8319,11 +8319,11 @@ all of it.
 
 ### The window, in nineteen files
 
-`gui/Controls.cs` was 6,753 lines; `gui/SettingsApp.cs` and `gui/Dashboard.cs` were 4,150 and
+`gui/Controls.cs` was 6,753 lines; `src/gui/SettingsApp.cs` and `src/gui/Dashboard.cs` were 4,150 and
 4,353, holding one `partial class` in four declarations. They are nineteen sources now: the
 Settings half, the Dashboard half, the soft controls both are drawn with, and the generated
 palette. Every type and member moved as its own text; the compiler is handed the same code, and
-the pictures are byte for byte what they were. `gui/window.sources` is the compile list and the only
+the pictures are byte for byte what they were. `src/gui/window.sources` is the compile list and the only
 place it is written, divided into `[settings]`, `[dashboard]`, `[controls]` and `[generated]`, and
 every rule the suite holds the window's code to asks for a group rather than a file.
 
@@ -10644,7 +10644,7 @@ real installation, both of them sharing one state directory.
 
 Four surfaces carried their own copies of the colours — the settings window in C# literals,
 the panel in a stylesheet, the icon renderer, the plugin manifest — and they had already
-drifted. The palette now lives in one module; `gui/Brand.cs` and the panel's stylesheet are
+drifted. The palette now lives in one module; `src/gui/Brand.cs` and the panel's stylesheet are
 generated from it, and tests regenerate both and compare, so a hand-edit fails the suite
 instead of shipping. A test also sweeps every tracked file for the retired colours, because
 that is how a colour survives a rebrand: in a document nobody reopened.

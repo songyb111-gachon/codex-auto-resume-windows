@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[2]
-for _path in (str(ROOT / "tests" / "repeatcheck"), str(ROOT / "tests"), str(ROOT / "advanced" / "src"), str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[3]
+for _path in (str(ROOT / "tests" / "repeatcheck"), str(ROOT / "tests"), str(ROOT / "src" / "advanced" / "src"), str(ROOT / "src"), str(ROOT / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 

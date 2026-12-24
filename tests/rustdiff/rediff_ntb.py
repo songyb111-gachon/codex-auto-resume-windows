@@ -24,7 +24,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PACKAGE = "advanced/src/codex_auto_resume_advanced/"
+PACKAGE = "src/advanced/src/codex_auto_resume_advanced/"
 FOLLOWED = tuple(PACKAGE + name for name in (
     "arming.py", "measured.py", "compatdata.py", "engine/credits.py", "engine/resetwatch.py", "engine/parallel.py",
     "control/account.py", "codex/account.py", "codex/restart.py", "state/scoped.py", "locales/en.json"))
@@ -69,7 +69,7 @@ def main(argv=None) -> int:
     for name, target in (("narrowed", ["--lib", "narrowed"]), ("credit", ["--test", "narrowtry_credit"]),
                          ("parallel", ["--test", "narrowtry_parallel"]), ("account", ["--test", "narrowtry_account"])):
         results["car-adv " + name] = run(["cargo", "test", "--locked", "-p", "car-adv", *target],
-                                         cwd=ROOT / "advanced" / "rust", env=environment)
+                                         cwd=ROOT / "src" / "advanced" / "rust", env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))
     return 0 if all(code == 0 for code in results.values()) else 1

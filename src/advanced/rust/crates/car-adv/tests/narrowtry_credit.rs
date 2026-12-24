@@ -6,7 +6,7 @@
 //! The world is the advusage probe's scripted one (a session of scripted replies, core's view, core's errand guard) over
 //! a scratch home; nothing is started and no real Codex is asked.
 //!
-//! Run: `cargo test --locked -p car-adv --test narrowtry_credit` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test narrowtry_credit` (in src/advanced/rust).
 
 #[path = "../examples/advusage/world.rs"]
 #[allow(dead_code)]

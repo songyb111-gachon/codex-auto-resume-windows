@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The standard binaries must not depend on whether the advanced folder exists (PLAN.md 1.1, the edition audit's check (e)).
 #
-#     bash advanced/rust/tools/check_rebuild.sh [--keep] [REF]      # from inside the repository; REF defaults to HEAD
+#     bash src/advanced/rust/tools/check_rebuild.sh [--keep] [REF]      # from inside the repository; REF defaults to HEAD
 #
 # Builds the standard workspace's release binaries twice from REF, in two different folders of a scratch directory:
 # once from an archive that holds both workspaces (the advanced one is built there too), once from an archive that
@@ -36,7 +36,13 @@ for argument in "$@"; do
     esac
 done
 repo="$(git rev-parse --show-toplevel)"
-python "$repo/advanced/rust/tools/profile_scan.py" --self-test
+prefix=""
+if git -C "$repo" cat-file -e "$ref:src/rust/Cargo.toml" 2>/dev/null; then
+    prefix=src/
+else
+    git -C "$repo" cat-file -e "$ref:rust/Cargo.toml"
+fi
+python "$repo/src/advanced/rust/tools/profile_scan.py" --self-test
 made=""
 if [ -n "${CAR_REBUILD_DIR:-}" ]; then
     work=$CAR_REBUILD_DIR
@@ -58,36 +64,36 @@ trap 'exit 130' INT TERM
 echo "scratch: $work ($([ "$keep" = 1 ] && echo "kept: --keep" || echo "removed when this script exits"))"
 rm -rf "$work/with" "$work/without" "$work/twice" "$work/elsewhere"
 mkdir -p "$work/with" "$work/without" "$work/twice"
-git -C "$repo" archive "$ref" rust advanced .codex-plugin | tar -x -C "$work/with"
-git -C "$repo" archive "$ref" rust .codex-plugin | tar -x -C "$work/without"
+git -C "$repo" archive "$ref" "${prefix}rust" "${prefix}advanced" .codex-plugin | tar -x -C "$work/with"
+git -C "$repo" archive "$ref" "${prefix}rust" .codex-plugin | tar -x -C "$work/without"
 elsewhere="${CAR_REBUILD_ADVANCED_ELSEWHERE:-}"
 third="$work/elsewhere/a-much-longer-folder/than-the-first/checkout"
 if [ -n "$elsewhere" ]; then
     mkdir -p "$third"
     for folder in "$work/twice" "$third"; do
-        git -C "$repo" archive "$ref" rust advanced .codex-plugin | tar -x -C "$folder"
-        test -d "$folder/advanced/rust"
+        git -C "$repo" archive "$ref" "${prefix}rust" "${prefix}advanced" .codex-plugin | tar -x -C "$folder"
+        test -d "$folder/${prefix}advanced/rust"
     done
 fi
-test -d "$work/with/advanced/rust" && ! test -e "$work/without/advanced"
+test -d "$work/with/${prefix}advanced/rust" && ! test -e "$work/without/${prefix}advanced"
 
 build() {
     (cd "$1" && . tools/rustflags.sh release && cargo build --release --locked --jobs "${CARGO_BUILD_JOBS:-4}")
 }
-build "$work/with/rust"
-build "$work/with/advanced/rust"
-build "$work/without/rust"
+build "$work/with/${prefix}rust"
+build "$work/with/${prefix}advanced/rust"
+build "$work/without/${prefix}rust"
 if [ -n "$elsewhere" ]; then
-    second="$work/twice/advanced/rust"
+    second="$work/twice/${prefix}advanced/rust"
     build "$second"
-    build "$third/advanced/rust"
+    build "$third/${prefix}advanced/rust"
 else
     # The first build's programs kept aside, then the same folder built again from nothing.
-    second="$work/twice/advanced/rust"
+    second="$work/twice/${prefix}advanced/rust"
     mkdir -p "$second/target/release"
-    (cd "$work/with/advanced/rust/target/release" && cp -- *.exe *.dll "$second/target/release/")
-    rm -rf -- "$work/with/advanced/rust/target"
-    build "$work/with/advanced/rust"
+    (cd "$work/with/${prefix}advanced/rust/target/release" && cp -- *.exe *.dll "$second/target/release/")
+    rm -rf -- "$work/with/${prefix}advanced/rust/target"
+    build "$work/with/${prefix}advanced/rust"
 fi
 
 status=0
@@ -106,16 +112,16 @@ compare() {
     done
 }
 echo "standard, with and without the advanced tree:"
-compare "$work/with/rust" "$work/without/rust" codex-auto-resume-mcp.exe
+compare "$work/with/${prefix}rust" "$work/without/${prefix}rust" codex-auto-resume-mcp.exe
 echo "advanced, built twice ($([ -n "$elsewhere" ] && echo "in two folders" || echo "in one folder, from nothing")):"
-compare "$work/with/advanced/rust" "$second" codex-auto-resume-hook.exe
+compare "$work/with/${prefix}advanced/rust" "$second" codex-auto-resume-hook.exe
 if [ -n "$elsewhere" ]; then
     echo "advanced, built a third time in a deeper folder:"
-    compare "$work/with/advanced/rust" "$third/advanced/rust" codex-auto-resume-hook.exe
+    compare "$work/with/${prefix}advanced/rust" "$third/${prefix}advanced/rust" codex-auto-resume-hook.exe
 fi
 checkouts=()
 for folder in "$work/with" "$work/without" "$work/twice" "$third"; do
-    if [ -d "$folder/rust" ]; then checkouts+=("$(cd "$folder" && pwd -W)"); fi
+    if [ -d "$folder/${prefix}rust" ]; then checkouts+=("$(cd "$folder" && pwd -W)"); fi
 done
-python "$repo/advanced/rust/tools/profile_scan.py" "$work" "$(basename "${USERPROFILE:-$HOME}")" "${checkouts[@]}" || status=1
+python "$repo/src/advanced/rust/tools/profile_scan.py" "$work" "$(basename "${USERPROFILE:-$HOME}")" "${checkouts[@]}" || status=1
 exit $status

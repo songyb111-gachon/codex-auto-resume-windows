@@ -4,9 +4,9 @@ way the product makes them, in one temporary folder.
 `Home` writes the state (schema 3 or 4, by core's own schema code), the advanced edition's spend
 ledger (version 1 or 2, by its own statements) or none, the log and its rotated copies, the
 watcher's report as codex-compat-reporter reads it, and Codex's history. `SCENARIOS` are the homes
-advanced/tests/golden/report/ was made from: advanced/tests/reportgolden.py asks
+src/advanced/tests/golden/report/ was made from: src/advanced/tests/reportgolden.py asks
 codex-compat-reporter 1.5.0's own `build` what it writes of each, and
-advanced/tests/test_advanced_report_records.py holds the reader to that.
+src/advanced/tests/test_advanced_report_records.py holds the reader to that.
 
 Every time is fixed (`NOW` and before), in UTC, away from any daylight-saving change, so the logs'
 local times read back to the same moments in any time zone. The made-up person is ExampleUser.
@@ -29,8 +29,8 @@ import tempfile
 import time
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[2]
-for entry in (ROOT / "tests", ROOT / "advanced" / "src", ROOT / "src"):
+ROOT = Path(__file__).resolve().parents[3]
+for entry in (ROOT / "tests", ROOT / "src" / "advanced" / "src", ROOT / "src"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 

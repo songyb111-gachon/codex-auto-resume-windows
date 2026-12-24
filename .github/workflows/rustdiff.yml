@@ -17,7 +17,7 @@ name: rustdiff
 # checked flags), shared with the parts as an artifact; the families in parts dealt by their seconds (run.py --part, the deal
 # of scripts/test_parts.py over tests/data/rustdiff_durations.json); one job of its own for the live WMI holder (MwLiveTests,
 # the only case that needs CODEX_AR_LIVE_WMI). Each part keeps its report and seconds; a differing case fails its part with
-# an error annotation naming the family and the case. rust/RELEASE-TESTS.md, "The rustdiff families", says more. Nothing
+# an error annotation naming the family and the case. docs/rust/RELEASE-TESTS.md, "The rustdiff families", says more. Nothing
 # here publishes anything.
 on:
   schedule:
@@ -86,7 +86,7 @@ jobs:
           ref: ${{ inputs.ref || (github.event_name == 'schedule' && 'dev' || '') }}
           persist-credentials: false
       - name: Install the pinned toolchain
-        working-directory: rust
+        working-directory: src/rust
         shell: bash
         run: rustup toolchain install
       - name: Build both workspaces and every program the diffs start
@@ -96,37 +96,37 @@ jobs:
         # tests/test_rust_diff_ci.py holds this list to the harness's.
         shell: bash
         run: |
-          (cd rust && . tools/rustflags.sh release && cargo build --release --locked)
-          (cd rust && . tools/rustflags.sh && cargo build --locked -p car-platform --example probe)
-          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
-          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv --example advprobe --example advstore --example advcodex --example advfake --example advreport --example advhook --example advtrace --example advserve --example advcourier --example advaccount --example advusage --example advturns --example advtime --example advmeasure --example advportfix)
-          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin --example car-core-stub)
+          (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
+          (cd src/rust && . tools/rustflags.sh && cargo build --locked -p car-platform --example probe)
+          (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
+          (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv --example advprobe --example advstore --example advcodex --example advfake --example advreport --example advhook --example advtrace --example advserve --example advcourier --example advaccount --example advusage --example advturns --example advtime --example advmeasure --example advportfix)
+          (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin --example car-core-stub)
       - name: Keep the binaries for the parts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rustdiff-build
           path: |
-            rust/target/release/*.exe
-            rust/target/release/*.dll
-            rust/target/debug/examples/probe.exe
-            advanced/rust/target/release/*.exe
-            advanced/rust/target/release/*.dll
-            advanced/rust/target/release/examples/advprobe.exe
-            advanced/rust/target/release/examples/advstore.exe
-            advanced/rust/target/release/examples/advcodex.exe
-            advanced/rust/target/release/examples/advfake.exe
-            advanced/rust/target/release/examples/advreport.exe
-            advanced/rust/target/release/examples/advhook.exe
-            advanced/rust/target/release/examples/advtrace.exe
-            advanced/rust/target/release/examples/advserve.exe
-            advanced/rust/target/release/examples/advcourier.exe
-            advanced/rust/target/release/examples/advaccount.exe
-            advanced/rust/target/release/examples/advusage.exe
-            advanced/rust/target/release/examples/advturns.exe
-            advanced/rust/target/release/examples/advtime.exe
-            advanced/rust/target/release/examples/advmeasure.exe
-            advanced/rust/target/release/examples/advportfix.exe
-            advanced/rust/target/release/examples/car-core-stub.exe
+            src/rust/target/release/*.exe
+            src/rust/target/release/*.dll
+            src/rust/target/debug/examples/probe.exe
+            src/advanced/rust/target/release/*.exe
+            src/advanced/rust/target/release/*.dll
+            src/advanced/rust/target/release/examples/advprobe.exe
+            src/advanced/rust/target/release/examples/advstore.exe
+            src/advanced/rust/target/release/examples/advcodex.exe
+            src/advanced/rust/target/release/examples/advfake.exe
+            src/advanced/rust/target/release/examples/advreport.exe
+            src/advanced/rust/target/release/examples/advhook.exe
+            src/advanced/rust/target/release/examples/advtrace.exe
+            src/advanced/rust/target/release/examples/advserve.exe
+            src/advanced/rust/target/release/examples/advcourier.exe
+            src/advanced/rust/target/release/examples/advaccount.exe
+            src/advanced/rust/target/release/examples/advusage.exe
+            src/advanced/rust/target/release/examples/advturns.exe
+            src/advanced/rust/target/release/examples/advtime.exe
+            src/advanced/rust/target/release/examples/advmeasure.exe
+            src/advanced/rust/target/release/examples/advportfix.exe
+            src/advanced/rust/target/release/examples/car-core-stub.exe
           retention-days: 7
           if-no-files-found: error
 
@@ -168,7 +168,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: rustdiff-build
-          path: .
+          path: src
       - name: The diff families of this part, against v0.6.26
         shell: bash
         env:
@@ -218,7 +218,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: rustdiff-build
-          path: .
+          path: src
       - name: The live WMI holder, on the reference and on Rust
         # The only step that sets CODEX_AR_LIVE_WMI. The case IS a program of ours started through WMI (the measurement
         # helper and its heartbeat), which car-platform's launch guard refuses (spawn.rs start_detached): run.py's UNGUARDED

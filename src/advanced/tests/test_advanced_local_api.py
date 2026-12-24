@@ -5,7 +5,7 @@ Every test here talks to a real server on a real socket: 127.0.0.1, a port the s
 token is a fake Credential Manager's, the clock the test's own, the home a temporary folder, and what the control layer
 answers is either a stand-in that notes each call or core's real Control on that home. No other host is ever reached.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

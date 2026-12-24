@@ -7,7 +7,7 @@ ceiling unit (it starts, it does not send), that a hook that raises trips it off
 arm it, that arming touches only the advanced state, and that core carries the route out end to
 end. Nothing here starts a real process or reaches WMI: `pwsh` is faked.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

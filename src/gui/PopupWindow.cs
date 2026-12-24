@@ -2,7 +2,7 @@
 // (v0.6.27, S6.3d).
 //
 // ui/popup/window.py's Popup, hidden.py's PopupHidden and layers.py's PopupCard half, ported call for call; its messages
-// are gui/PopupMessages.cs (messages.py), the other half of this partial class. It runs on the host's UI thread, which owns
+// are src/gui/PopupMessages.cs (messages.py), the other half of this partial class. It runs on the host's UI thread, which owns
 // every window (P6-DESIGN 1.4).
 //
 // The popup's model stays in the core (DECISIONS.md, "The popup's model at the host boundary"): each `snapshot` event hands

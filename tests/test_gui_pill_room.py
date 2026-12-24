@@ -34,7 +34,7 @@ from codex_auto_resume import l10n  # noqa: E402
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LOCALES = ("en", "de", "ru", "ar")
-ADVANCED = next(iter(sorted((ROOT / "advanced" / "src").glob("*/locales"))))
+ADVANCED = next(iter(sorted((ROOT / "src" / "advanced" / "src").glob("*/locales"))))
 # (display scale, text size): 100, 150 and 200 %, each at text size 1 and at the largest a 3840 by 2160 screen allows.
 CASES = ((1.0, 1.0), (1.5, 1.0), (2.0, 1.0), (1.0, 2.25), (1.5, 2.25), (2.0, 1.75))
 
@@ -240,7 +240,7 @@ class PillRoomTests(unittest.TestCase):
         exe = work / "PillRoom.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
                                 "/main:CodexAutoResume.PillRoomProbe",
-                                "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)
@@ -351,9 +351,9 @@ class PillRoomTests(unittest.TestCase):
 
 class PillRoomSourceTests(unittest.TestCase):
     def test_the_least_is_a_named_constant_about_half_of_today(self):
-        window = guiscan.read("gui/SettingsApp.cs")
+        window = guiscan.read("src/gui/SettingsApp.cs")
         self.assertIn("internal const int TabPadX = 18, TabPadXLeast = 9, TabPadY = 8;", window)
-        self.assertIn("button.Padding = Pad(TabPadX, TabPadY, TabPadX, TabPadY);", guiscan.read("gui/Dashboard.cs"))
+        self.assertIn("button.Padding = Pad(TabPadX, TabPadY, TabPadX, TabPadY);", guiscan.read("src/gui/Dashboard.cs"))
 
 
 if __name__ == "__main__":

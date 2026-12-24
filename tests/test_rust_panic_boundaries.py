@@ -2,7 +2,7 @@
 
 Decision D15 (plans/v0627-rust/DECISIONS.md): panics are caught at every thread and DLL boundary; abort is reconsidered
 in v0.6.28. The d15a-d seats put a catch at each boundary the plan's inventory found; this holds them there, on the
-shipped sources of both workspaces (`rust/crates/*/src`, `advanced/rust/crates/*/src`; not car-harness, which never
+shipped sources of both workspaces (`src/rust/crates/*/src`, `src/advanced/rust/crates/*/src`; not car-harness, which never
 ships, nor tests, examples, a file's `#[cfg(test)]` items or the file a `#[cfg(test)] mod x;` names), read through tests/rustscan.py. Nothing is built or run.
 
 A boundary is one of:
@@ -46,7 +46,7 @@ CATCHERS = {"catch", "catch_unwind", "guarded", "quietly"}
 THREAD_STARTS = {"spawn_deep", "try_spawn_deep"}
 # A free function named like a catcher that is something else; its calls do not count as a catch in its own file.
 NOT_CATCHERS = {
-    ("advanced/rust/crates/car-adv/src/engine/usagestop/start.rs", "guarded"): "`body(gate)` inside core's usage guard: no catch",
+    ("src/advanced/rust/crates/car-adv/src/engine/usagestop/start.rs", "guarded"): "`body(gate)` inside core's usage guard: no catch",
 }
 # What a body may do before its catch: nothing that can panic in a way a person would see.
 HARMLESS_LET_CALLS = {"to_owned", "to_vec", "clone", "to_string", "args_os", "skip", "collect", "try_clone", "ok"}
@@ -63,48 +63,48 @@ WRAPPERS = {"exit", "AssertUnwindSafe", "Some", "Ok"}
 # starts the thread) -> (how many starts there, where the body's catch is, why). "where": (file, function) whose body
 # must call a catcher (a body built there and handed in), or None when the reason says why none is needed.
 ANSWERED = {
-    ("rust/crates/car-machine/src/stack.rs", "run_deep"): (
+    ("src/rust/crates/car-machine/src/stack.rs", "run_deep"): (
         1, None, "re-raises the body's panic on the caller by design; car_bridge's guard and main_for's catch rely on it"),
-    ("rust/crates/car-machine/src/stack.rs", "spawn_deep"): (
+    ("src/rust/crates/car-machine/src/stack.rs", "spawn_deep"): (
         2, None, "the deep stack itself: it runs the body its caller hands it, and each caller is held here"),
-    ("rust/crates/car-machine/src/stack.rs", "try_spawn_deep"): (
+    ("src/rust/crates/car-machine/src/stack.rs", "try_spawn_deep"): (
         2, None, "the deep stack itself: it runs the body its caller hands it, and each caller is held here"),
-    ("rust/crates/car-platform/src/spawn.rs", "Child::wait_with_output"): (
+    ("src/rust/crates/car-platform/src/spawn.rs", "Child::wait_with_output"): (
         1, None, "the standard-error reader; its join maps a panic to an io::Error the caller gets"),
-    ("rust/crates/car-platform/src/sync.rs", "held_elsewhere"): (
+    ("src/rust/crates/car-platform/src/sync.rs", "held_elsewhere"): (
         1, None, "one wait on a named mutex; its join's panic is read as 'held elsewhere'"),
-    ("advanced/rust/crates/car-adv/src/engine/anchor.rs", "thread_begin"): (
-        1, ("advanced/rust/crates/car-adv/src/engine/anchor.rs", "WindowAnchor::finish"),
+    ("src/advanced/rust/crates/car-adv/src/engine/anchor.rs", "thread_begin"): (
+        1, ("src/advanced/rust/crates/car-adv/src/engine/anchor.rs", "WindowAnchor::finish"),
         "the anchor's waiting thread runs `finish`, whose request wait is caught (D15-PANIC-PLAN 3.2)"),
-    ("advanced/rust/crates/car-adv/src/engine/updatecheck.rs", "thread_start"): (
-        1, ("advanced/rust/crates/car-adv/src/engine/updatecheck.rs", "IdleUpdateCheck::check"),
+    ("src/advanced/rust/crates/car-adv/src/engine/updatecheck.rs", "thread_start"): (
+        1, ("src/advanced/rust/crates/car-adv/src/engine/updatecheck.rs", "IdleUpdateCheck::check"),
         "the update check's thread runs `check`, whose span is caught so `running` is always cleared (3.2)"),
-    ("advanced/rust/crates/car-adv/src/engine/wake.rs", "thread_start"): (
-        1, ("advanced/rust/crates/car-adv/src/engine/wake.rs", "WakeForReset::watch"),
+    ("src/advanced/rust/crates/car-adv/src/engine/wake.rs", "thread_start"): (
+        1, ("src/advanced/rust/crates/car-adv/src/engine/wake.rs", "WakeForReset::watch"),
         "the wake timer's target is built in `watch`, its loop caught so `watching` is let go (3.2)"),
-    ("advanced/rust/crates/car-adv/src/engine/fleet.rs", "thread_spawn"): (
+    ("src/advanced/rust/crates/car-adv/src/engine/fleet.rs", "thread_spawn"): (
         1, None, "a pass that ends early is seen through the worker's `is_finished` and started again (3.2's 'recovers')"),
-    ("advanced/rust/crates/car-adv/src/control/fleet.rs", "spawn_access"): (
+    ("src/advanced/rust/crates/car-adv/src/control/fleet.rs", "spawn_access"): (
         1, None, "the access's sender is dropped by a panic, and the caller's recv_timeout reads that as no answer"),
-    ("advanced/rust/crates/car-adv/src/report/flow.rs", "Flow::start"): (
-        1, ("advanced/rust/crates/car-adv/src/report/flow.rs", "Flow::start"),
+    ("src/advanced/rust/crates/car-adv/src/report/flow.rs", "Flow::start"): (
+        1, ("src/advanced/rust/crates/car-adv/src/report/flow.rs", "Flow::start"),
         "the report job's body is built in `start`; its work runs inside catch_unwind and a panic trips the capability"),
 }
 
 # (file, function) -> why its catch is not its first statement. The catch must still be in it.
 RESIDUAL = {
-    ("rust/crates/car-host/src/abi/calls.rs", "answer"): (
+    ("src/rust/crates/car-host/src/abi/calls.rs", "answer"): (
         "D15's accepted residual: the null `out_len` check before the guard and `hand_out` after it can only fail on "
         "an allocation failure, which aborts anyway (abi.rs's D15 bullet; D15-PANIC-PLAN 2.1 and 7.2)"),
 }
 
 # (file, function, the call that must sit inside a catcher's argument): the catches inside a loop the plan named.
 SPANS = (
-    ("rust/crates/car-watcher/src/watchloop.rs", "run_loop", "tick_body"),
-    ("rust/crates/car-watcher/src/homes.rs", "Homes::tick", "tick"),
-    ("rust/crates/car-watcher/src/homes.rs", "Homes::watch", "watch"),
-    ("rust/crates/car-host/src/abi/calls.rs", "answer", "work"),
-    ("rust/crates/car-watcher/src/launcher.rs", "guarded", "main"),
+    ("src/rust/crates/car-watcher/src/watchloop.rs", "run_loop", "tick_body"),
+    ("src/rust/crates/car-watcher/src/homes.rs", "Homes::tick", "tick"),
+    ("src/rust/crates/car-watcher/src/homes.rs", "Homes::watch", "watch"),
+    ("src/rust/crates/car-host/src/abi/calls.rs", "answer", "work"),
+    ("src/rust/crates/car-watcher/src/launcher.rs", "guarded", "main"),
 )
 
 _SITES = re.compile(r"spawn|extern\s+\"|fn\s+main")
@@ -430,14 +430,14 @@ class PanicBoundaryTests(unittest.TestCase):
         self.assertLessEqual({"car_start", "car_stop", "car_bridge", "car_next_event", "car_post_action", "car_free",
                               "interrupted", "told", "each", "authorizer"}, externs)
         mains = {rel for kind, rel, *_ in sites if kind == "main"}
-        for rel in ("rust/crates/car-bin/src/main.rs", "rust/crates/car-bin/src/bin/mcp.rs",
-                    "rust/crates/car-bin/src/bin/setup.rs", "rust/crates/car-bin/src/bin/link.rs",
-                    "rust/crates/car-legacy/src/bin/pythonw.rs", "advanced/rust/crates/car-adv-bin/src/main.rs",
-                    "advanced/rust/crates/car-adv-bin/src/bin/hook.rs"):
+        for rel in ("src/rust/crates/car-bin/src/main.rs", "src/rust/crates/car-bin/src/bin/mcp.rs",
+                    "src/rust/crates/car-bin/src/bin/setup.rs", "src/rust/crates/car-bin/src/bin/link.rs",
+                    "src/rust/crates/car-legacy/src/bin/pythonw.rs", "src/advanced/rust/crates/car-adv-bin/src/main.rs",
+                    "src/advanced/rust/crates/car-adv-bin/src/bin/hook.rs"):
             self.assertIn(rel, mains)
         threads = [s for s in sites if s[0] == "thread"]
         self.assertGreater(len(threads), 40)
-        self.assertFalse(any(rel.startswith("rust/crates/car-harness/") for _, rel, *_ in sites))
+        self.assertFalse(any(rel.startswith("src/rust/crates/car-harness/") for _, rel, *_ in sites))
 
 
 # --- each rule shown to fail ------------------------------------------------------------------------------------------
@@ -453,7 +453,7 @@ def changed(rel: str, old: str, new: str) -> Scan:
     return Scan(Tree(ROOT, {rel: text.replace(old, new, 1)}, base=TREE))
 
 
-PLANT = "rust/crates/car-watcher/src/planted_d15.rs"
+PLANT = "src/rust/crates/car-watcher/src/planted_d15.rs"
 
 
 class ShownToFail(unittest.TestCase):
@@ -493,54 +493,54 @@ class ShownToFail(unittest.TestCase):
         self.assertEqual(planted(PLANT, caught).uncaught(), [])
 
     def test_the_console_handler_losing_its_catch(self):
-        rel = "rust/crates/car-platform/src/console.rs"
+        rel = "src/rust/crates/car-platform/src/console.rs"
         SCAN.function(rel, "handled")              # the split-out body Windows' callback hands its work to
         found = changed(rel, "car_machine::caught::catch(body)", "Ok::<(), ()>(body())").uncaught()
         self.assertTrue(any(rel in each and "interrupted" in each for each in found), found)
 
     def test_an_export_losing_its_guard(self):
-        rel = "rust/crates/car-host/src/abi/calls.rs"
+        rel = "src/rust/crates/car-host/src/abi/calls.rs"
         found = changed(rel, "    guarded(\"car_stop\", || {", "    Some({").uncaught()
         self.assertTrue(any("abi.rs" in each and "car_stop" in each for each in found), found)
 
     def test_the_bridge_export_reaching_past_answer(self):
-        rel = "rust/crates/car-host/src/abi/calls.rs"
+        rel = "src/rust/crates/car-host/src/abi/calls.rs"
         found = changed(rel, "let bytes = guarded(name, || {", "let bytes = Some({").uncaught()
         self.assertTrue(any("RESIDUAL" in each and "answer" in each for each in found), found)
         self.assertTrue(any("car_bridge" in each for each in found), found)
 
     def test_the_mcp_launcher_main_losing_its_catch(self):
-        rel = "rust/crates/car-bin/src/bin/mcp.rs"
+        rel = "src/rust/crates/car-bin/src/bin/mcp.rs"
         found = changed(rel, "car_bin::launcher::guarded(car_bin::launcher::run)", "car_bin::launcher::run()").uncaught()
         self.assertIn(rel + ":", self.only(found, rel))
 
     def test_the_hook_launcher_main_losing_its_catch(self):
-        rel = "advanced/rust/crates/car-adv-bin/src/bin/hook.rs"
+        rel = "src/advanced/rust/crates/car-adv-bin/src/bin/hook.rs"
         found = changed(rel, "std::panic::catch_unwind(hook_launcher::run).unwrap_or(0)", "hook_launcher::run()").uncaught()
         self.assertIn(rel + ":", self.only(found, rel))
 
     def test_a_main_handing_on_to_an_uncaught_function(self):
-        rel = "rust/crates/car-bin/src/lib.rs"
+        rel = "src/rust/crates/car-bin/src/lib.rs"
         found = changed(rel, "std::panic::catch_unwind(|| car_machine::stack::run_deep(move || setup(&edition, "
                              "&words)))\n        .unwrap_or(FAILED)",
                         "car_machine::stack::run_deep(move || setup(&edition, &words))").uncaught()
         self.assertTrue(any("bin/setup.rs" in each and "setup_main" in each for each in found), found)
 
     def test_a_new_program_without_a_catch(self):
-        rel = "rust/crates/car-bin/src/bin/planted.rs"
+        rel = "src/rust/crates/car-bin/src/bin/planted.rs"
         bare = "fn main() {\n    std::process::exit(work());\n}\nfn work() -> i32 { 0 }\n"
         self.assertIn(rel + ":1 main", self.only(planted(rel, bare).uncaught(), rel))
         caught = bare.replace("exit(work())", "exit(std::panic::catch_unwind(work).unwrap_or(1))")
         self.assertEqual(planted(rel, caught).uncaught(), [])
 
     def test_the_tick_outside_its_catch(self):
-        rel = "rust/crates/car-watcher/src/watchloop.rs"
+        rel = "src/rust/crates/car-watcher/src/watchloop.rs"
         found = changed(rel, "let result = guarded(|| {\n            crate::trip::wire(\"tick\");",
                         "let result = Ok::<_, ()>({\n            crate::trip::wire(\"tick\");").uncaught_spans()
         self.assertIn("tick_body runs outside a catcher", self.only(found, rel))
 
     def test_a_forwarded_body_losing_its_catch(self):
-        rel = "advanced/rust/crates/car-adv/src/engine/anchor.rs"
+        rel = "src/advanced/rust/crates/car-adv/src/engine/anchor.rs"
         found = changed(rel, "let answered = car_machine::caught::catch(move || match process {",
                         "let answered = Ok::<_, ()>(match process {").uncaught()
         self.assertIn("catch is gone", self.only(found, rel))
@@ -550,12 +550,12 @@ class ShownToFail(unittest.TestCase):
         self.assertIn(PLANT + ":1 fn guarded", self.only(planted(PLANT, bare).uncaught_catchers(), PLANT))
 
     def test_a_table_entry_left_behind(self):
-        rel = "advanced/rust/crates/car-adv/src/engine/wake.rs"
+        rel = "src/advanced/rust/crates/car-adv/src/engine/wake.rs"
         found = changed(rel, "pub fn thread_start(", "pub fn thread_started(").uncaught()
         self.assertTrue(any("ANSWERED %s thread_start" % rel in each for each in found), found)
 
     def test_a_harness_thread_is_not_held(self):
-        rel = "rust/crates/car-harness/src/planted_d15.rs"
+        rel = "src/rust/crates/car-harness/src/planted_d15.rs"
         text = "pub fn go() { std::thread::spawn(|| work()); }\nfn work() { let v = vec![0u8]; let _ = v[1]; }\n"
         self.assertEqual(planted(rel, text).uncaught(), [])
 

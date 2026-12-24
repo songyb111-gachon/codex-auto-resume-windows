@@ -56,7 +56,7 @@ def main(argv=None) -> int:
     results["diffs"] = run([sys.executable, "-X", "utf8", str(HERE / "run.py"), *([] if args.no_build else ["--build"]),
                             "--reference", tag, "-k", "diffs_edfix", "-k", "diffs_cli"], env=environment)
     results["car-bin note tests"] = run(["cargo", "test", "--locked", "-p", "car-bin", "--lib", "edition_note"],
-                                        cwd=ROOT / "rust", env=environment)
+                                        cwd=ROOT / "src" / "rust", env=environment)
     environment["PYTHONPATH"] = os.pathsep.join((str(ROOT / "src"), str(ROOT / "tests")))
     results["installer proof"] = run([sys.executable, "-X", "utf8", "-m", "unittest", "test_rust_edition_left"],
                                      env=environment)

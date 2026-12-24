@@ -4,7 +4,7 @@ started from the input box (rollout task_started, turn_attribution.turn_trigger 
 codex/values.taken_thread_source; any other trigger, none or no rollout leaves it out, and Codex's other own kinds
 stay out whatever started the turn.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

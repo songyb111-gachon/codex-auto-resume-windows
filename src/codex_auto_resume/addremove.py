@@ -6,7 +6,7 @@ it: the name and version and publisher people see, where the program is, and the
 installer's own uninstall, kept as a copy in the installation (`uninstall\\install.ps1`, put there by the
 installer), and the same command with -Silent for a caller that cannot answer or press a key. Since v0.6.16 the
 command a person runs from Settings > Apps shows it in the installer window: the installation's own Dashboard
-program with `--uninstall` and that kept script (gui/SettingsRemove.cs), which runs the script's uninstall with
+program with `--uninstall` and that kept script (src/gui/SettingsRemove.cs), which runs the script's uninstall with
 -Silent and shows how far it is; the quiet command still runs the script itself, with no window.
 
 One key per edition, by a fixed name (`CodexAutoResume`, and the advanced edition's with its word added), and only
@@ -41,7 +41,7 @@ FIRST_VERSION = "0.6.16"
 KEEP_ENTRY_ENV = "CODEX_AUTO_RESUME_KEEP_ENTRY"
 KEPT_FOLDER = "uninstall"
 KEPT_SCRIPT = "install.ps1"
-# The installation's Dashboard program, which shows the uninstall in the installer window (gui/SettingsRemove.cs).
+# The installation's Dashboard program, which shows the uninstall in the installer window (src/gui/SettingsRemove.cs).
 WINDOW = "CodexAutoResumeSettings.exe"
 WINDOW_SWITCH = "--uninstall"
 # The program's icon, which the installer puts beside the Dashboard program (build/make_release.py): the one Settings >

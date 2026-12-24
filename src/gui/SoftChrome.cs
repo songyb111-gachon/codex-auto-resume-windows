@@ -39,7 +39,7 @@ namespace CodexAutoResume
         internal Size Client;
         /// A window that can be resized by its edges, and is: not maximised.
         internal bool Sizable, Maximized, Mirrored;
-        /// v0.6.24 W5: the window's whole rectangle is its client area (its own outer corner, gui/SoftWindowShape.cs), so
+        /// v0.6.24 W5: the window's whole rectangle is its client area (its own outer corner, src/gui/SoftWindowShape.cs), so
         /// the left, right and bottom resize bands are answered here too, as the top one is.
         internal bool Edges;
         /// The top resize band, in device px: the frame Windows had at the top, now inside the client area.
@@ -441,7 +441,7 @@ namespace CodexAutoResume
         private CaptionButton tipFor;
         private SoftTipWindow tip;
         private readonly LayoutEventHandler dirtied;
-        // v0.6.24 W5: the window's own outer corner (gui/SoftWindowShape.cs), only where it asked for one and the switch is on.
+        // v0.6.24 W5: the window's own outer corner (src/gui/SoftWindowShape.cs), only where it asked for one and the switch is on.
         private WindowCorner corner;
         // v0.6.24-beta.2: the buttons stand in a row on the window's own ground (a dialog's title), not in a card's corner.
         private bool ground;
@@ -2666,7 +2666,7 @@ namespace CodexAutoResume
 
         private Padding OwnFrame()
         {
-            // v0.6.24 final: no frame at all while the dialog's outer corner is its own (gui/SoftWindowShape.cs).
+            // v0.6.24 final: no frame at all while the dialog's outer corner is its own (src/gui/SoftWindowShape.cs).
             if (chrome != null && chrome.Frameless) return Padding.Empty;
             CreateParams created = CreateParams;
             return Chrome.Frame(created.Style, created.ExStyle);

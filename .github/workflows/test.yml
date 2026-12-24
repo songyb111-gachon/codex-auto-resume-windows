@@ -37,7 +37,7 @@ jobs:
       gate: true
       main_view: ${{ github.ref != 'refs/heads/main' && github.base_ref != 'main' }}
 
-  # The release lane's files no Rust job runs (rust/RELEASE-TESTS.md: the advanced window modules and the files the proxy
+  # The release lane's files no Rust job runs (docs/rust/RELEASE-TESTS.md: the advanced window modules and the files the proxy
   # has not made GREEN), on the Python core as release.yml's `test` job runs them, in its two parts - on dev's tree and,
   # where the tree is not main's already, on main's with the Korean taken off (as the main-tree job ran them until beta.3).
   rest:
@@ -75,7 +75,7 @@ jobs:
         env:
           # The advanced lane's opt-ins, as test.yml's advanced lane set them.
           CODEX_AR_LIVE_WMI: "1"
-          CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema
+          CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/src/advanced/tests/data/app-server-schema
           CODEX_AR_TREE: ${{ matrix.tree == 'main' && 'main' || '' }}
           PART: ${{ matrix.part }}
           PARTS: "2"

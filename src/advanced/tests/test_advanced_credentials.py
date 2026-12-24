@@ -5,7 +5,7 @@ test reaches the real Credential Manager.
 
 Run from the repository root:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from codex_auto_resume_advanced.credentials import (SecretError, Secrets,  # noq
                                                     WindowsCredentials)
 from codex_auto_resume_advanced.state import TABLES  # noqa: E402
 
-PACKAGE = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced"
+PACKAGE = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
 
 
 class Kept:

@@ -3,7 +3,7 @@ r"""v0.6.24: focus rings for the keyboard only - none after the mouse (the maint
 The maintainer's screenshot of the v0.6.24-beta Dashboard: a page tab clicked with the mouse kept its blue keyboard ring. Every
 control draws its ring only as `Focused && ShowFocusCues`, which follows the window's UISF_HIDEFOCUS; Windows and WinForms
 clear that on keyboard input (Tab, Alt, F10) and nothing set it again, so after any keyboard use a click left a ring.
-FocusCues (gui/SoftChrome.cs), one message filter for every window with the chrome and every SoftDialog, now:
+FocusCues (src/gui/SoftChrome.cs), one message filter for every window with the chrome and every SoftDialog, now:
 
 - sets UISF_HIDEFOCUS on the window again at a mouse press anywhere in it - a tab, a page, a popup it owns - before the
   press reaches the control, so the control it focuses has no ring and neither has any other;
@@ -287,7 +287,7 @@ class FocusVisibleTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "FocusVisible.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.FocusVisibleProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.FocusVisibleProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

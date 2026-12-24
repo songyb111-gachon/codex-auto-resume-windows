@@ -12,7 +12,7 @@ review4 V1-V5 corrected it (the maintainer's answers of 2026-11-23): the message
 reset; it goes even with Continue after the reset off; the turn still needs the app to hold the conversation; and Resume
 before then returns it to the usual route.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest test_advanced_statement_stopped_route
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest test_advanced_statement_stopped_route
 """
 from __future__ import annotations
 

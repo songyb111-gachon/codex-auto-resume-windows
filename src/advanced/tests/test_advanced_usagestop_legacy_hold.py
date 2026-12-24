@@ -13,7 +13,7 @@ carries the stop that keeps the hold with no words and reads it by its rule (the
 release run is the first to see that tag: it is left out by its version.
 Where the tags are not in the checkout, CI fails and a local checkout skips.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_legacy_hold
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_legacy_hold
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ from codex_auto_resume_advanced.engine.usagestop import UsageStop  # noqa: E402
 from test_advanced_usagestop_carry import DAY  # noqa: E402
 from test_advanced_usagestop_continue_off import ContinueOffCase  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 SOURCE = "advanced/src/codex_auto_resume_advanced/engine/usagestop.py"
 RUN = ("v0.6.25", "v0.6.26-beta")
 # The first version whose hold has no words (review6 A1). Its tag and every later one hold this rule; the tags before it

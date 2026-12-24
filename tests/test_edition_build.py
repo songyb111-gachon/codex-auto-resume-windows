@@ -4,8 +4,8 @@ build/make_release.py builds either edition from the same code (v0.6.11, decisio
 build both in a temporary directory, with a stub runtime and stub executables standing in for
 the ones a release downloads and compiles, and hold what the pair has to be:
 
-* the standard archive is the same file whether the repository's advanced/ tree is there or not,
-  because the standard build only ever adds and nothing it adds is under advanced/;
+* the standard archive is the same file whether the repository's src/advanced/ tree is there or not,
+  because the standard build only ever adds and nothing it adds is under src/advanced/;
 * each archive is named by its edition's template in scripts/release.json, the one file every
   bootstrap builds the name it downloads from, and each is staged in a directory of its own;
 * each payload root holds exactly the two files every bootstrap requires there, and each archive
@@ -92,7 +92,7 @@ def stand_in(builder, work: Path, root: Path = ROOT) -> None:
     # make_gui.ps1 stamps what it builds, and the build refuses an executable without its tree's stamp:
     # the stand-ins are stamped for `root`, as a build of it would have left them.
     gui_stamp.write(built / builder.GUI_EXE, root, "standard", "window")
-    if (root / "advanced" / "gui" / "window.sources").is_file():
+    if (root / "src" / "advanced" / "gui" / "window.sources").is_file():
         gui_stamp.write(built / "advanced" / builder.GUI_EXE, root, "advanced", "window")
     builder.ROOT = root
     builder.CACHE = cache
@@ -134,7 +134,7 @@ def standard_sources(target: Path) -> Path:
         shutil.copyfile(ROOT / source, target / source)
     shutil.copytree(ROOT / "build" / "install", target / "build" / "install")
     # What the window's stamp is made of (build/gui_stamp.py): the standard sources and the two scripts.
-    shutil.copytree(ROOT / "gui", target / "gui", ignore=skip)
+    shutil.copytree(ROOT / "src" / "gui", target / "src" / "gui", ignore=skip)
     for name in gui_stamp.BUILD_SCRIPTS:
         shutil.copyfile(ROOT / name, target / name)
     return target
@@ -150,7 +150,7 @@ def required_by_bootstrap() -> list:
 
 class EditionBuildTests(unittest.TestCase):
     """Both editions built once, the standard one twice: from the repository as it is, and from
-    a copy of what it reads with no advanced/ beside it."""
+    a copy of what it reads with no src/advanced/ beside it."""
 
     @classmethod
     def setUpClass(cls):
@@ -170,9 +170,9 @@ class EditionBuildTests(unittest.TestCase):
         shutil.rmtree(cls.work, ignore_errors=True)
 
     def test_the_standard_archive_does_not_depend_on_the_advanced_tree(self):
-        """The by-construction proof, here: the same bytes with advanced/ beside the build and
+        """The by-construction proof, here: the same bytes with src/advanced/ beside the build and
         without it. build/edition_audit.py's (e) makes it again from the commit at release."""
-        self.assertFalse((self.work / "without" / "advanced").exists())
+        self.assertFalse((self.work / "without" / "src" / "advanced").exists())
         self.assertEqual(self.standard.read_bytes(), self.without.read_bytes())
 
     def test_each_archive_is_named_by_its_editions_template(self):
@@ -263,13 +263,13 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn('default="standard"', source)
 
     def test_the_build_list_is_only_ever_added_to(self):
-        """No tree the standard build copies is advanced/, and the advanced build adds its trees
+        """No tree the standard build copies is src/advanced/, and the advanced build adds its trees
         after the standard ones rather than choosing among them."""
         builder = load_builder("make_release_lists")
-        self.assertNotIn("advanced", builder.APP_TREES)
+        self.assertNotIn("src/advanced", builder.APP_TREES)
         for tree, placed in builder.ADVANCED_TREES:
             with self.subTest(tree):
-                self.assertTrue(tree.startswith("advanced/"))
+                self.assertTrue(tree.startswith("src/advanced/"))
                 self.assertTrue((ROOT / tree).is_dir())
                 self.assertTrue(placed.startswith(("src/", "skills/")))
         main = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
@@ -289,17 +289,17 @@ class WindowBuildScriptTests(unittest.TestCase):
         self.assertIn("[string]$Edition = 'standard'", self.script)
 
     def test_the_overlay_is_read_only_for_the_advanced_window(self):
-        self.assertEqual(self.script.count(r"Read-SourceList 'advanced\gui\window.sources'"), 1)
-        # v0.6.27: and the host's own list (gui/host.sources), which only the standard run reads.
+        self.assertEqual(self.script.count(r"Read-SourceList 'src\advanced\gui\window.sources'"), 1)
+        # v0.6.27: and the host's own list (src/gui/host.sources), which only the standard run reads.
         self.assertEqual(self.script.count("Read-SourceList '"), 3, "the window's list, the overlay and the host's")
-        self.assertEqual(self.script.count(r"Read-SourceList 'gui\host.sources'"), 1)
+        self.assertEqual(self.script.count(r"Read-SourceList 'src\gui\host.sources'"), 1)
         branch = self.script[self.script.index("if ($Edition -eq 'advanced') {\n    $WindowSources"):]
         branch = branch[:branch.index("}")]
-        self.assertIn(r"Read-SourceList 'advanced\gui\window.sources'", branch)
+        self.assertIn(r"Read-SourceList 'src\advanced\gui\window.sources'", branch)
         host = self.script[self.script.index("if ($Edition -eq 'standard') {"):]
         host = host[:host.index("\n}")]
-        self.assertIn(r"Read-SourceList 'gui\host.sources'", host)
-        self.assertNotIn(r"advanced\gui", host, "the host is one file for both editions")
+        self.assertIn(r"Read-SourceList 'src\gui\host.sources'", host)
+        self.assertNotIn(r"src\advanced\gui", host, "the host is one file for both editions")
 
     def test_the_advanced_window_goes_where_the_release_build_takes_it_from(self):
         builder = load_builder("make_release_window")
@@ -311,7 +311,7 @@ class WindowBuildScriptTests(unittest.TestCase):
     def test_it_compiles_no_launcher_and_places_cargos_since_the_rust_core(self):
         """v0.6.27: the MCP launcher is car-bin's Rust one (D18), so make_gui.ps1 compiles the window (and the host) alone;
         the standard run places the launcher from the standard workspace's release build beside them, as v0.6.26's
-        standard run left its own (advanced/tests/test_advanced_page_standard.py reads it there)."""
+        standard run left its own (src/advanced/tests/test_advanced_page_standard.py reads it there)."""
         self.assertEqual(self.script.count("\nBuild -Name "), 1)
         self.assertNotIn("-Name 'codex-auto-resume-mcp.exe'", self.script)
         self.assertNotIn("McpLauncher.cs", self.script)
@@ -404,7 +404,7 @@ class EditionWordTests(unittest.TestCase):
         refused = text.index("Write-Host ('edition: ' + $installedEdition)")
         self.assertLess(refused, text.index("exit $ExitOtherEdition"))
         self.assertEqual(text.count("Write-Host ('edition: '"), 2)
-        # Only the `update:` line is read by the window (gui/DashboardMaintenance.cs); this one is
+        # Only the `update:` line is read by the window (src/gui/DashboardMaintenance.cs); this one is
         # a line of its own and changes none that is read.
         self.assertNotIn("update: edition", text)
 

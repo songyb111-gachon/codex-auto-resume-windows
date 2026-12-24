@@ -2,17 +2,17 @@
 
 Twin of tests/test_motion_tray_story.py StoryTests: two of its tests hold the picture's plan (build/motion_plan.py's frames)
 to the popup's one-shot glide frame, `GLIDE_FRAME_MS` of the Python popup - the hover card fades in and the popup opens a
-frame every 16 ms, as the product's own timers tick. On the host that number is gui/PopupMotion.cs GlideFrameMs, the
+frame every 16 ms, as the product's own timers tick. On the host that number is src/gui/PopupMotion.cs GlideFrameMs, the
 interval the C# popup's and menu's fade timers are set to. Here the same tests - their own bodies, through `super()` - run
 with the Python module's constant replaced, for the length of each test, by the host's own value, asked of the C# through
 the plan probe (tests/rustdiff/PlanProbe.cs `constant`), so the plan is held to what the host does.
 
 And twin of DrawnTests' hover-card placement (S6.4f3): the card the picture shows is laid out by the host's own renderer
-(planproxy.HostTipRenderer over gui/SurfaceDrawn.cs TipLayout), placed by gui/TipCard.cs TipPlace and held to
-gui/TipPlan.cs TipGap, standing where the Python's TipRenderer, tip_place and TIP_GAP stood for the length of the test.
+(planproxy.HostTipRenderer over src/gui/SurfaceDrawn.cs TipLayout), placed by src/gui/TipCard.cs TipPlace and held to
+src/gui/TipPlan.cs TipGap, standing where the Python's TipRenderer, tip_place and TIP_GAP stood for the length of the test.
 
 And (seat ui3) twin of tests/test_motion_popup.py PopupPlanTests' two that hold the popup's motion picture to the popup's
-frame timer (`FRAME_MS` of the Python window: gui/PopupWindow.cs FrameMs on the host) and its one-shot glide frame (`GLIDE_FRAME_MS`):
+frame timer (`FRAME_MS` of the Python window: src/gui/PopupWindow.cs FrameMs on the host) and its one-shot glide frame (`GLIDE_FRAME_MS`):
 their own bodies, with both constants the host's for the length of the test (PlanProbe `constant`).
 
 No window is made: the probe answers constants and lays the card out in memory.
@@ -65,7 +65,7 @@ class StoryOnHostTests(original.StoryTests):
 
 
 def host_tip_gap() -> int:
-    """The hover card's gap from the taskbar and the icon on the host: gui/TipPlan.cs TipGap (PlanProbe `constant`)."""
+    """The hover card's gap from the taskbar and the icon on the host: src/gui/TipPlan.cs TipGap (PlanProbe `constant`)."""
     found = planproxy.PROBE.ask("constant", name="tip_gap")
     if os.environ.get("CAR_PLAN_MUTATE") == "constant":
         found += 1
@@ -75,7 +75,7 @@ def host_tip_gap() -> int:
 @unittest.skipUnless(os.name == "nt" and planproxy.CSC.is_file(), "the host's surfaces need the in-box C# compiler")
 class DrawnOnHostTests(original.DrawnTests):
     """Twin of DrawnTests' hover-card placement (S6.4f3): the picture's card (build/motion_tip.py TipFrames.reading) laid
-    out by the host's own renderer (gui/SurfaceDrawn.cs TipLayout, through planproxy.HostTipRenderer), placed by the
+    out by the host's own renderer (src/gui/SurfaceDrawn.cs TipLayout, through planproxy.HostTipRenderer), placed by the
     host's TipCard.TipPlace, and held to the host's TipGap - the test's own body, through `super()`, with those three
     standing where the Python's TipRenderer, tip_place and TIP_GAP stood, for the length of the test. Nothing is shown:
     the probe lays the card out in memory."""
@@ -109,7 +109,7 @@ del _twin, _first, _name
 
 
 def host_frame_ms() -> int:
-    """The popup's frame timer on the host: gui/PopupWindow.cs FrameMs (PlanProbe `constant`)."""
+    """The popup's frame timer on the host: src/gui/PopupWindow.cs FrameMs (PlanProbe `constant`)."""
     found = planproxy.PROBE.ask("constant", name="frame_ms")
     if os.environ.get("CAR_PLAN_MUTATE") == "constant":
         found += 1

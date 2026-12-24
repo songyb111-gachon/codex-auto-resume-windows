@@ -7,7 +7,7 @@
 //! Each case forces the panic through a seam the code already takes (the check `run`, the thread `start`/`begin`, the
 //! `Timer`, a harness's request) and runs the code's own thread as the product does: on a thread of its own, joined.
 //!
-//! Run: `cargo test --locked -p car-adv --test d15_engine` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test d15_engine` (in src/advanced/rust).
 
 #[path = "../examples/advtime/common.rs"]
 #[allow(dead_code)]

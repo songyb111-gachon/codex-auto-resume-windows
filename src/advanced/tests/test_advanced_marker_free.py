@@ -12,7 +12,7 @@ the standard edition sends.
 No test opens a real Codex or starts a process: the channel's session speaks to a fake app
 server that puts the item into codexsim's queue, the way Codex's own would.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

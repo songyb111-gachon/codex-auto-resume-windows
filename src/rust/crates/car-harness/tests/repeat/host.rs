@@ -124,7 +124,7 @@ fn answered(event: &Value) {
         "surfaces" => drop(post(r#"{"action": "tray_started"}"#)),
         "close" => drop(post(r#"{"action": "closed"}"#)),
         "notice" => {
-            // A notice's id is in its card, as the host reads it (gui/HostPump.cs).
+            // A notice's id is in its card, as the host reads it (src/gui/HostPump.cs).
             let id = common::get(common::get(event, "notice"), "id").clone();
             let mut done = Map::new();
             done.insert("action".into(), Value::from("notice_complete"));

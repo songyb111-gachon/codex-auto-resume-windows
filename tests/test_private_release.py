@@ -304,15 +304,15 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
                 self.assertIn("    uses: ./.github/workflows/rust.yml\n", _text(name))
 
     def test_the_launcher_is_there_before_every_suite_on_the_rust_core(self):
-        """make_gui.ps1 places the MCP launcher, rust/target/release/codex-auto-resume-mcp.exe, and the tests that read it
+        """make_gui.ps1 places the MCP launcher, src/rust/target/release/codex-auto-resume-mcp.exe, and the tests that read it
         skip where it is not. test.yml's Python-core jobs built it (ADDED); from the Rust gate every job that runs the suite
-        on the Rust core takes rust.yml's build first, which holds every program of rust/target/release - the launcher
+        on the Rust core takes rust.yml's build first, which holds every program of src/rust/target/release - the launcher
         among them - and test.yml builds nothing of its own."""
         build = _step(_jobs("rust.yml")["rust-build"], "Keep the binaries for the lanes")
-        self.assertIn("rust/target/release/*.exe", build)
+        self.assertIn("src/rust/target/release/*.exe", build)
         made = _step(_jobs("rust.yml")["rust-build"], "Build both workspaces (release, the checked flags) and the advanced "
                                                      "proxy's server")
-        self.assertIn("(cd rust && . tools/rustflags.sh release && cargo build --release --locked)", made)
+        self.assertIn("(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)", made)
         for job in ("rust-core", "rust-proxy", "rust-main-view", "rust-main-view-proxy"):
             with self.subTest(job=job):
                 block = _jobs("rust.yml")[job]
@@ -330,12 +330,12 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
         self.assertLess(restore, build)
         self.assertLess(build, block.index("python scripts/test_parts.py"))
         cached = _step(block, self.ADDED[0])
-        self.assertIn("rust/target/release/codex-auto-resume-mcp.exe", cached)
-        self.assertIn("key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', "
-                      "'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', "
-                      "'rust/crates/**', '.codex-plugin/plugin.json') }}", cached)
+        self.assertIn("src/rust/target/release/codex-auto-resume-mcp.exe", cached)
+        self.assertIn("key: mcp-launcher-${{ hashFiles('src/rust/Cargo.toml', 'src/rust/Cargo.lock', "
+                      "'src/rust/rust-toolchain.toml', 'src/rust/.cargo/config.toml', 'src/rust/tools/rustflags.sh', "
+                      "'src/rust/crates/**', '.codex-plugin/plugin.json') }}", cached)
         made = _step(block, self.ADDED[1])
-        self.assertIn("if [ ! -f rust/Cargo.toml ] || [ -f rust/target/release/codex-auto-resume-mcp.exe ]; "
+        self.assertIn("if [ ! -f src/rust/Cargo.toml ] || [ -f src/rust/target/release/codex-auto-resume-mcp.exe ]; "
                       "then exit 0; fi", made)
         self.assertIn("cargo build --release --locked -p car-bin --bin codex-auto-resume-mcp", made)
 
@@ -434,7 +434,7 @@ class TheProductNamesThePublicRepositoryWhereverItWasBuiltTests(unittest.TestCas
 
     def test_no_rust_source_reads_the_repository_a_run_is_in(self):
         seen = 0
-        for workspace in ("rust", "advanced/rust"):
+        for workspace in ("src/rust", "src/advanced/rust"):
             for folder, names, files in os.walk(str(ROOT / workspace)):
                 names[:] = [name for name in names if name not in ("target", ".git")]
                 for file in files:

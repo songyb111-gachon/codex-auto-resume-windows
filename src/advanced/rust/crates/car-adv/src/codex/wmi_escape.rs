@@ -554,7 +554,7 @@ pub fn role(hands: &mut dyn RoleHands, arguments: &[String]) -> i32 {
 
 #[cfg(test)]
 mod role_tests {
-    //! The reference's own `WmiEscapeTests` (advanced/tests/test_advanced_measure.py at v0.6.26), over stand-ins: the
+    //! The reference's own `WmiEscapeTests` (src/advanced/tests/test_advanced_measure.py at v0.6.26), over stand-ins: the
     //! heartbeat writes only its job words, the helper asks WMI with ShowWindow = 0 and never CreateFlags, the role
     //! dispatcher routes to each hand; and the Rust route's probe writes no bootstrap and starts the program's roles.
     use super::*;

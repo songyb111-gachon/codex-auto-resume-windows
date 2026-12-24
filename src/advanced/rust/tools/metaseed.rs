@@ -5,7 +5,7 @@
 //! Why (seat reprofix, measured 2026-11-30): cargo hashes a path package into its `-C metadata` by its path relative to
 //! the workspace root when it lies under that root, and by its ABSOLUTE path when it does not (cargo's
 //! `SourceId::stable_hash`; the stable way out, `profile.trim-paths`, is still nightly-only in cargo 1.100). The
-//! advanced workspace (advanced/rust, D2) reaches the standard crates by path (`../../rust/crates/...`, outside its
+//! advanced workspace (src/advanced/rust, D2) reaches the standard crates by path (`../../rust/crates/...`, outside its
 //! root), so their metadata - and the metadata of every crate that depends on them, which cargo mixes in - named the
 //! checkout folder. rustc turns `-C metadata` into each crate's StableCrateId, which orders the generic code a crate
 //! inlines from another, and so the layout: every advanced program differed by checkout folder. `--remap-path-prefix`
@@ -21,7 +21,7 @@
 //!   hashed stably: a registry crate, or one inside the workspace root). The new metadata is written beside the outputs
 //!   (`<crate><extra>.carmeta` and `lib<crate><extra>.carmeta`) for the crates that link this one.
 //! * Every other call (a registry crate, the standard workspace's own crates, `rustc -vV`, `--print`) runs unchanged.
-//!   The standard workspace (rust/) never reaches outside its root, so rustflags.sh does not even set the wrapper there.
+//!   The standard workspace (src/rust/) never reaches outside its root, so rustflags.sh does not even set the wrapper there.
 //!
 //! The metadata only has to be the same for the same unit and different for different units of one build, which this
 //! hash keeps: two units of one crate differ by their features (`--cfg`), crate type, profile flags or dependencies.

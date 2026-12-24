@@ -9,7 +9,7 @@ use car_config::Paths;
 /// `Restore-AfterFailedPick`): the whole recovery history, and left there where a restart ended that. A purge takes it
 /// with the state itself (REV-INST-7).
 const RESTORING: &str = "state.sqlite.restoring";
-/// The start at sign-in as the uninstall found it: install.ps1 `Save-SignInLeft`, gui/InstallerFlow.cs `SignInLeftAt`.
+/// The start at sign-in as the uninstall found it: install.ps1 `Save-SignInLeft`, src/gui/InstallerFlow.cs `SignInLeftAt`.
 const SIGN_IN_LEFT: &str = "sign-in-left.txt";
 
 fn in_state_dir(paths: &Paths, name: &str) -> String {

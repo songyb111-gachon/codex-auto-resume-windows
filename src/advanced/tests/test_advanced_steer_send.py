@@ -13,7 +13,7 @@ never folded into one.
 Held against core's own engine and store (takingcase.py); Codex's history, the holder count, the app's identity check and
 the pipe are the test's own (engine/steer.py's seams, and fakeipc's scratch pipe), so nothing here reaches a real Codex.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests -p test_advanced_steer_send.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests -p test_advanced_steer_send.py
 """
 from __future__ import annotations
 

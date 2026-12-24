@@ -48,7 +48,7 @@ def main(argv=None) -> int:
         command.append("--build")
     diffs = subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
     environment = dict(os.environ, CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "4"))
-    cargo = subprocess.run(["cargo", "test", "--locked", "-p", "car-policy", "--test", "edition_load"], cwd=ROOT / "rust",
+    cargo = subprocess.run(["cargo", "test", "--locked", "-p", "car-policy", "--test", "edition_load"], cwd=ROOT / "src" / "rust",
                            env=environment, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
     print("rediff against %s: diffs %s; edition_load %s" % (tag, "equal" if diffs == 0 else "DIFFER",
                                                            "ok" if cargo == 0 else "FAILED"))

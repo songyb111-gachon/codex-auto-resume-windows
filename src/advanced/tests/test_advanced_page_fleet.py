@@ -1,10 +1,10 @@
-"""See your other PCs in the window itself (v0.6.22, advanced/gui/AdvancedFleet.cs): the Overview's Other PCs list while it
+"""See your other PCs in the window itself (v0.6.22, src/advanced/gui/AdvancedFleet.cs): the Overview's Other PCs list while it
 is on and none while it is off, a greyed row, a clock that differs, how the folder stands; the card's name, folder and Save.
 The window is driven as the other page modules drive it (pagecase.py), its replies made by the real bridge or here.
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest advanced/tests/test_advanced_page_fleet.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest src/advanced/tests/test_advanced_page_fleet.py
 """
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ from codex_auto_resume_advanced.engine import fleet  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import BridgeCommand  # noqa: E402
 
 CAP = "fleet_view"
-CARD = ac.ROOT / "advanced" / "gui" / "AdvancedFleet.cs"
-PAGE = ac.ROOT / "advanced" / "gui" / "AdvancedPage.cs"
+CARD = ac.ROOT / "src" / "advanced" / "gui" / "AdvancedFleet.cs"
+PAGE = ac.ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs"
 FOLDER = "C:\\Sync\\codex-pcs"
 SHARE = "\\\\nas\\shared\\codex-pcs"
 
@@ -53,8 +53,8 @@ def on_snapshot():
 class CardSourceTests(unittest.TestCase):
     def test_it_is_compiled_into_the_advanced_window(self):
         listed = [line.split("#", 1)[0].strip() for line in
-                  (ac.ROOT / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()]
-        self.assertIn("advanced/gui/AdvancedFleet.cs", listed)
+                  (ac.ROOT / "src" / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()]
+        self.assertIn("src/advanced/gui/AdvancedFleet.cs", listed)
 
     def test_the_page_reads_builds_forgets_and_enables_it(self):
         page = source(PAGE)
@@ -93,7 +93,7 @@ class CardSourceTests(unittest.TestCase):
                 self.assertIn(key, statement.PAGE_KEYS)
                 self.assertEqual(english[key], fallback)
         for key in {key for key, _fallback in used}:
-            for locale_file in sorted((ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales").glob("*.json")):
+            for locale_file in sorted((ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales").glob("*.json")):
                 self.assertTrue(json.loads(locale_file.read_text(encoding="utf-8")).get(key, "").strip(), locale_file.name)
 
     def test_it_says_each_word_the_engine_can_stand_on(self):
@@ -108,10 +108,10 @@ class CardSourceTests(unittest.TestCase):
         self.assertIn("if (!fleetOn)", body)
 
     def test_the_standard_window_only_declares_the_point(self):
-        dashboard = (ac.ROOT / "gui" / "Dashboard.cs").read_text(encoding="utf-8")
+        dashboard = (ac.ROOT / "src" / "gui" / "Dashboard.cs").read_text(encoding="utf-8")
         self.assertIn("partial void OverviewRoomAsked(ref int under);", dashboard)
         self.assertNotIn("fleet", dashboard.lower())
-        self.assertNotIn("fleet", (ac.ROOT / "gui" / "DashboardPages.cs").read_text(encoding="utf-8").lower())
+        self.assertNotIn("fleet", (ac.ROOT / "src" / "gui" / "DashboardPages.cs").read_text(encoding="utf-8").lower())
 
 
 class PageTests(PageCase):

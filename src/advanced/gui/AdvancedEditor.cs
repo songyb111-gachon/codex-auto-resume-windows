@@ -2,7 +2,7 @@
 //
 // Codex Auto Resume - the prompt queue's editor (v0.6.19, issue #50): the one place a message is scheduled or changed.
 //
-// A child dialog in the Dashboard's design - the window's dialogs' frame (gui/DashboardActions.cs Dialog), one card of the
+// A child dialog in the Dashboard's design - the window's dialogs' frame (src/gui/DashboardActions.cs Dialog), one card of the
 // Settings page's rows on the canvas - for a new message or, filled, for one still waiting: the conversation (fixed for an
 // edit), the words in a box at the reading size (the type scale's figure step, 3 pt over the window's text: never under
 // 12 pt at 100%), counted to the bound, when it goes (after this turn, at a time, every day or every week), at which

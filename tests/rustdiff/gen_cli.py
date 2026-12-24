@@ -1,4 +1,4 @@
-"""Write car-bin's command-line tables (`rust/crates/car-bin/src/parsers_gen.rs`) from the reference tag's own parsers.
+"""Write car-bin's command-line tables (`src/rust/crates/car-bin/src/parsers_gen.rs`) from the reference tag's own parsers.
 
 The four argparse parsers `codex-auto-resume.exe` stands in for - `cli.build_parser()` (prog auto_resume),
 `scripts/plugin_setup.py`'s `build_parser()` (prog plugin_setup), `controlcli.build_parser()` (prog
@@ -21,7 +21,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-TARGET = ROOT / "rust" / "crates" / "car-bin" / "src" / "parsers_gen.rs"
+TARGET = ROOT / "src" / "rust" / "crates" / "car-bin" / "src" / "parsers_gen.rs"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 DUMP = r'''

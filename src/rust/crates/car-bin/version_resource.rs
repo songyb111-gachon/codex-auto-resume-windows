@@ -33,7 +33,7 @@ enum Program<'a> {
 /// (BRIDGE.md section 4) - and it takes a path past 260 characters as it is, as python.exe and pythonw.exe did, where
 /// Windows allows it at all (LongPathsEnabled; where it does not, the core's own calls name such a path in the extended
 /// form, car-machine's winpath::extended). A DLL carries none: Windows reads the setting off the program it is loaded in
-/// (gui/host.manifest).
+/// (src/gui/host.manifest).
 const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">

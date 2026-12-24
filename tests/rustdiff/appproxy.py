@@ -3,7 +3,7 @@
 `shim.install()` puts `App` below in place of `codex_auto_resume.app.App` as that module loads (`runtime.app.App`, the
 class the loop's own tests start, stays the reference's). It is the reference's class with the watcher's decisions asked
 of car-watcher's `App` - made over the test's own scratch home in a `car-harness serve` of this module's own
-(rust/crates/car-harness/src/watcherapp.rs): the first read of the settings and what is in force (`settings`, `_stored`,
+(src/rust/crates/car-harness/src/watcherapp.rs): the first read of the settings and what is in force (`settings`, `_stored`,
 `_settings_good`), `refresh_settings` (whether an edit is adopted, a failed read kept, what the engine is handed), the
 gate of `engine` (no engine on defaults a failed read left), `_notifier(source)`'s announce (whether a notification is
 shown at all, and by which route) and the card inbox (`_inbox`: car-watcher's events' inbox, attached, posted to and
@@ -47,7 +47,7 @@ def harness() -> Path:
     named = os.environ.get("CODEX_AR_HARNESS_EXE")
     if named:
         return Path(named)
-    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
+    target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "src" / "rust" / "target"
     return target / "release" / "car-harness.exe"
 
 
@@ -513,8 +513,8 @@ def _run_toasts(pwsh, answer):
 def _host_wires():
     """Which of the card stack's three wires the C# host's sources make (seat ui6): the icon posting cards_attached once
     it hosts the stack (TrayIcon.cs), a card's button posting notice_action and its end notice_complete (CardStack.cs).
-    CAR_APP_GUI_ROOT (mutation checks only) names a copy of gui/ to read instead."""
-    gui = Path(os.environ.get("CAR_APP_GUI_ROOT") or ROOT / "gui")
+    CAR_APP_GUI_ROOT (mutation checks only) names a copy of src/gui/ to read instead."""
+    gui = Path(os.environ.get("CAR_APP_GUI_ROOT") or ROOT / "src" / "gui")
 
     def posts(name, action):
         try:

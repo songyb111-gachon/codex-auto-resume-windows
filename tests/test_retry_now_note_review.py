@@ -1,4 +1,4 @@
-"""Reviewer's proof for v0.6.19-beta.2 (issue #50): the Pending note's order in ShowPendingNote (gui/DashboardData.cs).
+"""Reviewer's proof for v0.6.19-beta.2 (issue #50): the Pending note's order in ShowPendingNote (src/gui/DashboardData.cs).
 
 Fails on cf2984b6a. Once a row has any usage_check in the last day (control/records.py usage_checks_shown), the note
 under Pending shows that old reading INSTEAD of whatever a person's action on that row just said: Retry now's "The

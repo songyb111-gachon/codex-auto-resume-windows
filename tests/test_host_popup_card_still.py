@@ -3,7 +3,7 @@
 Twins of tests/test_popup_card_still.py's ShadowLayerTests and RecipeTests:
 
 * ShadowLayerTests: the originals' bodies through `super()`, with the popup's renderer and its shadow window's picture the
-  host's - gui/SurfaceRenderer.cs drawing the card alone and gui/SurfaceLayers.cs's CardLayers shading it, with no window
+  host's - src/gui/SurfaceRenderer.cs drawing the card alone and src/gui/SurfaceLayers.cs's CardLayers shading it, with no window
   (HostProbe.cs `card_shade`). The test's renderer and layer are stand-ins that keep its calls as one history of steps
   (draw, shade, drop), replayed from the start on one host renderer and one CardLayers for every question the test asks of
   them: the canvas, the card, the picture and its margin, the images kept, and the GDI+ objects alive (the patched

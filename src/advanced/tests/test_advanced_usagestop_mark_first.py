@@ -8,7 +8,7 @@ stop's errand marks first.
 
 The meter's errand is stood in for by saving the reading right after usage_pause's own P8 tick, inside the same tick.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_mark_first
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_mark_first
 """
 from __future__ import annotations
 

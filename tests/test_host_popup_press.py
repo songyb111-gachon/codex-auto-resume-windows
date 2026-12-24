@@ -11,7 +11,7 @@ Twins of tests/test_gui_v0623_surfaces.py's PopupPressTests:
 * `test_it_reaches_nothing_but_the_window`: the same rule over the host's half of hidden.py - PopupWindow's members of "the
   seventh press" (DayView, TitlePressed, Press, TitlePress, Sweeping, AsideWords, StepHidden), found by guiscan - with the
   host's names for what the reference's list keeps out (the core's actions and their posting, a read asked, a file, a log).
-* `test_the_title_is_no_target_...`: the original's body with the host's layout (gui/SurfaceRenderer.cs, its plan's items
+* `test_the_title_is_no_target_...`: the original's body with the host's layout (src/gui/SurfaceRenderer.cs, its plan's items
   and targets) and its hit test (PopupPlace.HitTest).
 
 Nothing is shown: the probe runs with CREATE_NO_WINDOW and makes no window.
@@ -41,7 +41,7 @@ NEVER = ("Actions", "Post(", "Run(", "Begin(", "RequestRead", "File.", "Journal"
 
 
 def host_member(type_name, member):
-    """One member of a type of the host's [surface] sources (gui/host.sources), as guiscan.member_body finds one of the
+    """One member of a type of the host's [surface] sources (src/gui/host.sources), as guiscan.member_body finds one of the
     window's: every part of the type, a declaration and never a call, by its braces."""
     pattern = re.compile(r"(?m)^[ \t]*(?:(?:%s)[ \t]+)*[\w<>,\[\]\.\?]+[ \t]+%s[ \t]*[\(\{]"
                          % ("|".join(guiscan.MODIFIERS), re.escape(member)))

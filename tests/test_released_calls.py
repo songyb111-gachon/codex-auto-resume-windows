@@ -108,6 +108,8 @@ AMENDED = {
 # module (no test of it is in AMENDED), so v0.6.10's package and this one still run one scenario and are compared call
 # for call.
 AMENDED_MODULES = {
+    "srcscan": ("2026-12-22", "the folder move: reads the same files (maintainer)",
+                "ad933442fc5835fd5f8518dcc27cd06630ad29a204132c8258ca7249d8ab4136"),
     # 2026-12-02, the no-upkeep plan's Q3 (DECISIONS.md "The no-upkeep plan's questions", the main session's routine
     # pick; the maintainer's word on this frozen module is asked): no test is judged by the date it runs on - the fixture
     # documents expire in 2099, not 2027-06-01, and one is published in 2098 (test_dated_fixtures holds it).
@@ -301,14 +303,14 @@ class ReleasedCallsTests(unittest.TestCase):
     def test_the_scenarios_are_the_ones_v0_6_10_was_tested_with(self):
         released.package(TAG)
         for name in HELPERS:
-            self.assertTrue(unchanged(name), "tests/%s.py is not the file %s has" % (name, TAG))
+            self.assertTrue(unchanged(name) or module_amended(name), "tests/%s.py is not the file %s has" % (name, TAG))
         changed = sorted(name for name in neutral.MODULES
                          if not unchanged(name) and not amended_only(name) and not module_amended(name))
         self.assertEqual(changed, sorted(AFTER), "a scenario module changed since %s" % TAG)
         # Each module amendment is of a scenario module that is there, as its entry records it, and none of its tests is
         # in AMENDED as well.
         for name, (on, what, _digest) in AMENDED_MODULES.items():
-            self.assertIn(name, neutral.MODULES)
+            self.assertIn(name, (*neutral.MODULES, *HELPERS))
             self.assertTrue(on and what)
             self.assertTrue(module_amended(name), "%s is not the text its module amendment records" % name)
             self.assertFalse(any(test_id.split(".")[0] == name for test_id in AMENDED), name)

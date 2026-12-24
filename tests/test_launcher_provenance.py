@@ -43,12 +43,12 @@ class Tree:
 
     def __init__(self, base: Path):
         self.root = base / "a tree"            # a space, as a profile path may have one
-        self.workspaces = {"standard": self.root / "rust", "advanced": self.root / "advanced" / "rust"}
-        self.sources = {"standard": [self.root / "rust" / "crates" / "car-bin" / "src" / name
+        self.workspaces = {"standard": self.root / "src" / "rust", "advanced": self.root / "src" / "advanced" / "rust"}
+        self.sources = {"standard": [self.root / "src" / "rust" / "crates" / "car-bin" / "src" / name
                                      for name in ("launcher.rs", "lib.rs", "bin/mcp.rs")],
-                        "advanced": [self.root / "advanced" / "rust" / "crates" / "car-adv-bin" / "src" / name
+                        "advanced": [self.root / "src" / "advanced" / "rust" / "crates" / "car-adv-bin" / "src" / name
                                      for name in ("hook_launcher.rs", "bin/hook.rs")]
-                        + [self.root / "rust" / "crates" / "car-platform" / "src" / "lib.rs"]}
+                        + [self.root / "src" / "rust" / "crates" / "car-platform" / "src" / "lib.rs"]}
         for edition, workspace in self.workspaces.items():
             for name in rust_release.WORKSPACE_INPUTS:
                 self.write(workspace / name, "# %s\n" % name)

@@ -20,7 +20,7 @@
 // same code take the sample for the live state: exampleSaid (CellsWritten, AdvancedRuns.cs) and exampleNames
 // (ConversationOf, AdvancedResets.cs).
 //
-// advanced/tests/test_advanced_examples.py holds the table to the registry (every capability has one), and
+// src/advanced/tests/test_advanced_examples.py holds the table to the registry (every capability has one), and
 // test_advanced_page_examples*.py drive the view and audit its layout through the hooks at the end of this file.
 //
 // C# 5 (the in-box compiler), as the rest of the window.
@@ -197,7 +197,7 @@ namespace CodexAutoResume
         private const int Detected = -410, Reset = -170, Ahead = 210;
 
         /// The example of every capability the page shows, in no order: registry.REGISTRY - registry.DEFINITIONS and the
-        /// waiting ones let out - each have one (advanced/tests/test_advanced_examples.py). A hidden capability's is in
+        /// waiting ones let out - each have one (src/advanced/tests/test_advanced_examples.py). A hidden capability's is in
         /// HeldExamples, and only this table opens from a card.
         private static CapabilityExample[] Examples()
         {
@@ -412,7 +412,7 @@ namespace CodexAutoResume
 
         /// The examples of the capabilities registry.WAITING still holds back (hidden: no card, so nothing to open one from).
         /// Their code is kept whole, as the capabilities' own is: the build that lets one out moves its entry to Examples()
-        /// (advanced/tests/test_advanced_examples.py holds the two tables to registry.REGISTRY and WAITING). The window's
+        /// (src/advanced/tests/test_advanced_examples.py holds the two tables to registry.REGISTRY and WAITING). The window's
         /// audit builds these too, so one let out is audited already.
         private static CapabilityExample[] HeldExamples()
         {

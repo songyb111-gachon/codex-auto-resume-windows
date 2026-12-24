@@ -33,9 +33,13 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from move_sources import (gate_inputs, judge_layout, layout_rules, new_path, old_path, revision_path,
+                          read_digest, read_set_matches, same_reads_ast, path_only, rewrite_text)
 LIST = ROOT / "tests" / "tag_amendments.json"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ON_CI = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -216,7 +220,7 @@ class ShapeTests(unittest.TestCase):
         for path, entry in self.listing["amended"].items():
             for twin in re.findall(r"\b(?:rust|advanced|tests)/[\w./-]+\.(?:rs|py|sh)\b", entry.get("twin", "")):
                 with self.subTest(path=path, twin=twin):
-                    self.assertTrue((ROOT / twin).is_file(), twin)
+                    self.assertTrue((ROOT / new_path(twin, self.listing["path_only"]["compat"])).is_file(), twin)
                     named += 1
         self.assertGreaterEqual(named, 7)
 
@@ -330,6 +334,74 @@ class JudgeTests(unittest.TestCase):
         self.assertTrue(any("tests/new.py is on the list but the tag has no such file" in each for each in found), found)
 
 
+
+    def path_case(self, old, now, *, listed=True, extra_paths=(), amended=False):
+        path = "fixture/path.py"
+        files = [path, "gui/Window.cs", *extra_paths]
+        listing = {"amended": {}, "restored": {}, "dev": {}, "retired": {}, "no_verdict": {}}
+        tag = old
+        if amended:
+            tag = b"the tag's original text\n"
+            listing["amended"][path] = {"sha256": digest(old)}
+        listing["path_only"] = {"compat": "keep", "moves": layout_rules(files, "keep"),
+                                "files": [path] if listed else []}
+        return judge_layout(listing, {path: tag}, {path: old}, {path: now}, files)
+
+    def test_path_only_accepts_tag_and_existing_amendment(self):
+        old = b'ROOT / "gui" / "Window.cs"\nassert count == 1\n'
+        now = b'ROOT / "src" / "gui" / "Window.cs"\nassert count == 1\n'
+        for amended in (False, True):
+            self.assertEqual(self.path_case(old, now, amended=amended), ([], {"fixture/path.py": old}))
+
+    def test_path_only_list_is_exact(self):
+        old = b'ROOT / "gui" / "Window.cs"\n'
+        now = b'ROOT / "src" / "gui" / "Window.cs"\n'
+        self.assertTrue(self.path_case(old, now, listed=False)[0])
+        self.assertTrue(self.path_case(old, old)[0])
+
+    def test_path_only_refuses_non_path_edits(self):
+        old = b'ROOT / "gui" / "Window.cs"\nassert count == 1\n'
+        now = b'ROOT / "src" / "gui" / "Window.cs"\nassert count == 1\n'
+        self.assertTrue(self.path_case(old, now + b"x")[0])
+        self.assertTrue(self.path_case(old, now.replace(b"== 1", b"== 2"))[0])
+
+    def test_path_only_refuses_installed_and_historical_paths(self):
+        for old, now in (
+            (b'installed_root / "gui" / "Window.cs"\n', b'installed_root / "src" / "gui" / "Window.cs"\n'),
+            (b'git show v0.6.26:gui/Window.cs\n', b'git show v0.6.26:src/gui/Window.cs\n'),
+            (b'"payload/app/gui/Window.cs"\n', b'"payload/app/src/gui/Window.cs"\n'),
+        ):
+            self.assertTrue(self.path_case(old, now)[0])
+
+    def test_path_only_refuses_ambiguous_layout(self):
+        old = b'ROOT / "gui" / "Window.cs"\n'
+        now = b'ROOT / "src" / "gui" / "Window.cs"\n'
+        self.assertTrue(self.path_case(old, now, extra_paths=("src/gui/Window.cs",))[0])
+
+    def test_same_reads_refuses_missing_or_extra_files(self):
+        files = ["gui/Window.cs", "gui/Other.cs"]
+        entry = {"files": sorted(files), "sha256": read_digest(files)}
+        self.assertTrue(read_set_matches(entry, files))
+        self.assertFalse(read_set_matches(entry, files[:1]))
+        self.assertFalse(read_set_matches(entry, files + ["gui/Extra.cs"]))
+
+    def test_same_reads_refuses_a_changed_assertion_or_expected_value(self):
+        path = "tests/test_release_list_bound.py"
+        old = b'files = [*sorted((ROOT / "src").rglob("*.py"))]\nself.assertEqual(count, 1)\n'
+        inventory = {path, "src", "src/auto_resume.py", "src/codex_auto_resume"}
+        moved = rewrite_text(old.decode(), path, "keep", inventory).encode()
+        self.assertTrue(same_reads_ast(old, moved, path, "keep", inventory))
+        self.assertFalse(same_reads_ast(old, moved.replace(b"assertEqual", b"assertNotEqual"), path, "keep", inventory))
+        self.assertFalse(same_reads_ast(old, moved.replace(b"count, 1", b"count, 2"), path, "keep", inventory))
+
+    def test_standards_paths_refuse_a_changed_word(self):
+        path = "docs/STANDARDS.md"
+        old = b'Only gui/Window.cs reads this.\n'
+        moved = b'Only src/gui/Window.cs reads this.\n'
+        inventory = {path, "gui", "gui/Window.cs"}
+        self.assertTrue(path_only(old, moved, path, "keep", inventory))
+        self.assertFalse(path_only(old, moved.replace(b"Only", b"Also"), path, "keep", inventory))
+
 class BranchTests(unittest.TestCase):
     """The checkout against the tag."""
 
@@ -342,11 +414,17 @@ class BranchTests(unittest.TestCase):
                 raise AssertionError("%s is not in the checkout: CI fetches every tag" % cls.tag)
             raise unittest.SkipTest("%s is not in this checkout" % cls.tag)
         cls.tagged = tag_blobs(cls.tag)
-        cls.here = here_blobs(cls.tagged)
-        cls.digests = {path: here_digest(path) for path in cls.tagged}
+        locations, cls.path_problems, recovered = gate_inputs(ROOT, cls.listing)
+        actual = here_blobs(locations.values())
+        cls.here = {old: actual[new] for old, new in locations.items()}
+        cls.digests = {old: here_digest(new) for old, new in locations.items()}
+        original = tag_blobs(cls.listing["path_only"]["baseline"])
+        for path, data in recovered.items():
+            cls.here[path] = original[path]
+            cls.digests[path] = digest(data)
 
     def test_every_tag_file_is_the_tags_devs_or_on_the_list(self):
-        problems = judge(self.listing, self.tagged, self.here, self.digests)
+        problems = self.path_problems + judge(self.listing, self.tagged, self.here, self.digests)
         self.assertEqual(problems, [], "\n" + "\n".join(problems))
 
     def test_every_amendment_was_made_by_the_commits_it_names(self):
@@ -354,14 +432,14 @@ class BranchTests(unittest.TestCase):
         # only what it changed itself beyond the automatic merge of its parents (--diff-merges=remerge), so a
         # conflict's resolution can be named and a merge is never credited with its branches' edits.
         made = git("log", "--format=@%H", "--name-only", "--diff-merges=remerge", "%s..HEAD" % self.tag,
-                   "--", *SCOPES)
+                   "--", *SCOPES, "src/advanced/tests")
         self.assertEqual(made.returncode, 0, made.stderr)
         touched, commit = {}, None
         for line in made.stdout.decode("utf-8").splitlines():
             if line.startswith("@"):
                 commit = line[1:]
             elif line.strip():
-                touched.setdefault(line.strip(), set()).add(commit)
+                touched.setdefault(old_path(line.strip()), set()).add(commit)
         for path, entry in self.listing["amended"].items():
             with self.subTest(path):
                 commits = touched.get(path, set())
@@ -372,7 +450,7 @@ class BranchTests(unittest.TestCase):
     def test_devs_versions_are_dev_s_commits(self):
         for path, entry in self.listing["dev"].items():
             with self.subTest(path):
-                shown = git("show", "%s:%s" % (entry["commit"], path))
+                shown = git("show", "%s:%s" % (entry["commit"], revision_path(ROOT, entry["commit"], path)))
                 self.assertEqual(shown.returncode, 0, shown.stderr)
                 self.assertEqual(digest(shown.stdout), entry["sha256"])
                 self.assertEqual(git("merge-base", "--is-ancestor", self.tag, entry["commit"]).returncode, 0,

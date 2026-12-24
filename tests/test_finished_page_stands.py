@@ -211,7 +211,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn("return;", kept)
         # The look is the installer's lock by its literal name, beside Repair's (DashboardMaintenance.cs): the window's
         # mutex names stay readable (tests/test_gui_theme.py), and a test looks at a lock of its own through InstallLockHeld.
-        self.assertIn("InstallationRunsNow = LookAtInstallLock;", guiscan.type_body("SettingsForm", "gui/DashboardMaintenance.cs"))
+        self.assertIn("InstallationRunsNow = LookAtInstallLock;", guiscan.type_body("SettingsForm", "src/gui/DashboardMaintenance.cs"))
         look = guiscan.member_body("SettingsForm", "LookAtInstallLock")
         self.assertIn('new System.Threading.Mutex(false, "Local\\\\CodexAutoResume.Install")', look)
         self.assertIn("bool held = InstallLockHeld(gate);", look)
@@ -232,7 +232,7 @@ class SourceTests(unittest.TestCase):
                 self.assertLess(body.index("if (AnsweredAfterOwn())"), body.index("OpenNewDashboard("))
 
     def test_the_finished_page_is_the_persons_to_close(self):
-        window = squeeze(guiscan.type_body("InstallerWindow", "gui/InstallerWindow.cs"))
+        window = squeeze(guiscan.type_body("InstallerWindow", "src/gui/InstallerWindow.cs"))
         self.assertIn("if (m.Msg == WM_SHOWWINDOW && (running || Modal) && m.WParam == IntPtr.Zero && "
                       "m.LParam.ToInt64() == SW_PARENTCLOSING)", window)
         closing = squeeze(guiscan.member_body("InstallerWindow", "OnFormClosing"))

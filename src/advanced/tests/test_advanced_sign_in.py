@@ -9,7 +9,7 @@ there, and a permission refusal (403) is never taken up; watched, it only journa
 spent before the send; past its ceilings nothing is taken up; a send it cannot prove turns it off; a
 policy refuses it; MCP arms nothing; and its code names no sign-in of Codex's.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

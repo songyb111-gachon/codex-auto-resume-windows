@@ -41,7 +41,7 @@ def advanced_tree(tag: str | None = None) -> Path:
     tag = tag or reference.TAG
     folder = Path(tempfile.mkdtemp(prefix="car-v0627-edfix-tree-"))
     shutil.copytree(gen_cli.tree(tag), folder, dirs_exist_ok=True)
-    package = advref.package(tag) / "advanced" / "src" / "codex_auto_resume_advanced"
+    package = advref.trees(tag)[1] / "codex_auto_resume_advanced"
     shutil.copytree(package, folder / "src" / "codex_auto_resume_advanced")
     return folder
 

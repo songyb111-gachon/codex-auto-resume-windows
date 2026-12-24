@@ -1,4 +1,4 @@
-"""The host's table of strong directions (gui/SurfaceBidi.cs), written from the product's Python's own unicodedata.
+"""The host's table of strong directions (src/gui/SurfaceBidi.cs), written from the product's Python's own unicodedata.
 
 l10n.first_strong reads unicodedata.bidirectional; .NET Framework has no bidirectional class, so the host carries the
 runs of the classes first_strong tells apart - L, and R or AL - as the product's Python has them. That Python is the
@@ -24,7 +24,7 @@ import sys
 import unicodedata
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / "gui" / "SurfaceBidi.cs"
+TARGET = ROOT / "src" / "gui" / "SurfaceBidi.cs"
 # The Unicode of the product's bundled Python (3.14.10): the only one this table may be written from.
 UNICODE = "16.0.0"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -63,7 +63,7 @@ def pack(starts) -> str:
 
 
 def unpack(packed: str) -> list:
-    """pack's inverse, as gui/SurfaceBidi.cs's Unpack reads it."""
+    """pack's inverse, as src/gui/SurfaceBidi.cs's Unpack reads it."""
     starts, at, previous = [], 0, 0
     while at < len(packed):
         distance, shift = 0, 0

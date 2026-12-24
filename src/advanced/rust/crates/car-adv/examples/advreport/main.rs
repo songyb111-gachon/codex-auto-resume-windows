@@ -1,5 +1,5 @@
 //! advreport: the Rust side of S7.3c's differential tests of the compatibility report (tests/rustdiff/diffs_advreport_*.py).
-//! Dev only, never shipped, built on demand (`cargo build --release -p car-adv --example advreport` in advanced/rust).
+//! Dev only, never shipped, built on demand (`cargo build --release -p car-adv --example advreport` in src/advanced/rust).
 //!
 //! One request on stdin: `{"cases": [[op, arg, ...], ...]}`; one answer on stdout: `{"results": [{"ok": v} | {"error":
 //! "Class", "code": word?}]}`, written by car-machine's writer. Every home a case names is a scratch folder the reference

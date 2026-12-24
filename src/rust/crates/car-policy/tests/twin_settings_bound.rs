@@ -1,5 +1,5 @@
 //! Rust twin of tests/test_settings_size.py BoundTests `test_a_save_past_the_bound_is_refused_and_writes_nothing`
-//! (rust/LEDGER-DIFFS-REVIEW.md C10), which the core proxy cannot carry: it patches `settings.MAX_SETTINGS_BYTES` down
+//! (docs/rust/LEDGER-DIFFS-REVIEW.md C10), which the core proxy cannot carry: it patches `settings.MAX_SETTINGS_BYTES` down
 //! to 4096. Exercise the same save with that bound, including an absent destination folder.
 
 use car_machine::json::{Map, Value};

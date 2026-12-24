@@ -49,8 +49,8 @@ CATALOGS = ROOT / "src" / "codex_auto_resume" / "locales"
 BASIS = ROOT / "build" / "l10n"
 # The advanced edition's (`--advanced`). The directory is found rather than named: this file is
 # the standard edition's, and names no module of the other.
-ADVANCED_CATALOGS = next(iter(sorted((ROOT / "advanced" / "src").glob("*/locales"))),
-                         ROOT / "advanced" / "src" / "locales")
+ADVANCED_CATALOGS = next(iter(sorted((ROOT / "src" / "advanced" / "src").glob("*/locales"))),
+                         ROOT / "src" / "advanced" / "src" / "locales")
 ADVANCED_BASIS = BASIS / "advanced"
 
 

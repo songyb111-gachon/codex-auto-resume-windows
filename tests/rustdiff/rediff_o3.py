@@ -4,7 +4,7 @@
 
 Says which of the Python files the rows follow differ between v0.6.26 and the tag (`git diff --stat v0.6.26 TAG`): the
 probes whose asking branches the rows are read from (measure.py) and the completion they guard (evidence.py). A probe
-that changed its branches wants its row read again (rust/GROUNDWORK.md "Seat O3"). Then it runs the families that hold
+that changed its branches wants its row read again (docs/rust/GROUNDWORK.md "Seat O3"). Then it runs the families that hold
 the rows with the tag as the reference, on the bundled Python (`run.py --build --reference TAG --reference-python
 bundled`): diffs_audit0's O3Diff (a record per row family, contradicted and allowed), diffs_advmeasure's
 MeasureEvidenceDiff (audit0's M1 completions) and diffs_intended. Exit 0 only when every other case is equal and no
@@ -19,7 +19,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-FOLLOWED = ["advanced/src/codex_auto_resume_advanced/%s.py" % name for name in ("measure", "evidence", "vocabulary")]
+FOLLOWED = ["src/advanced/src/codex_auto_resume_advanced/%s.py" % name for name in ("measure", "evidence", "vocabulary")]
 BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FAMILIES = ("O3Diff", "MeasureEvidenceDiff", "diffs_intended")

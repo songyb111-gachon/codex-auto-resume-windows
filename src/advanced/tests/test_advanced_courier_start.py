@@ -11,7 +11,7 @@ python.exe stands in for pythonw.exe beside it, started with CREATE_NO_WINDOW, s
 seen. build/make_release.py's check_courier_starts runs the same command under the real bundled runtime
 (tests/test_courier_start_build.py).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_courier_start.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_courier_start.py
 """
 from __future__ import annotations
 

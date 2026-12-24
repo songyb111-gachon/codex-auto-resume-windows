@@ -1,6 +1,6 @@
 r"""v0.6.11: the Dashboard for a screen reader and at Windows' text size, and the Overview's line under Waiting.
 
-* **A name for everything a person can act on.** The layout audit (gui/WindowAudit.cs, AuditSpoken) asks every
+* **A name for everything a person can act on.** The layout audit (src/gui/WindowAudit.cs, AuditSpoken) asks every
   button, tab, switch, check box, choice, drop-down, text box, number and list on every page, Settings section
   and dialog for the name a screen reader says, in every language at every scaling - LayoutAuditTests carries
   its findings with every other; here it is shown one control with no name, so a quiet report is the audit

@@ -1,7 +1,7 @@
 """gh, as the compatibility report runs it (car-adv `report/github.rs`), held to the tag's `report/github.py`.
 
 Nothing here starts gh, finds the real one or reaches GitHub. The reference is run with the tag's own stand-in for gh
-(`advanced/tests/ghfake.py`: `FakeGh`, which answers as GitHub would for one person, from a few facts a test sets), and a
+(`src/advanced/tests/ghfake.py`: `FakeGh`, which answers as GitHub would for one person, from a few facts a test sets), and a
 recorder around it writes down every call - the argument list, the environment (as a digest), the folder, the bytes on
 standard input, the timeout and the creation flags - and what it was answered. The Rust side runs the same program of
 `inspect` and `publish` steps over a runner that answers that script in order, writing down the calls it is made; the

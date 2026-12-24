@@ -26,7 +26,7 @@ nothing for the plug to take up - and is not a TypeError of the scenario's own m
 
 In the advanced lane each scenario runs a third time, with the advanced package's own plug for
 a home of its own where nothing was ever turned on (`real_plug`). The core suite there cannot
-show it: core takes the package only from beside itself, so with advanced/src on the path the
+show it: core takes the package only from beside itself, so with src/advanced/src on the path the
 suite is still the standard edition, and DeferringPlug is only a stand-in for the real one.
 """
 from __future__ import annotations
@@ -54,7 +54,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HERE = Path(__file__).resolve().parent
 # Where the advanced package is in the repository, and the variable that names a run's edition
 # (tests/editions.py, LEG).
-ADVANCED_SRC = ROOT / "advanced" / "src"
+ADVANCED_SRC = ROOT / "src" / "advanced" / "src"
 LEG = "CODEX_AR_EDITION"
 for entry in (str(ROOT / "src"), str(HERE)):
     if entry not in sys.path:

@@ -23,7 +23,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = (ROOT / "src" / "codex_auto_resume", ROOT / "advanced" / "src" / "codex_auto_resume_advanced")
+PACKAGES = (ROOT / "src" / "codex_auto_resume", ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced")
 
 
 def load_builder():

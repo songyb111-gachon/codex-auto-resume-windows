@@ -129,13 +129,13 @@ COPIES = {PANEL: DOCS / "settings-panel.png", SETTINGS: DOCS / "settings-window.
 # when it changes what it computes.
 WINDOW_INPUTS = (
     ".codex-plugin/plugin.json",          # the version in the footer, and the version resource
-    # Its C#, as one input: the compile list is `gui/window.sources` since v0.6.10-alpha,
+    # Its C#, as one input: the compile list is `src/gui/window.sources` since v0.6.10-alpha,
     # and naming the four files here would be the eighteenth copy of that list - one that
     # goes quietly out of date the day the window is split into more files. `window_digest`
     # below hashes every compiled source in compile order, so a file added to the window is
     # an input without anybody adding it here.
     "<window sources>",
-    "gui/app.manifest",                   # its DPI awareness, and so its size
+    "src/gui/app.manifest",                   # its DPI awareness, and so its size
     "assets/codex-auto-resume.ico",       # the mark in the title bar, which is captured
     "build/capture_window.ps1",           # how much of the window is captured (--capture)
     # v0.6.20: how a still is drawn offscreen - the window's render job and the answers it is given. v0.6.24: with no
@@ -1943,7 +1943,7 @@ ICON_ROOTS = (("ui.tray", "IconFrames"), ("ui.tray", "icon_frame"), ("ui.tray", 
 BREATHE_FPS = 30
 # The surfaces `--breathe` draws over a capture. The popup and the card are drawn moving where they are made.
 CAPTURED = ("window", "panel")
-# The window's lights: its one HaloDot, the header's (gui/Marks.cs), which tests/test_screenshots.py counts.
+# The window's lights: its one HaloDot, the header's (src/gui/Marks.cs), which tests/test_screenshots.py counts.
 WINDOW_LIGHTS = 1
 # How much larger than its geometry GDI+ draws an antialiased disc, in device px: the window's 7.5 px dot at 144 DPI
 # is fully covered 16 px across in a capture, and a light drawn 8 px in radius over it matches the capture to a mean
@@ -2988,7 +2988,7 @@ def render_window_offscreen(targets: dict, theme: str | None = None, design: str
                             captured=None) -> dict:
     """Draw each page of the window offscreen, as the still a capture on a monitor at PINNED_DPI takes (v0.6.20).
 
-    The window draws itself (gui/WindowRender.cs, the render mode the motion pictures are drawn with): built, never
+    The window draws itself (src/gui/WindowRender.cs, the render mode the motion pictures are drawn with): built, never
     shown and on no screen, at the pinned scale and Windows' plain text size, answered from the bridge's own replies
     asked of the pinned scratch installation (build/motion_window.py answers - the same records, clock, registry and
     engine the envelope is asked of) in the language this job is in, with `theme` and `design` stored; each page at
@@ -3743,9 +3743,9 @@ BINARY_INPUTS = (".ico", ".png", ".zip")
 
 
 def window_sources() -> list:
-    """The window's compile list, read from `gui/window.sources`, in compile order."""
+    """The window's compile list, read from `src/gui/window.sources`, in compile order."""
     names = [line.split("#", 1)[0].strip()
-             for line in (ROOT / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()]
+             for line in (ROOT / "src" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()]
     # The `[group]` markers divide the list for the tests; every source is compiled.
     return [name for name in names if name and not name.startswith("[")]
 
@@ -3779,14 +3779,14 @@ def input_digest(path: Path) -> str:
 
 
 # v0.6.20: the scale every window still is drawn at, whatever display this machine has. The stills are drawn by the
-# window itself, offscreen (gui/WindowRender.cs, a job naming `scale`) - so a picture made on the laptop's panel at
+# window itself, offscreen (src/gui/WindowRender.cs, a job naming `scale`) - so a picture made on the laptop's panel at
 # 200 % is the picture a capture on a monitor at 150 % made, byte for byte (the maintainer, 2026-10-30: every picture the
 # same, whatever monitor is connected). 150 % is what every committed window picture has been since v0.6.11. v0.6.24:
 # a still is the window's client area alone, its caption its own - Windows' title bar, once taken from a capture at this
 # scale and kept beside this generator, is on no window any more and went.
 PINNED_DPI = 144
 PINNED_SCALE = PINNED_DPI / 96.0
-# The window's opening client height in logical px (gui/SettingsApp.cs OpeningHeight): a still's whole height.
+# The window's opening client height in logical px (src/gui/SettingsApp.cs OpeningHeight): a still's whole height.
 OPENING_HEIGHT = 618
 # The corners Windows rounds a window with at 96 DPI, which build/capture_window.ps1 cuts a capture's round with (8 px at
 # the window's DPI): a still drawn offscreen is cut the same.
@@ -3799,7 +3799,7 @@ def still_radius(dpi: int) -> int:
 
 
 def still_job(dpi: int) -> dict:
-    """The render job's `still` (gui/WindowRender.cs FramedStill): the corners' radius and the resolution a capture's
+    """The render job's `still` (src/gui/WindowRender.cs FramedStill): the corners' radius and the resolution a capture's
     bitmap has at `dpi`. No title bar: the window's caption is its own (v0.6.24). And, only while the window cuts its own
     outer corner (brand.WINDOW_SQUIRCLE, plans/v0624-stage1-design.md 5.6), the corner's kind: the card's squircle at
     `dpi` and its hairline (WindowRender CornerStill), in place of the 8 px circle Windows rounds a window with."""
@@ -3829,7 +3829,7 @@ def system_dpi() -> int:
     """
     try:
         import ctypes
-        # PER_MONITOR_AWARE_V2, as gui/app.manifest asks for. Ignored where unsupported.
+        # PER_MONITOR_AWARE_V2, as src/gui/app.manifest asks for. Ignored where unsupported.
         ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
         return int(ctypes.windll.user32.GetDpiForSystem())
     except Exception:                                   # noqa: BLE001 - reporting only

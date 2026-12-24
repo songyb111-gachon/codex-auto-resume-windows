@@ -11,7 +11,7 @@ The window compiled with this edition's sources and a probe of its own, built as
 shown), switched: a fresh open to Advanced features and to Chat; Settings, Advanced features, Chat; and Settings, Chat,
 Advanced features. GUI test module: run on its own (gui_lock.sh), in the advanced lane.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests -p test_advanced_page_no_footer.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests -p test_advanced_page_no_footer.py
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ from advancedcase import ROOT  # noqa: E402
 from pagecase import CSC, overlay_sources, strings  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-WORDS = next(iter(sorted((ROOT / "advanced" / "src").glob("*/locales")))) / "en.json"
+WORDS = next(iter(sorted((ROOT / "src" / "advanced" / "src").glob("*/locales")))) / "en.json"
 
 PROBE = r"""
 using System;
@@ -116,7 +116,7 @@ class NoFooterTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "NoFooter.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.NoFooterProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.NoFooterProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], *[str(path) for path in overlay_sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)
@@ -163,7 +163,7 @@ class NoFooterTests(unittest.TestCase):
 class NoFooterSourceTests(unittest.TestCase):
     def test_every_page_switch_sets_the_save_bar(self):
         for name, method in (("AdvancedPage.cs", "private void ShowAdvanced()"), ("AdvancedChat.cs", "private void ShowChat()")):
-            source = (ROOT / "advanced" / "gui" / name).read_text(encoding="utf-8")
+            source = (ROOT / "src" / "advanced" / "gui" / name).read_text(encoding="utf-8")
             body = guiscan._block(source, source.index(method))
             with self.subTest(name):
                 self.assertIn("if (Soft.OwnVisible(footer)) footer.Visible = false;", body)

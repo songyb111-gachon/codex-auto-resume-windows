@@ -7,7 +7,7 @@ the status and the export carry it for the version in force as `local_proof` (ca
 Arming::local_proof_view), for the features whose tries are recorded there alone (car-adv localproof.rs RECORDING, seat
 b6fix: the account switch and parallel workers never write the file, so "none yet" of them would be false - they have no
 entry, and the card, which names no feature of its own, has no line for them). The window puts one card under Diagnostics' compatibility card
-(advanced/gui/AdvancedLocalProof.cs): its title once, one line per feature - the counts in goal continuation's result
+(src/advanced/gui/AdvancedLocalProof.cs): its title once, one line per feature - the counts in goal continuation's result
 words, or "none yet" - and nothing at all, no card and no heading, while the status carries none. A record that cannot
 be read says so in one line. The lines carry a feature's name, numbers, a result word and a time: no id and no word of a
 conversation, whatever else the status's map holds.
@@ -15,7 +15,7 @@ conversation, whatever else the status's map holds.
 The window is driven as the other page modules drive it (pagecase.py): never shown, its replies made by the test.
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh, one module at a time).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest advanced/tests/test_advanced_diagnostics_local_proof.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest src/advanced/tests/test_advanced_diagnostics_local_proof.py
 """
 from __future__ import annotations
 
@@ -213,18 +213,18 @@ class WordsTests(unittest.TestCase):
 
 class SourceTests(unittest.TestCase):
     def test_the_card_joins_from_the_snapshot_and_the_standard_window_holds_none_of_it(self):
-        page = (ROOT / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
+        page = (ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
         self.assertEqual(page.count("LocalProofApplied(reply);"), 1)
-        self.assertIn("advanced/gui/AdvancedLocalProof.cs",
-                      (ROOT / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines())
-        for path in (ROOT / "gui").glob("*.cs"):
+        self.assertIn("src/advanced/gui/AdvancedLocalProof.cs",
+                      (ROOT / "src" / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines())
+        for path in (ROOT / "src" / "gui").glob("*.cs"):
             text = path.read_text(encoding="utf-8")
             with self.subTest(path.name):
                 self.assertNotIn("local_proof", text)
                 self.assertNotIn("LocalProof", text)
         # Which features have a line is the status's to say (car-adv localproof.rs RECORDING, the one list): the card keeps
         # no list of its own, so it can never add a line for a feature whose tries nothing records.
-        card = (ROOT / "advanced" / "gui" / "AdvancedLocalProof.cs").read_text(encoding="utf-8")
+        card = (ROOT / "src" / "advanced" / "gui" / "AdvancedLocalProof.cs").read_text(encoding="utf-8")
         for capability in ("account_switch", "parallel_dispatch", "reset_credit", "keep_going", "prompt_queue",
                            "subagent_parent", "usage_analytics", "goal_continuation"):
             with self.subTest(capability):

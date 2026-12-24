@@ -64,10 +64,10 @@ def main(argv=None) -> int:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
     results["car-policy nu6_corroboration"] = run(
-        ["cargo", "test", "--locked", "-p", "car-policy", "--test", "nu6_corroboration"], cwd=ROOT / "rust",
+        ["cargo", "test", "--locked", "-p", "car-policy", "--test", "nu6_corroboration"], cwd=ROOT / "src" / "rust",
         env=environment)
     results["car-codex nu6_failure_snapshot"] = run(
-        ["cargo", "test", "--locked", "-p", "car-codex", "--test", "nu6_failure_snapshot"], cwd=ROOT / "rust",
+        ["cargo", "test", "--locked", "-p", "car-codex", "--test", "nu6_failure_snapshot"], cwd=ROOT / "src" / "rust",
         env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))

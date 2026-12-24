@@ -14,7 +14,7 @@
 // reached late-bound, so the builds pass csc no reference they did not pass before. The relaunched program is given
 // one more argument, `--outside` (Outside), and never relaunches again.
 //
-// Compiled into the settings window and the setup programs alike - the [installer] group of gui/window.sources - so it
+// Compiled into the settings window and the setup programs alike - the [installer] group of src/gui/window.sources - so it
 // names nothing of either. So is HandOver (v0.6.27-beta.4): the one way both open the installation's Dashboard - an open
 // one is asked to come forward, one still starting is left to show itself, and only where none runs is one started.
 using System;
@@ -600,7 +600,7 @@ namespace CodexAutoResume
     internal static class HandOver
     {
         // The open request: a WM_COPYDATA under OpenRequestMark, answered OpenRequestTaken - SettingsForm's own, which
-        // receives it (gui/WindowReopen.cs), and win/handover.py's and car-platform's handover module, which send it too.
+        // receives it (src/gui/WindowReopen.cs), and win/handover.py's and car-platform's handover module, which send it too.
         internal const int WM_COPYDATA = 0x004A;
         internal const long OpenRequestMark = 0x43415250;
         internal const int OpenRequestTaken = 0x4F50454E;

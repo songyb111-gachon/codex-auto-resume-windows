@@ -22,7 +22,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ADVANCED = "advanced/src/codex_auto_resume_advanced/"
+ADVANCED = "src/advanced/src/codex_auto_resume_advanced/"
 PORTED = ([ADVANCED + "surfaces.py"]
           + [ADVANCED + "control/%s.py" % name for name in ("resets", "sendnow", "keepgoing", "steer", "prompts", "chat",
                                                             "conversations", "follow", "earlycheck", "opencodex", "fleet",

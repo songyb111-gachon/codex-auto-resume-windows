@@ -4,7 +4,7 @@ order, each once, and their words go once each has ended; Cancel and Pause take 
 Held against the shipped definition and statement and against core's own engine, store and simulated Codex home
 (takingcase.py); the Dashboard's bridge adds them (surfaces.bridge), as the page does.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

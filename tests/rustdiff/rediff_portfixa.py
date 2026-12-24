@@ -17,7 +17,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-FOLLOWED = ["advanced/src/codex_auto_resume_advanced/%s.py" % name for name in (
+FOLLOWED = ["src/advanced/src/codex_auto_resume_advanced/%s.py" % name for name in (
     "runtime", "plug", "surfaces", "ledger", "state/session", "report/github", "engine/updatecheck", "engine/anchor",
     "courier/api")] + ["src/codex_auto_resume/config.py", "src/codex_auto_resume/codex/transport.py",
                        "src/codex_auto_resume/engine/delivery.py", "src/codex_auto_resume/engine/launches.py"]

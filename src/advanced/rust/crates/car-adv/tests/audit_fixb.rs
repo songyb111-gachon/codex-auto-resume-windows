@@ -4,7 +4,7 @@
 //!   others (the reference let it out of the whole tick: AUDIT "S7.2a (runtime.py, kept): `_tick`'s
 //!   `_own(self._code_of(definition), "tend")` ... outside the try").
 //!
-//! Run: `cargo test --locked -p car-adv --test audit_fixb` (in advanced/rust). Every home is a scratch folder.
+//! Run: `cargo test --locked -p car-adv --test audit_fixb` (in src/advanced/rust). Every home is a scratch folder.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};

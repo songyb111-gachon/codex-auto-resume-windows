@@ -8,7 +8,7 @@ v0.6.26-beta.2 and the tag (`git diff --stat`); whether car-legacy's published l
 (`legacy_lines.py --check`, the tag included once it exists); whether the str.isprintable table is current
 (`gen_codex.py --check`); then runs the review's diffs and the policy hive with the tag as the reference
 (`run.py --build --reference TAG -k diffs_review4` and `-k diffs_policy_hive`). The bootstrap proof's (c) on the cargo
-build is `python build/rust_legacy_bootstraps.py --entry-from rust/target/release --version 0.6.27-alpha`. Exit 0 only
+build is `python build/rust_legacy_bootstraps.py --entry-from src/rust/target/release --version 0.6.27-alpha`. Exit 0 only
 when all are clean; a file that changed is printed, not failed on - the diffs decide.
 """
 from __future__ import annotations
@@ -53,7 +53,7 @@ def main(argv=None) -> int:
     print("followed files changed from %s to %s:\n%s" % (BASE, tag, changed.stdout.strip() or "  none"))
     sys.stdout.flush()
     answers = {
-        "published lines": run(ROOT / "rust" / "tools" / "legacy_lines.py", "--check"),
+        "published lines": run(ROOT / "src" / "rust" / "tools" / "legacy_lines.py", "--check"),
         "printable table": run(HERE / "gen_codex.py", "--check"),
         "review 4 diffs": run(HERE / "run.py", "--build", "--reference", tag, "-k", "diffs_review4"),
         "policy hive": run(HERE / "run.py", "--reference", tag, "-k", "diffs_policy_hive"),

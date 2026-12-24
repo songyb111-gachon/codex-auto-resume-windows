@@ -38,7 +38,7 @@ BRANCH = "compat-report/codex-cli-0.158.0"
 FORK = "%s/codex-auto-resume-windows" % LOGIN
 EXE = r"C:\Tools\gh\gh.exe"
 ADVANCED = HERE.parent / "src"
-CORE = HERE.parents[1] / "src"
+CORE = HERE.parents[2] / "src"
 
 
 def check(fake, raw=RAW, login=LOGIN, exe=EXE):

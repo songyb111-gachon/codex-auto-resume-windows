@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-SHIPPED = ROOT / "rust" / "crates" / "car-control" / "assets" / "panel.js"
+SHIPPED = ROOT / "src" / "rust" / "crates" / "car-control" / "assets" / "panel.js"
 REFERENCE = ROOT / "src" / "codex_auto_resume" / "mcp" / "assets" / "panel.js"
 
 SAVE = "Save sends what the person changed on this page, and shows what stands now"

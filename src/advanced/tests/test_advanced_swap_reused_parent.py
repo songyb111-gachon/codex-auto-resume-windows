@@ -8,7 +8,7 @@ Codex home (codex/swap.other_engines) - got the same rule here. Rows with no cre
 
 Fixture rows only: no process is read, opened or ended.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_swap_reused_parent
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_swap_reused_parent
 """
 from __future__ import annotations
 

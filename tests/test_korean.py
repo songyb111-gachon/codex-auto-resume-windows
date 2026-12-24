@@ -81,10 +81,10 @@ def skip_unless_korean_sources() -> None:
 
 def mapping() -> dict:
     """scripts/ko_branch.json, with the advanced tree's own English documents joined to its
-    `intentionally_english`. They are listed in advanced/ko_branch.json because scripts/ ships
+    `intentionally_english`. They are listed in src/advanced/ko_branch.json because scripts/ ships
     in the standard archive, which names no path of the advanced tree (build/edition_audit.py)."""
     found = json.loads(MAPPING.read_text(encoding="utf-8"))
-    advanced = ROOT / "advanced" / "ko_branch.json"
+    advanced = ROOT / "src" / "advanced" / "ko_branch.json"
     if advanced.is_file():
         found["intentionally_english"].update(
             json.loads(advanced.read_text(encoding="utf-8"))["intentionally_english"])
@@ -263,7 +263,7 @@ class GeneratorTests(unittest.TestCase):
         import ko_sync
         changed = set(ko_sync.build(ROOT, check=True))
         code = [name for name in changed
-                if name.startswith(("src/", "gui/", "tests/", "build/", "install/",
+                if name.startswith(("src/", "src/gui/", "tests/", "build/", "install/",
                                     "scripts/", ".github/workflows/"))]
         self.assertEqual(code, [],
                          "ko must be main's code exactly; only documents may differ")

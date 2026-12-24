@@ -7,7 +7,7 @@ hooks, the dialog built and never shown, with the real bridge's answers made in 
 
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh, one module at a time).
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_page_images.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_page_images.py
 """
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 chat - two tables added to version 6 (the usage additions', test_advanced_state_v6) and none remade, every row of an
 older file kept.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

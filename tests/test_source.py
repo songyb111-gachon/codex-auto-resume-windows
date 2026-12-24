@@ -1029,7 +1029,7 @@ class StaticQueryTests(unittest.TestCase):
     def test_T01_latest_turn_id_is_gone(self):
         """T01/D1: the name of the old "latest turn" id is gone from every source file."""
         found = []
-        for path in (ROOT / "src").rglob("*"):
+        for path in [ROOT / "src" / "auto_resume.py", *(ROOT / "src" / "codex_auto_resume").rglob("*")]:
             if not path.is_file() or "__pycache__" in path.parts or path.suffix in (".pyc", ".pyo"):
                 continue
             if b"latest_turn_id" in path.read_bytes():

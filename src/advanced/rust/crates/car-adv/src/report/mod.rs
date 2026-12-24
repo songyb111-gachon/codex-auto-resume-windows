@@ -9,7 +9,7 @@
 //! | `report/github.py` | [`github`]: gh, the GitHub CLI the person installed |
 //! | `report/flow.py` | [`flow`]: the Dashboard's jobs - write, check, send |
 //!
-//! The seams (rust/GROUNDWORK.md, "Seat S7.3c"): [`reading::WatcherView`] (S3.3's `compatio.reader_view`),
+//! The seams (docs/rust/GROUNDWORK.md, "Seat S7.3c"): [`reading::WatcherView`] (S3.3's `compatio.reader_view`),
 //! [`document::Facts`] (`config.version()`, `sys.getwindowsversion()`), and for the flow the runtime and the mutex.
 
 pub mod document;

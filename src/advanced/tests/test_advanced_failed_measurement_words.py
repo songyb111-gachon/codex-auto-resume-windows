@@ -10,7 +10,7 @@ failed" (new words, in all eighteen catalogs). The bridge's answers carry which 
 
 Every answer here is the real control module's over a runtime of the test's own; nothing reads Codex.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_failed_measurement_words.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_failed_measurement_words.py
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ OLDER = "codex-cli 0.150.0"
 PAIRS = (("page.account.guidance", "page.account.guidance_failed"), ("page.keep.capped", "page.keep.capped_failed"),
          ("page.queue.unproven", "page.queue.unproven_failed"), ("page.resets.unproven", "page.resets.unproven_failed"),
          ("page.resets.ask.note", "page.resets.ask.note_failed"))
-LOCALES = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
+LOCALES = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
 
 
 class AnswerTests(ac.AdvancedCase):

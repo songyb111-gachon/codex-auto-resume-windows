@@ -6,7 +6,7 @@ reading (engine/anchor.after_reset_on, which does not depend on its caller havin
 store hands the status - and only an explicit off is off. The page's side (its switch, and the card's line that it
 starts nothing) is test_advanced_page_anchor_hint.
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_anchor_default.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_anchor_default.py
 """
 from __future__ import annotations
 

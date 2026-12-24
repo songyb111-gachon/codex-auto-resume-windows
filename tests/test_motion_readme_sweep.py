@@ -1,6 +1,6 @@
 """v0.6.24: the README's motion shows the status light's sweep and the veil under a dialog, as the window now does them.
 
-- The sweep (gui/Marks.cs HaloDot.Sweep) and the line under the headline gliding in as it ends (AsideLabel.Arrive,
+- The sweep (src/gui/Marks.cs HaloDot.Sweep) and the line under the headline gliding in as it ends (AsideLabel.Arrive,
   AsideAfterMs after the sweep begins) play once as the window opens and once as the light turns on (SettingsForm.LightRead,
   SweepLight): from off - idle or paused - to watching, so Resume recovery sweeps too (LightTurnsOn("paused", ...)). The
   motion opens with the window opening (S0: the sweep, then the rest it held before) and sweeps again as Resume recovery
@@ -60,14 +60,14 @@ class TheProductsNumbers(unittest.TestCase):
         self.assertEqual(motion_plan.SWEEP_MS, constant(dot, "SecondRingAt") + constant(dot, "RingMs"))
 
     def test_the_line_has_come_in_before_the_sweep_is_over(self):
-        app = guiscan.read("gui/SettingsApp.cs")
+        app = guiscan.read("src/gui/SettingsApp.cs")
         after = int(re.search(r"AsideAfterMs = (\d+)", app).group(1))
         glide = int(re.search(r"InMs = \d+, OutMs = (\d+)", guiscan.type_body("AsideLabel")).group(1))
         self.assertLess(after + glide, motion_plan.SWEEP_MS)
 
     def test_the_sweep_s_frames_are_at_its_own_timer_s_step(self):
         """A Transition repaints on its own timer, Motion.Interval: the sweep and the line's glide move at that step."""
-        interval = int(re.search(r"internal const int Interval = (\d+);", guiscan.read("gui/SoftTheme.cs")).group(1))
+        interval = int(re.search(r"internal const int Interval = (\d+);", guiscan.read("src/gui/SoftTheme.cs")).group(1))
         for name in PLANS:
             with self.subTest(name):
                 self.assertEqual(plan_of(name)["sweep_step_ms"], interval)
@@ -160,7 +160,7 @@ class TheVeil(unittest.TestCase):
         self.assertLess(render.index("PaintVeil(picture, (int)Math.Round(DialogVeil.FullNow * fade / 255.0));"),
                         render.index("PaintDialog(picture"), "the veil under the dialog, over the window")
         # Both of its overloads (v0.6.26: the veil at an alpha of its own while the dialog fades in).
-        source = guiscan.read("gui/WindowRender.cs")
+        source = guiscan.read("src/gui/WindowRender.cs")
         veil = source[source.index("internal static void PaintVeil(Bitmap picture)"):source.index("internal static int Veiled(")]
         self.assertIn("DialogVeil.FullNow", veil, "at its fullest at once, as DialogVeil comes on")
         self.assertIn("DialogVeil.Ink()", veil)

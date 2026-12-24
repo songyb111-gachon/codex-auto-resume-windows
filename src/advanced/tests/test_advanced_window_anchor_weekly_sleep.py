@@ -8,7 +8,7 @@ of what is done alone, so nothing woke the PC for that weekly reset.
 
 The clock is the test's and every usage read a fake session it counts (test_advanced_window_anchor.AnchorCase).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_window_anchor_weekly_sleep
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_window_anchor_weekly_sleep
 """
 from __future__ import annotations
 

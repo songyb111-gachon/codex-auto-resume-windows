@@ -1,6 +1,6 @@
-"""S1.1, car-brand: the panel's CSS, gui/Brand.cs and every function of `brand/` the surfaces read, held to the tag.
+"""S1.1, car-brand: the panel's CSS, src/gui/Brand.cs and every function of `brand/` the surfaces read, held to the tag.
 
-* BrandCsDiff - gui/Brand.cs as car-brand writes it (the port of build/make_brand.py's `render()`) is the committed file
+* BrandCsDiff - src/gui/Brand.cs as car-brand writes it (the port of build/make_brand.py's `render()`) is the committed file
   (as git stores it, LF) and what the tag's own make_brand.py renders, byte for byte; and `mark_frames` for every size
   the window asks plus others, the icon's frames as the window reads them. The tag's render is read with
   maintainerword's replacements (rustdiff/maintainerword.py: the one comment that names the maintainer).
@@ -18,7 +18,7 @@
   `distance`.
 * DaysDiff - `day_look` for every date 2025-2101, `path_points`, `mark_colour`, the scenes, specks and marks as elements
   and as text, `speck_reach`, `scene_frame`, `speck_frame`, `element_at`, `day_band`, `PressRun` and `sweep_at`.
-* TrayDiff - the parts of ui/tray/motion.py gui/Brand.cs is made from: the icon's states, head colours, levels, turns,
+* TrayDiff - the parts of ui/tray/motion.py src/gui/Brand.cs is made from: the icon's states, head colours, levels, turns,
   frames and frame times, and `IconFrames` (ground, boxes, samples, composed frames by SHA-256) with and without a look.
 
 Floats are compared by their JSON text, so a float answer is equal only when it is the same double.
@@ -74,13 +74,13 @@ ops = {"make_brand.render": render,
 finish(cases, ops)
 '''
         script = script.replace("\nimport base64,", "\nWORDING = %r\nimport base64," % (
-            maintainerword.WORDING["gui/Brand.cs"],), 1)
+            maintainerword.WORDING["src/gui/Brand.cs"],), 1)
         done = self.family(script, str(ROOT), reference.TAG, label="brand-cs")
         rendered = done["results"][0]["ok"]
-        committed = subprocess.run(["git", "-C", str(ROOT), "show", "HEAD:gui/Brand.cs"], capture_output=True,
+        committed = subprocess.run(["git", "-C", str(ROOT), "show", "HEAD:src/gui/Brand.cs"], capture_output=True,
                                    creationflags=NO_WINDOW).stdout.decode("utf-8")
-        self.assertEqual(rendered, committed, "the tag's make_brand.render() is not the committed gui/Brand.cs")
-        RECORD.append("gui/Brand.cs: car-brand's render() is the committed file and the tag's make_brand.render(), byte for byte "
+        self.assertEqual(rendered, committed, "the tag's make_brand.render() is not the committed src/gui/Brand.cs")
+        RECORD.append("src/gui/Brand.cs: car-brand's render() is the committed file and the tag's make_brand.render(), byte for byte "
                       "(%d bytes, %d lines), and mark_frames for 9 sizes identical to the tag's" % (
                           len(rendered.encode("utf-8")), rendered.count("\n")))
 
@@ -491,7 +491,7 @@ finish(cases, ops)
 '''
         done = self.family(script, label="tray", chunk=2000)
         count = lambda prefix: sum(1 for case in done["cases"] if case[0] == prefix)
-        RECORD.append("tray motion (the parts gui/Brand.cs is made from): %d cases - head colours, levels, %d turns, %d frames and "
+        RECORD.append("tray motion (the parts src/gui/Brand.cs is made from): %d cases - head colours, levels, %d turns, %d frames and "
                       "frame times, and IconFrames at %d sizes, fines and looks with 36 composed frames each - identical to the tag's" % (
                           len(done["cases"]), count("tray.icon_turn"), count("tray.icon_frame") + count("tray.icon_frame_ms"),
                           count("tray.IconFrames")))

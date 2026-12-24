@@ -3,7 +3,7 @@ by one clock. Core's longer start wait (control.CHOSEN_START_TIMEOUT) and the Py
 (control/pythons.RESTART_SECONDS) both begin at the launch and carry the launcher's question before its child; the
 restart's is the longer, since it takes the choice back when it ends, and core's only reports.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_start_wait.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_start_wait.py
 """
 from __future__ import annotations
 

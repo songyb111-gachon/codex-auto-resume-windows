@@ -715,7 +715,7 @@ The advanced edition's state is the one exception to *a second state database*: 
 on, what each has spent and what it did, the choices and the rules a person set for the capabilities
 that have them, which capability took up which interruption, the samples of failures nothing
 classified, the reset rules and - until it is sent - the words of a message written for a reset are kept in `config/advanced/advanced.sqlite`, apart from the watcher's own state, so nothing in the standard edition's database changes for it
-(`advanced/tests/test_advanced_state.py`). It exists only in the advanced edition, and is made
+(`src/advanced/tests/test_advanced_state.py`). It exists only in the advanced edition, and is made
 there only when something in it is first turned on or changed; the standard edition never creates
 it, and `Uninstall.cmd -Purge` removes it with the rest of `config\`.
 
@@ -990,10 +990,10 @@ Measurements MP1 to MP3, that the Codex app shows the panel there as it should, 
 ## Running it from source
 
 For development, or if you would rather build it yourself. From v0.6.27 the product is built from
-Rust - the core in `rust/`, and the advanced edition's in `advanced/rust/` - and C#, the watcher's host,
-the settings window and the setup window in `gui/`. Its programs are not run from the checkout: the core
+Rust - the core in `src/rust/`, and the advanced edition's in `src/advanced/rust/` - and C#, the watcher's host,
+the settings window and the setup window in `src/gui/`. Its programs are not run from the checkout: the core
 finds its data where an installation puts it, `app\bin\` beside `app\src\codex_auto_resume\`, so what
-you build, you install. A build needs Rust 1.100.0, which `rustup` installs from `rust/rust-toolchain.toml`,
+you build, you install. A build needs Rust 1.100.0, which `rustup` installs from `src/rust/rust-toolchain.toml`,
 with the Visual Studio C++ build tools for its `x86_64-pc-windows-msvc` target; the C# compiler that comes
 with Windows' .NET Framework; and Python for the build scripts (CI uses 3.14.10). From Git Bash, as CI
 builds the standard edition:
@@ -1001,7 +1001,7 @@ builds the standard edition:
 ```bash
 git clone https://github.com/songyb111-gachon/codex-auto-resume-windows.git
 cd codex-auto-resume-windows
-(cd rust && . tools/rustflags.sh release && cargo build --release --locked)
+(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
 python build/rust_release.py --edition standard --version X.Y.Z --setup
 ```
@@ -2030,7 +2030,7 @@ the newest release of its line there is, so the source is always tested on the n
 workflow builds the Rust core and runs the same suite on it (`tests/rustdiff/rust_lanes.py`), the advanced
 edition's own tests file by file against the Python engine, beside the Rust workspaces' own checks - `cargo fmt --check`,
 `cargo clippy`, `cargo test` and `cargo deny` - and the installer's proofs on scratch folders. The Rust
-workspaces' own tests run with `cargo test --locked` in `rust/` and in `advanced/rust/`.
+workspaces' own tests run with `cargo test --locked` in `src/rust/` and in `src/advanced/rust/`.
 
 There is also an opt-in live check against your real environment. It verifies binary discovery,
 app pairing, loaded-state classification, and usage reading. It sends no message to any

@@ -1,9 +1,9 @@
-"""The saved-accounts card's usage meters (v0.6.22 final, advanced/gui/AdvancedMeter.cs and AdvancedAccounts.cs), read as
+"""The saved-accounts card's usage meters (v0.6.22 final, src/advanced/gui/AdvancedMeter.cs and AdvancedAccounts.cs), read as
 source: a groove in the scroll bar's well, the bar as full as the share LEFT (v0.6.24 final) - in the accent while more
 than 10 per cent is left and the warning colour from 90 per cent used, its groove's edge too - an empty groove and "not
 read yet" without a reading, Read usage at the card's top right and every field the window reads one the bridge writes.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -23,9 +23,9 @@ from test_advanced_autoswitch_profiles import opened, sealed  # noqa: E402
 from codex_auto_resume_advanced import profiles, statement  # noqa: E402
 from codex_auto_resume_advanced.control import autoswitch as accounts  # noqa: E402
 
-METER = ac.ROOT / "advanced" / "gui" / "AdvancedMeter.cs"
-CARD = ac.ROOT / "advanced" / "gui" / "AdvancedAccounts.cs"
-LOCALES = ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
+METER = ac.ROOT / "src" / "advanced" / "gui" / "AdvancedMeter.cs"
+CARD = ac.ROOT / "src" / "advanced" / "gui" / "AdvancedAccounts.cs"
+LOCALES = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
 
 
 def source(path) -> str:
@@ -40,8 +40,8 @@ def code(text) -> str:
 class MeterTests(unittest.TestCase):
     def test_it_is_compiled_before_the_card(self):
         listed = [line.split("#", 1)[0].strip() for line in
-                  (ac.ROOT / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()]
-        self.assertLess(listed.index("advanced/gui/AdvancedMeter.cs"), listed.index("advanced/gui/AdvancedAccounts.cs"))
+                  (ac.ROOT / "src" / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()]
+        self.assertLess(listed.index("src/advanced/gui/AdvancedMeter.cs"), listed.index("src/advanced/gui/AdvancedAccounts.cs"))
         self.assertTrue(source(METER).startswith("// ADVANCED-EDITION-CODE:"))
 
     def test_the_bar_is_the_warning_colour_from_90_per_cent(self):

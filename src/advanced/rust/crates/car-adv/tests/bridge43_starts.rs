@@ -9,7 +9,7 @@
 //! answers `--version`, `queue --help` and the App Server's `initialize` and `account/read`. It never starts the real
 //! codex.exe and reads no real home: the Codex home, the product home and the engine are scratch folders, the machine a
 //! stand-in. Arguments after `--` are name prefixes: only the checks whose names start with one of them run.
-//! Run: `cargo test --locked -p car-adv --test bridge43_starts` (in advanced/rust/).
+//! Run: `cargo test --locked -p car-adv --test bridge43_starts` (in src/advanced/rust/).
 
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};

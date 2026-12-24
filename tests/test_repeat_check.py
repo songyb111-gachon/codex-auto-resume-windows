@@ -370,10 +370,10 @@ class JudgeTests(unittest.TestCase):
 
 class EditionTests(unittest.TestCase):
     def test_both_editions_hosts_are_the_one_list_of_sources(self):
-        # One host in both editions (gui/host.sources); the advanced edition's own list is its window's. If it ever gets a
+        # One host in both editions (src/gui/host.sources); the advanced edition's own list is its window's. If it ever gets a
         # host list, this check must run over it too.
-        lists = {path.relative_to(ROOT).as_posix() for folder in ("gui", "advanced/gui") for path in (ROOT / folder).glob("*.sources")}
-        self.assertEqual({name for name in lists if "host" in name}, {"gui/host.sources"})
+        lists = {path.relative_to(ROOT).as_posix() for folder in ("src/gui", "src/advanced/gui") for path in (ROOT / folder).glob("*.sources")}
+        self.assertEqual({name for name in lists if "host" in name}, {"src/gui/host.sources"})
 
 
 if __name__ == "__main__":

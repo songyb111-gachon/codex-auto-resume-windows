@@ -9,7 +9,7 @@ swap and that read the usage rule (engine/usage.of_account) did not know the acc
 Every home is a temporary folder and every sign-in file a fixture of no one's; the app, its restart and every read are
 fakes (test_advanced_autoswitch_swap.SwapCase).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_autoswitch_verified_later
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_autoswitch_verified_later
 """
 from __future__ import annotations
 

@@ -15,7 +15,7 @@ on, offers each waiting recovery, asking first.
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_page_options.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_page_options.py
 """
 from __future__ import annotations
 
@@ -472,7 +472,7 @@ class PageTests(PageCase):
 
     @staticmethod
     def on_the_clock(at) -> str:
-        """A minute as the window prints it (gui/DashboardData.cs When): this PC's time."""
+        """A minute as the window prints it (src/gui/DashboardData.cs When): this PC's time."""
         return time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
 
     def test_the_watch_log_shows_what_it_would_have_done_minutes_and_counts_only(self):

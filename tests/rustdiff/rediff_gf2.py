@@ -23,7 +23,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PACKAGE = "advanced/src/codex_auto_resume_advanced/"
+PACKAGE = "src/advanced/src/codex_auto_resume_advanced/"
 FOLLOWED = tuple(PACKAGE + name for name in (
     "engine/goal.py", "runtime.py", "plug.py", "registry.py", "state/journal.py", "arming.py", "autocheck.py",
     "measured.py", "engine/foropen.py", "engine/sessions.py"))
@@ -68,7 +68,7 @@ def main(argv=None) -> int:
         diffs += ["-k", pattern]
     results = {"diffs": run(diffs, env=environment)}
     results["car-adv try"] = run(["cargo", "test", "--locked", "-p", "car-adv", "--lib", "--test", "goaltry_world"],
-                                 cwd=ROOT / "advanced" / "rust", env=environment)
+                                 cwd=ROOT / "src" / "advanced" / "rust", env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))
     print("the advanced proxy files the try reaches (run apart): python -X utf8 tests/rustdiff/advproxy/ledger.py "

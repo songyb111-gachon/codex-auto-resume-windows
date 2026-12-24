@@ -174,8 +174,8 @@ PowerShell, cmd) still prints the code page, so its output is read with `encodin
 
 ## When a Rust dependency is added or raised
 
-`cargo vet` (cargo-vet, at rust.yml's `CARGO_VET_VERSION`) blocks a crate version nobody is on record as having read. In `rust/`
-and again in `advanced/rust/`, after `Cargo.lock` has changed, run `cargo vet`: it fetches the imported audits and names what they
+`cargo vet` (cargo-vet, at rust.yml's `CARGO_VET_VERSION`) blocks a crate version nobody is on record as having read. In `src/rust/`
+and again in `src/advanced/rust/`, after `Cargo.lock` has changed, run `cargo vet`: it fetches the imported audits and names what they
 do not cover. For each of those, read it (`cargo vet diff` or `inspect`) and record that with `cargo vet certify`, or, unread, run
 `cargo vet add-exemption <crate> <version>`: an exemption says that nobody has read it. Commit both `supply-chain/` folders with the
 locks. Never write an audit for code you have not read.

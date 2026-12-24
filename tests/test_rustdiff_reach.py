@@ -361,7 +361,7 @@ class LaneTests(unittest.TestCase):
             return ["python", str(path), *arguments]
 
         def lane(files, proxied, scratch_, debug):
-            ledger.refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests", "--report",
+            ledger.refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "src/advanced/tests", "--report",
                                             "r.json", *files, paths=["p"], which=None)
             return {"outcomes": {"test_advanced_x.C.test_y": "pass"}}, {}
 

@@ -8,7 +8,7 @@
 //! stalls ~10 s and the other write fails. The reference (v0.6.26-beta.2, same steps, measured 2026-11-26):
 //! `attach 2 True in 0.00 s`, the writer's `set_global_hourly` answers 2 once the claim commits.
 //!
-//! Run: `cargo test --locked -p car-adv --test review7_attach` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test review7_attach` (in src/advanced/rust).
 //!
 //! The first test calls the state alone, and so was hollow (REVIEW-adv F1): in the product every write of another
 //! thread runs inside a plug call, under the runtime's Gil, and so does the claim's `attach`. The second holds the same

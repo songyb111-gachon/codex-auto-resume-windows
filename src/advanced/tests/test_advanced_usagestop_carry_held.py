@@ -9,7 +9,7 @@ nothing stopped, and core's continuation after it at the weekly reset (review4 V
 window holds; the message is kept - it never expires for that wait - and is carried at the weekly reset, with no
 continuation beside it.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_carry_held
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_carry_held
 """
 from __future__ import annotations
 

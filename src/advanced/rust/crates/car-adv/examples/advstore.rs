@@ -1,5 +1,5 @@
 //! The advanced store's differential harness (seat S7.1a): never shipped, built on demand
-//! (`cargo build --release -p car-adv --example advstore`, from `advanced/rust`).
+//! (`cargo build --release -p car-adv --example advstore`, from `src/advanced/rust`).
 //!
 //! `advstore <request.json>` runs one request and writes one JSON line per operation: `{"ok": value}` or
 //! `{"raised": class, "message": text, "word": refusal}` - what `tests/rustdiff/advstore.py`'s reference runner

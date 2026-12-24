@@ -1,7 +1,7 @@
 """Where every module of car-adv goes when the advanced crate is split (D19; Integration 14, S7.3d2's "Left 8").
 
 D19 gives the alpha one advanced crate, car-adv, and splits it at the v0.6.27 final's Rust-native step "after a
-placement test for advanced/src exists". `test_advanced_stack.py` is that test for the Python package: every module on
+placement test for src/advanced/src exists". `test_advanced_stack.py` is that test for the Python package: every module on
 one of eleven items (nine crates, `retired`, `tooling`), the edges among them and the one cycle. The split is of the
 Rust crate, so this places car-adv's own modules on the same items and holds the edges its `crate::` and `super::` paths
 make - the list the final's split starts from:
@@ -25,13 +25,13 @@ import re
 import unittest
 import sys
 
-_TESTS = str(Path(__file__).resolve().parents[2] / "tests")
+_TESTS = str(Path(__file__).resolve().parents[3] / "tests")
 if _TESTS not in sys.path:
     sys.path.insert(0, _TESTS)
 from rustscan import product_text
 
-ROOT = Path(__file__).resolve().parents[2]
-CRATE = ROOT / "advanced" / "rust" / "crates" / "car-adv" / "src"
+ROOT = Path(__file__).resolve().parents[3]
+CRATE = ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src"
 
 
 def _stack():

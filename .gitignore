@@ -29,7 +29,7 @@ build/dist/
 # to start something that is not there.
 .codex/
 
-# Both small executables are compiled from gui/ by build/make_gui.ps1. A compiled
+# Both small executables are compiled from src/gui/ by build/make_gui.ps1. A compiled
 # binary is not source, and the release build makes them from scratch.
 build/*.exe
 # Their version resources, generated from the manifest by the same script.
@@ -45,8 +45,8 @@ build/advanced/
 .github/GENERATED-BRANCH.md
 
 # The Rust workspaces' build products (v0.6.27). Cargo.lock is committed (D6); target/ is not.
-rust/target/
-advanced/rust/target/
+src/rust/target/
+src/advanced/rust/target/
 
 # The crash dump Git for Windows' MSYS tools write into the folder they ran in (grep.exe.stackdump was committed
 # twice, 2026-09-21 and 2026-11-24). Never source.

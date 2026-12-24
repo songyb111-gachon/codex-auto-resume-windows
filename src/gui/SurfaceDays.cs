@@ -5,7 +5,7 @@
 // and _placed), scene_frame, speck_frame with its `within` (_reach, speck_reach, _height), and the icon's mark (MARKS,
 // _rotated, _box, _inside, _on_line, mark_colour).
 //
-// The elements are read from gui/Brand.cs's DayScene and DaySpecks, which build/make_brand.py writes from days.py's own
+// The elements are read from src/gui/Brand.cs's DayScene and DaySpecks, which build/make_brand.py writes from days.py's own
 // lists (scene_text, speck_text): every number in them is one days.py rounded to three places, so the text says each
 // exactly and the parse gives the same double. The mark is computed, as days.py computes it, because its turned points are
 // not rounded. Every cosine, sine and power is the C runtime's (SurfaceMath), as Python's math is.

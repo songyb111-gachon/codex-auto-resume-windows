@@ -285,9 +285,8 @@ fn temporary_or_aside(name: &str, prefix: &str, suffix: &str) -> bool {
             None => utc_stamp(part),
         },
         "edition-left." | "split-chains." | "codex-layout." => pid(part),
-        // The purge of v0.6.12 to v0.6.28 took a power action's by any name; a test of the tag holds one named by a process.
-        "power-action." => random(part) || pid(part),
-        "failure-seen." | "once-words." => random(part),
+        "power-action." if pid(part) => true, // as every purge since v0.6.12 took it
+        "failure-seen." | "power-action." | "once-words." => random(part),
         _ => part.strip_suffix(".json").is_some_and(|stem| {
             if random(stem) {
                 return true;
@@ -571,8 +570,7 @@ impl Paths {
                 .collect();
             files.extend(sorted(matching));
         }
-        // Other writers in config: the store, bootstrap, setup and Dashboard.
-        // Match whole names only, including the UTC stamp produced by utc_stamp.
+        // Other writers in config (store, bootstrap, setup, Dashboard): whole names only, their UTC stamp too.
         let extra = listing
             .into_iter()
             .filter(|path| {

@@ -9,7 +9,7 @@
 //! package is not beside core's in `app\src`, else `plug.py`'s `AdvancedPlug` over the product's options - the shipped
 //! registry, Windows' policy keys, the package's catalogs, the product's edges and every capability's `make` with the
 //! installation's live world (seat S7.3d). With no capability on, every decision answers as NULL does ("an advanced
-//! installation with nothing on is the standard one", held by advanced/tests/test_advanced_package.py).
+//! installation with nothing on is the standard one", held by src/advanced/tests/test_advanced_package.py).
 //!
 //! [`Factory`]: car_host_lib::abi::Factory
 
@@ -46,7 +46,7 @@ mod tests {
 
     /// An `app` with no advanced package beside its `src` is no advanced installation: `edition.load` finds the
     /// standard edition, as an advanced core copied out of its archive would. The test program itself is no such
-    /// `app` any more: built in the source tree's cargo workspace, it finds the tree's `advanced\src` (seat smallbeh),
+    /// `app` any more: built in the source tree's cargo workspace, it finds the tree's `src\advanced\src` (seat smallbeh),
     /// so the factory's look is held on a scratch `app` of its own, and the exported factory on the program's own root.
     #[test]
     fn the_factory_is_edition_load() {

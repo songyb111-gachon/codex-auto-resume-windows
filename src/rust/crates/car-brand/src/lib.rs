@@ -4,7 +4,7 @@
 //!
 //! Replaces `src/codex_auto_resume/brand/` (tokens, colour, scale, design, motion, elevation, checkbox, light, mark,
 //! shape, css, days and the front `__init__`) and `build/make_brand.py`, with the parts of `ui/tray/motion.py` that
-//! gui/Brand.cs is made from (`tray_motion`). The tables are the tag's own, generated (tables_gen.rs, by
+//! src/gui/Brand.cs is made from (`tray_motion`). The tables are the tag's own, generated (tables_gen.rs, by
 //! tests/rustdiff/gen_brand.py); the arithmetic is written as the Python writes it, operation for operation, so a
 //! float answer is the same double - `pyfmt` holds Python's formatting and the few functions whose C library or
 //! CPython versions Rust lacks (`math.hypot`, `math.erfc`). Held to the reference tag by

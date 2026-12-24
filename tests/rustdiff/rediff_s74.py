@@ -16,12 +16,12 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PORTED = ["advanced/src/codex_auto_resume_advanced/%s.py" % name for name in ("measure", "evidence", "runtime")] + [
-    "advanced/src/codex_auto_resume_advanced/codex/credits.py", "advanced/src/codex_auto_resume_advanced/codex/protocol.py",
-    "advanced/src/codex_auto_resume_advanced/vocabulary.py", "src/codex_auto_resume/diagnostics.py",
+PORTED = ["src/advanced/src/codex_auto_resume_advanced/%s.py" % name for name in ("measure", "evidence", "runtime")] + [
+    "src/advanced/src/codex_auto_resume_advanced/codex/credits.py", "src/advanced/src/codex_auto_resume_advanced/codex/protocol.py",
+    "src/advanced/src/codex_auto_resume_advanced/vocabulary.py", "src/codex_auto_resume/diagnostics.py",
     "src/codex_auto_resume/mcp/tools.py", "src/codex_auto_resume/domain/ids.py"] + [
     # S7.4b: what the 31 probes it ported read.
-    "advanced/src/codex_auto_resume_advanced/%s.py" % name for name in (
+    "src/advanced/src/codex_auto_resume_advanced/%s.py" % name for name in (
         "autocheck", "images", "measured", "registry", "codex/turns", "codex/sessions", "codex/lineage",
         "codex/account", "codex/headless", "codex/restart", "engine/anchor", "engine/emptyreply",
         "engine/subagent", "engine/retries")] + [

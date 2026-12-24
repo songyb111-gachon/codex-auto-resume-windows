@@ -34,10 +34,10 @@ HERE = Path(__file__).resolve().parent
 RECORD: list[str] = []
 
 # Every file a generator writes that holds Python's Unicode (car-store's seam/python.rs copy is checked beside them).
-GENERATED = ("rust/crates/car-machine/src/pytext_tables.rs", "rust/crates/car-words/src/bidi_tables.rs",
-             "rust/crates/car-codex/src/printable_gen.rs", "rust/crates/car-platform/src/printable_gen.rs",
-             "rust/crates/car-policy/src/classify/text_tables.rs", "rust/crates/car-policy/src/settings/unicode_gen.rs",
-             "rust/crates/car-machine/src/alpha_gen.rs")
+GENERATED = ("src/rust/crates/car-machine/src/pytext_tables.rs", "src/rust/crates/car-words/src/bidi_tables.rs",
+             "src/rust/crates/car-codex/src/printable_gen.rs", "src/rust/crates/car-platform/src/printable_gen.rs",
+             "src/rust/crates/car-policy/src/classify/text_tables.rs", "src/rust/crates/car-policy/src/settings/unicode_gen.rs",
+             "src/rust/crates/car-machine/src/alpha_gen.rs")
 GENERATORS = ("gen_tables.py", "gen_codex.py", "gen_policy.py", "gen_advcodex.py")
 # The zeros of the eight decimal runs Unicode 16.0 added over 15.1 (80 digits).
 NEW_ZEROS = (0x10D40, 0x116D0, 0x116DA, 0x11BF0, 0x16130, 0x16D70, 0x1CCF0, 0x1E5F1)
@@ -85,8 +85,8 @@ class GeneratedTables(unittest.TestCase):
                       "Python %s and run under the bundled runtime" % reference.refpython.version())
 
     def test_car_store_has_no_copy_of_car_machines_decimal_zeros(self):
-        theirs = zeros_of("rust/crates/car-machine/src/pytext_tables.rs")
-        for path in sorted((ROOT / "rust" / "crates" / "car-store" / "src").rglob("*.rs")):
+        theirs = zeros_of("src/rust/crates/car-machine/src/pytext_tables.rs")
+        for path in sorted((ROOT / "src" / "rust" / "crates" / "car-store" / "src").rglob("*.rs")):
             self.assertNotIn("DECIMAL_ZEROS: &[u32]", path.read_text(encoding="utf-8"), path.name)
         self.assertEqual(len(theirs), 76)
         self.assertTrue(set(NEW_ZEROS) <= set(theirs))

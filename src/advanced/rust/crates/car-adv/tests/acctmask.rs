@@ -2,7 +2,7 @@
 //! letters (`accounts::masks`), deterministic and independent of the list's order; a list with no collision shows
 //! exactly what v0.6.26 shows.
 //!
-//! Run: `cargo test --locked -p car-adv --test acctmask` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test acctmask` (in src/advanced/rust).
 
 use car_adv::state::seam::accounts::{mask, masks};
 use car_machine::json::{Str, Value};

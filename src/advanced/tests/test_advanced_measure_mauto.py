@@ -5,7 +5,7 @@ Nothing here runs a real codex.exe: the check's commands go to a stand-in, as te
 hand is a test's. What is held: it asks exactly what the check asks, says which half failed where the schema's command does
 not answer, and its record passes the evidence writer with no path or word of Codex's in it.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_measure_mauto.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_measure_mauto.py
 """
 from __future__ import annotations
 

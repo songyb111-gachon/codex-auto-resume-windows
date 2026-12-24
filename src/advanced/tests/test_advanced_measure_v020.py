@@ -8,7 +8,7 @@ What these hold, beyond the shape of every probe: MIMG's picture is a file in a 
 add is never repeated after an answer that did not come; MSTEER calls turn/steer once on every path that reaches it,
 never again after an uncertain answer, and not at all unless the history says the turn it names is running.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest test_advanced_measure_v020
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest test_advanced_measure_v020
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import advancedcase  # noqa: E402,F401  (puts src, advanced/src and tests on the path)
+import advancedcase  # noqa: E402,F401  (puts src, src/advanced/src and tests on the path)
 from codex_auto_resume.codex.errors import AdapterError  # noqa: E402
 from codex_auto_resume_advanced import images, measure, measured  # noqa: E402
 from codex_auto_resume_advanced.codex import protocol, turns  # noqa: E402

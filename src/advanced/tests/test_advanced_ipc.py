@@ -3,7 +3,7 @@ request's shape and pinned version, each answer the app gives turned into one cl
 its seam, and a turn started after the reset - each against a scratch pipe of the test's own (fakeipc), never the
 real one.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_ipc.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_ipc.py
 """
 from __future__ import annotations
 

@@ -3,7 +3,7 @@ core's own engine and a simulated Codex home - each running turn stopped once fo
 channel (a seam here, and a scratch pipe of the test's own in the last test, never the real one), the fallback to the
 hold with its notice, the queue to Resume, and the one continuation after the reset by a turn the app starts.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_usagestop.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_usagestop.py
 """
 from __future__ import annotations
 

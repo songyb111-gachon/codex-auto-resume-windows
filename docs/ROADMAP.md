@@ -336,7 +336,7 @@ What it carries: the modules that were over their ceiling are packages in the pl
 module kept as a front that still answers every name it had, and no import cycle is left. The
 replies the window and the panel receive are written down as types and held to the golden copies
 both ways. The window's three hand-written C# files are eighteen, grouped by half in
-`gui/window.sources`, and the contributor documents moved into `docs/`. `tests/test_stack.py` names
+`src/gui/window.sources`, and the contributor documents moved into `docs/`. `tests/test_stack.py` names
 the Rust part every module becomes, and fails when a placement stops being true.
 
 
@@ -505,7 +505,7 @@ the final adds to v0.6.11-alpha and v0.6.11-beta - all of it already in v0.6.11-
 
 - **Three capabilities in the advanced edition**, each off until a person turns it on in the
   Dashboard's **Advanced features** page, after reading what it does and which standards it departs
-  from (`advanced/src/codex_auto_resume_advanced/registry.py`):
+  from (`src/advanced/src/codex_auto_resume_advanced/registry.py`):
   - **Start with Codex, through WMI.** Codex ends what its plugins start (v0.6.9, above). A watcher
     that WMI starts has WMI's own host for a parent, outside Codex's job, so closing Codex does not
     end it (measurement MW).

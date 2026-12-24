@@ -1,5 +1,5 @@
 //! Rust twins of what the core proxy cannot carry from tests/test_store.py and tests/test_state_readable_from.py
-//! (rust/LEDGER-DIFFS-REVIEW.md B1-B4, B6): the tag's tests replace the reference store's `_connection` with one that
+//! (docs/rust/LEDGER-DIFFS-REVIEW.md B1-B4, B6): the tag's tests replace the reference store's `_connection` with one that
 //! crashes at a chosen statement, patch `store.sqlite3.connect`, patch `Store._read_settings`, or trace the
 //! connection's statements, and car-store's own connection is none of those objects. Here the crash is injected at
 //! the closest seam car-store has, SQLite itself: a trigger another connection adds while the store is open, whose body

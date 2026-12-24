@@ -1,5 +1,5 @@
 {
- "about": "What the diagnostics file hides: [the Windows user name, a line, the line as the file has it], with an alias key of sixteen zero bytes. tests/test_diagnostics_redaction.py and rust/crates/car-control/src/diagnostics/table_tests.rs both read it.",
+ "about": "What the diagnostics file hides: [the Windows user name, a line, the line as the file has it], with an alias key of sixteen zero bytes. tests/test_diagnostics_redaction.py and src/rust/crates/car-control/src/diagnostics/table_tests.rs both read it.",
  "lines": [
   ["ExampleUser", "\\??\\C:\\Clients\\Acme Corp\\secret plan.txt", "<path>"],
   ["ExampleUser", "Open \"\\??\\C:\\Clients\\Acme Corp\\secret plan.txt\". Try again.", "Open \"<path>\". Try again."],

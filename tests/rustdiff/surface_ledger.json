@@ -5,7 +5,7 @@
   "pure": "through the CODEX_AR_CORE=rust shim against car-surface, unchanged",
   "drawn": "against the render mode's plan dump (comparison A)",
   "window": "through the host's --probe mode: windows made unshown, the message posted, state as JSON, never a dialog",
-  "scan": "gui/host.sources through tests/guiscan.py"
+  "scan": "src/gui/host.sources through tests/guiscan.py"
  },
  "files": {
   "test_app_server_surfaces.py": {
@@ -1924,7 +1924,7 @@
    },
    "route": "scan",
    "status": "python-only",
-   "why": "tests the Python scanner tests/srcscan.py itself (the UI's modules are its sample data); gui/ is scanned by tests/guiscan.py, held by test_guiscan",
+   "why": "tests the Python scanner tests/srcscan.py itself (the UI's modules are its sample data); src/gui/ is scanned by tests/guiscan.py, held by test_guiscan",
    "needs": "",
    "host_tests": [],
    "twins": {},
@@ -2061,8 +2061,8 @@
    "no_twin": {
     "JournalIsWriteOnlyTests.test_only_the_timeline_and_the_export_read_it": "reads every shipped Python file for `.events(`: which Python modules read the journal; the UI's modules are only part of the sample and nothing of the UI is called or computed",
     "JournalIsWriteOnlyTests.test_the_timeline_is_the_only_control_call_that_reads_it": "walks every Python module's tree (srcscan.package_asts) for the journal's readers; the UI's modules are only part of the sample and nothing of the UI is called or computed",
-    "NoBrowserTests.test_nothing_that_ships_hosts_or_embeds_a_browser": "reads every shipped file under gui/*, src/*, scripts/* and build/install/*: the C# host's sources (gui/host.sources) are already among them as written, and nothing of the Python UI is called or computed",
-    "NoGuiAutomationTests.test_nothing_that_ships_drives_a_keyboard_a_mouse_or_a_screen": "reads every shipped file under gui/*, src/*, scripts/*, build/install/* and skills/*: the C# host's sources (gui/host.sources) are already among them as written, and nothing of the Python UI is called or computed"
+    "NoBrowserTests.test_nothing_that_ships_hosts_or_embeds_a_browser": "reads every shipped file under src/gui/*, src/*, scripts/* and build/install/*: the C# host's sources (src/gui/host.sources) are already among them as written, and nothing of the Python UI is called or computed",
+    "NoGuiAutomationTests.test_nothing_that_ships_drives_a_keyboard_a_mouse_or_a_screen": "reads every shipped file under src/gui/*, src/*, scripts/*, build/install/* and skills/*: the C# host's sources (src/gui/host.sources) are already among them as written, and nothing of the Python UI is called or computed"
    },
    "port": [
     "tests/rustdiff/surfaceproxy.py",
@@ -2208,7 +2208,7 @@
    "route": "plan",
    "status": "pending",
    "why": "13 of 15 UI tests run on the host (8 routed: S6.4f's plan proxy 1, seat ui5's App route 3, seat ui6's presence and toast stand-ins 2 and its start_tray and card-press routes 2; 5 twins, seat ui6: IconHostTests 3, EntranceTests 2); 2 are still on the Python UI (1 drawn, 1 window)",
-   "needs": "AppWiringTests.test_a_card_button_is_the_toast_button_done_in_process patches notifier.activate and notifier.deliver and calls the parts it was handed after the press has returned: car-watcher's press builds its Activation of borrowed closures for the one press (surface::activate_with), so no part outlives it to be handed to the test, and the proxy leaves a patched notifier.activate the reference's (seat ui6); a route needs Activation parts car-watcher keeps past the press. IconHostTests.test_a_card_is_drawn_in_the_theme_and_motion_stored_now patches tray_popup's Windows probes (apps_use_light_theme, high_contrast, reduced_motion, text_scale) and notice_presence.battery_saver: the host's TrayIcon.CardLook asks Windows itself (CardStack.Look: SurfaceTheme.AppsUseLightTheme/HighContrast/ReducedMotion/TextScale and TrayPlace.BatterySaver are static calls with no seam), so a twin needs those five probes made seams in gui/SurfaceTheme.cs and gui/TrayPlace.cs (and the GUI set run), then the stored half handed as the watcher's settings event (SurfaceTheme.AdoptSettings)",
+   "needs": "AppWiringTests.test_a_card_button_is_the_toast_button_done_in_process patches notifier.activate and notifier.deliver and calls the parts it was handed after the press has returned: car-watcher's press builds its Activation of borrowed closures for the one press (surface::activate_with), so no part outlives it to be handed to the test, and the proxy leaves a patched notifier.activate the reference's (seat ui6); a route needs Activation parts car-watcher keeps past the press. IconHostTests.test_a_card_is_drawn_in_the_theme_and_motion_stored_now patches tray_popup's Windows probes (apps_use_light_theme, high_contrast, reduced_motion, text_scale) and notice_presence.battery_saver: the host's TrayIcon.CardLook asks Windows itself (CardStack.Look: SurfaceTheme.AppsUseLightTheme/HighContrast/ReducedMotion/TextScale and TrayPlace.BatterySaver are static calls with no seam), so a twin needs those five probes made seams in src/gui/SurfaceTheme.cs and src/gui/TrayPlace.cs (and the GUI set run), then the stored half handed as the watcher's settings event (SurfaceTheme.AdoptSettings)",
    "host_tests": [
     "AppWiringTests.test_a_notification_switched_off_is_neither",
     "AppWiringTests.test_the_watcher_has_one_inbox_and_nothing_is_attached_until_the_icon_hosts_the_card",
@@ -2690,7 +2690,7 @@
     "SafetyTests.test_it_imports_nothing_that_can_submit": "test_host_shape.py::ReachTests.test_they_use_nothing_that_can_submit"
    },
    "no_twin": {
-    "SafetyTests.test_it_asks_the_control_layer_for_exactly_what_it_lists": "the C# surfaces call no control layer: they post the closed table of actions (gui/ISurfaces.cs), held by tests/test_host_contract.py",
+    "SafetyTests.test_it_asks_the_control_layer_for_exactly_what_it_lists": "the C# surfaces call no control layer: they post the closed table of actions (src/gui/ISurfaces.cs), held by tests/test_host_contract.py",
     "SafetyTests.test_the_envelope_is_the_popup_and_only_the_popup": "which Python modules count as the popup's (srcscan's import envelope); the host's surfaces are the one [surface] list, held by HostListTests"
    },
    "port": [
@@ -2915,14 +2915,14 @@
    "host_tests": [],
    "twins": {},
    "no_twin": {
-    "CompositionTests.test_each_mixin_holds_the_methods_its_file_is_named_for": "which Python mixin holds the menu's, the cards' and the stored settings' methods: Python packaging with no C# counterpart (one partial class; the files are gui/host.sources' [surface] list)",
+    "CompositionTests.test_each_mixin_holds_the_methods_its_file_is_named_for": "which Python mixin holds the menu's, the cards' and the stored settings' methods: Python packaging with no C# counterpart (one partial class; the files are src/gui/host.sources' [surface] list)",
     "CompositionTests.test_every_method_belongs_to_exactly_one_mixin": "which of the Python Tray's mixin classes defines each method: Python class composition with no C# counterpart (the host's TrayIcon is one partial class over TrayIcon.cs, TrayMenu.cs and the icon's other files, whose one-definition rule is test_host_shape.OneDefinitionTests)",
     "CompositionTests.test_the_class_has_the_methods_it_had": "the Python Tray's own method list (inspect over ui/tray): Python packaging; the host's icon is C#, and what it is asked is held by the probe twins (test_host_icon_tick, test_host_icon_demo) and test_surface_windows",
     "CompositionTests.test_the_composition_is_in_icon_not_in_the_front": "which Python file defines the class Tray (srcscan over ui/tray): Python packaging; the host's surfaces' file list is test_host_shape.HostListTests",
     "CompositionTests.test_the_mixins_are_named_in_the_order_the_front_lists_them": "the Python Tray's bases in MRO order: Python inheritance, which a C# partial class does not have",
     "ShapeTests.test_each_file_uses_only_what_is_above_it": "the import order of the Python tray package's own files: Python packaging with no C# counterpart (one assembly has no import order); the host's one-definition rule is test_host_shape.OneDefinitionTests",
     "ShapeTests.test_only_the_four_call_windows": "which of the Python tray package's modules import ctypes/win: Python packaging; the host's layout half that asks Windows nothing is test_host_shape.AskWindowsNothingTests",
-    "ShapeTests.test_the_eleven_are_all_there_and_nothing_else_is": "the Python tray package's own file list (ui/tray's eleven modules): Python packaging; the host's icon is C# under gui/host.sources, whose list is held by test_host_shape.HostListTests",
+    "ShapeTests.test_the_eleven_are_all_there_and_nothing_else_is": "the Python tray package's own file list (ui/tray's eleven modules): Python packaging; the host's icon is C# under src/gui/host.sources, whose list is held by test_host_shape.HostListTests",
     "ShapeTests.test_the_order_in_the_file_is_the_order_here": "the order ui/tray/__init__.py loads its modules in: Python packaging with no C# counterpart",
     "ShapeTests.test_the_process_is_started_in_one_file": "which Python tray module imports subprocess; the host starts no process at all (no Process.Start in any surface: test_host_shape.ReachTests), the opener being car-platform's"
    },

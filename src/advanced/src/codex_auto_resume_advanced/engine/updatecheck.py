@@ -7,7 +7,7 @@ goes. With this capability on, the watcher runs that very check on its own, at m
 recovery is waiting, being sent or being watched (core's records, domain/states.py) - at P8, as an errand, which starts
 it and returns: the check itself runs on a thread of its own, so a slow network never holds a tick.
 
-The check is the Dashboard's, switch for switch (gui/DashboardMaintenance.cs, CheckForUpdates and StartBootstrap): this
+The check is the Dashboard's, switch for switch (src/gui/DashboardMaintenance.cs, CheckForUpdates and StartBootstrap): this
 installation's own scripts/bootstrap.ps1, run by Windows PowerShell from System32 by full path, `-NoProfile
 -NonInteractive -ExecutionPolicy Bypass -File <script> -CheckOnly`, with CODEX_AUTO_RESUME_PLUGIN_HOME naming this
 installation and no console (CREATE_NO_WINDOW), waited for at most CHECK_SECONDS - the window's CheckMilliseconds -
@@ -45,7 +45,7 @@ from ..vocabulary import OptionKey
 
 CAPABILITY = "idle_update_check"
 WEEK = 7 * 86400
-# The Dashboard's CheckMilliseconds (gui/DashboardMaintenance.cs), in seconds.
+# The Dashboard's CheckMilliseconds (src/gui/DashboardMaintenance.cs), in seconds.
 CHECK_SECONDS = 120
 # How often the errand looks whether a check is due, in seconds.
 LOOK_EVERY = 60
@@ -61,7 +61,7 @@ INSTALL_VARIABLES = ("CODEX_AUTO_RESUME_UPDATING_DASHBOARD", "CODEX_AUTO_RESUME_
 # Why a check could not answer, as run_check puts it on its `said` list: the script or Windows PowerShell not there,
 # the check not started, or not finished within CHECK_SECONDS.
 MISSING, NOT_STARTED, RUNNING = "missing", "not_started", "running"
-# The Dashboard's words for a check that did not answer (gui/DashboardMaintenance.cs UpdateWords): their keys in the
+# The Dashboard's words for a check that did not answer (src/gui/DashboardMaintenance.cs UpdateWords): their keys in the
 # English catalog, with the English beside each for a catalog that cannot be read. `running` is said up to the
 # Dashboard's advice to look at its page again, which a log line has no page for.
 COULD_NOT = {

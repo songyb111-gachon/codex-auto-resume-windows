@@ -4,9 +4,9 @@
 // so far: the theme, the design and High Contrast as the renderer adopts them, the corners each design rounds by
 // (_radii, _corner, _control_radius, smoothing, _depth), and every colour it paints with (_tokens, _rgb, _argb,
 // _colorref, face_colours), each resolved by a token's name exactly as the Python resolves it; and its drawing half
-// (draw, _seal, draw_scene, _ground with its kept pixels, _scene and _scene_shape over gui/SurfaceDays.cs, _ground_item,
+// (draw, _seal, draw_scene, _ground with its kept pixels, _scene and _scene_shape over src/gui/SurfaceDays.cs, _ground_item,
 // _accent_bar, the shadow images, _lift, _inner, _well, _switch, _meter, _button and _text), over SurfaceGdip.cs's flat
-// GDI+ and DrawTextW, in the Python's order of calls (Q8). The light is gui/SurfaceLight.cs, a part of this class as
+// GDI+ and DrawTextW, in the Python's order of calls (Q8). The light is src/gui/SurfaceLight.cs, a part of this class as
 // light.py is a part of the Python's.
 using System;
 using System.Collections.Generic;

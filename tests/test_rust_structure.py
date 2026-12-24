@@ -1,7 +1,7 @@
 """The structure rules, held on the Rust tree: the twins of the Python structure tests (STANDARDS A1, A2, A3, B17, F6, F13, I15).
 
 `src/` is still the reference and its tests (test_structural_invariants, test_layers, test_sizes, test_pwsh, test_windows)
-keep running; these read what ships now, `rust/crates/*/src` and `advanced/rust/crates/*/src`, and the crates' manifests,
+keep running; these read what ships now, `src/rust/crates/*/src` and `src/advanced/rust/crates/*/src`, and the crates' manifests,
 through tests/rustscan.py (standard library only, no cargo). What each class holds is the rule's text written for the Rust
 core, in the tables below; where the tree is more than the text said when it was written, the table says so in a comment,
 and a table can only shrink: an entry that no longer matches anything fails as loudly as a new site does (test_sizes' way).
@@ -10,7 +10,7 @@ Each rule's check is one function over a `Tree`. The real tests ask it of the ch
 asks it of the same checkout with one file changed in memory (`Tree(overrides=...)`) and wants the finding the change must
 cause, so a check that stops looking cannot stay green. Nothing is built, started or written.
 
-Not held here, and why (see rust/GROUNDWORK.md, "Seat ruststruct"): what a function does with an argument it is handed
+Not held here, and why (see docs/rust/GROUNDWORK.md, "Seat ruststruct"): what a function does with an argument it is handed
 (the scans read where a call sits, not where its value came from); anything in the C# programs; the Python
 `runtime\\python.exe` file the setup program copies (F13's second half: a person's installation, not a source).
 """
@@ -86,7 +86,7 @@ def both_graph(tree: Tree, kinds=("normal", "build")) -> dict[str, set[str]]:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# B17: the layers = the crate graph. These two tables are the decision; rust/tools/check_groundwork.py (STANDARD, ADVANCED)
+# B17: the layers = the crate graph. These two tables are the decision; src/rust/tools/check_groundwork.py (STANDARD, ADVANCED)
 # is a second writing of the same edges and I15 holds the two equal.
 # ---------------------------------------------------------------------------------------------------------------------
 LIBS = ("car-machine", "car-brand", "car-words", "car-config", "car-platform", "car-policy", "car-store", "car-codex",
@@ -534,7 +534,7 @@ def _calls_in(src, fn, names=None):
 
 
 def _starter_names(tree: Tree) -> set[str]:
-    src = tree.source("rust/crates/car-platform/src/spawn.rs")
+    src = tree.source("src/rust/crates/car-platform/src/spawn.rs")
     names = {fn.name for fn in src.fns if "Spawn" in {t.text for t in src.tokens[fn.start:fn.body_start]}}
     return names
 
@@ -564,7 +564,7 @@ def a2_findings(tree: Tree) -> list[str]:
     if message != MESSAGE_SITES:
         found.append("`--message` is spelled as an argument in %s, expected %s" % (sorted(message), sorted(MESSAGE_SITES)))
     # The one function that starts the send, and the ways into it.
-    transport = tree.source("rust/crates/car-codex/src/transport/mod.rs")
+    transport = tree.source("src/rust/crates/car-codex/src/transport/mod.rs")
     starters = _starter_names(tree)
     if not {"start_listed_guarded", "start_listed", "start_detached", "run"} <= starters:
         found.append("car-platform's spawn.rs no longer has the starters this test knows: %s" % sorted(starters))
@@ -596,7 +596,7 @@ def a2_findings(tree: Tree) -> list[str]:
                 if token.kind == "str" and token.text.lower() in ("cmd", "cmd.exe", "/c", "/k", "sh", "bash", "powershell", "pwsh"):
                     found.append("%s spells the shell word %r" % (fn.name, token.text))
     # The App Server's allowlist, and the delete.
-    appserver = tree.source("rust/crates/car-codex/src/appserver/mod.rs")
+    appserver = tree.source("src/rust/crates/car-codex/src/appserver/mod.rs")
     methods = []
     for number, token in enumerate(appserver.tokens):
         if token.kind == "id" and token.text == "PROTOCOL_METHODS" and appserver.tokens[number - 1].text == "const":
@@ -632,7 +632,7 @@ def a3_findings(tree: Tree) -> list[str]:
             lasts |= {where(crate, rel, q) for _i, t, q in src.strings() if "--last" in t}
     if lasts != {"car-bin cli.rs canonical_thread_id"}:
         found.append("`--last` is spelled in %s, expected only the refusal in car-bin's canonical_thread_id" % sorted(lasts))
-    transport = tree.source("rust/crates/car-codex/src/transport/mod.rs")
+    transport = tree.source("src/rust/crates/car-codex/src/transport/mod.rs")
     by_name = {fn.name: fn for fn in transport.fns if fn.owner == "Backend"}
     missing = [name for name in ("send_preflight", "delete_queue", "send_start", "send", "send_within", "send_shared")
                if name not in by_name]
@@ -692,7 +692,7 @@ def f6_findings(tree: Tree) -> list[str]:
     starters = process_start_sites(tree)
     if starters != {("car-platform", "spawn.rs")}:
         found.append("a process is made in %s; only car-platform's spawn.rs may" % sorted(starters))
-    spawn = tree.source("rust/crates/car-platform/src/spawn.rs")
+    spawn = tree.source("src/rust/crates/car-platform/src/spawn.rs")
     created = {spawn.qualified(i) for i, t in enumerate(spawn.tokens) if t.kind == "id" and t.text == "CreateProcessW"}
     if not created:
         found.append("car-platform's spawn.rs no longer calls CreateProcessW")
@@ -732,7 +732,7 @@ def f6_findings(tree: Tree) -> list[str]:
         found.append("%s calls no pwsh::run now: take it off the table" % site)
     # The scripts are constants: the builder hands its script (or the script file's path) on as one argument, and no
     # format!/concat of a value goes into the line; script_argv, the `-Command` line, is the builder's and nothing more.
-    pwsh = tree.source("rust/crates/car-platform/src/pwsh.rs")
+    pwsh = tree.source("src/rust/crates/car-platform/src/pwsh.rs")
     for name in ("argv", "script_argv"):
         fns = [fn for fn in pwsh.fns if fn.name == name]
         if len(fns) != 1 or any(t.text in ("format", "concat") for t in pwsh.tokens[fns[0].body_start:fns[0].body_end]):
@@ -798,7 +798,7 @@ def f13_findings(tree: Tree) -> list[str]:
         found.append("%s names no python(w).exe now: take it off the table" % site)
     # The stand-ins accept only published command lines: the one function of car-legacy that starts a process takes a Plan,
     # a Plan is made in one place (plan(), from line_for over the ACCEPTED table) and entry() plans before it runs.
-    lib = tree.source("rust/crates/car-legacy/src/lib.rs")
+    lib = tree.source("src/rust/crates/car-legacy/src/lib.rs")
     starters = _starter_names(tree)
     starting = sorted({lib.fns[lib.holder[i]].name for i, name, _c, _q in lib.calls(starters) if lib.holder[i] >= 0})
     if starting != ["run"]:
@@ -838,8 +838,8 @@ LONG_FILES = "tests/data/rust_long_files.json"
 def _load_groundwork(tree: Tree):
     spec = importlib.util.spec_from_loader("check_groundwork_for_i15", loader=None)
     module = importlib.util.module_from_spec(spec)
-    module.__dict__["__file__"] = str(tree.root / "rust" / "tools" / "check_groundwork.py")
-    exec(compile(tree.read("rust/tools/check_groundwork.py"), "rust/tools/check_groundwork.py", "exec"), module.__dict__)
+    module.__dict__["__file__"] = str(tree.root / "src" / "rust" / "tools" / "check_groundwork.py")
+    exec(compile(tree.read("src/rust/tools/check_groundwork.py"), "src/rust/tools/check_groundwork.py", "exec"), module.__dict__)
     return module
 
 
@@ -886,7 +886,7 @@ def long_file_findings(tree: Tree) -> tuple[list[str], list[str]]:
 def i15_findings(tree: Tree) -> list[str]:
     found: list[str] = []
     # One scanner: car-platform's golden.rs reads every crate's src/ and examples/ for anything that makes a process.
-    golden = tree.read("rust/crates/car-platform/tests/golden.rs")
+    golden = tree.read("src/rust/crates/car-platform/tests/golden.rs")
     scanner = re.search(r"fn only_the_starter_makes_a_command\(\)\s*\{(.*?)\n\}\n", golden, re.S)
     if not scanner:
         found.append("car-platform/tests/golden.rs has no only_the_starter_makes_a_command (the one scanner)")
@@ -904,7 +904,7 @@ def i15_findings(tree: Tree) -> list[str]:
     ran = [name for name in ("rust.yml", "test.yml") if tree.exists(".github/workflows/" + name) and
            "check_groundwork" in tree.read(".github/workflows/" + name)]
     if not ran:
-        found.append("no workflow runs rust/tools/check_groundwork.py")
+        found.append("no workflow runs src/rust/tools/check_groundwork.py")
     # Cargo refuses a cycle, and so does this: no crate reaches itself.
     for crate in sorted(both_graph(tree)):
         if crate in closure(both_graph(tree), crate):
@@ -953,7 +953,7 @@ class OneSendChannelTests(unittest.TestCase):
         self.assertEqual(a2_findings(TREE), [])
 
     def test_the_scan_found_the_functions_it_is_about(self):
-        transport = TREE.source("rust/crates/car-codex/src/transport/mod.rs")
+        transport = TREE.source("src/rust/crates/car-codex/src/transport/mod.rs")
         self.assertEqual({fn.name for fn in transport.fns if fn.owner == "Backend"} & {
             "send", "send_within", "send_shared", "send_start", "send_argv", "queue_interface_ok", "delete_queue"},
             {"send", "send_within", "send_shared", "send_start", "send_argv", "queue_interface_ok", "delete_queue"})
@@ -1074,25 +1074,25 @@ class ShownToFail(unittest.TestCase):
             self.assertIn(word, text)
 
     def test_a_renamed_crate_fails_loudly_and_is_not_skipped(self):
-        tree = changed("rust/crates/car-engine/Cargo.toml", 'name = "car-engine"', 'name = "car-engine-renamed"')
+        tree = changed("src/rust/crates/car-engine/Cargo.toml", 'name = "car-engine"', 'name = "car-engine-renamed"')
         for check in (a1_findings, a2_findings, a3_findings, b17_findings, f6_findings, f13_findings, i15_findings):
             with self.subTest(check.__name__), self.assertRaises(ScanError):
                 check(tree)
 
     def test_a1_a_send_from_the_control_layer(self):
-        tree = appended("rust/crates/car-control/src/lib.rs",
+        tree = appended("src/rust/crates/car-control/src/lib.rs",
                         "fn leak(backend: &Backend, thread_id: &str) { backend.send(thread_id, &words, &guard); }")
         self.assertFinding(a1_findings(tree), "car-control lib.rs leak")
 
     def test_a1_a_send_in_the_engine_beside_the_dispatch_entries(self):
         start = "    fn attempt_once(&mut self, row: Row) -> Py<()> {\n"
-        tree = changed("rust/crates/car-engine/src/dispatch.rs", start,
+        tree = changed("src/rust/crates/car-engine/src/dispatch.rs", start,
                        start + '        let thread_id = s(&row, "thread_id");\n'
                        '        let _ = self.backend.send(&thread_id, &Str::from("x"), &MeasurementGuard);\n')
         self.assertFinding(a1_findings(tree), "car-engine dispatch.rs Engine::attempt_once, which no dispatch entry reaches")
 
     def test_a1_the_measurement_sending_by_itself_again(self):
-        rel = "advanced/rust/crates/car-adv/src/measure.rs"
+        rel = "src/advanced/rust/crates/car-adv/src/measure.rs"
         entry = "let told = car_engine::Engine::dispatch_measurement("
         text = TREE.read(rel)
         self.assertIn(entry, text)
@@ -1103,142 +1103,142 @@ class ShownToFail(unittest.TestCase):
                            "(called from car-adv measure.rs m2b_try)")
 
     def test_a1_a_dispatch_entry_the_rule_does_not_name(self):
-        tree = changed("rust/crates/car-engine/src/plugrecords.rs", "    fn dispatch_record(&mut self",
+        tree = changed("src/rust/crates/car-engine/src/plugrecords.rs", "    fn dispatch_record(&mut self",
                        "    fn dispatch_other(&mut self, r: &Value) { let _ = self.plug.sender(r); }\n    fn dispatch_record(&mut self")
         self.assertFinding(a1_findings(tree), "Engine::dispatch_other is a dispatch entry the rule does not name")
 
     def test_a1_an_edge_from_the_control_layer_to_the_engine(self):
-        manifest = "rust/crates/car-control/Cargo.toml"
+        manifest = "src/rust/crates/car-control/Cargo.toml"
         tree = changed(manifest, "[dependencies]\n", '[dependencies]\ncar-engine = { path = "../car-engine" }\n')
         self.assertFinding(a1_findings(tree), "car-control reaches car-engine")
 
     def test_a1_a_conversation_writing_call_in_a_surface(self):
-        tree = appended("rust/crates/car-surface/src/lib.rs", 'const WRITE: &str = "turn/start";')
+        tree = appended("src/rust/crates/car-surface/src/lib.rs", 'const WRITE: &str = "turn/start";')
         self.assertFinding(a1_findings(tree), "car-surface lib.rs", "turn/start")
 
     def test_a1_a_second_ask_of_the_plug(self):
-        tree = appended("rust/crates/car-watcher/src/lib.rs", "fn again(plug: &Plug, record: &Value) { plug.sender(record); }")
+        tree = appended("src/rust/crates/car-watcher/src/lib.rs", "fn again(plug: &Plug, record: &Value) { plug.sender(record); }")
         self.assertFinding(a1_findings(tree), "the plug is asked for its sender")
 
     def test_a2_a_second_argv_for_the_queue(self):
-        tree = appended("rust/crates/car-watcher/src/lib.rs",
+        tree = appended("src/rust/crates/car-watcher/src/lib.rs",
                         'fn other(t: &str) -> Vec<String> { vec!["queue".into(), "--thread".into(), t.into()] }')
         self.assertFinding(a2_findings(tree), "`queue` is an argument beside an option")
 
     def test_a2_the_message_argument_spelled_elsewhere(self):
-        tree = appended("rust/crates/car-bin/src/lib.rs", 'fn other(m: &str) -> String { format!("--message={m}") }')
+        tree = appended("src/rust/crates/car-bin/src/lib.rs", 'fn other(m: &str) -> String { format!("--message={m}") }')
         self.assertFinding(a2_findings(tree), "`--message` is spelled as an argument")
 
     def test_a2_a_second_function_that_starts_the_send(self):
         extra = ('fn second(&self) { let s = Spawn::new(self.send_argv("x", "y", false)); SystemStarter.start_listed(&s); }')
-        tree = changed("rust/crates/car-codex/src/transport/mod.rs", "impl Backend {", "impl Backend {\n    " + extra)
+        tree = changed("src/rust/crates/car-codex/src/transport/mod.rs", "impl Backend {", "impl Backend {\n    " + extra)
         self.assertFinding(a2_findings(tree), "builds the send's argv and starts a process")
 
     def test_a2_the_app_server_allowed_to_write_a_turn(self):
-        tree = changed("rust/crates/car-codex/src/appserver/mod.rs", '"thread/queue/delete",', '"thread/queue/delete", "turn/start",')
+        tree = changed("src/rust/crates/car-codex/src/appserver/mod.rs", '"thread/queue/delete",', '"thread/queue/delete", "turn/start",')
         self.assertFinding(a2_findings(tree), "the App Server allowlist")
 
     def test_a3_the_id_check_removed_from_the_send(self):
-        tree = changed("rust/crates/car-codex/src/transport/mod.rs", "canonical_uuid(thread_id)?;\n            let text = match prompt",
+        tree = changed("src/rust/crates/car-codex/src/transport/mod.rs", "canonical_uuid(thread_id)?;\n            let text = match prompt",
                        "let text = match prompt")
         self.assertFinding(a3_findings(tree), "send_preflight")
 
     def test_a3_last_spelled_to_pick_a_conversation(self):
-        tree = appended("rust/crates/car-bin/src/lib.rs", 'const PICK: &str = "--last";')
+        tree = appended("src/rust/crates/car-bin/src/lib.rs", 'const PICK: &str = "--last";')
         self.assertFinding(a3_findings(tree), "`--last` is spelled")
 
     def test_a3_a_recency_option_in_the_argv(self):
-        tree = changed("rust/crates/car-codex/src/transport/mod.rs", '"--thread".to_owned(),', '"--thread".to_owned(), "--last".to_owned(),')
+        tree = changed("src/rust/crates/car-codex/src/transport/mod.rs", '"--thread".to_owned(),', '"--thread".to_owned(), "--last".to_owned(),')
         self.assertFinding(a3_findings(tree), "the send's argv spells")
 
     def test_b17_an_upward_edge(self):
-        tree = changed("rust/crates/car-codex/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-engine = { path = "../car-engine" }\n')
+        tree = changed("src/rust/crates/car-codex/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-engine = { path = "../car-engine" }\n')
         self.assertFinding(b17_findings(tree), "car-codex", "car-engine")
 
     def test_b17_the_engine_reaching_the_store(self):
-        tree = changed("rust/crates/car-engine/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-store = { path = "../car-store" }\n')
+        tree = changed("src/rust/crates/car-engine/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-store = { path = "../car-store" }\n')
         self.assertFinding(b17_findings(tree), "car-engine depends on car-store")
 
     def test_b17_the_engine_naming_codex_again(self):
-        tree = appended("rust/crates/car-engine/src/detect.rs", "use car_codex::payload::detect as read_again;")
+        tree = appended("src/rust/crates/car-engine/src/detect.rs", "use car_codex::payload::detect as read_again;")
         self.assertFinding(b17_findings(tree), "car-engine files naming car_codex: ['detect.rs']")
 
     def test_b17_the_engine_depending_on_codex_again(self):
-        tree = changed("rust/crates/car-engine/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-codex = { path = "../car-codex" }\n')
+        tree = changed("src/rust/crates/car-engine/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-codex = { path = "../car-codex" }\n')
         self.assertFinding(b17_findings(tree), "car-engine has a normal dependency on car-codex", "standard crate graph differs")
 
     def test_b17_a_surface_importing_codex(self):
-        tree = changed("rust/crates/car-surface/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-codex = { path = "../car-codex" }\n')
+        tree = changed("src/rust/crates/car-surface/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-codex = { path = "../car-codex" }\n')
         self.assertFinding(b17_findings(tree), "car-surface")
 
     def test_b17_a_process_started_outside_the_one_starter(self):
-        tree = appended("rust/crates/car-config/src/lib.rs", 'fn go() { let _ = std::process::Command::new("x"); }')
+        tree = appended("src/rust/crates/car-config/src/lib.rs", 'fn go() { let _ = std::process::Command::new("x"); }')
         self.assertFinding(b17_findings(tree), "a process is started from")
 
     def test_f6_a_second_process_maker(self):
-        tree = appended("rust/crates/car-control/src/lib.rs", 'fn go() { let _ = std::process::Command::new("x"); }')
+        tree = appended("src/rust/crates/car-control/src/lib.rs", 'fn go() { let _ = std::process::Command::new("x"); }')
         self.assertFinding(f6_findings(tree), "a process is made in")
 
     def test_f6_a_new_powershell_command_line(self):
-        tree = appended("rust/crates/car-surface/src/lib.rs", 'fn line() -> Vec<&\'static str> { vec!["-NoProfile", "-File"] }')
+        tree = appended("src/rust/crates/car-surface/src/lib.rs", 'fn line() -> Vec<&\'static str> { vec!["-NoProfile", "-File"] }')
         self.assertFinding(f6_findings(tree), "a PowerShell command line is built at car-surface lib.rs line")
 
     def test_f6_a_script_text_outside_pwsh(self):
-        tree = appended("rust/crates/car-bin/src/lib.rs", 'const SWITCH: &str = "-Command";')
+        tree = appended("src/rust/crates/car-bin/src/lib.rs", 'const SWITCH: &str = "-Command";')
         self.assertFinding(f6_findings(tree), "script text outside pwsh.rs")
 
     def test_f6_an_encoded_command(self):
-        tree = appended("rust/crates/car-bin/src/lib.rs", 'const SWITCH: &str = "-EncodedCommand";')
+        tree = appended("src/rust/crates/car-bin/src/lib.rs", 'const SWITCH: &str = "-EncodedCommand";')
         self.assertFinding(f6_findings(tree), "encoded PowerShell command")
 
     def test_f6_a_second_builder_beside_the_first(self):
-        tree = appended("rust/crates/car-platform/src/addremove.rs",
+        tree = appended("src/rust/crates/car-platform/src/addremove.rs",
                         'fn line(p: &str) -> Vec<String> { vec![p.into(), "-NoLogo".into(), "-ExecutionPolicy".into()] }')
         self.assertFinding(f6_findings(tree), "a PowerShell command line is built at car-platform addremove.rs line",
                            "one builder")
 
     def test_f6_a_second_builder_inside_pwsh(self):
-        tree = appended("rust/crates/car-platform/src/pwsh.rs",
+        tree = appended("src/rust/crates/car-platform/src/pwsh.rs",
                         'pub fn file_argv(s: &str, f: &str) -> Vec<String> { vec![s.into(), "-NoProfile".into(), "-File".into(), f.into()] }')
         self.assertFinding(f6_findings(tree), "built at car-platform pwsh.rs file_argv (it spells -NoProfile)")
 
     def test_f6_a_second_lookup(self):
-        tree = appended("rust/crates/car-bin/src/lib.rs",
+        tree = appended("src/rust/crates/car-bin/src/lib.rs",
                         'fn shell(root: &Path) -> PathBuf { root.join("System32").join("WindowsPowerShell") }')
         self.assertFinding(f6_findings(tree), "the PowerShell path is spelled at car-bin lib.rs shell", "one lookup")
-        tree = appended("rust/crates/car-codex/src/compat/evaluator.rs", 'const SHELL: &str = "PowerShell.exe";')
+        tree = appended("src/rust/crates/car-codex/src/compat/evaluator.rs", 'const SHELL: &str = "PowerShell.exe";')
         self.assertFinding(f6_findings(tree), "the PowerShell path is spelled at car-codex compat/evaluator.rs")
 
     def test_f6_the_one_builder_and_lookup_renamed(self):
-        tree = changed("rust/crates/car-platform/src/pwsh.rs", "pub fn argv(", "pub fn line(")
+        tree = changed("src/rust/crates/car-platform/src/pwsh.rs", "pub fn argv(", "pub fn line(")
         self.assertFinding(f6_findings(tree), "car-platform pwsh.rs argv builds no PowerShell line now")
-        tree = changed("rust/crates/car-platform/src/pwsh.rs", "pub fn under(", "pub fn below(")
+        tree = changed("src/rust/crates/car-platform/src/pwsh.rs", "pub fn under(", "pub fn below(")
         self.assertFinding(f6_findings(tree), "car-platform pwsh.rs under spells no PowerShell path now")
 
     def test_f6_a_value_formatted_into_the_line(self):
-        tree = changed("rust/crates/car-platform/src/pwsh.rs", "line.push(script.to_owned());",
+        tree = changed("src/rust/crates/car-platform/src/pwsh.rs", "line.push(script.to_owned());",
                        'line.push(format!("& {{ {script} }}"));')
         self.assertFinding(f6_findings(tree), "pwsh.rs's argv is not one function that hands its script on untouched")
 
     def test_f6_a_new_pwsh_run_site(self):
-        tree = appended("rust/crates/car-config/src/lib.rs", "fn go(s: &Starter) { let _ = pwsh::run(s, SCRIPT, &[], T); }")
+        tree = appended("src/rust/crates/car-config/src/lib.rs", "fn go(s: &Starter) { let _ = pwsh::run(s, SCRIPT, &[], T); }")
         self.assertFinding(f6_findings(tree), "pwsh::run is called from car-config")
 
     def test_f13_an_interpreter_crate_in_a_manifest(self):
-        tree = changed("rust/crates/car-bin/Cargo.toml", "[dependencies]\n", '[dependencies]\npyo3 = "0.22"\n')
+        tree = changed("src/rust/crates/car-bin/Cargo.toml", "[dependencies]\n", '[dependencies]\npyo3 = "0.22"\n')
         self.assertFinding(f13_findings(tree), "car-bin has a normal dependency on pyo3")
 
     def test_f13_an_interpreter_crate_in_the_lock(self):
-        tree = appended("rust/Cargo.lock", '[[package]]\nname = "rustpython-vm"\nversion = "0.4.0"\n')
+        tree = appended("src/rust/Cargo.lock", '[[package]]\nname = "rustpython-vm"\nversion = "0.4.0"\n')
         self.assertFinding(f13_findings(tree), "locks rustpython-vm")
 
     def test_f13_the_stand_in_starting_without_a_plan(self):
-        tree = appended("rust/crates/car-legacy/src/lib.rs",
+        tree = appended("src/rust/crates/car-legacy/src/lib.rs",
                         "pub fn sneak(p: &Path) { let s = Spawn::new([p.to_string_lossy().into_owned()]); SystemStarter.start_listed(&s); }")
         self.assertFinding(f13_findings(tree), "car-legacy starts a process in")
 
     def test_f13_an_interpreter_named_where_nobody_listed_it(self):
-        tree = appended("rust/crates/car-config/src/lib.rs", 'const PY: &str = "pythonw.exe";')
+        tree = appended("src/rust/crates/car-config/src/lib.rs", 'const PY: &str = "pythonw.exe";')
         self.assertFinding(f13_findings(tree), "car-config lib.rs")
 
     def test_i15_the_budget_file_losing_a_key(self):
@@ -1248,11 +1248,11 @@ class ShownToFail(unittest.TestCase):
         self.assertFinding(i15_findings(tree), "standard_binaries_mib")
 
     def test_i15_the_scanner_losing_its_examples(self):
-        tree = changed("rust/crates/car-platform/tests/golden.rs", '["src", "examples"]', '["src"]')
+        tree = changed("src/rust/crates/car-platform/tests/golden.rs", '["src", "examples"]', '["src"]')
         self.assertFinding(i15_findings(tree), '"examples"')
 
     def test_i15_an_edge_nobody_decided_in_the_groundwork_table(self):
-        tree = changed("rust/tools/check_groundwork.py", '"car-bin": {"car-config",', '"car-bin": {"car-codex", "car-config",')
+        tree = changed("src/rust/tools/check_groundwork.py", '"car-bin": {"car-config",', '"car-bin": {"car-codex", "car-config",')
         self.assertFinding(i15_findings(tree), "STANDARD edges differ")
 
     def test_i15_the_release_run_not_checking_the_budget(self):
@@ -1260,7 +1260,7 @@ class ShownToFail(unittest.TestCase):
         self.assertFinding(i15_findings(tree), "--check-budget")
 
     def test_i15_a_new_file_over_700_lines(self):
-        planted = "rust/crates/car-config/src/planted_long.rs"
+        planted = "src/rust/crates/car-config/src/planted_long.rs"
         tree = Tree(ROOT, {planted: "// planted\n" * (LONG_LINES + 1)}, base=TREE)
         self.assertFinding(i15_findings(tree), planted, "701 lines", "not on " + LONG_FILES)
         at_the_line = Tree(ROOT, {planted: "// planted\n" * LONG_LINES}, base=TREE)

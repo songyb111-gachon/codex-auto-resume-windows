@@ -7,7 +7,7 @@ and written nowhere; `fits` fails closed; the tick's setting lapses by itself. M
 
 Every session is a fake; no Codex runs and no Codex home but a temporary one is touched.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

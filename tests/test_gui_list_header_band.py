@@ -504,7 +504,7 @@ def _probe_built():
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "HeaderBand.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.HeaderBandProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.HeaderBandProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)
@@ -695,7 +695,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn('string.IsNullOrEmpty(Environment.GetEnvironmentVariable("%s")) ? null : new StringBuilder();' % TRACE,
                       trace)
         self.assertIn("if (kept == null) return;", trace)
-        source = guiscan.read("gui/SoftList.cs")
+        source = guiscan.read("src/gui/SoftList.cs")
         calls = [match.start() for match in re.finditer(r"HeaderTrace\.Line\(", source)]
         self.assertGreaterEqual(len(calls), 3)
         for at in calls:

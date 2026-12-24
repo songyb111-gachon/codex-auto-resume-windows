@@ -7,7 +7,7 @@ and fifteen tests that compile the window to look at it - so a file added to the
 file added seventeen times, and a test that missed the edit went on compiling a window that
 was not the one being shipped, while passing.
 
-`gui/window.sources` is the one list now. This reads it, and reads the files it names.
+`src/gui/window.sources` is the one list now. This reads it, and reads the files it names.
 
 It also answers the other question those tests ask badly. Twenty test classes take a slice of
 a control source or `SettingsApp.cs` by searching for text - a declaration, then the next
@@ -27,7 +27,7 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-GUI = ROOT / "gui"
+GUI = ROOT / "src" / "gui"
 MANIFEST = GUI / "window.sources"
 
 class ScanError(RuntimeError):
@@ -36,13 +36,13 @@ class ScanError(RuntimeError):
 
 # v0.6.27 (P6 step 0): the MCP launcher and the advanced Stop hook launcher that were built here from their own sources
 # are Rust since v0.6.27: car-bin's codex-auto-resume-mcp.exe and car-adv-bin's codex-auto-resume-hook.exe.
-# v0.6.27 (S6.3): the host's own list, gui/host.sources, and the surfaces its [surface] group names - the popup, the
+# v0.6.27 (S6.3): the host's own list, src/gui/host.sources, and the surfaces its [surface] group names - the popup, the
 # icon's menu, the tip, the cards and the icon the host draws. Built into the host, never into the window.
 HOST_MANIFEST = GUI / "host.sources"
 
 
 def host_group(name: str) -> tuple[str, ...]:
-    """One [group] of gui/host.sources, in compile order; empty when the list or the group is not there."""
+    """One [group] of src/gui/host.sources, in compile order; empty when the list or the group is not there."""
     if not HOST_MANIFEST.is_file():
         return ()
     found, group = [], None
@@ -53,7 +53,7 @@ def host_group(name: str) -> tuple[str, ...]:
         if line.startswith("[") and line.endswith("]"):
             group = line[1:-1]
         elif group is None:
-            raise ScanError("%s is listed before any [group] in gui/host.sources" % line)
+            raise ScanError("%s is listed before any [group] in src/gui/host.sources" % line)
         elif group == name:
             found.append(line)
     return tuple(found)
@@ -61,11 +61,11 @@ def host_group(name: str) -> tuple[str, ...]:
 
 SURFACE = host_group("surface")
 # v0.6.27 (S6.2b): the host's own files - its Main, pump and the core's imports ([host]) and the contract the surfaces
-# implement ([contract]). Built into the host from gui/host.sources, never into the window.
+# implement ([contract]). Built into the host from src/gui/host.sources, never into the window.
 HOST = host_group("host") + host_group("contract")
 SEPARATE = HOST + SURFACE
 
-# The groups `gui/window.sources` divides the compile list into, and what each one means:
+# The groups `src/gui/window.sources` divides the compile list into, and what each one means:
 #
 #   settings    the process, the bridge, the frame and the Settings page - what
 #               `SettingsApp.cs` was
@@ -86,9 +86,9 @@ HALVES = ("settings", "dashboard")
 
 @lru_cache(maxsize=None)
 def tracked() -> tuple[str, ...]:
-    """Every tracked path under `gui/`, as git spells it."""
+    """Every tracked path under `src/gui/`, as git spells it."""
     try:
-        listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", "gui"],
+        listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--", "src/gui"],
                                  capture_output=True, timeout=120)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ScanError("cannot list the window's sources: %s" % exc) from None
@@ -97,7 +97,7 @@ def tracked() -> tuple[str, ...]:
                         % listing.stderr.decode("utf-8", "replace").strip())
     names = tuple(sorted(name for name in listing.stdout.decode("utf-8").split("\0") if name))
     if not any(name.endswith(".cs") for name in names):
-        raise ScanError("git lists no C# file under gui/")
+        raise ScanError("git lists no C# file under src/gui/")
     return names
 
 
@@ -105,7 +105,7 @@ def tracked() -> tuple[str, ...]:
 def groups() -> dict[str, tuple[str, ...]]:
     """The compile list by group, each in the order csc is given it."""
     if not MANIFEST.is_file():
-        raise ScanError("gui/window.sources is missing")
+        raise ScanError("src/gui/window.sources is missing")
     found: dict[str, list[str]] = {}
     group = None
     for line in MANIFEST.read_text(encoding="utf-8").splitlines():
@@ -121,14 +121,14 @@ def groups() -> dict[str, tuple[str, ...]]:
             found[group].append(line)
     missing = [name for name in GROUPS if name not in found]
     if missing:
-        raise ScanError("gui/window.sources has no %s" % ", ".join("[%s]" % n for n in missing))
+        raise ScanError("src/gui/window.sources has no %s" % ", ".join("[%s]" % n for n in missing))
     return {name: tuple(paths) for name, paths in found.items()}
 
 
 def group(name: str) -> tuple[str, ...]:
     """One group's sources, in compile order."""
     if name not in groups():
-        raise ScanError("gui/window.sources has no [%s]" % name)
+        raise ScanError("src/gui/window.sources has no [%s]" % name)
     return groups()[name]
 
 
@@ -136,7 +136,7 @@ def manifest() -> tuple[str, ...]:
     """The compile list, in the order csc is given it."""
     names = tuple(name for paths in groups().values() for name in paths)
     if not names:
-        raise ScanError("gui/window.sources names no source")
+        raise ScanError("src/gui/window.sources names no source")
     return names
 
 
@@ -146,7 +146,7 @@ def sources() -> list[Path]:
 
 
 def on_disk() -> list[Path]:
-    """Every `.cs` file under `gui/`, tracked or not."""
+    """Every `.cs` file under `src/gui/`, tracked or not."""
     return sorted(path for path in GUI.rglob("*.cs"))
 
 

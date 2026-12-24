@@ -243,7 +243,7 @@ def hidden_words() -> tuple:
 
 
 # What the words alone miss (v0.6.26 review R2): a plain description of a press, or a day's name inflected or spelled
-# apart. From the egg code (gui/SoftEggs.cs: its header calls them "the version's easter eggs", PressRun plays the special
+# apart. From the egg code (src/gui/SoftEggs.cs: its header calls them "the version's easter eggs", PressRun plays the special
 # one at the sixth press - Wanted = 6 - and ConfettiBurst throws the confetti) and the day tables (DAY_LOOKS' names and
 # the Korean names the ko catalog's status.aside_day_* sentences give them). Each pattern is matched whole, in any case.
 # Allowed on purpose, since real entries need them: "six" and "sixth" alone (page counts, "six hours"), "hidden",

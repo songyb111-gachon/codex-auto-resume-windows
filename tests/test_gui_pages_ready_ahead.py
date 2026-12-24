@@ -6,7 +6,7 @@ out on the click - Pending 150-630 ms, Diagnostics 440-1420 ms, Settings 320-760
 its own, so the first compatibility read after Diagnostics was opened held the window 1-3 s, and showing a page laid out
 each of its cards outermost first, each asking the one around it again.
 
-Now (gui/Dashboard.cs):
+Now (src/gui/Dashboard.cs):
 * once the window is on screen and has read its first snapshot, each page not yet shown is made ready on the idle turns
   after - built by PageFor as a click builds it, given the room it will fill, its controls made and laid out, hidden all
   the while - one step a turn and none while the window has just had a key or the mouse (PreparePagesLater, PrepareNext);
@@ -55,7 +55,7 @@ class SourceTests(unittest.TestCase):
         hear = guiscan.member_body("SettingsForm", "HearInput")
         self.assertIn("Application.AddMessageFilter(prepareInput);", hear)
         self.assertIn("Application.RemoveMessageFilter(prepareInput);", hear)
-        settings = guiscan.read("gui/SettingsApp.cs")
+        settings = guiscan.read("src/gui/SettingsApp.cs")
         shown = settings[settings.index("Shown += delegate"):settings.index("FormClosed += delegate")]
         self.assertLess(shown.index("BuildEditorsLater();"), shown.index("PreparePagesLater();"))
 
@@ -96,7 +96,7 @@ class SourceTests(unittest.TestCase):
             self.assertIn(message, filter_)
 
     def test_the_advanced_page_is_made_ready_after_the_standard_ones(self):
-        page = (ROOT / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
+        page = (ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
         named = guiscan.type_body("SettingsForm", page)
         self.assertIn("partial void EditionPageNamed(List<string> prepared, ref string name)", named)
         self.assertIn("if (name == AdvancedPageName && advancedWords != null) page = AdvancedPageBuilt();", named)
@@ -119,7 +119,7 @@ class SourceTests(unittest.TestCase):
         # v0.6.24-beta.2: let go in the finally, beside the page on screen held as ShowPage holds it (ShowCompatibility).
         self.assertLess(compat.index("finally"), compat.index("LayOutHeld(held);"))
         self.assertLess(compat.index("WriteCompatibility();"), compat.index("LayOutHeld(held);"))
-        actions = guiscan.read("gui/DashboardActions.cs")
+        actions = guiscan.read("src/gui/DashboardActions.cs")
         statistics = guiscan._block(actions, actions.index("private void LoadStatistics(bool afterChange)"))
         self.assertLess(statistics.index("HoldPages();"), statistics.index("ApplyStatistics(Map(reply, \"result\"));"))
 
@@ -276,7 +276,7 @@ class FirstVisitTests(unittest.TestCase):
         probe.write_text(PROBE, encoding="utf-8")
         exe = work / "ReadyAhead.exe"
         built = subprocess.run([str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/out:" + str(exe),
-                                "/main:CodexAutoResume.ReadyAheadProbe", "/win32manifest:" + str(ROOT / "gui" / "app.manifest"),
+                                "/main:CodexAutoResume.ReadyAheadProbe", "/win32manifest:" + str(ROOT / "src" / "gui" / "app.manifest"),
                                 "/reference:System.dll", "/reference:System.Drawing.dll", "/reference:System.Windows.Forms.dll",
                                 *[str(path) for path in guiscan.sources()], str(probe)],
                                capture_output=True, timeout=600, creationflags=NO_WINDOW)

@@ -3,7 +3,7 @@ column at the end of `prompts`, `wordings` freed of the CHECK on its keys as v0.
 bounded by the journal's pass - and the file still marked readable from 7, so v0.6.17's and v0.6.18's own code use it
 as it is, while v0.6.16's, which reads no mark, refuses it and writes nothing.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -30,7 +30,9 @@ from codex_auto_resume_advanced.state import schema as schema_module  # noqa: E4
 from codex_auto_resume_advanced.vocabulary import (Actor, ArmingState, PromptReason, PromptTrigger,  # noqa: E402
                                                    WhileRunning)
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts"))
+from move_sources import revision_path
 MARKED_7 = schema_module.MARK | 7
 KEY = "%064x" % 41
 DIGEST16 = "0123456789abcdef"
@@ -390,7 +392,7 @@ class OlderReleaseTests(V8Case):
 
     def sources(self, ref):
         archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", ref, "--",
-                                  "src/codex_auto_resume", "advanced/src/codex_auto_resume_advanced"],
+                                  "src/codex_auto_resume", revision_path(ROOT, ref, "advanced/src/codex_auto_resume_advanced", missing_ok=True)],
                                  capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if archive.returncode != 0:
             self.skipTest("%s is not in this checkout" % ref)
@@ -403,7 +405,7 @@ class OlderReleaseTests(V8Case):
     def run_release(self, ref) -> dict:
         tree = self.sources(ref)
         ran = subprocess.run([sys.executable, "-I", "-c", OLDER, str(self.home), ac.THREAD, str(tree / "src"),
-                              str(tree / "advanced" / "src")], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
+                              str(tree / revision_path(ROOT, ref, "advanced/src"))], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
                              env=dict(os.environ, CODEX_AR_EDITION="advanced"), cwd=tree,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.assertEqual(ran.returncode, 0, ran.stderr)

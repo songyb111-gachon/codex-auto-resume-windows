@@ -18,7 +18,7 @@ engine, store and simulated Codex home (tests/codexsim.py):
 * `taken` is asked the first time core goes on with such a record, never at P17 and never watched, and
   what it keeps is written with the mark, once.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

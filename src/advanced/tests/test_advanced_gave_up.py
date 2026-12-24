@@ -8,7 +8,7 @@ standard edition retries it as a rate limit, and no other failure Codex could no
 up; watched, it only journals; the unit is spent before the send; past its ceilings nothing is taken
 up; a send it cannot prove turns it off; a policy refuses it; and MCP arms nothing.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

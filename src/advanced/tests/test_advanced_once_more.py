@@ -8,7 +8,7 @@ with one unit and recorded as a resend in the claim; watched, it only journals; 
 another capability's channel paid for, never twice, never by a second capability; its resend gone
 unknown turns it off, and so does a resend found twice - kept on or not.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

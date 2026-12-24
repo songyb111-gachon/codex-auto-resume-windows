@@ -5,7 +5,7 @@ counts, states, times and versions.
 Every home is reportfixtures' - a temporary folder holding a product home and a Codex home, with
 CODEX_HOME, LOCALAPPDATA and the profile pointed into it - so nothing real is read. The goldens in
 golden/report/ are what the reporter's own `build` wrote of the same homes
-(advanced/tests/reportgolden.py), so the reader's body is held to the reporter's byte for byte.
+(src/advanced/tests/reportgolden.py), so the reader's body is held to the reporter's byte for byte.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from codex_auto_resume_advanced.report.records import ReadRefusal  # noqa: E402
 from codex_auto_resume_advanced.state import journal, schema as ledger_schema  # noqa: E402
 
 GOLDEN = HERE / "golden" / "report"
-PACKAGE = fixtures.ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "report"
+PACKAGE = fixtures.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "report"
 # v0.6.19: what every report of this PC's records reads and counts the same way is core's (the Dashboard's own report).
 CORE = fixtures.ROOT / "src" / "codex_auto_resume" / "ownreport"
 DEFAULT = object()

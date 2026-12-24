@@ -7,7 +7,7 @@ through codexdiff.Home, plus spawn edges, goals databases, extra ordering column
 where a text belongs, text that is no UTF-8, an ordinal that is no int, statuses and kinds of every shape, a split
 conversation) and read by both sides where it is; homes that are wrong as a whole (no history, a history whose table
 moved on, a database that is no database, no state, no goals, two goals generations) are read too. str.isalpha is asked
-of every code point. advanced/tests/test_advanced_codex_reads.py, _conversations, _chat, _goal and _credits are the
+of every code point. src/advanced/tests/test_advanced_codex_reads.py, _conversations, _chat, _goal and _credits are the
 shapes mirrored.
 
 Alone: `cd tests && PYTHONPATH="../src;." python -X utf8 -m unittest rustdiff.diffs_advcodex_readers`.

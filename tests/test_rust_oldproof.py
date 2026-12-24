@@ -11,7 +11,7 @@ without installing them). These two run what was left:
   copy of it taken before (its bridge's settings, pending-all and history, and `pending --all --json`), and every byte
   of config\\, logs\\ and accounts\\ is as it was.
 * Rust -> v0.6.15, Install another version... The Dashboard runs the installed bootstrap (<home>\\app\\scripts\\
-  bootstrap.ps1, gui/DashboardVersions.cs) with `-Versions`, then `-Pick 0.6.15 -Edition Standard -Force`. The
+  bootstrap.ps1, src/gui/DashboardVersions.cs) with `-Versions`, then `-Pick 0.6.15 -Edition Standard -Force`. The
   bootstrap converts the state to schema 4 through the installed core (Convert-StateForOlder), stops the Rust watcher,
   removes the Apps entry v0.6.15 does not have, and runs v0.6.15's own installer (the tag's build\\install\\install.ps1).
   v0.6.15's own store then reads the state as it reads v0.6.26's own conversion of the same home: every record, the

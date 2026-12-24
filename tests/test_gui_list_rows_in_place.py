@@ -45,7 +45,7 @@ RIGHT_TO_LEFT = sorted(l10n.RIGHT_TO_LEFT)
 
 def overlay_sources() -> list:
     """The advanced edition's own window sources, compiled after the standard window's."""
-    lines = (ROOT / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()
+    lines = (ROOT / "src" / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()
     return [ROOT / line.strip() for line in lines if line.strip() and not line.startswith(("#", "["))]
 
 

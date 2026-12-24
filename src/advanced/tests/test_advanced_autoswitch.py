@@ -4,7 +4,7 @@ its probes' verdicts; and account_switch's hold, which a switch of its own does 
 Every home is a temporary folder, every sign-in file a fixture of no one's, and Codex, its app and the clock are fakes:
 nothing real is read, closed, started or switched.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

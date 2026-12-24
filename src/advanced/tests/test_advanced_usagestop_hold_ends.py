@@ -8,7 +8,7 @@ hold on a person's reset message, so the message is never held for ever.
   words for good, nothing said. Now the person is told (the near-limit `not_continued` notice) and, a day on with the
   conversation still not found (review6 A3's grace), the message ends as one that waited too long (resetmsg.expired).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_hold_ends
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_hold_ends
 """
 from __future__ import annotations
 

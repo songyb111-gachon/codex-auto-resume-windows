@@ -3,7 +3,7 @@ watcher used that much all the time.
 
 The wire half: `memory_now` is an optional key of the `watcher` of the `dashboard` reply - there only where the Rust core read the
 running watcher's own process (car-platform's `ownprocess::watcher_private_bytes`, car-control's `add_memory_now`; their tests are
-rust/crates/car-platform/tests/memnow.rs and car-control/tests/memnow.rs), so no answer of the reference, no golden and no typed
+src/rust/crates/car-platform/tests/memnow.rs and car-control/tests/memnow.rs), so no answer of the reference, no golden and no typed
 contract carries it, and nothing else asks for it: `status` is every other reader's. The window half reads the source of the
 Diagnostics page and of the snapshot's writer: the row is built hidden, shown only for a value above zero, says it in the peak's own
 unit, and the peak shown is never below it. The words half holds the catalogs: `diag.memory_now` in every language, beside the
@@ -25,9 +25,9 @@ ROOT = Path(__file__).resolve().parents[1]
 KEY = "diag.memory_now"
 PEAK = "diag.memory_peak"
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
-RUST_LOCALES = ROOT / "rust" / "crates" / "car-words" / "locales"
+RUST_LOCALES = ROOT / "src" / "rust" / "crates" / "car-words" / "locales"
 BASES = ROOT / "build" / "l10n"
-RUST = ROOT / "rust" / "crates"
+RUST = ROOT / "src" / "rust" / "crates"
 
 
 def catalog(folder: Path, locale: str) -> dict:

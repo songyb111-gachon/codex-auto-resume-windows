@@ -21,7 +21,7 @@ def block(text: str, signature: str) -> str:
 
 
 def gui(name: str) -> str:
-    return (ROOT / "gui" / name).read_text(encoding="utf-8")
+    return (ROOT / "src" / "gui" / name).read_text(encoding="utf-8")
 
 
 class ScriptWaitTests(unittest.TestCase):

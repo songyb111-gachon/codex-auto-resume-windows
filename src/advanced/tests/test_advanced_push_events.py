@@ -6,7 +6,7 @@ never waited for. Nothing of a notice but closed words and numbers reaches the o
 
 No courier is started: the launch is a seam.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The Advanced features page's Codex account card (v0.6.20, account_switch: advanced/gui/AdvancedAccount.cs).
+"""The Advanced features page's Codex account card (v0.6.20, account_switch: src/advanced/gui/AdvancedAccount.cs).
 
 While Switch the Codex account is on or watched, its column has a card "Codex account": the account signed in - its plan
 and its masked address, as the bridge answers advanced-account - and under it, until MAL has passed, how to switch in
@@ -8,7 +8,7 @@ with the button greyed, until the card says how it ended. Off, there is no card 
 driven as the other page modules drive it (pagecase.py); every advanced-account reply is the test's own, so no Codex
 is asked.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

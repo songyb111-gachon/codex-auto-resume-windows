@@ -355,13 +355,13 @@ unchanged, while its standard-library ZIP holds fewer modules than python.org's 
 
 From v0.6.27 the release archives are the Rust-shaped ones (`build/rust_release.py`, which
 `build/make_release.py --rust` runs): the Rust core's programs and `car_core.dll` from the two
-Rust workspaces (`rust/` and `advanced/rust/`), the settings windows and the watcher host from
+Rust workspaces (`src/rust/` and `src/advanced/rust/`), the settings windows and the watcher host from
 `build/make_gui.ps1`, and the plugin tree and data. No Python interpreter is downloaded or
 bundled any more. Besides what is listed above, you need:
 
 - rustup. Each workspace's `rust-toolchain.toml` pins the toolchain (Rust 1.100.0, target
   `x86_64-pc-windows-msvc`); `rustup toolchain install`, run in `rust\` and in
-  `advanced\rust\`, installs it, as the release workflow does.
+  `src\advanced\rust\`, installs it, as the release workflow does.
 - The Microsoft C++ build tools (MSVC), whose `link.exe` Rust's Windows target links with.
   Installing them may need administrator rights; building does not. Different MSVC linker
   builds give different bytes, so a digest comparison needs the one GitHub's `windows-latest`
@@ -373,8 +373,8 @@ the MCP launcher from the standard workspace's build - then the windows, then th
 the release workflow does:
 
 ```powershell
-bash -c "cd rust && . tools/rustflags.sh release && cargo build --release --locked"
-bash -c "cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked"
+bash -c "cd src/rust && . tools/rustflags.sh release && cargo build --release --locked"
+bash -c "cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked"
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
 python build/make_release.py --edition standard --rust --version X.Y.Z --output build/dist --setup
@@ -384,7 +384,7 @@ Get-Content .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip.sha256
 ```
 
 The edition audit's `--rebuild` builds the standard archive again from `git archive` with
-`advanced/` deleted, in another folder, and needs the same file; it takes a while.
+`src/advanced/` deleted, in another folder, and needs the same file; it takes a while.
 
 ### Rebuilding v0.6.26 or earlier
 
@@ -417,7 +417,7 @@ python build/edition_audit.py
 
 The last command is the proof the release workflow runs before anything is published: from the
 two archives and the two setup programs in `build\dist`, that the standard ones hold nothing of the
-advanced edition, that the standard archive built again with `advanced/` deleted is the same file,
+advanced edition, that the standard archive built again with `src/advanced/` deleted is the same file,
 and that every standard entry is in the advanced archive unchanged. It rebuilds the standard
 edition to do so, so it needs what a release build needs.
 

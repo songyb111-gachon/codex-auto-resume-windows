@@ -2,7 +2,7 @@
 
 Twin of tests/test_tray_overflow_open.py OpenFlyoutTickTests: the Python icon's tick, run over a FakeUser32, moves an icon
 somebody sees in the open flyout and holds it still in a closed one or under Reduce motion. Here the same tests - their own
-bodies, through `super()` - are run with `tick` answered by gui/TrayIcon.cs: the host's probe (tests/rustdiff/HostProbe.cs
+bodies, through `super()` - are run with `tick` answered by src/gui/TrayIcon.cs: the host's probe (tests/rustdiff/HostProbe.cs
 `icon_tick`) makes a TrayIcon with no window, answers its placement, flyout, motion and rect questions as the test patches
 them, calls Observe and SyncMotion, and reports its state, whether it may move and the timers its SetTimer/KillTimer calls
 leave. The icon's own question, Overflowed, is asked the same way (`icon_overflowed`).
@@ -49,7 +49,7 @@ class OpenFlyoutTickOnHostTests(original.OpenFlyoutTickTests):
 
     def test_the_icon_asks_whether_the_flyout_is_open(self):
         """The tick itself asks: an icon in the flyout is held still only while the flyout is closed, and an icon on the
-        taskbar never asks about the flyout (the original's two cases, of gui/TrayIcon.cs Overflowed)."""
+        taskbar never asks about the flyout (the original's two cases, of src/gui/TrayIcon.cs Overflowed)."""
         found = surfacehost.SERVE.ask("icon_overflowed", placed=True, open=True)
         self.assertFalse(found["answer"])
         self.assertEqual(found["asked"], 1)

@@ -195,7 +195,7 @@ class RandomlyNamedClassTests(unittest.TestCase):
 
 # What makes the in-box compiler write a class named <PrivateImplementationDetails>{GUID}, measured on this compiler
 # (v0.6.27, S6.3d): a string switch of six or more labels (five and fewer do not: it builds a Dictionary for six) and a
-# constant array initializer of three or more primitive elements (one and two do not). The host's sources (gui/host.sources)
+# constant array initializer of three or more primitive elements (one and two do not). The host's sources (src/gui/host.sources)
 # are held to both here, from the text, so a failure shows without a compiler; HostBuildTests proves it with one.
 STRING_SWITCH_LABELS = 6
 CONSTANT_ARRAY_ELEMENTS = 3
@@ -342,10 +342,10 @@ def constant_arrays(text: str, constants: set) -> list:
 
 
 class HostSourceRuleTests(unittest.TestCase):
-    """The host (gui/host.sources) compiles to an image build/normalize_pe.py accepts: no string switch of six or more
+    """The host (src/gui/host.sources) compiles to an image build/normalize_pe.py accepts: no string switch of six or more
     labels, no constant primitive array of three or more elements. What replaces them is written in the repository's
     way - an if chain, an array filled one element at a time (SurfaceMath.Three, Four, or `new int[4]` where the
-    elements are zero), a large table built at its first use from a compact string (gui/SurfaceBidi.cs)."""
+    elements are zero), a large table built at its first use from a compact string (src/gui/SurfaceBidi.cs)."""
 
     @classmethod
     def setUpClass(cls):
@@ -356,8 +356,8 @@ class HostSourceRuleTests(unittest.TestCase):
             cls.constants |= constants_of(code_of(text))
 
     def test_the_host_list_is_there(self):
-        self.assertTrue(self.names, "gui/host.sources lists nothing")
-        self.assertIn("gui/SurfaceBidi.cs", self.names)
+        self.assertTrue(self.names, "src/gui/host.sources lists nothing")
+        self.assertIn("src/gui/SurfaceBidi.cs", self.names)
 
     def test_no_string_switch_of_six_or_more_labels_is_in_the_host(self):
         for name, text in self.texts.items():
@@ -413,7 +413,7 @@ HOST_COMPILE = ("/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/re
 
 
 def compile_host(folder: Path) -> Path:
-    """The host's sources, in gui/host.sources' order, with the in-box compiler - build/make_gui.ps1's arguments less the
+    """The host's sources, in src/gui/host.sources' order, with the in-box compiler - build/make_gui.ps1's arguments less the
     icon, manifest and version resource, which change no IL."""
     folder.mkdir(parents=True, exist_ok=True)
     exe = folder / "CodexAutoResume.exe"
@@ -475,7 +475,7 @@ class BuildScriptTests(unittest.TestCase):
             self.assertIn(attribute, script)
         self.assertIn(r".codex-plugin\plugin.json", script)
         # The window is described, by edition, since each edition has its own; the host (one file for both editions,
-        # built by the standard run: gui/host.sources) says what it is (v0.6.27: the MCP launcher that was the other is
+        # built by the standard run: src/gui/host.sources) says what it is (v0.6.27: the MCP launcher that was the other is
         # car-bin's, built by cargo).
         self.assertEqual(script.count("-Description "), 2, "the window and the host are described")
         self.assertIn("-Description ('Codex Auto Resume settings (' + $EditionWord + ' edition)')", script)
@@ -562,7 +562,7 @@ class VersionResourceTests(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in self.folder.glob("*.exe")),
                          ["CodexAutoResume.exe", "CodexAutoResumeSettings.exe", "codex-auto-resume-mcp.exe"])
         self.assertEqual((self.folder / "codex-auto-resume-mcp.exe").read_bytes(),
-                         (ROOT / "rust" / "target" / "release" / "codex-auto-resume-mcp.exe").read_bytes())
+                         (ROOT / "src" / "rust" / "target" / "release" / "codex-auto-resume-mcp.exe").read_bytes())
 
     def test_every_field_a_person_reads_comes_from_the_manifest(self):
         for name, found in sorted(self.fields.items()):

@@ -7,7 +7,7 @@ a send as "may have been sent". Held here over real pipes to an app server playe
 test_appserver_long_lines.PipeServer): the session, the picture channel's send proven delivered by its client id, and
 MIMG's record. No real Codex is started.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest test_advanced_long_lines
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest test_advanced_long_lines
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import advancedcase  # noqa: E402,F401  (puts src, advanced/src and tests on the path)
+import advancedcase  # noqa: E402,F401  (puts src, src/advanced/src and tests on the path)
 from codex_auto_resume.codex.appserver import OVERSIZE  # noqa: E402
 from codex_auto_resume.codex.errors import AdapterError  # noqa: E402
 from codex_auto_resume_advanced import measure  # noqa: E402

@@ -5,7 +5,7 @@ row with words, so going back inside the backoff sent the product's continuation
 message. The doubt now takes the words away; v0.6.25 and v0.6.26-beta, read from their tags, start nothing from it, and
 this version still waits the backoff out and asks for Resume.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_doubt_legacy
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_doubt_legacy
 """
 from __future__ import annotations
 

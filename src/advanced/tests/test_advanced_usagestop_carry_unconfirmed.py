@@ -7,7 +7,7 @@ chat message sent there afterwards was taken back as one the stop no longer held
 started: never sent twice), but the continuation waits one backoff: a newer turn then ends it; none, and the person is
 asked to press Resume, as for a message in the paused queue, while it waits on.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_carry_unconfirmed
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_carry_unconfirmed
 """
 from __future__ import annotations
 

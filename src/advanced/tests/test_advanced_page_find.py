@@ -8,7 +8,7 @@ script hands it, in the shape control/conversations.py answers).
 
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh, one module at a time).
 
-    PYTHONPATH=src;advanced/src;tests python -m unittest advanced/tests/test_advanced_page_find.py
+    PYTHONPATH=src;src/advanced/src;tests python -m unittest src/advanced/tests/test_advanced_page_find.py
 """
 from __future__ import annotations
 
@@ -150,7 +150,7 @@ class PageTests(PageCase):
         self.assertEqual(found["list_card"], "")
         for name in ("scenario_none", "scenario_failed"):
             self.assertEqual(self.of(name)[0]["dialogs"][0]["find"]["list_card"], "", name)
-        source = (Path(__file__).resolve().parents[1] / "gui" / "AdvancedFind.cs").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "src" / "gui" / "AdvancedFind.cs").read_text(encoding="utf-8")
         build = source[source.index("private Form BuildFind()"):source.index("private void FoundRead(")]
         self.assertIn("DialogListCard(findList)", build)
         self.assertNotIn("new Panel()", build)

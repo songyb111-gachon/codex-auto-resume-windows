@@ -9,7 +9,7 @@ tasks and the list written with its nonce; and turning the capability off turnin
 Core's half (the countdown, the stop for one batch, every condition of core's own) is tests/test_power_action_tasks.py.
 Codex's history, core's records and Windows are the tests' own: nothing here reads this PC's Codex or asks Windows.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_power_tasks.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_power_tasks.py
 """
 from __future__ import annotations
 

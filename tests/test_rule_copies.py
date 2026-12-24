@@ -17,7 +17,7 @@ from codex_auto_resume.notify import UPDATE_VERSION
 from codex_auto_resume.ownreport.document import PRODUCT_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
-GUI = ROOT / "gui"
+GUI = ROOT / "src" / "gui"
 
 
 def regex_of(source: str, field: str) -> str:

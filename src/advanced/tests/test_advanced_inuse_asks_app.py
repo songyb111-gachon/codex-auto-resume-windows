@@ -6,7 +6,7 @@ finds the engine the watcher would find. With the app closed or an answer that f
 The pairing and discovery are real; the process list, the identities the pairing confirms, Windows' signature answer
 and codex.exe's own answers are stubs (test_signed_engine).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest test_advanced_inuse_asks_app
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest test_advanced_inuse_asks_app
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 import sys
 import unittest
 
-for _entry in (Path(__file__).resolve().parents[2] / "tests", Path(__file__).resolve().parent):
+for _entry in (Path(__file__).resolve().parents[3] / "tests", Path(__file__).resolve().parent):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 

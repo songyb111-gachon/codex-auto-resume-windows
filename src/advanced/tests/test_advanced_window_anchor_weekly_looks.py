@@ -8,7 +8,7 @@ weekly reset, and the card says no "trying again every 5 minutes" in between.
 
 The clock is the test's and every usage read a fake session it counts (test_advanced_window_anchor.AnchorCase).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_window_anchor_weekly_looks
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_window_anchor_weekly_looks
 """
 from __future__ import annotations
 

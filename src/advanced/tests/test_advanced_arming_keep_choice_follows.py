@@ -15,7 +15,7 @@ translation basis of every language; and the dialog's source follows the box and
 
 GUI test module: compiles a real executable, so it runs on its own (gui_lock.sh).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_arming_keep_choice_follows
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_arming_keep_choice_follows
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from codex_auto_resume import l10n  # noqa: E402
 from codex_auto_resume_advanced import statement  # noqa: E402
 from pagecase import CSC, MARKER_FREE, POWERSHELL, PageCase, sent, snapshot  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 KEY = "page.confirm.keep_choice_off"
 TICKED = "page.confirm.keep_choice"
 FAILED = "page.confirm.keep_failed_here"
@@ -153,7 +153,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertIn(label, table[KEY], "the unticked sentence names the box")
 
     def test_the_key_is_in_the_generated_page_keys_and_every_translation_basis(self):
-        generated = (ROOT / "advanced" / "rust" / "crates" / "car-adv" / "src" / "statement_gen.rs").read_text(encoding="utf-8")
+        generated = (ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src" / "statement_gen.rs").read_text(encoding="utf-8")
         self.assertEqual(len(re.findall(r'"%s"' % re.escape(KEY), generated)), 1)
         english = self.tables()["en"]
         import hashlib
@@ -171,8 +171,8 @@ class DialogSourceTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.page = (ROOT / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
-        cls.dialog = (ROOT / "gui" / "DashboardActions.cs").read_text(encoding="utf-8")
+        cls.page = (ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
+        cls.dialog = (ROOT / "src" / "gui" / "DashboardActions.cs").read_text(encoding="utf-8")
 
     def test_the_arming_dialog_asks_for_the_sentence_that_matches_the_box(self):
         self.assertIn('Word("%s"' % KEY, self.page)

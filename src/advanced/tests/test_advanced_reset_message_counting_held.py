@@ -5,7 +5,7 @@ from expiring, but only a READY one: a message written six days before a weekly 
 stop waits for, expired two days into the hold and was never carried. Now any pending message of a conversation whose
 stop's turn waits is held from expiry, in either state.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_reset_message_counting_held
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_reset_message_counting_held
 """
 from __future__ import annotations
 

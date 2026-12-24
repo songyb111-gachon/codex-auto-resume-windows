@@ -1,5 +1,5 @@
 //! `advserve` (seat S7.2a3, the advanced proxy, maintainer Q3 (c)): car-adv's runtime, state and arming served over a pipe,
-//! one session per object the test made, so `advanced/tests` run unedited on Rust (`tests/rustdiff/advproxy/`).
+//! one session per object the test made, so `src/advanced/tests` run unedited on Rust (`tests/rustdiff/advproxy/`).
 //!
 //! The model is car-harness's `serve` for the scenario proxy (S4.2): one process per test process, a JSON line each
 //! way. A request is `{"id", "call", ...}` and its reply `{"id", "reply": {"ok": value} | {"raised": class,

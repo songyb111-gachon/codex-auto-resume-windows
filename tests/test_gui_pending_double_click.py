@@ -163,7 +163,7 @@ class DoubleClickTests(unittest.TestCase):
         self.assertLess(prepare.index("menuRow != null"), prepare.index("menuByMouse"))
         self.assertIn("task = Selected(pendingList)", prepare)
         self.assertIn("FillRowMenu(task)", prepare)
-        pages = (guiscan.ROOT / "gui" / "DashboardPages.cs").read_text(encoding="utf-8")
+        pages = (guiscan.ROOT / "src" / "gui" / "DashboardPages.cs").read_text(encoding="utf-8")
         self.assertIn("e.Cancel = !PrepareRowMenu();", pages)
         self.assertIn("if (e.KeyCode != Keys.Space) return;", pages)
         self.assertIn("if (e.Button != MouseButtons.Right) return;", pages)

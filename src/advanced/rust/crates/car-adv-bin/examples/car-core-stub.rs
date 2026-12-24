@@ -2,12 +2,12 @@
 //! advanced lane (CODEX_AR_EDITION=advanced, tests/rustdiff/shim.py `executable`), with the plug the advanced edition's
 //! codex-auto-resume.exe hands car-bin (src/main.rs: car-adv's `product::plug`, Windows' UI languages for its words) -
 //! where the standard workspace's stub hands the NULL plug. Its body is the standard stub's own source
-//! (rust/crates/car-harness/src/corestub.rs), included by path: an example of this workspace, so no standard program
-//! changes with or without the advanced tree (advanced/rust/tools/check_rebuild.sh).
+//! (src/rust/crates/car-harness/src/corestub.rs), included by path: an example of this workspace, so no standard program
+//! changes with or without the advanced tree (src/advanced/rust/tools/check_rebuild.sh).
 //!
 //! The plug's installation: an installed advanced edition holds both packages in `app\src` and car-adv's
-//! `product::plug` finds its own there, above the program. In the repository the advanced package is `advanced/src`
-//! (the Python lane's PYTHONPATH="src;advanced/src"), so the plug is made over `advanced/` - `product::plug_in`, the
+//! `product::plug` finds its own there, above the program. In the repository the advanced package is `src/advanced/src`
+//! (the Python lane's PYTHONPATH="src;src/advanced/src"), so the plug is made over `src/advanced/` - `product::plug_in`, the
 //! same factory with that root - and the core's own installation stays the repository (plugin.json, `src/`).
 //!
 //! What the advanced plug reaches outside this process is never this PC's (seat guardfix, REVIEW-gate2 FIX 3): the
@@ -27,12 +27,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// The folder whose `src` holds the advanced package: `CODEX_AR_PROJECT_ROOT`'s `advanced`, else the `advanced` five
-/// folders above this program (`advanced/rust/target/release/examples/car-core-stub.exe`).
+/// folders above this program (`src/advanced/rust/target/release/examples/car-core-stub.exe`).
 fn advanced_root() -> PathBuf {
     if let Ok(named) = std::env::var("CODEX_AR_PROJECT_ROOT")
         && !named.is_empty()
     {
-        return PathBuf::from(named).join("advanced");
+        return PathBuf::from(named).join("src").join("advanced");
     }
     let exe = std::env::current_exe().unwrap_or_default();
     exe.ancestors()
@@ -109,6 +109,6 @@ fn main() {
             unsafe { std::env::set_var(name, "1") };
         }
     }
-    // advanced/rust/target/release/examples/car-core-stub.exe: the repository is six folders up.
+    // src/advanced/rust/target/release/examples/car-core-stub.exe: the repository is six folders up.
     corestub::main_with(advanced_plugs, 6);
 }

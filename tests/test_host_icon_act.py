@@ -3,7 +3,7 @@
 Twins of tests/test_surface_properties.py TrayMenuTests (each menu item reaches the thing it names) and
 tests/test_failure_seen.py IconTests (red while unseen, asked every second, seen when the popup is opened). The tests are
 the originals' own bodies, through `super()`; only the object they make is changed: `tray.Tray` is tests/rustdiff/hosticon.py's
-HostTray, whose every member the tests call is one step of gui/TrayIcon.cs / gui/TrayMenu.cs in the host's probe
+HostTray, whose every member the tests call is one step of src/gui/TrayIcon.cs / src/gui/TrayMenu.cs in the host's probe
 (HostProbe.cs `icon_steps`), and the MENU_* numbers are the host's own. What the icon posts through IHostActions is handed to
 the callback the reference would have called (the core's half of the boundary); whether a failure is unseen is asked of the
 test's control layer only when the host's icon asks it.

@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 import unittest
 
-GUI = Path(__file__).resolve().parents[1] / "gui"
+GUI = Path(__file__).resolve().parents[1] / "src" / "gui"
 
 
 class ScrollBarLightTests(unittest.TestCase):

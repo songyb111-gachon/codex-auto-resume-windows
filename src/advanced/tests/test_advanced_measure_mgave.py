@@ -8,7 +8,7 @@ database, and in its rollout the stream_error events - Codex's retries - before 
 Every home here is synthetic, in a temporary folder: a history database, a state database and rollouts written by the
 test. No Codex runs and no real home is read.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

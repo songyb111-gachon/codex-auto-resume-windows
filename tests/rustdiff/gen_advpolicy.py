@@ -4,7 +4,7 @@
     python -X utf8 tests/rustdiff/gen_advpolicy.py --check      # fail when a file differs from what the tag gives
     python -X utf8 tests/rustdiff/gen_advpolicy.py --ref v0.6.26 --check
 
-The tag's advanced package is imported in a child (advref.run: PYTHONPATH the tag's src and advanced/src, edition
+The tag's advanced package is imported in a child (advref.run: PYTHONPATH the tag's src and src/advanced/src, edition
 advanced, every home a scratch folder) and dumps, as JSON:
 
 * `vocabulary`: every enum of advanced/vocabulary.py (members in definition order) and its four set/tuple constants
@@ -32,7 +32,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-CRATE = ROOT / "advanced" / "rust" / "crates" / "car-adv" / "src"
+CRATE = ROOT / "src" / "advanced" / "rust" / "crates" / "car-adv" / "src"
 
 DUMP = r'''
 import enum, json, sys

@@ -7,7 +7,7 @@ Now the connection's socket is closed at MAIL_SECONDS and the send ends as "time
 The mail server is one on this PC's loopback whose banner never ends (a "220-" line every 0.1 s, for 6 s); smtplib's
 connection is pointed at it. Nothing reaches the network.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_courier_mail_time
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_courier_mail_time
 """
 from __future__ import annotations
 

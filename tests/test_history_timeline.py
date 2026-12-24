@@ -3,7 +3,7 @@ r"""History is one timeline, sorted by a heading's click and filtered by the row
 @cervinho asked (Discussion #76, the maintainer 2026-12-14: "0.6.27 beta.8에 같이 넣자") that History show the recoveries
 and the scheduled messages in one timeline ordered by time - the advanced edition's completed messages sat under every
 recovery whatever their times - that a click on a column's heading sort the list (again to reverse it), and that it be
-filtered by conversation, kind, outcome and date. The window (gui/DashboardData.cs HistoryTimeline) now:
+filtered by conversation, kind, outcome and date. The window (src/gui/DashboardData.cs HistoryTimeline) now:
 
 * orders every History row - the core's recoveries and the rows the advanced edition joins (AdvancedSchedule.cs, each with
   its two times as a recovery's row carries them: Timed) - newest first by Detected, the page's own order before;
@@ -41,7 +41,7 @@ TYPE = "SettingsForm"
 
 
 def overlay_sources() -> list:
-    lines = (ROOT / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()
+    lines = (ROOT / "src" / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines()
     return [ROOT / line.strip() for line in lines if line.strip() and not line.startswith(("#", "["))]
 
 
@@ -387,7 +387,7 @@ class SourceTests(unittest.TestCase):
 
     def test_clear_history_counts_every_row(self):
         self.assertIn("historyClear.Enabled = idle && HistoryRecoveries() > 0;", guiscan.member_body(TYPE, "UpdateHistoryButtons"))
-        schedule = (ROOT / "advanced" / "gui" / "AdvancedSchedule.cs").read_text(encoding="utf-8")
+        schedule = (ROOT / "src" / "advanced" / "gui" / "AdvancedSchedule.cs").read_text(encoding="utf-8")
         self.assertIn("foreach (Dictionary<string, object> row in HistoryRows())", schedule)
         self.assertEqual(schedule.count("return Timed(Joined("), 2, "a delivered message's row and a steer's carry their times")
 

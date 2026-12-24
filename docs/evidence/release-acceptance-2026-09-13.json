@@ -307,7 +307,7 @@
       "docs/LIVE_ACCEPTANCE.md",
       "docs/PLUGIN.ko.md",
       "docs/PLUGIN.md",
-      "gui/Dashboard.cs",
+      "src/gui/Dashboard.cs",
       "install/install.ps1",
       "scripts/ko_branch.json",
       "scripts/release.json",

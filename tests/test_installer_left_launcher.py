@@ -99,8 +99,8 @@ class LeftLauncherTests(unittest.TestCase):
 
     def test_the_rust_code_reads_the_launcher_only_where_there_is_no_host(self):
         """What makes removal safe: each reader of the file in car-control is behind the Python-installation branch."""
-        lifecycle = (ROOT / "rust" / "crates" / "car-control" / "src" / "lifecycle.rs").read_text(encoding="utf-8")
-        codexstart = (ROOT / "rust" / "crates" / "car-control" / "src" / "codexstart.rs").read_text(encoding="utf-8")
+        lifecycle = (ROOT / "src" / "rust" / "crates" / "car-control" / "src" / "lifecycle.rs").read_text(encoding="utf-8")
+        codexstart = (ROOT / "src" / "rust" / "crates" / "car-control" / "src" / "codexstart.rs").read_text(encoding="utf-8")
         host_branch = lifecycle.index("host_program(&home).is_file()")
         self.assertLess(host_branch, lifecycle.index("home.join(LAUNCHER)"), "start_watcher: the host first")
         self.assertIn("if !self.rust_installed() && !self.home_dir().join(LAUNCHER).is_file()", codexstart)

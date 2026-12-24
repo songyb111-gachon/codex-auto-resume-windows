@@ -1,9 +1,9 @@
 r"""The Dashboard starts the setup program of the release its update goes to, and only that (v0.6.28-beta.2, seat nostart;
-plans/v0628-nops, stage 1b; gui/SetupStart.cs).
+plans/v0628-nops, stage 1b; src/gui/SetupStart.cs).
 
 * ProgramTests - which line starts a program: one in the folder this window named for this run, with no link on the way and
   no switch it did not ask for; everything else starts nothing.
-* RunTests - the window's own StartBootstrap (gui/DashboardMaintenance.cs) around the whole scripts/bootstrap.ps1, with
+* RunTests - the window's own StartBootstrap (src/gui/DashboardMaintenance.cs) around the whole scripts/bootstrap.ps1, with
   tests/test_setup_handover.py's scratch plugin, stubbed network and stand-in setup program: who starts it, what it is
   handed, what is said where Windows will not start it, that a run whose lines nobody reads asks for nothing, and that a
   window that stops waiting (its clock) leaves the start to the bootstrap at once.

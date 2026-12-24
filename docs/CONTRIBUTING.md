@@ -25,28 +25,28 @@ properties intact.
   `tests/test_python_support.py` fails if the workflows, or the minimum this page and the README
   state, stop agreeing with that file.
 - For the Rust core: rustup, the Microsoft C++ build tools (MSVC, whose `link.exe` Rust's Windows
-  target links with) and Git Bash. There are two Cargo workspaces: `rust/`, the standard edition's
-  (the core's crates, car-legacy and the MCP launcher), and `advanced/rust/`, the advanced edition's,
-  which reaches the standard crates by path and is never named by `rust/`. Each pins Rust 1.100.0
+  target links with) and Git Bash. There are two Cargo workspaces: `src/rust/`, the standard edition's
+  (the core's crates, car-legacy and the MCP launcher), and `src/advanced/rust/`, the advanced edition's,
+  which reaches the standard crates by path and is never named by `src/rust/`. Each pins Rust 1.100.0
   in `rust-toolchain.toml` (`rustup toolchain install` in the folder installs it) and locks its
   dependencies in `Cargo.lock`; every checked build sources `tools/rustflags.sh` first and runs
-  cargo with `--locked`. [`rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/rust/GROUNDWORK.md)
+  cargo with `--locked`. [`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)
   describes the workspaces, the crate graph and their checks; cargo-deny 0.22.0
   (`cargo deny --locked check`) holds the licences, bans, sources and advisories.
 - The ChatGPT/Codex desktop app, if you want to run anything beyond the unit tests.
 - .NET Framework 4.8 (already on every supported Windows) to build the three C#
-  programs — the window, the watcher host (`CodexAutoResume.exe`, compiled from `gui/host.sources`,
+  programs — the window, the watcher host (`CodexAutoResume.exe`, compiled from `src/gui/host.sources`,
   which loads the core's `car_core.dll`) and the setup program (`build/setup/`, built by
   `build/make_setup.py`). From v0.6.27 the MCP launcher is a Rust program (car-bin's
   `codex-auto-resume-mcp.exe`). The window is
-  `gui/SettingsApp.cs` for the form and the Settings page and `gui/Dashboard.cs` for the
+  `src/gui/SettingsApp.cs` for the form and the Settings page and `src/gui/Dashboard.cs` for the
   navigation and the Overview, Pending, History, Statistics and Diagnostics pages; the soft
-  controls both are drawn with are `gui/SoftTheme.cs` (the colours, sizes and motion),
-  `gui/SoftDepth.cs` (the shadows), `gui/SoftLayout.cs` (what holds what), `gui/SoftFields.cs`
-  (buttons, check boxes, choices and text), `gui/SoftCombo.cs` (the drop-down),
-  `gui/SoftCallout.cs` (the callout, a notice set apart), `gui/SoftList.cs` and `gui/Marks.cs`
-  (the status light); and `gui/Brand.cs` is the palette, generated. The compile list is
-  `gui/window.sources` and only there — a new window source is added to that one file, and
+  controls both are drawn with are `src/gui/SoftTheme.cs` (the colours, sizes and motion),
+  `src/gui/SoftDepth.cs` (the shadows), `src/gui/SoftLayout.cs` (what holds what), `src/gui/SoftFields.cs`
+  (buttons, check boxes, choices and text), `src/gui/SoftCombo.cs` (the drop-down),
+  `src/gui/SoftCallout.cs` (the callout, a notice set apart), `src/gui/SoftList.cs` and `src/gui/Marks.cs`
+  (the status light); and `src/gui/Brand.cs` is the palette, generated. The compile list is
+  `src/gui/window.sources` and only there — a new window source is added to that one file, and
   `build/make_gui.ps1` and every test read it.
 
 Nothing here needs administrator rights, though installing the MSVC build tools may.
@@ -61,7 +61,7 @@ Set `PYTHONPATH=src` first, or run from a checkout where `src` is importable.
 
 That runs the suite against the Python reference in `src/`. From v0.6.27 the same suite, unedited,
 also runs against the Rust core: build both workspaces (`. tools/rustflags.sh release && cargo build
---release --locked` in `rust/` and in `advanced/rust/`), then `python tests/rustdiff/rust_lanes.py
+--release --locked` in `src/rust/` and in `src/advanced/rust/`), then `python tests/rustdiff/rust_lanes.py
 --lane standard --part 1/7 -v` runs a part with `CODEX_AR_CORE=rust`, which sends the entry points,
 the engine and the advanced package to the Rust builds. The crates have tests of their own: in each
 workspace folder, after `. tools/rustflags.sh`, `cargo fmt --check`, `cargo clippy --locked
@@ -69,13 +69,13 @@ workspace folder, after `. tools/rustflags.sh`, `cargo fmt --check`, `cargo clip
 
 CI runs the Rust core. `.github/workflows/test.yml`, on every push to `dev` and `main` and on every
 pull request, calls `.github/workflows/rust.yml`, as the release does: cargo's checks in both
-workspaces; the rebuild check, which builds the standard binaries with and without `advanced/` in two
+workspaces; the rebuild check, which builds the standard binaries with and without `src/advanced/` in two
 folders and compares them byte for byte; the packaging job, which builds both archives and setup
 programs, runs the edition audit, every published bootstrap and the installer's proofs; each edition's
 program run through install, status and uninstall in a scratch home; and the suite on the Rust core,
 seven parts per edition, beside the advanced proxy's files in four - and, where the tree is not main's
 already, the standard lane and the proxy again on main's tree. Beside it, test.yml runs on the Python
-core only the release lane's files no Rust job runs (`rust/RELEASE-TESTS.md`), on both trees, and one
+core only the release lane's files no Rust job runs (`docs/rust/RELEASE-TESTS.md`), on both trees, and one
 tooling job on the newest Python. A pull request from a fork runs all of it with a read-only token, no
 secret and no cache written. `rust.yml` also runs by itself on a push to the Rust work branches.
 
@@ -119,7 +119,7 @@ python scripts/test_parts.py                                # the whole suite: `
 
 It sets `PYTHONPATH` and `CODEX_AR_EDITION` for the lane itself - `standard`, `advanced`, or
 `release` (the two suites the release ran before it built while the core was Python; the release now runs the
-Rust core's CI first, and on Python only this lane's files no Rust job runs, as `rust/RELEASE-TESTS.md` lists) - gives
+Rust core's CI first, and on Python only this lane's files no Rust job runs, as `docs/rust/RELEASE-TESTS.md` lists) - gives
 each part of a parallel run its own `TEMP` and `TMP`, and starts every child with no console window. Parallel parts share the machine,
 so the speed-up is what your processor has to spare. The window tests
 contend for one desktop. The window's layout audit, which lays out every page in every language at five
@@ -194,7 +194,7 @@ nothing out and runs nothing of the repository's.
 ## Measuring the window
 
 Speed is a claim like any other, and `build/measure_window.py` is how it is checked rather than
-believed. It builds `gui/*.cs` into a scratch folder and walks the real window page by page and
+believed. It builds `src/gui/*.cs` into a scratch folder and walks the real window page by page and
 section by section - `SettingsForm.LayoutAudit`, off screen, with no bridge and no timers - at two
 languages and two scales, and prints the medians:
 
@@ -225,8 +225,8 @@ single-job workflow, which referred to its actions by floating tags, and with ex
 cannot be reproduced.
 
 ```bash
-(cd rust && . tools/rustflags.sh release && cargo build --release --locked)
-(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
+(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
+(cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
 python build/make_release.py --edition standard --rust --version <version> --output build/dist --setup
@@ -340,8 +340,8 @@ relies on:
   `tools/rustflags.sh release` links with `/Brepro` (no link timestamp) and `/DEBUG:NONE` (no PDB)
   and remaps the build folder, `CARGO_HOME` and `RUSTUP_HOME`, so no path of the build machine is
   in the bytes; a workspace that reaches crates outside its root builds through `tools/metaseed.rs`,
-  which gives those crates a metadata hash without their folder. `advanced/rust/tools/check_rebuild.sh`
-  builds the standard binaries twice, in two folders, with and without `advanced/`, compares every
+  which gives those crates a metadata hash without their folder. `src/advanced/rust/tools/check_rebuild.sh`
+  builds the standard binaries twice, in two folders, with and without `src/advanced/`, compares every
   `.exe` and `.dll` byte for byte and scans them for the profile path. Two MSVC linker builds are not
   expected to agree.
 - **The archive.** `build/make_release.py` fixes the file order, the entry timestamps and
@@ -477,12 +477,12 @@ the attestation records which event started the run.
 
 Colours, the icon and the generated files that carry them are covered in
 [`docs/BRAND.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/BRAND.md).
-The short version: the palette lives in `src/codex_auto_resume/brand/`, `gui/Brand.cs`
+The short version: the palette lives in `src/codex_auto_resume/brand/`, `src/gui/Brand.cs`
 and `assets/brand/icon.svg` are generated from it, and `tests/test_brand.py` regenerates
 both and compares. Do not write a colour literal into the window or the panel stylesheet.
 `tests/test_gui_theme.py` refuses one - a literal, a named colour, or a light brand colour
 drawn directly - in every hand-written source of the window: the `[settings]`, `[dashboard]`
-and `[controls]` groups of `gui/window.sources`, so a file added to a group is covered without
+and `[controls]` groups of `src/gui/window.sources`, so a file added to a group is covered without
 an edit. The test that catches sizes written in raw pixels (`tests/test_brand.py`) reads the
 `[settings]` half only, so a raw pixel size written in the Dashboard's files is on you. Other
 tests do read those: every Paint handler must sit on a buffered control, every class that
@@ -537,7 +537,7 @@ face per language: where Windows' interface font lacks one of a language's lette
 a Korean Windows - that language is set in Segoe UI on the Dashboard, the popup, the card and the
 panel alike (`win/typeface.py`). Right to left, every surface mirrors: the popup, the card and the
 panel (`tests/test_right_to_left.py`), and the Dashboard, its dialogs, the Advanced page and the setup
-window, each laid out both ways and held to its left-to-right self mirrored (`gui/SoftMirror.cs`,
+window, each laid out both ways and held to its left-to-right self mirrored (`src/gui/SoftMirror.cs`,
 `tests/test_gui_mirrored_window.py`, `tests/test_setup_mirrored.py`).
 
 ## Branches and languages
@@ -671,7 +671,7 @@ is pinned the same way: every picture is Soft's but the designs' own.
 
 `assets/screenshots.json` records a digest of every input each image was rendered from.
 The window is recorded in two halves. One is the files it is compiled from — every source
-`gui/window.sources` compiles (one `<window sources>` input), its DPI manifest, the plugin manifest, the icon, and the capture and
+`src/gui/window.sources` compiles (one `<window sources>` input), its DPI manifest, the plugin manifest, the icon, and the capture and
 build scripts; `WINDOW_INPUTS` in `build/make_screenshots.py` is that list. The other is what
 the bridge tells it: the generator asks the bridge the window's own questions against a
 scratch installation, with the clock, the paths and the machine's answers pinned, and records
@@ -901,9 +901,9 @@ written anywhere outside your report's own folder.
 
 ## How the code is layered
 
-From v0.6.27 the product is the Rust core: the crates of `rust/` and `advanced/rust/`, whose graph
-cargo enforces and `rust/tools/check_groundwork.py` holds to the plan in both directions
-([`rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/rust/GROUNDWORK.md)).
+From v0.6.27 the product is the Rust core: the crates of `src/rust/` and `src/advanced/rust/`, whose graph
+cargo enforces and `src/rust/tools/check_groundwork.py` holds to the plan in both directions
+([`docs/rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/rust/GROUNDWORK.md)).
 The Python package this section describes stays in `src/` as the reference the Rust core
 replaces behaviour for behaviour, and the rules below still hold it.
 
@@ -947,7 +947,7 @@ are not all one item, single modules doing two items' work, and the graph of whi
 which. A module can sit in the right layer and still belong to two items, so a new one needs a
 line there as well as in `test_layers.py`.
 
-The window's C# is held the same way. `gui/window.sources` is the compile list and the only
+The window's C# is held the same way. `src/gui/window.sources` is the compile list and the only
 place it is written, divided into `[settings]`, `[dashboard]`, `[controls]` and `[generated]`;
 `tests/guiscan.py` reads it, and a rule about the window's code asks for a group rather than
 naming a file, so a file added to a group joins every rule about it. `guiscan.type_body` and `guiscan.member_body`

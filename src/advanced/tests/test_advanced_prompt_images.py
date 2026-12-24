@@ -6,7 +6,7 @@ diagnostics, the journal or MCP names a copy, a path or a picture.
 Held against the shipped definition and core's own engine, store and simulated Codex home (takingcase.py); the
 Dashboard's bridge adds them (surfaces.bridge), as the page does.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p "test_advanced_prompt_images*.py"
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p "test_advanced_prompt_images*.py"
 """
 from __future__ import annotations
 

@@ -33,7 +33,7 @@ from .domain import skips
 from .engine import Engine
 
 # How far back conversations are looked at, how many of them at most (the newest), the longest the check may take
-# explaining them - well under the Dashboard's wait for a bridge answer (gui/Dashboard.cs, 30 s) - and the most
+# explaining them - well under the Dashboard's wait for a bridge answer (src/gui/Dashboard.cs, 30 s) - and the most
 # skip lines shown.
 HOURS = 72
 NEWEST = 200

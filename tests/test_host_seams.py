@@ -1,5 +1,5 @@
 """The host's seams the UI tests wait for (v0.6.27, seat S6.3e): every Win32 call by which the popup's Windows row menu
-and the icon's tooltip card reach the screen goes through gui/SurfaceScreen.cs, and the icon makes its card through a
+and the icon's tooltip card reach the screen goes through src/gui/SurfaceScreen.cs, and the icon makes its card through a
 seam that is handed what the card is made with.
 
 * The popup's row menu, Windows' own (PopupWindow.ContextMenu's fallback half): CreatePopupMenu, AppendMenuW (a command,
@@ -600,9 +600,9 @@ class SeamTests(unittest.TestCase):
         self.assertEqual((answer["main_gone"], answer["sub_gone"]), (True, True), "destroyed with its submenu")
 
     def test_trackpopupmenu_s_live_line_is_windows_own_call_with_the_reference_s_arguments(self):
-        body = host_member("gui/SurfaceScreen.cs", "SurfaceScreen", "TrackPopupMenu")
+        body = host_member("src/gui/SurfaceScreen.cs", "SurfaceScreen", "TrackPopupMenu")
         self.assertIn("if (!Probing) return SurfaceNative.TrackPopupMenu(menu, flags, x, y, 0, hwnd, IntPtr.Zero);", body)
-        context = host_member("gui/PopupWindow.cs", "PopupWindow", "ContextMenu")
+        context = host_member("src/gui/PopupWindow.cs", "PopupWindow", "ContextMenu")
         for native in ("SurfaceNative.CreatePopupMenu", "SurfaceNative.AppendMenuW", "SurfaceNative.TrackPopupMenu",
                        "SurfaceNative.DestroyMenu"):
             self.assertNotIn(native, context, "Windows' row menu goes through SurfaceScreen")

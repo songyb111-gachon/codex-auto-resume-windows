@@ -7,7 +7,7 @@ watcher writes it; nothing reads Codex and nothing starts one.
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests -p test_advanced_page_auto_check.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests -p test_advanced_page_auto_check.py
 """
 from __future__ import annotations
 

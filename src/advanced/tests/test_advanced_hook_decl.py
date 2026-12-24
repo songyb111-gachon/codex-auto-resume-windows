@@ -28,7 +28,7 @@ from codex_auto_resume_advanced.hook import format as hookformat  # noqa: E402
 from codex_auto_resume_advanced.registry import STOP_HOOK  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import Actor, OffReason  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 CAPABILITY = "stop_hook_continuation"
 CACHE = ("plugins", "cache", "codex-auto-resume-windows", "codex-auto-resume")
 
@@ -219,7 +219,7 @@ class NoBypassTests(unittest.TestCase):
     def test_nothing_names_a_way_past_codex_s_hook_trust(self):
         """Codex's own trust prompt gates the hook; the product never bypasses it or tells anyone how."""
         found = []
-        for tree in ("src", "advanced/src", "gui", "advanced/gui", "build", "scripts", "skills", "advanced/skills"):
+        for tree in ("src", "src/advanced/src", "src/gui", "src/advanced/gui", "build", "scripts", "skills", "src/advanced/skills"):
             for path in sorted((ROOT / tree).rglob("*")):
                 if path.is_file() and path.suffix in (".py", ".cs", ".ps1", ".json", ".md", ".cmd", ".txt", ".toml"):
                     text = path.read_text(encoding="utf-8", errors="replace").lower()

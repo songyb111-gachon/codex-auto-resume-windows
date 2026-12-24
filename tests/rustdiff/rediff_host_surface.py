@@ -1,4 +1,4 @@
-"""Re-diff the host's drawn surfaces (S6.3, gui/host.sources [surface]) against a tag: the one command they are checked
+"""Re-diff the host's drawn surfaces (S6.3, src/gui/host.sources [surface]) against a tag: the one command they are checked
 with again at the final.
 
     python -X utf8 tests/rustdiff/rediff_host_surface.py --reference v0.6.26

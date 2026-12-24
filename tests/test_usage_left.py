@@ -109,7 +109,7 @@ class PanelTests(unittest.TestCase):
 
 class WindowSourceTests(unittest.TestCase):
     def test_the_dashboards_fallback_words_are_the_catalogs(self):
-        source = (ROOT / "gui" / "DashboardData.cs").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "gui" / "DashboardData.cs").read_text(encoding="utf-8")
         for key in ("usage.window", "usage.window_resets"):
             with self.subTest(key=key):
                 self.assertIn('S("%s", "%s")' % (key, interface.STRINGS["en"][key]), source)

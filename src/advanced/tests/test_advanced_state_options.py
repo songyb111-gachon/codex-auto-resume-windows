@@ -6,7 +6,7 @@ a run cut short leaves the old table whole. The way down: v0.6.16 compared colum
 every feature on; since version 8 (v0.6.19) the oldest release that reads this version's file is v0.6.17 (OLDEST_READER),
 which reads the mark - and its own code still refuses a name it does not know.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from codex_auto_resume_advanced.state import schema as schema_module  # noqa: E4
 from codex_auto_resume_advanced.vocabulary import (Actor, ArmingState, KeepOn, OptionKey,  # noqa: E402
                                                    Refusal)
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 UNKNOWN = "tries"                                   # a name no version's vocabulary holds
 MARKED_7 = schema_module.MARK | 7
 # What a file is once this version opened it: its version (8 since v0.6.19, schema.SCHEMA_VERSION), marked readable from 7,

@@ -1,6 +1,6 @@
 """The watcher host's last log lines (v0.6.27, seat auditbugs; DEFERRED 0-00 "HostLog's queue not drained at the end").
 
-The surfaces' log line goes to the core's `log` action through HostLog (gui/HostMain.cs), one worker at a time on the
+The surfaces' log line goes to the core's `log` action through HostLog (src/gui/HostMain.cs), one worker at a time on the
 thread pool - a background thread. Main returned its exit code as soon as the message loop ended, so the lines the
 surfaces said last, as the watcher ended, could still be queued or on their way, and the process's end cut them off:
 neither the watcher's log nor launcher.log had them. Main now waits for them (HostLog.Flush, bounded by
@@ -24,7 +24,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GUI = ROOT / "gui"
+GUI = ROOT / "src" / "gui"
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 

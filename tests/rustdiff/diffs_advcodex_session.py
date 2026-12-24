@@ -41,7 +41,7 @@ def fake_binary() -> Path:
     if named:
         return Path(named)
     for kind in ("release", "debug"):
-        found = ROOT / "rust" / "target" / kind / "car-fake-codex.exe"
+        found = ROOT / "src" / "rust" / "target" / kind / "car-fake-codex.exe"
         if found.is_file():
             return found
     raise AssertionError("build car-fake-codex first: cargo build -p car-harness --bin car-fake-codex")

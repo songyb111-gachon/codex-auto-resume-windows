@@ -26,35 +26,35 @@ if _HERE not in sys.path:
 from rustscan import Tree, product_text  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKSPACES = (ROOT / "rust" / "crates", ROOT / "advanced" / "rust" / "crates")
+WORKSPACES = (ROOT / "src" / "rust" / "crates", ROOT / "src" / "advanced" / "rust" / "crates")
 SKIPPED_CRATES = {"car-harness"}
 STARTS = re.compile(r"std::thread::spawn\(|std::thread::Builder::new\(\)")
 
 # path (from the repository root) -> (how many ordinary starts it keeps, what each moves or waits for)
 ORDINARY = {
-    "rust/crates/car-machine/src/stack.rs": (4, "the deep stack's own fallbacks: where 64 MiB cannot be had"),
-    "rust/crates/car-bin/src/launcher.rs": (1, "the MCP launcher's relay: bytes from one stream to another"),
-    "rust/crates/car-bin/src/handed.rs": (2, "the setup's output readers: lines kept as text; the progress window's "
+    "src/rust/crates/car-machine/src/stack.rs": (4, "the deep stack's own fallbacks: where 64 MiB cannot be had"),
+    "src/rust/crates/car-bin/src/launcher.rs": (1, "the MCP launcher's relay: bytes from one stream to another"),
+    "src/rust/crates/car-bin/src/handed.rs": (2, "the setup's output readers: lines kept as text; the progress window's "
                                           "writer: lines handed to its standard input (seat setupsmall)"),
-    "rust/crates/car-codex/src/appserver/input.rs": (1, "the app server's standard input: lines already written out, as "
+    "src/rust/crates/car-codex/src/appserver/input.rs": (1, "the app server's standard input: lines already written out, as "
                                                         "bytes (seat fixr5, v0.6.29)"),
-    "rust/crates/car-codex/src/transport/output.rs": (1, "a child's standard output read to its end as bytes"),
-    "rust/crates/car-platform/src/spawn.rs": (1, "the listed start's `wait_with_output`: the child's standard error "
+    "src/rust/crates/car-codex/src/transport/output.rs": (1, "a child's standard output read to its end as bytes"),
+    "src/rust/crates/car-platform/src/spawn.rs": (1, "the listed start's `wait_with_output`: the child's standard error "
                                                "read to its end as bytes while its output is read (seat spawnfix2)"),
-    "rust/crates/car-engine/src/launches.rs": (1, "the empty stand-in thread of a launch whose own thread could not start"),
-    "rust/crates/car-platform/src/shortcut.rs": (1, "`within`: one shortcut made or read through the shell's COM "
+    "src/rust/crates/car-engine/src/launches.rs": (1, "the empty stand-in thread of a launch whose own thread could not start"),
+    "src/rust/crates/car-platform/src/shortcut.rs": (1, "`within`: one shortcut made or read through the shell's COM "
                                                    "interface, an exit number back; no document (beta.2's shortcuts)"),
-    "rust/crates/car-platform/src/sync.rs": (1, "`held_elsewhere`: the watcher mutex's probe, one wait on a named object off "
+    "src/rust/crates/car-platform/src/sync.rs": (1, "`held_elsewhere`: the watcher mutex's probe, one wait on a named object off "
                                               "the thread that may own it (seat popfix)"),
-    "advanced/rust/crates/car-adv/src/autocheck.rs": (1, "the check child's standard output read as bytes"),
-    "advanced/rust/crates/car-adv/src/courier/api.rs": (1, "the connection's deadline: a timer that shuts the socket"),
-    "advanced/rust/crates/car-adv/src/engine/anchor.rs": (1, "a timed-out child waited for and its pipes closed"),
-    "advanced/rust/crates/car-adv/src/engine/updatecheck.rs": (2, "a child's pipes read as bytes; a late child waited for"),
-    "advanced/rust/crates/car-adv/src/courier/channels/smtp.rs": (1, "`resolved`: a mail server's name asked of Windows, "
+    "src/advanced/rust/crates/car-adv/src/autocheck.rs": (1, "the check child's standard output read as bytes"),
+    "src/advanced/rust/crates/car-adv/src/courier/api.rs": (1, "the connection's deadline: a timer that shuts the socket"),
+    "src/advanced/rust/crates/car-adv/src/engine/anchor.rs": (1, "a timed-out child waited for and its pipes closed"),
+    "src/advanced/rust/crates/car-adv/src/engine/updatecheck.rs": (2, "a child's pipes read as bytes; a late child waited for"),
+    "src/advanced/rust/crates/car-adv/src/courier/channels/smtp.rs": (1, "`resolved`: a mail server's name asked of Windows, "
                                                                  "its addresses back"),
-    "advanced/rust/crates/car-adv/src/report/github.rs": (2, "`drained`: gh's standard output or error read to its end as "
+    "src/advanced/rust/crates/car-adv/src/report/github.rs": (2, "`drained`: gh's standard output or error read to its end as "
                                                           "bytes; `fed`: gh's input written as bytes"),
-    "advanced/rust/crates/car-adv-bin/src/hook_launcher.rs": (2, "the hook launcher's relays (one start, relay_thread) "
+    "src/advanced/rust/crates/car-adv-bin/src/hook_launcher.rs": (2, "the hook launcher's relays (one start, relay_thread) "
                                                                "and its input's writer: bytes"),
 }
 

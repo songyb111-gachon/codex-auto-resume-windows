@@ -22,9 +22,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-SCOPE = ["rust/tools/rustflags.sh", "advanced/rust/tools", "rust/.cargo/config.toml", "advanced/rust/.cargo/config.toml",
-         "rust/Cargo.toml", "advanced/rust/Cargo.toml", "advanced/rust/crates/*/Cargo.toml",
-         "advanced/rust/crates/car-adv-bin/tests/metaseed.rs"]
+SCOPE = ["src/rust/tools/rustflags.sh", "src/advanced/rust/tools", "src/rust/.cargo/config.toml", "src/advanced/rust/.cargo/config.toml",
+         "src/rust/Cargo.toml", "src/advanced/rust/Cargo.toml", "src/advanced/rust/crates/*/Cargo.toml",
+         "src/advanced/rust/crates/car-adv-bin/tests/metaseed.rs"]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -46,12 +46,12 @@ def main(argv=None) -> int:
     sys.stdout.flush()
     bash = shutil.which("bash")
     answers = {
-        "profile scan": run([sys.executable, "advanced/rust/tools/profile_scan.py", "--self-test"], ROOT),
-        "groundwork": run([sys.executable, "-X", "utf8", "rust/tools/check_groundwork.py"], ROOT),
-        "metaseed": run(["cargo", "test", "--locked", "-p", "car-adv-bin", "--test", "metaseed"], ROOT / "advanced" / "rust"),
+        "profile scan": run([sys.executable, "src/advanced/rust/tools/profile_scan.py", "--self-test"], ROOT),
+        "groundwork": run([sys.executable, "-X", "utf8", "src/rust/tools/check_groundwork.py"], ROOT),
+        "metaseed": run(["cargo", "test", "--locked", "-p", "car-adv-bin", "--test", "metaseed"], ROOT / "src" / "advanced" / "rust"),
     }
     if args.rebuild:
-        answers["rebuild"] = run([bash, "advanced/rust/tools/check_rebuild.sh", "HEAD"], ROOT,
+        answers["rebuild"] = run([bash, "src/advanced/rust/tools/check_rebuild.sh", "HEAD"], ROOT,
                                  env=dict(os.environ, CAR_REBUILD_ADVANCED_ELSEWHERE="1"))
     print("rediff against %s: %s" % (args.reference, ", ".join("%s %s" % (name, "clean" if code == 0 else "DIFFERS")
                                                                 for name, code in answers.items())))

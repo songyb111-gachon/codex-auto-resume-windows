@@ -2,7 +2,7 @@
 commit (`GetProcessMemoryInfo` PrivateUsage), working set, handles, threads and CPU seconds, sampled from outside, for the
 Rust host or for v0.6.26's Python watcher on the bundled 3.14.10.
 
-    python -X utf8 tests/rustdiff/baseline_memory.py --engine rust   --after 3600 --core-dir rust/target/release --json OUT.json
+    python -X utf8 tests/rustdiff/baseline_memory.py --engine rust   --after 3600 --core-dir src/rust/target/release --json OUT.json
     python -X utf8 tests/rustdiff/baseline_memory.py --engine python --after 3600 --reference v0.6.26
     python -X utf8 tests/rustdiff/baseline_memory.py --engine rust --after 60 --sample-seconds 10     (a short run)
 
@@ -111,7 +111,7 @@ def main(argv=None) -> int:
     parser.add_argument("--after", type=float, default=3600.0, help="seconds after the start of the last sample")
     parser.add_argument("--first", type=float, default=10.0, help="seconds after 'watcher started' of the first sample")
     parser.add_argument("--sample-seconds", type=float, default=60.0)
-    parser.add_argument("--core-dir", default=str(ROOT / "rust" / "target" / "release"))
+    parser.add_argument("--core-dir", default=str(ROOT / "src" / "rust" / "target" / "release"))
     parser.add_argument("--reference", default=None)
     parser.add_argument("--work", default=None)
     parser.add_argument("--json", default=None)

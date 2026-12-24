@@ -6,7 +6,7 @@ edit leaves the row exactly as it was.
 Held against core's own engine and simulated Codex home (takingcase.py) through the prompt queue's harness, the
 Dashboard's bridge (surfaces.bridge) as the page asks it.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

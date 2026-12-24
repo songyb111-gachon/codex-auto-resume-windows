@@ -1,6 +1,6 @@
 // The fast check's actions on the host's side (tests/repeatcheck/RepeatCheck.cs): each surface driven as Windows and the pump drive it, by the
 // messages its own window procedure takes and the clocks it reads. Nothing is shown: every call that would reach the screen
-// goes through gui/SurfaceScreen.cs, whose Probe is set (the windows are made and never shown), the icon's shell calls are
+// goes through src/gui/SurfaceScreen.cs, whose Probe is set (the windows are made and never shown), the icon's shell calls are
 // records, and the clocks are the surfaces' own fields.
 //
 // `Once(i)` is one repetition, the i-th variant (language, theme, design, day, size, what it says) of a list the Python

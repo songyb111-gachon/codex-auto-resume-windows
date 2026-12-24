@@ -1,4 +1,4 @@
-"""The usage and token analytics' cards on the Advanced features page (v0.6.20, advanced/gui/AdvancedAnalytics.cs).
+"""The usage and token analytics' cards on the Advanced features page (v0.6.20, src/advanced/gui/AdvancedAnalytics.cs).
 
 While usage_analytics is on, its column has a Pace card - each window the meter reads, how much is left of it (v0.6.24
 final; how full it was before), the share used over the last hour and, where the bridge gives one, around when none
@@ -10,7 +10,7 @@ the list says it shows lifetime totals. Off, there is no card. The window is dri
 
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests -p test_advanced_page_analytics.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests -p test_advanced_page_analytics.py
 """
 from __future__ import annotations
 

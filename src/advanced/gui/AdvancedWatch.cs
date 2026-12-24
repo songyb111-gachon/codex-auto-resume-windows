@@ -4,7 +4,7 @@
 // it was watched.
 //
 // While a capability is watched ("Watch first") it is asked wherever it would act, and none of its answers is taken: each
-// is counted instead, once for each recovery and answer (advanced/src/codex_auto_resume_advanced/watchlog.py). This is
+// is counted instead, once for each recovery and answer (src/advanced/src/codex_auto_resume_advanced/watchlog.py). This is
 // where a person reads that count: a card, last in the open capability's column after its samples, so it moves none of
 // the cards above it - its title; since when it is watched, where it is; one line for each answer, as each sample is a
 // line - the answer in words, how many times and the last minute; that it has been asked nothing yet, where it is watched

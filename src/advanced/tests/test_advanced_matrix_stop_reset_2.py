@@ -7,7 +7,7 @@ this file only sweeps its share of the cases through the same MatrixCase, so a c
 asserted there (seat cifast, CI-SPEED-PLAN #17: the one file took 2,794 s in rust.yml's proxy part).
 test_advanced_matrix_stop_reset_4's ShareTests hold that the four shares sweep every case exactly once.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -B -m unittest test_advanced_matrix_stop_reset_2
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -B -m unittest test_advanced_matrix_stop_reset_2
 """
 from __future__ import annotations
 

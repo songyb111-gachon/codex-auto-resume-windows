@@ -7,7 +7,7 @@ uncertain send still blocks; "wait" holds while whether a turn runs cannot be re
 Held against core's own engine and simulated Codex home (takingcase.py), whose turn history the capability reads
 read-only (codex/turns.py) where the watcher's Codex home is pointed at it.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

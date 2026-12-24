@@ -25,9 +25,9 @@ FOLLOWED = ("build/install/install.ps1", "scripts/bootstrap.ps1", "scripts/plugi
             "src/codex_auto_resume/store", "src/codex_auto_resume/settings.py", "src/codex_auto_resume/config.py",
             "src/codex_auto_resume/controlcli.py", "src/codex_auto_resume/control", "src/codex_auto_resume/commands",
             "src/codex_auto_resume/runtime", "src/codex_auto_resume/win/sync.py",
-            "advanced/src/codex_auto_resume_advanced/arming.py", "advanced/src/codex_auto_resume_advanced/state",
-            "advanced/src/codex_auto_resume_advanced/surfaces.py",
-            "advanced/src/codex_auto_resume_advanced/compatdata.py")
+            "src/advanced/src/codex_auto_resume_advanced/arming.py", "src/advanced/src/codex_auto_resume_advanced/state",
+            "src/advanced/src/codex_auto_resume_advanced/surfaces.py",
+            "src/advanced/src/codex_auto_resume_advanced/compatdata.py")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 

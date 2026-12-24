@@ -5,7 +5,7 @@ E1: a pasted picture a killed window left in the temporary folder is swept when 
 Send again: offered and accepted only for a capability that can send a continuation.
 Open the notices card lands on the card, not at the top of the column.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest discover -s advanced/tests -p test_advanced_window_findings.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest discover -s src/advanced/tests -p test_advanced_window_findings.py
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from codex_auto_resume_advanced.vocabulary import Actor, Refusal  # noqa: E402
 from pagecase import PageCase, snapshot  # noqa: E402
 import guiscan  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 POWER = "power_after_tasks"
 ACCOUNTS = "account_switch"
@@ -176,8 +176,8 @@ class SendAgainOfferedTests(ac.AdvancedCase):
         self.assertIn('kept && !again && Equals(Get(item, "send_again_offered"), true)', body)
 
 
-EDITORS = {"keep": (ROOT / "advanced" / "gui" / "AdvancedKeepOn.cs").read_text(encoding="utf-8"),
-           "editor": (ROOT / "advanced" / "gui" / "AdvancedEditor.cs").read_text(encoding="utf-8")}
+EDITORS = {"keep": (ROOT / "src" / "advanced" / "gui" / "AdvancedKeepOn.cs").read_text(encoding="utf-8"),
+           "editor": (ROOT / "src" / "advanced" / "gui" / "AdvancedEditor.cs").read_text(encoding="utf-8")}
 HARNESS = """
 using System;
 internal static class Sweep
@@ -225,7 +225,7 @@ class PastedSweepTests(unittest.TestCase):
 
 class KoreanRegisterTests(unittest.TestCase):
     def test_the_two_accounts_help_lines_speak_to_the_person_alike(self):
-        words = json.loads((ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales" / "ko.json")
+        words = json.loads((ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales" / "ko.json")
                            .read_text(encoding="utf-8"))
         # The language review of v0.6.23 wrote both with \ubcf8\uc778\uc758 ("your own") where they had \ub2f9\uc2e0\uc758;
         # what is held is that they start alike.

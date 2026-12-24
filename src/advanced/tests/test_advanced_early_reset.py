@@ -9,7 +9,7 @@ conversation due in its own time goes as the standard edition sends it; watched,
 unit is spent before the send; past its ceilings nothing is looked at early; a send it cannot prove
 turns it off; a policy refuses it; and MCP arms nothing.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

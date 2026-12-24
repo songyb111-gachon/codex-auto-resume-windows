@@ -17,8 +17,8 @@ import sys
 import unittest
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[2]
-for _path in (str(ROOT / "advanced" / "src"), str(ROOT / "src"), str(ROOT / "build")):
+ROOT = Path(__file__).resolve().parents[3]
+for _path in (str(ROOT / "src" / "advanced" / "src"), str(ROOT / "src"), str(ROOT / "build")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -51,8 +51,8 @@ class NeedsTests(unittest.TestCase):
         self.assertFalse(present(Need("command", "advanced-no-such-command", "")))
         self.assertTrue(present(Need("module", "codex_auto_resume_advanced.engine.usage", "")))
         self.assertFalse(present(Need("module", "codex_auto_resume_advanced.engine.no_such_module", "")))
-        self.assertTrue(present(Need("source", "advanced/gui/AdvancedRender.cs", "")))
-        self.assertFalse(present(Need("source", "advanced/gui/NoSuchPage.cs", "")))
+        self.assertTrue(present(Need("source", "src/advanced/gui/AdvancedRender.cs", "")))
+        self.assertFalse(present(Need("source", "src/advanced/gui/NoSuchPage.cs", "")))
         self.assertFalse(present(Need("decision", "anything", "")), "a decision is made by writing it in, never found")
         with self.assertRaises(ValueError):
             present(Need("colour", "blue", ""))
@@ -282,7 +282,7 @@ class StalenessTests(unittest.TestCase):
         with mock.patch.object(shots, "window_digest", return_value="moved"):
             self.assertNotEqual(shots_made.render_input(each, "envelope"), before)
         real = shots.input_digest
-        for path in ("advanced/gui/AdvancedResets.cs", "assets/screenshot-dashboard.png", "build/advanced_shots.py",
+        for path in ("src/advanced/gui/AdvancedResets.cs", "assets/screenshot-dashboard.png", "build/advanced_shots.py",
                      "build/motion_window.py"):
             with self.subTest(path), mock.patch.object(
                     shots, "input_digest", side_effect=lambda p, path=path: "moved" if Path(p) == ROOT / path else real(p)):
@@ -294,7 +294,7 @@ class StalenessTests(unittest.TestCase):
         before = shots_made.render_input(each, "envelope")
         real = shots.input_digest
         with mock.patch.object(shots, "input_digest", side_effect=lambda p: "moved"
-                               if Path(p) == ROOT / "advanced/gui/AdvancedResets.cs" else real(p)):
+                               if Path(p) == ROOT / "src/advanced/gui/AdvancedResets.cs" else real(p)):
             self.assertEqual(shots_made.render_input(each, "envelope"), before)
 
 

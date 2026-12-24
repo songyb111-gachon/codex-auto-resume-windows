@@ -11,7 +11,7 @@ conversation and window is due or in flight, was sent since the stop, or counts 
 Core's engine and a simulated Codex home, as test_advanced_usagestop; the rule is written into the edition's state as
 reset_message writes one.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_reset_message
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_reset_message
 """
 from __future__ import annotations
 

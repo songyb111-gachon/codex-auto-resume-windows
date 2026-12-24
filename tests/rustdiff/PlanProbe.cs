@@ -1,4 +1,4 @@
-// The plan proxy's entry into the C# host's surfaces (S6.4f, P6-DESIGN 3.4 "drawn"): compiled with gui/host.sources'
+// The plan proxy's entry into the C# host's surfaces (S6.4f, P6-DESIGN 3.4 "drawn"): compiled with src/gui/host.sources'
 // [contract], [surface] and [generated] files by tests/rustdiff/planproxy.py, never part of the product. It reads one
 // question per line on standard input and answers each on one line of standard output, until the input ends:
 //
@@ -514,7 +514,7 @@ namespace CodexAutoResume
                 }
                 case "scene_frame":
                 {
-                    // seat ui4: a day's scene at a moment as gui/SurfaceDays.cs SceneFrame gives it, each shape as
+                    // seat ui4: a day's scene at a moment as src/gui/SurfaceDays.cs SceneFrame gives it, each shape as
                     // brand.scene_frame's (kind, numbers, colour, opacity) - the twin of test_gui_v0623_days' flat disc
                     var shapes = new List<object>();
                     foreach (DayShape shape in SurfaceDays.SceneFrame((string)call["look"], (double)call["ms"]))
@@ -877,7 +877,7 @@ namespace CodexAutoResume
         /// Seat ui2's questions: the lines the last draw told DrawTextW (TextDrawn) and the cost of the last scene drawn
         /// (ScenePieces, SceneBrushes; S6.3e's seams), a laid-out item's corner (Corner) and the canvas's smoothing
         /// (SurfaceCanvas.Smoothing), the design's radii (Radius), and the menu drawn by the same renderer (MenuLayout,
-        /// DrawMenu; gui/SurfaceDrawn.cs). False when `op` is none of them.
+        /// DrawMenu; src/gui/SurfaceDrawn.cs). False when `op` is none of them.
         private static bool Seated(string op, Dictionary<string, object> call, out object answer)
         {
             answer = null;
@@ -986,7 +986,7 @@ namespace CodexAutoResume
             if (Further(op, call, out drawn)) return drawn;
             if (Drawn(op, call, out drawn)) return drawn;
             if (op == "render") return Render(call);
-            // ------------------------------------------------------------- the icon (gui/TrayMotion.cs)
+            // ------------------------------------------------------------- the icon (src/gui/TrayMotion.cs)
             if (op == "icon_frame")
                 return SurfaceRender.Dump(TrayMotion.Frame((string)call["state"], D(call, "elapsed"), B(call, "reduced"), I(call, "fine")));
             if (op == "icon_frame_ms")
@@ -999,7 +999,7 @@ namespace CodexAutoResume
             if (op == "icon_motion_allowed")
                 return TrayMotion.MotionAllowed(B(call, "reduced"), B(call, "contrast"), B(call, "battery_saver"), B(call, "locked"),
                                                 B(call, "hidden"), B(call, "frames"));
-            // ------------------------------------------------------------- the popup's motion (gui/PopupMotion.cs)
+            // ------------------------------------------------------------- the popup's motion (src/gui/PopupMotion.cs)
             if (op == "halo")
             {
                 LightFrame frame = PopupMotion.Halo((string)call["state"], D(call, "elapsed"), B(call, "reduced"), (string)call["design"]);
@@ -1028,7 +1028,7 @@ namespace CodexAutoResume
                                                 new List<object> { pair.Value.Started, pair.Value.Begin, pair.Value.End } });
                 return made;
             }
-            // ------------------------------------------------------------- where it goes (gui/PopupPlace.cs)
+            // ------------------------------------------------------------- where it goes (src/gui/PopupPlace.cs)
             if (op == "taskbar_edge") return PopupPlace.TaskbarEdge(Ints(call["work"]), Ints(call["monitor"]), Ints(F(call, "anchor")));
             if (op == "place")
             {
@@ -1045,7 +1045,7 @@ namespace CodexAutoResume
                 foreach (object entry in (List<object>)call["order"]) order.Add(SurfaceRender.TargetOf(entry));
                 return SurfaceRender.Dump(PopupPlace.NextFocus(order, SurfaceRender.TargetOf(F(call, "current")), B(call, "backwards")));
             }
-            // ------------------------------------------------------------- the lifts and wells (gui/SurfaceElevation.cs)
+            // ------------------------------------------------------------- the lifts and wells (src/gui/SurfaceElevation.cs)
             if (op == "lift_coverage")
                 return Mask(SurfaceElevation.LiftCoverage(I(call, "width"), I(call, "height"), D(call, "radius"), D(call, "blur"),
                                                           Maybe(F(call, "smoothing"))));
@@ -1062,7 +1062,7 @@ namespace CodexAutoResume
             }
             if (op == "tile_ground") return SurfaceTheme.Hex(SurfaceElevation.TileGround((string)call["theme"], (string)call["design"]));
             if (op == "share_columns") return SurfaceRender.Dump(PopupLayout.ShareColumns(I(call, "available"), Ints(call["needs"])));
-            // ------------------------------------------------------------- the notification card (gui/CardPlan.cs)
+            // ------------------------------------------------------------- the notification card (src/gui/CardPlan.cs)
             if (op == "entrance") return SurfaceRender.Dump(CardPlan.Entrance(D(call, "elapsed"), B(call, "reduced")));
             if (op == "leaving")
                 return CardPlan.Leaving(D(call, "elapsed"), D(call, "start_alpha"), B(call, "reduced"), D(call, "duration"));

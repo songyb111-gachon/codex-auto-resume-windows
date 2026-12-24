@@ -4,7 +4,7 @@
 GOAL-FALLBACK-DESIGN section 4 gives Diagnostics a row per version of Codex the Goal channel was tried on, under the
 title "Goal continuation tries (M2b not measured)". The record was in the status's and the export's data (car-adv
 surfaces.rs `goal_tries`) but no window drew it. Now the status carries `advanced.goal_tries` and the window puts one
-card under Diagnostics' compatibility card (advanced/gui/AdvancedGoalTries.cs): its title once, one line per version
+card under Diagnostics' compatibility card (src/advanced/gui/AdvancedGoalTries.cs): its title once, one line per version
 tried with each result kind in the catalog's words, and nothing at all - no card, no heading - with no try. A record
 that cannot be read says so in one line. The lines carry a version, numbers, a result word and a time: no id and no
 word of a conversation, whatever else the status's map holds (design F15).
@@ -12,7 +12,7 @@ word of a conversation, whatever else the status's map holds (design F15).
 The window is driven as the other page modules drive it (pagecase.py): never shown, its replies made by the test.
 GUI test module: compiles real executables, so it runs on its own (gui_lock.sh, one module at a time).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;tests" python -m unittest advanced/tests/test_advanced_diagnostics_goal_tries.py
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;tests" python -m unittest src/advanced/tests/test_advanced_diagnostics_goal_tries.py
 """
 from __future__ import annotations
 
@@ -161,11 +161,11 @@ class WordsTests(unittest.TestCase):
 
 class SourceTests(unittest.TestCase):
     def test_the_card_joins_from_the_snapshot_and_the_standard_window_holds_none_of_it(self):
-        page = (ROOT / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
+        page = (ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
         self.assertEqual(page.count("GoalTriesApplied(reply);"), 1)
-        self.assertIn("advanced/gui/AdvancedGoalTries.cs",
-                      (ROOT / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines())
-        for path in (ROOT / "gui").glob("*.cs"):
+        self.assertIn("src/advanced/gui/AdvancedGoalTries.cs",
+                      (ROOT / "src" / "advanced" / "gui" / "window.sources").read_text(encoding="utf-8").splitlines())
+        for path in (ROOT / "src" / "gui").glob("*.cs"):
             text = path.read_text(encoding="utf-8")
             with self.subTest(path.name):
                 self.assertNotIn("goal_tries", text)

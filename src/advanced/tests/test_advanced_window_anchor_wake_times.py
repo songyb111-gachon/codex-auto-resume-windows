@@ -5,7 +5,7 @@ that fails: signed out, no network on waking, Codex restarting) and each look of
 sixty wakes in five hours, a day of them for a ceiling. Now only the look past a full weekly window's reset is stamped
 (test_advanced_window_anchor_weekly_sleep), and for a ceiling's hold the minute the ceiling frees.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_window_anchor_wake_times
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_window_anchor_wake_times
 """
 from __future__ import annotations
 

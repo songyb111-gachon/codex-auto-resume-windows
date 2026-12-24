@@ -21,7 +21,7 @@ installation that cannot answer shows no tab.
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_page_arming.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_page_arming.py
 """
 from __future__ import annotations
 
@@ -476,7 +476,7 @@ class PageTests(PageCase):
         """v0.6.22, the maintainer's 2026-11-08: Turn on's Keep it on is a check box, as the power-tasks rows and the Settings
         day boxes are - the call that makes it asks for a box (NewCheck's last argument), and the dialog it is shown in
         says so for every question: shown, not moved, and where it cannot be moved."""
-        source = (Path(__file__).resolve().parents[2] / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[3] / "src" / "advanced" / "gui" / "AdvancedPage.cs").read_text(encoding="utf-8")
         calls = re.findall(r'NewCheck\(Word\("page\.keep_on", "Keep it on"\), (\w+), (\w+)\)', source)
         self.assertEqual(calls, [("keepable", "true")], "one Keep it on, drawn as a check box (box = true)")
         for scenario in ("scenario_turn_on", "scenario_failed_here_on"):

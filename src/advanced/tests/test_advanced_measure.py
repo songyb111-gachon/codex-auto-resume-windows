@@ -9,7 +9,7 @@ person asks for it.
 
 Run from the repository root:
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ from codex_auto_resume_advanced import evidence, measure, plug as advanced  # no
 from codex_auto_resume_advanced.codex import protocol, wmi_escape  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import McpTool, Measurement, NoteCode, Verdict  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 import live_evidence  # noqa: E402
 
@@ -620,7 +620,7 @@ class RefusalTests(unittest.TestCase):
                 self.assertNotIn("result", reply)
                 self.assertEqual(reply["error"]["code"], -32601)
 
-    # CI points CODEX_AR_SCHEMA_DIR at advanced/tests/data/app-server-schema: the eight files this
+    # CI points CODEX_AR_SCHEMA_DIR at src/advanced/tests/data/app-server-schema: the eight files this
     # test reads (ServerRequest.json and the seven *Response.json it names) from codex-cli
     # 0.162.0-alpha.17.2's `codex app-server generate-json-schema --experimental --out DIR`, copied
     # unedited from a run with an empty CODEX_HOME. --experimental because the session asks for the

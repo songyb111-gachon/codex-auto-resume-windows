@@ -944,7 +944,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
                 ("composed", Value::Array(composed)),
             ]))
         })(),
-        // ---------------------------------------------------------------- gui/Brand.cs
+        // ---------------------------------------------------------------- src/gui/Brand.cs
         "make_brand.render" => make_brand::render().map(Value::from),
         "make_brand.mark_frames" => (|| {
             Ok(Value::from(make_brand::base64(&make_brand::mark_frames(

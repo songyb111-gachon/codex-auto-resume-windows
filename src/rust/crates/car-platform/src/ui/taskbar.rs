@@ -1,4 +1,4 @@
-//! The icons a window gives the taskbar (gui/Marks.cs `TaskbarMark`): its own at rest, a frame of the mark while that
+//! The icons a window gives the taskbar (src/gui/Marks.cs `TaskbarMark`): its own at rest, a frame of the mark while that
 //! moves.
 //!
 //! Windows draws the taskbar's button from the window's big icon, and looks at it again only when the small one changes.

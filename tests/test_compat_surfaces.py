@@ -130,7 +130,7 @@ def status_disclosure_gaps(texts, korean: bool = True) -> list:
 # asked is held, as FakeCodex holds it, to `--version` and `queue --help`. On the Python lane nothing changes.
 RUST_CORE = os.environ.get("CODEX_AR_CORE") == "rust"
 FAKE_ENGINE = ((Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR")
-                else Path(__file__).resolve().parents[1] / "rust" / "target") / "release" / "car-fake-codex.exe")
+                else Path(__file__).resolve().parents[1] / "src" / "rust" / "target") / "release" / "car-fake-codex.exe")
 ASKED_OF_THE_ENGINE = (["--version"], ["queue", "--help"])
 
 
@@ -827,7 +827,7 @@ class ReleaseTests(unittest.TestCase):
         for name in self.builder.REQUIRED_APP_FILES:
             self.assertTrue(self.builder._wanted(Path(name)), name)
             self.assertTrue((ROOT / name).is_file(), name)
-            self.assertIn(Path(name).parts[0], self.builder.APP_TREES)
+            self.assertIn(next((tree for tree in self.builder.APP_TREES if Path(name).is_relative_to(tree)), Path(name).parts[0]), self.builder.APP_TREES)
 
     def test_a_payload_without_valid_data_stops_the_build(self):
         data = "src/codex_auto_resume/data/codex_compat.json"

@@ -1,7 +1,7 @@
 # What the release run tests (from v0.6.27's first beta)
 
 Until v0.6.27-alpha, `.github/workflows/release.yml` ran the Python suite in six parts
-(`python scripts/test_parts.py --lane release`): `tests/` as the standard edition and `advanced/tests/` as the
+(`python scripts/test_parts.py --lane release`): `tests/` as the standard edition and `src/advanced/tests/` as the
 advanced one, on the Python core. From the first beta (maintainer, 2026-12-04, DECISIONS.md "첫베타") the Python core stays
 in the tree only as the diff reference, and the release run tests what it ships:
 
@@ -92,7 +92,7 @@ ReleaseCallTests holds the shape: every file of the release lane is run by a Rus
 
 ## Counts
 
-- release lane (scripts/test_parts.py --lane release): 992 files, 704 of tests/ and 288 of advanced/tests
+- release lane (scripts/test_parts.py --lane release): 992 files, 704 of tests/ and 288 of src/advanced/tests
 - run by rust-core standard: 704; by rust-core advanced: 704; by rust-proxy: 224 (and 1 by its real-launcher step)
 - run by no Rust job, so by release.yml's test job on Python: 61 (58 core-independent, 3 reference-only); left out of the release: 2 (retired: test_advanced_courier_stream_headers.py, test_advanced_start_wait.py)
 
@@ -133,66 +133,66 @@ parts).
 
 | file | kind | why no Rust job runs it |
 |---|---|---|
-| `advanced/tests/test_advanced_arming_keep_choice_follows.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_busy_light.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_capability_pairs.py` | reference-only | two advanced capabilities armed together on the Python runtime (expectedFailure findings of the v0.6.17 audit); car-adv's own pairs are not reached |
-| `advanced/tests/test_advanced_chat_light.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_chat_reads.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_chat_tab_room.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_compat_data_dated.py` | core-independent | not GREEN in the proxy |
-| `advanced/tests/test_advanced_diagnostics_goal_tries.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_diagnostics_local_proof.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_editor_opens.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_inuse_asks_app.py` | core-independent | not GREEN in the proxy |
-| `advanced/tests/test_advanced_late_words_locale.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_layout_deal.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_manual_switch.py` | reference-only | the Python manual switch's bridge command; waits for a product seam (ledger RUN_WAITS) |
-| `advanced/tests/test_advanced_meter_glide.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_account.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_accounts.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_analytics.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_analytics_route.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_anchor.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_anchor_hint.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_arming.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_auto_check.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_chat.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_courier.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_early.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_editor.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_examples.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_examples_layout.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_failed_measurement.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_feed_refresh.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_find.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_fleet.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_follow.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_full_email.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_images.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_layout_1.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_layout_2.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_layout_3.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_layout_4.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_layout_5.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_mirrored.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_no_footer.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_options.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_remote.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_report.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_requirement_refused.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_resets.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_runs.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_scheduled.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_steer.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_usage.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_page_watched.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_probe_ended.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_report_github.py` | reference-only | the Python GhSession's job and processes; waits for a product seam (ledger RUN_WAITS) |
-| `advanced/tests/test_advanced_rust_placement.py` | core-independent | not GREEN in the proxy |
-| `advanced/tests/test_advanced_shots.py` | core-independent | not GREEN in the proxy: waits for pictures |
-| `advanced/tests/test_advanced_shots_render.py` | core-independent | not GREEN in the proxy: waits for S6.2a |
-| `advanced/tests/test_advanced_stack.py` | core-independent | not GREEN in the proxy |
-| `advanced/tests/test_advanced_vocab_export.py` | core-independent | not GREEN in the proxy |
-| `advanced/tests/test_advanced_window_findings.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
-| `advanced/tests/test_advanced_courier_stream_headers.py` | retired | 2026-12-14, DECISIONS.md T8 (the maintainer's yes of 2026-12-06; into beta.8 by the maintainer's answer of 2026-12-14): courier.http.stream's deadline over a connection and its headers - its only caller was courier.pythonorg, retired with the Python picker (D8); car-adv has no stream (courier/http.rs: not ported) and no archive ships the Python courier |
-| `advanced/tests/test_advanced_start_wait.py` | retired | 2026-12-14, DECISIONS.md T8 (the maintainer's yes of 2026-12-06; into beta.8 by the maintainer's answer of 2026-12-14): core's start wait held against the Python card's restart wait (control.pythons) - the card was retired by D8 (car-adv's control/mod.rs: not ported); core's own half, CHOSEN_START_TIMEOUT and CHOSEN_ASK_SECONDS, stays held by tests/test_chosen_start_wait.py on both rust-core lanes |
+| `src/advanced/tests/test_advanced_arming_keep_choice_follows.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_busy_light.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_capability_pairs.py` | reference-only | two advanced capabilities armed together on the Python runtime (expectedFailure findings of the v0.6.17 audit); car-adv's own pairs are not reached |
+| `src/advanced/tests/test_advanced_chat_light.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_chat_reads.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_chat_tab_room.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_compat_data_dated.py` | core-independent | not GREEN in the proxy |
+| `src/advanced/tests/test_advanced_diagnostics_goal_tries.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_diagnostics_local_proof.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_editor_opens.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_inuse_asks_app.py` | core-independent | not GREEN in the proxy |
+| `src/advanced/tests/test_advanced_late_words_locale.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_layout_deal.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_manual_switch.py` | reference-only | the Python manual switch's bridge command; waits for a product seam (ledger RUN_WAITS) |
+| `src/advanced/tests/test_advanced_meter_glide.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_account.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_accounts.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_analytics.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_analytics_route.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_anchor.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_anchor_hint.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_arming.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_auto_check.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_chat.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_courier.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_early.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_editor.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_examples.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_examples_layout.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_failed_measurement.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_feed_refresh.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_find.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_fleet.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_follow.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_full_email.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_images.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_layout_1.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_layout_2.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_layout_3.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_layout_4.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_layout_5.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_mirrored.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_no_footer.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_options.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_remote.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_report.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_requirement_refused.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_resets.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_runs.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_scheduled.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_steer.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_usage.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_page_watched.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_probe_ended.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_report_github.py` | reference-only | the Python GhSession's job and processes; waits for a product seam (ledger RUN_WAITS) |
+| `src/advanced/tests/test_advanced_rust_placement.py` | core-independent | not GREEN in the proxy |
+| `src/advanced/tests/test_advanced_shots.py` | core-independent | not GREEN in the proxy: waits for pictures |
+| `src/advanced/tests/test_advanced_shots_render.py` | core-independent | not GREEN in the proxy: waits for S6.2a |
+| `src/advanced/tests/test_advanced_stack.py` | core-independent | not GREEN in the proxy |
+| `src/advanced/tests/test_advanced_vocab_export.py` | core-independent | not GREEN in the proxy |
+| `src/advanced/tests/test_advanced_window_findings.py` | core-independent | window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py) |
+| `src/advanced/tests/test_advanced_courier_stream_headers.py` | retired | 2026-12-14, DECISIONS.md T8 (the maintainer's yes of 2026-12-06; into beta.8 by the maintainer's answer of 2026-12-14): courier.http.stream's deadline over a connection and its headers - its only caller was courier.pythonorg, retired with the Python picker (D8); car-adv has no stream (courier/http.rs: not ported) and no archive ships the Python courier |
+| `src/advanced/tests/test_advanced_start_wait.py` | retired | 2026-12-14, DECISIONS.md T8 (the maintainer's yes of 2026-12-06; into beta.8 by the maintainer's answer of 2026-12-14): core's start wait held against the Python card's restart wait (control.pythons) - the card was retired by D8 (car-adv's control/mod.rs: not ported); core's own half, CHOSEN_START_TIMEOUT and CHOSEN_ASK_SECONDS, stays held by tests/test_chosen_start_wait.py on both rust-core lanes |

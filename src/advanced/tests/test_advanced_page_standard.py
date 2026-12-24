@@ -2,11 +2,11 @@
 
 Built as a release builds each (build/make_gui.ps1), the standard executable holds none of the overlay's names or
 literals, which the advanced one holds - the release audit's own check (d), with the repository's real advanced
-tree; and the standard window from a tree without advanced/gui at all is the same file, byte for byte.
+tree; and the standard window from a tree without src/advanced/gui at all is the same file, byte for byte.
 
 GUI test module: compiles real executables, so it runs on its own.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_page_standard.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_page_standard.py
 """
 from __future__ import annotations
 
@@ -39,8 +39,8 @@ class StandardWindowTests(unittest.TestCase):
             raise unittest.SkipTest("needs the in-box compiler and PowerShell")
         cls.work = Path(tempfile.mkdtemp(prefix="advanced-page-"))
         root = cls.work / "root"
-        shutil.copytree(ROOT / "gui", root / "gui")
-        shutil.copytree(ROOT / "advanced" / "gui", root / "advanced" / "gui")
+        shutil.copytree(ROOT / "src" / "gui", root / "src" / "gui")
+        shutil.copytree(ROOT / "src" / "advanced" / "gui", root / "src" / "advanced" / "gui")
         for name in (".codex-plugin/plugin.json", "assets/codex-auto-resume.ico", "build/make_gui.ps1",
                      "build/normalize_pe.py", "build/gui_stamp.py"):
             (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -76,7 +76,7 @@ class StandardWindowTests(unittest.TestCase):
         self.assertIn("(d) %s holds the literal 'advanced-arm'" % edition_audit.WINDOW, found)
 
     def test_the_standard_window_is_the_one_its_own_sources_make(self):
-        """Its build never reads the overlay: the standard window from a tree without advanced/gui at all is the same
+        """Its build never reads the overlay: the standard window from a tree without src/advanced/gui at all is the same
         file, byte for byte."""
         bare = self.work / "bare"
         shutil.copytree(self.root, bare, ignore=shutil.ignore_patterns("build"))

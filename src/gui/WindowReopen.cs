@@ -609,7 +609,7 @@ namespace CodexAutoResume
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == WM_COPYDATA && TakeOpenRequest(ref m)) return;
-            // v0.6.24: then the window's own caption (gui/SoftChrome.cs): its frame, what the pointer is over, its buttons -
+            // v0.6.24: then the window's own caption (src/gui/SoftChrome.cs): its frame, what the pointer is over, its buttons -
             // before anything else the window handles. It answers none of the open request's messages.
             if (chrome != null && chrome.Intercept(ref m, PassOn)) return;
             // v0.6.24 final (L3): the start's marks (CODEX_AR_START_MARKS) - the first message after the window came on.
@@ -848,7 +848,7 @@ namespace CodexAutoResume
 
         /// True when a window of the program `exe` that is already open - in another process - took the request to come
         /// forward on `page` ("" where it is): HandOver.To, which the setup program's Finish asks too (v0.6.27-beta.4), through
-        /// HandOver.OpenOnce, as the Dashboard an update opens does (OpenNewDashboard, gui/DashboardMaintenance.cs).
+        /// HandOver.OpenOnce, as the Dashboard an update opens does (OpenNewDashboard, src/gui/DashboardMaintenance.cs).
         internal static bool HandOverTo(string exe, string page)
         {
             return HandOver.To(exe, page);

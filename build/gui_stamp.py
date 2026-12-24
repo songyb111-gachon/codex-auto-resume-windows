@@ -8,7 +8,7 @@ version (2026-11-12: build/advanced/ held 0.6.22 beside a 0.6.23 tree). So make_
 stamp beside each executable - `<name>.exe.stamp`, one JSON object - holding
 
 * the version plugin.json declared, and
-* a SHA-256 over everything the build reads: the sources it compiled (gui/window.sources and the
+* a SHA-256 over everything the build reads: the sources it compiled (src/gui/window.sources and the
   advanced overlay's list, and the files they name), the manifest and icon
   compiled in, the two build scripts, and the three plugin.json fields the version resource is
   made of.
@@ -35,8 +35,8 @@ KINDS = ("window", "host")
 # scripts that decide the bytes.
 BUILD_SCRIPTS = ("build/make_gui.ps1", "build/normalize_pe.py")
 ICON = "assets/codex-auto-resume.ico"
-MANIFEST = "gui/app.manifest"
-HOST_MANIFEST = "gui/host.manifest"
+MANIFEST = "src/gui/app.manifest"
+HOST_MANIFEST = "src/gui/host.manifest"
 
 
 class StaleBuild(Exception):
@@ -62,11 +62,11 @@ def inputs(root: Path, edition: str, kind: str) -> list:
     """Every file the build reads, as root-relative names in the order the compiler takes them."""
     if kind == "host":
         # v0.6.27: the watcher host, one file in both editions (built by the standard run only).
-        names = ["gui/host.sources"] + _source_list(root, "gui/host.sources") + [HOST_MANIFEST, ICON]
+        names = ["src/gui/host.sources"] + _source_list(root, "src/gui/host.sources") + [HOST_MANIFEST, ICON]
     elif kind == "window":
-        names = ["gui/window.sources"] + _source_list(root, "gui/window.sources")
+        names = ["src/gui/window.sources"] + _source_list(root, "src/gui/window.sources")
         if edition == "advanced":
-            names += ["advanced/gui/window.sources"] + _source_list(root, "advanced/gui/window.sources")
+            names += ["src/advanced/gui/window.sources"] + _source_list(root, "src/advanced/gui/window.sources")
         names += [MANIFEST, ICON]
     else:
         raise ValueError("kind is window or host, not %r" % kind)

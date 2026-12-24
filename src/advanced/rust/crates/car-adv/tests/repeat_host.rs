@@ -1,5 +1,5 @@
 //! The repeat check over a whole Rust watcher, advanced edition (v0.6.28 stages 3 and 4): the standard edition's
-//! (rust/crates/car-harness/tests/repeat/host.rs) over this edition's exports and plug, with this edition's commands.
+//! (src/rust/crates/car-harness/tests/repeat/host.rs) over this edition's exports and plug, with this edition's commands.
 //!
 //! Its own harness (`harness = false`), as the standard edition's: it opens no window and takes no argument of its own.
 

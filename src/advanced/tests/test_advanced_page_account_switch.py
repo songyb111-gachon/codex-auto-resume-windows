@@ -1,9 +1,9 @@
-"""Switch to this account on the saved-accounts card (v0.6.22 final, the maintainer's 2026-11-08; advanced/gui/AdvancedAccounts.cs
+"""Switch to this account on the saved-accounts card (v0.6.22 final, the maintainer's 2026-11-08; src/advanced/gui/AdvancedAccounts.cs
 and AdvancedMeter.cs), read as source: the button on each saved row but the one in use and only where the row's state can
 be switched to; one question first, Cancel the default; the card under both account capabilities' columns, one
 implementation; and every switch state and refusal the bridge answers said in the catalog's words.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ from codex_auto_resume_advanced.codex import swap  # noqa: E402
 from codex_auto_resume_advanced.engine import autoswitch as engine  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import Refusal  # noqa: E402
 
-CARD = ac.ROOT / "advanced" / "gui" / "AdvancedAccounts.cs"
-METER = ac.ROOT / "advanced" / "gui" / "AdvancedMeter.cs"
-DIALOG = ac.ROOT / "gui" / "DashboardActions.cs"
-PAGE = ac.ROOT / "advanced" / "gui" / "AdvancedPage.cs"
+CARD = ac.ROOT / "src" / "advanced" / "gui" / "AdvancedAccounts.cs"
+METER = ac.ROOT / "src" / "advanced" / "gui" / "AdvancedMeter.cs"
+DIALOG = ac.ROOT / "src" / "gui" / "DashboardActions.cs"
+PAGE = ac.ROOT / "src" / "advanced" / "gui" / "AdvancedPage.cs"
 
 
 def code(path) -> str:
@@ -84,7 +84,7 @@ class QuestionTests(unittest.TestCase):
 
     def test_it_says_what_closes_what_may_be_lost_what_is_saved_and_as_whom_codex_starts(self):
         import json
-        words = json.loads((ac.ROOT / "advanced" / "src" / "codex_auto_resume_advanced" / "locales" / "en.json")
+        words = json.loads((ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales" / "en.json")
                            .read_text(encoding="utf-8"))["page.confirm.accounts_switch"]
         for said in ("The Codex app closes", "anything not yet sent in its window may be lost",
                      "The account in use is saved back", "Codex starts again as {account}"):

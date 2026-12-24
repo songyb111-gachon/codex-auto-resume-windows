@@ -3,17 +3,17 @@ SourceTests and tests/test_day_wide_cards.py NotificationCardTests' source rule.
 
 SourceTests: the original reads the Python's sources: the menu's drawing (menuwindow.MenuRenderer.draw_menu) asks for no lift on its
 card and no inset light, and the popup's renderer keeps its `_lift(..., lights=True)` with no caller turning the lights
-off. Here the same three rules over the host's own drawing (gui/SurfaceDrawn.cs `DrawMenu`, gui/SurfaceRenderer.cs `Lift`),
+off. Here the same three rules over the host's own drawing (src/gui/SurfaceDrawn.cs `DrawMenu`, src/gui/SurfaceRenderer.cs `Lift`),
 found by their braces. NoGlowTests themselves run on the host through the plan proxy (a test's own MenuRenderer() is the
 C#'s SurfaceRenderer drawing the menu: tests/rustdiff/planproxy.py HostMenuRenderer).
 
 The day on the notification card: the original reads ui/tray/cards.py (the icon hands the card a day only when it reads
 the date, `days`) and ui/card/card.py (the card takes it only out of High Contrast and in a design other than Classic).
-Here the host's: TrayIcon.CardLook (gui/TrayIcon.cs) and NoticeCard's constructor (gui/CardWindow.cs).
+Here the host's: TrayIcon.CardLook (src/gui/TrayIcon.cs) and NoticeCard's constructor (src/gui/CardWindow.cs).
 
 Seat ui3: the key a plug adds its words under (tests/test_usage_surfaces.py KeyTests): the original reads the Python icon's
-and popup's EXTRA; here the host icon's (gui/TrayWords.cs `Extra`) and the core's popup model's (car-surface
-`popup::model::EXTRA`, rust/crates/car-surface/src/popup/model.rs), each the one key domain/plug names. CAR_SCAN_ROOT (the
+and popup's EXTRA; here the host icon's (src/gui/TrayWords.cs `Extra`) and the core's popup model's (car-surface
+`popup::model::EXTRA`, src/rust/crates/car-surface/src/popup/model.rs), each the one key domain/plug names. CAR_SCAN_ROOT (the
 mutation checks only) names a copy of the tree to read instead.
 
 Pure Python, stdlib only (and domain/plug's one constant); it reads the host's sources and runs nothing.
@@ -29,19 +29,19 @@ ROOT = Path(os.environ.get("CAR_SCAN_ROOT") or Path(__file__).resolve().parents[
 
 
 def method(source: str, name: str) -> str:
-    """The declaration of method or constructor `name` in gui/`source` and its body, by its braces (never a call: a
+    """The declaration of method or constructor `name` in src/gui/`source` and its body, by its braces (never a call: a
     modifier first)."""
-    text = (ROOT / "gui" / source).read_text(encoding="utf-8")
+    text = (ROOT / "src" / "gui" / source).read_text(encoding="utf-8")
     found = re.search(r"(?m)^[ \t]*(?:(?:internal|private|public|static|protected|override)[ \t]+)+"
                       r"(?:[\w\.\?\[\]]+(?:<[^\n()]*?>)?[ \t]+)?%s[ \t]*\(" % re.escape(name), text)
     if found is None:
-        raise AssertionError("gui/%s declares no %s" % (source, name))
+        raise AssertionError("src/gui/%s declares no %s" % (source, name))
     depth, at = 0, text.index("{", found.end())
     for index in range(at, len(text)):
         depth += {"{": 1, "}": -1}.get(text[index], 0)
         if depth == 0:
             return text[found.start():index + 1]
-    raise AssertionError("gui/%s: %s has no end" % (source, name))
+    raise AssertionError("src/gui/%s: %s has no end" % (source, name))
 
 
 class MenuSourceOnHostTests(unittest.TestCase):
@@ -52,7 +52,7 @@ class MenuSourceOnHostTests(unittest.TestCase):
         self.assertNotIn("Inner(paint", menu)
         lift = method("SurfaceRenderer.cs", "Lift")
         self.assertIn("bool lights = true)", lift.splitlines()[0])
-        renderer = "\n".join((ROOT / "gui" / name).read_text(encoding="utf-8")
+        renderer = "\n".join((ROOT / "src" / "gui" / name).read_text(encoding="utf-8")
                              for name in ("SurfaceRenderer.cs", "SurfaceDrawn.cs"))
         calls = re.findall(r"\bLift\(paint,[^;]*\);", renderer)
         self.assertTrue(calls, "the popup and the cards lift something")
@@ -76,9 +76,9 @@ class DayOnHostTests(unittest.TestCase):
 class KeyOnHostTests(unittest.TestCase):
     def test_the_icon_and_the_popup_read_the_one_key_a_plug_adds_under(self):
         from codex_auto_resume.domain.plug import EXTRA
-        icon = re.search(r'internal const string Extra = "([^"]*)";', (ROOT / "gui" / "TrayWords.cs").read_text(encoding="utf-8"))
+        icon = re.search(r'internal const string Extra = "([^"]*)";', (ROOT / "src" / "gui" / "TrayWords.cs").read_text(encoding="utf-8"))
         model = re.search(r'pub const EXTRA: &str = "([^"]*)";',
-                          (ROOT / "rust" / "crates" / "car-surface" / "src" / "popup" / "model.rs").read_text(encoding="utf-8"))
+                          (ROOT / "src" / "rust" / "crates" / "car-surface" / "src" / "popup" / "model.rs").read_text(encoding="utf-8"))
         self.assertIsNotNone(icon, "the host's icon names its key")
         self.assertIsNotNone(model, "the core's popup model names its key")
         self.assertEqual((icon.group(1), model.group(1)), (EXTRA, EXTRA))

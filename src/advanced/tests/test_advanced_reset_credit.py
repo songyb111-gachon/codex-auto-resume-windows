@@ -9,7 +9,7 @@ MR passed and the person did not ask to be asked first - and then looks early at
 at once; an answer that cannot be known is asked once more with the same key where MR passed, and otherwise turns
 it off; and Codex refusing the method spends nothing and asks again never.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

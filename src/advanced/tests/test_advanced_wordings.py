@@ -2,7 +2,7 @@
 for each window, kept in the advanced state's `wordings`, checked as the custom continuation text is, never logged,
 and sent with the numbers filled in.
 
-    PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_wordings.py
+    PYTHONPATH=src;src/advanced/src python -m unittest discover -s src/advanced/tests -p test_advanced_wordings.py
 """
 from __future__ import annotations
 

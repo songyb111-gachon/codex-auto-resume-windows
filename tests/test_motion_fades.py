@@ -114,7 +114,7 @@ class DropDownTests(unittest.TestCase):
         self.assertIn("face.Changed();", opened)
         self.assertIn("chevron.To(open ? 1.0 : 0.0, Motion.Allowed(combo));", opened)
         self.assertNotIn("chevron.Jump(", opened)
-        product = guiscan.read("gui/SoftCombo.cs")
+        product = guiscan.read("src/gui/SoftCombo.cs")
         self.assertIn("chevron.To(1.0, Motion.Allowed(this));", product)
         self.assertIn("chevron.To(0.0, fade);", product)
         self.assertIn('RenderMs(listed, "close_ms") < 0', guiscan.member_body("SettingsForm", "RenderComboOpen"),
@@ -122,9 +122,9 @@ class DropDownTests(unittest.TestCase):
         # v0.6.26 (audit-apng M6): the render face's hover is the control's own change, found in RenderHover.
         self.assertIn('type.GetField("faceHover", RenderOwn)', guiscan.member_body("SettingsForm", "RenderHover"))
         self.assertIn("RenderComboOpen(Map(frame, \"droplist\"));", guiscan.member_body("SettingsForm", "RenderState"))
-        self.assertIn("private SoftDropList drop;", guiscan.read("gui/SoftCombo.cs"))
-        self.assertIn("private readonly Transition chevron;", guiscan.read("gui/SoftCombo.cs"))
-        self.assertIn("private bool faceHover;", guiscan.read("gui/SoftCombo.cs"))
+        self.assertIn("private SoftDropList drop;", guiscan.read("src/gui/SoftCombo.cs"))
+        self.assertIn("private readonly Transition chevron;", guiscan.read("src/gui/SoftCombo.cs"))
+        self.assertIn("private bool faceHover;", guiscan.read("src/gui/SoftCombo.cs"))
 
 
 class RenderFadeTests(unittest.TestCase):

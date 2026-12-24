@@ -11,7 +11,7 @@ MALR, this route measured, whose probe drives the same restart (measure._malr).
 Every process, link, session and read here is a fake, and every home a temporary folder: nothing is ended, started or
 asked of a real Codex.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src" python -m unittest discover -s advanced/tests
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src" python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

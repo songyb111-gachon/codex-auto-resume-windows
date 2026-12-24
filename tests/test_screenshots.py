@@ -3,7 +3,7 @@
 For four releases the committed screenshots showed v0.5.2 while the manifest said
 something newer. Nothing was wrong with the images; there was simply no script that made
 them and no test that noticed, so "regenerate the screenshots" was a step in somebody's
-head. The repository already guards every other generated artwork this way - `gui/Brand.cs`,
+head. The repository already guards every other generated artwork this way - `src/gui/Brand.cs`,
 `icon.svg`, the `.ico`, the two logo sizes - and the screenshots were the gap.
 
 What is checked is the *render input*, not the picture. Comparing pixels would fail on a
@@ -250,19 +250,19 @@ class ManifestTests(unittest.TestCase):
         """
         generator = self.generator()
         inputs = set(generator.WINDOW_INPUTS)
-        # `gui/window.sources`, not a regex over the build script. That regex read
+        # `src/gui/window.sources`, not a regex over the build script. That regex read
         # `gui\\([A-Za-z]+\.cs)` out of the `-Sources` line, and its character class holds no
         # digit and no dot: a source named `Controls2.cs` or `Dashboard.Pages.cs` was missed
         # silently, and this test then said the window's inputs were complete. Since
         # v0.6.10-alpha the build reads the same file, so there is one answer to compare with.
         compiled = set(guiscan.manifest())
-        self.assertIn("gui/Dashboard.cs", compiled)
-        self.assertIn("gui/SettingsApp.cs", compiled)
+        self.assertIn("src/gui/Dashboard.cs", compiled)
+        self.assertIn("src/gui/SettingsApp.cs", compiled)
         # The sources are one input, `<window sources>`, whose value is every compiled file
         # in compile order - so a file added to the window is an input without this list, or
         # any other, being edited.
         self.assertIn("<window sources>", inputs)
-        expected = {"<window sources>", "gui/app.manifest", "assets/codex-auto-resume.ico",
+        expected = {"<window sources>", "src/gui/app.manifest", "assets/codex-auto-resume.ico",
                     ".codex-plugin/plugin.json", "build/capture_window.ps1",
                     "build/make_gui.ps1", "build/make_screenshots.py",
                     # v0.6.20: the stills are drawn offscreen by the render job. v0.6.24: the window draws its

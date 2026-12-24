@@ -2,7 +2,7 @@
 //! (`narrowtry_account.rs`, copied whole so its private helpers serve) with the review's finding NTR-4 at the end.
 //! Scratch homes under %TEMP%; the cards' world is scripted; no Codex is asked.
 //!
-//! Run: `cargo test --locked -p car-adv --test ntr_account` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test ntr_account` (in src/advanced/rust).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};

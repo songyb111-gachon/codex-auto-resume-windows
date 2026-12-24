@@ -6,7 +6,7 @@ says it only where the choice is off at the stop; with the choice turned off aft
 nothing was said, so the queue the app paused stayed paused unsaid. Now the reset says it, once, and the stop is kept as
 a hold with no words from then on (review6 A1's shape).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_continue_turned_off
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_continue_turned_off
 """
 from __future__ import annotations
 

@@ -42,7 +42,7 @@ window over (usage=other_holds, 10 cases); M2 (d, V4) with Continue after the re
 the paused queue (6 cases); M3 (b) a message counting for the stop's reset expires by the eight-day rule while the stop
 holds it (written_six_days_ago, 2 cases).
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -B -m unittest test_advanced_matrix_stop_reset
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -B -m unittest test_advanced_matrix_stop_reset
 
 v0.6.27 (seat cifast, CI-SPEED-PLAN #17): the matrix runs in four shares, so that no one file bounds a CI part (it took
 2,794 s alone in rust.yml's proxy part and 968 s in the Python release lane): this file is share 1 (NoStop,

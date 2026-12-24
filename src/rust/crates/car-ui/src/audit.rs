@@ -1,5 +1,5 @@
 //! What is wrong with a page as it stands, said in lines (WINDOW-DESIGN.md 6.1, step W0c): the layout audit of
-//! gui/WindowAudit.cs over a [`Tree`]. A line is `where :: what`, a clean page has none, and the readers of the C#
+//! src/gui/WindowAudit.cs over a [`Tree`]. A line is `where :: what`, a clean page has none, and the readers of the C#
 //! audit's report read this one.
 //!
 //! | finding | what is measured |

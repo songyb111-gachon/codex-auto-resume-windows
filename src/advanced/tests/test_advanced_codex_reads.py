@@ -1,7 +1,7 @@
 """What the edition reads of Codex's turn history and spawn edges (v0.6.15-beta, codex/turns.py and codex/lineage.py):
 kinds and counts, statuses and category words - never a word anyone wrote - from synthetic databases.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

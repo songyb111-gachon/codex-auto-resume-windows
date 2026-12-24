@@ -16,7 +16,7 @@
 //      an MTA thread and posts one WM_APP message per event to a message-only window of this thread; the events are
 //      handed to the surfaces here, on the thread that owns every window.
 //
-// The host uses no WinForms message loop. Its manifest declares no DPI awareness (gui/host.manifest):
+// The host uses no WinForms message loop. Its manifest declares no DPI awareness (src/gui/host.manifest):
 // the surfaces switch their own calls to Per-Monitor-v2 inside a scope, as pythonw.exe's did.
 
 using System;
@@ -176,7 +176,7 @@ namespace CodexAutoResume
             var answer = reply == null ? null : Json.Parse(reply) as Dictionary<string, object>;
             if (answer == null) return "car_start gave no reply";
             object abi;
-            // The window's reader gives every JSON number as a double (gui/SurfaceJson.cs).
+            // The window's reader gives every JSON number as a double (src/gui/SurfaceJson.cs).
             if (!answer.TryGetValue("abi", out abi) || !(abi is double) || (double)abi != HostCore.Abi)
             {
                 return HostCore.Dll + " speaks another contract (abi " + (abi == null ? "none" : Convert.ToString(abi)) +

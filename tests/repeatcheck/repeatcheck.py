@@ -1,7 +1,7 @@
 """The fast check (v0.6.28): every action of the host's surfaces repeated, what the process holds read, the grower named.
 
 A 24-hour run finds growth late and cannot say what grew. This repeats each action N, 2N and 4N times in seconds, over the
-host's own sources (gui/host.sources) compiled with an entry of their own (RepeatCheck.cs, RepeatActions.cs), and judges
+host's own sources (src/gui/host.sources) compiled with an entry of their own (RepeatCheck.cs, RepeatActions.cs), and judges
 
 * what is HELD after a full collection, from 2N to 4N: managed bytes, GDI and USER objects, kernel handles, GDI+ objects,
   and the bytes the heaps' blocks hold (HeapSummary's allocated, not committed). Each number's quantum is what it moved over
@@ -97,40 +97,40 @@ QUANTUM = {"managed": 4096, "gdi": 0, "user": 0, "handles": 0, "gdiplus": 0, "he
 # rest are one of each kind a surface could keep.
 PLANTS = {
     # v0.6.28: the notice of a card that could not be shown, and a window a screen reader had asked about (d9da37c7a).
-    "refusal": ("refused", "gui/CardStack.cs", "                Drop(card);\n                notices.Remove(card);\n                return null;",
+    "refusal": ("refused", "src/gui/CardStack.cs", "                Drop(card);\n                notices.Remove(card);\n                return null;",
                 "                Drop(card);\n                if (!RepeatPlant.Is(\"refusal\")) notices.Remove(card);\n                return null;"),
-    "reader": ("asked", "gui/SurfaceAccess.cs", "                made.Add(surface, found);",
+    "reader": ("asked", "src/gui/SurfaceAccess.cs", "                made.Add(surface, found);",
                "                made.Add(surface, found);\n                if (RepeatPlant.Is(\"reader\")) madeBefore[surface] = found;"),
-    "names": ("icon", "gui/TrayIcon.cs", "            iconNames.Remove(handle.ToInt64());",
+    "names": ("icon", "src/gui/TrayIcon.cs", "            iconNames.Remove(handle.ToInt64());",
               "            if (!RepeatPlant.Is(\"names\")) iconNames.Remove(handle.ToInt64());"),
-    "strings": ("look", "gui/HostPump.cs", "                return new Id\n                {",
+    "strings": ("look", "src/gui/HostPump.cs", "                return new Id\n                {",
                 "                if (RepeatPlant.Is(\"strings\")) GC.KeepAlive(information.VolumeSerialNumber + \":\" + information.FileIndexLow);\n"
                 "                return new Id\n                {"),
-    "list": ("popup", "gui/PopupWindow.cs", "            ReadLook();\n            RequestRead();",
+    "list": ("popup", "src/gui/PopupWindow.cs", "            ReadLook();\n            RequestRead();",
              "            if (RepeatPlant.Is(\"list\")) openings.Add(Keyboard);\n            ReadLook();\n            RequestRead();"),
-    "event": ("menu", "gui/MenuWindow.cs", "            OnChoose = onChoose;\n            Owner = owner;",
+    "event": ("menu", "src/gui/MenuWindow.cs", "            OnChoose = onChoose;\n            Owner = owner;",
               "            if (RepeatPlant.Is(\"event\")) Opened += Destroy;\n            OnChoose = onChoose;\n            Owner = owner;"),
-    "gdi": ("card", "gui/CardWindow.cs", "                DrawCard();\n                if (windows) CreateWindows();",
+    "gdi": ("card", "src/gui/CardWindow.cs", "                DrawCard();\n                if (windows) CreateWindows();",
             "                if (RepeatPlant.Is(\"gdi\")) SurfaceNative.CreateRoundRectRgn(0, 0, 9, 9, 3, 3);\n"
             "                DrawCard();\n                if (windows) CreateWindows();"),
-    "window": ("menu", "gui/MenuWindow.cs", "            Entries = new List<object>(entries);",
+    "window": ("menu", "src/gui/MenuWindow.cs", "            Entries = new List<object>(entries);",
                "            if (RepeatPlant.Is(\"window\"))\n"
                "                SurfaceNative.CreateWindowExW(0, \"STATIC\", \"\", 0, 0, 0, 0, 0, new IntPtr(-3), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);\n"
                "            Entries = new List<object>(entries);"),
-    "timer": ("menu", "gui/MenuWindow.cs", "            renderer.Letters = Letters;\n            Selected = null;",
+    "timer": ("menu", "src/gui/MenuWindow.cs", "            renderer.Letters = Letters;\n            Selected = null;",
               "            if (RepeatPlant.Is(\"timer\")) SurfaceNative.SetTimer(IntPtr.Zero, UIntPtr.Zero, 0x7FFFFFFF, IntPtr.Zero);\n"
               "            renderer.Letters = Letters;\n            Selected = null;"),
-    "handle": ("look", "gui/HostPump.cs", "                CloseHandle(file);",
+    "handle": ("look", "src/gui/HostPump.cs", "                CloseHandle(file);",
                "                if (!RepeatPlant.Is(\"handle\")) CloseHandle(file);"),
-    "native": ("icon", "gui/TrayIcon.cs", "            string name = \"frame\" + (++iconsMade);",
+    "native": ("icon", "src/gui/TrayIcon.cs", "            string name = \"frame\" + (++iconsMade);",
                "            if (RepeatPlant.Is(\"native\")) Marshal.AllocHGlobal(48);\n            string name = \"frame\" + (++iconsMade);"),
 }
 # What the planted text needs declared: file, the text it goes after, the declaration.
 DECLARED = (
-    ("gui/SurfaceAccess.cs", "        private const int RPC_E_CHANGED_MODE = -2147417850;\n",
+    ("src/gui/SurfaceAccess.cs", "        private const int RPC_E_CHANGED_MODE = -2147417850;\n",
      "        private static readonly Dictionary<object, AccessObject> madeBefore = new Dictionary<object, AccessObject>();\n"),
-    ("gui/PopupWindow.cs", "        internal bool Days;\n", "        private readonly List<object> openings = new List<object>();\n"),
-    ("gui/MenuWindow.cs", "        private static int made;\n", "#pragma warning disable 67\n        private static event Action Opened;\n#pragma warning restore 67\n"),
+    ("src/gui/PopupWindow.cs", "        internal bool Days;\n", "        private readonly List<object> openings = new List<object>();\n"),
+    ("src/gui/MenuWindow.cs", "        private static int made;\n", "#pragma warning disable 67\n        private static event Action Opened;\n#pragma warning restore 67\n"),
 )
 PLANT_SOURCE = """namespace CodexAutoResume
 {

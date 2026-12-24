@@ -73,7 +73,7 @@ class StatusTests(ControlTestCase):
     def test_every_surface_then_says_the_one_reading(self):
         status = self.status(MeterPlug(METER))
         # The popup's rule over the status is the status's own reading; the Dashboard, the panel and the checkup read
-        # that same `watcher.usage` (gui/DashboardData.cs WaitingLine, mcp/assets/panel.js, checkup._usage).
+        # that same `watcher.usage` (src/gui/DashboardData.cs WaitingLine, mcp/assets/panel.js, checkup._usage).
         self.assertEqual(model.newest_reading(status), status["watcher"]["usage"])
 
     def test_the_advanced_status_keeps_cores_wire_type_and_allowlist(self):

@@ -1,5 +1,5 @@
 //! Rust twin of tests/test_notice_stay.py SettingTests `test_a_save_where_an_edition_s_kind_has_no_box_keeps_it`
-//! (rust/LEDGER-DIFFS-REVIEW.md D8), which the core proxy cannot carry: the test registers an edition's kind in its own
+//! (docs/rust/LEDGER-DIFFS-REVIEW.md D8), which the core proxy cannot carry: the test registers an edition's kind in its own
 //! Python process, which car-policy's registry never sees. Here the kind is registered in car-policy's own registry
 //! (`notice_kinds::register`, as the advanced edition's plug registers its nine), in a test binary of its own since the
 //! registry is the process's: the standard edition's Control (NULL) saves the kinds it lists and keeps a stored id it

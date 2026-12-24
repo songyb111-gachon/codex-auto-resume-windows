@@ -40,9 +40,9 @@ class CommandLineTests(unittest.TestCase):
     def setUp(self):
         # Amended for the Rust core (tests/tag_amendments.json, class W-d): App.backend and its look are stood in for in
         # this process, which the Rust core's command line cannot see; the Rust twin is
-        # rust/crates/car-bin/tests/twin_app_server_lines.rs.
+        # src/rust/crates/car-bin/tests/twin_app_server_lines.rs.
         if os.environ.get("CODEX_AR_CORE") == "rust":
-            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_app_server_lines.rs")
+            self.skipTest("a check the Rust core cannot be asked; twin: src/rust/crates/car-bin/tests/twin_app_server_lines.rs")
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.addCleanup(_reset_logging)

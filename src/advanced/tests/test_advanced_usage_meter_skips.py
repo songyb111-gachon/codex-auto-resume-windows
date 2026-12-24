@@ -8,7 +8,7 @@ runs, and no Codex server of the engine the watcher drives was paired with it) o
 
 The backend is a fake: nothing reads this PC's processes or starts codex.exe.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_usage_meter_skips
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_usage_meter_skips
 """
 from __future__ import annotations
 

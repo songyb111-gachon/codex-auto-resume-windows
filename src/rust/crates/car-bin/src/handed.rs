@@ -15,12 +15,12 @@ use crate::{FAILED, Handover};
 
 /// The archive's window program, at the payload's root beside app\ (BRIDGE.md section 1).
 pub const WINDOW_PROGRAM: &str = "CodexAutoResumeSettings.exe";
-/// The window program's switch for the setup's progress window (gui/InstallerFlow.cs, InstallerHandover.Switch).
+/// The window program's switch for the setup's progress window (src/gui/InstallerFlow.cs, InstallerHandover.Switch).
 pub const PROGRESS_SWITCH: &str = "--setup-progress";
 /// This program's last line to the progress window: this and the installer's exit code (InstallerHandover.EndLine).
 pub const PROGRESS_END: &str = "codex-auto-resume-setup: ended ";
 /// The variable with which install.ps1 says how much of a step is done (`progress: <step> <done>/<total>`), set for
-/// the installer where a window shows it (gui/InstallerFlow.cs, InstallerProgress.Variable): the bar moves on counts.
+/// the installer where a window shows it (src/gui/InstallerFlow.cs, InstallerProgress.Variable): the bar moves on counts.
 pub const PROGRESS_LINES: &str = "CODEX_AUTO_RESUME_PROGRESS_LINES";
 /// What the Setup program's window alone says (build/setup/Setup.cs): that a person has just answered "Run at Windows
 /// sign-in". This program asks nobody, so the installer never hears it from here (REV-INST-12).

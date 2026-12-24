@@ -8,7 +8,7 @@ has no Python since the Rust core. tests/data/window_modules.json is the list (s
 what this finds, both ways.
 
 A module is a window module only if EVERY test it holds needs the window's build. A test needs it when the window is
-compiled - a csc start whose sources include the window's (anything under gui/: guiscan's lists, a path into gui/), or a
+compiled - a csc start whose sources include the window's (anything under src/gui/: guiscan's lists, a path into src/gui/), or a
 run of build/make_gui.ps1 - by something the test cannot run without: its module's setUpModule, its class's setUpClass or
 setUp, or the test itself, through every function, method (super()'s too) and helper class those call. Only what is
 called counts: a test that names a build without making it does not need it. A module with one test that needs
@@ -43,8 +43,8 @@ import warnings
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "tests" / "data" / "window_modules.json"
-GUI = os.path.normcase(str(ROOT / "gui")) + os.sep
-SUITES = ("tests", "advanced/tests")
+GUI = os.path.normcase(str(ROOT / "src" / "gui")) + os.sep
+SUITES = ("tests", "src/advanced/tests")
 # Where the functions read live: a function from anywhere else (the standard library, src/) is not followed.
 FOLLOWED = tuple(os.path.normcase(str(ROOT / suite)) + os.sep for suite in SUITES)
 RUNNERS = frozenset({"run", "Popen", "check_call", "check_output", "call"})
@@ -52,12 +52,12 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # The environment of each lane that runs a suite (scripts/test_parts.py LANES): tests/ runs in both editions' lanes.
 ENVIRONMENTS = {
     "standard": {"PYTHONPATH": "src", "CODEX_AR_EDITION": "standard"},
-    "advanced": {"PYTHONPATH": os.pathsep.join(("src", "advanced/src")), "CODEX_AR_EDITION": "advanced"},
+    "advanced": {"PYTHONPATH": os.pathsep.join(("src", "src/advanced/src")), "CODEX_AR_EDITION": "advanced"},
 }
-# Each edition's environment and the suites its lane runs: tests/ in both, advanced/tests/ in the advanced one.
-SCANS = (("standard", ("tests",)), ("advanced", ("tests", "advanced/tests")))
-# A path into gui/ named in a function's own text: `ROOT / "gui" / ...`, "gui/x.cs", guiscan's lists.
-GUI_TEXT = re.compile(r"""\bguiscan\b|["']gui["']|["']gui[/\\]|host\.sources|window\.sources""")
+# Each edition's environment and the suites its lane runs: tests/ in both, src/advanced/tests/ in the advanced one.
+SCANS = (("standard", ("tests",)), ("advanced", ("tests", "src/advanced/tests")))
+# A path into src/gui/ named in a function's own text: `ROOT / "src" / "gui" / ...`, "gui/x.cs", guiscan's lists.
+GUI_TEXT = re.compile(r"""\bguiscan\b|["']gui["']|["'](?:src/(?:advanced/)?)?gui[/\\]|host\.sources|window\.sources""")
 
 
 class Reach:
@@ -70,7 +70,7 @@ class Reach:
 
     # --- the function's source ---------------------------------------------------------------------
     def node(self, function):
-        """The ast of a function of tests/ or advanced/tests/, found by its file and first line; None for any other."""
+        """The ast of a function of tests/ or src/advanced/tests/, found by its file and first line; None for any other."""
         function = inspect.unwrap(function)
         code = getattr(function, "__code__", None)
         if code is None:
@@ -148,7 +148,7 @@ class Reach:
 
     def window_evidence(self, function, tree, depth: int = 0) -> bool:
         """Whether a csc start in this function compiles the window's sources: the function, or a module-level value or
-        a function of tests it names (two calls deep), names a path into gui/ or guiscan's lists."""
+        a function of tests it names (two calls deep), names a path into src/gui/ or guiscan's lists."""
         for text in self.texts(function, tree):
             if GUI_TEXT.search(text) or (os.path.normcase(text) + os.sep).startswith(GUI):
                 return True
@@ -343,7 +343,7 @@ def static_imports(path: Path) -> set[str]:
 
 def candidates() -> dict[str, list[str]]:
     """For each suite, its test files that can reach a window build at all: the file, or a module under tests/ or
-    advanced/tests/ it imports (to the end), starts programs and names make_gui, or csc and a path into gui/. Read from the text alone, wider
+    src/advanced/tests/ it imports (to the end), starts programs and names make_gui, or csc and a path into gui/. Read from the text alone, wider
     than the window modules and never narrower - a file no such module is imported by cannot run a window build - so
     only these are imported for the scan, which keeps it to a fraction of the suite's imports."""
     files = {}

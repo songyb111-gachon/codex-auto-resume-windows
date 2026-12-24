@@ -8,7 +8,7 @@ where a failed read can take 90-105 s: sixty of them lasted up to 100 minutes, n
 
 Here the store itself fails (`state.arming` raising StateError), and the resident's clock is the test's.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests" python -m unittest test_advanced_resident_state_busy
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests" python -m unittest test_advanced_resident_state_busy
 """
 from __future__ import annotations
 

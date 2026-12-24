@@ -3,7 +3,7 @@
     py build\\measure_window.py                     # this checkout
     py build\\measure_window.py --tree <path>       # another checkout, to compare with
 
-It builds `gui/*.cs` into a scratch folder and calls `SettingsForm.LayoutAudit`, which is the window
+It builds `src/gui/*.cs` into a scratch folder and calls `SettingsForm.LayoutAudit`, which is the window
 the product ships - built off screen, with no bridge and no timers - walked page by page and section
 by section at each locale and scale. That walk is the work a page switch does, so the number it gives
 is the one a person feels. Nothing of an installation is read or written: the exe, its inputs and its
@@ -79,9 +79,9 @@ def window_sources(tree) -> list:
     version to compare it with today's, and a list taken from here would compile the old
     sources in the new order - or name a file that version did not have.
     """
-    manifest = tree / "gui" / "window.sources"
+    manifest = tree / "src" / "gui" / "window.sources"
     if not manifest.is_file():                       # before v0.6.10-alpha it was written out
-        return ["gui/" + name for name in
+        return ["src/gui/" + name for name in
                 ("SettingsApp.cs", "Dashboard.cs", "Controls.cs", "Brand.cs")]
     names = [line.split("#", 1)[0].strip()
              for line in manifest.read_text(encoding="utf-8").splitlines()]

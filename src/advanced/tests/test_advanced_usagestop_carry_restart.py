@@ -5,7 +5,7 @@ read the in-flight message as sent, ended the stop's continuation superseded and
 the doubt is kept in the state (the continuation's `launching_at`), so the restarted watcher waits the backoff out, asks
 for Resume if no turn came, and never starts the message again.
 
-    CODEX_AR_EDITION=advanced PYTHONPATH="src;advanced/src;advanced/tests;tests" python -m unittest test_advanced_usagestop_carry_restart
+    CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -m unittest test_advanced_usagestop_carry_restart
 """
 from __future__ import annotations
 

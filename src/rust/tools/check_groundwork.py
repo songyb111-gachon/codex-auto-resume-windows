@@ -1,16 +1,16 @@
 """Holds the Rust groundwork to what PLAN.md 1.1-1.3 and 2 say it is. Python standard library only; run from anywhere:
 
-    python rust/tools/check_groundwork.py
+    python src/rust/tools/check_groundwork.py
 
 It checks, and exits 1 with every finding if one fails:
 
 * the two workspaces' shared files agree (rust-toolchain.toml, .cargo/config.toml, deny.toml, tools/rustflags.sh, the
   [profile.*] tables), because a config file and a profile belong to the workspace root they sit in;
 * tools/rustflags.sh repeats every rustflag of the config (RUSTFLAGS replaces the config's list whole);
-* nothing under rust/ names the advanced edition (D2: deleting advanced/ must change nothing the standard workspace
+* nothing under src/rust/ names the advanced edition (D2: deleting src/advanced/ must change nothing the standard workspace
   reads): the names the Python product's edition audit looks for (build/edition_audit.py: the advanced package, the skill
-  and the sentinel), a crate `car-adv*` and the path `advanced/`. The word "advanced" alone is not a name: the tier
-  "advanced" of the compatibility vocabulary, the logbook's sentences and gui/Brand.cs's comment hold it, as the Python
+  and the sentinel), a crate `car-adv*` and the path `src/advanced/`. The word "advanced" alone is not a name: the tier
+  "advanced" of the compatibility vocabulary, the logbook's sentences and src/gui/Brand.cs's comment hold it, as the Python
   product's standard files do;
 * `cargo metadata` shows exactly the crates of PLAN.md 1.2 and exactly the edges of EXPECTED below, both ways, in
   each workspace (cargo itself refuses a cycle; this refuses an edge nobody decided);
@@ -28,9 +28,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-STD = ROOT / "rust"
-ADV = ROOT / "advanced" / "rust"
+ROOT = Path(__file__).resolve().parents[3]
+STD = ROOT / "src" / "rust"
+ADV = ROOT / "src" / "advanced" / "rust"
 
 # crate -> the crates it depends on, inside the standard workspace.
 STANDARD = {
@@ -112,9 +112,9 @@ def read(path: Path) -> str:
 def check_shared_files() -> None:
     for name in SHARED_FILES:
         if read(STD / name) != read(ADV / name):
-            fail("rust/%s and advanced/rust/%s differ" % (name, name))
+            fail("src/rust/%s and src/advanced/rust/%s differ" % (name, name))
     profiles = [PROFILE.search(read(root / "Cargo.toml")) for root in (STD, ADV)]
-    # Only the advanced manifest's own size tables are left out: one in rust/Cargo.toml is a difference as before.
+    # Only the advanced manifest's own size tables are left out: one in src/rust/Cargo.toml is a difference as before.
     if not all(profiles) or profiles[0].group(0).rstrip() != OWN_SIZE.sub("", profiles[1].group(0)).rstrip():
         fail("the [profile.*] tables of the two workspace manifests differ")
     for root in (STD, ADV):
@@ -131,7 +131,7 @@ def check_rustflags() -> None:
     config = read(STD / ".cargo" / "config.toml")
     found = re.search(r"(?m)^rustflags = \[(.*)\]\s*$", config)
     if not found:
-        fail("rust/.cargo/config.toml has no rustflags list")
+        fail("src/rust/.cargo/config.toml has no rustflags list")
         return
     flags = re.findall(r'"([^"]*)"', found.group(1))
     script = read(STD / "tools" / "rustflags.sh")
@@ -144,14 +144,14 @@ def check_rustflags() -> None:
     # Seat crtfix: the C runtime is linked statically, so no shipped program imports VCRUNTIME140.dll (a clean Windows
     # lacks it); build/rust_release.py refuses one that does.
     if "target-feature=+crt-static" not in flags:
-        fail("rust/.cargo/config.toml does not link the C runtime statically (target-feature=+crt-static)")
+        fail("src/rust/.cargo/config.toml does not link the C runtime statically (target-feature=+crt-static)")
 
 
 def advanced_names() -> tuple[tuple[str, ...], "re.Pattern[str]"]:
     """What the standard workspace may not spell: the names `build/edition_audit.py` `check_names` looks for in the
     standard archive - the advanced package's, the skill's and the sentinel's, as they are (one rule, read from the audit,
     not copied) - and the two ways Rust names the advanced edition: a crate `car-adv*` (`car_adv*` in a path of code) and
-    the folder `advanced/` (a path dependency or a workspace member that reaches it)."""
+    the folder `src/advanced/` (a path dependency or a workspace member that reaches it)."""
     sys.path.insert(0, str(ROOT / "build"))
     try:
         import edition_audit
@@ -179,7 +179,7 @@ def allowed_names() -> dict:
     binary that links it holds the package's name, so the audit's (d) will need the same allowance for the Rust core's
     executables (S8.1)."""
     strong, _rust = advanced_names()
-    return {("rust/crates/car-policy/src/plug/edition.rs", strong[0]):
+    return {("src/rust/crates/car-policy/src/plug/edition.rs", strong[0]):
             "the one module of core that looks for the package, by its name (edition.py's allowance)"}
 
 
@@ -191,7 +191,7 @@ def check_standard_never_names_advanced(root: Path = STD) -> None:
             continue
         if path.suffix not in (".toml", ".rs", ".sh", ".lock"):
             continue
-        where = path.relative_to(root.parent).as_posix()
+        where = "src/" + path.relative_to(root.parent).as_posix()
         for number, line in enumerate(read(path).splitlines(), 1):
             name = names_advanced(line, strong, rust)
             if name and (where, name) in allowed:
@@ -266,7 +266,7 @@ def check_locks() -> None:
     standard, advanced = lock_versions(STD), lock_versions(ADV)
     for name in sorted(set(standard) & set(advanced)):
         if standard[name] != advanced[name]:
-            fail("Cargo.lock: %s is %s in rust/ and %s in advanced/rust/" % (name, standard[name], advanced[name]))
+            fail("Cargo.lock: %s is %s in src/rust/ and %s in src/advanced/rust/" % (name, standard[name], advanced[name]))
 
 
 # D3 (the owner's): every Windows call lives in car-platform. Only it may declare an `extern "system"` function or depend
@@ -284,22 +284,22 @@ EXTERN_DEFINITION = re.compile(r'extern\s+"C"\s+fn\b')
 # S7.2a2: car-store defines the one callback SQLite calls back into while the plug's ledger is asked (P11,
 # store/ledger.py `_ledger_authorizer`, set with `sqlite3_set_authorizer` on the claim's own connection): a definition
 # SQLite calls, not a call into Windows or the C runtime. Held to its file and its one function's name.
-SQLITE_CALLBACKS = {"rust/crates/car-store/src/ledger.rs": ("authorizer",),
+SQLITE_CALLBACKS = {"src/rust/crates/car-store/src/ledger.rs": ("authorizer",),
                     # seat proxy5e: advserve's SQLite trace (a test example, never the product): the auto-extension
                     # SQLite runs for each connection it opens and the trace callback it installs - definitions SQLite
                     # calls back into, held to this file and these two names
-                    "advanced/rust/crates/car-adv/examples/advserve/ops_proxy5e.rs": ("opened", "statement")}
+                    "src/advanced/rust/crates/car-adv/examples/advserve/ops_proxy5e.rs": ("opened", "statement")}
 # S6.4e: car-harness's opener stand-in (src/opener.rs) names the callback type of the copy of car-platform's handover.rs it
 # compiles over a scratch world (`EnumWindows(Some(each), ..)`): a fn type, which calls nothing and declares nothing; the
 # harness links no Windows crate, so no Windows function can be reached from it. Held to its file and to a fn type (no name):
 # Integration 13 narrowed it to lines where every `extern "system"` is such a type (`extern "system" { fn F(cb: extern
 # "system" fn()); }` on one line fails).
-FN_TYPES = {"rust/crates/car-harness/src/opener.rs"}
+FN_TYPES = {"src/rust/crates/car-harness/src/opener.rs"}
 FN_TYPE = re.compile(r'extern\s+"system"\s+fn\s*\(')
 TINY_BINARIES: set[str] = set()
 EXTERN_SYSTEM = re.compile(r'extern\s+"(system|C)"')
 # math.erfc: CPython calls the C library's, and so does car-brand's elevation colour (pyfmt.rs).
-C_MATH = {"rust/crates/car-brand/src/pyfmt.rs": {"erfc"}}
+C_MATH = {"src/rust/crates/car-brand/src/pyfmt.rs": {"erfc"}}
 LINK_NAME = re.compile(r'#\[link_name\s*=\s*"([^"]+)"\]')
 FUNCTION = re.compile(r'\bfn\s+([A-Za-z_][A-Za-z0-9_]*)')
 
@@ -375,7 +375,7 @@ def main() -> int:
         check_graph(ADV, set(ADVANCED), ADVANCED)
         check_locks()
     else:
-        print("note: no advanced/rust here; the cross-workspace checks are skipped")
+        print("note: no src/advanced/rust here; the cross-workspace checks are skipped")
     if findings:
         print("\n".join("FAIL " + item for item in findings))
         return 1

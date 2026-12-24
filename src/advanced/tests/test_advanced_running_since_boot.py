@@ -6,7 +6,7 @@ wrap-up's candidates (engine/usage.py), the forced stop (engine/usagestop.py) an
 after tasks offers to watch (control/powertasks._offered): before this, a leftover 18 or 30 days old was offered and
 counted as running there for good.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

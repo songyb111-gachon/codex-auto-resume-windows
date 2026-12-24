@@ -10,7 +10,7 @@ off cancels it; one that never started waits again with its words; one that cann
 sent turns the capability off; one in flight holds core's claims on that conversation; and its words reach no
 log, journal, diagnostics export, status or MCP reply.
 
-    PYTHONPATH=src python -m unittest discover -s advanced/tests
+    PYTHONPATH=src python -m unittest discover -s src/advanced/tests
 """
 from __future__ import annotations
 

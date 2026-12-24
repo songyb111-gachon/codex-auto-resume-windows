@@ -1030,7 +1030,7 @@ namespace CodexAutoResume
         /// how far the headline ends before it, and how far the group stands in from the hero's outer edge (for the tests).
         internal static string AuditedCaptionGeometry = "";
 
-        /// v0.6.24: the window's caption buttons (gui/SoftChrome.cs) where they stand - in the header, over the hero and
+        /// v0.6.24: the window's caption buttons (src/gui/SoftChrome.cs) where they stand - in the header, over the hero and
         /// its day's scene, Brand.CaptionInsetTop below the hero's top and CaptionInsetEnd in from its outer edge (the left,
         /// mirrored), minimise, maximise, close in reading order, each Brand.CaptionButtonW by CaptionButtonH - with the
         /// headline ending at least 8 px before them and the Start button clear of them.

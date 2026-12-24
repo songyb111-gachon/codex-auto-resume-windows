@@ -150,7 +150,7 @@ class ReachabilityTests(unittest.TestCase):
         (DashboardActions.ApplyStatistics), and a stored row may name the reserved kind. The reason
         label's own fallback (DashboardData) reads it as well. Should the Statistics reader change,
         this fails, and the key can go from the catalogs and the basis files."""
-        statistics = (Path(__file__).resolve().parents[1] / "gui" / "DashboardActions.cs").read_text(
+        statistics = (Path(__file__).resolve().parents[1] / "src" / "gui" / "DashboardActions.cs").read_text(
             encoding="utf-8")
         self.assertIn('S("field.recover_" + pair.Key, pair.Key)', statistics)
         for category in failures.RESERVED:

@@ -1,7 +1,7 @@
 //! gh's ops (`github.*`): the pure functions, `find_gh`, and `github.run` - a program of `inspect` and `publish` steps
 //! run over a runner that answers a recorded script and writes down every call it is made.
 //!
-//! The runner never starts a process: the reference recorded what the tag's `FakeGh` (advanced/tests/ghfake.py) answered
+//! The runner never starts a process: the reference recorded what the tag's `FakeGh` (src/advanced/tests/ghfake.py) answered
 //! to each call, in order, and this answers them in the same order. Every call this side makes is kept in the answer, so
 //! a call that differs - an argument, the environment, the standard input, the timeout, the flags - is the first
 //! difference the diff names.

@@ -1,4 +1,4 @@
-//! The host's job, `car-surface-job/1` (gui/SurfaceRender.cs, gui/SurfaceRenderServe.cs), answered for any surfaces that are
+//! The host's job, `car-surface-job/1` (src/gui/SurfaceRender.cs, src/gui/SurfaceRenderServe.cs), answered for any surfaces that are
 //! a [`Surfaces`].
 //!
 //! A job of `cases` is a plan each: every rectangle, text and target of a surface, laid out from the job's own table of
