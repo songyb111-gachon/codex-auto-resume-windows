@@ -1,12 +1,11 @@
-"""Prepare the source layout migration in two separately reviewable steps.
+"""Prepare and check the source layout migration.
 
-Run from a clean release checkout, with an explicit compatibility decision:
-  python scripts/move_sources.py --checkout . --compat keep --step move --dry-run
-  python scripts/move_sources.py --checkout . --compat keep --step move
-  # Record the renames, then review and run --step rewrite.
+Run from a clean release checkout:
+  python scripts/move_sources.py --compat keep --step migrate --dry-run
+  python scripts/move_sources.py --compat keep --step migrate
 
-The rewrite is a candidate patch. Historical references, installed paths and
-computed paths need review; --step proof checks the frozen bytes independently.
+The successful migration leaves renames staged and rewritten files unstaged.
+The component steps remain available for a separately staged rehearsal.
 """
 from __future__ import annotations
 
@@ -19,6 +18,7 @@ import os
 from pathlib import Path, PurePosixPath
 import posixpath
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,6 +52,11 @@ READ_CASES = {
                                      "test_version_picker.ListingTests.test_the_versions_it_is_judged_by"),
 }
 RELEASED_GATE = "tests/test_released_calls.py"
+STRUCTURE = ("test_srcscan", "test_layers", "test_sizes", "test_names", "test_ports", "test_stack",
+             "test_structural_invariants", "test_rust_lanes", "test_workflow_privilege", "test_fastcheck_parts",
+             "test_guiscan", "test_window_modules", "test_repeat_coverage", "test_repeat_check.EditionTests",
+             "test_rust_ci_deal.TheRefreshWorkflowTests",
+             "test_rust_structure", "test_korean", "test_repo_hygiene", "test_split_runs")
 
 
 def git(root, *args, data=None):
@@ -194,7 +199,7 @@ def path_rewrite(text, file, compat, inventory):
     text = QUALIFIED.sub(qualified, text)
     text = BRANCH_LINK.sub(lambda m: m[1] + new_path(m[2], compat), text)
     # Interpolated repository roots and the explicitly published main URL.
-    text = re.sub(r'(\$\{?repo\}?|\$work/(?:with|without|twice)|\$third|\$folder|\}\}|\{0\})/(advanced|rust|gui)(?=/|["\s])',
+    text = re.sub(r'(\$\{?repo\}?|\$\{?GITHUB_WORKSPACE\}?|\$work/(?:with|without|twice)|\$third|\$folder|\}\}|\{0\})/(advanced|rust|gui)(?=/|["\s])',
                   r'\1/src/\2', text)
     # The maintained published URI remains the sole data source in keep mode.
     text = text.replace("/main/" + COMPAT, "/main/" + new_path(COMPAT, compat))
@@ -249,6 +254,9 @@ def path_rewrite(text, file, compat, inventory):
         # uploaded workspaces, now src/. The download must restore that root.
         text = re.sub(r'(name: (?:rust-release-build|rustdiff-build)\r?\n\s+path: )\.', r'\1src', text)
         text = text.replace("matrix.workspace == 'rust'", "matrix.workspace == 'src/rust'")
+        text = text.replace('"${{ matrix.workspace }}" = rust ]', '"${{ matrix.workspace }}" = src/rust ]')
+    if file == "tests/repeatcheck/repeatrust.py":
+        text = text.replace('STANDARD, ADVANCED = ("rust",', 'STANDARD, ADVANCED = ("src/rust",')
     if file == ".github/workflows/sync-ko.yml":
         # A dispatch can still test an older main commit, whose artifact was
         # produced relative to the repository root instead of src/.
@@ -284,7 +292,17 @@ def semantic_rewrite(text, file):
             raise ValueError(f"{file}: expected one migration anchor: {before!r}")
         text = text.replace(before, after)
 
-    if file == "tests/rustdiff/advref.py":
+    if file == ".github/workflows/rust.yml":
+        expected = ('"${{ matrix.workspace }}" = src/rust ]',
+                    '$GITHUB_WORKSPACE/src/rust/target/release/car_core.dll',
+                    '$GITHUB_WORKSPACE/src/advanced/rust/target/release/car_core.dll')
+        for anchor in expected:
+            if text.count(anchor) != 1:
+                raise ValueError(f"{file}: expected one relocated workspace consumer: {anchor!r}")
+    elif file == "tests/repeatcheck/repeatrust.py":
+        if text.count('STANDARD, ADVANCED = ("src/rust", "car-harness"), ("src/advanced/rust", "car-adv")') != 1:
+            raise ValueError(f"{file}: the repeat workspace pair changed")
+    elif file == "tests/rustdiff/advref.py":
         replace('ROOT = Path(__file__).resolve().parents[2]',
                 'ROOT = Path(__file__).resolve().parents[2]\nsys.path.insert(0, str(ROOT / "scripts"))\nfrom move_sources import revision_path')
         replace('"src/advanced/src/codex_auto_resume_advanced", ".codex-plugin/plugin.json"],',
@@ -926,7 +944,7 @@ def gate_inputs(root, listing, *, audit=True):
 
 def generate_gate(root, baseline, compat, inventory, indexed, changes, reads):
     """Generate the gate and its additive ledger section from the real patch."""
-    from migration_gate import gate_source
+    from migration_gate import gate_source, judge_baseline
 
     original_files = names(root, baseline)
     paths = frozen_paths(root)
@@ -941,9 +959,13 @@ def generate_gate(root, baseline, compat, inventory, indexed, changes, reads):
         # gate is being reproduced for a rehearsal. Keep checkout newlines.
         text = normalize(indexed[path]).decode("utf-8")
         return text.replace("\n", "\r\n") if b"\r\n" in (root / path).read_bytes() else text
+    gate = index_text(GATE)
+    problems = judge_baseline(gate, ledger, tagged, old, digest)
+    if problems:
+        raise ValueError("unapproved baseline differences:\n" + "\n".join(problems))
     changed = {path.relative_to(root).as_posix(): data for path, data in changes}
     current = {path: changed.get(new_path(path, compat), indexed.get(new_path(path, compat))) for path in paths}
-    if reads["baseline"] != baseline or set(reads["entries"]) != set(READ_CASES):
+    if reads is not None and (reads["baseline"] != baseline or set(reads["entries"]) != set(READ_CASES)):
         raise ValueError("read audit is not for this baseline and exact decision")
     original, reason = authenticated(RELEASED_GATE, tagged[RELEASED_GATE], ledger, old[RELEASED_GATE])
     if original is None:
@@ -967,13 +989,14 @@ def generate_gate(root, baseline, compat, inventory, indexed, changes, reads):
                 accepted.append(path)
             elif (path in READ_CASES and authorized is not None and current[path] is not None
                   and same_reads_ast(authorized, current[path], path, compat, inventory)):
-                entry = reads["entries"][path]
-                if entry["sha256"] != read_digest(entry["files"]) or not entry["tests"]:
-                    raise ValueError("invalid baseline read evidence: " + path)
-                # Only repository traversal targets belong in the permanent
-                # ledger. Audit workers also enumerate their temporary homes.
-                same[path] = dict(entry, enumerations=[event for event in entry["enumerations"]
-                                                       if repository_enumeration(event[1], inventory)])
+                if reads is None:
+                    same[path] = None  # Preview only. No ledger is emitted.
+                else:
+                    entry = reads["entries"][path]
+                    if not read_set_matches(entry, entry["files"]) or not entry["tests"] or "error" in entry:
+                        raise ValueError("invalid baseline read evidence: " + path)
+                    same[path] = dict(entry, enumerations=[event for event in entry["enumerations"]
+                                                           if repository_enumeration(event[1], inventory)])
             elif path == RELEASED_GATE:
                 pass
             else:
@@ -996,6 +1019,12 @@ def generate_gate(root, baseline, compat, inventory, indexed, changes, reads):
     print("Frozen proof:", len(paths), "unchanged", unchanged, "path-only", len(accepted),
           "same-reads (pending audit)", len(same), "released-helper", 1,
           "failed", len(failures), "absent", absent, "no verdict", quiet)
+    if failures:
+        raise ValueError("unapproved frozen differences: " + ", ".join(failures))
+    source = gate_source(gate)
+    if reads is None:
+        print("WOULD GENERATE", GATE, LEDGER, "after a clean baseline read audit")
+        return []
     # Append the table; leave all previous entries and digests byte-for-byte.
     ledger_text = index_text(LEDGER)
     ending = "\r\n" if "\r\n" in ledger_text else "\n"
@@ -1007,7 +1036,6 @@ def generate_gate(root, baseline, compat, inventory, indexed, changes, reads):
         result += "," + ending + '  "' + key + '": ' + table
     result += ending + ledger_text[end:]
     assert json.loads(result) == ledger
-    source = gate_source(index_text(GATE))
     print("GENERATE", GATE, LEDGER)
     return [(root / GATE, source.encode("utf-8")), (root / LEDGER, result.encode("utf-8"))]
 
@@ -1045,7 +1073,7 @@ def proof(root, compat, baseline, dry_run=False):
     return counts
 
 
-def move(root, compat, dry_run):
+def move_plan(root, compat):
     files = names(root)
     if git(root, "diff", "--name-only", "-z") or git(root, "diff", "--cached", "--name-only", "-z"):
         raise SystemExit("start the move from a clean tracked checkout")
@@ -1056,10 +1084,10 @@ def move(root, compat, dry_run):
     records = [name for name in files if new_path(name, compat).startswith(RECORDS + "/")]
     if not records or COMPAT not in files:
         raise SystemExit("expected Rust records or compatibility baseline missing")
-    if dry_run:
-        for name in files:
-            if new_path(name, compat) != name:
-                print("MOVE FILE", name, "->", new_path(name, compat))
+    untracked = git(root, "ls-files", "--others", "--directory", "--no-empty-directory", "-z", "--", *TREES)
+    if untracked:
+        raise SystemExit("move roots contain untracked files (including build output): " + repr(os.fsdecode(untracked).split("\0")[:8]))
+    location_map(files, compat)
     moves = [(record, new_path(record, compat)) for record in records]
     for tree in TREES:
         if tree == "advanced" and compat == "keep":
@@ -1069,6 +1097,14 @@ def move(root, compat, dry_run):
             moves.extend(("advanced/" + child, "src/advanced/" + child) for child in children)
         else:
             moves.append((tree, new_path(tree, compat)))
+    return files, moves
+
+
+def move(root, compat, dry_run):
+    files, moves = move_plan(root, compat)
+    if dry_run:
+        for source, target in location_map(files, compat).items():
+            print("MOVE FILE", source, "->", target)
     for source, target in moves:
         print("MOVE", source, "->", target)
         if not dry_run:
@@ -1078,37 +1114,41 @@ def move(root, compat, dry_run):
         print("KEEP", COMPAT, "(sole tracked copy)")
 
 
+def check_command(command, cwd, env):
+    # A CREATE_NO_WINDOW child can lose inherited output on Windows when the
+    # caller redirects this tool's output. Collect its diagnostics explicitly.
+    result = subprocess.run(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+    if result.stdout:
+        print(result.stdout, end="", flush=True)
+    result.check_returncode()
+
+
 def format_workspaces(root):
+    env = rust_environment()
     for workspace in (root / "src" / "rust", root / "src" / "advanced" / "rust"):
         print("FORMAT", workspace.relative_to(root).as_posix(), flush=True)
-        subprocess.run(["cargo", "fmt"], cwd=workspace, check=True, creationflags=NO_WINDOW)
+        metadata = subprocess.run(["cargo", "metadata", "--no-deps", "--locked", "--offline", "--format-version", "1"],
+                                  cwd=workspace, env=env, check=True, stdout=subprocess.PIPE, creationflags=NO_WINDOW)
+        manifest = json.loads(metadata.stdout)
+        members = set(manifest["workspace_members"])
+        packages = sorted(package["name"] for package in manifest["packages"] if package["id"] in members)
+        if not packages or len(packages) != len(members):
+            raise ValueError(f"incomplete formatting workspace: {workspace.relative_to(root)}")
+        # Workspace-wide cargo fmt passes every target's absolute path in one
+        # command. Long Windows checkouts can exceed CreateProcess's limit.
+        for package in packages:
+            check_command(["cargo", "fmt", "--package", package], workspace, env)
 
 
-def rewrite(root, compat, dry_run, baseline, reads):
-    files = names(root)
-    if any(not (root / "src" / tree).is_dir() for tree in TREES):
-        raise SystemExit("run the move step first")
-    legacy = root / COMPAT
-    canonical = root / "src" / COMPAT
-    if (legacy.is_file(), canonical.is_file()) != (compat == "keep", compat == "move"):
-        raise SystemExit("compatibility choice does not match the recorded move")
-    if git(root, "diff", "--name-only", "-z"):
-        raise SystemExit("tracked working files differ from the index; start the rewrite from the recorded moves")
-    baseline = git(root, "rev-parse", baseline + "^{commit}").decode().strip()
-    original_files = names(root, baseline)
-    expected = {new_path(name, compat) for name in original_files}
-    if expected != set(files):
-        raise SystemExit("the index is not exactly the recorded move of --baseline")
+def rewrite_plan(root, compat, baseline, reads, original_files, indexed, *, moved):
     inventory = path_inventory(original_files)
     counts = Counter()
     changes = []
-    indexed = blobs(root, "", files)
-    for name in files:
-        original = old_path(name)
-        if original in SELF or original == COMPAT:
+    for original in original_files:
+        if original in SELF or original in (COMPAT, GATE):
             continue
-        if original == GATE:
-            continue
+        name = new_path(original, compat)
         path = root / name
         data = indexed[name]
         if data is None:
@@ -1123,7 +1163,7 @@ def rewrite(root, compat, dry_run, baseline, reads):
         if result != text:
             # Git stores LF. Read only actual rewrite candidates from disk so
             # checkout-specific CRLF (and mixed endings) survive unchanged.
-            working = path.read_bytes()
+            working = (path if moved else root / original).read_bytes()
             if working != data:
                 text = working.decode("utf-8")
                 result = rewrite_text(text, original, compat, inventory)
@@ -1131,14 +1171,6 @@ def rewrite(root, compat, dry_run, baseline, reads):
             print("REWRITE", name)
             changes.append((path, result.encode("utf-8")))
     changes.extend(generate_gate(root, baseline, compat, inventory, indexed, changes, reads))
-    if not dry_run:
-        for path, data in changes:
-            path.write_bytes(data)
-        # Rustfmt operates on the relocated workspace, including longer
-        # include paths. The frozen judge covers Python test/data bytes only.
-        format_workspaces(root)
-    else:
-        print("FORMAT (dry run): cargo fmt in src/rust and src/advanced/rust")
     print("Rewrites:", dict(sorted(counts.items())), "total", sum(counts.values()))
     # Translation review hashes cover prose too. Surface the exact command
     # after the bilingual path patch is reviewed, without blessing stale prose.
@@ -1147,15 +1179,183 @@ def rewrite(root, compat, dry_run, baseline, reads):
     reviewed = sorted(english for english in mapping["documents"].values() if english in changed_paths)
     if reviewed:
         print("REVIEW TRANSLATIONS: python scripts/ko_sync.py --reviewed " + " ".join(reviewed))
+    return changes, reviewed
+
+
+def apply_rewrite(root, changes):
+    for path, data in changes:
+        path.write_bytes(data)
+    format_workspaces(root)
+
+
+def verify_moved_index(root, baseline, compat):
+    expected, staged = {}, {}
+    for record in git(root, "ls-tree", "-r", "-z", baseline).decode("utf-8").split("\0"):
+        if record:
+            meta, path = record.split("\t", 1)
+            mode, kind, oid = meta.split()
+            if kind != "blob":
+                raise ValueError("unsupported tracked object in the move: " + path)
+            target = new_path(path, compat)
+            if target in expected:
+                raise ValueError("ambiguous source path mapping: " + target)
+            expected[target] = (mode, oid)
+    for record in git(root, "ls-files", "--stage", "-z").decode("utf-8").split("\0"):
+        if record:
+            meta, path = record.split("\t", 1)
+            mode, oid, stage = meta.split()
+            if stage != "0":
+                raise ValueError("unmerged index entry: " + path)
+            staged[path] = (mode, oid)
+    changed = sorted(path for path in expected.keys() | staged.keys() if expected.get(path) != staged.get(path))
+    if changed:
+        raise ValueError("the index differs from the pure renames of the baseline: " + ", ".join(changed[:10]))
+
+
+def rewrite(root, compat, dry_run, baseline, reads):
+    files = names(root)
+    if any(not (root / "src" / tree).is_dir() for tree in TREES):
+        raise SystemExit("run the move step first")
+    legacy = root / COMPAT
+    canonical = root / "src" / COMPAT
+    if (legacy.is_file(), canonical.is_file()) != (compat == "keep", compat == "move"):
+        raise SystemExit("compatibility choice does not match the recorded move")
+    if git(root, "diff", "--name-only", "-z"):
+        raise SystemExit("tracked working files differ from the index; start the rewrite from the recorded moves")
+    baseline = git(root, "rev-parse", baseline + "^{commit}").decode().strip()
+    original_files = names(root, baseline)
+    verify_moved_index(root, baseline, compat)
+    changes, _ = rewrite_plan(root, compat, baseline, reads, original_files, blobs(root, "", files), moved=True)
+    if dry_run:
+        print("FORMAT (dry run): cargo fmt in src/rust and src/advanced/rust")
+    else:
+        apply_rewrite(root, changes)
+
+
+def local_env(home):
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", CARGO_NET_OFFLINE="true", CARGO_BUILD_JOBS="1")
+    for name in ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "CODEX_HOME", "CODEX_AUTO_RESUME_HOME", "TMP", "TEMP"):
+        env[name] = str(home)
+    for name in ("CODEX_AR_CORE", "CODEX_AR_EDITION", "CI"):
+        env.pop(name, None)
+    return env
+
+
+def rust_environment(env=None):
+    # The test home is intentionally empty. Rustup and Cargo still need the
+    # already-installed toolchain and offline crate cache in the caller's home.
+    result = dict(os.environ if env is None else env, CARGO_NET_OFFLINE="true",
+                  CARGO_BUILD_JOBS="1", RUSTUP_AUTO_INSTALL="0")
+    for name, folder in (("CARGO_HOME", ".cargo"), ("RUSTUP_HOME", ".rustup")):
+        result[name] = os.environ.get(name) or str(Path.home() / folder)
+    return result
+
+
+def payload_lists(root, stage):
+    """Stage all archive paths using the builders and offline binary stand-ins."""
+    from unittest.mock import patch
+
+    sys.path[:0] = [str(root / "build"), str(root / "tests")]
+    import make_release
+    import rust_release
+    from test_rust_release import stand_ins
+
+    result = {}
+    version = rust_release.version()
+    runtime = make_release.runtime_keep()
+    if (runtime["python"], runtime["sha256"]) != (make_release.PYTHON_VERSION, make_release.PYTHON_SHA256):
+        raise ValueError("Python runtime file list does not match the release builder's pin")
+    for edition in ("standard", "advanced"):
+        binaries = stage / ("binaries-" + edition)
+        given = stand_ins(binaries, edition)
+        python = stage / ("python-" + edition)
+        make_release.collect_app(python)
+        if edition == "advanced":
+            make_release.collect_advanced(python)
+        (python / "payload/runtime").mkdir(parents=True)
+        for name in runtime["files"]:
+            (python / "payload/runtime" / name).touch()
+        gui = binaries / "advanced" if edition == "advanced" else binaries
+        gui.mkdir(exist_ok=True)
+        shutil.copyfile(given["window"], gui / make_release.GUI_EXE)
+        shutil.copyfile(given["launcher"], given["legacy"] / make_release.MCP_EXE)
+        with patch.multiple(make_release, BUILT=binaries, RUST_BUILT=given["legacy"],
+                            check_built_for_this_tree=lambda *_: None):
+            make_release.collect_gui(python, edition)
+        make_release.collect_launchers(python)
+        make_release.declare_mcp_server(python, edition)
+        rust = rust_release.stage_edition(stage / ("rust-" + edition), edition, version, **given)
+        for archive in (python, rust):
+            result[archive.name] = sorted(file.relative_to(archive).as_posix()
+                                          for file in archive.rglob("*") if file.is_file())
+    return result
+
+
+def collect_payload_lists(root, home, env):
+    with tempfile.TemporaryDirectory(prefix="payload-", dir=home) as stage:
+        result = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--checkout", str(root),
+                                 "--payload-stage", stage], cwd=root, env=env, check=True,
+                                stdout=subprocess.PIPE, encoding="utf-8", creationflags=NO_WINDOW)
+        return json.loads(result.stdout)
+
+
+def migrate(root, compat, dry_run):
+    files, _ = move_plan(root, compat)
+    baseline = git(root, "rev-parse", "HEAD").decode().strip()
+    indexed = {new_path(path, compat): data for path, data in blobs(root, baseline, files).items()}
+    if dry_run:
+        move(root, compat, True)
+        rewrite_plan(root, compat, baseline, None, files, indexed, moved=False)
+        print("DRY RUN: no read audit, payload staging, formatter, build or test was run")
+        return
+
+    entries = measure_reads(root, compat, False)
+    if any("error" in entry for entry in entries.values()):
+        raise SystemExit("pre-move read audit failed")
+    reads = {"baseline": baseline, "entries": entries}
+    changes, reviewed = rewrite_plan(root, compat, baseline, reads, files, indexed, moved=False)
+    del indexed
+    cache = root / "build/cache"
+    with tempfile.TemporaryDirectory(prefix="source-move-", dir=cache) as home:
+        home = Path(home)
+        env = local_env(home)
+        tool_tests = Path(__file__).resolve().with_name("test_move_sources.py")
+        check_command([sys.executable, str(tool_tests), "-f"], root, env)
+        before = collect_payload_lists(root, home, env)
+        if git(root, "rev-parse", "HEAD").decode().strip() != baseline:
+            raise ValueError("HEAD changed during the migration preflight")
+        move(root, compat, False)
+        verify_moved_index(root, baseline, compat)
+        apply_rewrite(root, changes)
+        if reviewed:
+            check_command([sys.executable, "scripts/ko_sync.py", "--reviewed", *reviewed], root, env)
+        after = collect_payload_lists(root, home, env)
+        for name in sorted(set(before) | set(after)):
+            if before.get(name) != after.get(name):
+                old, new = set(before.get(name, [])), set(after.get(name, []))
+                raise ValueError(f"{name} payload differs: removed={sorted(old - new)}, added={sorted(new - old)}")
+        print("PAYLOAD LISTS MATCH", {name: len(paths) for name, paths in before.items()}, flush=True)
+        if proof(root, compat, baseline)["fail"]:
+            raise SystemExit("frozen proof failed")
+        build_env = rust_environment(env)
+        for workspace in (root / "src/rust", root / "src/advanced/rust"):
+            subprocess.run(["cargo", "metadata", "--locked", "--offline", "--format-version", "1"], cwd=workspace,
+                           env=build_env, check=True, stdout=subprocess.DEVNULL, creationflags=NO_WINDOW)
+            print("METADATA", workspace.relative_to(root).as_posix(), flush=True)
+            check_command(["cargo", "check", "--locked", "--offline", "--workspace", "-j", "1"], workspace, build_env)
+        env.update(PYTHONPATH=os.pathsep.join(("src", "tests", "scripts")), CODEX_AR_TREE="dev")
+        check_command([sys.executable, "-m", "unittest", "-f", *STRUCTURE], root, env)
+    print("VERIFIED: renames are staged; the rewrite is unstaged")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
     parser.add_argument("--compat", choices=("keep", "move"))
-    parser.add_argument("--step", choices=("move", "rewrite", "proof", "measure"))
+    parser.add_argument("--step", choices=("move", "rewrite", "proof", "measure", "migrate"))
     parser.add_argument("--read-evidence", type=Path, help="baseline read-audit JSON (measure writes it, rewrite reads it)")
     parser.add_argument("--audit-case", choices=READ_CASES, help=argparse.SUPPRESS)
+    parser.add_argument("--payload-stage", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--baseline", help="pre-move revision for rewrite and frozen proof")
     args = parser.parse_args()
@@ -1165,8 +1365,14 @@ def main():
     if args.audit_case:
         audit_case(root, args.audit_case)
         return 0
+    if args.payload_stage:
+        print(json.dumps(payload_lists(root, args.payload_stage)))
+        return 0
     if not args.step or not args.compat:
         parser.error("--step and --compat are required")
+    if args.step == "migrate":
+        migrate(root, args.compat, args.dry_run)
+        return 0
     if args.step == "measure":
         if not args.read_evidence or (root / "src/advanced").exists():
             parser.error("measure requires the pre-move checkout and --read-evidence")

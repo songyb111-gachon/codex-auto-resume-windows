@@ -1,6 +1,57 @@
-# Source folder migration rehearsal — v0.6.28 candidate
+# Source folder migration rehearsal
 
-## Maintainer decisions of 2026-12-22 (published v0.6.28)
+## How to run it
+
+Use Python 3.14 and the pinned Rust toolchain from a clean bilingual checkout containing the tool. Run the preview first, then drop `--dry-run` to apply the move.
+
+```powershell
+python scripts/move_sources.py --compat keep --step migrate --dry-run
+python scripts/move_sources.py --compat keep --step migrate
+```
+
+The preview checks the move inventory, rewrite anchors, original amendment ledger and permitted frozen diffs without running tests or builds. The real command measures the baseline, plans the rewrite, stages the renames, writes the unstaged rewrites, formats each Rust package and reviews the Korean digests. It compares the four archive file lists, proves the frozen files, checks both Rust workspaces offline and runs the local structure suite. It stops at the first failed phase. On success, review and commit the staged renames, then stage and commit the rewrites separately. The tool makes no commits. If validation fails after the move, the index retains the renames and the worktree retains the attempted rewrite for inspection. The rehearsal tip stopped at the existing repeat-coverage failure described below.
+
+The standards documents preserve their existing Markdown hard breaks. Review whitespace with the ordinary check elsewhere and disable only the end-of-line space warning for those two files.
+
+```powershell
+git diff --check -- . ':(exclude)docs/STANDARDS.md' ':(exclude)docs/STANDARDS.ko.md'
+git -c core.whitespace=-blank-at-eol diff --check -- docs/STANDARDS.md docs/STANDARDS.ko.md
+```
+
+New tracked files and ordinary repository-relative path spellings are handled from the checkout inventory. The original ledger judge must accept any later test amendments on the starting tip. A changed rewrite anchor, different payload, broader frozen change, or untracked content inside the source roots stops the run. Review new computed paths if the local checks do not exercise them. Use a fresh checkout if the roots contain ignored build outputs. The December 22 decisions still cover only path spellings, the ten named readers, the `srcscan` helper exception and both standards documents.
+
+## v0.6.29 rehearsal at 8e933f6fd
+
+The pre-move checkout contains 4,004 tracked paths and 324 existing amended entries. No original rewrite anchor failed on this tip. The keep variant retains precisely `advanced/compat/codex_compat_advanced.json` at its published location. The five Rust records move to `docs/rust/`, including `GROUNDWORK.md`, `PYWORD-AUDIT.md` and `RELEASE-TESTS.md`.
+
+| Path users reviewed | Handling |
+| --- | --- |
+| `rust.yml` fast-check matrix and package DLL checks | Keep the three part names, edition arguments and artifact names. Relocate working directories, the standard-workspace shell comparison and checkout-root DLL variables. |
+| `rust-durations.yml`, `test_fastcheck_parts.py`, `.codex-plugin`, Dependabot | Duration artifacts and part counts, job identifiers and the Actions root directory are logical names. The plugin manifest's release versions remain values. Location-bearing references follow the ordinary source rules. |
+| `fastcheck.py`, `tick_time.py`, repeat tools and C# source lists | Repository-root joins follow `src/`; move the bare standard repeat workspace tuple as well. The retained compatibility file and scratch installation paths retain their spelling. |
+| `car-ui`, `car-platform/src/ui` and `record_looks.py` | Preserve crate-local fixture paths, including `car-ui/tests/data` and the `include_str!` inputs. Adjust moved Python readers' repository-root depth, the recorder's crate output path and the C# source scan. The rehearsal does not run the picture recorder or any desktop test. |
+| `rustscan` consumers and file-keyed data | Relocate workspace roots and keys in length budgets, durations, window/repeat metadata and Rust ledgers. Core Python scans continue to exclude all three newly nested trees; Git and tree listings must find their expected source roots. |
+| `intended.json`, audit records, skills and configuration | Rewrite recognized path spellings in the original text, preserving whitespace, escapes, numbers and record order. Historical readers still request paths from the revision they read. |
+
+The 21,734,025-byte `intended.json` needed no replacement on this tip. Its original and moved Git blob IDs both equal `d2eb9e40caf3876a2b2e5bc78d1559b7b52316f8`. The keep rehearsal staged equal archive file lists for Python standard/advanced (329/501) and Rust standard/advanced (63/88). Both standard lists exclude the advanced package, compatibility data and repository source paths. The Python staging uses the pinned runtime file list. Both builders use the existing Rust release stand-ins for compiled files in this comparison. The 12 English documents named by the rewrite received their Korean digest review.
+
+The staged index has 1,970 pure renames with zero insertions or deletions. Both moved workspaces passed `cargo metadata --locked --offline` and `cargo check --locked --offline --workspace`. An early isolated-home probe prompted rustup to try a toolchain sync, and the sandbox blocked the lookup. The driver now uses the installed toolchain and crate cache with automatic installation disabled. The `car-ui` and `car-platform` `--all-targets` check with the access-probe feature passed too. The extra whole-standard-workspace `--all-targets` check hit the `car-engine` integration fixture's `Store` implementation (`records_in` versus required `records_where`). The same two compiler errors reproduced on the unmoved checkout. Workspace-wide `cargo fmt` also hit Windows error 206 in a longer scratch path. The formatter now takes the exact packages from offline metadata and formats them separately.
+
+The initial Python group ran 366 checks, including the then-current tool tests and the complete split-run discovery. Four Rust I15 cases reported long-file findings. The workflow YAML parser case skipped because PyYAML is unavailable in the local interpreter. All remaining cases passed, including the fast-check job partition, workflow privilege checks, Python/Rust lane shape, Korean files and repository hygiene. All 29 current tool unit tests passed, including the failing-child diagnostic check. An additional group ran 68 GUI-source, repeat, refresh-workflow and generated-gate checks. Only the repeat coverage case failed. Both layouts report the missing `rust-thread` answer for `car-platform/src/ui/access/probe/reader.rs | start | spawn_deep`. The final one-command run finished both offline workspace checks and then exited 1 at that repeat failure, after 218 structure checks with the same YAML skip. The dry run passed and left the checkout clean.
+
+The four I15 failures reproduced on a fresh, unmoved checkout at `8e933f6fd`: both `SafetyScansAndSizesTests` methods and `ShownToFail.test_i15_a_listed_file_that_shrank_passes_and_is_told_to_lower_its_pin` and `test_i15_a_new_file_over_700_lines`. The common findings are `fleet.rs` 1,660/1,605, `cli.rs` 2,316/2,305, `actions.rs` 1,066/1,058, `settings/mod.rs` 803/700 without a pin, and `checkup.rs` 1,166/1,143. The line ceilings and assertions stay intact. These are source-tip findings for the maintainer, outside the folder-move approvals.
+
+The proof covered 984 frozen files, with 531 unchanged, 435 path-only, ten same-reads, one released-helper amendment, six retired, one no-verdict dealing file and zero failures or judge problems. All 324 prior amendment entries and the preceding ledger sections remained identical. All ten recorded read sets matched, including the unchanged 600-input privacy scan with its pre-existing bare-host assertion failure. Both standards documents passed the reversible byte check. `tests/data/durations.json` retains the existing no-verdict classification for CI scheduling estimates.
+
+GitHub still needs to judge the packaged DLL probes, split fast-check jobs, artifact handoffs, and generated main/ko views. The real release builds, executable stamps and runtime bytes, GUI acceptance and rustdiff need their own runs. The local archive comparison exercises both builders' staging paths with pinned runtime names and executable stand-ins.
+
+All four detached rehearsal worktrees and the 21 logs and evidence files were removed. Automatic approval review rejected recursive cleanup of five `car-v0629-move-final-*` staging and test directories in `build/cache/car-v0629-move-scratch/.proof` with `approval request failed`. The existing scratch clone and those ignored directories remain.
+
+## Earlier rehearsals and the December 22 decisions
+
+Use the commands at the top for v0.6.29. The sequences below record how the previous candidates were rehearsed.
+
+### Maintainer decisions of 2026-12-22 (published v0.6.28)
 
 The maintainer accepted the recommended scope changes for the ten files listed in the prior report, and path spelling changes in both standards documents. The old v0.6.26 amendment digests stay intact. Eight of the ten files already have substantive, authenticated amendments, so the comparison begins with their approved pre-move bytes; two begin with the tag bytes. The new same-reads kind derives the expected syntax tree from the exact anchored path-computation rules and compares every resulting byte and AST node. The v0.6.10 helper gate adds a dated module amendment for `srcscan` with the generated digest. The existing scenario amendments still apply. The standards exception authenticates both original document digests, then applies the same reversible path-only judge on the actual text. No marker is added to either document.
 
@@ -103,13 +154,13 @@ index 8d62f90ee..ae97c07fe 100644
 +        name = revision_path(tree, ref, name, missing_ok=True)
 ```
 
-## Current decision and procedure (2026-12-22)
+## December 22 candidate procedure
 
 Candidate `2b5ac0b05` merges dev `9018a1481`. The maintainer has approved retaining the published compatibility file at `advanced/compat/codex_compat_advanced.json` and a machine-checked path-only amendment kind. The prior rehearsal below is historical; where it used two copies or left the amendment policy open, these instructions supersede it.
 
 The move now renames the children of `advanced/` except the compatibility directory, which contains exactly one tracked file. Current source, bootstrap and historical releases continue to use that same published path. No second data file is synthesized. The rewrite verifies the selected choice and the complete staged path inventory against the pre-move revision.
 
-### Commands for the real release tip
+### Commands drafted for that release tip
 
 Run from the release checkout in PowerShell after the tool, this report and its tests are committed and the release tag is out. This is the procedure for the maintainer, not a commit performed by this rehearsal.
 

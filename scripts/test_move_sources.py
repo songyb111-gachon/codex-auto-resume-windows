@@ -1,4 +1,6 @@
 """Isolated tests for the migration's path-only proof and path rules."""
+from contextlib import redirect_stdout
+import io
 import unittest
 import json
 import subprocess
@@ -7,12 +9,82 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+import move_sources
 from move_sources import (COMPAT, authenticated, digest, new_path, old_path,
                           path_inventory, path_only, path_rewrite, rewrite_text, revision_path, format_workspaces,
                           read_digest, read_set_matches, same_reads_ast, released_gate_source, repository_enumeration)
+from migration_gate import judge_baseline
 
 
 class MoveTests(unittest.TestCase):
+    def test_package_dlls_and_fast_check_share_the_moved_workspace(self):
+        workflow = ('working-directory: rust\n'
+                    'if [ "${{ matrix.workspace }}" = rust ]; then\n'
+                    'CAR_CORE_DLL="$GITHUB_WORKSPACE/rust/target/release/car_core.dll"\n'
+                    'CAR_CORE_DLL="$GITHUB_WORKSPACE/advanced/rust/target/release/car_core.dll"\n'
+                    'part: [standard, advanced-days, advanced-rest]\n')
+        expected = (workflow.replace('working-directory: rust', 'working-directory: src/rust')
+                    .replace('= rust ]', '= src/rust ]')
+                    .replace('$GITHUB_WORKSPACE/', '$GITHUB_WORKSPACE/src/'))
+        self.assertEqual(rewrite_text(workflow, ".github/workflows/rust.yml", "keep", self.inventory), expected)
+        with self.assertRaisesRegex(ValueError, "relocated workspace consumer"):
+            rewrite_text(workflow.replace("= rust ]", "= changed ]"), ".github/workflows/rust.yml", "keep", self.inventory)
+
+    def test_repeat_workspace_tuple_and_moved_reader_parent(self):
+        text = 'STANDARD, ADVANCED = ("rust", "car-harness"), ("advanced/rust", "car-adv")\n'
+        inventory = {"rust", "advanced", "advanced/rust"}
+        self.assertEqual(path_rewrite(text, "tests/repeatcheck/repeatrust.py", "keep", inventory),
+                         'STANDARD, ADVANCED = ("src/rust", "car-harness"), ("src/advanced/rust", "car-adv")\n')
+        reader = 'ROOT = Path(__file__).resolve().parents[4]\n'
+        self.assertEqual(self.rewrite(reader, "rust/crates/car-ui/tests/readers.py"), reader.replace('[4]', '[5]'))
+
+    def test_intended_text_keeps_escapes_number_spelling_and_line_endings(self):
+        path = "tests/rustdiff/intended.json"
+        old = '{\r\n  "at" : "rust/crates/core/src/lib.rs", "seconds": 1.00e+0, "text": "\\u1234"\r\n}\r\n'
+        inventory = {"rust", "rust/crates", "rust/crates/core/src/lib.rs"}
+        self.assertEqual(rewrite_text(old, path, "keep", inventory), old.replace('"rust/', '"src/rust/'))
+
+    def test_preflight_reuses_the_original_judge_for_unchanged_files(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "tests" / "test_tag_amendments.py").read_text(encoding="utf-8")
+        listing = {key: {} for key in ("amended", "retired", "restored", "dev", "no_verdict")}
+        tagged = {"example.py": b"old"}
+        self.assertEqual(judge_baseline(source, listing, tagged, tagged, digest), [])
+        self.assertTrue(judge_baseline(source, listing, tagged, {"example.py": b"other"}, digest))
+
+    def test_migration_preview_checks_the_plan_without_audit_or_writes(self):
+        root = Path(".")
+        with (mock.patch.object(move_sources, "move_plan", return_value=(["rust/fixture.txt"], [])),
+              mock.patch.object(move_sources, "git", return_value=b"base\n"),
+              mock.patch.object(move_sources, "blobs", return_value={"rust/fixture.txt": b"source"}),
+              mock.patch.object(move_sources, "move") as move,
+              mock.patch.object(move_sources, "rewrite_plan") as plan,
+              mock.patch.object(move_sources, "measure_reads") as measure,
+              mock.patch.object(move_sources, "apply_rewrite") as apply):
+            move_sources.migrate(root, "keep", True)
+        move.assert_called_once_with(root, "keep", True)
+        plan.assert_called_once_with(root, "keep", "base", None, ["rust/fixture.txt"],
+                                     {"src/rust/fixture.txt": b"source"}, moved=False)
+        measure.assert_not_called()
+        apply.assert_not_called()
+
+    def test_rewrite_requires_renames_with_the_original_blobs(self):
+        original = b"100644 blob original\trust/fixture.txt\0"
+        staged = b"100644 original 0\tsrc/rust/fixture.txt\0"
+        with mock.patch.object(move_sources, "git", side_effect=(original, staged)):
+            move_sources.verify_moved_index(Path("."), "base", "keep")
+        with mock.patch.object(move_sources, "git", side_effect=(original, staged.replace(b"original", b"edited"))):
+            with self.assertRaisesRegex(ValueError, "src/rust/fixture.txt"):
+                move_sources.verify_moved_index(Path("."), "base", "keep")
+
+    def test_the_offline_build_can_find_the_installed_toolchain_from_scratch_home(self):
+        with mock.patch.dict(move_sources.os.environ, {"RUSTUP_HOME": "toolchains", "CARGO_HOME": "crate-cache"}):
+            env = move_sources.rust_environment({"USERPROFILE": "scratch-profile", "CODEX_HOME": "scratch-codex"})
+        self.assertEqual(env["USERPROFILE"], "scratch-profile")
+        self.assertEqual(env["CODEX_HOME"], "scratch-codex")
+        self.assertEqual((env["RUSTUP_HOME"], env["CARGO_HOME"]), ("toolchains", "crate-cache"))
+        self.assertEqual((env["RUSTUP_AUTO_INSTALL"], env["CARGO_NET_OFFLINE"]), ("0", "true"))
+
     def test_only_repository_enumeration_targets_are_recorded(self):
         inventory = path_inventory(["src/core.py", "build/tool.py"])
         self.assertTrue(repository_enumeration("src", inventory))
@@ -131,11 +203,32 @@ class MoveTests(unittest.TestCase):
         old = '{"gui/Window.cs": "' + 'a' * 64 + '"}'
         self.assertEqual(self.rewrite(old, "assets/screenshots.json"), old.replace('gui/', 'src/gui/'))
 
-    def test_formatting_visits_both_relocated_workspaces(self):
-        with mock.patch("move_sources.subprocess.run") as run:
+    def test_formatting_runs_each_workspace_package_separately(self):
+        metadata = {"workspace_members": ["ui", "core"], "packages": [
+            {"id": name, "name": "car-" + name} for name in ("ui", "core", "outside")]}
+
+        def result(command, **_):
+            output = json.dumps(metadata) if command[1] == 'metadata' else ''
+            return subprocess.CompletedProcess(command, 0, output)
+
+        with mock.patch("move_sources.subprocess.run", side_effect=result) as run:
             format_workspaces(Path('.'))
-        self.assertEqual([call.kwargs['cwd'].as_posix() for call in run.call_args_list], ['src/rust', 'src/advanced/rust'])
-        self.assertTrue(all(call.args[0] == ['cargo', 'fmt'] and call.kwargs['check'] for call in run.call_args_list))
+        self.assertEqual([call.kwargs['cwd'].as_posix() for call in run.call_args_list],
+                         ['src/rust'] * 3 + ['src/advanced/rust'] * 3)
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(commands, [
+            ['cargo', 'metadata', '--no-deps', '--locked', '--offline', '--format-version', '1'],
+            ['cargo', 'fmt', '--package', 'car-core'],
+            ['cargo', 'fmt', '--package', 'car-ui'],
+        ] * 2)
+
+    def test_a_failing_child_reports_both_output_streams(self):
+        output = io.StringIO()
+        program = "import sys; print('progress', flush=True); print('diagnostic', file=sys.stderr); sys.exit(9)"
+        with redirect_stdout(output), self.assertRaises(subprocess.CalledProcessError) as failed:
+            move_sources.check_command([sys.executable, '-c', program], Path.cwd(), None)
+        self.assertEqual(failed.exception.returncode, 9)
+        self.assertEqual(output.getvalue().splitlines(), ['progress', 'diagnostic'])
 
     def test_paths(self):
         for path in self.inventory - {"."}:

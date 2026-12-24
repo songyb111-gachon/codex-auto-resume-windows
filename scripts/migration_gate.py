@@ -1,5 +1,19 @@
 """Generate the v0.6.26 gate's relocation support without editing its old judge."""
 
+import ast
+
+
+def judge_baseline(source, listing, tagged, current, digest):
+    """Run the existing gate's pure byte judge before generating any patch."""
+    tree = ast.parse(source)
+    judge, = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "judge"]
+    namespace = {}
+    exec(compile(ast.Module(body=[judge], type_ignores=[]), "<tag amendment judge>", "exec"), namespace)
+    # The judge uses blob IDs only for equality and None for absence. The
+    # normalized byte digests supply both without writing Git objects.
+    measured = {path: digest(data) if data is not None else None for path, data in current.items()}
+    return namespace["judge"](listing, {path: digest(data) for path, data in tagged.items()}, measured, measured)
+
 
 PLANTS = '''
     def path_case(self, old, now, *, listed=True, extra_paths=(), amended=False):
