@@ -4,6 +4,7 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::SystemTime;
 
 use car_codex::source::LocalSource;
+use car_engine::tosession::{sdk_stamp, session_owner};
 use car_machine::json::Value;
 use car_policy::plug::Alternative;
 
@@ -23,12 +24,11 @@ pub(super) fn choice(record: &Value) -> String {
     format!("host:{}", crate::engine::goaltry::key_of(&key_of(record)))
 }
 
-fn stamp(version: &str) -> i64 {
-    if version.is_empty() {
-        return 1;
-    }
-    let bytes = car_machine::hash::sha256(version.as_bytes());
-    (i64::from_le_bytes(bytes[..8].try_into().expect("eight bytes")) & (i64::MAX >> 1)) + 2
+fn thread_choice(thread: &Value) -> String {
+    format!(
+        "host:thread:{}",
+        crate::engine::goaltry::key_of(text(thread).unwrap_or_default())
+    )
 }
 
 /// What each file said, kept while its size and time stay as they were: a waiting conversation is asked about at every
@@ -85,19 +85,40 @@ impl Runtime {
                 .and_then(|home| requires_vscode(&home, field(record, "thread_id")));
             return restricted != Some(true);
         }
+        let thread = field(record, "thread_id");
+        if answer.is(Alternative::QueueForOpen) {
+            return !self.agents_wait(thread, None, self.host_origin(record));
+        }
         if !answer.is(Alternative::ToSession) {
             return true;
         }
-        let sdk = text(field(record, "agent_host_version"));
-        if sdk.is_none() && !self.host_origin(record) {
-            return true;
+        // A v0.6.29 preview could stamp a rejected route. A new P16
+        // selection is still unsent, so that option cannot describe it.
+        if self.state.discard_old_attempt(&choice(record)).is_err() {
+            return false;
         }
-        self.state
-            .host_attempt(&choice(record), stamp(sdk.unwrap_or_default()))
-            .unwrap_or(false)
+        // The actual holder wins over the originator. A terminal or
+        // extension can now hold a chat started in Agents, and vice versa.
+        let sdk = text(field(record, "agent_host_version"));
+        sdk.is_none_or(|sdk| !self.agents_wait(thread, Some(sdk), false))
     }
 
-    pub(super) fn agent_host_missed(&self, record: &Value) -> bool {
-        self.state.host_end(&choice(record), true).unwrap_or(false) || self.host_origin(record)
+    pub(crate) fn agents_wait(&self, thread: &Value, sdk: Option<&str>, origin: bool) -> bool {
+        self.state
+            .host_waiting(sdk.map(sdk_stamp), &thread_choice(thread), origin)
+            .unwrap_or(true)
+    }
+
+    pub(super) fn host_end(&self, record: &Value, missed: bool) -> bool {
+        let bound = session_owner(field(record, "gate_eval")).map(|(_, sdk)| sdk);
+        self.state
+            .host_end(
+                &choice(record),
+                &thread_choice(field(record, "thread_id")),
+                bound,
+                field(record, "submitted_at"),
+                missed,
+            )
+            .unwrap_or(true)
     }
 }

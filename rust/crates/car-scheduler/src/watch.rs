@@ -269,6 +269,15 @@ pub fn watch_record<H: Host>(host: &mut H, row: &Row) -> Py<()> {
         return correlate(host, row, first);
     }
     if state_of(row) == Some(RecordState::WithdrawnUnconfirmed) {
+        // A crash may separate the durable delete receipt from P14. Replay
+        // only the private session receipt, never the other move handlers.
+        if text_of(row, "last_error") == Some("session_expired")
+            && truthy(get(row, "withdraw_deleted"))
+            && session_owner(get(row, "gate_eval")).is_some()
+            && host.to_session(row)
+        {
+            host.moved(row, "session_withdrawn");
+        }
         return settle(host, row);
     }
     if truthy(get(row, "queue_id")) {
@@ -555,7 +564,11 @@ pub fn withdraw<H: Host>(host: &mut H, row: &Row, queue_ids: &[Value], reason: &
             FLAG_WITHDRAW_DELETED,
         )?;
         // P14 is told why (v0.6.15-beta): a tripwire reads not_delivered_on_open there.
-        host.moved(&told(&reason), RecordState::WithdrawnUnconfirmed.as_str());
+        let mut receipt = told(&reason);
+        if shown == "session_expired" && session_owner(get(row, "gate_eval")).is_some() {
+            receipt.insert("withdraw_deleted".into(), Value::Bool(true));
+        }
+        host.moved(&receipt, RecordState::WithdrawnUnconfirmed.as_str());
         host.log(
             Some(&thread),
             "withdrawn_unconfirmed",
@@ -604,7 +617,11 @@ pub fn withdraw<H: Host>(host: &mut H, row: &Row, queue_ids: &[Value], reason: &
     ]);
     host.watch_store()
         .update(&key, &changes, Some(now), Some("withdraw"), 0)?;
-    host.moved(&told(&reason), RecordState::WithdrawnUnconfirmed.as_str());
+    let mut receipt = told(&reason);
+    if shown == "session_expired" {
+        receipt.insert("session_delete_unknown".into(), Value::Bool(true));
+    }
+    host.moved(&receipt, RecordState::WithdrawnUnconfirmed.as_str());
     host.log(
         Some(&thread),
         "withdrawn_unconfirmed",
@@ -713,3 +730,17 @@ pub fn settle<H: Host>(host: &mut H, row: &Row) -> Py<()> {
 
 mod correlate;
 pub use correlate::correlate;
+
+/// Private evidence attached to the gate vector of an Agents submission.
+pub fn session_owner(gates: &Value) -> Option<(String, i64)> {
+    let Value::Object(map) = car_machine::json::from_str(text(gates)?).ok()? else {
+        return None;
+    };
+    let Value::Array(pair) = map.get("session_owner")? else {
+        return None;
+    };
+    let [Value::Str(identity), Value::Int(version)] = pair.as_slice() else {
+        return None;
+    };
+    Some((identity.as_str()?.to_owned(), version.as_i64()?))
+}

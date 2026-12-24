@@ -373,7 +373,12 @@ fn plug(
     // goal_continuation, and other_sessions for its tripwire (off unless a case turns it on; never asked here).
     let definitions: Vec<CapabilityDef> = car_adv::registry::definitions()
         .into_iter()
-        .filter(|each| each.id == goal::CAPABILITY || each.id == "other_sessions")
+        .filter(|each| {
+            matches!(
+                each.id.as_str(),
+                goal::CAPABILITY | "other_sessions" | "queue_for_open"
+            )
+        })
         .collect();
     let registry = Arc::new(Registry::new(definitions).expect("registry"));
     let tries = Arc::new(GoalTries::new(Box::new(SharedFile(Arc::clone(file)))));
@@ -429,6 +434,9 @@ fn plug(
                 move |definition: &CapabilityDef, paths: &car_config::Paths| {
                     if definition.id == "other_sessions" {
                         return car_adv::engine::sessions::make(paths);
+                    }
+                    if definition.id == "queue_for_open" {
+                        return car_adv::engine::foropen::make(paths);
                     }
                     (definition.id == goal::CAPABILITY)
                         .then(|| goal::make_with(paths, world.clone()))
@@ -1816,28 +1824,31 @@ fn a_host_miss_survives_restart_but_only_blocks_that_sdk_until_reset() {
             UnloadedAnswer::Queued(Alternative::ToSession)
         )
     };
-    let miss = |core: &Core, id: &str| {
+    let miss = |core: &Core, id: &str, sdk: &str| {
         let row = row_of(&[
             ("interruption_id", Value::from(id)),
+            ("thread_id", Value::from(THREAD)),
+            ("submitted_at", Value::Float(T0)),
+            ("withdraw_deleted", Value::Bool(true)),
             ("withdraw_reason", Value::from("not_delivered_on_open")),
-            (
-                "gate_eval",
-                Value::from(r#"{"thread_available":["PASS","session"]}"#),
-            ),
+            ("gate_eval", agent_gates(sdk)),
         ]);
         core.plug
             .moved(&Value::Object(row), "withdrawn_unconfirmed");
     };
     assert!(ask(&case.core, "first", Some("1.2.3")));
     case.restart();
-    miss(&case.core, "first");
+    miss(&case.core, "first", "1.2.3");
     case.restart();
     assert!(!ask(&case.core, "second", Some("1.2.3")));
     assert!(ask(&case.core, "terminal", None));
     assert!(ask(&case.core, "extension", None));
     assert!(ask(&case.core, "updated", Some("1.2.4")));
-    miss(&case.core, "updated");
+    assert!(!ask(&case.core, "stable", Some("1.2.3")));
+    miss(&case.core, "updated", "1.2.4");
     assert!(!ask(&case.core, "waiting", Some("1.2.4")));
+    assert!(!ask(&case.core, "still-waiting", Some("1.2.3")));
+    case.set(60.0);
     let made = plug(
         &case.base,
         &case.codex,
@@ -1853,4 +1864,172 @@ fn a_host_miss_survives_restart_but_only_blocks_that_sdk_until_reset() {
     arm(&made, "other_sessions", "armed");
     case.restart();
     assert!(ask(&case.core, "reset", Some("1.2.4")));
+    assert!(ask(&case.core, "reset-stable", Some("1.2.3")));
+    // Settlement of the old receipt cannot undo an explicit reset.
+    miss(&case.core, "first", "1.2.3");
+    assert!(ask(&case.core, "still-reset", Some("1.2.3")));
+}
+
+const SESSION_GATE: &str = r#"{"thread_available":["PASS","session"]}"#;
+
+fn agent_gates(sdk: &str) -> Value {
+    let held = Value::Array(vec![
+        Value::from(7_i64),
+        Value::Float(17.5),
+        Value::from(sdk),
+    ]);
+    Value::from(
+        car_engine::tosession::session_gates(SESSION_GATE, &held)
+            .unwrap()
+            .as_str(),
+    )
+}
+
+const SESSION_ID: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+fn offered(core: &Core, session: bool) -> bool {
+    let mut row = row_of(&[
+        ("interruption_id", Value::from(SESSION_ID)),
+        ("thread_id", Value::from(THREAD)),
+        ("category", Value::from("usage_limit")),
+        (
+            "holder",
+            Value::from(if session { "session" } else { "app_free" }),
+        ),
+    ]);
+    if session {
+        row.insert("agent_host_version".into(), Value::from("1.2.3"));
+    }
+    matches!(core.plug.unloaded(&Value::Object(row)), car_policy::plug::UnloadedAnswer::Queued(word)
+        if word == if session { Alternative::ToSession } else { Alternative::QueueForOpen })
+}
+
+#[test]
+fn agent_host_moved_across_each_restart_boundary() {
+    car_adv::engine::supervise::install_codex_home(Box::new(|paths| Ok(paths.home.clone())));
+    for cut in [
+        "before-send",
+        "after-send",
+        "before-stamp",
+        "after-stamp",
+        "before-settle",
+        "after-settle",
+    ] {
+        let mut case = Case::with(cut, "off", &["other_sessions", "queue_for_open"]);
+        case.interrupted(SESSION_ID);
+        assert!(offered(&case.core, false), "{cut}");
+        assert!(offered(&case.core, true), "{cut}");
+        if cut == "before-send" {
+            case.restart();
+            assert!(offered(&case.core, true));
+            assert_eq!(case.ordinary(), 0);
+            continue;
+        }
+        assert_eq!(case.tick(SESSION_ID, 1.0), Sent::Ordinary);
+        case.core
+            .update(
+                SESSION_ID,
+                &row_of(&[
+                    ("gate_eval", agent_gates("1.2.3")),
+                    ("to_session", Value::Bool(true)),
+                ]),
+                None,
+                None,
+                0,
+            )
+            .unwrap();
+        if cut == "after-send" {
+            case.restart();
+            case.at(2.0);
+            assert_eq!(case.state(SESSION_ID), "queued");
+        }
+        case.set(302.0);
+        let row = case.row(SESSION_ID);
+        let id = get(&row, "queue_id").clone();
+        if cut == "before-stamp" {
+            // Core's delete and UPDATE committed, P14 never ran.
+            assert_eq!(
+                case.core
+                    .delete_queue(THREAD, text_of(&row, "queue_id").unwrap())
+                    .unwrap(),
+                Value::Bool(true)
+            );
+            case.core
+                .update(
+                    SESSION_ID,
+                    &row_of(&[
+                        ("state", Value::from("withdrawn_unconfirmed")),
+                        ("withdraw_deleted", Value::Bool(true)),
+                        ("withdrawn_at", Value::Float(case.now())),
+                        ("withdraw_reason", Value::from("not_delivered_on_open")),
+                        ("last_error", Value::from("session_expired")),
+                    ]),
+                    None,
+                    None,
+                    0,
+                )
+                .unwrap();
+            case.restart();
+        } else {
+            watch::withdraw(&mut case.core, &row, &[id], "session_expired").unwrap();
+            assert!(!offered(&case.core, true), "{cut}");
+            if cut == "after-stamp" {
+                case.restart();
+            }
+            case.at(303.0);
+            if cut == "before-settle" {
+                case.restart();
+            }
+        }
+        case.at(603.0);
+        if cut == "after-settle" {
+            case.restart();
+        }
+        assert_eq!(case.state(SESSION_ID), "waiting_reset", "{cut}");
+        assert!(!offered(&case.core, true), "{cut}");
+        assert!(!offered(&case.core, false), "{cut}");
+        assert_eq!((case.ordinary(), case.deleted()), (1, 1));
+        assert!(lock(&case.codex.queue).is_empty());
+    }
+}
+
+#[test]
+fn agent_host_selection_cannot_own_a_later_extension_timeout() {
+    let case = Case::with("rejected-host", "off", &["other_sessions"]);
+    assert!(offered(&case.core, true));
+    let row = row_of(&[
+        ("interruption_id", Value::from(SESSION_ID)),
+        ("thread_id", Value::from(THREAD)),
+        ("submitted_at", Value::Float(T0)),
+        ("gate_eval", Value::from(SESSION_GATE)),
+        ("withdraw_reason", Value::from("not_delivered_on_open")),
+    ]);
+    case.core
+        .plug
+        .moved(&Value::Object(row), "withdrawn_unconfirmed");
+    assert!(
+        !case.core.plug.wants(Point::Sessions),
+        "the ordinary session tripwire still works"
+    );
+}
+
+#[test]
+fn agent_host_unconfirmed_delete_neither_releases_nor_pauses() {
+    let mut case = Case::with("delete-unknown", "off", &["other_sessions"]);
+    case.interrupted(SESSION_ID);
+    assert_eq!(case.tick(SESSION_ID, 1.0), Sent::Ordinary);
+    let mut row = case.row(SESSION_ID);
+    row.insert("to_session".into(), Value::Bool(true));
+    row.insert("gate_eval".into(), agent_gates("1.2.3"));
+    case.core.update(SESSION_ID, &row, None, None, 0).unwrap();
+    lock(&case.codex.queue).clear();
+    lock(&case.codex.deletes).push(false);
+    case.set(302.0);
+    let id = get(&row, "queue_id").clone();
+    watch::withdraw(&mut case.core, &row, &[id], "session_expired").unwrap();
+    case.restart();
+    case.at(603.0);
+    assert_eq!(case.state(SESSION_ID), "submission_unknown");
+    assert_eq!(case.ordinary(), 1);
+    assert!(offered(&case.core, true));
 }

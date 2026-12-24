@@ -252,6 +252,12 @@ impl Engine {
         let now = self.now();
         if let Some((at, value)) = self.loaded_cache.get(thread_id)
             && (0.0..self.options.loaded_check_seconds).contains(&(now - at))
+            // session_holder belongs to the backend's last look, possibly
+            // at a different thread. Never pair it with cached "elsewhere".
+            && (self.plug.is_null()
+                || !pyval::is(value, "elsewhere")
+                || (now == *at && self.session_holders.get(&format!("seen:{thread_id}"))
+                    == Some(&self.backend.session_holder())))
         {
             return Ok(value.clone());
         }
@@ -263,6 +269,12 @@ impl Engine {
         };
         if self.loaded_cache.len() > 512 {
             self.loaded_cache.clear();
+            self.session_holders
+                .retain(|key, _| !key.starts_with("seen:"));
+        }
+        if !self.plug.is_null() && pyval::is(&value, "elsewhere") {
+            self.session_holders
+                .insert(format!("seen:{thread_id}"), self.backend.session_holder());
         }
         self.loaded_cache
             .insert(thread_id.to_owned(), (now, value.clone()));
