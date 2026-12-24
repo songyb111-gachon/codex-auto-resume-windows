@@ -355,14 +355,21 @@ impl car_scheduler::Store for AskStore {
             ],
         ))
     }
-    fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Map>> {
-        maps(store(
+    fn records_where(
+        &self,
+        states: &[&str],
+        home_key: Option<&str>,
+        wanted: &mut dyn FnMut(&Map) -> bool,
+    ) -> Py<Vec<Map>> {
+        let mut rows = maps(store(
             "records_in",
             vec![
                 Value::Array(states.iter().map(|state| s(state)).collect()),
                 opt_s(home_key),
             ],
-        ))
+        ))?;
+        rows.retain(wanted);
+        Ok(rows)
     }
 }
 

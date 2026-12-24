@@ -2207,7 +2207,7 @@ fn a_starting_watcher_tells_once_how_the_one_before_it_ended() {
         ("unpicked", &[Recovered], None, Some(true), &[]),
     ];
     for (case, events, mark, restarted, expected) in cases {
-        let (home, store) = pushed(case, events);
+        let (home, store) = pushed(&format!("starting-watcher-{case}"), events);
         // an old restart is of another end
         home.0
             .restart_noted(&1.into(), &true.into(), &Value::Float(last - 900.0))

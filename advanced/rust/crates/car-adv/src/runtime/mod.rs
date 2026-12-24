@@ -45,6 +45,7 @@ use std::thread::ThreadId;
 
 use car_config::Paths;
 use car_machine::json::{Map, Value};
+use car_machine::textset::TextSet;
 use car_policy::plug::Point;
 
 use crate::arming::{Arming, CoreView, MeasuredFn, PolicyFn, Setup, States, ViewFn};
@@ -329,7 +330,7 @@ pub struct Runtime {
     pub(crate) acted: RefCell<BTreeMap<String, BTreeSet<Acted>>>,
     pub(crate) pooled: RefCell<BTreeMap<String, Vec<String>>>,
     pub(crate) texted: RefCell<BTreeMap<String, Vec<String>>>,
-    pub(crate) noted: RefCell<HashSet<String>>,
+    pub(crate) noted: RefCell<TextSet>,
     pub(crate) skipped: RefCell<HashSet<(String, String)>>,
     pub(crate) records_turn: Cell<usize>,
     pub(crate) start_held: RefCell<Value>,
@@ -426,7 +427,7 @@ impl Shared {
                 acted: RefCell::new(BTreeMap::new()),
                 pooled: RefCell::new(BTreeMap::new()),
                 texted: RefCell::new(BTreeMap::new()),
-                noted: RefCell::new(HashSet::new()),
+                noted: RefCell::new(TextSet::new()),
                 skipped: RefCell::new(HashSet::new()),
                 records_turn: Cell::new(0),
                 start_held: RefCell::new(Value::Null),
@@ -717,8 +718,7 @@ impl Runtime {
         if noted.len() >= NOTED_LIMIT {
             noted.clear();
         }
-        noted.insert(key);
-        true
+        noted.insert(&key)
     }
 
     /// `_once(code, definition, point, answer, record)`: one journal line per capability, point, answer and record in a

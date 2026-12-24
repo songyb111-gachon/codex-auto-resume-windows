@@ -45,7 +45,12 @@ impl car_scheduler::Store for NoStore {
     fn release_withdrawn(&self, _: &str, _: f64, _: &Withdrawn) -> Py<bool> {
         Err(NONE)
     }
-    fn records_in(&self, _: &[&str], _: Option<&str>) -> Py<Vec<Row>> {
+    fn records_where(
+        &self,
+        _: &[&str],
+        _: Option<&str>,
+        _: &mut dyn FnMut(&Row) -> bool,
+    ) -> Py<Vec<Row>> {
         Err(NONE)
     }
 }

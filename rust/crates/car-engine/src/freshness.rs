@@ -476,7 +476,7 @@ impl Engine {
         }
         let now = self.now();
         let mut due = Vec::new();
-        for row in self.store.records_in(WAITING, None)? {
+        for row in self.store.records_where(WAITING, None, &mut |_| true)? {
             let whole = Value::Object(row.clone());
             let asleep = if power::fell_due(&whole, &Value::Float(since), &Value::Float(woke))? {
                 true

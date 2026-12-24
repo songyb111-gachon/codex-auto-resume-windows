@@ -1000,8 +1000,12 @@ fn listed(runtime: &Runtime) -> Result<Vec<Map>> {
     }
     let store = kit::core(runtime)?;
     let failed = |_| Error::state("cannot read core's state");
-    let mut found = store.pending().map_err(failed)?;
-    found.extend(store.history(false, ROWS_READ).map_err(failed)?);
+    let mut found = store.pending_of(session_rows::LISTED).map_err(failed)?;
+    found.extend(
+        store
+            .history_of(false, ROWS_READ, session_rows::LISTED)
+            .map_err(failed)?,
+    );
     let mut seen: Vec<Value> = Vec::new();
     let mut once = Vec::new();
     for row in found {

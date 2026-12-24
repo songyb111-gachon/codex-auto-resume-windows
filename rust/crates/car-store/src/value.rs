@@ -237,10 +237,41 @@ pub fn rows(
     sql: &str,
     parameters: &[Value],
 ) -> rusqlite::Result<Vec<Row>> {
-    let mut statement = connection.prepare(sql)?;
+    let mut found = Vec::new();
+    each_row(connection, sql, parameters, |row| found.push(row))?;
+    Ok(found)
+}
+
+/// [`rows`] of a statement the connection keeps prepared.
+pub fn rows_kept(
+    connection: &Connection,
+    sql: &str,
+    parameters: &[Value],
+) -> rusqlite::Result<Vec<Row>> {
+    let mut found = Vec::new();
+    let mut statement = connection.prepare_cached(sql)?;
+    step(&mut statement, parameters, &mut |row| found.push(row))?;
+    Ok(found)
+}
+
+/// [`rows`], each handed to `take` as it is read and none held here: for a table that grows with a person's history,
+/// where only what `take` keeps should stay in memory.
+pub fn each_row(
+    connection: &Connection,
+    sql: &str,
+    parameters: &[Value],
+    mut take: impl FnMut(Row),
+) -> rusqlite::Result<()> {
+    step(&mut connection.prepare(sql)?, parameters, &mut take)
+}
+
+fn step(
+    statement: &mut rusqlite::Statement<'_>,
+    parameters: &[Value],
+    take: &mut dyn FnMut(Row),
+) -> rusqlite::Result<()> {
     let bound: Vec<Sql<'_>> = parameters.iter().map(Sql).collect();
     let mut rows = statement.query(rusqlite::params_from_iter(bound.iter()))?;
-    let mut found = Vec::new();
     while let Some(row) = rows.next()? {
         let statement = row.as_ref();
         let mut map = Row::with_capacity(statement.column_count());
@@ -248,9 +279,87 @@ pub fn rows(
             let name = statement.column_name(index)?;
             map.insert(key(name), from_sql(row.get_ref(index)?)?);
         }
-        found.push(map);
+        take(map);
     }
-    Ok(found)
+    Ok(())
+}
+
+/// What `check` makes of every row of a query, a row at a time. The refusal is the one a reading of all the rows before
+/// the first is checked would give: a row that cannot be read, wherever it is, before a row `check` refuses.
+pub fn checked<T>(
+    connection: &Connection,
+    sql: &str,
+    parameters: &[Value],
+    mut check: impl FnMut(Row) -> crate::errors::Result<T>,
+) -> crate::errors::Result<Vec<T>> {
+    judged(&mut |row| check(row).map(Some), |take| {
+        each_row(connection, sql, parameters, take)
+    })
+}
+
+/// Fetch in key order. A malformed primary key (even NULL is possible on an ordinary SQLite table)
+/// must get the original query's refusal, including a later failure to decode a column.
+pub fn checked_by<T>(
+    connection: &Connection,
+    keys: &str,
+    parameters: &[Value],
+    one: &str,
+    whole: &str,
+    mut check: impl FnMut(Row) -> crate::errors::Result<Option<T>>,
+) -> crate::errors::Result<Vec<T>> {
+    judged(&mut check, |take| {
+        each_by(connection, keys, parameters, one, whole, take)
+    })
+}
+
+// Share the two statements and fallback across all projections of a record.
+fn each_by(
+    connection: &Connection,
+    keys: &str,
+    parameters: &[Value],
+    one: &str,
+    whole: &str,
+    take: &mut dyn FnMut(Row),
+) -> rusqlite::Result<()> {
+    let mut ids = Vec::new();
+    {
+        let mut statement = connection.prepare(keys)?;
+        let mut rows = statement.query(rusqlite::params_from_iter(parameters.iter().map(Sql)))?;
+        while let Some(row) = rows.next()? {
+            let Ok(id) = row.get::<_, String>(0) else {
+                drop(rows);
+                return each_row(connection, whole, parameters, take);
+            };
+            ids.push(id);
+        }
+    }
+    let mut statement = connection.prepare(one)?;
+    let mut bound = vec![Value::Null];
+    bound.extend_from_slice(parameters);
+    for id in ids {
+        bound[0] = Value::from(id);
+        step(&mut statement, &bound, take)?;
+    }
+    Ok(())
+}
+
+fn judged<T>(
+    check: &mut dyn FnMut(Row) -> crate::errors::Result<Option<T>>,
+    read: impl FnOnce(&mut dyn FnMut(Row)) -> rusqlite::Result<()>,
+) -> crate::errors::Result<Vec<T>> {
+    let (mut found, mut refused) = (Vec::new(), None);
+    read(&mut |row| {
+        if refused.is_none() {
+            match check(row) {
+                Ok(kept) => found.extend(kept),
+                Err(error) => {
+                    found = Vec::new();
+                    refused = Some(error);
+                }
+            }
+        }
+    })?;
+    refused.map_or(Ok(found), Err)
 }
 
 /// Every row of a query as its values in column order (a plain tuple row). The count is read after a row is
@@ -325,6 +434,39 @@ pub fn words_but(all: &[&str], but: &[&str]) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_row_that_cannot_be_read_is_refused_before_one_that_does_not_hold_up() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE t (n); INSERT INTO t VALUES (1), (2), (3)")
+            .unwrap();
+        let asked = std::cell::Cell::new(0);
+        let odd = |row: Row| {
+            asked.set(asked.get() + 1);
+            match get(&row, "n") {
+                Value::Int(n) if n.as_i64() == Some(2) => Err(crate::errors::Error::store("two")),
+                n => Ok(n.clone()),
+            }
+        };
+        let all = "SELECT n FROM t ORDER BY n";
+        let refused = checked(&db, all, &[], odd).unwrap_err();
+        assert_eq!(refused.to_string(), "StoreError: two");
+        assert_eq!(
+            checked(&db, "SELECT n FROM t WHERE n<>2 ORDER BY n", &[], odd).unwrap(),
+            [int(1), int(3)]
+        );
+        assert_eq!(
+            asked.get(),
+            4,
+            "nothing is asked of a row after the first refused"
+        );
+        db.execute_batch("INSERT INTO t VALUES (CAST(x'ff' AS TEXT))")
+            .unwrap();
+        assert!(matches!(
+            checked(&db, all, &[], odd),
+            Err(crate::errors::Error::Sqlite(_))
+        ));
+    }
 
     #[test]
     fn an_int_and_a_float_compare_exactly() {

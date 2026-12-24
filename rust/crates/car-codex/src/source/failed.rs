@@ -96,15 +96,16 @@ impl LocalSource {
             .looked_up
     }
 
-    /// `owner(turns_id, turn_id)`, remembered where `remember` is set and both ids are text.
+    /// What `look` finds (`owner(turns_id, turn_id)`), remembered where `remember` is set and both ids are text.
     fn owner_for(
         &self,
         turns_id: Option<&str>,
         turn_id: Option<&str>,
         remember: bool,
+        look: impl FnOnce() -> Result<Owned>,
     ) -> Result<Owned> {
         let (true, Some(thread), Some(turn)) = (remember, turns_id, turn_id) else {
-            return self.owner(turns_id, turn_id);
+            return look();
         };
         let owners = || {
             self.owners
@@ -120,7 +121,7 @@ impl LocalSource {
                 return Ok(found);
             }
         }
-        let found = self.owner(turns_id, turn_id)?;
+        let found = look()?;
         owners().put(key, now, found.clone());
         Ok(found)
     }
@@ -163,7 +164,10 @@ impl LocalSource {
         let more = total.saturating_sub(kept);
         let rows = &rows[..kept.min(total)];
         let (mut seen, mut found, mut unchecked) = (0i64, Vec::new(), 0i64);
-        for row in rows {
+        // Every look comes back to each failure nobody has settled: their conversations are read together, not each on
+        // two connections of its own.
+        let mut candidates = batch::Candidates::new(rows);
+        for (position, row) in rows.iter().enumerate() {
             if let Some(limit) = deadline
                 && rollout::monotonic() > limit
             {
@@ -205,8 +209,11 @@ impl LocalSource {
                     0,
                 )
             } else {
+                let turn = turn.text();
                 let (owner, why, index) =
-                    self.owner_for(row.get("thread_id").text(), turn.text(), remember)?;
+                    self.owner_for(row.get("thread_id").text(), turn, remember, || {
+                        candidates.owner(self, position, turn)
+                    })?;
                 (
                     owner.map_or(Value::Null, |each| Value::from(each.as_str())),
                     why,

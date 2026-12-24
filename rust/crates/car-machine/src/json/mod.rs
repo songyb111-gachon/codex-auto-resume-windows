@@ -38,10 +38,12 @@
 pub(crate) mod depth;
 mod float;
 mod read;
+mod text;
 mod value;
 mod write;
 
 pub use depth::{DUMPS_LIST_LEVELS, DUMPS_OBJECT_LEVELS};
 pub use read::{ReadError, from_slice, from_str};
-pub use value::{Int, Map, NULL, Str, Value, dispose};
+pub use text::Str;
+pub use value::{Int, Map, NULL, Value, dispose};
 pub use write::{Error, MAX_INT_DIGITS, Options, to_string};

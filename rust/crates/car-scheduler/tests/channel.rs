@@ -149,12 +149,18 @@ impl Store for World {
         self.released.set(self.released.get() + 1);
         Ok(true)
     }
-    fn records_in(&self, states: &[&str], _: Option<&str>) -> Py<Vec<Row>> {
+    fn records_where(
+        &self,
+        states: &[&str],
+        _: Option<&str>,
+        wanted: &mut dyn FnMut(&Row) -> bool,
+    ) -> Py<Vec<Row>> {
         Ok(self
             .rows
             .borrow()
             .values()
             .filter(|row| text_of(row, "state").is_some_and(|state| states.contains(&state)))
+            .filter(|row| wanted(row))
             .cloned()
             .collect())
     }
@@ -313,7 +319,7 @@ impl Host for Core {
         &mut self.offset
     }
     fn records(&self, states: &[&str]) -> Py<Vec<Row>> {
-        self.world.records_in(states, None)
+        self.world.records_where(states, None, &mut |_| true)
     }
     fn proof(&self, row: &Row) -> String {
         text_of(row, "marker").unwrap_or_default().to_owned()

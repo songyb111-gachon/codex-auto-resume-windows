@@ -89,6 +89,14 @@ impl CodexHome {
         home
     }
 
+    /// A home that has lived already, its next identifiers from `made` on.
+    pub fn lived(root: &Path, made: u64) -> CodexHome {
+        CodexHome {
+            root: root.to_path_buf(),
+            made,
+        }
+    }
+
     fn db(&self, name: &str) -> Connection {
         let db = Connection::open(self.root.join(name)).expect("a scratch Codex database");
         // Scratch files: nobody needs them after a power cut, and a repeat writes thousands of rows.
@@ -570,11 +578,15 @@ pub struct Side {
 impl Side {
     pub fn at(base: &Path, start: f64) -> Side {
         let mut home = CodexHome::new(&base.join("codex"));
-        let clock = Clock::at(start);
         let own: Vec<String> = (0..CONVERSATIONS).map(|_| home.new_id()).collect();
         for thread in &own {
             home.complete(thread, start - 60.0);
         }
+        Side::over(base, start, home, own)
+    }
+
+    pub fn over(base: &Path, start: f64, home: CodexHome, own: Vec<String>) -> Side {
+        let clock = Clock::at(start);
         Side {
             base: base.to_path_buf(),
             sim: Sim {

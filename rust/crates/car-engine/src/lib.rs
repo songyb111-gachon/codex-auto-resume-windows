@@ -58,6 +58,7 @@ use std::sync::{Arc, Mutex};
 
 use car_machine::json::{Map, Value};
 use car_machine::pyval::Py;
+use car_machine::textset::TextSet;
 use car_machine::vocab_gen::domain_skips::RECOVERY_OFF;
 use car_machine::vocab_gen::domain_states::WAITING;
 use car_policy::classify::clock::LocalClock;
@@ -149,8 +150,8 @@ pub struct Engine {
     pub(crate) usage_cache: Option<(f64, Value)>,
     pub(crate) told: HashSet<String>,
     pub(crate) declined: HashSet<String>,
-    pub(crate) skips_told: py::Kept<(String, String)>,
-    pub(crate) passed_known: py::Kept<String>,
+    pub(crate) skips_told: py::Kept,
+    pub(crate) passed_known: py::Kept,
     pub(crate) seen_failed: Option<Value>,
     /// A test seam (S4.2's scenario proxy, seat proxy5f2; the product sets none): the reference's private
     /// `_record_problem(record, app)` as a test replaced it on the engine (`engine._record_problem = broken`),
@@ -165,7 +166,7 @@ pub struct Engine {
     pub(crate) early_look: Option<String>,
     pub(crate) early_at: Option<f64>,
     pub(crate) schedule_said: Option<Answer<Alternative>>,
-    pub(crate) announced: HashSet<String>,
+    pub(crate) announced: TextSet,
     pub(crate) stale_since: HashMap<String, f64>,
     pub(crate) stale_seen: HashMap<String, f64>,
     pub(crate) watching_since: f64,
@@ -315,7 +316,7 @@ impl Engine {
             early_look: None,
             early_at: None,
             schedule_said: None,
-            announced: HashSet::new(),
+            announced: TextSet::new(),
             stale_since: HashMap::new(),
             stale_seen: HashMap::new(),
             watching_since,
@@ -512,7 +513,8 @@ impl Engine {
 
     /// `_records(states)`: this engine's own home's records in `states` (v0.6.15-beta): never another home's.
     pub fn records(&self, states: &[&str]) -> Py<Vec<Row>> {
-        self.store.records_in(states, Some(&self.home_key))
+        self.store
+            .records_where(states, Some(&self.home_key), &mut |_| true)
     }
 
     /// `_claimed(thread_id)`: this home's records that may have put a continuation into `thread_id`.

@@ -54,8 +54,13 @@ impl car_scheduler::Store for Caught<dyn Store> {
     fn release_withdrawn(&self, interruption_id: &str, now: f64, proofs: &Withdrawn) -> Py<bool> {
         car_scheduler::caught(|| self.0.release_withdrawn(interruption_id, now, proofs))
     }
-    fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Row>> {
-        car_scheduler::caught(|| self.0.records_in(states, home_key))
+    fn records_where(
+        &self,
+        states: &[&str],
+        home_key: Option<&str>,
+        wanted: &mut dyn FnMut(&Row) -> bool,
+    ) -> Py<Vec<Row>> {
+        car_scheduler::caught(|| self.0.records_where(states, home_key, wanted))
     }
 }
 

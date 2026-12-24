@@ -51,6 +51,18 @@ fn current_writer(source: &Reader, thread: &Value) -> Option<Writer> {
     )
 }
 
+/// The columns `surfaces::rows` and [`add`] read of a listed record: the status is asked at every look, and the
+/// newest [`ROWS_READ`] whole records are 1.5 MB.
+pub(super) const LISTED: &[&str] = &[
+    "interruption_id",
+    "home_key",
+    "thread_id",
+    "state",
+    "last_error",
+    "category",
+    "gate_eval",
+];
+
 pub(super) fn add(
     runtime: &Runtime,
     listed: &[Map],
