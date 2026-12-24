@@ -169,11 +169,11 @@ impl Owners {
 
     fn put(&mut self, key: (String, String), now: f64, owned: Owned) {
         self.looked_up += 1;
+        // One that no longer stands answers nothing: it goes with the next look-up, not only once OWNERS_HELD of them
+        // have gathered, each two or three small texts of their own.
+        self.held
+            .retain(|_, (at, _)| (0.0..OWNER_HELD_FOR).contains(&(now - *at)));
         self.held.insert(key, (now, owned));
-        if self.held.len() > OWNERS_HELD {
-            self.held
-                .retain(|_, (at, _)| (0.0..OWNER_HELD_FOR).contains(&(now - *at)));
-        }
         while self.held.len() > OWNERS_HELD {
             let oldest = self
                 .held
@@ -414,5 +414,41 @@ mod fixa_tests {
             turn("number", Value::from(7i64)),
         ];
         assert_eq!(sort_by_ordinal(&mut rows), Err(Error::Python("TypeError")));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_owner_that_no_longer_stands_is_not_kept() {
+        let mut owners = Owners::default();
+        let key = |number: usize| (format!("thread-{number}"), format!("turn-{number}"));
+        // One failed turn every five minutes: two stand at a time, and a day leaves no more behind.
+        for number in 0..288 {
+            let now = number as f64 * 300.0;
+            owners.put(key(number), now, (None, None, number));
+            assert!(owners.held.len() <= 2, "{} are kept", owners.held.len());
+            assert_eq!(owners.get(&key(number), now), Some((None, None, number)));
+            if number > 1 {
+                assert_eq!(
+                    owners.get(&key(number - 1), now).map(|one| one.2),
+                    Some(number - 1)
+                );
+                assert_eq!(owners.get(&key(number - 2), now), None);
+            }
+        }
+        // Within their time OWNERS_HELD of them stand, the oldest let go first.
+        for number in 0..OWNERS_HELD + 5 {
+            owners.put(
+                key(number),
+                1e6 + number as f64 * 0.001,
+                (None, None, number),
+            );
+        }
+        assert_eq!(owners.held.len(), OWNERS_HELD);
+        assert_eq!(owners.get(&key(4), 1e6 + 2.0), None);
+        assert!(owners.get(&key(5), 1e6 + 2.0).is_some());
     }
 }

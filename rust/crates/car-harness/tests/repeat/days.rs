@@ -586,6 +586,9 @@ impl Turned {
                 self.pages.push(resting);
                 if self.standing {
                     pages::told(resting);
+                    if std::env::var("CAR_REPEAT_PAGES").as_deref() == Ok("asked") {
+                        pages::asked();
+                    }
                 }
                 println!(
                     "    hour {}: committed {busy} before rest, {resting} after",

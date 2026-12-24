@@ -25,6 +25,74 @@ static HOUR: AtomicU32 = AtomicU32::new(0);
 
 unsafe extern "system" {
     fn VirtualAlloc(at: *mut u8, size: usize, kind: u32, protect: u32) -> *mut u8;
+    fn GetProcessHeap() -> *mut u8;
+    fn HeapCompact(heap: *mut u8, how: u32) -> usize;
+    fn HeapSetInformation(heap: *mut u8, class: u32, what: *const u32, size: usize) -> i32;
+    fn VirtualQuery(at: *const u8, region: *mut Region, size: usize) -> usize;
+}
+
+/// MEMORY_BASIC_INFORMATION.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct Region {
+    base: usize,
+    allocation: usize,
+    allowed: u32,
+    partition: u16,
+    size: usize,
+    state: u32,
+    protect: u32,
+    kind: u32,
+}
+
+const COMMITTED: u32 = 0x1000;
+
+fn region(at: usize) -> Region {
+    let mut found = Region::default();
+    // SAFETY: a question about this process's own addresses; the structure is ours, sized as told.
+    unsafe { VirtualQuery(at as *const u8, &mut found, std::mem::size_of::<Region>()) };
+    found
+}
+
+/// The committed pages of the heap segments that hold a block of ours, in runs of pages with none of our blocks on
+/// them: (runs, pages) by how long the run is, to a power of two.
+fn empty(pages: &BTreeMap<usize, u32>) -> (usize, BTreeMap<usize, [usize; 2]>) {
+    let segments: std::collections::BTreeSet<usize> = pages
+        .keys()
+        .map(|page| region(page << 12).allocation)
+        .collect();
+    let (mut whole, mut runs) = (0, BTreeMap::<usize, [usize; 2]>::new());
+    for segment in segments {
+        let (mut at, mut run) = (segment, 0);
+        let mut close = |run: &mut usize| {
+            if *run > 0 {
+                let sum = runs.entry(run.next_power_of_two()).or_default();
+                *sum = [sum[0] + 1, sum[1] + *run];
+                *run = 0;
+            }
+        };
+        loop {
+            let found = region(at);
+            if found.allocation != segment || found.size == 0 {
+                break;
+            }
+            for page in found.base >> 12..(found.base + found.size) >> 12 {
+                if found.state != COMMITTED {
+                    close(&mut run);
+                    break;
+                }
+                whole += 1;
+                if pages.contains_key(&page) {
+                    close(&mut run);
+                } else {
+                    run += 1;
+                }
+            }
+            at = found.base + found.size;
+        }
+        close(&mut run);
+    }
+    (whole, runs)
 }
 
 fn home(at: usize) -> usize {
@@ -114,6 +182,23 @@ pub fn hour(hour: usize) {
     HOUR.store(hour as u32, Ordering::Relaxed);
 }
 
+/// What the heap itself would still give back when asked (CAR_REPEAT_PAGES=asked), which the product never does: what
+/// stays after it is kept by blocks, the rest by the heap's own habits.
+pub fn asked() {
+    let before = car_platform::ownnumbers::heap().map_or(0, |heap| heap.1);
+    // HEAP_OPTIMIZE_RESOURCES_INFORMATION: version 1, no flags; class 3 is HeapOptimizeResources.
+    let how = [1_u32, 0];
+    // SAFETY: this process's own heap, and a structure of two numbers as long as told.
+    let (done, _) = unsafe {
+        (
+            HeapSetInformation(GetProcessHeap(), 3, how.as_ptr(), 8),
+            HeapCompact(GetProcessHeap(), 0),
+        )
+    };
+    let after = car_platform::ownnumbers::heap().map_or(0, |heap| heap.1);
+    println!("      ASKED ({done}): {before} committed, {after} after");
+}
+
 /// What is held, by the day it was made: its blocks, bytes and pages, and the pages nothing older stands on.
 pub fn told(committed: i64) {
     let held: Vec<Place> = crate::meter::unseen(|| {
@@ -160,6 +245,19 @@ pub fn told(committed: i64) {
             pages.len(),
             pages.len() * 4096
         );
+        let (whole, runs) = empty(&pages);
+        println!(
+            "      in those segments {whole} pages committed; runs of none of ours, by length (runs, pages): {runs:?}"
+        );
+        let mut thin: BTreeMap<usize, usize> = BTreeMap::new();
+        let mut on: BTreeMap<usize, usize> = BTreeMap::new();
+        for each in &held {
+            *on.entry(each.at >> 12).or_default() += each.size.min(4096) as usize;
+        }
+        for bytes in on.values() {
+            *thin.entry(bytes.min(&4096) / 512).or_default() += 1;
+        }
+        println!("      pages by eighths of them in use: {thin:?}");
         let late: Vec<_> = sizes.iter().filter(|((day, _), _)| *day > 0).collect();
         println!("      made after day 1, by size: {late:?}");
     });
