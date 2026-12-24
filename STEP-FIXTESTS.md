@@ -34,7 +34,7 @@ Observed: all 25 tests across `test_rust_deep_threads`, `test_rust_windows_langu
 
 ## 7. Release DLLs
 
-The four wire checks silently passed without a DLL. They now require CAR_CORE_DLL when CI is set. The existing rust-build job runs the two standard and two advanced checks on its actual release binaries, and the ordinary matrix runs the remaining tests. No jobs were added. Local runs can still omit a release DLL.
+The four wire checks silently passed without a DLL. They now require CAR_CORE_DLL when CI is set. The existing package job runs the two standard and two advanced checks on its actual release binaries, and the ordinary matrix runs the remaining tests. No jobs were added. Local runs can still omit a release DLL.
 
 Tests: `car-host/tests/abi_exports.rs`, `car-adv-host/tests/panic_feature.rs`. All four wire checks passed on their editions' clean default-feature debug DLLs. All four failed with their markers planted in scratch copies, and all four failed with CI set and CAR_CORE_DLL missing. The scratch copies were removed. In both workspaces, the checks rejected release-profile DLLs built with `panic-test,soak-probe` at the expected `CAR_CORE_PANIC` and `CAR_SOAK_PROBE` markers. All four passed after rebuilding with default features. Those builds used Cargo directly. The GitHub job itself was not run locally.
 
