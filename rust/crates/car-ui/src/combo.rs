@@ -64,7 +64,7 @@ impl DropList {
         let above = rows * pitch - g + 2 * p > below && over > below;
         let room = if above { over } else { below };
         rows = rows.min(((room - 2 * p + g) / pitch).max(1));
-        let h = (2 * p + rows * pitch - g).min(area.h);
+        let h = 2 * p + rows * pitch - g;
         let scroll = (rows as usize) < count;
         let words = px(widest) + 2 * px(pad(3)) + if scroll { px(GUTTER) } else { 0 };
         let w = (field.w.max(words) + 2 * p).min(area.w);
@@ -78,12 +78,7 @@ impl DropList {
         } else {
             field.y + field.h + g
         };
-        let card = Pixels::new(
-            x.clamp(area.x, area.x + area.w - w),
-            y.clamp(area.y, area.y + area.h - h),
-            w,
-            h,
-        );
+        let card = Pixels::new(x.clamp(area.x, area.x + area.w - w), y, w, h);
         let at = |x, width: i32| {
             flow.place(
                 Rect::new(
@@ -126,6 +121,7 @@ pub enum Event {
     Opened,
     Closed,
     Changed(usize),
+    Picked(usize),
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Command {
@@ -139,6 +135,10 @@ pub enum Command {
 pub struct Combo {
     name: String,
     items: Vec<String>,
+    ids: Vec<String>,
+    pub pick_only_last: bool,
+    pub locale: String,
+    screen: Option<(i32, i32)>,
     selected: Option<usize>,
     highlight: usize,
     keyboard: bool,
@@ -146,7 +146,9 @@ pub struct Combo {
     open: bool,
     touch: Touch,
     alpha: Glide<f32>,
+    depart: f32,
     turn: Glide<f32>,
+    face: RefCell<Option<draw::Face>>,
     typed: String,
     last: Duration,
     drop: Option<DropList>,
@@ -158,20 +160,84 @@ impl Combo {
         Self {
             name: name.into(),
             selected: selected.filter(|&i| i < items.len()),
+            ids: items.clone(),
             items,
+            pick_only_last: false,
+            locale: String::new(),
+            screen: None,
             highlight: 0,
             keyboard: false,
             hover: None,
             open: false,
             touch: Touch::new(Keys::None),
             alpha: Glide::at(0.),
+            depart: 0.,
             turn: Glide::at(0.),
+            face: Default::default(),
             typed: String::new(),
             last: Duration::ZERO,
             drop: None,
             bar: RefCell::default(),
             pointer: None,
         }
+    }
+    pub fn id(&self) -> Option<&str> {
+        self.selected.map(|i| self.ids[i].as_str())
+    }
+    pub fn select(&mut self, index: Option<usize>) {
+        self.selected = index.filter(|&i| i < self.items.len());
+        if !self.open {
+            self.highlight = self.selected.unwrap_or(0)
+        }
+    }
+    /// HistoryChoices, DashboardData.cs:1944-1979.
+    pub fn choices(&mut self, all: &str, mut found: Vec<(String, String)>) {
+        let keep = self.id().unwrap_or("").to_owned();
+        if !keep.is_empty() && !found.iter().any(|pair| pair.0 == keep) {
+            found.push((keep.clone(), self.value().to_owned()))
+        }
+        found.sort_by(|a, b| {
+            car_platform::ui::popup::compare(&self.locale, &a.1, &b.1)
+                .then_with(|| a.0.encode_utf16().cmp(b.0.encode_utf16()))
+        });
+        found.insert(0, (String::new(), all.to_owned()));
+        let highlighted = self.ids.get(self.highlight).cloned();
+        (self.ids, self.items) = found.into_iter().unzip();
+        self.select(self.ids.iter().position(|id| *id == keep));
+        if self.open {
+            self.highlight = highlighted
+                .and_then(|h| self.ids.iter().position(|id| *id == h))
+                .or(self.selected)
+                .unwrap_or(0);
+            if let Some(d) = self.drop {
+                self.arrange(d)
+            }
+        }
+    }
+    /// Returns whether the press was consumed. A nonclient press continues.
+    pub fn outside(&mut self, clock: &Clock, client: bool) -> bool {
+        self.close(clock, false).is_some() && client
+    }
+    /// Seed on open. Pass actual screen pixels even when the window rises under the pointer.
+    pub fn cursor(&mut self, point: (i32, i32)) {
+        self.screen = Some(point)
+    }
+    pub fn pointer_at(
+        &mut self,
+        clock: &Clock,
+        flow: Flow,
+        input: Input,
+        screen: (i32, i32),
+    ) -> Option<Event> {
+        if matches!(input, Input::Move(_))
+            && self.keyboard
+            && self.screen == Some(screen)
+            && !matches!(self.bar.borrow().hold(), crate::scroll::Hold::Pill { .. })
+        {
+            return None;
+        }
+        self.cursor(screen);
+        self.pointer(clock, flow, input)
     }
     pub fn selected(&self) -> Option<usize> {
         self.selected
@@ -220,11 +286,11 @@ impl Combo {
                 );
                 None
             }
-            (Act::Choose | Act::Press, Some(i)) if self.open && i < self.items.len() => {
+            (Act::Press, Some(i)) if self.open && i < self.items.len() => {
                 self.go(i);
                 self.close(clock, true)
             }
-            (Act::Focus, Some(i)) if self.open && i < self.items.len() => self.go(i),
+            (Act::Choose | Act::Focus, Some(i)) if self.open && i < self.items.len() => self.go(i),
             (Act::Show, Some(i)) if self.open && i < self.items.len() => {
                 self.reveal_item(i);
                 None
@@ -241,6 +307,7 @@ impl Combo {
     /// Call on open and on each new monitor, scale, font or work area.
     pub fn arrange(&mut self, d: DropList) {
         self.drop = Some(d);
+        self.bar.get_mut().combo = true;
         self.bar.get_mut().set_extents(
             Extents {
                 viewport: (d.column.h * d.scale).round() as i32,
@@ -265,6 +332,7 @@ impl Combo {
             return None;
         }
         self.open = true;
+        self.changed(clock);
         self.hover = None;
         self.keyboard = keyboard;
         self.typed.clear();
@@ -281,12 +349,16 @@ impl Combo {
             return None;
         }
         self.open = false;
+        self.typed.clear();
+        self.screen = None;
+        self.changed(clock);
         self.turn.go(clock, 0., TRANSITION);
+        self.depart = 1. - self.alpha.value(clock);
         self.alpha.go(clock, 0., PRESS);
         self.bar.get_mut().release(false);
         if pick && self.selected != Some(self.highlight) {
             self.selected = Some(self.highlight);
-            return Some(Event::Changed(self.highlight));
+            return Some(Event::Picked(self.highlight));
         }
         Some(Event::Closed)
     }
@@ -296,11 +368,8 @@ impl Combo {
         let s = self.drop.map_or(1., |d| d.scale);
         (
             (255. * a).round_ties_even() as u8,
-            if self.open {
-                ((GAP * s).round_ties_even() * (1. - a)).round_ties_even() as i32
-            } else {
-                0
-            },
+            ((GAP * s).round_ties_even() * if self.open { 1. - a } else { self.depart })
+                .round_ties_even() as i32,
         )
     }
     fn go(&mut self, i: usize) -> Option<Event> {
@@ -309,7 +378,7 @@ impl Combo {
         }
         let i = i.min(self.items.len() - 1);
         if !self.open {
-            if Some(i) == self.selected {
+            if Some(i) == self.selected || (self.pick_only_last && i + 1 == self.items.len()) {
                 return None;
             }
             self.selected = Some(i);
@@ -320,6 +389,11 @@ impl Combo {
         self.reveal();
         None
     }
+    fn end(&self) -> usize {
+        self.items
+            .len()
+            .saturating_sub(1 + usize::from(!self.open && self.pick_only_last))
+    }
     fn typing(&self, clock: &Clock) -> bool {
         !self.typed.is_empty() && clock.now().saturating_sub(self.last) < Duration::from_secs(1)
     }
@@ -327,13 +401,10 @@ impl Combo {
         match command {
             Command::F4 | Command::AltArrow if !self.open => self.expand(clock, true),
             Command::Outside => self.close(clock, false),
+            Command::Page(forward) if !self.open => self.go(if forward { self.end() } else { 0 }),
             Command::Page(forward) => {
                 let n = self.drop.map_or(1, |d| d.rows.saturating_sub(1).max(1));
-                let i = if self.open {
-                    self.highlight
-                } else {
-                    self.selected.unwrap_or(0)
-                };
+                let i = self.highlight;
                 self.go(if forward { i + n } else { i.saturating_sub(n) })
             }
             Command::Letter(c) => {
@@ -344,20 +415,16 @@ impl Combo {
                     self.typed.clear()
                 }
                 self.last = clock.now();
-                self.typed.extend(c.to_lowercase());
+                self.typed.push(c);
                 let start = if self.open {
                     Some(self.highlight)
                 } else {
                     self.selected
                 };
-                let first = self.typed.chars().next()?;
-                let i = if self.typed.chars().all(|c| c == first) {
-                    crate::list::first_letter(self.items.iter().map(String::as_str), start, first)?
-                } else {
-                    (0..self.items.len())
-                        .map(|i| (i + start.unwrap_or(0)) % self.items.len())
-                        .find(|&i| self.items[i].to_lowercase().starts_with(&self.typed))?
-                };
+                let i =
+                    crate::list::prefix(&self.locale, &self.typed, start, self.items.len(), |i| {
+                        &self.items[i]
+                    })?;
                 self.go(i)
             }
             _ => self.close(clock, true),
@@ -421,197 +488,8 @@ impl Combo {
         }
         None
     }
-    /// Paint the card in card-local DIPs, leaving space round it for Skin's shadow.
-    pub fn paint_list(&self, w: &Paint<'_, '_>) {
-        let Some(d) = self.drop else { return };
-        let s = d.scale;
-        let r = Rect::new(0., 0., d.card.w as f32 / s, d.card.h as f32 / s);
-        w.skin.card(w.painter, r);
-        let hc = w.skin.theme().is_contrast();
-        let offset = self.offset(w.clock);
-        let first = (offset / d.pitch) as usize;
-        w.painter
-            .clipped(Rect::new(0., d.column.y, r.w, d.column.h), |p| {
-                for i in first..(first + d.rows + 1).min(self.items.len()) {
-                    let item = d.item(i, offset);
-                    let mut ink = Token::Ink;
-                    let body = |fill, edge, depth| {
-                        w.skin.body(
-                            p,
-                            item,
-                            Body {
-                                corner: Corner::Small,
-                                fill: w.skin.colour(fill),
-                                edge: w.skin.colour(edge),
-                                depth,
-                            },
-                        )
-                    };
-                    if self.selected == Some(i) {
-                        if hc {
-                            body(Token::Accent, Token::Accent, None);
-                            ink = Token::OnAccent
-                        } else {
-                            body(Token::Inset, Token::Line, Some(Recipe::Inset));
-                            ink = Token::Accent
-                        }
-                    } else if self.hover == Some(i) && !self.keyboard {
-                        if hc {
-                            w.skin.edge(
-                                p,
-                                item,
-                                Corner::Small,
-                                w.skin.colour(Token::Accent),
-                                s.floor() / s,
-                            )
-                        } else {
-                            body(Token::Raised, Token::Line, Some(Recipe::Control))
-                        }
-                    }
-                    let x = exact(pad(3), s);
-                    line(
-                        w,
-                        &self.items[i],
-                        Rect::new(item.x + x, item.y, (item.w - 2. * x).max(0.), item.h),
-                        ink,
-                    );
-                }
-            });
-        if self.keyboard {
-            w.skin
-                .ring(w.painter, d.item(self.highlight, offset), Corner::Small)
-        }
-        self.bar.borrow_mut().draw(
-            w,
-            w.painter.pixels(d.track),
-            w.skin.colour(Token::Card),
-            false,
-        )
-    }
 }
-fn line(w: &Paint<'_, '_>, text: &str, r: Rect, ink: Token) {
-    Words::new(text, Role::Body, Align::Start, Margin::Kept).draw_line(
-        w,
-        r,
-        Role::Body,
-        w.skin.colour(ink),
-    )
-}
-impl Widget for Combo {
-    fn name(&self) -> &str {
-        &self.name
-    }
-    fn said(&self) -> Said<'_> {
-        let mut a = Said::new(access::Role::Combo, &self.name);
-        a.focus = access::Focus::Can;
-        if !self.touch.is_ready() {
-            a.ready = access::Ready::No
-        }
-        a.opened = Some(if self.open {
-            access::Opened::Open
-        } else {
-            access::Opened::Closed
-        });
-        a.value = access::Value::Text(self.value().into(), access::Edit::ReadOnly);
-        a
-    }
-    fn height(&self, m: &Measuring<'_>, _: f32) -> f32 {
-        exact(size("field_height"), m.scale)
-    }
-    fn widths(&self, m: &Measuring<'_>) -> Widths {
-        let least = exact(pad(3), m.scale) + exact(pad(1), m.scale);
-        let ideal = self
-            .items
-            .iter()
-            .map(|t| {
-                Words::new(t, Role::Body, Align::Start, Margin::Kept)
-                    .widths(m)
-                    .ideal
-                    + least
-            })
-            .fold(least, f32::max);
-        Widths { least, ideal }
-    }
-    fn paint(&self, w: &Paint<'_, '_>, r: Rect) {
-        let s = w.painter.scale();
-        let t = w.skin.theme();
-        let c = |token| t.colour(token);
-        let looks = self.touch.looks(w.clock);
-        let turn = self.turn.value(w.clock);
-        let edge = if t.is_contrast() {
-            c(Token::Line)
-        } else {
-            mix(
-                c(Token::Line),
-                c(Token::Muted),
-                (0.35 * looks.hot + (0.6 - 0.35 * looks.hot) * f64::from(turn)) * looks.live,
-            )
-        };
-        w.skin.body(
-            w.painter,
-            r,
-            Body {
-                corner: Corner::Control,
-                fill: c(Token::Inset),
-                edge,
-                depth: Some(Recipe::Inset),
-            },
-        );
-        if self.touch.ringed() {
-            w.skin.edge(
-                w.painter,
-                r,
-                Corner::Control,
-                c(Token::Focus),
-                size("focus_width"),
-            )
-        }
-        let a = exact(pad(3), s);
-        let text = w
-            .flow
-            .place(
-                Rect::new(a, 0., (r.w - a - exact(pad(1), s)).max(0.), r.h),
-                r.w,
-            )
-            .moved(r.x, r.y);
-        line(
-            w,
-            self.value(),
-            text,
-            if self.touch.looks_ready(w.clock) {
-                Token::Ink
-            } else {
-                Token::Muted
-            },
-        );
-        let half = size("chevron_width") / 2.;
-        let h = size("chevron_height") / 2.;
-        let end = s.floor() / s + size("chevron_right") + half;
-        let cx = r.x
-            + if w.flow == Flow::LeftToRight {
-                r.w - end
-            } else {
-                end
-            };
-        let (sin, cos) = (std::f32::consts::PI * turn).sin_cos();
-        let point = |x, y| Point::new(cx + x * cos - y * sin, r.y + r.h * 0.55 + x * sin + y * cos);
-        let tri = Outline {
-            start: point(-half, -h),
-            pieces: vec![Piece::Line(point(half, -h)), Piece::Line(point(0., h))],
-            closed: true,
-        };
-        if let Some(shape) = curve(w, &tri) {
-            w.painter.fill_shape(
-                &shape,
-                if t.is_contrast() {
-                    c(Token::Muted)
-                } else {
-                    mix(c(Token::Muted), c(Token::Inset), 0.5 * (1. - looks.live))
-                },
-            )
-        }
-    }
-}
+mod draw;
 impl Control for Combo {
     type Event = Event;
     fn access(&self) -> Access<'_> {
@@ -627,11 +505,14 @@ impl Control for Combo {
         if a != Ability::Ready {
             self.close(clock, false);
         }
-        self.touch.set_ability(clock, a)
+        let change = self.touch.set_ability(clock, a);
+        self.changed(clock);
+        change
     }
     fn handle(&mut self, at: Where<'_>, input: Input) -> Reply<Event> {
         let (felt, change) = self.touch.feel(at, input);
         let clock = at.clock;
+        self.changed(clock);
         let i = if self.open {
             Some(self.highlight)
         } else {
@@ -652,7 +533,7 @@ impl Control for Combo {
             }
             Input::KeyDown(Key::Space) => self.command(clock, Command::F4),
             Input::KeyDown(Key::Home) => self.go(0),
-            Input::KeyDown(Key::End) => self.go(self.items.len().saturating_sub(1)),
+            Input::KeyDown(Key::End) => self.go(self.end()),
             Input::KeyDown(Key::Down) => self.go(i.map_or(0, |i| i + 1)),
             Input::KeyDown(Key::Up) => self.go(i.unwrap_or(0).saturating_sub(1)),
             Input::KeyDown(k @ (Key::Left | Key::Right)) => {

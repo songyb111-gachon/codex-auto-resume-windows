@@ -29,6 +29,10 @@ pub struct Item {
     pub marked: bool,
     pub action: Option<Action>,
     pub children: Vec<Item>,
+    /// ToolStrip ImageRectangle and ArrowRectangle in item-local DIPs.
+    pub image: Option<Rect>,
+    pub arrow: Option<Rect>,
+    source: String,
     mnemonic: Option<char>,
     start: usize,
 }
@@ -52,6 +56,9 @@ impl Item {
         Self {
             label,
             action,
+            image: None,
+            arrow: None,
+            source: text.into(),
             mnemonic,
             start,
             enabled: true,
@@ -101,7 +108,18 @@ pub enum Reply {
     Close,
     Run(Action),
 }
+use std::time::Duration;
+#[derive(Debug, Clone, Copy)]
+pub enum Dismiss {
+    Alt,
+    F10,
+}
 pub struct Menu {
+    tray: bool,
+    pub delay: Duration,
+    hover: Option<(usize, Duration)>,
+    /// ToolStrip display rectangle relative to the card, in physical pixels.
+    pub display: Option<Pixels>,
     pub cues: bool,
     name: String,
     items: Vec<Item>,
@@ -111,11 +129,16 @@ pub struct Menu {
     child: Option<usize>,
     open: bool,
     alpha: Glide<f32>,
+    depart: f32,
 }
 impl Menu {
     pub fn new(name: impl Into<String>, items: Vec<Item>, metrics: Metrics) -> Self {
         Self {
             cues: false,
+            tray: false,
+            delay: Duration::from_millis(400),
+            hover: None,
+            display: None,
             name: name.into(),
             items,
             metrics,
@@ -124,6 +147,69 @@ impl Menu {
             child: None,
             open: false,
             alpha: Glide::at(0.),
+            depart: 0.,
+        }
+    }
+    pub fn tray(name: impl Into<String>, mut items: Vec<Item>, line: f32) -> Self {
+        for i in &mut items {
+            i.label.clone_from(&i.source);
+            i.mnemonic = None
+        }
+        let mut menu = Self::new(
+            name,
+            items,
+            Metrics {
+                line,
+                separator: PAD + 1.,
+                check: 24.,
+                arrow: 16.,
+                shortcut: 0.,
+            },
+        );
+        menu.tray = true;
+        menu
+    }
+    pub fn uses_native(&self, contrast: bool) -> bool {
+        !self.tray && contrast
+    }
+    pub fn dismiss(&mut self, clock: &Clock, _: Dismiss) -> Reply {
+        self.close(clock)
+    }
+    pub fn button(
+        &mut self,
+        at: crate::controls::Where<'_>,
+        p: Point,
+        right: bool,
+        down: bool,
+    ) -> Reply {
+        if right && !self.tray {
+            return Reply::Pass;
+        }
+        self.handle(at, if down { Input::Down(p) } else { Input::Up(p) })
+    }
+    pub fn deadline(&self) -> Option<Duration> {
+        self.hover.map(|(_, when)| when)
+    }
+    pub fn rested(&mut self, clock: &Clock) -> Reply {
+        let Some((i, when)) = self.hover else {
+            return Reply::Pass;
+        };
+        if clock.now() < when {
+            return Reply::Pass;
+        }
+        self.hover = None;
+        if self.items[i].children.is_empty() {
+            self.child = None;
+            Reply::Changed
+        } else {
+            self.choose(clock, i)
+        }
+    }
+    fn rule_height(&self, s: f32) -> f32 {
+        if self.tray {
+            exact(PAD, s) + exact(1., s)
+        } else {
+            exact(self.metrics.separator, s)
         }
     }
     pub fn items(&self) -> &[Item] {
@@ -141,10 +227,11 @@ impl Menu {
     pub fn show(&mut self, clock: &Clock, keyboard: bool) {
         self.cues = keyboard;
         self.open = true;
+        self.hover = None;
         self.held = None;
         self.child = None;
         self.current = None;
-        if keyboard {
+        if keyboard && !self.tray {
             self.walk(true)
         }
         self.alpha.jump(0.);
@@ -155,8 +242,10 @@ impl Menu {
             return Reply::Pass;
         }
         self.open = false;
+        self.hover = None;
         self.child = None;
         self.held = None;
+        self.depart = 1. - self.alpha.value(clock);
         self.alpha.go(clock, 0., PRESS);
         Reply::Close
     }
@@ -164,11 +253,8 @@ impl Menu {
         let a = self.alpha.value(clock);
         (
             (255. * a).round_ties_even() as u8,
-            if self.open {
-                ((GAP * scale).round_ties_even() * (1. - a)).round_ties_even() as i32
-            } else {
-                0
-            },
+            ((GAP * scale).round_ties_even() * if self.open { 1. - a } else { self.depart })
+                .round_ties_even() as i32,
         )
     }
     pub fn child_closed(&mut self) {
@@ -230,9 +316,12 @@ impl Menu {
             .enumerate()
             .filter_map(|(i, item)| {
                 (item.usable()
-                    && item
-                        .mnemonic
-                        .is_some_and(|ch| ch.to_lowercase().eq(c.to_lowercase())))
+                    && (if self.tray {
+                        item.label.trim_start().chars().next()
+                    } else {
+                        item.mnemonic.or_else(|| item.label.chars().next())
+                    })
+                    .is_some_and(|ch| !c.is_whitespace() && ch.to_lowercase().eq(c.to_lowercase())))
                 .then_some(i)
             })
             .collect();
@@ -257,6 +346,7 @@ impl Menu {
         }
         let clock = at.clock;
         if matches!(input, Input::KeyDown(_) | Input::Cues) {
+            self.hover = None;
             self.cues = true
         }
         match input {
@@ -269,7 +359,11 @@ impl Menu {
             }
             Input::KeyDown(k @ (Key::Left | Key::Right)) => {
                 if (k == Key::Right) != (at.flow == Flow::LeftToRight) {
-                    return self.close(clock);
+                    return if self.tray {
+                        Reply::Pass
+                    } else {
+                        self.close(clock)
+                    };
                 }
                 if let Some(i) = self.current
                     && !self.items[i].children.is_empty()
@@ -277,6 +371,7 @@ impl Menu {
                     return self.choose(clock, i);
                 }
             }
+            Input::KeyDown(Key::Space) if self.tray => return Reply::Pass,
             Input::KeyDown(Key::Enter | Key::Space) => {
                 if let Some(i) = self.current {
                     return self.choose(clock, i);
@@ -290,28 +385,33 @@ impl Menu {
                     .rows(at.rect, at.scale)
                     .position(|r| r.contains(p))
                     .filter(|&i| self.items[i].usable());
-                if i != self.current {
-                    self.child = None
-                }
-                self.current = i;
-                if matches!(input, Input::Down(_)) {
-                    self.held = i
-                }
-                if matches!(input, Input::Up(_))
-                    && self.held.take() == i
+                if matches!(input, Input::Move(_)) {
+                    if self.hover.map(|(k, _)| k) != i {
+                        self.hover = i
+                            .filter(|&n| {
+                                Some(n) != self.child
+                                    && (self.child.is_some() || !self.items[n].children.is_empty())
+                            })
+                            .map(|n| (n, clock.now() + self.delay.max(Duration::from_millis(1))));
+                    }
+                    self.current = i.or(self.child);
+                } else if matches!(input, Input::Down(_)) {
+                    if !self.tray {
+                        self.held = i;
+                        self.current = i
+                    }
+                } else if (self.tray || self.held.take() == i)
                     && let Some(i) = i
                 {
-                    return self.choose(clock, i);
-                }
-                if matches!(input, Input::Move(_))
-                    && let Some(i) = i
-                    && !self.items[i].children.is_empty()
-                    && self.child != Some(i)
-                {
+                    self.hover = None;
                     return self.choose(clock, i);
                 }
             }
-            Input::Leave if self.child.is_none() => self.current = None,
+            Input::Leave => {
+                self.hover = None;
+                self.current = self.child
+            }
+            Input::Held => return self.rested(clock),
             _ => return Reply::Pass,
         }
         Reply::Changed
@@ -321,7 +421,7 @@ impl Menu {
         let mut y = r.y + pad;
         self.items.iter().map(move |item| {
             let (h, m) = if item.is_rule() {
-                (exact(self.metrics.separator, s), 0.)
+                (self.rule_height(s), 0.)
             } else {
                 (exact(self.metrics.line, s) + 2. * pad, exact(1., s))
             };
@@ -331,8 +431,68 @@ impl Menu {
         })
     }
 }
-/// Anchor at the pointer, or at an item in the parent. Flip before
-/// clamping. The shadow alone may extend outside the work area.
+impl Menu {
+    /// For a submenu, anchor spans the parent card horizontally and its item vertically.
+    pub fn beside(
+        &self,
+        area: Pixels,
+        anchor: Pixels,
+        size: (i32, i32),
+        flow: Flow,
+        s: f32,
+    ) -> Pixels {
+        let mut first = (GAP * s).round_ties_even() as i32;
+        let margin = s.round_ties_even() as i32;
+        let mut last = first + margin;
+        if self.tray {
+            first += margin
+                + self.items.iter().take_while(|i| i.is_rule()).count() as i32
+                    * (self.rule_height(s) * s).round() as i32;
+        } else if let Some(display) = self.display {
+            first = display.y;
+            last = size.1 - display.y - display.h;
+        } else {
+            first += margin
+        }
+        let gap = if self.tray {
+            0
+        } else {
+            (2. * s).round_ties_even() as i32
+        };
+        let mut y = anchor.y - first;
+        if !self.tray && y + size.1 > area.y + area.h {
+            y = anchor.y + anchor.h + last - size.1
+        }
+        position(
+            area,
+            size,
+            (anchor.x - gap - size.0, anchor.x + anchor.w + gap),
+            y,
+            flow,
+        )
+    }
+}
+fn position(
+    area: Pixels,
+    (w, h): (i32, i32),
+    (left, right): (i32, i32),
+    y: i32,
+    flow: Flow,
+) -> Pixels {
+    let prefer_left = if flow == Flow::RightToLeft {
+        left >= area.x
+    } else {
+        right + w > area.x + area.w
+    };
+    let x = if prefer_left { left } else { right };
+    Pixels::new(
+        x.min(area.x + area.w - w).max(area.x),
+        y.min(area.y + area.h - h).max(area.y),
+        w,
+        h,
+    )
+}
+/// Standard SoftMenu placement. Use Menu::beside for measured or tray children.
 pub fn place(
     area: Pixels,
     anchor: Pixels,
@@ -341,277 +501,24 @@ pub fn place(
     flow: Flow,
     s: f32,
 ) -> Pixels {
-    let (w, h) = (size.0.min(area.w), size.1.min(area.h));
+    let (w, h) = size;
     let gap = (2. * s).round_ties_even() as i32;
     let pad = if parent.is_some() {
-        (GAP * s).round_ties_even() as i32
+        (GAP * s).round_ties_even() as i32 + s.round_ties_even() as i32
     } else {
         0
     };
-    let (a, b) = parent.map_or((anchor.x - w, anchor.x), |p| {
+    let sides = parent.map_or((anchor.x - w, anchor.x), |p| {
         (p.x - gap - w, p.x + p.w + gap)
     });
-    let x = if flow == Flow::RightToLeft {
-        if a >= area.x { a } else { b }
-    } else if b + w <= area.x + area.w {
-        b
-    } else {
-        a
-    };
     let y = if anchor.y - pad + h <= area.y + area.h {
         anchor.y - pad
     } else {
         anchor.y + anchor.h + pad - h
     };
-    Pixels::new(
-        x.clamp(area.x, area.x + area.w - w),
-        y.clamp(area.y, area.y + area.h - h),
-        w,
-        h,
-    )
+    position(area, size, sides, y, flow)
 }
-fn words(label: &str, align: Align) -> Words {
-    Words::new(label, Role::Body, align, Margin::Kept)
-}
-impl Widget for Menu {
-    fn name(&self) -> &str {
-        &self.name
-    }
-    fn said(&self) -> Said<'_> {
-        Said::new(access::Role::Menu, &self.name)
-    }
-    fn widths(&self, m: &Measuring<'_>) -> Widths {
-        let fixed = self.metrics.check
-            + self.metrics.arrow
-            + self.metrics.shortcut
-            + 2. * exact(GAP, m.scale);
-        let ideal = self
-            .items
-            .iter()
-            .map(|i| words(&i.label, Align::Start).line(m, Role::Body).width + fixed)
-            .fold(fixed, f32::max);
-        Widths {
-            least: fixed,
-            ideal,
-        }
-    }
-    fn height(&self, m: &Measuring<'_>, _: f32) -> f32 {
-        let pad = exact(GAP, m.scale);
-        2. * pad
-            + self
-                .items
-                .iter()
-                .map(|i| {
-                    if i.is_rule() {
-                        exact(self.metrics.separator, m.scale)
-                    } else {
-                        exact(self.metrics.line, m.scale) + 2. * (pad + exact(1., m.scale))
-                    }
-                })
-                .sum::<f32>()
-    }
-    fn overhang(&self) -> f32 {
-        crate::controls::LIFT
-    }
-    fn paint(&self, w: &Paint<'_, '_>, r: Rect) {
-        let p = w.painter;
-        let s = p.scale();
-        let c = |t| w.skin.colour(t);
-        let hc = w.skin.theme().is_contrast();
-        w.skin.card(p, r);
-        for (i, (item, row)) in self.items.iter().zip(self.rows(r, s)).enumerate() {
-            if item.is_rule() {
-                let inset = exact(PAD, s);
-                p.fill(
-                    Rect::new(
-                        row.x + inset,
-                        row.y + crate::controls::middle(row.h, 0., s),
-                        (row.w - 2. * inset).max(0.),
-                        s.floor() / s,
-                    ),
-                    c(Token::Line),
-                );
-                continue;
-            }
-            let hot = self.current == Some(i) && item.usable();
-            if hot {
-                w.skin.body(
-                    p,
-                    row,
-                    Body {
-                        corner: Corner::Small,
-                        fill: c(if hc { Token::Accent } else { Token::Raised }),
-                        edge: c(Token::Line),
-                        depth: Some(Recipe::Control),
-                    },
-                );
-            }
-            let ink = if !item.enabled {
-                c(if hc { Token::Muted } else { Token::Secondary })
-            } else if hc && hot {
-                c(Token::OnAccent)
-            } else {
-                c(Token::Ink)
-            };
-            let at = |x, width: f32| {
-                w.flow
-                    .place(Rect::new(x, 0., width.max(0.), row.h), row.w)
-                    .moved(row.x, row.y)
-            };
-            let Metrics {
-                check,
-                arrow,
-                shortcut,
-                ..
-            } = self.metrics;
-            if item.marked {
-                let diameter = exact(6., s).max(crate::controls::middle(row.h.min(check), 0., s));
-                p.fill_circle(
-                    at(0., check).centre(),
-                    diameter / 2.,
-                    if item.enabled && !(hc && hot) {
-                        c(Token::Accent)
-                    } else {
-                        ink
-                    },
-                );
-            }
-            let end = row.w - arrow - shortcut;
-            let label = words(&item.label, Align::Start);
-            let room = at(check, end - check);
-            label.draw_line(w, room, Role::Body, ink);
-            if self.cues
-                && let Some(c) = item.mnemonic
-            {
-                use car_platform::ui::text::{Fit, Setting};
-                let line = Setting::line(Role::Body.style(w.text));
-                if let Ok(one) = w.setter.paragraph(&item.label, &line) {
-                    let (a, b) = label.margins(one.extent().height, s);
-                    let setting = Setting {
-                        fit: Fit::Ellipsis,
-                        ..label.setting(w.text, room.w - a - b)
-                    };
-                    if let Ok(text) = w.setter.paragraph(&item.label, &setting)
-                        && !text.is_cut()
-                        && let Ok(boxes) = text.boxes(item.start..item.start + c.len_utf16())
-                    {
-                        let top = room.y + (room.h - text.extent().height) / 2.;
-                        let thin = crate::theme::hairline(s);
-                        for part in boxes {
-                            p.fill(
-                                Rect::new(
-                                    room.x + a + part.x,
-                                    top + part.end_y() - thin,
-                                    part.w,
-                                    thin,
-                                ),
-                                ink,
-                            );
-                        }
-                    }
-                }
-            }
-            if !item.shortcut.is_empty() {
-                words(&item.shortcut, Align::End).draw_line(w, at(end, shortcut), Role::Body, ink)
-            }
-            if !item.children.is_empty() {
-                let mid = at(row.w - arrow, arrow).centre();
-                let dx = if w.flow == Flow::LeftToRight {
-                    1.75
-                } else {
-                    -1.75
-                };
-                for dy in [-3.5, 3.5] {
-                    p.line(
-                        Point::new(mid.x - dx, mid.y + dy),
-                        Point::new(mid.x + dx, mid.y),
-                        ink,
-                        Stroke {
-                            width: 1.5,
-                            round: true,
-                        },
-                    );
-                }
-            }
-        }
-    }
-}
+mod draw;
+mod native;
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{clock::Motion, controls::Where};
-    fn menu(items: Vec<Item>) -> Menu {
-        Menu::new(
-            "Menu",
-            items,
-            Metrics {
-                line: 16.,
-                check: 16.,
-                separator: 6.,
-                arrow: 12.,
-                shortcut: 55.,
-            },
-        )
-    }
-    #[test]
-    fn children_mnemonics_and_closing() {
-        let clock = Clock::new(Motion::All);
-        let at = Where {
-            clock: &clock,
-            rect: Rect::new(0., 0., 100., 100.),
-            flow: Flow::RightToLeft,
-            scale: 1.,
-        };
-        let mut off = Item::new("&Disabled", Some(Action::Command(1)));
-        off.enabled = false;
-        let mut sub = Item::new("&More", None);
-        sub.children
-            .push(Item::new("Item", Some(Action::Command(2))));
-        let mut m = menu(vec![
-            off,
-            Item::rule(),
-            sub,
-            Item::new("A && &B", Some(Action::Command(3))),
-        ]);
-        // SoftMenu.cs:260-262,429-444,479. First top is 4+1 and text gets 4 per side.
-        assert_eq!(
-            m.rows(at.rect, 1.).next().unwrap(),
-            Rect::new(4., 5., 92., 24.)
-        );
-        m.show(&clock, true);
-        assert_eq!(m.current(), Some(2));
-        assert_eq!(m.frame(&clock, 1.5), (0, 6));
-        assert_eq!(m.handle(at, Input::KeyDown(Key::Left)), Reply::Child(2));
-        m.child_closed();
-        assert_eq!(m.mnemonic(&clock, 'd'), Reply::Pass);
-        assert_eq!(m.mnemonic(&clock, 'b'), Reply::Run(Action::Command(3)));
-        assert_eq!(m.mnemonic(&clock, 'b'), Reply::Pass);
-        for input in [
-            Input::Blur,
-            Input::Down(Point::new(-1., 1.)),
-            Input::KeyDown(Key::Escape),
-        ] {
-            m.show(&clock, false);
-            assert_eq!(m.handle(at, input), Reply::Close)
-        }
-    }
-    #[test]
-    fn editors_entries_keep_their_own_actions_rules_and_shortcuts() {
-        let entries = std::array::from_fn(|i| edit::Entry {
-            label: "&Copy".into(),
-            shortcut: "Ctrl+C".into(),
-            enabled: i == 2,
-            rule_before: i == 1 || i == 5,
-            action: edit::Action::Copy,
-        });
-        let clock = Clock::new(Motion::Nothing);
-        let mut m = menu(editor(entries));
-        m.show(&clock, true);
-        assert_eq!(m.items().len(), 8);
-        assert_eq!(m.items()[3].shortcut, "Ctrl+C");
-        assert_eq!(
-            m.mnemonic(&clock, 'C'),
-            Reply::Run(Action::Edit(edit::Action::Copy))
-        )
-    }
-}
+mod tests;

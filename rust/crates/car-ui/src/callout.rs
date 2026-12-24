@@ -26,8 +26,8 @@ impl Reveal {
         self.0.jump(0.);
         self.0.go(clock, 1., TRANSITION)
     }
-    pub fn leave(&mut self, clock: &Clock) {
-        self.0.go(clock, 0., TRANSITION)
+    pub fn leave(&mut self, _clock: &Clock) {
+        self.0.jump(0.)
     }
     pub fn opacity(&self, clock: &Clock) -> f32 {
         self.0.value(clock)
@@ -36,6 +36,8 @@ impl Reveal {
 pub struct Callout {
     words: Words,
     pub reveal: Reveal,
+    pub current_width: f32,
+    pub mirrored: bool,
 }
 fn dimensions(scale: f32) -> [f32; 5] {
     let pad = LAYOUT.at("callout_pad").list();
@@ -44,11 +46,80 @@ fn dimensions(scale: f32) -> [f32; 5] {
     let gap = LAYOUT.at("callout_gap").f() as f32;
     [x, pad[0].f() as f32, badge, x + badge + gap, x].map(|n| exact(n, scale))
 }
+
+// SoftTheme.cs:1242-1268,1378-1430. Test the candidate without its
+// trailing space. Carry any directional embeddings across the break.
+fn wrapped(text: &str, mut fits: impl FnMut(&str) -> bool) -> String {
+    let space = |c| matches!(c, ' ' | '\t' | '\u{3000}');
+    let any =
+        |c| matches!(c,'\u{2e80}'..='\u{9fff}'|'\u{f900}'..='\u{faff}'|'\u{ff00}'..='\u{ffef}');
+    let mut result = Vec::new();
+    for paragraph in text.replace("\r\n", "\n").split('\n') {
+        let mut rest = paragraph;
+        let mut open = String::new();
+        loop {
+            let mut end = rest.len();
+            let mut last = 0;
+            let mut prev = None;
+            for (i, c) in rest.char_indices().chain([(rest.len(), ' ')]) {
+                let cut = prev.is_some_and(|p| !space(p) && (space(c) || any(c) || any(p)));
+                prev = Some(c);
+                if !cut {
+                    continue;
+                }
+                if fits(&rest[..i]) {
+                    last = i
+                } else {
+                    end = if last > 0 { last } else { i };
+                    break;
+                }
+            }
+            let line = &rest[..end];
+            let carried = open.clone();
+            for c in line.chars() {
+                match c {
+                    '\u{202a}' | '\u{202b}' | '\u{202d}' | '\u{202e}' => open.push(c),
+                    '\u{202c}' => {
+                        open.pop();
+                    }
+                    _ => {}
+                }
+            }
+            result.push(carried + line + &"\u{202c}".repeat(open.chars().count()));
+            rest = rest[end..].trim_start_matches(space);
+            if rest.is_empty() {
+                break;
+            }
+        }
+    }
+    result.join("\n")
+}
 impl Callout {
+    pub fn preferred(&self, proposed: f32, s: f32) -> f32 {
+        let [_, _, _, before, after] = dimensions(s);
+        if proposed * s > 1. && proposed * s < 20000. {
+            proposed
+        } else if self.current_width > before + after {
+            self.current_width
+        } else {
+            exact(460., s)
+        }
+    }
+    fn lines(&self, m: &Measuring<'_>, room: f32) -> Option<Words> {
+        let text = self.words.text();
+        if !self.mirrored&&!text.chars().any(|c|matches!(c,'\u{ac00}'..='\u{d7af}'|'\u{1100}'..='\u{11ff}'|'\u{3130}'..='\u{318f}'|'\u{a960}'..='\u{a97f}'|'\u{d7b0}'..='\u{d7ff}'|'\u{0590}'..='\u{08ff}'|'\u{fb1d}'..='\u{fdff}'|'\u{fe70}'..='\u{fefe}')){return None}
+        let words = |t: String| Words::new(t, Role::Body, Align::Start, Margin::Kept);
+        Some(words(wrapped(text, |line| {
+            words(line.into()).line(m, Role::Body).width <= room
+        })))
+    }
+
     pub fn new(text: impl Into<String>) -> Self {
         Self {
             words: Words::new(text, Role::Body, Align::Start, Margin::Kept),
             reveal: Reveal::default(),
+            current_width: 0.,
+            mirrored: false,
         }
     }
 }
@@ -71,13 +142,19 @@ impl Widget for Callout {
         let w = self.words.widths(m);
         Widths {
             least: w.least + before + after,
-            ideal: w.ideal + before + after,
+            ideal: self.preferred(0., m.scale),
         }
     }
     fn height(&self, m: &Measuring<'_>, width: f32) -> f32 {
         let [_, top, badge, before, after] = dimensions(m.scale);
-        let room = (width - before - after).max(1. / m.scale);
-        self.words.extent(m, room).height.max(badge) + 2. * top
+        let room = (self.preferred(width, m.scale) - before - after).max(1. / m.scale);
+        self.lines(m, room)
+            .as_ref()
+            .unwrap_or(&self.words)
+            .extent(m, room)
+            .height
+            .max(badge)
+            + 2. * top
     }
     fn paint(&self, w: &Paint<'_, '_>, r: Rect) {
         let s = w.painter.scale();
@@ -117,7 +194,15 @@ impl Widget for Callout {
                 Role::Heading,
                 c(Token::OnAccent),
             );
-            self.words.draw_down(w, text, c(Token::Ink));
+            let m = Measuring {
+                measure: w.setter,
+                scale: s,
+                text: w.text,
+            };
+            self.lines(&m, text.w)
+                .as_ref()
+                .unwrap_or(&self.words)
+                .draw_down(w, text, c(Token::Ink));
         });
     }
 }
@@ -158,6 +243,19 @@ impl Widget for Thumb {
             p.within(&clip, |p| p.stamp(image, bounds))
         }
     }
+}
+
+#[test]
+fn keep_words_and_reopen_direction() {
+    // SoftCallout.cs:64-76,124-139, SoftTheme.cs:1384-1430.
+    assert_eq!(
+        wrapped("한국어 끝", |s| s.chars().count() <= 2),
+        "한국어\n끝"
+    );
+    assert_eq!(
+        wrapped("\u{202a}12 34\u{202c}", |s| s.chars().count() <= 3),
+        "\u{202a}12\u{202c}\n\u{202a}34\u{202c}"
+    );
 }
 
 #[cfg(test)]
@@ -226,7 +324,11 @@ mod tests {
         assert_eq!(c.reveal.opacity(&clock), 0.);
         clock.tick(TRANSITION);
         assert_eq!(c.reveal.opacity(&clock), 1.);
+        // SoftCallout.cs:72-76, SettingsPage.cs:1201-1212.
+        assert_eq!(c.preferred(0., 1.), 460.);
+        assert_eq!(c.preferred(240., 1.), 240.);
         c.reveal.leave(&clock);
+        assert_eq!(c.reveal.opacity(&clock), 0.);
         clock.tick(TRANSITION * 2);
         assert_eq!(c.reveal.opacity(&clock), 0.);
     }

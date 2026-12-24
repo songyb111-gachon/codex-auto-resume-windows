@@ -30,6 +30,8 @@ pub fn layer<R: Receiver + 'static>(
 }
 pub struct Layer {
     pub window: Window,
+    hits: car_platform::ui::popup::Hits,
+    closing: std::cell::Cell<bool>,
     card: Pixels,
     reach: Edges,
     scale: f32,
@@ -48,6 +50,8 @@ impl Layer {
         let picture = Picture::new((size.w, size.h))?;
         let image = Bitmap::new(drawing, size.w as u32, size.h as u32, scale, Ground::Clear)?;
         Ok(Self {
+            hits: car_platform::ui::popup::Hits::attach(&window),
+            closing: Default::default(),
             window,
             card,
             reach,
@@ -87,9 +91,20 @@ impl Layer {
         self.picture.bytes().copy_from_slice(&self.image.pixels()?);
         Ok(())
     }
+    /// Before the first exit frame, and again with false before reusing the layer.
+    pub fn closing(&self, closing: bool) {
+        self.closing.set(closing);
+        if closing {
+            self.hits.card(None)
+        }
+    }
     /// Call with Combo::frame, Menu::frame or (Tip::alpha, 0) before
     /// Show::Beside and on each beat, until the closing alpha reaches zero.
     pub fn lay(&self, (alpha, rise): (u8, i32)) -> Drawn<()> {
+        self.hits.card((!self.closing.get()).then_some(Pixels {
+            y: self.card.y + rise,
+            ..self.card
+        }));
         let outer = self.card.outside(self.reach);
         self.window
             .lay(&self.picture, (outer.x, outer.y + rise), alpha)

@@ -1,6 +1,11 @@
 //! SoftList and SoftListHost. The page supplies the pinned native header height in
 //! DIPs (SoftList.cs:1276) and the measured column samples once per data change.
 mod columns;
+mod pending;
+mod walk;
+pub use pending::Context;
+use pending::Face;
+pub(crate) use walk::prefix;
 mod empty;
 pub use empty::Empty;
 #[cfg(test)]
@@ -8,13 +13,14 @@ mod gallery;
 pub(crate) mod layer;
 pub mod providers;
 #[cfg(test)]
+mod review;
+#[cfg(test)]
 mod tests;
 mod view;
 use crate::access::{self, Said};
 use crate::clock::{Clock, Glide, PRESS};
 use crate::controls::{
     Ability, Access, Action, Control, Input, Key, Keys, Kind, Reply, Touch, Where, exact,
-    switch::Switch,
 };
 use crate::layout::{Flow, Measuring, Widths};
 use crate::scroll::{Extents, Scroller, Wheel};
@@ -51,19 +57,39 @@ impl Row {
 #[derive(Debug, PartialEq)]
 pub enum Event {
     Selected(String),
+    Cleared,
     Open(String),
+    Menu(String),
     Toggle(String),
     Heading(usize),
 }
 
 pub struct List {
     name: String,
+    pub locale: String,
+    /// Windows average character width (DIPs), and native incremental search timeout.
+    pub char_width: f32,
+    pub search_timeout: std::time::Duration,
+    search: String,
+    last: std::time::Duration,
+    heading: Option<usize>,
+    dragging: bool,
+    fitted: RefCell<Vec<i32>>,
+    client: std::cell::Cell<Option<(i32, i32, Flow)>>,
     pub columns: Vec<Column>,
     pub header: f32,
     pub font_height: f32,
     pub wait: crate::skeleton::Wait,
     rows: Vec<Row>,
-    switches: HashMap<String, Switch>,
+    switches: HashMap<String, Face>,
+    index: HashMap<String, usize>,
+    focused: Option<usize>,
+    filled: bool,
+    menu: Option<String>,
+    busy: Option<String>,
+    warm: Option<usize>,
+    departed: Option<usize>,
+    fade: Glide<f32>,
     selected: Option<usize>,
     hot: Option<usize>,
     left: Option<usize>,
@@ -71,28 +97,9 @@ pub struct List {
     touch: Touch,
     pointer: Option<Point>,
     held: Option<usize>,
+    mouse_held: bool,
     bars: RefCell<[Scroller; 2]>,
 }
-pub(crate) fn first_letter<'a>(
-    mut words: impl Iterator<Item = &'a str> + Clone,
-    selected: Option<usize>,
-    ch: char,
-) -> Option<usize> {
-    let start = selected.map_or(0, |i| i + 1);
-    let wanted = ch.to_lowercase().to_string();
-    let matches = |s: &str| {
-        s.chars()
-            .next()
-            .is_some_and(|c| c.to_lowercase().eq(wanted.chars()))
-    };
-    words
-        .clone()
-        .skip(start)
-        .position(matches)
-        .map(|n| n + start)
-        .or_else(|| words.position(matches))
-}
-
 impl List {
     pub fn new(
         name: impl Into<String>,
@@ -102,12 +109,29 @@ impl List {
     ) -> Self {
         Self {
             name: name.into(),
+            locale: String::new(),
+            char_width: 1.,
+            search_timeout: std::time::Duration::from_secs(1),
+            search: String::new(),
+            last: Default::default(),
+            heading: None,
+            dragging: false,
+            fitted: Default::default(),
+            client: Default::default(),
             columns,
             header,
             font_height,
             wait: Default::default(),
             rows: vec![],
             switches: HashMap::new(),
+            index: HashMap::new(),
+            focused: None,
+            filled: false,
+            menu: None,
+            busy: None,
+            warm: None,
+            departed: None,
+            fade: Glide::at(1.),
             selected: None,
             hot: None,
             left: None,
@@ -115,6 +139,7 @@ impl List {
             touch: Touch::new(Keys::None),
             pointer: None,
             held: None,
+            mouse_held: false,
             bars: RefCell::default(),
         }
     }
@@ -126,31 +151,100 @@ impl List {
     }
     /// A refreshed answer moves the knob. A press only asks for the change.
     pub fn replace(&mut self, at: Where<'_>, rows: Vec<Row>) -> Change {
-        self.hover(at, None, None);
-        self.cancel(at);
-        self.selected = self
-            .selected()
-            .and_then(|old| rows.iter().position(|r| r.key == old.key));
-        self.switches = rows
-            .iter()
-            .filter_map(|r| {
-                let on = r.switch?;
-                let mut switch = self
-                    .switches
-                    .remove(&r.key)
-                    .unwrap_or_else(|| Switch::new("", on));
-                switch.set_on(at.clock, on);
-                Some((r.key.clone(), switch))
-            })
-            .collect();
+        let top = self.view(at).first;
+        let same = self.rows.len() == rows.len()
+            && rows.iter().zip(&self.rows).all(|(a, b)| a.key == b.key);
+        if !same {
+            self.index = rows
+                .iter()
+                .enumerate()
+                .map(|(i, r)| (r.key.clone(), i))
+                .collect();
+        }
+        let find = |i: usize| self.index.get(&self.rows.get(i)?.key).copied();
+        let first = find(top).unwrap_or(0);
+        self.selected = self.selected.and_then(find);
+        self.focused = self.focused.and_then(find);
+        self.held = self
+            .held
+            .and_then(find)
+            .filter(|&i| rows[i].switch.is_some());
+        self.hot = self.hot.and_then(find);
+        self.left = self.left.and_then(find);
+        self.warm = self.warm.and_then(find);
+        self.departed = self.departed.and_then(find);
+        self.menu = self.menu.take().filter(|k| self.index.contains_key(k));
+        if !self.filled && !rows.is_empty() {
+            self.filled = true;
+            self.selected = Some(0);
+            self.focused = Some(0);
+        }
+        self.switches
+            .retain(|k, _| self.index.get(k).is_some_and(|&i| rows[i].switch.is_some()));
+        for r in &rows {
+            self.follow(at.clock, r)
+        }
         self.rows = rows;
-        self.hot = None;
-        self.left = None;
+        if !same {
+            self.view(at);
+            self.bars.get_mut()[0].jump(first as i32);
+        }
         self.rehit(at);
         Change::Look
     }
+    fn follow(&mut self, clock: &Clock, r: &Row) {
+        if let Some(on) = r.switch {
+            let face = if let Some(face) = self.switches.get_mut(&r.key) {
+                face
+            } else {
+                self.switches
+                    .entry(r.key.clone())
+                    .or_insert_with(|| Face::new(on))
+            };
+            face.turn.go(clock, f32::from(on), crate::clock::TRANSITION);
+            face.press.set_ability(
+                clock,
+                if self.busy.as_ref() == Some(&r.key) {
+                    Ability::Busy
+                } else {
+                    self.touch.ability()
+                },
+            );
+        }
+    }
+    /// Single-record answer when membership and order are unchanged.
+    pub fn update_row(&mut self, at: Where<'_>, row: Row) -> Option<Change> {
+        let i = *self.index.get(&row.key)?;
+        if row.switch.is_none() {
+            self.switches.remove(&row.key);
+            if self.held == Some(i) {
+                self.held = None
+            }
+        } else {
+            self.follow(at.clock, &row)
+        }
+        self.rows[i] = row;
+        self.rehit(at);
+        Some(Change::Look)
+    }
+    pub fn reveal_selection(&mut self, at: Where<'_>) {
+        if let Some(i) = self.selected {
+            self.show(at, i);
+            self.rehit(at)
+        }
+    }
     pub fn awaiting(&mut self, clock: &Clock, key: &str, busy: bool) -> Option<Change> {
-        self.switches.get_mut(key)?.set_ability(
+        if busy {
+            if !self.switches.contains_key(key) || self.busy.is_some() {
+                return None;
+            }
+            self.busy = Some(key.to_owned());
+        } else if self.busy.as_deref() == Some(key) {
+            self.busy = None
+        } else {
+            return None;
+        }
+        self.switches.get_mut(key)?.press.set_ability(
             clock,
             if busy {
                 Ability::Busy
@@ -167,17 +261,22 @@ impl List {
     }
     fn send(&mut self, i: usize, at: Where<'_>, input: Input) -> Option<Event> {
         let key = &self.rows[i].key;
-        self.switches
-            .get_mut(key)?
-            .handle(at, input)
-            .event
-            .map(|_| Event::Toggle(key.clone()))
+        let clicked = self.switches.get_mut(key)?.press.feel(at, input).0.click;
+        (clicked && self.busy.is_none()).then(|| Event::Toggle(key.clone()))
     }
     fn hover(&mut self, at: Where<'_>, row: Option<usize>, over: Option<Rect>) {
+        let warm = row.filter(|_| over.is_some());
+        if self.warm != warm {
+            self.departed = self.warm;
+            self.warm = warm;
+            self.fade.jump(0.);
+            self.fade.go(at.clock, 1., crate::clock::TRANSITION);
+        }
         if let Some(i) = self.hot.filter(|&i| Some(i) != row || over.is_none()) {
-            self.send(i, at, Input::Leave);
-            if self.held == Some(i) {
-                self.cancel(at)
+            // A new answer can put another record under a stationary pointer.
+            // Capture belongs to the original key until a real move or release.
+            if self.held != Some(i) || !self.mouse_held {
+                self.send(i, at, Input::Leave);
             }
         }
         if self.hot != row {
@@ -199,11 +298,11 @@ impl List {
         if i >= self.rows.len() {
             return;
         }
-        let v = self.view(at);
+        self.view(at);
         let mut bars = self.bars.borrow_mut();
-        let top = i as i32 * v.step;
-        let e = bars[0].extents();
-        let to = e.reveal(bars[0].target(), top, top + v.step, 0);
+        let to = bars[0]
+            .extents()
+            .reveal(bars[0].target(), i as i32, i as i32 + 1, 0);
         bars[0].jump(to);
     }
     fn choose(&mut self, at: Where<'_>, i: usize) -> Option<Event> {
@@ -211,6 +310,7 @@ impl List {
             return None;
         }
         self.show(at, i);
+        self.focused = Some(i);
         if self.selected == Some(i) {
             return None;
         }
@@ -219,36 +319,6 @@ impl List {
         self.rehit(at);
         Some(Event::Selected(self.rows[i].key.clone()))
     }
-    pub fn letter(&mut self, at: Where<'_>, ch: char) -> Option<Event> {
-        let i = first_letter(self.rows.iter().map(Row::first), self.selected, ch)?;
-        self.choose(at, i)
-    }
-    pub fn page(&mut self, at: Where<'_>, forward: bool) -> Option<Event> {
-        let v = self.view(at);
-        let n = ((v.body.h * at.scale).round() as i32 / v.step).max(1) as usize;
-        let i = self.selected.unwrap_or(0);
-        self.choose(
-            at,
-            if forward {
-                (i + n).min(self.rows.len().saturating_sub(1))
-            } else {
-                i.saturating_sub(n)
-            },
-        )
-    }
-    pub fn wheel(&mut self, at: Where<'_>, delta: i32, wheel: Wheel, across: bool) -> bool {
-        if !self.touch.is_ready() {
-            return false;
-        }
-        let v = self.view(at);
-        let mut bars = self.bars.borrow_mut();
-        let b = &mut bars[usize::from(across)];
-        let old = b.target();
-        let offset = b.extents().wheel(delta, wheel, v.step);
-        b.go(at.clock, old.saturating_add(offset));
-        old != b.target()
-    }
-    /// Re-hit a stationary pointer while a wheel glide moves the rows.
     pub fn beat(&mut self, at: Where<'_>) {
         self.rehit(at)
     }
@@ -267,6 +337,8 @@ impl Control for List {
     fn set_ability(&mut self, clock: &Clock, ability: Ability) -> Option<Change> {
         if ability != Ability::Ready {
             self.held = None;
+            self.heading = None;
+            self.dragging = false;
             self.hot = None;
             self.left = None;
             self.pointer = None;
@@ -274,8 +346,15 @@ impl Control for List {
                 bar.release(false)
             }
         }
-        for s in self.switches.values_mut() {
-            s.set_ability(clock, ability);
+        for (k, s) in &mut self.switches {
+            s.press.set_ability(
+                clock,
+                if self.busy.as_ref() == Some(k) {
+                    Ability::Busy
+                } else {
+                    ability
+                },
+            );
         }
         self.touch.set_ability(clock, ability)
     }
@@ -289,11 +368,42 @@ impl Control for List {
             event: None,
             change: Some(Change::Look),
         };
-        let last = self.rows.len().saturating_sub(1);
+
         if let Input::Move(p) | Input::Up(p) | Input::Down(p) = input {
             self.pointer = Some(p)
         }
         let v = self.view(at);
+        if matches!(
+            input,
+            Input::Up(_) | Input::Lost | Input::Blur | Input::Down(_)
+        ) {
+            self.dragging = false;
+            if let Some(c) = self.heading.take()
+                && let Input::Up(p) = input
+            {
+                if v.heading(p) == Some(c) {
+                    reply.event = Some(Event::Heading(c))
+                }
+                return reply;
+            }
+        }
+        if self.dragging
+            && matches!(input, Input::Move(_) | Input::Held)
+            && let Some(p) = self.pointer
+        {
+            let row = if p.y < v.body.y {
+                Some(v.first.saturating_sub(1))
+            } else if p.y >= v.body.end_y() {
+                Some(v.end.min(self.rows.len().saturating_sub(1)))
+            } else {
+                v.hit(self, p).0
+            };
+            if let Some(i) = row {
+                reply.event = self.choose(at, i)
+            }
+            self.rehit(at);
+            return reply;
+        }
         let tracks = v.tracks;
         let mut on_bar = false;
         for (j, track) in tracks.into_iter().enumerate() {
@@ -307,6 +417,9 @@ impl Control for List {
             );
         }
         if on_bar {
+            if self.mouse_held {
+                self.cancel(at)
+            }
             self.hover(at, None, None);
             return reply;
         }
@@ -317,16 +430,29 @@ impl Control for List {
         match input {
             Input::Move(p) | Input::Down(p) | Input::Up(p) => {
                 let (row, over) = v.hit(self, p);
+                if self.mouse_held
+                    && self.held.is_some()
+                    && self.held != row.filter(|_| over.is_some())
+                {
+                    self.cancel(at);
+                }
                 self.hover(at, row, over);
                 if matches!(input, Input::Down(_)) {
                     if let Some(i) = row {
+                        self.dragging = over.is_none();
                         reply.event = self.choose(at, i);
-                        if let Some(rect) = over {
+                        if let Some(rect) = over
+                            && self.busy.is_none()
+                        {
                             self.held = Some(i);
+                            self.mouse_held = true;
                             self.send(i, Where { rect, ..at }, input);
                         }
                     } else if let Some(c) = v.heading(p) {
-                        reply.event = Some(Event::Heading(c))
+                        self.heading = Some(c)
+                    } else if v.body.contains(p) && !self.wait.waiting() {
+                        self.selected = None;
+                        reply.event = Some(Event::Cleared)
                     }
                 } else if matches!(input, Input::Up(_))
                     && let Some(i) = self.held.take()
@@ -343,14 +469,10 @@ impl Control for List {
                 self.cancel(at);
                 self.hover(at, None, None)
             }
-            Input::KeyDown(k @ (Key::Down | Key::Up | Key::Home | Key::End)) => {
-                let i = match k {
-                    Key::End => last,
-                    Key::Down => self.selected.map_or(0, |i| (i + 1).min(last)),
-                    Key::Up => self.selected.unwrap_or(0).saturating_sub(1),
-                    _ => 0,
-                };
-                reply.event = self.choose(at, i);
+            Input::KeyDown(
+                k @ (Key::Down | Key::Up | Key::Home | Key::End | Key::Left | Key::Right),
+            ) => {
+                reply.event = self.modified(at, k, false, false);
             }
             Input::KeyDown(Key::Enter) => {
                 reply.event = self.selected().map(|r| Event::Open(r.key.clone()))
@@ -360,9 +482,11 @@ impl Control for List {
                 // widened knob on up. A repeat never starts a second call.
                 let i = self.selected.unwrap();
                 let key = &self.rows[i].key;
-                if self.held.is_none() && self.switches[key].touch().is_ready() {
+                if self.held.is_none() && self.busy.is_none() && self.switches[key].press.is_ready()
+                {
                     reply.event = Some(Event::Toggle(key.clone()));
                     self.held = Some(i);
+                    self.mouse_held = false;
                     self.send(i, at, input);
                 }
             }

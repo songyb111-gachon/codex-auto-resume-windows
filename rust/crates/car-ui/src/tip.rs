@@ -27,6 +27,7 @@ pub struct Tip {
     words: Words,
     deadline: Option<Duration>,
     auto_pop: Duration,
+    caption: bool,
     open: bool,
     fade: Glide<f32>,
 }
@@ -35,16 +36,26 @@ impl Tip {
         Self {
             words: Words::new(text, Face::Body, Align::Start, Margin::Kept),
             deadline: None,
+            caption: false,
             auto_pop: auto_pop.max(Duration::from_secs(1)),
             open: false,
             fade: Glide::at(0.),
         }
     }
+    pub fn caption(text: impl Into<String>) -> Self {
+        Self {
+            caption: true,
+            ..Self::new(text, Duration::ZERO)
+        }
+    }
+    pub fn native_placement(&self, contrast: bool) -> bool {
+        contrast && !self.caption
+    }
     /// Once on entry. A new owner has a new Tip. A move inside one does
     /// not extend its lifetime or reopen a tip that has timed out.
     pub fn enter(&mut self, clock: &Clock, delay: Duration) {
-        if !self.words.is_empty() && self.deadline.is_none() {
-            self.deadline = Some(clock.now() + delay)
+        if !self.words.is_empty() && self.deadline.is_none() && !self.open {
+            self.deadline = Some(clock.now() + if self.caption { DELAY } else { delay })
         }
     }
     pub fn deadline(&self) -> Option<Duration> {
@@ -62,7 +73,7 @@ impl Tip {
         }
         self.fade.go(clock, 1., TRANSITION);
         self.open = true;
-        self.deadline = Some(clock.now() + self.auto_pop);
+        self.deadline = (!self.caption).then(|| clock.now() + self.auto_pop);
         Some(Event::Opened)
     }
     /// Leave, button down, owner hidden or disposed.
@@ -72,7 +83,11 @@ impl Tip {
             return None;
         }
         self.open = false;
-        self.fade.go(clock, 0., PRESS);
+        if self.caption {
+            self.fade.jump(0.)
+        } else {
+            self.fade.go(clock, 0., PRESS)
+        }
         Some(Event::Closed)
     }
     pub fn alpha(&self, clock: &Clock) -> u8 {
@@ -86,13 +101,13 @@ impl Tip {
         flow: Flow,
     ) -> Pixels {
         let px = |v: f32| (v * m.scale).round_ties_even() as i32;
-        let width = ((self.widths(m).ideal * m.scale).ceil() as i32).min(work.w);
-        let height = ((self.height(m, width as f32 / m.scale) * m.scale).ceil() as i32).min(work.h);
+        let width = (self.widths(m).ideal * m.scale).ceil() as i32;
+        let height = (self.height(m, width as f32 / m.scale) * m.scale).ceil() as i32;
         let x = pointer.0 - if flow == Flow::RightToLeft { width } else { 0 };
         let y = pointer.1 + px(20.);
         Pixels::new(
-            x.clamp(work.x, work.x + work.w - width),
-            y.clamp(work.y, work.y + work.h - height),
+            x.min(work.x + work.w - width).max(work.x),
+            y.min(work.y + work.h - height).max(work.y),
             width,
             height,
         )
@@ -108,7 +123,11 @@ impl Widget for Tip {
     fn widths(&self, m: &Measuring<'_>) -> Widths {
         let pad = 2. * exact(INSET, m.scale);
         let widths = self.words.widths(m);
-        let ideal = widths.ideal.min(exact(WIDEST, m.scale)) + pad;
+        let ideal = if self.caption {
+            self.words.line(m, Face::Body).width
+        } else {
+            widths.ideal.min(exact(WIDEST, m.scale))
+        } + pad;
         Widths {
             least: (widths.least + pad).min(ideal),
             ideal,
@@ -116,11 +135,15 @@ impl Widget for Tip {
     }
     fn height(&self, m: &Measuring<'_>, width: f32) -> f32 {
         let pad = 2. * exact(INSET, m.scale);
-        self.words.extent(m, (width - pad).max(1. / m.scale)).height + pad
+        if self.caption {
+            self.words.line(m, Face::Body).height + pad
+        } else {
+            self.words.extent(m, (width - pad).max(1. / m.scale)).height + pad
+        }
     }
     fn paint(&self, w: &Paint<'_, '_>, rect: Rect) {
         let s = w.painter.scale();
-        if w.skin.theme().is_contrast() {
+        if self.native_placement(w.skin.theme().is_contrast()) {
             w.skin.fill(
                 w.painter,
                 rect,
@@ -135,7 +158,15 @@ impl Widget for Tip {
                 1. / s,
             );
         } else {
-            w.skin.card(w.painter, rect)
+            let theme = w.skin.theme();
+            let shape = crate::paint::shape::outline(
+                rect,
+                theme.radius(Corner::Card, rect.w.min(rect.h)),
+                theme.smoothing(),
+            );
+            if let Some(clip) = crate::controls::curve(w, &shape) {
+                w.painter.within(&clip, |p| w.skin.card(p, rect))
+            }
         }
         self.words
             .draw_down(w, rect.grown(-exact(INSET, s)), w.skin.colour(Token::Ink));

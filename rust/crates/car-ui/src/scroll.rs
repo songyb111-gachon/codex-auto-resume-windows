@@ -155,6 +155,8 @@ impl Hold {
 /// A page's place, and its bar's.
 #[derive(Clone, Debug)]
 pub struct Scroller {
+    pub(crate) native_page: bool,
+    pub(crate) combo: bool,
     extents: Extents,
     offset: Glide<f32>,
     hold: Hold,
@@ -167,6 +169,8 @@ pub struct Scroller {
 impl Default for Scroller {
     fn default() -> Self {
         Scroller {
+            native_page: false,
+            combo: false,
             extents: Extents::default(),
             offset: Glide::at(0.0),
             hold: Hold::Rest,
@@ -195,7 +199,9 @@ impl Scroller {
             return false;
         }
         let hit = track.grown(self.pixels(TRACK_MARGIN) as f32 / self.scale);
-        let over = pointer.is_some_and(|p| hit.contains(p));
+        let over = pointer.is_some_and(|p| {
+            hit.contains(p) && (!self.combo || (p.y >= track.y && p.y < track.end_y()))
+        });
         let length = self.pixels(if across { track.w } else { track.h });
         let at = pointer.map_or(0, |p| {
             self.pixels(if !across {
@@ -252,6 +258,10 @@ impl Scroller {
         }
     }
 
+    pub(crate) fn rows(&mut self, e: Extents, scale: f32) {
+        self.scale = scale;
+        self.set_extents(e, scale);
+    }
     pub fn extents(&self) -> Extents {
         self.extents
     }
@@ -314,9 +324,13 @@ impl Scroller {
     /// A page on or back. A press of its own glides; one repeated while held is there at once, or the pill would lag
     /// behind.
     pub fn page(&mut self, clock: &Clock, back: bool, repeated: bool) {
-        let step = self.extents.page(self.pixels(LINE));
+        let step = if self.native_page {
+            self.extents.viewport
+        } else {
+            self.extents.page(self.pixels(LINE))
+        };
         let to = self.target() + if back { -step } else { step };
-        if repeated {
+        if repeated || self.native_page {
             self.jump(to);
         } else {
             self.go(clock, to);
@@ -460,7 +474,7 @@ impl Scroller {
         let wanted = self.hold.edge(theme);
         let edge = self.edge.get_or_insert(Glide::at(wanted));
         let down = matches!(self.hold, Hold::Pill { .. });
-        if theme.is_contrast() {
+        if self.combo || theme.is_contrast() {
             edge.jump(wanted)
         } else {
             edge.go(

@@ -1,7 +1,7 @@
 //! Virtual children of a list and the two pop-out trees. Build only in
 //! Access's read callback. Keep one Providers per window, including while
 //! nobody listens. Resolve children here before access::perform.
-use super::{Clock, Control, Event, List, Rect, Where, Widget};
+use super::{Clock, Event, List, Rect, Where, Widget};
 use crate::{
     access::{
         self, Act, Checked, Chosen, Focus, Key, Node, Opened, Press, Ready, Role, Said, Scroll,
@@ -21,22 +21,23 @@ pub enum Part {
     Row(String),
     Cell(String, usize),
     Item(usize),
+    Drop,
+    Choice(usize),
 }
 #[derive(Default)]
 pub struct Providers {
     next: u64,
     routes: HashMap<Key, (Key, Part)>,
     old: HashMap<(Key, Part), Key>,
+    /// Origin of the owner client area in device pixels on the screen.
+    pub screen: (i32, i32),
+    requested: HashMap<Key, String>,
+    requested_choice: HashMap<Key, usize>,
     popups: HashMap<Key, Role>,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Notice {
-    MenuOpened(Key),
-    MenuClosed(Key),
-    TipOpened(Key),
-    TipClosed(Key),
-}
-
+pub use car_platform::ui::access::Popup as Notice;
+// The isolated reader and the owner may be queried in either order.
+const ISOLATED: Key = Key(u64::MAX);
 fn pixels(r: Rect, s: f32) -> Pixels {
     let [x, y, w, h] = [r.x, r.y, r.w, r.h].map(|d| (d * s).round() as i32);
     Pixels::new(x, y, w, h)
@@ -99,9 +100,34 @@ impl Providers {
         self.popups = now;
         events
     }
-    fn begin(&mut self) {
+    /// Publish once per update. Supply an empty tree before hiding the window.
+    pub fn publish(&mut self, access: &access::Access, nodes: &[Node<'_>], focus: Option<Key>) {
+        let events = self.notices(nodes);
+        for &e in &events {
+            if matches!(e, Notice::MenuClosed(_) | Notice::TipClosed(_)) {
+                access.popup(e, &[], None)
+            }
+        }
+        access.update(|| (nodes.iter().cloned(), focus));
+        for e in events {
+            if matches!(e, Notice::MenuOpened(_) | Notice::TipOpened(_)) {
+                access.popup(e, nodes, focus)
+            }
+        }
+    }
+    pub fn request_row(&mut self, owner: Key, id: impl Into<String>) {
+        self.requested.insert(owner, id.into());
+    }
+    pub fn request_choice(&mut self, owner: Key, i: usize) {
+        self.requested_choice.insert(owner, i);
+    }
+    fn begin(&mut self, isolated: bool) {
         self.old.clear();
-        self.old.extend(self.routes.drain().map(|(k, v)| (v, k)));
+        self.old.extend(
+            self.routes
+                .extract_if(|_, (owner, _)| (*owner == ISOLATED) == isolated)
+                .map(|(k, v)| (v, k)),
+        );
     }
     fn key(&mut self, owner: Key, part: Part) -> Key {
         let target = (owner, part);
@@ -125,7 +151,7 @@ impl Providers {
         focus: Option<NodeId>,
         flow: crate::layout::Flow,
     ) -> (Vec<Node<'a>>, Option<Key>) {
-        self.begin();
+        self.begin(false);
         let (mut nodes, mut focused) = access::read(tree, clock, title, focus);
         let scale = tree.scale();
         for index in 0..nodes.len() {
@@ -153,10 +179,26 @@ impl Providers {
                 if list.wait.waiting() {
                     continue;
                 }
-                for (i, row) in list.rows.iter().enumerate() {
+                let requested = self
+                    .requested
+                    .remove(&owner)
+                    .and_then(|k| list.index.get(&k).copied());
+                let mut rows: Vec<_> = v
+                    .rows()
+                    .take_while(|&i| i < list.rows.len())
+                    .chain(
+                        [list.selected, list.focused, requested]
+                            .into_iter()
+                            .flatten(),
+                    )
+                    .collect();
+                rows.sort_unstable();
+                rows.dedup();
+                for i in rows {
+                    let row = &list.rows[i];
                     let key = self.key(owner, Part::Row(row.key.clone()));
                     let selected = list.selected == Some(i);
-                    if selected && focus == Some(id) {
+                    if list.focused == Some(i) && focus == Some(id) {
                         focused = Some(key)
                     }
                     let mut said = choice(row.first(), selected);
@@ -182,13 +224,24 @@ impl Providers {
                             said.name = col.title.as_str().into();
                             said.help = row.first().into();
                             said.checked = Some(if on { Checked::On } else { Checked::Off });
-                            if !list.switches[&row.key].touch().is_ready() {
+                            if !list.switches[&row.key].press.is_ready() {
                                 said.ready = Ready::No
                             }
                         }
                         let cell = self.key(owner, Part::Cell(row.key.clone(), j));
                         nodes.push(node(cell, key, said, bounds(head), body));
                     }
+                }
+            } else if let Some(c) = tree.get::<Combo>(id) {
+                let origin = c.position().map_or((0, 0), |d| {
+                    (
+                        d.card.x - self.screen.0,
+                        d.card.y - self.screen.1 + c.frame(clock).1,
+                    )
+                });
+                let picked = self.append(&mut nodes, owner, c, clock, origin);
+                if focus == Some(id) && picked.is_some() {
+                    focused = picked
                 }
             } else if let Some(menu) = tree.get::<Menu>(id) {
                 for (i, (item, r)) in menu
@@ -233,19 +286,60 @@ impl Providers {
         self.old.clear();
         (nodes, focused)
     }
-    /// Separate provider for the no-activate list window. Pass the origin
-    /// of the card inside its shadow, in device pixels.
+    /// Standalone projection for a probe. In the owner tree read() already
+    /// includes the list beneath its field, even while collapsed.
     pub fn choices<'a>(
         &mut self,
         c: &'a Combo,
         clock: &Clock,
         origin: (i32, i32),
     ) -> (Vec<Node<'a>>, Option<Key>) {
-        self.begin();
+        self.begin(true);
+        let mut nodes = vec![Node {
+            key: ISOLATED,
+            parent: None,
+            at: Pixels::default(),
+            shown: Pixels::default(),
+            said: c.said(),
+            scroll: None,
+        }];
+        let focus = self.append(&mut nodes, ISOLATED, c, clock, origin);
+        self.old.clear();
+        (nodes, focus)
+    }
+    fn append<'a>(
+        &mut self,
+        nodes: &mut Vec<Node<'a>>,
+        owner: Key,
+        c: &'a Combo,
+        clock: &Clock,
+        origin: (i32, i32),
+    ) -> Option<Key> {
+        let requested = self
+            .requested_choice
+            .remove(&owner)
+            .filter(|&i| i < c.items().len());
+        let root = self.key(owner, Part::Drop);
         let Some(d) = c.position().filter(|_| c.is_open()) else {
-            return (vec![], None);
+            nodes.push(node(
+                root,
+                owner,
+                Said::new(Role::List, c.name()),
+                Pixels::default(),
+                Pixels::default(),
+            ));
+            if let Some(i) = requested {
+                let key = self.key(owner, Part::Choice(i));
+                nodes.push(node(
+                    key,
+                    root,
+                    choice(&c.items()[i], false),
+                    Pixels::default(),
+                    Pixels::default(),
+                ));
+            }
+            return None;
         };
-        let root = Key(0);
         let place = |r| {
             let mut p = pixels(r, d.scale);
             p.x += origin.0;
@@ -255,9 +349,9 @@ impl Providers {
         let at = Pixels::new(origin.0, origin.1, d.card.w, d.card.h);
         let clip = place(d.column);
         let offset = c.offset(clock);
-        let mut nodes = vec![Node {
+        nodes.push(Node {
             key: root,
-            parent: None,
+            parent: Some(owner),
             at,
             shown: at,
             said: Said::new(Role::List, c.name()),
@@ -268,30 +362,36 @@ impl Providers {
                 },
                 offset,
             ),
-        }];
+        });
+        let first = (offset / d.pitch) as usize;
+        let end = ((offset + clip.h + d.pitch - 1) / d.pitch) as usize;
+        let mut items: Vec<_> = (first..end.min(c.items().len()))
+            .chain([c.highlight()])
+            .chain(requested)
+            .collect();
+        items.sort_unstable();
+        items.dedup();
         let mut focused = None;
-        for (i, text) in c.items().iter().enumerate() {
-            let key = self.key(root, Part::Item(i));
-            if i == c.highlight() {
+        for i in items {
+            let key = self.key(owner, Part::Choice(i));
+            let active = i == c.highlight();
+            if active {
                 focused = Some(key)
             }
-            nodes.push(node(
-                key,
-                root,
-                choice(text, c.selected() == Some(i)),
-                place(d.item(i, offset)),
-                clip,
-            ))
+            let mut said = choice(&c.items()[i], active);
+            said.press = Some(Press);
+            nodes.push(node(key, root, said, place(d.item(i, offset)), clip))
         }
-        self.old.clear();
-        (nodes, focused)
+        focused
     }
 }
 impl List {
     /// Use the stable row key again on delivery. A refresh since the request
     /// must never direct it to whoever now occupies the old row.
     pub fn perform(&mut self, at: Where<'_>, part: Option<&Part>, act: Act) -> Option<Event> {
-        if !self.touch.is_ready() || self.wait.waiting() {
+        if !self.touch.is_ready()
+            || (self.wait.waiting() && !matches!(part, Some(Part::Heading(_))))
+        {
             return None;
         }
         let v = self.view(at);
@@ -305,22 +405,23 @@ impl List {
                 let b = &mut self.bars.get_mut()[0];
                 let e = b.extents();
                 let step = |n| match n {
-                    Step::LineOn => v.step,
-                    Step::LineBack => -v.step,
-                    Step::PageBack => -e.page(v.step),
-                    Step::PageOn => e.page(v.step),
+                    Step::LineOn => 1,
+                    Step::LineBack => -1,
+                    Step::PageBack => -e.viewport,
+                    Step::PageOn => e.viewport,
                 };
                 let target = match act {
                     Act::ScrollTo(to) => (to.clamp(0., 1.) * f64::from(e.range())).round() as i32,
                     Act::ScrollBy(n) => b.target() + step(n),
                     _ => return None,
                 };
-                b.go(at.clock, target);
+                b.jump(target);
+                self.rehit(at);
                 return None;
             }
             _ => return None,
         };
-        let i = self.rows.iter().position(|r| &r.key == key)?;
+        let i = *self.index.get(key)?;
         self.show(at, i);
         if let Some(j) = column {
             let head = v.heads.get(j)?;
@@ -339,11 +440,16 @@ impl List {
             ));
         }
         match act {
-            Act::Choose | Act::Focus => self.choose(at, i),
+            Act::Choose => self.choose(at, i),
+            Act::Focus => {
+                self.focused = Some(i);
+                None
+            }
             Act::Press => Some(Event::Open(key.clone())),
             Act::Toggle
                 if column.is_some_and(|j| self.columns[j].switch)
-                    && self.switches.get(key)?.touch().is_ready() =>
+                    && self.busy.is_none()
+                    && self.switches.get(key)?.press.is_ready() =>
             {
                 Some(Event::Toggle(key.clone()))
             }

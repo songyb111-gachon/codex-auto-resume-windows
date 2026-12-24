@@ -13,6 +13,9 @@ use std::time::Duration;
 #[derive(Clone)]
 pub struct Wait {
     began: Option<Duration>,
+    waiting: bool,
+    visible: bool,
+    shown: std::cell::Cell<bool>,
     fade: Glide<f32>,
     /// In the same coordinates as all its bars. Use one room for the entire page.
     pub window: Option<Rect>,
@@ -21,6 +24,9 @@ impl Default for Wait {
     fn default() -> Self {
         Self {
             began: None,
+            waiting: false,
+            visible: false,
+            shown: Default::default(),
             fade: Glide::at(0.),
             window: None,
         }
@@ -28,29 +34,47 @@ impl Default for Wait {
 }
 impl Wait {
     pub fn begin(&mut self, clock: &Clock) {
-        if self.began.is_none() {
-            self.began = Some(clock.now());
+        if !self.waiting {
+            self.waiting = true;
+            self.shown.set(false);
+            self.began = self.visible.then_some(clock.now());
+            self.fade.jump(0.)
+        }
+    }
+    /// Supply visibility before begin and on changes to any owning page.
+    pub fn owner(&mut self, clock: &Clock, visible: bool) {
+        self.visible = visible;
+        if visible && self.waiting && self.began.is_none() {
+            self.began = Some(clock.now())
+        }
+        if !visible {
             self.fade.jump(0.)
         }
     }
     pub fn end(&mut self, clock: &Clock) {
-        if let Some(start) = self.began.take()
-            && clock.now().saturating_sub(start) >= BUSY_HOLD
-        {
+        self.waiting = false;
+        self.began = None;
+        if self.shown.replace(false) && self.visible {
             self.fade.jump(1.);
             self.fade.go(clock, 0., TRANSITION);
         }
     }
     pub fn waiting(&self) -> bool {
-        self.began.is_some()
+        self.waiting
     }
     pub fn strength(&self, clock: &Clock) -> f32 {
+        if !self.visible {
+            return 0.;
+        }
         match self.began {
             Some(start) if clock.now().saturating_sub(start) < BUSY_HOLD => {
                 clock.ask(Pace::Breath);
                 0.
             }
-            Some(_) => 1.,
+            Some(_) => {
+                self.shown.set(true);
+                1.
+            }
             None => self.fade.value(clock),
         }
     }
@@ -138,6 +162,7 @@ mod tests {
         // SoftSkeleton.cs:15,90,248-252,364-369,440-456.
         let c = Clock::new(Motion::All);
         let mut w = Wait::default();
+        w.owner(&c, true);
         let ms = Duration::from_millis;
         w.begin(&c);
         c.tick(ms(149));

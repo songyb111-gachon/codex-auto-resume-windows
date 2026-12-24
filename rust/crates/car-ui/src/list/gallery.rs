@@ -136,9 +136,10 @@ fn gallery_at_five_scales_in_both_directions() {
             assert!(
                 placed.w <= (436. * scale).ceil() as i32
                     && placed.x >= -500
-                    && placed.x + placed.w <= 0
+                    && placed.x + placed.w <= (placed.w - work.w).max(0)
             );
-            assert_eq!(placed.y + placed.h, 500);
+            assert_eq!(placed.y + placed.h, 500.max(placed.h));
+            assert_eq!(placed.w, (tip.widths(&m).ideal * scale).ceil() as i32);
             let callout = Callout::new("Information");
             let width = (500. * scale) as u32;
             let mut target = Bitmap::new(
@@ -240,6 +241,8 @@ fn a_reader_can_select_reveal_and_follow_a_key_through_refresh() {
     );
     tree.settle(&clock);
     let mut access = Providers::default();
+    // SoftList.cs:1093-1167,1964-1973. Explicit offscreen query in addition to the viewport.
+    access.request_row(root.key(), "key11");
     let (nodes, focus) = access.read(&tree, &clock, "", Some(root), flow);
     assert!(nodes[0].scroll.is_some());
     assert_ne!(focus, Some(root.key()));
@@ -277,6 +280,9 @@ fn a_reader_can_select_reveal_and_follow_a_key_through_refresh() {
     assert!(nodes.last().unwrap().shown.h > 0);
     // SoftCombo.cs:1362-1372,1855. A page shows a new row and
     // preserves as much of the previous page as there is room for.
+    assert_eq!(nodes[0].said.role, access::Role::Combo);
+    assert_eq!(nodes[1].parent, Some(nodes[0].key));
+    assert_eq!(nodes.last().unwrap().parent, Some(nodes[1].key));
     let drop = c.position().unwrap();
     let last = c.offset(&clock);
     c.pointer(
@@ -288,7 +294,19 @@ fn a_reader_can_select_reveal_and_follow_a_key_through_refresh() {
     c.perform(&clock, access::Act::Show, Some(0));
     assert_eq!(c.offset(&clock), 0);
     assert_eq!(c.highlight(), 99);
-    assert!(c.perform(&clock, access::Act::Choose, Some(0)).is_some());
+    // SoftCombo.cs:686-698,730-737,775-798. Taking selection walks, default action commits.
+    assert!(access.target(key).is_some());
+    assert_eq!(c.perform(&clock, access::Act::Choose, Some(0)), None);
+    assert!(c.is_open());
+    assert_eq!(c.selected(), Some(99));
+    let (choices, active) = access.choices(&c, &clock, (3, 3));
+    let active = active.unwrap();
+    assert!(choices.iter().any(|n| n.key == active
+        && n.said.chosen == Some(access::Chosen::Yes)
+        && n.said.name == "Item 0"));
+    access.read(&tree, &clock, "", Some(root), flow);
+    assert!(access.target(active).is_some());
+    assert!(c.perform(&clock, access::Act::Press, Some(0)).is_some());
     assert_eq!(c.selected(), Some(0));
     for (widget, open, close) in [
         (
@@ -400,4 +418,93 @@ fn the_switch_in_a_row_keeps_the_recorded_track_and_knob() {
             assert_eq!(rgb, recorded[18 + dx], "{name} at {dx}")
         }
     }
+}
+
+#[test]
+fn a_reader_builds_only_visible_and_requested_rows() {
+    // SoftList.cs:1093-1167,1964-1973. Native children are queried on demand.
+    let drawing = Drawing::new().unwrap();
+    let setter = Typesetter::new(&drawing, "en", Reading::LeftToRight);
+    let clock = Clock::new(Motion::Nothing);
+    let flow = Flow::LeftToRight;
+    let at = Where {
+        clock: &clock,
+        flow,
+        scale: 1.,
+        rect: Rect::new(0., 0., 300., 160.),
+    };
+    let mut l = List::new("History", vec![Column::new("Name", 1, 60., 80.)], 20., 16.);
+    l.replace(
+        at,
+        (0..10000)
+            .map(|i| Row::new(i.to_string(), vec![i.to_string()]))
+            .collect(),
+    );
+    let mut tree = Tree::new(Style::default(), Some(Box::new(l)));
+    let root = tree.root();
+    tree.arrange(
+        Room {
+            width: 300,
+            height: 160,
+            scale: 1.,
+            flow,
+        },
+        Measuring {
+            measure: &setter,
+            scale: 1.,
+            text: Default::default(),
+        },
+    );
+    tree.settle(&clock);
+    let mut p = Providers::default();
+    let (nodes, _) = p.read(&tree, &clock, "", Some(root), flow);
+    assert_eq!(nodes.len(), 2 + 4 * 2);
+    p.request_row(root.key(), "9999");
+    let (nodes, _) = p.read(&tree, &clock, "", Some(root), flow);
+    assert_eq!(nodes.len(), 2 + 5 * 2);
+    assert_eq!(nodes.last().unwrap().said.name, "9999");
+}
+
+#[test]
+fn the_field_owns_the_list_even_when_it_is_closed() {
+    // SoftCombo.cs:686-727,730-737,770-798. GetChild on a collapsed list
+    // can still return an offscreen, unselected item.
+    let clock = Clock::new(Motion::Nothing);
+    let flow = Flow::LeftToRight;
+    let at = Where {
+        clock: &clock,
+        flow,
+        scale: 1.,
+        rect: Rect::new(0., 0., 300., 35.),
+    };
+    let mut c = combo(at);
+    c.perform(&clock, access::Act::Choose, Some(4));
+    let mut tree = Tree::new(Style::default(), Some(Box::new(c)));
+    let root = tree.root();
+    let mut p = Providers::default();
+    let (open, focus) = p.read(&tree, &clock, "", Some(root), flow);
+    let list = open[1].key;
+    assert_eq!(open[1].parent, Some(root.key()));
+    let chosen = open.iter().find(|n| Some(n.key) == focus).unwrap();
+    assert_eq!(chosen.parent, Some(list));
+    assert_eq!(chosen.said.name, "Item 4");
+    assert_eq!(chosen.said.chosen, Some(access::Chosen::Yes));
+    assert_eq!(
+        open[0].said.value,
+        access::Value::Text("Item 99".into(), access::Edit::ReadOnly)
+    );
+    tree.change::<Combo>(root, |c| {
+        c.close(&clock, false);
+        Some(Change::Look)
+    });
+    p.request_choice(root.key(), 4);
+    let (closed, focus) = p.read(&tree, &clock, "", Some(root), flow);
+    assert_eq!(focus, Some(root.key()));
+    assert_eq!(closed.len(), 3);
+    assert_eq!(closed[1].key, list);
+    assert_eq!(closed[2].parent, Some(list));
+    assert_eq!(closed[2].said.name, "Item 4");
+    assert_eq!(closed[2].shown, Pixels::default());
+    assert_eq!(closed[2].said.chosen, Some(access::Chosen::No));
+    assert_eq!(p.read(&tree, &clock, "", Some(root), flow).0.len(), 2);
 }

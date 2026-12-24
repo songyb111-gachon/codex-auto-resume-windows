@@ -1,6 +1,5 @@
 use super::*;
 use crate::controls::{
-    chip::Chip,
     curve, middle,
     words::{Margin, Words},
 };
@@ -21,6 +20,9 @@ pub(super) struct View {
 }
 impl View {
     pub fn heading(&self, p: Point) -> Option<usize> {
+        if p.x < self.body.x || p.x >= self.body.end_x() {
+            return None;
+        }
         self.heads.iter().position(|r| r.contains(p))
     }
     pub fn hit(&self, list: &List, p: Point) -> (Option<usize>, Option<Rect>) {
@@ -38,6 +40,9 @@ impl View {
             .zip(&list.columns)
             .find(|(r, c)| row.switch.is_some() && c.switch && p.x >= r.x && p.x < r.end_x());
         (Some(i), over.map(|(r, _)| self.cell(i, *r)))
+    }
+    pub fn placeholder(&self, i: usize, head: Rect) -> Rect {
+        Rect::new(head.x, self.body.y + i as f32 * self.row, head.w, self.row)
     }
     pub fn cell(&self, i: usize, head: Rect) -> Rect {
         Rect::new(head.x, self.y + i as f32 * self.row, head.w, self.row)
@@ -61,28 +66,43 @@ impl List {
             .clamp(16, 255)
             .max((self.font_height * s).ceil() as i32)
             + 1;
-        let count = if self.wait.waiting() {
-            0
-        } else {
-            self.rows.len()
-        };
+        let count = self.rows.len();
         let extent = (count as i32).saturating_mul(step);
         let (m, t) = (px(TRACK_MARGIN), px(TRACK_WIDTH));
         let gutter = px(crate::scroll::GUTTER);
         let (w, h) = (px(rect.w), px(rect.h) - header);
         let mut width = (w - if extent > h { gutter } else { 0 }).max(0);
-        let mut widths = fit(&self.columns, width, s);
+        let widths_for = |width| {
+            if width >= px(160.) && self.columns.iter().any(|c| c.weight > 0) {
+                fit(&self.columns, width, s)
+            } else {
+                let old = self.fitted.borrow();
+                if old.len() == self.columns.len() {
+                    old.clone()
+                } else {
+                    self.columns.iter().map(|c| px(c.weight as f32)).collect()
+                }
+            }
+        };
+        let mut widths = widths_for(width);
         let across = widths.iter().sum::<i32>() > width;
         let height = (h - if across { gutter } else { 0 }).max(0);
         if extent > height && width == w {
             width = (w - gutter).max(0);
-            widths = fit(&self.columns, width, s);
+            widths = widths_for(width);
         }
+        self.fitted.borrow_mut().clone_from(&widths);
         let mut bars = self.bars.borrow_mut();
-        bars[0].set_extents(
+        if self.client.replace(Some((width, height, flow))) != Some((width, height, flow)) {
+            bars[1].jump(0)
+        }
+        for bar in bars.iter_mut() {
+            bar.native_page = true
+        }
+        bars[0].rows(
             Extents {
-                viewport: height,
-                extent,
+                viewport: (height / step).max(1),
+                extent: count as i32,
             },
             s,
         );
@@ -93,7 +113,7 @@ impl List {
             },
             s,
         );
-        let offset = bars[0].offset(clock);
+        let offset = bars[0].offset(clock) * step;
         let mut x = -bars[1].offset(clock);
         let place = |x, y, w, h| {
             flow.place(Rect::new(dip(x), dip(y), dip(w), dip(h)), rect.w)
@@ -245,6 +265,7 @@ impl List {
                     {
                         switch.paint(
                             &local,
+                            self.warmth(w.clock, i),
                             Rect::new(
                                 cell.x + d(2.),
                                 cell.y,
@@ -255,24 +276,32 @@ impl List {
                     } else if j == 1
                         && let Some(tone) = row.chip
                     {
-                        let chip = Chip::new(
-                            name,
-                            if hc && selected {
+                        if !name.is_empty() {
+                            let words = Words::new(name, Role::Body, Align::Centre, Margin::None);
+                            let line = words.line(&measuring, Role::Body);
+                            let width = chip_width(line.width, cell.w, s);
+                            let h = line.height + d(6.);
+                            let r = w
+                                .flow
+                                .place(Rect::new(0., middle(cell.h, h, s), width, h), cell.w)
+                                .moved(cell.x, cell.y);
+                            let ink = if hc && selected {
                                 Token::OnAccent
                             } else {
                                 tone
-                            },
-                        );
-                        let width = chip.widths(&measuring).ideal.min(cell.w);
-                        let height = chip.height(&measuring, width);
-                        let r = w
-                            .flow
-                            .place(
-                                Rect::new(0., middle(cell.h, height, s), width, height),
-                                cell.w,
-                            )
-                            .moved(cell.x, cell.y);
-                        chip.paint(&local, r)
+                            };
+                            w.skin.fill(
+                                p,
+                                r,
+                                crate::theme::Corner::Round,
+                                if hc {
+                                    ground
+                                } else {
+                                    theme.tint(Token::Surface, tone)
+                                },
+                            );
+                            words.draw_line(&local, r, Role::Body, colour(ink));
+                        }
                     } else {
                         text(
                             name,
@@ -301,29 +330,29 @@ impl List {
                 }
             }
             if strength > 0. {
-                for i in v.rows() {
-                    let area = v.cell(i, v.body);
-
-                    p.faded(strength, |_| {
-                        line(area);
-                        for (j, &head) in v.heads.iter().enumerate() {
-                            let r = inside(v.cell(i, head), 0.);
-                            let share = crate::skeleton::share(i, j);
-                            let width = d(r.w * share).max(r.w.min(d(24.)));
-                            let h = crate::skeleton::height(self.font_height, s);
-                            let bar = w
-                                .flow
-                                .place(Rect::new(0., middle(r.h, h, s), width, h), r.w)
-                                .moved(r.x, r.y);
-                            crate::skeleton::bar(
-                                w,
-                                bar,
-                                self.wait.window.unwrap_or(v.body),
-                                colour(Token::Card),
-                                1.,
-                            );
-                        }
-                    });
+                for i in 0..v.end - v.first {
+                    let area = v.placeholder(i, v.body);
+                    p.fill(
+                        Rect::new(area.x, area.end_y() - hair, area.w, hair),
+                        mix(colour(Token::Card), colour(Token::Line), strength.into()),
+                    );
+                    for (j, &head) in v.heads.iter().enumerate() {
+                        let r = inside(v.placeholder(i, head), 0.);
+                        let share = crate::skeleton::share(i, j);
+                        let width = d(r.w * share).max(r.w.min(d(24.)));
+                        let h = crate::skeleton::height(self.font_height, s);
+                        let bar = w
+                            .flow
+                            .place(Rect::new(0., middle(r.h, h, s), width, h), r.w)
+                            .moved(r.x, r.y);
+                        crate::skeleton::bar(
+                            w,
+                            bar,
+                            self.wait.window.unwrap_or(v.body),
+                            colour(Token::Card),
+                            strength,
+                        );
+                    }
                 }
             }
         });
@@ -370,4 +399,16 @@ impl Widget for List {
             self.bars.borrow_mut()[i].draw(w, w.painter.pixels(bar), card, i == 1);
         }
     }
+}
+
+fn chip_width(text: f32, room: f32, s: f32) -> f32 {
+    let layout = &car_brand::checkbox::LAYOUT;
+    (text + exact(2. * layout.at("chip_pad_x").f() as f32, s))
+        .min(room.max(exact(layout.at("count_min_width").f() as f32, s)))
+}
+#[test]
+fn list_font_without_margins() {
+    // Dashboard.cs:3683-3688, SoftTheme.cs:1197-1201,1219-1236, Brand.cs:155-157.
+    assert_eq!(chip_width(35., 10., 1.), 24.);
+    assert_eq!(chip_width(35., 60., 1.), 35. + 2. * 9.);
 }

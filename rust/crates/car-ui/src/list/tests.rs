@@ -72,7 +72,7 @@ fn combo_keeps_focus_cancels_and_commits_only_once() {
     c.handle(at, Input::KeyDown(Key::Home));
     assert_eq!(
         c.handle(at, Input::KeyDown(Key::Enter)).event,
-        Some(Pick::Changed(0))
+        Some(Pick::Picked(0))
     );
     assert_eq!(c.close(&clock, true), None);
     assert_eq!(c.said().opened, Some(access::Opened::Closed));
@@ -101,14 +101,14 @@ fn ten_thousand_rows_only_lay_out_the_visible_range() {
     assert_eq!(list.view(at).rows().count(), 4);
     list.handle(at, Input::KeyDown(Key::End));
     assert_eq!(list.view(at).rows(), 9996..10000);
-    assert!(!list.wheel(at, -120, Wheel::Lines(3), false));
+    assert!(list.wheel(at, -120, Wheel::Lines(3), false));
     list.handle(at, Input::KeyDown(Key::Home));
     list.handle(at, Input::Move(Point::new(20., 25.)));
     let mut rows = list.rows().to_vec();
     rows.swap(0, 1);
     list.replace(at, rows);
     assert_eq!(list.selected().unwrap().key, "0");
-    assert_eq!(list.hot, Some(0));
+    assert_eq!(list.hot, Some(1));
     assert_eq!(list.letter(at, 'i'), Some(Event::Selected("2".into())));
     for s in [1., 1.25, 1.5, 2., 2.5] {
         let a = Where { scale: s, ..at };
@@ -144,14 +144,14 @@ fn switch_waits_for_its_answer_and_glow_takes_a_press() {
         l.handle(at, Input::Up(p)).event,
         Some(Event::Toggle("key".into()))
     );
-    assert!(!l.switches["key"].is_on());
+    assert_eq!(l.switches["key"].turn.target(), 0.);
     r.switch = Some(true);
     l.replace(at, vec![r]);
-    assert!(l.switches["key"].is_on());
+    assert_eq!(l.switches["key"].turn.target(), 1.);
     l.handle(at, Input::Down(p));
     l.handle(at, Input::Move(Point::new(10., 100.)));
     l.handle(at, Input::Move(p));
-    assert!(!l.switches["key"].touch().press().is_down());
+    assert!(!l.switches["key"].press.press().is_down());
     assert_eq!(l.handle(at, Input::Up(p)).event, None);
     // DashboardPages.cs:512-519,533. This list commits on key down.
     assert_eq!(
