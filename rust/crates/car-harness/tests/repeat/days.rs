@@ -462,15 +462,26 @@ impl Turned {
         false
     }
 
+    /// One answer of the state file, asked on a connection of the check's own with a cache of a few pages. What the
+    /// check asks must not grow with the days: until 2026-12-24 it read every record whole once an hour, 7 KB each,
+    /// just before the pages were read, and that was judged as the watcher's.
+    fn asked<T: rusqlite::types::FromSql>(&self, sql: &str, with: &[&str]) -> Option<T> {
+        let file = self.side.base.join("home").join("config/state.sqlite");
+        let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY;
+        let state = rusqlite::Connection::open_with_flags(file, flags).ok()?;
+        state.busy_timeout(Duration::from_secs(10)).ok()?;
+        state.execute_batch("PRAGMA cache_size=-32").ok()?;
+        state
+            .query_row(sql, rusqlite::params_from_iter(with), |row| row.get(0))
+            .ok()
+    }
+
+    /// The state of the conversation's newest record.
     fn state_of(&self, thread: &str) -> Option<String> {
-        let rows = self.store.upgrade()?.all_records().ok()?;
-        let word = |row: &Map, key: &str| match row.get(key) {
-            Some(Value::Str(text)) => text.as_str().map(str::to_owned),
-            _ => None,
-        };
-        rows.iter()
-            .rfind(|row| word(row, "thread_id").as_deref() == Some(thread))
-            .and_then(|row| word(row, "state"))
+        self.asked(
+            "SELECT state FROM interruptions WHERE thread_id=?1 ORDER BY detected_at DESC, interruption_id DESC LIMIT 1",
+            &[thread],
+        )
     }
 
     /// The hour is over: what its event came to.
@@ -665,10 +676,9 @@ impl Turned {
         };
         let held = meter::settled(&cache);
         let committed = committed();
-        let kept = store
-            .as_ref()
-            .and_then(|store| store.all_records().ok())
-            .map_or(0, |rows| rows.len() as i64);
+        let kept = self
+            .asked("SELECT count(*) FROM interruptions", &[])
+            .unwrap_or(0);
         Day {
             day,
             blocks: held.blocks,
