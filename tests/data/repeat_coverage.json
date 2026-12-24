@@ -313,6 +313,7 @@
     "rust-thread: rust/crates/car-platform/src/spawn.rs | wait_with_output | thread::spawn": "thread-child-output",
     "rust-thread: rust/crates/car-platform/src/shortcut.rs | within | thread::Builder::new": "excluded: a shortcut made or read once by an install, a repair or an uninstall, in a process that ends",
     "rust-thread: rust/crates/car-platform/src/sync.rs | held_elsewhere | thread::Builder::new": "bridge-status",
+    "rust-thread: rust/crates/car-platform/src/ui/access/probe/reader.rs | start | spawn_deep": "excluded: reads replies from the UI Automation test process under access-probe, never in a shipped program",
     "rust-thread: rust/crates/car-watcher/src/api.rs | start_with | try_spawn_deep": "host-watcher-cycle",
     "rust-thread: rust/crates/car-watcher/src/api.rs | post_action | spawn_deep": "excluded: it runs once, as the watcher goes and its window is gone, and the program ends after it",
     "rust-thread: rust/crates/car-watcher/src/demo.rs | start | try_spawn_deep": "host-watcher-cycle",

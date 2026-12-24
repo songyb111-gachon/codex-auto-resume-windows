@@ -1532,47 +1532,7 @@ fn record_lines<E>(
 }
 
 #[cfg(test)]
-mod retry_tests {
-    use super::*;
-
-    #[test]
-    fn a_refusal_retries_only_the_unwritten_lines() {
-        for refused in [WROTE, IGNORED] {
-            let memory = Mutex::new(Memory::default());
-            let mut journal = Vec::new();
-            let result = record_lines(
-                &memory,
-                OK,
-                3,
-                || Ok(10.0),
-                |code| {
-                    if code == refused {
-                        return Err(());
-                    }
-                    journal.push(code);
-                    Ok(())
-                },
-            );
-            assert_eq!(result, Err(()));
-            assert_eq!(lock(&memory).ignored_told, None);
-            for ignored in [3, 4] {
-                record_lines(
-                    &memory,
-                    OK,
-                    ignored,
-                    || Ok(11.0),
-                    |code| {
-                        journal.push(code);
-                        Ok::<_, ()>(())
-                    },
-                )
-                .unwrap();
-            }
-            assert_eq!(journal, [WROTE, IGNORED]);
-            assert_eq!(lock(&memory).ignored_told, Some(11.0));
-        }
-    }
-}
+mod retry_tests;
 
 struct FleetErrand {
     code: FleetView,
@@ -1619,42 +1579,4 @@ pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
 }
 
 #[cfg(test)]
-mod scan_tests {
-    use super::{Access, SCAN_MOST, scan_names};
-
-    fn listing(
-        good: usize,
-        bad_at: Option<usize>,
-    ) -> impl Iterator<Item = std::io::Result<String>> {
-        (0..good + usize::from(bad_at.is_some())).map(move |index| {
-            if Some(index) == bad_at {
-                Err(std::io::Error::other("the listing dropped"))
-            } else {
-                Ok(format!("pc-{index}.json"))
-            }
-        })
-    }
-
-    #[test]
-    fn an_entry_that_fails_at_the_first_one_past_the_bound_is_the_listings_oserror() {
-        // v0.6.26 engine/fleet.py read_peers: the 1,025th entry is fetched (and raises) before `count >= SCAN_MOST`
-        assert_eq!(
-            scan_names(listing(SCAN_MOST, Some(SCAN_MOST)), SCAN_MOST + 1),
-            Err(Access::Os)
-        );
-        assert_eq!(
-            scan_names(listing(3, Some(1)), SCAN_MOST + 1),
-            Err(Access::Os)
-        );
-    }
-
-    #[test]
-    fn one_past_the_bound_is_counted_and_never_looked_at() {
-        let names = scan_names(listing(SCAN_MOST + 5, None), SCAN_MOST + 1).expect("listed");
-        assert_eq!(names.len(), SCAN_MOST + 1);
-        assert_eq!(names[SCAN_MOST], "");
-        assert_eq!(names[SCAN_MOST - 1], format!("pc-{}.json", SCAN_MOST - 1));
-        let few = scan_names(listing(SCAN_MOST, None), SCAN_MOST + 1).expect("listed");
-        assert_eq!(few.len(), SCAN_MOST);
-    }
-}
+mod scan_tests;

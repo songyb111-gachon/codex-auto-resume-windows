@@ -44,19 +44,25 @@ fn find(menu: HMENU, depth: u8) -> Option<Words> {
     words.iter().all(|s| !s.is_empty()).then_some(words)
 }
 unsafe extern "system" fn each(module: HMODULE, _: PCWSTR, name: PCWSTR, param: isize) -> BOOL {
-    // SAFETY: synchronous callback from read. Resource and output live for
-    // this call, and destroying the root frees every submenu.
-    unsafe {
-        if let Ok(menu) = LoadMenuW(Some(HINSTANCE(module.0)), name) {
-            let found = find(menu, 0);
-            let _ = DestroyMenu(menu);
-            if found.is_some() {
-                *(param as *mut Option<Words>) = found;
-                return false.into();
-            }
+    let mut loaded = None;
+    let result = car_machine::caught::catch(|| {
+        // SAFETY: synchronous callback from read. Resource and output live for this call.
+        let Ok(menu) = (unsafe { LoadMenuW(Some(HINSTANCE(module.0)), name) }) else {
+            return true;
+        };
+        loaded = Some(menu);
+        if let Some(words) = find(menu, 0) {
+            // SAFETY: read passed its unique output pointer for this enumeration.
+            unsafe { *(param as *mut Option<Words>) = Some(words) };
+            return false;
         }
+        true
+    });
+    if let Some(menu) = loaded {
+        // SAFETY: release the root and its submenus even if the search panicked.
+        let _ = unsafe { DestroyMenu(menu) };
     }
-    true.into()
+    result.unwrap_or(false).into()
 }
 fn read() -> Option<Words> {
     let mut found = None;

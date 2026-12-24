@@ -250,7 +250,7 @@ class CodexBase(diffs.Base):
 
     def script(self, cases: list, label: str, *, chunk: int = 40) -> tuple[int, int]:
         """Held equal: (cases, calls). `chunk` cases go to each process. A case with a `chains` file is run on the file
-        for the reference and on a copy of it, as it was, for Rust; the two files are then the same bytes."""
+        for the reference and on a copy of it, as it was, for Rust; the two files are then compared byte for byte."""
         calls = 0
         for start in range(0, len(cases), chunk):
             part = cases[start:start + chunk]
@@ -276,9 +276,11 @@ class CodexBase(diffs.Base):
             for original, copy in copies:
                 theirs = original.read_bytes() if original.exists() else None
                 mine = copy.read_bytes() if copy.exists() else None
-                if theirs != mine:
-                    self.fail("%s: the chain memory file differs: reference %r, rust %r" % (label, theirs, mine))
+                self.check_chains(label, original.name, theirs, mine)
         return len(cases), calls
+
+    def check_chains(self, label, name, theirs, mine):
+        self.assertEqual(theirs, mine, "%s: the chain memory file %s differs" % (label, name))
 
     def report(self, label, number, case, want, got):
         if want.get("open") != got.get("open"):

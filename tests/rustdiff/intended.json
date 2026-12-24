@@ -903116,5 +903116,42 @@
    }
   },
   "summary": "Diagnostics hides an entire NT path with spaces and keeps the error that follows it."
+ },
+ {
+  "id": "fixbeta2-split-places",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-24, fixbeta2: A returning earlier part of a split conversation does not count as progress after a waiting turn."
+  },
+  "family": "diffs_codex_homes",
+  "test": "HomeDiff.test_splits",
+  "cases": {
+   "chains-memory.json places": {
+    "reference": null,
+    "rust": {
+     "0a1b2c3d-0001-7000-8000-00000000000a": [
+      [
+       0,
+       "2026-10-14T12-00-02"
+      ]
+     ]
+    }
+   },
+   "chains-remembered.json places": {
+    "reference": null,
+    "rust": {
+     "0a1b2c3d-0001-7000-8000-00000000000a": [
+      [
+       0
+      ],
+      [
+       1,
+       "2026-10-14T12-00-02"
+      ]
+     ]
+    }
+   }
+  },
+  "summary": "The watcher remembers each part's slot and file date so that an earlier part returning cannot move a waiting turn."
  }
 ]

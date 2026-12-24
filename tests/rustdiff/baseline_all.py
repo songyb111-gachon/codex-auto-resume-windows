@@ -51,6 +51,7 @@ import baseline_host as host  # noqa: E402
 import baseline_memory as memory  # noqa: E402
 import baseline_sheet as sheet  # noqa: E402
 import baseline_sizes as sizes  # noqa: E402
+import refpython  # noqa: E402
 import soak  # noqa: E402
 from bench_reference import tick_cpu_samples  # noqa: E402
 
@@ -507,7 +508,6 @@ def git_head() -> str:
 
 
 def empty_report(options) -> dict:
-    import refpython
     return {"schema": sheet.SCHEMA, "taken_utc": now_utc(), "commit": git_head(), "reference": common.reference_tag(options.reference),
             "python_version": refpython.version(), "machine": "%d logical CPUs, %s" % (os.cpu_count(), os.environ.get("PROCESSOR_IDENTIFIER", "?")),
             "rounds": options.rounds, "loads": [], "host": {engine: {"started": [], "heartbeat": [], "unseen_started": 0,
