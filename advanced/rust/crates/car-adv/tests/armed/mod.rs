@@ -30,9 +30,13 @@ pub const LOOKING: &[&str] = &["empty_response", "subagent_parent"];
 /// Turns ARMED on, but for `without`, as the Dashboard does.
 /// `ask` is the edition's bridge: a command, its argument, its reply.
 pub fn arm(without: &[&str], ask: &dyn Fn(&str, serde_json::Value) -> serde_json::Value) {
+    // The fixture's engine, revisions and warnings stay fixed while we arm it. Each
+    // successful move returns the generation required by the next one, so we need
+    // the Dashboard's full list only once per world.
+    let reply = ask("advanced-list", serde_json::json!({}));
+    let shown = &reply["result"];
+    let mut generation = shown["generation"].clone();
     for capability in ARMED.iter().filter(|each| !without.contains(each)) {
-        let reply = ask("advanced-list", serde_json::json!({}));
-        let shown = &reply["result"];
         let card = shown["capabilities"]
             .as_array()
             .and_then(|cards| cards.iter().find(|card| card["id"] == *capability))
@@ -41,9 +45,10 @@ pub fn arm(without: &[&str], ask: &dyn Fn(&str, serde_json::Value) -> serde_json
             "advanced-arm",
             serde_json::json!({
                 "capability": capability, "state": "armed", "revision": card["revision"],
-                "generation": shown["generation"], "engine_version": shown["engine_version"],
+                "generation": generation, "engine_version": shown["engine_version"],
                 "warnings": card["warnings"], "keep_on": false}),
         );
         assert_eq!(answer["result"]["done"], true, "{capability}: {answer}");
+        generation = answer["result"]["generation"].clone();
     }
 }
