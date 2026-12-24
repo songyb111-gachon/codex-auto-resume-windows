@@ -257,6 +257,33 @@ pub fn told(committed: i64) {
         for bytes in on.values() {
             *thin.entry(bytes.min(&4096) / 512).or_default() += 1;
         }
+        // What stands on a page that is nearly empty: the page is held for it.
+        let mut alone: Vec<_> = held
+            .iter()
+            .filter(|each| on[&(each.at >> 12)] < 512)
+            .collect();
+        alone.sort_by_key(|each| (each.hour, each.size));
+        let mut said = String::new();
+        for each in alone {
+            // SAFETY: a block still held, read no further than it is long.
+            let bytes = unsafe {
+                std::slice::from_raw_parts(each.at as *const u8, each.size.min(56) as usize)
+            };
+            let shown: String = bytes
+                .iter()
+                .map(|byte| match byte {
+                    b' '..=b'~' => char::from(*byte),
+                    _ => '.',
+                })
+                .collect();
+            said.push_str(&format!(
+                "\n        hour {} {}: {shown}",
+                each.hour, each.size
+            ));
+        }
+        if std::env::var_os("CAR_REPEAT_ALONE").is_some() {
+            println!("      ALONE on nearly empty pages:{said}");
+        }
         println!("      pages by eighths of them in use: {thin:?}");
         let late: Vec<_> = sizes.iter().filter(|((day, _), _)| *day > 0).collect();
         println!("      made after day 1, by size: {late:?}");

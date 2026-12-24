@@ -4,7 +4,8 @@ use std::fmt;
 
 use super::depth::{self, Budget};
 use super::float::push_repr;
-use super::value::{Int, Str, Value, decode};
+use super::text::{Str, decode};
+use super::value::{Int, Value};
 
 /// Python's limit on an int's decimal digits (`sys.int_info.default_max_str_digits`): past it
 /// `int.__repr__`, and so `json.dumps`, raises ValueError.

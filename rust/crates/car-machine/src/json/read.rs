@@ -12,7 +12,8 @@ use std::fmt;
 
 use serde::de::{self, Deserialize, DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
 
-use super::value::{Int, Map, Str, Value};
+use super::text::Str;
+use super::value::{Int, Map, Value};
 use super::write::MAX_INT_DIGITS;
 
 /// Why a text could not be read.
