@@ -29,6 +29,8 @@ pub(super) enum Tale {
     /// What it says is to be read out.
     Said(Key),
     Focus(Key),
+    Text(Key),
+    Caret(Key),
 }
 
 impl Tale {
@@ -61,6 +63,14 @@ impl Tale {
             }
             Tale::Chosen(key) => event(key, UIA_SelectionItem_ElementSelectedEventId),
             Tale::Said(key) => event(key, UIA_LiveRegionChangedEventId),
+            Tale::Text(key) => event(
+                key,
+                windows::Win32::UI::Accessibility::UIA_Text_TextChangedEventId,
+            ),
+            Tale::Caret(key) => event(
+                key,
+                windows::Win32::UI::Accessibility::UIA_Text_TextSelectionChangedEventId,
+            ),
             Tale::Focus(key) => event(key, UIA_AutomationFocusChangedEventId),
         };
     }
@@ -180,6 +190,18 @@ pub(super) fn replaced<'a>(
 
 /// What of one element's words and states changed.
 fn compared(key: Key, old: &Said<'_>, new: &Said<'_>, tales: &mut Vec<Tale>) {
+    if let Some(doc) = &new.text {
+        if old.value != new.value {
+            tales.push(Tale::Text(key));
+        }
+        if old
+            .text
+            .as_ref()
+            .is_none_or(|d| d.selection != doc.selection || d.caret != doc.caret)
+        {
+            tales.push(Tale::Caret(key));
+        }
+    }
     for id in TOLD {
         let (before, now) = (property(old, id), property(new, id));
         if before != now {

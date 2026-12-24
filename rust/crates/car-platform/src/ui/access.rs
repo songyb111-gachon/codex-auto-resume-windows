@@ -18,11 +18,13 @@
 //! never disconnected from a client that keeps them, and tell no structure changes, all three of which this step has
 //! to do; and it is not in the lock, while the `windows` crate is.
 
+pub mod document;
 mod events;
 mod patterns;
 #[cfg(any(test, feature = "access-probe"))]
 pub mod probe;
 mod provider;
+mod text;
 mod told;
 
 use std::borrow::Cow;
@@ -176,6 +178,7 @@ pub struct Said<'a> {
     pub ready: Ready,
     pub focus: Focus,
     pub live: Live,
+    pub text: Option<Rc<document::Document>>,
 }
 
 /// It does something when it is pressed.
@@ -247,6 +250,7 @@ impl<'a> Said<'a> {
             ready: self.ready,
             focus: self.focus,
             live: self.live,
+            text: self.text,
         }
     }
 }
@@ -296,6 +300,8 @@ pub enum Act {
     /// Scroll the pages that hold it until it shows.
     Show,
     Write(String),
+    SelectText(std::ops::Range<usize>),
+    ShowText(std::ops::Range<usize>, bool),
     Set(f64),
     /// 0 for the top, 1 for the end.
     ScrollTo(f64),

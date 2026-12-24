@@ -1,18 +1,15 @@
 //! A number in a well with two small buttons, one more and one less (SoftFields.cs `SoftNumber`). It is as wide as its
 //! place in the C# window, and its buttons are Windows' own sixteen pixels at every scale.
 //!
-//! What is written in it is the editor's (W1a), which stands in [`Number::room`]; until there is one, the number is
-//! drawn there. The arrows, the buttons and the pointer held on them ask for another number; the wheel does not.
+//! What is written in it is the editor's (W1a), which stands in [`Number::room`]. The arrows, the buttons and the pointer held on them ask for another number; the wheel does not.
 
+use crate::edit::{Editor, Field, Kind as FieldKind, TextField};
 use car_brand::checkbox::LAYOUT;
-use car_platform::ui::text::Align;
 use car_platform::ui::{Outline, Piece, Point, Rect};
 
 use super::{
     Ability, Access, Action, Control, Focus, Input, Key, Keys, Kind, Reply, Touch, Value, Where,
-    curve, exact, middle,
-    touch::Hold,
-    words::{Margin, Words},
+    curve, exact, middle, touch::Hold,
 };
 use crate::clock::{Clock, Glide, PRESS, TRANSITION};
 use crate::layout::{Flow, Measuring, Widths};
@@ -74,7 +71,7 @@ pub struct Number {
     name: String,
     now: i64,
     bounds: Bounds,
-    words: Words,
+    editor: Editor,
     touch: Touch,
     /// The half the pointer was on last, whose pill comes and goes.
     half: Half,
@@ -97,11 +94,14 @@ fn buttons(rect: Rect, flow: Flow, tall: f32, scale: f32) -> Rect {
 impl Number {
     pub fn new(name: impl Into<String>, now: i64, bounds: Bounds) -> Number {
         let now = bounds.kept(now);
+        let name = name.into();
+        let mut editor = Editor::new(Field::new(FieldKind::Number, name.clone()));
+        editor.load(&now.to_string());
         Number {
-            name: name.into(),
+            name,
+            editor,
             now,
             bounds,
-            words: Words::new(now.to_string(), Role::Body, Align::Start, Margin::None),
             touch: Touch::new(Keys::None),
             half: Half::More,
             pill: Glide::at(0.0),
@@ -109,6 +109,13 @@ impl Number {
         }
     }
 
+    pub fn editor(&mut self) -> &mut Editor {
+        &mut self.editor
+    }
+    fn draft(&self) -> i64 {
+        self.editor
+            .number(self.now, self.bounds.least, self.bounds.most)
+    }
     pub fn now(&self) -> i64 {
         self.now
     }
@@ -116,11 +123,11 @@ impl Number {
     /// Shows `now`, kept inside its bounds.
     pub fn set(&mut self, now: i64) -> Option<Change> {
         let now = self.bounds.kept(now);
-        if now == self.now {
+        if now == self.now && self.editor.value() == now.to_string() {
             return None;
         }
         self.now = now;
-        self.words.set(&now.to_string());
+        self.editor.load(&now.to_string());
         Some(Change::Look)
     }
 
@@ -155,12 +162,20 @@ impl Number {
     }
 
     fn step(&self, half: Half) -> Option<Set> {
-        let to = self.bounds.stepped(self.now, half);
+        let to = self.bounds.stepped(self.draft(), half);
         (to != self.now).then_some(Set(to))
     }
 }
 
 impl Widget for Number {
+    fn said(&self) -> crate::access::Said<'_> {
+        let mut said = self.editor.said();
+        said.role = crate::access::Role::Number;
+        if !self.touch.is_ready() {
+            said.ready = crate::access::Ready::No;
+        }
+        said
+    }
     fn name(&self) -> &str {
         &self.name
     }
@@ -200,8 +215,12 @@ impl Widget for Number {
 
         let muted = skin.colour(Token::Muted);
         let ink = mix(muted, skin.colour(Token::Ink), looks.live);
-        self.words
-            .draw(with, Number::room(rect, with.flow, scale), ink);
+        if let Err(err) = self
+            .editor
+            .inside(with, Number::room(rect, with.flow, scale), ink)
+        {
+            with.setter.fail(err);
+        }
 
         let tall = preferred_height(with.setter, with.text, scale);
         let strip = buttons(rect, with.flow, tall, scale);
@@ -265,6 +284,21 @@ impl Control for Number {
             (taken, change) = (felt.taken, look);
         }
         let mut event = None;
+        match input {
+            Input::Focus(_) if ready => self.editor.focus(at.clock, true),
+            Input::Blur | Input::KeyDown(Key::Enter) if ready => {
+                if input == Input::Blur {
+                    self.editor.focus(at.clock, false);
+                }
+                let n = self.draft();
+                if self.editor.value() != self.now.to_string() {
+                    self.editor.load(&n.to_string());
+                    change = Some(Change::Look);
+                    event = (n != self.now).then_some(Set(n));
+                }
+            }
+            _ => {}
+        }
         match input {
             Input::Down(_) if ready => event = half.and_then(|half| self.step(half)),
             Input::Held if ready && held && self.pill.target() > 0.0 => {

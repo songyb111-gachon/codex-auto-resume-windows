@@ -1,0 +1,26 @@
+# W1a · Text fields for the Rust windows
+
+## Connections
+
+- The page chooses a `car_ui::edit::Maker`. `drawn(Field::new(kind, name))` builds a `TextField`, also a `Widget`. The native fallback would supply its own maker and keep the outer well. There is no native maker in this step. Use `Editor::new` for a typed tree node or `TextField::editor` for the drawn implementation.
+- W2 and W3 supply the localized name and optional placeholder. Set `Field::limit` for a MaxLength override. `load` replaces a saved value and clears history. `append` adds to a log. Give `Counter::custom` the committed value and use Danger when `over()` is true. The 2,000 count is a warning, independent of the default 32,767 UTF-16 input budget including CRLF. `Drafts::put/switch/stored` keep one box for all reasons. Use the existing preview and Save validation for placeholder names and localized refusals. Clear with `load("")` and return focus.
+- W1b routes the spin buttons, Up/Down, Enter and blur to `Number::handle`. Apply its returned `Set` with `set`. Route typing and pointer input within `Number::room` to `Number::editor`. The existing control owns the outer ring.
+- The window paints after layout and before hit testing. `arrange` takes the inner room in client DIPs for a separate pass. Route window events to `route` with `Clicks` from the system double-click settings and `clipboard::System(window.number())`. Pass unhandled events to the page. Capture during a press, send Beat while dragging outside, release on Up or Uncaptured. Mark the node dirty on input. Call `blink` on the window's caret timer. For a held track use `bar(Bar::Held)` with the pointer and clock at the usual repeat rate.
+- W1c opens one menu per request. For `Reply::Menu` use `menu_at` with the pointer in client DIPs or None at the caret. Use `menu(clipboard.available())`, including mnemonic, rule, shortcut and enabled state. Send its action to `run`. Deduplicate WM_CONTEXTMENU if handling the key directly.
+- Attach `car_platform::ui::ime::attach` once to the window. Only activate it for the focused writable non-password field. Forward messages to `Editor::ime` and return its feed. Before changing the target by keyboard call `ime::complete` outside a borrow of the tree, then `focus(false)` on the old field. The hook handles mouse and window focus loss. After arranging or scrolling call `ime::place` with `caret()` and the display scale. Keep composition on the old target through completion.
+- W0e uses `access::read` inside the existing Access callbacks after layout. The provider requests word and character runs lazily on the window thread. Unchanged paragraphs keep their run data. `access::perform` resolves the key. Forward Write, SelectText and ShowText to `Editor::perform`. Redraw before the next access update. Text and selection events go to listening clients. Password values never enter this document.
+
+## Differences and remaining checks
+
+The editor uses Windows ICU boundaries and DirectWrite. Clusters stay whole at a paste limit. Punctuation, navigation across mixed scripts, wrapping and undo groups can differ from EDIT. Offsets count UTF-16 with LF internally. Clipboard text uses CRLF. Runs split before 255 bytes where possible at a word, then a cluster, then a scalar for a single oversized cluster. This last split creates no caret stop. Numbers accept signed decimal integers. UIA exposes plain text with a single selection. Unsupported formatting attributes use UIA's reserved value. Magnifier gets selection events. There is no TSF store or custom touch handle. The editor is a library, with no shipping window, C# changes or live comparison here.
+
+The main session runs `ui::ime::tests::reconversion_size_and_buffer` (ignored, never shown) and the existing window and cross-process access suites under gui_lock. Live checks need a build under outputs and disposable text.
+
+1. Compare C# and Rust at five scales, light, dark and high contrast. Match well, focus, selection, caret, bar and number buttons. Check mirrored Arabic, Hebrew and Persian.
+2. Type Korean slowly and fast. Verify syllable transfer, Backspace, Esc, language switch and no duplicate or lost text on click, Tab or app switch.
+3. Press Hanja mid-syllable and on a finished word at 100, 150 and 200 percent after wrapping, scrolling and changing monitors. Candidates follow the caret. Conversion replaces only the word.
+4. Try emoji panel and dictation. Input lands once at the caret. Round-trip blank lines and emoji through another program. A busy clipboard leaves Cut intact. Password Copy, Cut and Undo reveal nothing.
+5. With Narrator, check label, role, value, character, word, line, edit echo and reversed selection. Magnifier follows the caret. In Accessibility Insights check Value, DocumentRange, Select and offscreen bounds. Password has no readable text.
+6. Measure live swap-chain keystroke p99 on an idle machine. Target below 16.7 ms. Decide on TSF or a native child only after the live checks.
+
+Local scope excluded render_jobs (picture files), tests/access.rs and ui::access::tests (GUI lock), the ignored controls matrix and recordings, non-UI platform tests and live interaction. Tests used in-memory drawing, a stand-in clipboard, synthetic composition and direct COM calls. No live timing or pixel parity claim.

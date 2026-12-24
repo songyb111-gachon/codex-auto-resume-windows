@@ -12,6 +12,7 @@
 //!
 //! [`Widget::said`]: crate::tree::Widget::said
 
+pub use car_platform::ui::access::document::{Content, Document, Part};
 pub use car_platform::ui::access::{
     Access, Act, Checked, Chosen, Edit, Focus, Key, Live, Living, Node, Opened, Press, Ready,
     Request, Role, Said, Scroll, Step, Value,
