@@ -23,6 +23,12 @@ import importlib.util
 from pathlib import Path
 import re
 import unittest
+import sys
+
+_TESTS = str(Path(__file__).resolve().parents[2] / "tests")
+if _TESTS not in sys.path:
+    sys.path.insert(0, _TESTS)
+from rustscan import product_text
 
 ROOT = Path(__file__).resolve().parents[2]
 CRATE = ROOT / "advanced" / "rust" / "crates" / "car-adv" / "src"
@@ -145,15 +151,9 @@ def modules() -> dict:
 
 
 def code(path: Path) -> str:
-    """The file's code: comments out, its `#[cfg(test)] mod` (the file's last item) out."""
-    lines = path.read_text(encoding="utf-8").splitlines()
-    for index, line in enumerate(lines):
-        if line.strip() == "#[cfg(test)]":
-            following = next((each.strip() for each in lines[index + 1:] if each.strip()), "")
-            if following.startswith(("mod ", "pub mod ", "pub(crate) mod ")):
-                lines = lines[:index]
-                break
-    return "\n".join(line.split("//", 1)[0] for line in lines)
+    """The file's code, with test-only items and line comments out."""
+    text = product_text(path.read_text(encoding="utf-8"))
+    return "\n".join(line.split("//", 1)[0] for line in text.splitlines())
 
 
 def python_item(module: str):

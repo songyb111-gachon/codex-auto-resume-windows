@@ -501,6 +501,7 @@ fn rf9_mr_failed_here_never_learns_and_never_spends_on_its_own() {
         Some((1, 0, 0, 1)),
         "the person's spend is not read back"
     );
+    assert_eq!(home.spends().len(), 1, "the person's spend happened");
     let next = home.carried("rf9b");
     due_rule(&next, Some(narrowing(&next, Some(ENGINE), failed)), false);
     assert!(next.spends().is_empty(), "the due rule asks first");

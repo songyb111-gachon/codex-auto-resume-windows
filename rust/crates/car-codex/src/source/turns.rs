@@ -456,6 +456,20 @@ impl LocalSource {
         recent: &Value,
         booted: &Value,
     ) -> Result<Map> {
+        self.activity_with_stat(threads, now, recent, booted, &|path| {
+            std::fs::metadata(path)
+        })
+    }
+
+    /// The rollout stat is handed in so its distinct OS errors can be exercised deterministically.
+    pub fn activity_with_stat(
+        &self,
+        threads: &[String],
+        now: &Value,
+        recent: &Value,
+        booted: &Value,
+        stat: &dyn Fn(&str) -> std::io::Result<std::fs::Metadata>,
+    ) -> Result<Map> {
         let result = |history: Value, running: Value, queued: Value| {
             obj(vec![
                 ("history", history),
@@ -540,7 +554,7 @@ impl LocalSource {
                 Err(Error::Os | Error::Python("ValueError")) => return Ok(unknown()),
                 Err(other) => return Err(other),
             };
-            let facts = match std::fs::metadata(&path) {
+            let facts = match stat(&path) {
                 Ok(facts) => facts,
                 // No file: nothing Codex could still be projecting.
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
