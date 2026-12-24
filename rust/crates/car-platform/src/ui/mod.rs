@@ -11,6 +11,7 @@
 //! | [`painter`] | the calls that draw, over any `ID2D1RenderTarget`, and [`painter::Bitmap`], the target in memory |
 //! | [`device`] | the D3D11 device and its flip-model swap chain, in one struct that is dropped and rebuilt when lost |
 //! | [`window`] [`loop`](r#loop) [`frame`] [`edge`] [`screen`] [`peer`] [`dpi`] | the frame every window stands in (W0a): start at [`window`] |
+//! | [`taskbar`] | the icons a window gives the taskbar, and who owns which |
 //!
 //! No `windows` type leaves this module: what comes out is a number, a rectangle, bytes, or a type of ours that owns
 //! its COM object and gives it back in `Drop`. Every type here stays on the thread that made it (COM's single-threaded
@@ -30,6 +31,7 @@ pub mod peer;
 pub mod screen;
 mod shown;
 mod stamp;
+pub mod taskbar;
 pub mod text;
 pub mod window;
 

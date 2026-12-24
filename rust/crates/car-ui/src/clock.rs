@@ -138,7 +138,7 @@ impl Clock {
         self.motion.set(motion);
     }
 
-    fn ask(&self, pace: Pace) {
+    pub(crate) fn ask(&self, pace: Pace) {
         if self.source == Source::Running {
             self.asked.set(self.asked.get().max(pace));
         }
