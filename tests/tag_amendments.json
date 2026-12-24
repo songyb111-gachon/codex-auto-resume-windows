@@ -45,7 +45,8 @@
     "memnow": "maintainer 2026-12-16 (DECISIONS.md 'Diagnostics shows the watcher's memory now beside its peak'; seat memnow): Diagnostics shows what the running watcher holds now beside its peak, so its Current memory word, diag.memory_now, is added to every catalog and to the bridge's strings golden, every tag string unchanged",
     "resetname": "maintainer 2026-12-20, \"공식 명칭대로 해줘\" (seat resetname): Codex's saved usage-limit reset is called by OpenAI's official name - a banked reset (Korean 사용 한도 초기화, each language the Codex app's own word), never a credit - in every catalog, the C# fallbacks and the documents; wording only: ids, keys and behaviour unchanged; a tag test or golden that holds the old words holds the new ones, every assertion kept",
     "nopowershell": "maintainer 2026-12-20, on PowerShell out of the update and the installation (issue #80), \"빼는게 좋긴할거 같아 / 진행하자\", \"일단 진행해봐\" and, of docs/STANDARDS.md, \"표준은 그대로\" (plans/v0628-nops/DESIGN.md, seat nostart): our own programs start the new version's programs, in place of PowerShell; what a person reads, the exit codes and every older version's way in stay",
-    "words0629": "v0.6.29 (seat l10n; plans/v0629, the readers' lists of 2026-12-23): the product's sentences are held against the code and each that said something else is changed, in all 22 languages; wording only, but for one key added (page.anchor_limits): keys and behaviour are unchanged, and a tag test or golden that holds an old sentence holds the new one, every assertion kept"
+    "words0629": "v0.6.29 (seat l10n; plans/v0629, the readers' lists of 2026-12-23): the product's sentences are held against the code and each that said something else is changed, in all 22 languages; wording only, but for one key added (page.anchor_limits): keys and behaviour are unchanged, and a tag test or golden that holds an old sentence holds the new one, every assertion kept",
+    "size0629": "maintainer 2026-12-24, \"고치고 공개\": the standard app's packed size may be 2.6 MiB in place of 2.5, by the budget file's own margin rule; v0.6.29-beta.2 measured 2,623,839 bytes on the ko branch, 2,399 over the old limit"
   },
   "classes": {
     "W-i": "the input or anchor follows a maintainer-decided interface change; every behavioural assertion is kept",
@@ -55,6 +56,15 @@
     "A": "additive only"
   },
   "amended": {
+    "tests/data/release_budget.json": {
+      "class": "W-i",
+      "decision": "size0629",
+      "commits": [
+        "3479c736a"
+      ],
+      "sha256": "945ebbdb6902d00aaa7420e8cc17b9e4b0e8e0610b44607b9b8b285b514dd3ba",
+      "keeps": "tests/test_release_size.py holds both editions to this file as before; only the standard number moved, 2.5 to 2.6, with what it was measured from; the advanced number is the tag's 2.1"
+    },
     "tests/test_conversation_message.py": {
       "class": "W-i",
       "decision": "words0629",
