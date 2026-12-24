@@ -155,27 +155,97 @@ impl Hold {
 /// A page's place, and its bar's.
 #[derive(Clone, Debug)]
 pub struct Scroller {
+    pub(crate) native_page: bool,
+    pub(crate) combo: bool,
     extents: Extents,
     offset: Glide<f32>,
     hold: Hold,
     /// Its edge on the way between two holds; None until it is first drawn, in the theme of the day.
     edge: Option<Glide<Colour>>,
+    drawn_down: bool,
     scale: f32,
 }
 
 impl Default for Scroller {
     fn default() -> Self {
         Scroller {
+            native_page: false,
+            combo: false,
             extents: Extents::default(),
             offset: Glide::at(0.0),
             hold: Hold::Rest,
             edge: None,
+            drawn_down: false,
             scale: 1.0,
         }
     }
 }
 
 impl Scroller {
+    /// One router for a page, a list's two axes and the list under a combo.
+    pub fn input(
+        &mut self,
+        clock: &Clock,
+        track: Rect,
+        across: bool,
+        flow: crate::layout::Flow,
+        pointer: Option<Point>,
+        input: crate::controls::Input,
+    ) -> bool {
+        use crate::controls::Input;
+        let held = matches!(self.hold, Hold::Pill { .. } | Hold::Groove { .. });
+        if track.is_empty() || !self.extents.overflows() {
+            self.release(false);
+            return false;
+        }
+        let hit = track.grown(self.pixels(TRACK_MARGIN) as f32 / self.scale);
+        let over = pointer.is_some_and(|p| {
+            hit.contains(p) && (!self.combo || (p.y >= track.y && p.y < track.end_y()))
+        });
+        let length = self.pixels(if across { track.w } else { track.h });
+        let at = pointer.map_or(0, |p| {
+            self.pixels(if !across {
+                p.y - track.y
+            } else if flow == crate::layout::Flow::RightToLeft {
+                track.end_x() - p.x
+            } else {
+                p.x - track.x
+            })
+        });
+        match input {
+            Input::Down(_) if over => self.press(clock, length, at),
+            Input::Up(_) => self.release(over),
+            Input::Move(_) => self.point(length, at, over),
+            Input::Held if held => self.held(clock, length, at),
+            Input::Lost | Input::Blur => {
+                self.release(false);
+                return false;
+            }
+            Input::Leave if !held => {
+                self.release(false);
+                return false;
+            }
+            _ => return false,
+        }
+        held || over
+    }
+
+    pub fn draw(
+        &mut self,
+        w: &crate::tree::Paint<'_, '_>,
+        track: Pixels,
+        ground: Colour,
+        across: bool,
+    ) {
+        self.paint_axis(
+            w.painter,
+            w.skin,
+            w.clock,
+            track,
+            ground,
+            across.then_some(w.flow),
+        )
+    }
     /// The layout's word: how much there is and how much shows, at `scale`. The page stays where it was as far as
     /// there is still page there.
     pub fn set_extents(&mut self, extents: Extents, scale: f32) {
@@ -188,6 +258,10 @@ impl Scroller {
         }
     }
 
+    pub(crate) fn rows(&mut self, e: Extents, scale: f32) {
+        self.scale = scale;
+        self.set_extents(e, scale);
+    }
     pub fn extents(&self) -> Extents {
         self.extents
     }
@@ -250,9 +324,13 @@ impl Scroller {
     /// A page on or back. A press of its own glides; one repeated while held is there at once, or the pill would lag
     /// behind.
     pub fn page(&mut self, clock: &Clock, back: bool, repeated: bool) {
-        let step = self.extents.page(self.pixels(LINE));
+        let step = if self.native_page {
+            self.extents.viewport
+        } else {
+            self.extents.page(self.pixels(LINE))
+        };
         let to = self.target() + if back { -step } else { step };
-        if repeated {
+        if repeated || self.native_page {
             self.jump(to);
         } else {
             self.go(clock, to);
@@ -335,6 +413,18 @@ impl Scroller {
         track: Pixels,
         ground: Colour,
     ) {
+        self.paint_axis(painter, skin, clock, track, ground, None)
+    }
+
+    fn paint_axis(
+        &mut self,
+        painter: &Painter<'_>,
+        skin: &Skin,
+        clock: &Clock,
+        track: Pixels,
+        ground: Colour,
+        across: Option<crate::layout::Flow>,
+    ) {
         if !self.extents.overflows() || track.w <= 0 || track.h <= 0 {
             return;
         }
@@ -360,16 +450,44 @@ impl Scroller {
             },
         );
         let inset = self.pixels(PILL_INSET);
-        let (start, length) = self.pill(clock, track.h);
-        let pill = boxed(Pixels::new(
-            track.x + inset,
-            track.y + start,
-            track.w - 2 * inset,
-            length,
-        ));
+        let (start, length) = self.pill(clock, if across.is_some() { track.w } else { track.h });
+        let pill = if let Some(flow) = across {
+            let x = if flow == crate::layout::Flow::RightToLeft {
+                track.w - start - length
+            } else {
+                start
+            };
+            boxed(Pixels::new(
+                track.x + x,
+                track.y + inset,
+                length,
+                track.h - 2 * inset,
+            ))
+        } else {
+            boxed(Pixels::new(
+                track.x + inset,
+                track.y + start,
+                track.w - 2 * inset,
+                length,
+            ))
+        };
         let wanted = self.hold.edge(theme);
         let edge = self.edge.get_or_insert(Glide::at(wanted));
-        edge.go(clock, wanted, TRANSITION);
+        let down = matches!(self.hold, Hold::Pill { .. });
+        if self.combo || theme.is_contrast() {
+            edge.jump(wanted)
+        } else {
+            edge.go(
+                clock,
+                wanted,
+                if down != self.drawn_down {
+                    crate::clock::PRESS
+                } else {
+                    TRANSITION
+                },
+            );
+        }
+        self.drawn_down = down;
         skin.pill(
             painter,
             groove,
@@ -448,6 +566,51 @@ mod tests {
         let mut made = Scroller::default();
         made.set_extents(HALF, 1.0);
         (made, Clock::new(Motion::All))
+    }
+
+    #[test]
+    fn the_whole_gutter_answers_and_both_directions_reach_the_end() {
+        use crate::{controls::Input, layout::Flow};
+        // SoftLayout.cs:554-567,755-761,801-835. 204 less two insets gives 200.
+        for flow in [Flow::LeftToRight, Flow::RightToLeft] {
+            let (mut bar, clock) = scroller();
+            let track = Rect::new(3., 3., 204., 12.);
+            let p = |x| {
+                Point::new(
+                    if flow == Flow::LeftToRight {
+                        x
+                    } else {
+                        210. - x
+                    },
+                    1.,
+                )
+            };
+            let mut tell = |x, input: fn(Point) -> Input| {
+                assert!(bar.input(&clock, track, true, flow, Some(p(x)), input(p(x))));
+                (bar.hold(), bar.target())
+            };
+            assert_eq!(tell(15., Input::Move).0, Hold::Over);
+            assert_eq!(tell(15., Input::Down).0, Hold::Pill { grip: 10 });
+            assert_eq!(tell(175., Input::Move).1, 800);
+            assert_eq!(tell(175., Input::Up).0, Hold::Over);
+            assert!(!bar.wheel(&clock, -120, Wheel::Page));
+        }
+    }
+    #[test]
+    fn thumb_edge_uses_the_two_soft_bar_tints() {
+        use crate::theme::{Appearance, Design};
+        // SoftLayout.cs:645-657.
+        for design in Design::ALL {
+            for a in [Appearance::Light, Appearance::Dark] {
+                let t = Theme::new(a, design, None);
+                for (hold, amount) in [(Hold::Over, 0.35), (Hold::Pill { grip: 0 }, 0.6)] {
+                    assert_eq!(
+                        hold.edge(&t),
+                        mix(t.colour(Token::Line), t.colour(Token::Muted), amount)
+                    );
+                }
+            }
+        }
     }
 
     #[test]

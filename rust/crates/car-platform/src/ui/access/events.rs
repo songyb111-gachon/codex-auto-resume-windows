@@ -125,6 +125,7 @@ pub(super) fn replaced<'a>(
                 let said = said.into_owned();
                 match old {
                     Some(old) => compared(key, &old, &said, &mut tales),
+                    None if said.chosen == Some(Chosen::Yes) => tales.push(Tale::Chosen(key)),
                     None if said.live != Live::Off && !said.name.is_empty() => {
                         tales.push(Tale::Said(key));
                     }
@@ -219,4 +220,63 @@ fn compared(key: Key, old: &Said<'_>, new: &Said<'_>, tales: &mut Vec<Tale>) {
     if new.live != Live::Off && new.name != old.name && !new.name.is_empty() {
         tales.push(Tale::Said(key));
     }
+}
+
+/// The host sends a closing event before forgetting a provider. Opening
+/// follows creation, including for the first tree a client sees.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Popup {
+    MenuOpened(Key),
+    MenuClosed(Key),
+    TipOpened(Key),
+    TipClosed(Key),
+}
+impl Popup {
+    fn message(self) -> (Key, UIA_EVENT_ID, Option<u32>) {
+        use windows::Win32::UI::{
+            Accessibility::*,
+            WindowsAndMessaging::{EVENT_SYSTEM_MENUPOPUPEND, EVENT_SYSTEM_MENUPOPUPSTART},
+        };
+        match self {
+            Self::MenuOpened(k) => (k, UIA_MenuOpenedEventId, Some(EVENT_SYSTEM_MENUPOPUPSTART)),
+            Self::MenuClosed(k) => (k, UIA_MenuClosedEventId, Some(EVENT_SYSTEM_MENUPOPUPEND)),
+            Self::TipOpened(k) => (k, UIA_ToolTipOpenedEventId, None),
+            Self::TipClosed(k) => (k, UIA_ToolTipClosedEventId, None),
+        }
+    }
+    pub(super) fn tell(self, shared: &Rc<Shared>) {
+        let Some(window) = shared.window.get() else {
+            return;
+        };
+        let (key, event, win) = self.message();
+        if let Some(win) = win {
+            // SAFETY: notification about the live client object, CHILDID_SELF.
+            unsafe { windows::Win32::UI::Accessibility::NotifyWinEvent(win, window, -4, 0) }
+        }
+        if shared.window.get().is_some() && shared.model.borrow().get(key).is_some() {
+            // SAFETY: a provider of this window. No model borrow survives a callback.
+            let _ = unsafe { UiaRaiseAutomationEvent(&shared.provider(key), event) };
+        }
+    }
+}
+#[test]
+fn popup_events_have_their_native_ids() {
+    // MenuWindow.cs:213-239,305-315, SurfaceAccess.cs:300. Tips use UIA's paired events.
+    let k = Key(12);
+    assert_eq!(
+        Popup::MenuOpened(k).message(),
+        (k, UIA_EVENT_ID(20003), Some(6))
+    );
+    assert_eq!(
+        Popup::MenuClosed(k).message(),
+        (k, UIA_EVENT_ID(20007), Some(7))
+    );
+    assert_eq!(
+        Popup::TipOpened(k).message(),
+        (k, UIA_EVENT_ID(20000), None)
+    );
+    assert_eq!(
+        Popup::TipClosed(k).message(),
+        (k, UIA_EVENT_ID(20001), None)
+    );
 }

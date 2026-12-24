@@ -35,6 +35,7 @@ pub mod r#loop;
 pub mod painter;
 pub mod peer;
 pub mod png;
+pub mod popup;
 pub mod screen;
 mod shown;
 mod stamp;

@@ -44,6 +44,7 @@ use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 use windows::core::{HSTRING, Interface, Weak};
 
 use super::{Apartment, Drawn, Pixels};
+pub use events::Popup;
 use events::Tale;
 use provider::Provider;
 
@@ -509,6 +510,22 @@ impl Access {
         let (next, tales) = events::replaced(std::mem::take(&mut *model), nodes, focus);
         *model = next;
         tales
+    }
+
+    /// One popup transition. A listening client can need the first opening
+    /// before it ever sends WM_GETOBJECT. A closing always uses the old tree.
+    pub fn popup<'a>(&self, event: Popup, nodes: &[Node<'a>], focus: Option<Key>) {
+        if self.shared.window.get().is_none() {
+            return;
+        }
+        if matches!(event, Popup::MenuOpened(_) | Popup::TipOpened(_)) {
+            // SAFETY: asks only whether UI Automation has any clients.
+            if unsafe { UiaClientsAreListening() }.as_bool() {
+                self.asked.set(true);
+                self.update(|| (nodes.iter().cloned(), focus));
+            }
+        }
+        event.tell(&self.shared);
     }
 
     /// What clients asked for since this was last called, in order.
