@@ -5,7 +5,8 @@
 //! opens, and every name the installer writes over or deletes counts, not only the four v0.6.26 asked for. A folder that
 //! cannot be read is not an empty one. (REV-INST-1, a deliberate difference from v0.6.26.)
 
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read};
+use std::os::windows::fs::MetadataExt;
 use std::path::Path;
 
 use crate::cli::{CliError, Io, Machine};
@@ -39,19 +40,58 @@ fn occupies(name: &str) -> bool {
         || name.to_ascii_lowercase().contains(".old-")
 }
 
+fn ordinary(path: &Path, directory: bool) -> bool {
+    // FILE_ATTRIBUTE_REPARSE_POINT also excludes junctions.
+    std::fs::symlink_metadata(path)
+        .is_ok_and(|m| m.is_dir() == directory && m.file_attributes() & 0x400 == 0)
+}
+
+// Both installer generations identify themselves on the second line.
+// Read only the header, never execute a script to find out whose it is.
+fn our_script(path: &Path) -> bool {
+    if !ordinary(path, false) {
+        return false;
+    }
+    // A power cut can leave the temporary copy without even its first byte.
+    if path
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("install.ps1.writing"))
+    {
+        return true;
+    }
+    let mut header = [0; 256];
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let Ok(n) = file.read(&mut header) else {
+        return false;
+    };
+    let text = String::from_utf8_lossy(&header[..n]);
+    let mut lines = text.trim_start_matches('\u{feff}').lines();
+    lines.next() == Some("<#")
+        && matches!(
+            lines.next(),
+            Some(
+                "    Installer for codex-auto-resume-windows."
+                    | "    Installer for codex-auto-resume-windows, from v0.6.27: the Rust payload (PLAN 6.1)."
+            )
+        )
+}
+
 /// Whether `folder` is the `uninstall` folder an uninstall of ours could not take with it: the kept script and nothing
 /// else, or nothing. It must not refuse the next installation, whose proof of ownership that uninstall did remove.
 fn left_uninstaller(folder: &Path) -> bool {
     folder
         .file_name()
         .is_some_and(|name| name.eq_ignore_ascii_case("uninstall"))
-        && !std::fs::symlink_metadata(folder).is_ok_and(|entry| entry.file_type().is_symlink())
+        && ordinary(folder, true)
         && std::fs::read_dir(folder).is_ok_and(|entries| {
             entries.into_iter().all(|entry| {
                 entry.is_ok_and(|entry| {
                     let name = entry.file_name();
-                    name.eq_ignore_ascii_case("install.ps1")
-                        || name.eq_ignore_ascii_case("install.ps1.writing")
+                    (name.eq_ignore_ascii_case("install.ps1")
+                        || name.eq_ignore_ascii_case("install.ps1.writing"))
+                        && our_script(&entry.path())
                 })
             })
         })
@@ -68,7 +108,19 @@ fn occupied(home: &Path) -> Option<Vec<String>> {
     for entry in entries {
         let name = entry.ok()?.file_name().to_string_lossy().into_owned();
         if occupies(&name) && !left_uninstaller(&home.join(&name)) {
-            found.push(name);
+            let folder = home.join(&name);
+            if name.eq_ignore_ascii_case("uninstall")
+                && ordinary(&folder, true)
+                && let Some(script) = ["install.ps1", "install.ps1.writing"]
+                    .iter()
+                    .find(|script| {
+                        folder.join(script).exists() && !our_script(&folder.join(script))
+                    })
+            {
+                found.push(format!(r"{name}\{script}"));
+            } else {
+                found.push(name);
+            }
         }
     }
     found.sort();
@@ -127,6 +179,25 @@ mod tests {
     }
 
     #[test]
+    fn our_temporary_copy_can_be_empty_or_cut_short() {
+        let home =
+            std::env::temp_dir().join(format!("car-v0629-fixbeta2-copy-{}", std::process::id()));
+        let folder = home.join("uninstall");
+        std::fs::create_dir_all(&folder).unwrap();
+        for bytes in ["", "<#\r\n    Instal"] {
+            std::fs::write(folder.join("install.ps1.writing"), bytes).unwrap();
+            assert_eq!(occupied(&home), Some(vec![]));
+            std::fs::write(folder.join("install.ps1"), bytes).unwrap();
+            assert_eq!(
+                occupied(&home),
+                Some(vec![r"uninstall\install.ps1".to_owned()])
+            );
+            std::fs::remove_file(folder.join("install.ps1")).unwrap();
+        }
+        std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
     fn a_folder_that_cannot_be_listed_is_not_an_empty_one() {
         let place = std::env::temp_dir().join(format!("car-claim-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&place);
@@ -135,7 +206,17 @@ mod tests {
         assert_eq!(occupied(&place), Some(vec!["App".to_owned()]));
         // What an uninstall of ours could leave behind is not somebody's folder; anything more in it is.
         std::fs::create_dir_all(place.join("uninstall")).unwrap();
-        std::fs::write(place.join("uninstall").join("install.ps1"), b"x").unwrap();
+        let script = place.join("uninstall").join("install.ps1");
+        std::fs::write(&script, b"# somebody's script").unwrap();
+        assert_eq!(
+            occupied(&place),
+            Some(vec!["App".to_owned(), r"uninstall\install.ps1".to_owned()])
+        );
+        std::fs::write(
+            &script,
+            b"<#\r\n    Installer for codex-auto-resume-windows.\r\n",
+        )
+        .unwrap();
         assert_eq!(occupied(&place), Some(vec!["App".to_owned()]));
         std::fs::write(place.join("uninstall").join("notes.txt"), b"x").unwrap();
         assert_eq!(

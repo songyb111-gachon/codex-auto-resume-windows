@@ -599,7 +599,7 @@ function Test-InstalledHere {
     param([string]$Root)
     foreach ($name in @('config\.owned-by-codex-auto-resume', 'config\settings.json', 'config\state.sqlite', 'runtime.json',
                         '.codex-auto-resume-installing', '.codex-auto-resume-install-journal.json', $RemovalNote,
-                        'CodexAutoResumeSettings.exe', 'uninstall\install.ps1', 'app\bin\codex-auto-resume.exe',
+                        'CodexAutoResumeSettings.exe', 'app\bin\codex-auto-resume.exe',
                         'app\src\codex_auto_resume\__init__.py', 'app\scripts\plugin_setup.py')) {
         if (Test-Path -LiteralPath (Join-Path $Root $name) -PathType Leaf) { return $true }
     }
@@ -610,8 +610,38 @@ function Get-NotOurs {
     # The folders with somebody's files in them that this script would move aside or delete by name (app, runtime, runtimes
     # and every *.old-*), compared as Windows does. Asked only of a root no installation of ours has been in.
     param([string]$Root)
+    $ourScript = {
+        # Same two headers as the core's claim-home. A root marker alone proves nothing about this file.
+        param($Item)
+        if ($Item.PSIsContainer -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+        # The temporary copy may have been interrupted before the header was written.
+        if ($Item.Name -eq 'install.ps1.writing') { return $true }
+        try {
+            $stream = [IO.File]::OpenRead($Item.FullName)
+            try {
+                $bytes = New-Object byte[] 256
+                $n = $stream.Read($bytes, 0, $bytes.Length)
+                $lines = [Text.Encoding]::UTF8.GetString($bytes, 0, $n).TrimStart([char]0xfeff) -split '\r?\n'
+                return ($lines.Count -ge 2 -and $lines[0] -ceq '<#' -and $lines[1] -cin @(
+                    '    Installer for codex-auto-resume-windows.',
+                    '    Installer for codex-auto-resume-windows, from v0.6.27: the Rust payload (PLAN 6.1).'))
+            } finally { $stream.Dispose() }
+        } catch { return $false }
+    }
+
     foreach ($item in @(Get-ChildItem -LiteralPath $Root -Force -ErrorAction Stop)) {
         $name = $item.Name.TrimEnd('.', ' ')
+        if ($name -eq 'uninstall') {
+            if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $item.Name; continue }
+            try {
+                foreach ($file in @(Get-ChildItem -LiteralPath $item.FullName -Force -ErrorAction Stop)) {
+                    if ($file.Name -notin @('install.ps1', 'install.ps1.writing') -or -not (& $ourScript $file)) {
+                        $item.Name + '\' + $file.Name
+                    }
+                }
+            } catch { $item.Name }
+            continue
+        }
         if (@('app', 'runtime', 'runtimes') -notcontains $name -and $name -notlike '*.old-*') { continue }
         if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $item.Name; continue }
         # One that cannot be read whole is not an empty one.
@@ -3078,6 +3108,11 @@ try {
     $pending = Get-PendingInstall $OwnedHome
     if ($pending) {
         $upgrade = $pending.From -cne 'first'
+    } elseif (Test-OrdinaryFile (Join-Path $OwnedHome $RemovalNote)) {
+        # Removal has already stopped the watcher and taken away the Run value.
+        # The app tree may be half gone, including the edition marker. Follow
+        # the kept-data reinstall path, just as after a complete removal.
+        $upgrade = $false
     }
     # A first installation starts the program at sign-in - unless a person switched that off and was not asked again: with
     # the run this one finishes, or before the uninstall that kept the data here (Save-SignInLeft).

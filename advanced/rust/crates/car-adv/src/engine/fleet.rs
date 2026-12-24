@@ -1461,7 +1461,7 @@ impl FleetView {
 
     /// `_take_up()`: what the last pass came to, into the stamps and the journal.
     fn take_up(&self, bound: &Bound) -> Result<(), Raised> {
-        let Some((found, ignored, wrote)) = lock(&self.inner.pass).came_to.take() else {
+        let Some((found, ignored, wrote)) = lock(&self.inner.pass).came_to else {
             return Ok(());
         };
         if found == OK {
@@ -1487,35 +1487,90 @@ impl FleetView {
                 )
             })?;
         }
-        let changed = {
-            let mut memory = lock(&self.inner.memory);
-            let changed = memory.word != Some(found);
-            if changed {
-                memory.word = Some(found);
-            }
-            changed
-        };
-        if changed {
-            let code = if found == OK {
-                WROTE
-            } else if REFUSALS.contains(&found) || found == NOT_OURS {
-                REFUSED
-            } else {
-                WAITING
-            };
-            bound.read(|scoped| scoped.count(&word(code)))?;
-        }
-        let before = lock(&self.inner.memory).ignored;
-        if ignored > before {
-            let now = bound.now()?;
-            let told = lock(&self.inner.memory).ignored_told;
-            if told.is_none_or(|told| !(0.0 <= now - told && now - told < IGNORED_EVERY)) {
-                lock(&self.inner.memory).ignored_told = Some(now);
-                bound.read(|scoped| scoped.count(&word(IGNORED)))?;
-            }
-        }
-        lock(&self.inner.memory).ignored = ignored;
+        // Both stamps are idempotent. A journal count is not: acknowledge
+        // each separately so a later refusal cannot repeat a committed line.
+        record_lines(
+            &self.inner.memory,
+            found,
+            ignored,
+            || bound.now(),
+            |code| bound.read(|scoped| scoped.count(&word(code))).map(|_| ()),
+        )?;
+        lock(&self.inner.pass).came_to = None;
         Ok(())
+    }
+}
+
+fn record_lines<E>(
+    memory: &Mutex<Memory>,
+    found: &'static str,
+    ignored: usize,
+    now: impl FnOnce() -> Result<f64, E>,
+    mut count: impl FnMut(&'static str) -> Result<(), E>,
+) -> Result<(), E> {
+    if lock(memory).word != Some(found) {
+        let code = if found == OK {
+            WROTE
+        } else if REFUSALS.contains(&found) || found == NOT_OURS {
+            REFUSED
+        } else {
+            WAITING
+        };
+        count(code)?;
+        lock(memory).word = Some(found);
+    }
+    if ignored > lock(memory).ignored {
+        let now = now()?;
+        let told = lock(memory).ignored_told;
+        if told.is_none_or(|told| !(0.0 <= now - told && now - told < IGNORED_EVERY)) {
+            count(IGNORED)?;
+            lock(memory).ignored_told = Some(now);
+        }
+    }
+    lock(memory).ignored = ignored;
+    Ok(())
+}
+
+#[cfg(test)]
+mod retry_tests {
+    use super::*;
+
+    #[test]
+    fn a_refusal_retries_only_the_unwritten_lines() {
+        for refused in [WROTE, IGNORED] {
+            let memory = Mutex::new(Memory::default());
+            let mut journal = Vec::new();
+            let result = record_lines(
+                &memory,
+                OK,
+                3,
+                || Ok(10.0),
+                |code| {
+                    if code == refused {
+                        return Err(());
+                    }
+                    journal.push(code);
+                    Ok(())
+                },
+            );
+            assert_eq!(result, Err(()));
+            assert_eq!(lock(&memory).ignored_told, None);
+            for ignored in [3, 4] {
+                record_lines(
+                    &memory,
+                    OK,
+                    ignored,
+                    || Ok(11.0),
+                    |code| {
+                        journal.push(code);
+                        Ok::<_, ()>(())
+                    },
+                )
+                .unwrap();
+            }
+            assert_eq!(journal, [WROTE, IGNORED]);
+            assert_eq!(lock(&memory).ignored_told, Some(11.0));
+        }
     }
 }
 

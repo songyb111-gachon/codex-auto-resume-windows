@@ -225,6 +225,15 @@ fn lead(chars: &[char], at: usize) -> Option<usize> {
             let sign = (at + 2..=end).any(|from| word_exact(chars, from, "u0040"));
             (!sign).then_some(at + 2)
         }
+        '\\' => [
+            r"\??\",
+            r"\GLOBAL??\",
+            r"\Device\",
+            r"\DosDevices\",
+            r"\SystemRoot\",
+        ]
+        .iter()
+        .find_map(|prefix| word(chars, at, prefix)),
         '/' if chars.get(at + 1) == Some(&'/') && chars.get(at + 2).is_some_and(|c| !blank(*c)) => {
             Some(at + 2)
         }
