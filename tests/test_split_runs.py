@@ -1114,7 +1114,7 @@ class WorkflowPartsTests(unittest.TestCase):
     def test_a_dev_run_fits_the_jobs_github_runs_at_once(self):
         """GitHub runs at most 40 jobs at once for this account. Until beta.3 a dev push started test.yml's 36 and
         rust.yml's 23 at once; from then one run, every job of it at once if need be: rust.yml's (but its release gate)
-        with main's view, the rest on both trees and the tooling job - 40 with the fast check."""
+        with main's view, the rest on both trees and the tooling job - 40 with the fast check's three."""
         rust = workflow("rust.yml")
 
         def parts_of(name):
@@ -1129,7 +1129,7 @@ class WorkflowPartsTests(unittest.TestCase):
         jobs = re.findall(r"(?m)^  ([a-z-]+):\s*$", rust[rust.index("\njobs:\n"):])
         called = {name: parts_of(name) for name in jobs if name != "release-gate"}
         self.assertEqual(called, {"rust": 2, "rebuild": 1, "package": 1, "rust-build": 1, "rust-core": 14,
-                                  "rust-proxy": 4, "rust-main-view": 7, "rust-main-view-proxy": 4, "fast-check": 1})
+                                  "rust-proxy": 3, "rust-main-view": 7, "rust-main-view-proxy": 3, "fast-check": 3})
         tooling = job(self.source, "tooling")
         versions = re.search(r'(?m)^        python-version: \[([^\]]+)\]\s*$', tooling).group(1).split(",")
         own = 2 * declared_parts(self.rest) + len(versions)
