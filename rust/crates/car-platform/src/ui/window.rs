@@ -20,6 +20,7 @@
 mod answer;
 mod event;
 mod input;
+pub mod modal;
 mod plan;
 pub(super) mod raw;
 mod watch;
@@ -296,7 +297,7 @@ impl Window {
             id: Id(NEXT.fetch_add(1, Ordering::Relaxed)),
             framed: kind.framed(),
             sizable: kind.sizable(),
-            active: !matches!(kind, Kind::Picture { .. }),
+            active: !matches!(kind, Kind::Picture { .. } | Kind::Veil(_)),
             styles,
             window: Cell::default(),
             receiver: Rc::downgrade(&receiver),

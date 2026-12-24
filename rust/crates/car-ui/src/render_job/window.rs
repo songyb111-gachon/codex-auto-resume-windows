@@ -113,8 +113,8 @@ pub trait Window {
 
     /// Cuts the window's outer corner into a picture of it, as the screen shows it at `dpi`. False when this window cuts
     /// none, which is noted.
-    fn cut(&self, _picture: &mut Picture, _look: &Look, _corner: Corner, _dpi: u32) -> bool {
-        false
+    fn cut(&self, picture: &mut Picture, look: &Look, corner: Corner, dpi: u32) -> bool {
+        crate::chrome::cut(picture, &look.theme, corner, dpi)
     }
 }
 

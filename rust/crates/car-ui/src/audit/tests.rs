@@ -236,6 +236,19 @@ fn what_the_keyboard_cannot_come_to_is_found_unless_the_arrows_do() {
 }
 
 #[test]
+fn display_artefacts_and_reversed_rtl_stops_are_found() {
+    let found = report(|parts, _| parts[3].said.name = "A\u{2060}B".into());
+    assert!(found.iter().any(|s| s.contains("display joiner")));
+    let backwards = report_with(Flow::RightToLeft, |_, row| {
+        *row = Style::of(Kind::Row {
+            gap: -140.,
+            place: Place::Start,
+        });
+    });
+    assert!(backwards.iter().any(|s| s.contains("stands before")));
+}
+
+#[test]
 fn what_has_no_name_is_found() {
     let found = report(|parts, _| parts[3].said.name = "".into());
     assert_eq!(found.len(), 1);

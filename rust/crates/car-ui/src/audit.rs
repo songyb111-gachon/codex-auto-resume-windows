@@ -14,6 +14,14 @@
 //! [`compare`] is its other half: two pictures laid over each other.
 
 pub mod compare;
+mod page;
+pub use page::*;
+#[cfg(test)]
+mod caption;
+#[cfg(test)]
+mod dialogs;
+#[cfg(test)]
+mod faults;
 
 use car_brand::colour;
 use car_platform::ui::{Colour, Rect};
@@ -178,7 +186,7 @@ fn kind_name(role: Role) -> String {
     }
 }
 
-fn contrast(ink: Colour, ground: Colour) -> Option<f64> {
+pub(crate) fn contrast(ink: Colour, ground: Colour) -> Option<f64> {
     let hex = |colour: Colour| format!("#{:02x}{:02x}{:02x}", colour.r, colour.g, colour.b);
     colour::contrast(&hex(ink), &hex(ground)).ok()
 }
@@ -226,7 +234,26 @@ fn overlaps(report: &mut Report<'_>, things: &[Thing<'_>]) {
 fn names(report: &mut Report<'_>, said: &[&Thing<'_>]) {
     for thing in said {
         let Some(said) = &thing.said else { continue };
-        if said.name.is_empty() && (said.can_act() || said.role == Role::Image) {
+        if said.name.contains('\u{2060}') || said.help.contains('\u{2060}') {
+            report.say(thing, "has a display joiner in its spoken words".to_owned());
+        }
+        if said.name.trim().is_empty()
+            && (said.can_act()
+                || matches!(
+                    said.role,
+                    Role::Image
+                        | Role::Combo
+                        | Role::List
+                        | Role::Edit
+                        | Role::Number
+                        | Role::Button
+                        | Role::Link
+                        | Role::Check
+                        | Role::Radio
+                        | Role::Switch
+                        | Role::Tab
+                ))
+        {
             report.say(thing, "has no name a screen reader can say".to_owned());
         }
     }
@@ -301,7 +328,17 @@ fn focus_order(report: &mut Report<'_>, said: &[&Thing<'_>], flow: Flow) {
             stop.role() == thing.role()
                 && report.tree.holder(stop.id) == report.tree.holder(thing.id)
         });
-        if thing.is_used() && !thing.is_stop() && !grouped {
+        // SoftChrome.cs 1520. The window menu gives every caption command
+        // its keyboard path. No other button may claim this exception.
+        let menu = report
+            .tree
+            .get::<crate::chrome::CaptionButton>(thing.id)
+            .is_some()
+            || report
+                .tree
+                .get::<crate::chrome::Spoken<crate::controls::icon::Icon>>(thing.id)
+                .is_some();
+        if thing.is_used() && !thing.is_stop() && !grouped && !menu {
             report.say(thing, "cannot be reached with the keyboard".to_owned());
         }
     }

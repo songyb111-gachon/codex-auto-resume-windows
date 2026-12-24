@@ -34,6 +34,8 @@ pub enum Kind<'a> {
     },
     /// Never shown: it hears what Windows tells every window, and is rung by other threads.
     Ear,
+    /// A click-through layer above just its owner, behind the dialog.
+    Veil(&'a Window),
 }
 
 impl Kind<'_> {
@@ -49,6 +51,7 @@ impl Kind<'_> {
         match self {
             Kind::Dialog { owner, .. } => Some(owner.handle()),
             Kind::Popup { owner } | Kind::Picture { owner, .. } => owner.map(Window::handle),
+            Kind::Veil(owner) => Some(owner.handle()),
             Kind::Main | Kind::Ear => None,
         }
     }
@@ -81,6 +84,10 @@ impl Kind<'_> {
                     | WS_EX_TOPMOST
                     | WS_EX_NOACTIVATE
                     | if through { WS_EX_TRANSPARENT } else { none },
+            ),
+            Kind::Veil(_) => (
+                WS_POPUP,
+                WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
             ),
             Kind::Ear => (WS_POPUP, WS_EX_TOOLWINDOW),
         }
