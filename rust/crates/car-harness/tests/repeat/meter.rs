@@ -49,7 +49,8 @@ thread_local! {
 }
 
 /// Told of every block made (its address and size) and given back, where a diagnostic asks for them (repeat/peak.rs).
-pub static WATCHED: OnceLock<(fn(usize, usize), fn(usize))> = OnceLock::new();
+pub static WATCHED: OnceLock<Watch> = OnceLock::new();
+pub type Watch = (fn(usize, usize), fn(usize));
 
 /// `act`, whose own blocks are nobody's.
 pub fn unseen<T>(act: impl FnOnce() -> T) -> T {

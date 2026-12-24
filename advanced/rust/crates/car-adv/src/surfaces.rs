@@ -979,18 +979,6 @@ fn compacting(row: &Map) -> bool {
         == Some((WAIT.to_owned(), HELD.to_owned()))
 }
 
-/// The columns `rows` and `session_rows::add` read of a listed record: the status is asked at every look, and the
-/// newest [`ROWS_READ`] whole records are 1.5 MB.
-const LISTED: &[&str] = &[
-    "interruption_id",
-    "home_key",
-    "thread_id",
-    "state",
-    "last_error",
-    "category",
-    "gate_eval",
-];
-
 /// `_listed(runtime, store)`: the records Pending and History list, each once.
 fn listed(runtime: &Runtime) -> Result<Vec<Map>> {
     // A test's patch of the reference's `surfaces._listed` answers first (crate::asked; never in the product).
@@ -1012,8 +1000,12 @@ fn listed(runtime: &Runtime) -> Result<Vec<Map>> {
     }
     let store = kit::core(runtime)?;
     let failed = |_| Error::state("cannot read core's state");
-    let mut found = store.pending_of(LISTED).map_err(failed)?;
-    found.extend(store.history_of(false, ROWS_READ, LISTED).map_err(failed)?);
+    let mut found = store.pending_of(session_rows::LISTED).map_err(failed)?;
+    found.extend(
+        store
+            .history_of(false, ROWS_READ, session_rows::LISTED)
+            .map_err(failed)?,
+    );
     let mut seen: Vec<Value> = Vec::new();
     let mut once = Vec::new();
     for row in found {
