@@ -212,28 +212,37 @@ fn check_primary_key(shadowed: bool) {
         "UPDATE interruptions SET state='cancelled', history_hidden_at=130 WHERE detected_at=122",
     )
     .unwrap();
-    if shadowed {
-        db.execute_batch(
-            "ALTER TABLE interruptions ADD COLUMN rowid INTEGER DEFAULT 1;
-            PRAGMA user_version=6; PRAGMA application_id=0x43410605",
+    let create: String = db
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE name='interruptions'",
+            [],
+            |row| row.get(0),
         )
         .unwrap();
+    let columns = db
+        .prepare("SELECT * FROM interruptions")
+        .unwrap()
+        .column_names()
+        .collect::<Vec<_>>()
+        .join(", ");
+    // SQLite refuses to add a rowid alias with ALTER TABLE. Give every row the same
+    // visible rowid at creation, so it cannot identify the row for a second read.
+    let schema = if shadowed {
+        // A newer readable schema must keep this version's columns first.
+        let prefix = create.trim_end().strip_suffix(')').unwrap();
+        format!(
+            "{prefix}, rowid INTEGER DEFAULT 1); PRAGMA user_version=6; PRAGMA application_id=0x43410605"
+        )
     } else {
-        let create: String = db
-            .query_row(
-                "SELECT sql FROM sqlite_master WHERE name='interruptions'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        db.execute_batch(&format!(
-            "ALTER TABLE interruptions RENAME TO old_records;
-            {create} WITHOUT ROWID;
-            INSERT INTO interruptions SELECT * FROM old_records;
-            DROP TABLE old_records"
-        ))
-        .unwrap();
-    }
+        format!("{create} WITHOUT ROWID")
+    };
+    db.execute_batch(&format!(
+        "ALTER TABLE interruptions RENAME TO old_records;
+        {schema};
+        INSERT INTO interruptions ({columns}) SELECT {columns} FROM old_records;
+        DROP TABLE old_records"
+    ))
+    .unwrap();
     drop(db);
     let store = Store::open(&home.0, Arc::new(NoLinks)).unwrap();
     let all = store.all_records().unwrap();

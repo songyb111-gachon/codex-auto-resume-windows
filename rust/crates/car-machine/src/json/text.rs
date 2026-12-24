@@ -34,6 +34,18 @@ enum Held {
     Long(Box<[u8]>),
 }
 
+// Hashing and key comparison run for each map access. Let those two
+// operations inline the match, while other callers share Str::as_bytes.
+impl Held {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Held::Lit(bytes) => bytes,
+            Held::Short(length, bytes) => &bytes[..usize::from(*length)],
+            Held::Long(bytes) => bytes,
+        }
+    }
+}
+
 impl Default for Str {
     fn default() -> Str {
         Str::lit("")
@@ -60,6 +72,7 @@ impl Ord for Str {
     }
 }
 
+// Share storage selection across the many callers in a link-time optimized build.
 impl Str {
     fn short(bytes: &[u8]) -> Option<Str> {
         let mut held = [0; SHORT];
@@ -67,11 +80,13 @@ impl Str {
         Some(Str(Held::Short(bytes.len() as u8, held)))
     }
 
+    #[inline(never)]
     fn owned(bytes: Vec<u8>) -> Str {
         Str::short(&bytes).unwrap_or_else(|| Str(Held::Long(bytes.into_boxed_slice())))
     }
 
     /// A text that is valid UTF-8.
+    #[inline(never)]
     pub fn new(text: &str) -> Str {
         Str::short(text.as_bytes()).unwrap_or_else(|| Str(Held::Long(text.as_bytes().into())))
     }
@@ -113,15 +128,13 @@ impl Str {
     }
 
     /// The bytes `s.encode("utf-8", "surrogatepass")` gives.
+    #[inline(never)]
     pub fn as_bytes(&self) -> &[u8] {
-        match &self.0 {
-            Held::Lit(bytes) => bytes,
-            Held::Short(length, bytes) => &bytes[..usize::from(*length)],
-            Held::Long(bytes) => bytes,
-        }
+        self.0.bytes()
     }
 
     /// The text, when it holds no surrogate.
+    #[inline(never)]
     pub fn as_str(&self) -> Option<&str> {
         std::str::from_utf8(self.as_bytes()).ok()
     }
@@ -209,10 +222,11 @@ pub(crate) fn push_code_point(bytes: &mut Vec<u8>, point: u32) {
 // Hashed as `str` hashes, so a `&str` finds its key in a `Map` (`map.get("ok")`).
 impl Hash for Str {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        match self.as_str() {
-            Some(text) => text.hash(state),
-            None => {
-                state.write(self.as_bytes());
+        let bytes = self.0.bytes();
+        match std::str::from_utf8(bytes) {
+            Ok(text) => text.hash(state),
+            Err(_) => {
+                state.write(bytes);
                 state.write_u8(0xFF);
             }
         }
@@ -221,7 +235,7 @@ impl Hash for Str {
 
 impl Equivalent<Str> for str {
     fn equivalent(&self, key: &Str) -> bool {
-        self.as_bytes() == key.as_bytes()
+        self.as_bytes() == key.0.bytes()
     }
 }
 

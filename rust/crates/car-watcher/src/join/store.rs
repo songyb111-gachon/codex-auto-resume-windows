@@ -78,10 +78,6 @@ impl car_scheduler::Store for EngineStore {
         };
         py(self.0.release_withdrawn(interruption_id, now, &proofs))
     }
-    fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Map>> {
-        let states: Vec<String> = states.iter().map(|state| (*state).to_owned()).collect();
-        py(self.0.records_in(&states, home_key))
-    }
     fn records_where(
         &self,
         states: &[&str],

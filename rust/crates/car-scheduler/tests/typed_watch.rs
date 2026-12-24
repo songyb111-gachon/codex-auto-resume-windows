@@ -38,7 +38,12 @@ impl Store for LegacyStore {
     fn release_withdrawn(&self, _: &str, _: f64, _: &Withdrawn) -> Py<bool> {
         unreachable!()
     }
-    fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Row>> {
+    fn records_where(
+        &self,
+        states: &[&str],
+        home_key: Option<&str>,
+        wanted: &mut dyn FnMut(&Row) -> bool,
+    ) -> Py<Vec<Row>> {
         self.requested
             .borrow_mut()
             .extend(states.iter().map(|state| state.to_string()));
@@ -48,7 +53,12 @@ impl Store for LegacyStore {
         if self.fail.get() {
             Err("StoreError")
         } else {
-            Ok(self.rows.clone())
+            Ok(self
+                .rows
+                .iter()
+                .filter(|row| wanted(row))
+                .cloned()
+                .collect())
         }
     }
 }

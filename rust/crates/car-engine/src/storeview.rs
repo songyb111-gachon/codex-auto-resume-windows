@@ -65,10 +65,13 @@ impl View for StoreView<'_> {
     }
 
     fn records_in(&self, states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
-        Ok(read(self.store.records_in(states, Some(self.home_key)))?
-            .into_iter()
-            .map(Value::Object)
-            .collect())
+        Ok(read(
+            self.store
+                .records_where(states, Some(self.home_key), &mut |_| true),
+        )?
+        .into_iter()
+        .map(Value::Object)
+        .collect())
     }
 
     fn settings(&self) -> Result<Value, ReadFailed> {

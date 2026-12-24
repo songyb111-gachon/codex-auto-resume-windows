@@ -292,10 +292,9 @@ pub fn checked<T>(
     parameters: &[Value],
     mut check: impl FnMut(Row) -> crate::errors::Result<T>,
 ) -> crate::errors::Result<Vec<T>> {
-    judged(
-        |row| check(row).map(Some),
-        |take| each_row(connection, sql, parameters, take),
-    )
+    judged(&mut |row| check(row).map(Some), |take| {
+        each_row(connection, sql, parameters, take)
+    })
 }
 
 /// Fetch in key order. A malformed primary key (even NULL is possible on an ordinary SQLite table)
@@ -306,35 +305,46 @@ pub fn checked_by<T>(
     parameters: &[Value],
     one: &str,
     whole: &str,
-    check: impl FnMut(Row) -> crate::errors::Result<Option<T>>,
+    mut check: impl FnMut(Row) -> crate::errors::Result<Option<T>>,
 ) -> crate::errors::Result<Vec<T>> {
-    judged(check, |take| {
-        let mut ids = Vec::new();
-        {
-            let mut statement = connection.prepare(keys)?;
-            let mut rows =
-                statement.query(rusqlite::params_from_iter(parameters.iter().map(Sql)))?;
-            while let Some(row) = rows.next()? {
-                let Ok(id) = row.get::<_, String>(0) else {
-                    drop(rows);
-                    return each_row(connection, whole, parameters, take);
-                };
-                ids.push(id);
-            }
-        }
-        let mut statement = connection.prepare(one)?;
-        let mut bound = vec![Value::Null];
-        bound.extend_from_slice(parameters);
-        for id in ids {
-            bound[0] = Value::from(id);
-            step(&mut statement, &bound, take)?;
-        }
-        Ok(())
+    judged(&mut check, |take| {
+        each_by(connection, keys, parameters, one, whole, take)
     })
 }
 
+// Share the two statements and fallback across all projections of a record.
+fn each_by(
+    connection: &Connection,
+    keys: &str,
+    parameters: &[Value],
+    one: &str,
+    whole: &str,
+    take: &mut dyn FnMut(Row),
+) -> rusqlite::Result<()> {
+    let mut ids = Vec::new();
+    {
+        let mut statement = connection.prepare(keys)?;
+        let mut rows = statement.query(rusqlite::params_from_iter(parameters.iter().map(Sql)))?;
+        while let Some(row) = rows.next()? {
+            let Ok(id) = row.get::<_, String>(0) else {
+                drop(rows);
+                return each_row(connection, whole, parameters, take);
+            };
+            ids.push(id);
+        }
+    }
+    let mut statement = connection.prepare(one)?;
+    let mut bound = vec![Value::Null];
+    bound.extend_from_slice(parameters);
+    for id in ids {
+        bound[0] = Value::from(id);
+        step(&mut statement, &bound, take)?;
+    }
+    Ok(())
+}
+
 fn judged<T>(
-    mut check: impl FnMut(Row) -> crate::errors::Result<Option<T>>,
+    check: &mut dyn FnMut(Row) -> crate::errors::Result<Option<T>>,
     read: impl FnOnce(&mut dyn FnMut(Row)) -> rusqlite::Result<()>,
 ) -> crate::errors::Result<Vec<T>> {
     let (mut found, mut refused) = (Vec::new(), None);

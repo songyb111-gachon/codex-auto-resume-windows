@@ -513,7 +513,8 @@ impl Engine {
 
     /// `_records(states)`: this engine's own home's records in `states` (v0.6.15-beta): never another home's.
     pub fn records(&self, states: &[&str]) -> Py<Vec<Row>> {
-        self.store.records_in(states, Some(&self.home_key))
+        self.store
+            .records_where(states, Some(&self.home_key), &mut |_| true)
     }
 
     /// `_claimed(thread_id)`: this home's records that may have put a continuation into `thread_id`.

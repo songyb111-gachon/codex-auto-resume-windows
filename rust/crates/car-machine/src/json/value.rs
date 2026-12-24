@@ -432,12 +432,14 @@ impl From<f64> for Value {
 }
 
 impl From<&str> for Value {
+    #[inline(never)]
     fn from(value: &str) -> Value {
         Value::Str(value.into())
     }
 }
 
 impl From<String> for Value {
+    #[inline(never)]
     fn from(value: String) -> Value {
         Value::Str(value.into())
     }

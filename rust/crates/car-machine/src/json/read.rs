@@ -154,20 +154,44 @@ impl<'de> Visitor<'de> for Seed<'_> {
 
     fn visit_map<A: MapAccess<'de>>(self, mut entries: A) -> Result<Value, A::Error> {
         // serde_json's own Value visitor: the first key decides whether this is a number kept as written.
-        let Some(first) = entries.next_key::<String>()? else {
+        let Some(Key(first)) = entries.next_key()? else {
             return Ok(Value::Object(Map::new()));
         };
-        if first == NUMBER_TOKEN {
+        if first.as_bytes() == NUMBER_TOKEN.as_bytes() {
             let NumberText(literal) = entries.next_value()?;
             return Ok(number_of(&literal, self.0));
         }
         let mut map = Map::new();
-        map.insert(Str::from(first), entries.next_value_seed(Seed(self.0))?);
-        while let Some(key) = entries.next_key::<String>()? {
+        map.insert(first, entries.next_value_seed(Seed(self.0))?);
+        while let Some(Key(key)) = entries.next_key()? {
             let item = entries.next_value_seed(Seed(self.0))?;
-            map.insert(Str::from(key), item);
+            map.insert(key, item);
         }
         Ok(Value::Object(map))
+    }
+}
+
+/// Copy a key directly from the parser into its final storage. A short key
+/// needs no temporary String, even when the parser has unescaped it.
+struct Key(Str);
+
+impl<'de> Deserialize<'de> for Key {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Key, D::Error> {
+        struct Text;
+
+        impl Visitor<'_> for Text {
+            type Value = Key;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a string")
+            }
+
+            fn visit_str<E: de::Error>(self, text: &str) -> Result<Key, E> {
+                Ok(Key(Str::new(text)))
+            }
+        }
+
+        deserializer.deserialize_str(Text)
     }
 }
 

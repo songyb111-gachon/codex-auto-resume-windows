@@ -752,20 +752,14 @@ pub struct Most {
 const CAPS: [(&str, u64); 4] = [
     (
         "logs/auto-resume.log",
-        car_config::logbook::MAX_BYTES as u64 + 4096,
+        car_config::logbook::MAX_BYTES + 4096,
     ),
     (
         "logs/auto-resume.log.",
-        car_config::logbook::MAX_BYTES as u64 + 4096,
+        car_config::logbook::MAX_BYTES + 4096,
     ),
-    (
-        "logs/numbers.log",
-        car_watcher::numbers::LIMIT as u64 + 4096,
-    ),
-    (
-        "logs/numbers.log.1",
-        car_watcher::numbers::LIMIT as u64 + 4096,
-    ),
+    ("logs/numbers.log", car_watcher::numbers::LIMIT + 4096),
+    ("logs/numbers.log.1", car_watcher::numbers::LIMIT + 4096),
 ];
 
 /// What is wrong between two days' readings, after taking out the limited memories.
@@ -852,7 +846,7 @@ pub fn judge(first: &Day, last: &Day, bound: &Most) -> Vec<String> {
                         && name.strip_prefix(capped).is_some_and(|number| {
                             number
                                 .parse::<u32>()
-                                .is_ok_and(|n| n <= car_config::logbook::BACKUP_COUNT as u32)
+                                .is_ok_and(|n| n <= car_config::logbook::BACKUP_COUNT)
                         })
             })
             .map(|(_, most)| *most);
@@ -1227,10 +1221,8 @@ fn daily_growth(pages: &[i64]) -> i64 {
     assert!(pages.len() >= 2 * SAMPLES && pages.len().is_multiple_of(SAMPLES));
     let first = (pages.len() / SAMPLES / 2).saturating_sub(1);
     let rested = &pages[first * SAMPLES..];
-    let lows: Vec<_> = rested
-        .chunks_exact(SAMPLES)
-        .map(|day| *day.iter().min().unwrap())
-        .collect();
+    let (days, _) = rested.as_chunks::<SAMPLES>();
+    let lows: Vec<_> = days.iter().map(|day| *day.iter().min().unwrap()).collect();
     let span = lows.len() - 1;
     let mut slopes = Vec::new();
     if span == 1 {

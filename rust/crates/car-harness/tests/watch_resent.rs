@@ -64,16 +64,17 @@ fn the_minute_scan_holds_only_candidates() {
         [world::BASE],
     )
     .unwrap();
-    for (ordinal, gate) in [(0, "resend"), (1, r"res\u0065nd"), (2, "resending")] {
+    let set_gate = |ordinal: i64, gate: &str| {
         let gates = format!(r#"{{"submission_safe":["PASS","{gate}"]}}"#);
         db.execute(
             "UPDATE interruptions SET gate_eval=? WHERE ordinal=?",
             (gates, ordinal),
         )
         .unwrap();
-    }
-    drop(db);
-    // Make each marker lookup observable. Exactly the two true resend gates must reach it.
+    };
+    set_gate(0, "resend");
+    set_gate(2, "resending");
+    // Make each marker lookup observable. Only true resend gates must reach it.
     rusqlite::Connection::open(side.codex().join("thread_history_1.sqlite"))
         .unwrap()
         .execute_batch("DROP TABLE thread_items")
@@ -98,17 +99,29 @@ fn the_minute_scan_holds_only_candidates() {
             |_| {},
         ))
         .unwrap();
-    let before = meter::held_bytes();
-    PEAK.store(before, Ordering::SeqCst);
-    engine.watch_resent().unwrap();
-    let grew = PEAK.load(Ordering::SeqCst) - before;
+    let mut scan = || {
+        let before = meter::held_bytes();
+        PEAK.store(before, Ordering::SeqCst);
+        engine.watch_resent().unwrap();
+        PEAK.load(Ordering::SeqCst) - before
+    };
+    let one = scan();
+    let first = seen.replace(0);
+    // The next minute must also find a resend written with a JSON escape.
+    set_gate(1, r"res\u0065nd");
+    side.clock.turn(61.0);
+    let two = scan();
+    drop(db);
     drop(engine);
     drop(store);
     std::fs::remove_dir_all(base).unwrap();
-    assert_eq!(seen.get(), 2);
+    assert_eq!((first, seen.get()), (1, 2));
     // A full 320-row read holds over 2 MiB. Leave room for the keys and the source's scratch data.
-    assert!(
-        grew < 256 * 1024,
-        "watch_resent held {grew} extra Rust bytes"
-    );
+    for grew in [one, two] {
+        eprintln!("watch_resent held {grew} extra Rust bytes");
+        assert!(
+            grew < 256 * 1024,
+            "watch_resent held {grew} extra Rust bytes"
+        );
+    }
 }

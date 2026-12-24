@@ -113,19 +113,14 @@ pub trait Store {
         options: &Correlate,
     ) -> Py<bool>;
     fn release_withdrawn(&self, interruption_id: &str, now: f64, proofs: &Withdrawn) -> Py<bool>;
-    /// `records_in(states, home_key=...)`: `None` is every home's.
-    fn records_in(&self, states: &[&str], home_key: Option<&str>) -> Py<Vec<Row>>;
-    /// `records_in`, but for those `wanted` says no to. The store itself never holds them; a stand-in's list is cut.
+    /// `records_in(states, home_key=...)`, keeping only rows that pass `wanted`.
+    /// `None` selects every home. The store can discard each unwanted row as it reads it.
     fn records_where(
         &self,
         states: &[&str],
         home_key: Option<&str>,
         wanted: &mut dyn FnMut(&Row) -> bool,
-    ) -> Py<Vec<Row>> {
-        let mut rows = self.records_in(states, home_key)?;
-        rows.retain(|row| wanted(row));
-        Ok(rows)
-    }
+    ) -> Py<Vec<Row>>;
     fn records_with(
         &self,
         states: &[RecordState],
@@ -139,7 +134,7 @@ pub trait Store {
                     .ok_or_else(|| Fault::from_class("UnicodeEncodeError"))
             })
             .transpose()?;
-        self.records_in(&states, home)
+        self.records_where(&states, home, &mut |_| true)
             .map(|rows| rows.into_iter().map(Record::from_row).collect())
             .map_err(Fault::from_class)
     }

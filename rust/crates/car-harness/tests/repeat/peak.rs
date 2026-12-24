@@ -6,11 +6,11 @@
 
 use std::backtrace::Backtrace;
 use std::collections::{BTreeMap, HashMap};
-use std::ffi::{c_int, c_void};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, PoisonError};
 
-use rusqlite::ffi;
+#[path = "../../../car-platform/tests/support/allocations.rs"]
+mod allocations;
 
 use crate::meter::{WATCHED, unseen};
 
@@ -21,25 +21,8 @@ const SMALL: usize = 1024;
 const SAMPLED: usize = 16;
 static MADE: AtomicUsize = AtomicUsize::new(0);
 static HELD: Mutex<Option<Held>> = Mutex::new(None);
-static SQLITE: OnceLock<Methods> = OnceLock::new();
 /// A new copy is made once this much more is held.
 const STEP: i64 = 8 * 1024;
-const DEEP: usize = 48;
-
-unsafe extern "system" {
-    fn RtlCaptureStackBackTrace(
-        skip: u32,
-        count: u32,
-        frames: *mut *mut c_void,
-        hash: *mut u32,
-    ) -> u16;
-}
-
-struct Methods(ffi::sqlite3_mem_methods);
-// SAFETY: SQLite's own functions, called from any thread by SQLite itself; its one pointer is never read here.
-unsafe impl Send for Methods {}
-// SAFETY: as above, and nothing is ever written to it.
-unsafe impl Sync for Methods {}
 
 struct Site {
     stack: Backtrace,
@@ -64,72 +47,16 @@ struct Held {
 
 /// From here on every block is written down.
 pub fn start() {
-    observe_sqlite();
+    allocations::observe_sqlite(
+        |at, size| unseen(|| made(at, size, true)),
+        |at| unseen(|| gone(at)),
+    );
     *HELD.lock().unwrap_or_else(PoisonError::into_inner) = Some(Held::default());
     assert!(
         WATCHED
             .set((|at, size| made(at, size, false), gone))
             .is_ok()
     );
-}
-
-/// Install the recorder before the first connection of this process.
-fn observe_sqlite() {
-    let mut own = std::mem::MaybeUninit::<ffi::sqlite3_mem_methods>::uninit();
-    // SAFETY: SQLite fills the structure in, and takes ours before it has been initialized; both live for ever.
-    unsafe {
-        assert_eq!(ffi::sqlite3_shutdown(), ffi::SQLITE_OK);
-        assert_eq!(
-            ffi::sqlite3_config(ffi::SQLITE_CONFIG_GETMALLOC, own.as_mut_ptr()),
-            ffi::SQLITE_OK
-        );
-        let own = own.assume_init();
-        assert!(SQLITE.set(Methods(own)).is_ok(), "started once");
-        let ours = ffi::sqlite3_mem_methods {
-            xMalloc: Some(taken),
-            xFree: Some(given),
-            xRealloc: Some(changed),
-            ..own
-        };
-        assert_eq!(
-            ffi::sqlite3_config(ffi::SQLITE_CONFIG_MALLOC, &ours),
-            ffi::SQLITE_OK
-        );
-    }
-}
-
-fn sqlite() -> &'static ffi::sqlite3_mem_methods {
-    &SQLITE.get().expect("SQLite's own").0
-}
-
-unsafe extern "C" fn taken(size: c_int) -> *mut c_void {
-    // SAFETY: SQLite's own function and argument.
-    unsafe {
-        let at = sqlite().xMalloc.expect("malloc")(size);
-        if !at.is_null() {
-            unseen(|| made(at as usize, size as usize, true));
-        }
-        at
-    }
-}
-
-unsafe extern "C" fn given(at: *mut c_void) {
-    unseen(|| gone(at as usize));
-    // SAFETY: SQLite's own function and block.
-    unsafe { sqlite().xFree.expect("free")(at) }
-}
-
-unsafe extern "C" fn changed(at: *mut c_void, size: c_int) -> *mut c_void {
-    unseen(|| gone(at as usize));
-    // SAFETY: SQLite's own function, block and size; a block that could not be moved is forgotten here, which only a
-    // process out of memory meets.
-    unsafe {
-        let moved = sqlite().xRealloc.expect("realloc")(at, size);
-        if !moved.is_null() {
-            unseen(|| made(moved as usize, size as usize, true));
-        }
-        moved
-    }
 }
 
 pub fn turn(on: bool) {
@@ -145,18 +72,7 @@ fn made(at: usize, size: usize, sqlite: bool) {
     if weight > 1 && !MADE.fetch_add(1, Ordering::Relaxed).is_multiple_of(SAMPLED) {
         return;
     }
-    let mut frames = [std::ptr::null_mut(); DEEP];
-    // SAFETY: the array is as long as told.
-    let count = unsafe {
-        RtlCaptureStackBackTrace(1, DEEP as u32, frames.as_mut_ptr(), std::ptr::null_mut())
-    };
-    let key = frames[..usize::from(count)]
-        .iter()
-        .fold(0xCBF2_9CE4_8422_2325_u64, |all, frame| {
-            (all ^ *frame as u64)
-                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-                .rotate_left(29)
-        });
+    let key = allocations::stack_key();
     let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
     let Some(held) = held.as_mut() else { return };
     let site = *held.places.entry(key).or_insert_with(|| {
